@@ -1,0 +1,10 @@
+pf_before_MiB=2094
+tag=smoke-500k-config
+ctx=4608
+n_cpu_moe=14
+threads=8
+threads_batch=12
+ubatch=256
+ready=True load_s=6.25
+expected_tokens=3843
+pf_after_MiB=2094 request_s=57.91

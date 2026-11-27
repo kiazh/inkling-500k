@@ -312,16 +312,22 @@ $env:GGML_VK_ALLOW_GRAPHICS_QUEUE = '1'
 .\build\b12810-vulkan\llama-server.exe `
   -m .\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
   -c 500512 -ngl 99 -fa on -ctk q4_0 -ctv q4_0 `
-  -b 2048 -ub 256 -np 1 --n-cpu-moe 14 -t 12 -tb 12 `
+  -b 2048 -ub 256 -np 1 --n-cpu-moe 14 -t 8 -tb 12 `
   --no-context-shift --jinja --ctx-checkpoints 0 `
   --metrics --slots --host 127.0.0.1 --port 8091
 ```
 
-Watchdog: `StallMinutes=10`, `DeadlineMinutes=1800`, `PagefileGrowthMiB=512`.
+Watchdog: `StallMinutes=15`, `DeadlineMinutes=1800`, `PagefileGrowthMiB=512`.
 Request: `cache_prompt=false`, `n_predict=256`, `return_progress=true`,
 `timings_per_token=true`. Expected rendered prompt 500,010 tokens. A timeout is a timeout,
 not an allocation failure. This is the last stock control before any model-side quant
 experiment.
+
+Measured before launch: the same placement decodes at 13.5 tok/s at 4K (8 threads) and
+prefills at 19.5 tok/s over the first 2K tokens at 500K context, with 62 graph splits,
+KV 4,401 + 56 MiB, compute 3,246 MiB. The 30-hour deadline is the ceiling; a page-file
+growth above 512 MiB is a swap failure, not a slow run. Launched as
+`cold-500k-q4-ub256-ncmoe14-t8` via `scripts/run-cold.ps1`.
 
 ## 8. Failure categories
 

@@ -33,6 +33,29 @@ The CPU in this machine has nowhere near 150 GB/s of useful expert-read bandwidt
 40 tok/s target therefore requires **all weights resident on the GPU**, not a faster CPU
 path.
 
+Measured 4K decode versus host-resident expert layers (stock b12810, q4 KV, ub256, 12
+threads, 128 generated tokens):
+
+| `--n-cpu-moe` | Decode tok/s | p50 ms |
+|---:|---:|---:|
+| 0 | 37.4 | 26.4 |
+| 8 | 20.0 | 47.6 |
+| 10 | 16.7 | 58.2 |
+| 12 | 14.4 | 68.4 |
+| 14 | 12.6 | 78.4 |
+
+Each host-resident expert layer costs roughly 1.9 tok/s at 4K. The 500K placement is 14,
+so its short-context decode is 12.6 tok/s before depth-related attention cost.
+
+## Measured all-GPU ceiling (4K, q4 KV, 2026-11-27)
+
+The 4K screen isolates the decode ceiling with every layer on the GPU: **37.4 tok/s**
+(steady 37.9, p50 26.4 ms). The RX 6700 (non-XT) has 320 GB/s peak DRAM bandwidth and the
+model file is 8.486 GB, so one weight read per token at 37.4 tok/s is **317 GB/s = 99% of
+peak**. A 40 tok/s decode would require 339 GB/s, i.e. **106% of peak bandwidth**, before
+any attention or KV traffic. The short-context decode path is already saturated; 40 tok/s
+is not reachable on this GPU even if the whole 500K working set fit in VRAM.
+
 ## What all-resident would require
 
 - 16 GB VRAM: 7.85 GiB weights + 4.45 GiB q4 KV = 12.3 GiB, plus compute; a 16 GB card

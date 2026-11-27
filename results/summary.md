@@ -127,6 +127,23 @@ The retry cut shared use to 368 MiB and hard faults to 6,360/s, which is why it 
 faster (24.63 vs 16.04 tok/s at the failure depth). The speed came from removing a
 pathological spill, not from a new algorithm.
 
+## Decode screen (4K, measured)
+
+| Placement | Threads | Decode tok/s | p50 ms |
+|---|---:|---:|---:|
+| all 49 layers on GPU | 12 | 37.4 | 26.4 |
+| `--n-cpu-moe 8` | 12 | 20.0 | 47.6 |
+| `--n-cpu-moe 12` | 12 | 14.4 | 68.4 |
+| `--n-cpu-moe 14` | 12 | 12.0 | 78.8 |
+| `--n-cpu-moe 14` | 8 | 13.5 | 72.8 |
+
+The all-GPU ceiling is 37.4 tok/s. The 8.486 GB model at that rate reads 317 GB/s, which
+is 99% of the RX 6700's 320 GB/s peak; 40 tok/s would need 339 GB/s, or 106% of peak. The
+target is excluded by bandwidth even with zero host layers. Each host-resident expert
+layer costs about 1.9 tok/s at 4K. The 500K placement improves from 12.0 to 13.5 tok/s
+with 8 threads; the MoE expert cache regresses to 5.6-7.3 tok/s and is rejected. See
+`docs/decode-screen.md` and `results/raw/decode-screen/`.
+
 ## 500K gate (measured, allocation only)
 
 Two 500K allocations were attempted, no prompt was evaluated:
