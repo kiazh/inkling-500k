@@ -1,0 +1,10 @@
+pf_before_MiB=2094
+tag=cold-500k-q4-ub256-ncmoe14-t8
+ctx=500512
+n_cpu_moe=14
+threads=8
+threads_batch=12
+ubatch=256
+ready=True load_s=9.31
+expected_tokens=500010
+pf_after_MiB=2344 request_s=8584.29

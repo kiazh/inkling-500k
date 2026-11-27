@@ -1,0 +1,9 @@
+status=complete
+cache_n=
+prompt_n=
+prompt_s=0
+prompt_tok_s=0
+predicted_n=
+decode_s=0
+decode_tok_s=0
+truncated=

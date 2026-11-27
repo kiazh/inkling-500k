@@ -3,9 +3,9 @@
 Operating state: stock control is b12810 `ca123ba76`; compact-bias and chunked-mask are
 experiments. Budget: 90 minutes per run by default, with operator approvals for 128K
 (200 min) and 500K (1,800 min) in `configs/budget.json`. No OS/driver/global-swap changes.
-128K cold passed. The 500K cold run is in progress under the 30-hour ceiling
-(`cold-500k-q4-ub256-ncmoe14-t8`); it is not a result yet. The decode screen shows 40 tok/s
-is excluded by DRAM bandwidth, not by a missing flag.
+128K cold passed. The 500K cold run failed at 88,064 / 500,010 tokens with a Vulkan device
+loss after spilling 4.1 GiB into shared GPU memory (`cold-500k-q4-ub256-ncmoe14-t8`). The
+decode screen shows 40 tok/s is excluded by DRAM bandwidth, not by a missing flag.
 
 | # | Status | Evidence / reason |
 |---:|---|---|
@@ -42,11 +42,11 @@ is excluded by DRAM bandwidth, not by a missing flag.
 | 31-40 | Skipped / blocked | Exact 500K timing fails the budget; sparse prefill is a separately scoped implementation. No Q/K dumps or sparse scorer were built, and no sparse win is claimed |
 | 41 | Skipped | 256K not run; the operator approved 500K directly after 128K passed |
 | 42 | Done (preflight) | 500K fixture hash/token count (500,010 rendered), capacity 500,736, watchdog thresholds, storage checked |
-| 43 | Running | `cold-500k-q4-ub256-ncmoe14-t8`, 30-hour ceiling, q4 KV, ub256, `--n-cpu-moe 14`, `-t 8 -tb 12`; 19.5 tok/s over the first 8K tokens, page-file stable. Not a result yet |
+| 43 | Failed | `cold-500k-q4-ub256-ncmoe14-t8` processed 88,064/500,010 tokens in 8,504 s, then `ErrorDeviceLost`: 4,120 MiB shared GPU memory, 155 MiB free RAM, 53,171 hard faults/s, +250 MiB page-file. Not a watchdog kill; marginal prefill was 6.73 tok/s |
 | 44 | Blocked | 500K retrieval would need the same cold prefill; warm reuse is not proven |
-| 45 | Partial | 128K/64K/32K TTFT/prefill/decode/p50/p95 and memory reported; 500K cold metrics pending the running job |
+| 45 | Partial | 128K/64K/32K TTFT/prefill/decode/p50/p95 and memory reported; 500K has prefill depth metrics only and no decode, because it failed at 17.6% |
 | 46 | Done | Evidence tests 15/15 pass; ledger/raw reconciled; allocation labelled allocation-only |
 | 47 | Done | Patches reviewed: stock default, compact patch opt-in experiment, chunked rejected, rollback is the stock binary |
 | 48 | Done | Manifest, runbook, patch hashes, raw artifact paths; no weights/large traces committed |
-| 49 | Done (128K pass) | `SUMMARY.md`, `results/summary.md`; highest verified rung is 128K, 500K is allocation-only until the running cold job completes |
-| 50 | Done | `docs/handoff.md`; current result is 128K cold, 500K cold in progress, retrieval partial with refusal/repetition |
+| 49 | Done (128K pass) | `SUMMARY.md`, `results/summary.md`; highest verified rung is 128K, 500K cold is a recorded failure at 17.6% |
+| 50 | Done | `docs/handoff.md`; current result is 128K cold, 500K failed by capacity, retrieval partial with refusal/repetition |

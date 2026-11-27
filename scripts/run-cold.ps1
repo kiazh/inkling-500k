@@ -143,6 +143,11 @@ try {
 
     $last = Get-Content $ssePath -Tail 1
     $json = $last.Substring($last.IndexOf('{')) | ConvertFrom-Json
+    if (-not $json.timings -or -not $json.timings.prompt_n -or -not $json.stop) {
+        $err = if ($json.error) { $json.error.message } else { 'stream ended without final timings' }
+        throw "completion did not finish: $err"
+    }
+    if ($json.truncated) { throw 'completion was truncated' }
     $summary = @(
         "status=complete",
         "cache_n=$($json.timings.cache_n)",

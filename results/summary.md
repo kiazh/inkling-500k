@@ -1,6 +1,6 @@
 # Measured summary
 
-Status: ladder in progress. Values below are measured; the 500K rung is not yet claimed.
+Status: measured. The 500K cold rung was attempted and failed; it is not claimed.
 
 ## 4K baseline (measured)
 
@@ -45,7 +45,7 @@ trimming both cut prefill from ~141–164 tok/s to ~37 tok/s, so neither is used
 | 128K | q4_0, n-cpu-moe 6 | 129,434 | 24.63 | 5,255 s | 19.76 | 9,112 | 8,460 | +13 MiB | PASS |
 | 128K | q4_0, n-cpu-moe 2 | 104,448 / 129,434 | 16.04 | 6,511 s | — | 9,423 | 9,335 | +47 MiB | FAIL: Vulkan device lost at 81% |
 | 256K | — | — | — | — | — | — | — | — | NOT RUN (timing gate) |
-| 500K | — | — | — | — | — | — | — | — | COLD PREFILL NOT RUN |
+| 500K | q4_0, n-cpu-moe 14, t8 | 88,064 / 500,010 | 10.36 | 8,504 s | — | 9,411 | 9,930 | +250 MiB | FAIL: Vulkan device lost at 17.6%, 4.1 GiB shared |
 
 Key measured trade-off at 32K: f16 KV prefill is 3x faster than q8 (70.8 vs 23.6 tok/s),
 but f16 decode is 3.6x slower (5.5 vs 19.8 tok/s), and f16 KV cannot fit at 500K.
@@ -105,7 +105,7 @@ The largest verified cold run is **128K**, not 500K. Do not read this table as a
 | Peak RSS | 8,460.3 MiB working set |
 | Available RAM minimum | 1,527.9 MiB |
 | Page-file delta | +13 MiB |
-| Status | PASS at 128K; 500K cold prefill NOT RUN |
+| Status | PASS at 128K; 500K cold FAILED at 17.6% (device lost) |
 
 The 32K q8 control (256 output) was 23.62 tok/s prefill, 19.76 tok/s decode, p50 50.28 ms,
 p95 50.93 ms, 9,443 MiB VRAM, 8,933 MiB working set, -8 MiB page-file delta. The 32K q4
@@ -156,17 +156,44 @@ Two 500K allocations were attempted, no prompt was evaluated:
 The 500K fixture renders to **500,010 tokens** including the chat template (verified with
 `/apply-template` + `/tokenize` at 500K context), so it meets the 500,000-token requirement.
 
-The ub256 allocation fits with zero page-file growth, but it is **allocation-only**. A cold
-500K prefill was not run: the measured 64K q4 run is 20.52 tok/s, and a quadratic fit to its
-depth bins projects **2.45 h for 128K and 24.1 h for 500K**. The 32K q8 fit projects 28.2 h.
-At ub256 the batch count is four times larger than ub1024, so the 500K projection is
-optimistic for a real 500K run. The 90-minute per-run budget and the timing gate are not met.
+The ub256 allocation fits with zero page-file growth, but allocation was not the hard
+limit. The cold attempt that followed failed at 17.6% (below). Its early depth curve was
+steeper than the 64K quadratic fit: marginal prefill fell from 19.5 tok/s at 2K to 6.73
+at 88K, so the fit's 24.1 h projection is superseded by the measured failure.
 
 The 500K compute arena is 5.6 GiB at ub1024 and 3.2 GiB at ub256, with 62 scheduler
 splits. The relative-bias/mask tensors are the suspected major component, but this is not
 yet a per-tensor attribution, and 62 splits are not proof of CPU fallback. The graph-side
 compact-bias patch (reverse of `9cd1953`) improved 32K prefill only 22% (23.6 -> 28.9
 tok/s); it did not remove the cost.
+
+## 500K cold attempt (failed, measured)
+
+`cold-500k-q4-ub256-ncmoe14-t8` processed **88,064 / 500,010 prompt tokens (17.6%)** in
+8,504 s (10.36 tok/s average), then failed with
+`vk::Queue::submit: ErrorDeviceLost` at 8,584 s. It was not a watchdog kill and not a
+timeout; the 30-hour ceiling was not reached.
+
+The cause is capacity spill, not a slow run. Adapter dedicated peaked at 9,411 MiB while
+**shared GPU memory reached 4,120 MiB**, available RAM fell to **155 MiB**, hard faults
+peaked at **53,171/s**, and the page file grew 2,094 -> 2,344 MiB. The 500K graph carries
+KV 4,401 + 56 MiB and a 3,246 MiB compute arena with 62 splits; combined with the weights
+it cannot fit in 10 GB VRAM plus 16 GB RAM, so WDDM spilled the overflow into shared
+system memory and the Vulkan device was lost.
+
+The depth curve was already collapsing:
+
+| Tokens processed | Average tok/s | Marginal tok/s |
+|---:|---:|---:|
+| 2,048 | 19.54 | 19.54 |
+| 8,192 | 18.72 | 17.84 |
+| 32,768 | 16.19 | 13.63 |
+| 64,000 | 12.44 | 7.88 |
+| 88,064 | 10.36 | 6.73 |
+
+At the failure point the marginal rate was 6.73 tok/s and still falling, so even without
+the device loss the remaining 412K tokens projected beyond the 30-hour ceiling. The
+largest verified cold run remains **128K**.
 
 ## What was tried
 

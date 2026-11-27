@@ -66,18 +66,33 @@ is not reachable on this GPU even if the whole 500K working set fit in VRAM.
   model quality.
 - A different GPU or a smaller model: outside the stated target.
 
+## Measured 500K attempt (2026-11-27)
+
+The cold run was attempted and failed at **88,064 / 500,010 tokens (17.6%)** after 8,504 s
+with `vk::Queue::submit: ErrorDeviceLost`. Shared GPU memory reached **4,120 MiB**,
+available RAM fell to **155 MiB**, hard faults peaked at **53,171/s**, and the page file
+grew 250 MiB. The adapter's dedicated allocation peaked at 9,411 MiB, so the driver moved
+the overflow into shared system memory and the device was lost. This is the measured
+confirmation of the resident-budget table: the 500K working set is ~15.5 GiB before any
+spill, against 10 GB VRAM + 16 GB RAM shared with Windows.
+
+Marginal prefill also collapsed: 19.5 tok/s at 2K, 13.6 at 32K, 7.9 at 64K, 6.73 at 88K.
+Even without the device loss, the remaining 412K tokens projected beyond the 30-hour
+ceiling.
+
 ## Consequence
 
-- The 500K cold run is worth doing: it gives the real prefill time and decode rate, and
-  tests whether the allocation survives a real prompt.
-- It cannot be expected to reach 40 tok/s decode while 14 expert layers are on the CPU.
-  The realistic range is roughly 10-20 tok/s decode, and the CPU/host path is the limiter.
-- The only credible routes to 40 are:
-  1. a 2-bit KV format plus a Vulkan attention kernel that keeps all weights on the GPU
-     (quality gates required), or
-  2. a GPU with >=16 GB VRAM, or
+- 500K cold is **not feasible on this host** with the stock graph. The allocation fits on
+  paper, but a real prompt spills 4.1 GiB into shared memory and loses the Vulkan device.
+- There is no 500K decode result, so no 500K tok/s claim is made.
+- The only credible routes are:
+  1. remove the 3.2 GiB compute arena with a chunked/tiled mask and re-measure at depth
+     (the 4K-only chunked build regressed, so it is unproven), or
+  2. a GPU with >=16 GB VRAM, which also keeps more expert layers on the GPU, or
   3. a smaller model / lower-quality quant, which conflicts with "without losing
      performance."
+- 40 tok/s remains excluded separately by DRAM bandwidth, even if the capacity problem is
+  solved.
 
 The 64K/128K results remain useful: they show the model can decode at ~20 tok/s when the
 working set fits, and they isolate the 500K problem as capacity plus host-expert traffic,

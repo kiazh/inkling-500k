@@ -13,18 +13,19 @@ actually built, run, measured, and rejected. It does not claim a 500K cold succe
   (`vk::Queue::submit: ErrorDeviceLost`) because it was spilling through shared memory.
   The retry moved four more expert layers to the host and passed; 64K remains the largest
   run with all experts on the GPU.
-- **500K: allocation-only.** The context loads at q4_0 KV with `--n-cpu-moe 14` and
-  `-ub 256`, using 9,501 MiB of adapter memory and 0 MiB page-file growth. It was not
-  prefetched.
-- **Why not:** measured 64K q4 prefill is 20.5 tok/s; the 32K q8/q4 values are 23.6/25.1.
-  A quadratic fit to the 64K depth bins projects 2.45 h for 128K and 24.1 h for 500K. The
-  500K graph also carries a 3.2 GiB compute arena and 62 scheduler splits; mask/bias is the
-  suspected major component, but every byte is not yet attributed.
+- **500K cold failed at 17.6%.** It processed 88,064 / 500,010 tokens in 8,504 s
+  (10.36 tok/s), then hit `vk::Queue::submit: ErrorDeviceLost`. Shared GPU memory reached
+  **4,120 MiB**, free RAM fell to **155 MiB**, and hard faults peaked at **53,171/s**: the
+  500K graph does not fit in 10 GB VRAM plus 16 GB RAM. It was not a watchdog kill.
+- **500K is slower than the projection at depth.** Marginal prefill fell from 19.5 tok/s
+  at 2K to 13.6 at 32K, 7.9 at 64K, and **6.73 tok/s at 88K**. Even without the device
+  loss, the remaining 412K projected beyond the 30-hour ceiling. The 500K graph carries
+  62 scheduler splits and a 3,246 MiB compute arena.
 - **Decode:** 19.8-25.0 tok/s at 32K-128K, so the 8 tok/s stretch goal is met at every
-  verified rung. It is not demonstrated at 500K; the 500K expert placement
-  (`--n-cpu-moe 14`) measured 12.6 tok/s decode at 4K.
-- **The blocker is compute/mask cost, not just VRAM.** Quantized KV made 500K fit; it did
-  not make 500K fast.
+  verified rung. 500K never reached decode; its expert placement (`--n-cpu-moe 14`)
+  measured 12.0-13.5 tok/s at 4K.
+- **The blocker is capacity plus compute, not tuning.** Quantized KV made 500K allocate;
+  it did not make 500K survive or run fast.
 
 ## Hardware and software
 
@@ -114,13 +115,37 @@ runs have `cache_n = 0`, `prompt_n` equal to the independently tokenized rendere
 | q4, `--n-cpu-moe 14`, ub1024 | 500,736 | 4,401 + 56 MiB | 5,621 MiB | 62 | 9,287 MiB | +233 MiB | 12.6 s |
 | q4, `--n-cpu-moe 14`, ub256 | 500,736 | 4,401 + 56 MiB | 3,246 MiB | 62 | 9,501 MiB | 0 MiB | 9.5 s |
 
-The ub256 allocation fits with zero page-file growth. It is explicitly **allocation-only**:
-no 500K prompt was evaluated. At ub1024 the 5.6 GiB compute buffer and 233 MiB page-file
-growth make the configuration non-viable even before timing.
+The ub256 allocation fits with zero page-file growth, but allocation was not the hard
+limit. At ub1024 the 5.6 GiB compute buffer and 233 MiB page-file growth make that
+configuration non-viable even before timing.
 
-The 500K fixture itself was verified separately: `/apply-template` + `/tokenize` at the
-500K context returned **500,010 rendered tokens**, so the prompt meets the 500,000-token
-requirement including the template. No prefill was performed for that check.
+The 500K fixture was verified separately: `/apply-template` + `/tokenize` at the 500K
+context returned **500,010 rendered tokens**, so the prompt meets the 500,000-token
+requirement including the template.
+
+### 500K cold attempt (failed, measured)
+
+`cold-500k-q4-ub256-ncmoe14-t8` used the ub256 allocation, q4 KV, `-t 8 -tb 12`. It
+processed **88,064 / 500,010 tokens (17.6%)** in 8,504 s, then failed at 8,584 s with
+`vk::Queue::submit: ErrorDeviceLost`.
+
+| Signal | Value |
+|---|---:|
+| Prompt tokens processed | 88,064 / 500,010 |
+| Average prefill | 10.36 tok/s |
+| Marginal prefill at failure | 6.73 tok/s |
+| Peak adapter dedicated | 9,411 MiB |
+| Peak shared GPU memory | 4,120 MiB |
+| Peak working set | 9,930 MiB |
+| Minimum available RAM | 155 MiB |
+| Peak hard faults | 53,171/s |
+| Page-file delta | +250 MiB |
+| Watchdog | not fired |
+
+The run was killed by WDDM spilling the 500K working set into shared system memory, not
+by the watchdog and not by the 30-hour deadline. The depth curve was also collapsing:
+19.5 tok/s at 2K, 13.6 at 32K, 7.9 at 64K, 6.73 marginal at 88K. No 500K decode rate
+exists to report.
 
 ### Retrieval (separate, partial)
 
@@ -137,7 +162,7 @@ requirement including the template. No prefill was performed for that check.
   so each query would require another ~22-minute prefill.
 - No retrieval result is claimed as a 500K result.
 
-## Diagnosis: why 500K is blocked
+## Diagnosis: why the 500K cold attempt failed
 
 1. **Mask cost grows with depth.** At 32K the 500K-style dense relative-bias tensor is
    already 0.56 GiB of compute buffer; at 500K it is 5.6 GiB at ub1024 (3.2 GiB at
@@ -145,8 +170,9 @@ requirement including the template. No prefill was performed for that check.
 2. **Prefill throughput collapses with depth.** 4K q8 is ~173 tok/s; 32K q8 is 23.6 tok/s;
    64K q4 is 20.5 tok/s. f16 is faster to prefill (70.8 at 32K) but cannot fit 500K and
    decodes at 5.5 tok/s.
-3. **Quantized KV fixes capacity, not time.** q4/q8 fit and decode well; they do not
-   remove the mask/attention cost.
+3. **Quantized KV helps allocation, not survival.** q4 KV keeps the cache small enough to
+   load, but the weights + KV + 3.2 GiB arena still exceed VRAM and spill 4.1 GiB into
+   shared memory. They also do not remove the mask/attention cost.
 4. **External corroboration.** A Windows CUDA user reports the same shape (470 tok/s at
    3.5K -> 34.6 at 49K, decode unaffected) and attributes it to mask construction. An
    RX 6900 XT RDNA2/RADV user restores the graph-side compact bias and reports 665 tok/s
@@ -156,22 +182,27 @@ requirement including the template. No prefill was performed for that check.
 
 - `--load-mode none` and `EmptyWorkingSet`: both cut 4K prefill from ~160 to ~37 tok/s.
 - f16 KV at 32K for fast prefill: cannot fit 500K; decode 3.6x slower.
-- `-ub` 512/1024/2048: only small 4K gains; 500K ub1024 spills, ub256 fits but is slower.
+- `-ub` 512/1024/2048: only small 4K gains; 500K ub1024 spills at allocation, ub256
+  allocates but still failed cold at 17.6%.
 - Graph-side compact-bias reverse of `9cd1953`: built and tested, +22% at 32K only. Not
   promoted; stock remains the reference.
-- Launching a full 500K cold prefill: not done. The measured timing gate does not justify
-  a ~24 hour run.
+- Launching a full 500K cold prefill: done once, under the 30-hour approval. It failed at
+  88,064 / 500,010 tokens with a Vulkan device loss after spilling 4.1 GiB into shared
+  memory. A repeat on this host is not supported by the evidence.
 
 ## Smallest next change supported by the measurements
 
 1. **Memory:** apply the closed upstream `#32752` "build mask in chunks" graph patch or
-   equivalent exact tiling. It cuts the 500K mask buffer from ~3.2 GiB to a few hundred
-   MiB. It is a graph-side change, not a new engine, and does not by itself fix the
-   20-hour timing.
+   equivalent exact tiling. It would cut the 500K mask buffer from ~3.2 GiB to a few
+   hundred MiB, which is the right order to remove the shared-memory spill. The 4K build
+   tested earlier regressed throughput, so it needs a depth-specific re-measurement, not a
+   promotion on faith.
 2. **Time:** use the Linux/RADV path (external RDNA2 report: 665 tok/s at 24K vs our
    23.6-28.9) or implement sparse global prefill (guide Task 4B). Both are larger than a
    patch; the Linux path is an OS/system change and was not attempted here.
-3. **Do not** run 500K cold on this Windows/Vulkan path without accepting ~24 hours.
+3. **Do not** repeat 500K cold on this Windows/Vulkan path. It needs either a >=16 GB GPU
+   or a chunked/tiled mask that removes the 3.2 GiB arena, plus a re-measured prefill
+   curve at depth.
 
 ## Reproduce
 
@@ -188,7 +219,8 @@ requirement including the template. No prefill was performed for that check.
 ## Honest limitations
 
 - Largest verified cold context is 128K, not 500K.
-- 500K is allocation-only; no cold TTFT or decode is claimed at 500K.
+- 500K cold failed at 88,064 / 500,010 tokens (Vulkan device lost, 4.1 GiB shared
+  memory); no 500K TTFT or decode is claimed.
 - "No swap" is judged by page-file delta and hard-fault activity, not by cgroup
   `MemorySwapMax=0` (unavailable on Windows).
 - The document is public domain; "previously unseen" cannot be proven for the model's

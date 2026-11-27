@@ -2,11 +2,11 @@
 
 Status: **measured; target not reached**. The largest verified cold run is **129,434
 prompt tokens -> 256 generated** at 128K context. The 500K allocation fits at
-`-ub 256` with `--n-cpu-moe 14` and zero page-file growth, but the cold 500K prefill is
-**not run**: measured scaling projects ~24 hours for 500K; the 500K graph carries a 3.2-5.6
-GiB compute arena with 62 scheduler splits (mask/bias attribution still partial). See
-`results/summary.md` and
-`results/manifest.json`. Nothing below claims a 500K cold success.
+`-ub 256` with `--n-cpu-moe 14`, but the cold attempt **failed at 88,064 / 500,010 tokens
+(17.6%)** with a Vulkan device loss after spilling 4.1 GiB into shared GPU memory. It also
+projected beyond the 30-hour ceiling: marginal prefill was 6.73 tok/s at 88K. The 500K
+graph carries a 3.2 GiB compute arena with 62 scheduler splits. See `results/summary.md`
+and `results/manifest.json`. Nothing below claims a 500K cold success.
 
 ## Target
 
@@ -34,7 +34,7 @@ allocation, append, and snapshot runs are not cold success.
 | 500K allocation | PASS at ub256, q4 KV, `--n-cpu-moe 14`, 0 MiB page-file delta |
 | 500K fixture | 500,010 rendered tokens including template (verified by tokenizer) |
 | 128K cold | PASS: 129,434 tokens, 24.63 tok/s prefill, 19.76 tok/s decode, 9,112 MiB adapter, +13 MiB |
-| 500K cold prefill | NOT RUN; ~24 h projection, 3.2 GiB compute arena, 62 splits |
+| 500K cold prefill | FAILED at 88,064/500,010 tokens: device lost, 4.1 GiB shared, 155 MiB free, 10.36 tok/s at failure |
 | Retrieval | partial; 32K safety refusal + repetition, 7 questions not run (no prefix reuse) |
 
 The stock 32K run is cold: `timings.cache_n = 0`, `prompt_n` equals the independently

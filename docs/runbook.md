@@ -300,10 +300,17 @@ dedicated usage, and page-file delta, then stop. Observed at ub256: KV 4,401 + 5
 compute 3,246 MiB, 62 splits, adapter 9,501 MiB, page-file delta 0. At ub1024 the compute
 buffer is 5,621 MiB and the page file grew 233 MiB. Neither is a cold run.
 
-Do not start a full 500K prefill from this configuration without accepting a 20-28 hour
-timing envelope. The measured 32K curve does not meet the guide's timing gate.
+A full 500K prefill from this configuration was attempted once and failed at 17.6% by
+capacity spill; see 7c. Do not repeat it without a changed memory budget. The measured
+32K curve also did not meet the guide's timing gate.
 
-## 7c. Approved 500K cold configuration
+## 7c. Approved 500K cold configuration (attempted, failed)
+
+**Result:** `cold-500k-q4-ub256-ncmoe14-t8` failed at 88,064 / 500,010 tokens (17.6%)
+after 8,504 s with `vk::Queue::submit: ErrorDeviceLost`. Shared GPU memory peaked at
+4,120 MiB, available RAM at 155 MiB, hard faults at 53,171/s, page-file +250 MiB. The
+watchdog did not fire. Do not repeat this run on this host without removing the compute
+arena or moving to a >=16 GB GPU.
 
 Operator-approved 2026-11-27, 1,800-minute ceiling. Stock control, no model replacement:
 

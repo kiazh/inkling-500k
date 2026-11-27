@@ -335,6 +335,42 @@
   ],
   "failed_runs": [
     {
+      "id": "cold-500k-q4-ub256-ncmoe14-t8",
+      "status": "device_lost",
+      "context": 500736,
+      "kv": "q4_0/q4_0",
+      "n_cpu_moe": 14,
+      "ubatch": 256,
+      "threads": 8,
+      "threads_batch": 12,
+      "kv_mib": [
+        4401,
+        56.25
+      ],
+      "compute_mib": 3246.02,
+      "host_compute_mib": 739.89,
+      "graph_splits": 62,
+      "prompt_tokens_processed": 88064,
+      "prompt_tokens_expected": 500010,
+      "elapsed_s": 8584.29,
+      "prefill_tok_s_at_failure": 10.36,
+      "marginal_tok_s_at_failure": 6.73,
+      "peak_adapter_mib": 9411.0,
+      "shared_max_mib": 4119.9,
+      "peak_ws_mib": 9930.1,
+      "min_avail_mib": 155.3,
+      "pages_input_max": 53171.4,
+      "pagefile_before_mib": 2094,
+      "pagefile_after_mib": 2344,
+      "pagefile_growth_mib": 250,
+      "watchdog": "not fired",
+      "truncated": null,
+      "cache_n": 0,
+      "reason": "vk::Queue::submit: ErrorDeviceLost after 88,064 / 500,010 tokens (17.6%); 4,120 MiB shared GPU memory, 155 MiB free RAM, 53,171 hard faults/s",
+      "note": "Not a watchdog kill and not a timeout. The 30-hour ceiling was not reached. Marginal prefill had already fallen to 6.73 tok/s at 88K, so the ceiling was also at risk without the device loss. The old client parser wrote parse-bug-done.txt before checking for final timings; that file is invalid.",
+      "log": "results/raw/cold-500k-q4-ub256-ncmoe14-t8"
+    },
+    {
       "id": "cold-128k-q4-ub512-ncmoe2",
       "status": "device_lost",
       "prompt_tokens_processed": 104448,
@@ -373,9 +409,9 @@
   "status": {
     "largest_verified_cold_context": 135168,
     "largest_verified_cold_prompt_tokens": 129434,
-    "target_500k_cold": "NOT RUN; 128K pass is the verified rung",
+    "target_500k_cold": "FAILED at 88,064/500,010 tokens: Vulkan device lost, 4.1 GiB shared memory, 155 MiB free RAM",
     "target_500k_allocation": "PASS at ub256 with zero page-file growth, q4 KV, --n-cpu-moe 14",
-    "swap": "zero or negative page-file growth on 4K/32K/64K; 128K +13 MiB; 500K ub256 allocation zero; 500K ub1024 allocation +233 MiB"
+    "swap": "zero or negative page-file growth on 4K/32K/64K; 128K +13 MiB; 500K cold +250 MiB at failure; 500K ub256 allocation zero"
   },
   "decode_screen": {
     "date": "2026-11-27",

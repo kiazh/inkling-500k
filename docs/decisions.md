@@ -26,12 +26,14 @@ The graph-side reverse of `9cd1953` restored the compact indexed bias and built 
 It improved 32K q8 prefill only 22% and did not reduce the 500K mask buffer enough to
 matter. It stays in `patches/` as an experiment; stock remains the reference.
 
-## D5. 500K cold prefill is not run
+## D5. 500K cold prefill was attempted and failed
 
-Measured 32K prefill is 25.1 tok/s (q4) / 23.6 tok/s (q8). A quadratic fit to the depth
-curve projects 20-28 h for 500K. The 500K allocation at ub256 succeeds with zero page-file
-growth, but the compute buffer is 3.2 GiB and the graph splits 62 ways. The guide's timing
-gate is not met, so the run is labelled allocation-only, not cold success.
+The 500K allocation at ub256 succeeds with zero page-file growth, but the cold run
+`cold-500k-q4-ub256-ncmoe14-t8` failed at 88,064 / 500,010 tokens (17.6%) with
+`ErrorDeviceLost`. Shared GPU memory reached 4,120 MiB, available RAM 155 MiB, and hard
+faults 53,171/s: the graph does not fit in 10 GB VRAM + 16 GB RAM. Marginal prefill was
+6.73 tok/s at the failure point, so the 30-hour ceiling was also at risk. Repeat only
+after removing the 3.2 GiB compute arena or moving to a >=16 GB GPU.
 
 ## D6. Windows memory policy
 

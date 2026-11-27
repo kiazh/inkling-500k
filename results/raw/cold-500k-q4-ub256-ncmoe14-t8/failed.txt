@@ -1,0 +1,9 @@
+status=failed
+error=vk::Queue::submit: ErrorDeviceLost
+at=2026-11-27T15:16:35-05:00
+prompt_tokens_processed=88064
+prompt_tokens_expected=500010
+elapsed_s=8584.29
+prefill_tok_s_at_failure=10.36
+marginal_tok_s_at_failure=6.73
+note=The old client parser wrote parse-bug-done.txt before checking that timings existed. It is invalid. This run did not complete: Vulkan device lost at 17.6% with 4.1 GiB shared GPU memory and 155 MiB free RAM.

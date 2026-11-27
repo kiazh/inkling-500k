@@ -15,5 +15,6 @@ reason.
 The ledger uses `machina.bench.ledger.RunRecord` from the existing Machina harness. The
 inference-specific fields are in `artifacts`; Machina was not refactored.
 
-Status: the largest verified cold run is 128K. The 500K runs are allocation-only. No file
+Status: the largest verified cold run is 128K. The 500K cold attempt failed at 17.6% by
+device loss; the allocation-only runs are labelled as such. No file
 here claims a 500K cold prefill.

@@ -93,6 +93,22 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(manifest["status"]["largest_verified_cold_context"], 135168)
         self.assertEqual(manifest["status"]["largest_verified_cold_prompt_tokens"], 129434)
 
+    def test_500k_cold_failure_is_recorded(self) -> None:
+        manifest = json.loads((ROOT / "results" / "manifest.json").read_text(encoding="utf-8"))
+        failed = {item["id"]: item for item in manifest["failed_runs"]}
+        run = failed["cold-500k-q4-ub256-ncmoe14-t8"]
+        self.assertEqual(run["status"], "device_lost")
+        self.assertEqual(run["prompt_tokens_processed"], 88064)
+        self.assertEqual(run["prompt_tokens_expected"], 500010)
+        self.assertIsNone(run["truncated"])
+        self.assertNotIn("cold-500k-q4-ub256-ncmoe14-t8", {r["id"] for r in manifest["runs"]})
+        self.assertEqual(manifest["status"]["largest_verified_cold_context"], 135168)
+        evidence = RAW / "cold-500k-q4-ub256-ncmoe14-t8"
+        self.assertTrue((evidence / "failed.txt").is_file())
+        self.assertFalse((evidence / "done.txt").exists())
+        sse = (evidence / "sse.tsv").read_text(encoding="utf-8", errors="replace")
+        self.assertIn("ErrorDeviceLost", sse)
+
     def test_watchdog_timeout_is_not_a_pass(self) -> None:
         timeout = RAW / "cold-64k-q4-stock-watchdog-timeout"
         reason = (timeout / "watchdog.txt").read_text(encoding="utf-8")
