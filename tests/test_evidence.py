@@ -95,7 +95,8 @@ class EvidenceTests(unittest.TestCase):
         retrieval = manifest["retrieval"]
         self.assertEqual(retrieval["status"], "partial")
         self.assertEqual(retrieval["total"], 9)
-        self.assertEqual(retrieval["attempted"], 1)
+        self.assertEqual(retrieval["attempted"], 2)
+        self.assertEqual(retrieval["passed"], 0)
         self.assertTrue((ROOT / retrieval["summary"]).is_file())
 
     def test_manifest_and_prompt_hashes_are_present(self) -> None:
