@@ -41,8 +41,8 @@ trimming both cut prefill from ~141–164 tok/s to ~37 tok/s, so neither is used
 | 32K | q8_0, patched graph | 32,554 | 28.9 | 1,127 s | 23.0 | 9,502 | 8,915 | +19 MiB | PASS, +22% only |
 | 500K | q4_0, allocation only, ub1024 | 0 | — | — | — | 9,287 | n/m | +233 MiB | ALLOC ONLY, 5.6 GiB compute, 62 splits |
 | 500K | q4_0, allocation only, ub256 | 0 | — | — | — | 9,501 | n/m | 0 MiB | ALLOC ONLY, 3.2 GiB compute, 62 splits |
-| 64K | — | — | — | — | — | — | — | — | NOT RUN (timing gate) |
-| 128K | — | — | — | — | — | — | — | — | NOT RUN (timing gate) |
+| 64K | q4_0 | 64,526 | 20.52 | 3,144 s | 20.84 | 9,567 | 9,557 | -28 MiB | PASS |
+| 128K | — | — | — | — | — | — | — | — | NOT RUN (2.45 h projection > 90 min budget) |
 | 256K | — | — | — | — | — | — | — | — | NOT RUN (timing gate) |
 | 500K | — | — | — | — | — | — | — | — | COLD PREFILL NOT RUN |
 
@@ -73,7 +73,8 @@ The stock b12810 prefill collapse is not memory, swap, or expert placement:
 - A Windows CUDA user reports the same curve (470 tok/s at 3.5K -> 34.6 at 49K) with decode
   unaffected, and attributes it to Inkling's mask construction, not the GPU.
 - An RX 6900 XT RDNA2/RADV user restores the Inkling graph-side compact bias that commit
-  `9cd1953` removed and reports 665 tok/s at 24K with q8_0 KV, versus our 23.6 at 32K.
+  `9cd1953` removed and reports 665 tok/s at 24K with q8_0 KV, versus our 20.5-28.9 tok/s
+  across 32K/64K.
 - b12810's source still builds the dense per-head mask (`kq_mask_rel_pos`); the FA kernel's
   indexed-bias path is present (#32898) but the graph does not use it.
 
@@ -83,31 +84,31 @@ stock numbers above remain the reference.
 
 ## Largest verified cold run
 
-The largest verified cold run is currently **32K**, not 500K. Do not read this table as a
-500K claim.
+The largest verified cold run is **64K**, not 500K. Do not read this table as a 500K claim.
 
 | Field | Value |
 |---|---|
-| Prompt tokens (incl. template) | 32,554 |
+| Prompt tokens (incl. template) | 64,526 |
 | Generated tokens | 256 |
-| Context capacity | 36,864 |
+| Context capacity | 69,632 |
 | Build | b12810 / ca123ba76 |
 | Model | UD-IQ2_XXS |
-| KV types | q8_0 / q8_0 |
+| KV types | q4_0 / q4_0 |
 | Expert placement | all 49/49 layers on Vulkan0 |
-| Cold load | 8.74 s |
-| Prefill | 1,378 s, 23.62 tok/s |
-| TTFT | 1,378.65 s (request); 1,387.4 s cold end-to-end |
-| Decode | 256 in 12.91 s, 19.76 tok/s |
-| Decode p50 / p95 | 50.28 / 50.93 ms |
-| Peak VRAM | 9,443 MiB adapter dedicated |
-| Peak RSS | 8,933 MiB |
-| Page-file delta | -8 MiB |
-| Status | PASS at 32K; 500K cold prefill NOT RUN |
+| Cold load | 6.25 s |
+| Prefill | 3,144 s, 20.52 tok/s |
+| TTFT | 3,144.32 s (request); ~3,150.6 s cold end-to-end |
+| Decode | 256 in 12.23 s, 20.84 tok/s |
+| Decode p50 / p95 | 47.69 / 48.30 ms |
+| Peak VRAM | 9,567 MiB adapter dedicated; 1,345 MiB shared |
+| Peak RSS | 9,557 MiB working set |
+| Available RAM minimum | 633 MiB |
+| Page-file delta | -28 MiB |
+| Status | PASS at 64K; 500K cold prefill NOT RUN |
 
-The q4 control at the same 32K prompt generated 64 tokens: 25.11 tok/s prefill,
-22.57 tok/s decode, p50 43.82 ms, p95 44.30 ms, 9,502 MiB VRAM, 8,915 MiB RSS, 0 MiB
-page-file delta.
+The 32K q8 control (256 output) was 23.62 tok/s prefill, 19.76 tok/s decode, p50 50.28 ms,
+p95 50.93 ms, 9,443 MiB VRAM, 8,933 MiB working set, -8 MiB page-file delta. The 32K q4
+control (64 output) was 25.11/22.57 tok/s, p50 43.82 ms, p95 44.30 ms.
 
 ## 500K gate (measured, allocation only)
 
@@ -122,10 +123,10 @@ The 500K fixture renders to **500,010 tokens** including the chat template (veri
 `/apply-template` + `/tokenize` at 500K context), so it meets the 500,000-token requirement.
 
 The ub256 allocation fits with zero page-file growth, but it is **allocation-only**. A cold
-500K prefill was not run: the measured 32K prefill is 25.1 tok/s (q4) and 28.9 tok/s (patched
-q8), and a quadratic fit to the 32K depth curve projects **20-28 hours** for 500K. At ub256
-the batch count is four times larger than ub1024, so that projection is optimistic for a
-real 500K run. The guide's timing gate is not met.
+500K prefill was not run: the measured 64K q4 run is 20.52 tok/s, and a quadratic fit to its
+depth bins projects **2.45 h for 128K and 24.1 h for 500K**. The 32K q8 fit projects 28.2 h.
+At ub256 the batch count is four times larger than ub1024, so the 500K projection is
+optimistic for a real 500K run. The 90-minute per-run budget and the timing gate are not met.
 
 The 500K compute arena is 5.6 GiB at ub1024 and 3.2 GiB at ub256, with 62 scheduler
 splits. The relative-bias/mask tensors are the suspected major component, but this is not
@@ -146,19 +147,22 @@ tok/s); it did not remove the cost.
 6. Graph-side compact bias reverse of `9cd1953`: built, tested, +22% at 32K only.
 7. 500K allocation: ub1024 needs 5.6 GiB compute and +233 MiB page file; ub256 fits with
    zero page-file growth but 3.2 GiB compute and 62 graph splits.
+8. 64K cold q4: pass, 64,526 tokens, 20.52 tok/s prefill, 20.84 tok/s decode, 9,567 MiB
+   adapter, 9,557 MiB working set, -28 MiB page-file delta.
 
 ## Smallest next change supported by the measurements
 
 - **Memory:** apply the closed `#32752` "build mask in chunks" graph patch (or equivalent
   exact tiling) to cut the 500K dense-mask buffer from ~3.2 GiB to a few hundred MiB. This
   is a graph-side change, not a new engine. It does not fix the timing gate by itself.
-- **Time:** the 20-28 h projection is dominated by the mask/global-attention cost. The
+- **Time:** the 24 h projection is dominated by the mask/global-attention cost. The
   smallest measured alternative is the Linux/RADV path: an RX 6900 XT RDNA2 report gets
-  665 tok/s at 24K with q8 KV and the graphics queue, versus our 23.6-28.9 tok/s. That is
+  665 tok/s at 24K with q8 KV and the graphics queue, versus our 20.5-28.9 tok/s. That is
   a system/OS change and was not attempted here. A sparse global-prefill implementation
   (guide Task 4B) is the in-repo alternative but is much larger than a patch.
-- **Do not** launch a full 500K cold prefill on stock Windows Vulkan without accepting a
-  20-28 h run. The 500K result here is allocation-only and is labelled as such.
+- **Budget:** 128K is projected at 2.45 h, above the 90-minute per-run ceiling; 500K is
+  projected at 24.1 h. Both are blocked, not failed. Do not launch a full 500K cold prefill
+  on stock Windows Vulkan without accepting a ~24 h run.
 
 ## Retrieval (partial)
 

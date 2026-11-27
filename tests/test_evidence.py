@@ -15,6 +15,7 @@ COMPLETED = {
     "cold-32k-f16": 64,
     "cold-32k-q4-ub1024": 64,
     "patched-32k-q8": 64,
+    "cold-64k-q4-stock-v2": 256,
 }
 
 

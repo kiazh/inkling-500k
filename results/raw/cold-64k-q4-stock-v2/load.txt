@@ -1,0 +1,4 @@
+pf_before_MiB=2123
+ready=True load_s=6.25
+expected_tokens=64526
+pf_after_MiB=2095 request_s=3156.47

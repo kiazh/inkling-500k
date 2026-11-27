@@ -1,0 +1,19 @@
+{
+  "fits": [
+    {
+      "source": "results\\raw\\cold-64k-q4-stock-v2\\progress.csv",
+      "samples": 31,
+      "last_tokens": 63488,
+      "last_seconds": 3010.46,
+      "c_s_per_token": 0.029395415704948632,
+      "d_s_per_token2": 2.881131403715484e-07,
+      "projected_hours": {
+        "64k": 0.88,
+        "128k": 2.45,
+        "256k": 7.64,
+        "500k": 24.09
+      },
+      "note": "Exploratory projection from observed depth samples, not a measured long run."
+    }
+  ]
+}

@@ -34,17 +34,17 @@ not by an observed allocation failure.
 | 25 | Blocked | No Linux/RADV environment; no OS install authorized |
 | 26 | Blocked | No RADV run, so no matched Windows/RADV comparison |
 | 27 | Done | Stock b12810 q4/q8 chosen; chunked rejected; compact patch not promoted |
-| 28 | In progress | 64K cold q4 + 256 output, `cold-64k-q4-stock-v2`, under the fixed 90-minute watchdog. The first attempt is retained as `cold-64k-q4-stock-watchdog-timeout` |
-| 29 | Blocked | 128K would exceed the 90-minute per-run budget at measured 32K/64K rates |
-| 30 | Pending | Refit linear + growing-attention model after 64K completes |
+| 28 | Done | 64K cold q4 + 256 output: 64,526 tokens, 20.52 tok/s prefill, 20.84 tok/s decode, p50 47.69 ms, p95 48.30 ms, 9,567 MiB adapter, 9,557 MiB working set, -28 MiB page-file. First attempt retained as `cold-64k-q4-stock-watchdog-timeout` |
+| 29 | Blocked | 128K is projected at 2.45 h, above the 90-minute per-run budget. The measured 64K fit is in `results/time-fit-64k.json` |
+| 30 | Done | `scripts/fit_time.py` uses 31 depth bins: 128K 2.45 h, 256K 7.64 h, 500K 24.09 h. Exploratory, not measured |
 | 31-40 | Skipped / blocked | Exact 500K timing fails the budget; sparse prefill is a separately scoped implementation. No Q/K dumps or sparse scorer were built, and no sparse win is claimed |
 | 41 | Blocked | 256K cold exceeds budget; no allocation-only advance |
 | 42 | Done (preflight) | 500K fixture hash/token count (500,010 rendered), capacity 500,736, watchdog thresholds, storage checked |
 | 43 | Blocked | Full 500,010-token cold run needs 20-28 h; not authorized by the 240-minute budget |
 | 44 | Blocked | 500K retrieval would need the same cold prefill; warm reuse is not proven |
-| 45 | Partial | 32K TTFT/prefill/decode/p50/p95 and memory reported; no 500K cold metrics exist |
+| 45 | Partial | 64K/32K TTFT/prefill/decode/p50/p95 and memory reported; no 500K cold metrics exist |
 | 46 | Done | Evidence tests 15/15 pass; ledger/raw reconciled; allocation labelled allocation-only |
 | 47 | Done | Patches reviewed: stock default, compact patch opt-in experiment, chunked rejected, rollback is the stock binary |
 | 48 | Done | Manifest, runbook, patch hashes, raw artifact paths; no weights/large traces committed |
-| 49 | Done (update after 64K) | `SUMMARY.md`, `results/summary.md`; highest rung will be 64K if it passes, otherwise 32K |
+| 49 | Done (64K pass) | `SUMMARY.md`, `results/summary.md`; highest verified rung is 64K, 500K is allocation-only with a 24 h projection |
 | 50 | Pending | Final handoff after the 64K run and any eligible retrieval |

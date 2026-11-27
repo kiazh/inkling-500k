@@ -1,9 +1,9 @@
 # Inkling 2 Mini at 500K on one RX 6700 (10 GB VRAM / 16 GB RAM)
 
-Status: **measured; target not reached**. The largest verified cold run is **32,554
-prompt tokens -> 256 generated** at 32K context. The 500K allocation fits at
+Status: **measured; target not reached**. The largest verified cold run is **64,526
+prompt tokens -> 256 generated** at 64K context. The 500K allocation fits at
 `-ub 256` with `--n-cpu-moe 14` and zero page-file growth, but the cold 500K prefill is
-**not run**: measured scaling projects 20-28 hours and the 500K graph carries a 3.2-5.6
+**not run**: measured scaling projects ~24 hours and the 500K graph carries a 3.2-5.6
 GiB compute arena with 62 scheduler splits (mask/bias attribution still partial). See
 `results/summary.md` and
 `results/manifest.json`. Nothing below claims a 500K cold success.
@@ -24,16 +24,16 @@ allocation, append, and snapshot runs are not cold success.
 
 | Metric | Value |
 |---|---|
-| Largest verified cold context | 32K (36,864 cells) |
-| Prompt tokens / generated | 32,554 / 256 (q8 run; q4 control 64) |
-| Prefill | 25.1 tok/s q4, 23.6 tok/s q8, 70.8 tok/s f16 at 32K |
-| Decode | 22.6 tok/s q4, 19.8 tok/s q8, 5.5 tok/s f16 at 32K |
-| Decode p50 / p95 | 50.28 / 50.93 ms (q8); 43.82 / 44.30 ms (q4); 180.06 / 181.24 ms (f16) |
-| Peak VRAM / RSS | 9,443 / 8,933 MiB (q8 cold run); 9,502 / 8,915 MiB (q4 control) |
+| Largest verified cold context | 64K (69,632 cells) |
+| Prompt tokens / generated | 64,526 / 256 (64K q4); 32,554 / 256 (32K q8) |
+| Prefill | 20.5 tok/s q4 at 64K; 25.1 q4 / 23.6 q8 / 70.8 f16 at 32K |
+| Decode | 20.8 tok/s q4 at 64K; 22.6 q4 / 19.8 q8 / 5.5 f16 at 32K |
+| Decode p50 / p95 | 47.69 / 48.30 ms (64K q4); 50.28 / 50.93 ms (32K q8); 43.82 / 44.30 ms (32K q4) |
+| Peak VRAM / RSS | 9,567 / 9,557 MiB (64K q4); 9,443 / 8,933 MiB (32K q8) |
 | Page-file delta | 0 MiB on completed 4K/32K runs |
 | 500K allocation | PASS at ub256, q4 KV, `--n-cpu-moe 14`, 0 MiB page-file delta |
 | 500K fixture | 500,010 rendered tokens including template (verified by tokenizer) |
-| 500K cold prefill | NOT RUN; 20-28 h projection, 3.2 GiB compute buffer, 62 splits |
+| 500K cold prefill | NOT RUN; ~24 h projection, 3.2 GiB compute arena, 62 splits |
 | Retrieval | partial; 32K attempt was a safety refusal, 8 questions not run (no prefix reuse) |
 
 The stock 32K run is cold: `timings.cache_n = 0`, `prompt_n` equals the independently

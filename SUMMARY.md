@@ -6,18 +6,18 @@ actually built, run, measured, and rejected. It does not claim a 500K cold succe
 
 ## Bottom line
 
-- **Largest verified cold run: 32K.** 32,554 prompt tokens (including the chat template)
+- **Largest verified cold run: 64K.** 64,526 prompt tokens (including the chat template)
   -> 256 generated tokens, no truncation, no context shift, no prefix reuse, no page-file
   growth.
 - **500K: allocation-only.** The context loads at q4_0 KV with `--n-cpu-moe 14` and
   `-ub 256`, using 9,501 MiB of adapter memory and 0 MiB page-file growth. It was not
   prefetched.
-- **Why not:** measured 32K prefill is 23.6 tok/s (q8) / 25.1 tok/s (q4). A quadratic fit
-  to the depth curve projects 20-28 hours for 500K. The 500K graph also carries a
-  3.2 GiB compute arena and 62 scheduler splits; mask/bias is the suspected major
-  component, but every byte is not yet attributed.
-- **Decode:** 19.8-25.0 tok/s at 32K, so the 8 tok/s stretch goal is met at 32K. It is
-  not demonstrated at 500K.
+- **Why not:** measured 64K q4 prefill is 20.5 tok/s; the 32K q8/q4 values are 23.6/25.1.
+  A quadratic fit to the 64K depth bins projects 2.45 h for 128K and 24.1 h for 500K. The
+  500K graph also carries a 3.2 GiB compute arena and 62 scheduler splits; mask/bias is the
+  suspected major component, but every byte is not yet attributed.
+- **Decode:** 20.8-25.0 tok/s at 32K/64K, so the 8 tok/s stretch goal is met at the
+  verified rungs. It is not demonstrated at 500K.
 - **The blocker is compute/mask cost, not just VRAM.** Quantized KV made 500K fit; it did
   not make 500K fast.
 
@@ -87,7 +87,7 @@ carried in each record's `artifacts` object.
 | Peak VRAM / working set | 9,173 / 8,865 MiB |
 | Page-file delta | 0 MiB after closing Chrome/Discord/Spotify/Steam; +1,065 MiB before |
 
-### 32K ladder
+### 32K and 64K ladder
 
 | KV | Prompt | Prefill | Decode | p50 / p95 | Peak VRAM | Peak WS | Page-file delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -95,8 +95,9 @@ carried in each record's `artifacts` object.
 | q4_0 | 32,554 | 25.11 tok/s (1,297 s) | 22.57 tok/s | 43.82 / 44.30 ms | 9,502 MiB | 8,915 MiB | -57 MiB |
 | f16 | 32,554 | 70.80 tok/s (460 s) | 5.54 tok/s | 180.06 / 181.24 ms | 9,480 MiB | 9,284 MiB | -2 MiB |
 | q8_0 + patched graph | 32,554 | 28.88 tok/s (1,127 s) | 23.04 tok/s | 43.01 / 43.19 ms | 9,502 MiB | 8,915 MiB | +19 MiB |
+| q4_0 | 64,526 | 20.52 tok/s (3,144 s) | 20.84 tok/s | 47.69 / 48.30 ms | 9,567 MiB | 9,557 MiB | -28 MiB |
 
-The 32K q8 run is the largest verified cold run with 256 generated tokens. All completed
+The 64K q4 run is the largest verified cold run with 256 generated tokens. All completed
 runs have `cache_n = 0`, `prompt_n` equal to the independently tokenized rendered prompt,
 `truncated = false`, and no context-shift line.
 
@@ -133,7 +134,8 @@ requirement including the template. No prefill was performed for that check.
    already 0.56 GiB of compute buffer; at 500K it is 5.6 GiB at ub1024 (3.2 GiB at
    ub256). The graph splits 62 ways.
 2. **Prefill throughput collapses with depth.** 4K q8 is ~173 tok/s; 32K q8 is 23.6 tok/s;
-   f16 is faster to prefill (70.8) but cannot fit 500K and decodes at 5.5 tok/s.
+   64K q4 is 20.5 tok/s. f16 is faster to prefill (70.8 at 32K) but cannot fit 500K and
+   decodes at 5.5 tok/s.
 3. **Quantized KV fixes capacity, not time.** q4/q8 fit and decode well; they do not
    remove the mask/attention cost.
 4. **External corroboration.** A Windows CUDA user reports the same shape (470 tok/s at
@@ -149,7 +151,7 @@ requirement including the template. No prefill was performed for that check.
 - Graph-side compact-bias reverse of `9cd1953`: built and tested, +22% at 32K only. Not
   promoted; stock remains the reference.
 - Launching a full 500K cold prefill: not done. The measured timing gate does not justify
-  a 20-28 hour run.
+  a ~24 hour run.
 
 ## Smallest next change supported by the measurements
 
@@ -160,7 +162,7 @@ requirement including the template. No prefill was performed for that check.
 2. **Time:** use the Linux/RADV path (external RDNA2 report: 665 tok/s at 24K vs our
    23.6-28.9) or implement sparse global prefill (guide Task 4B). Both are larger than a
    patch; the Linux path is an OS/system change and was not attempted here.
-3. **Do not** run 500K cold on this Windows/Vulkan path without accepting 20-28 hours.
+3. **Do not** run 500K cold on this Windows/Vulkan path without accepting ~24 hours.
 
 ## Reproduce
 
@@ -176,7 +178,7 @@ requirement including the template. No prefill was performed for that check.
 
 ## Honest limitations
 
-- Largest verified cold context is 32K, not 500K.
+- Largest verified cold context is 64K, not 500K.
 - 500K is allocation-only; no cold TTFT or decode is claimed at 500K.
 - "No swap" is judged by page-file delta and hard-fault activity, not by cgroup
   `MemorySwapMax=0` (unavailable on Windows).

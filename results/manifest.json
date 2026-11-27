@@ -231,6 +231,31 @@
       "log": "results/raw/patched-32k-q8"
     },
     {
+      "id": "stock-64k-q4",
+      "status": "pass",
+      "context": 69632,
+      "prompt_tokens": 64526,
+      "generated_tokens": 256,
+      "kv": "q4_0/q4_0",
+      "prefill_s": 3144.087,
+      "prefill_tok_s": 20.523,
+      "ttft_s": 3144.315,
+      "decode_s": 12.234,
+      "decode_tok_s": 20.844,
+      "decode_p50_ms": 47.69,
+      "decode_p95_ms": 48.3,
+      "load_s": 6.25,
+      "peak_adapter_mib": 9567,
+      "peak_shared_mib": 1345,
+      "peak_ws_mib": 9557,
+      "available_min_mib": 633,
+      "pages_input_max": 0,
+      "pagefile_delta_mib": -28,
+      "truncated": false,
+      "cache_n": 0,
+      "log": "results/raw/cold-64k-q4-stock-v2"
+    },
+    {
       "id": "alloc-500k-q4-ub1024",
       "status": "allocation-only",
       "context": 500736,
@@ -286,16 +311,18 @@
     "note": "32K attempt returned a safety refusal; remaining questions not run because cache_prompt did not reuse the prefix. Not a 500K result."
   },
   "projection": {
-    "method": "quadratic fit to the 32K prefill progress curve",
-    "stock_q8_500k_hours": 28.2,
-    "stock_f16_500k_hours": 20.3,
-    "note": "Projection is not a measured result. 500K cold prefill was not run."
+    "method": "quadratic fit to observed prompt-progress depth bins",
+    "stock_q4_64k_fit_500k_hours": 24.09,
+    "stock_q4_64k_fit_128k_hours": 2.45,
+    "stock_q8_32k_fit_500k_hours": 28.2,
+    "stock_f16_32k_fit_500k_hours": 20.3,
+    "note": "Projection is not a measured result. 500K cold prefill was not run. 128K is also above the 90-minute per-run budget."
   },
   "status": {
-    "largest_verified_cold_context": 32768,
-    "largest_verified_cold_prompt_tokens": 32554,
+    "largest_verified_cold_context": 69632,
+    "largest_verified_cold_prompt_tokens": 64526,
     "target_500k_cold": "NOT RUN, timing gate not met",
     "target_500k_allocation": "PASS at ub256 with zero page-file growth, q4 KV, --n-cpu-moe 14",
-    "swap": "zero page-file growth on 4K/32K completed runs; 500K ub256 allocation zero; 500K ub1024 allocation +233 MiB"
+    "swap": "zero or negative page-file growth on 4K/32K/64K completed runs; 500K ub256 allocation zero; 500K ub1024 allocation +233 MiB"
   }
 }
