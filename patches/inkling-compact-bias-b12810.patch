@@ -1,0 +1,203 @@
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index a96577f..3713262 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -1447,7 +1447,7 @@ void llm_graph_input_mem_hybrid_iswa_rel::set_input(const llama_ubatch * ubatch)
+     }
+ 
+     if (self_rel_pos->buffer) {
+-        attn_ctx->get_base()->set_input_relative_pos(self_rel_pos, ubatch, extent);
++        attn_ctx->get_base()->set_input_relative_pos(self_rel_pos, inp_attn->self_attn_mask.rows, ubatch, extent);
+     }
+ 
+     // swa tensors may not be allocated if there are no SWA attention layers
+@@ -1461,7 +1461,7 @@ void llm_graph_input_mem_hybrid_iswa_rel::set_input(const llama_ubatch * ubatch)
+     }
+ 
+     if (self_rel_pos_swa->buffer) {
+-        attn_ctx->get_swa()->set_input_relative_pos(self_rel_pos_swa, ubatch, extent_swa);
++        attn_ctx->get_swa()->set_input_relative_pos(self_rel_pos_swa, inp_attn->self_attn_mask_swa.rows, ubatch, extent_swa);
+     }
+ 
+     const int64_t n_rs = mctx->get_recr()->get_n_rs();
+@@ -1488,16 +1488,13 @@ bool llm_graph_input_mem_hybrid_iswa_rel::can_reuse(const llm_graph_params & par
+ 
+     const auto * attn_ctx = mctx->get_attn();
+ 
+-    // the masks are always dense, see build_inp_mem_hybrid_iswa_rel()
+-
+     // base tensors may not be allocated if there are no non-SWA attention layers
+     if (inp_attn->self_k_idxs && inp_attn->self_k_idxs->buffer) {
+         res &= inp_attn->self_k_idxs->ne[0] == params.ubatch.n_tokens;
+     }
+ 
+-    res &= can_reuse_kq_mask(inp_attn->self_attn_mask.raw, attn_ctx->get_base(), params.ubatch, params.cparams);
++    res &= can_reuse_attn_mask(inp_attn->self_attn_mask, attn_ctx->get_base(), params.ubatch, params.cparams);
+ 
+-    res &= self_rel_pos->ne[0] == attn_ctx->get_base()->get_n_kv();
+     res &= self_rel_pos->ne[1] == params.ubatch.n_tokens;
+ 
+     // swa tensors may not be allocated if there are no SWA attention layers
+@@ -1505,9 +1502,8 @@ bool llm_graph_input_mem_hybrid_iswa_rel::can_reuse(const llm_graph_params & par
+         res &= inp_attn->self_k_idxs_swa->ne[0] == params.ubatch.n_tokens;
+     }
+ 
+-    res &= can_reuse_kq_mask(inp_attn->self_attn_mask_swa.raw, attn_ctx->get_swa(), params.ubatch, params.cparams);
++    res &= can_reuse_attn_mask(inp_attn->self_attn_mask_swa, attn_ctx->get_swa(), params.ubatch, params.cparams);
+ 
+-    res &= self_rel_pos_swa->ne[0] == attn_ctx->get_swa()->get_n_kv();
+     res &= self_rel_pos_swa->ne[1] == params.ubatch.n_tokens;
+ 
+     res &= inp_rs->s_copy->ne[0] == mctx->get_recr()->get_n_rs();
+@@ -3214,6 +3210,23 @@ ggml_tensor * llm_graph_context::build_attn_mha(
+         GGML_ASSERT(n_kv_max >= 0 && n_kv_max <= INT32_MAX);
+         ggml_flash_attn_ext_set_n_kv_max(cur, static_cast<int32_t>(n_kv_max));
+         ggml_prec_set_acc(cur, GGML_PREC_F32);
++        if (bias_table) {
++            ggml_flash_attn_ext_add_indexed_bias(cur, bias_table, bias_indices);
++            const auto dev = model.dev_layer(il);
++            if (!cparams.offload_kqv || !dev || !ggml_backend_dev_supports_op(dev, cur)) {
++                ggml_flash_attn_ext_add_indexed_bias(cur, nullptr, nullptr);
++                cur->src[3] = dense_bias_mask();
++            } else if (kv_rows) {
++                // Looped layers can project Q and the bias on a different device from their KV cache.
++                for (int i = 0; i < ggml_backend_sched_get_n_backends(sched); ++i) {
++                    auto backend = ggml_backend_sched_get_backend(sched, i);
++                    if (ggml_backend_get_device(backend) == dev) {
++                        ggml_backend_sched_set_tensor_backend(sched, cur, backend);
++                        break;
++                    }
++                }
++            }
++        }
+ 
+         if (bias_table) {
+             ggml_flash_attn_ext_add_indexed_bias(cur, bias_table, bias_indices);
+@@ -4445,19 +4458,18 @@ llm_graph_input_mem_hybrid_iswa_rel * llm_graph_context::build_inp_mem_hybrid_is
+ 
+     auto inp_attn = std::make_unique<llm_graph_input_attn_kv_iswa>(hparams, cparams, attn_ctx);
+ 
+-    // dense masks: the bias is gathered by the distance to each cell of the K/V view
+     {
+         inp_attn->self_k_idxs = attn_ctx->get_base()->build_input_k_idxs(ctx0, ubatch);
+         inp_attn->self_v_idxs = attn_ctx->get_base()->build_input_v_idxs(ctx0, ubatch);
+ 
+-        inp_attn->self_attn_mask.raw = build_attn_inp_kq_mask(ctx0, attn_ctx->get_base(), ubatch, cparams);
++        inp_attn->self_attn_mask = build_attn_inp_attn_mask(ctx0, attn_ctx->get_base(), ubatch, cparams);
+     }
+ 
+     {
+         inp_attn->self_k_idxs_swa = attn_ctx->get_swa()->build_input_k_idxs(ctx0, ubatch);
+         inp_attn->self_v_idxs_swa = attn_ctx->get_swa()->build_input_v_idxs(ctx0, ubatch);
+ 
+-        inp_attn->self_attn_mask_swa.raw = build_attn_inp_kq_mask(ctx0, attn_ctx->get_swa(), ubatch, cparams);
++        inp_attn->self_attn_mask_swa = build_attn_inp_attn_mask(ctx0, attn_ctx->get_swa(), ubatch, cparams);
+     }
+ 
+     inp_attn->self_k_rot = attn_ctx->get_base()->get_k_rot();
+@@ -4468,11 +4480,11 @@ llm_graph_input_mem_hybrid_iswa_rel * llm_graph_context::build_inp_mem_hybrid_is
+ 
+     auto inp = std::make_unique<llm_graph_input_mem_hybrid_iswa_rel>(cparams, std::move(inp_attn), std::move(inp_rs), mctx_cur, extent, extent_swa);
+ 
+-    inp->self_rel_pos = ggml_new_tensor_2d(ctx0, GGML_TYPE_I32, attn_ctx->get_base()->get_n_kv(), ubatch.n_tokens);
++    inp->self_rel_pos = ggml_new_tensor_2d(ctx0, GGML_TYPE_I32, inp->get_attn()->self_attn_mask.raw->ne[0], ubatch.n_tokens);
+     ggml_set_input(inp->self_rel_pos);
+     ggml_set_name(inp->self_rel_pos, "attn_inp_rel_pos");
+ 
+-    inp->self_rel_pos_swa = ggml_new_tensor_2d(ctx0, GGML_TYPE_I32, attn_ctx->get_swa()->get_n_kv(), ubatch.n_tokens);
++    inp->self_rel_pos_swa = ggml_new_tensor_2d(ctx0, GGML_TYPE_I32, inp->get_attn()->self_attn_mask_swa.raw->ne[0], ubatch.n_tokens);
+     ggml_set_input(inp->self_rel_pos_swa);
+     ggml_set_name(inp->self_rel_pos_swa, "attn_inp_rel_pos_swa");
+ 
+@@ -4497,10 +4509,9 @@ ggml_tensor * llm_graph_context::build_attn(
+ 
+     const auto & attn_mask = is_swa ? inp_attn->self_attn_mask_swa : inp_attn->self_attn_mask;
+ 
+-    GGML_ASSERT(attn_mask.rows == nullptr);
+     ggml_tensor * indices = is_swa ? inp->self_rel_pos_swa : inp->self_rel_pos;
+ 
+-    return build_attn_iswa_impl(*this, inp_attn, wo, wo_b, wo_s, q_cur, k_cur, v_cur, nullptr, attn_mask.raw, nullptr,
++    return build_attn_iswa_impl(*this, inp_attn, wo, wo_b, wo_s, q_cur, k_cur, v_cur, nullptr, attn_mask.raw, attn_mask.rows,
+             sinks, nullptr, kq_scale, il, bias_table, indices);
+ }
+ 
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index 508d055..d90b754 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -787,8 +787,7 @@ public:
+ };
+ 
+ // hybrid iswa memory with a per-head attention bias that depends on the distance from the query to the cell (Inkling)
+-// the KQ masks are always dense (rows == nullptr) and are filled from the same cells as the distances, so that the bias
+-// gathered by distance lines up with the mask
++// The visibility mask and distances use the same cache cell order.
+ class llm_graph_input_mem_hybrid_iswa_rel : public llm_graph_input_i {
+ public:
+     llm_graph_input_mem_hybrid_iswa_rel(
+@@ -1549,6 +1548,7 @@ struct llm_graph_context {
+             uint32_t extent,
+             uint32_t extent_swa) const;
+ 
++    // Gather the per-head bias by distance and add it to the visibility mask.
+     ggml_tensor * build_attn(
+             llm_graph_input_mem_hybrid_iswa_rel * inp,
+             ggml_tensor * wo,
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index c744431..3a9ca81 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -2127,14 +2127,18 @@ bool llama_kv_cache::has_cell_ext() const {
+     return hparams.n_pos_per_embd() > 1 || hparams.ple_n_heads > 0;
+ }
+ 
+-void llama_kv_cache::set_input_relative_pos(ggml_tensor * dst, const llama_ubatch * ubatch, uint32_t extent) const {
++void llama_kv_cache::set_input_relative_pos(ggml_tensor * dst, const ggml_tensor * rows, const llama_ubatch * ubatch, uint32_t extent) const {
+     GGML_ASSERT(dst->type == GGML_TYPE_I32);
+     const int64_t n_kv = dst->ne[0];
++    GGML_ASSERT(!rows || (rows->ne[0] == n_kv && ggml_backend_buffer_is_host(rows->buffer)));
++    const int64_t n_tps = ubatch->n_tokens / (rows ? rows->ne[1] : 1);
+     std::vector<int32_t> data(n_kv * ubatch->n_tokens);
+     for (uint32_t i = 0; i < ubatch->n_tokens; ++i) {
+         const auto & cells = v_cells.at(seq_to_stream.at(ubatch->seq_id[i][0]));
++        const int32_t * list = rows ? (const int32_t *) rows->data + (i/n_tps)*n_kv : nullptr;
+         for (int64_t j = 0; j < n_kv; ++j) {
+-            const int64_t distance = cells.is_empty(j) ? -1 : int64_t(ubatch->pos[i]) - cells.pos_get(j);
++            const int64_t cell = list ? list[j] : j;
++            const int64_t distance = cell < 0 || cells.is_empty(cell) ? -1 : int64_t(ubatch->pos[i]) - cells.pos_get(cell);
+             data[i*n_kv + j] = distance >= 0 && distance < extent ? distance : extent;
+         }
+     }
+@@ -3249,8 +3253,8 @@ void llama_kv_cache_context::set_input_kpool(ggml_tensor * pool_idxs, ggml_tenso
+     kv->set_input_kpool(pool_idxs, pool_pos, pool_mask, tail_idxs, ubatch, sinfos[i_cur], kpool, n_kv);
+ }
+ 
+-void llama_kv_cache_context::set_input_relative_pos(ggml_tensor * dst, const llama_ubatch * ubatch, uint32_t extent) const {
+-    kv->set_input_relative_pos(dst, ubatch, extent);
++void llama_kv_cache_context::set_input_relative_pos(ggml_tensor * dst, const ggml_tensor * rows, const llama_ubatch * ubatch, uint32_t extent) const {
++    kv->set_input_relative_pos(dst, rows, ubatch, extent);
+ }
+ 
+ void llama_kv_cache_context::get_prev_tokens(const llama_ubatch & ubatch, uint32_t n, std::vector<llama_token> & res) const {
+diff --git a/src/llama-kv-cache.h b/src/llama-kv-cache.h
+index acff46e..4fb09ed 100644
+--- a/src/llama-kv-cache.h
++++ b/src/llama-kv-cache.h
+@@ -258,7 +258,7 @@ public:
+     //   tail_idxs [kpool, n_tokens]        I32: cells of the token's own pool, the token's cell for the members it does not have yet
+     void set_input_kpool(ggml_tensor * pool_idxs, ggml_tensor * pool_pos, ggml_tensor * pool_mask, ggml_tensor * tail_idxs,
+             const llama_ubatch * ubatch, const slot_info & sinfo, uint32_t kpool, uint32_t n_kv) const;
+-    void set_input_relative_pos(ggml_tensor * dst, const llama_ubatch * ubatch, uint32_t extent) const;
++    void set_input_relative_pos(ggml_tensor * dst, const ggml_tensor * rows, const llama_ubatch * ubatch, uint32_t extent) const;
+ 
+     // true if llama_kv_cell_ext holds information that has to survive a state save/restore
+     bool has_cell_ext() const;
+@@ -465,7 +465,7 @@ public:
+     void set_input_pos_bucket(ggml_tensor * dst, const llama_ubatch * ubatch) const;
+     void set_input_kpool(ggml_tensor * pool_idxs, ggml_tensor * pool_pos, ggml_tensor * pool_mask, ggml_tensor * tail_idxs,
+             const llama_ubatch * ubatch, uint32_t kpool) const;
+-    void set_input_relative_pos(ggml_tensor * dst, const llama_ubatch * ubatch, uint32_t extent) const;
++    void set_input_relative_pos(ggml_tensor * dst, const ggml_tensor * rows, const llama_ubatch * ubatch, uint32_t extent) const;
+ 
+     // see llama_kv_cache::get_prev_tokens()
+     void get_prev_tokens(const llama_ubatch & ubatch, uint32_t n, std::vector<llama_token> & res) const;

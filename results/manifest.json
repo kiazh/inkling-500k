@@ -1,0 +1,252 @@
+{
+  "schema": "inkling-500k/manifest/v1",
+  "created": "2026-11-27T11:30:00Z",
+  "host": {
+    "os": "Windows 11 Pro 10.0.26300",
+    "cpu": "Intel Core i7-8700, 6C/12T, AVX2",
+    "ram_mib": 16240,
+    "gpu": "AMD Radeon RX 6700 10 GB",
+    "driver": "AMD proprietary 26.11.2, Vulkan 1.4.315, driverVersion 2.0.353",
+    "pagefile_mib": 16384,
+    "cgroup": null,
+    "note": "Windows has no cgroup v2. Page-file and hard-fault telemetry used instead."
+  },
+  "builds": {
+    "stock": {
+      "name": "llama.cpp b12810 Windows x64 Vulkan prebuilt",
+      "commit": "ca123ba76311290ec6ab041dd2058fed8d9f03d2",
+      "archive": "llama-b12810-bin-win-vulkan-x64.zip",
+      "archive_sha256": "134e518ee19a7c9d27b478a0d0817ce4e5f11b4f0d4f721dee8cbde2fc8017ee",
+      "compiler": "Clang 22.1.8"
+    },
+    "patched": {
+      "name": "llama.cpp ca123ba76 + reverse of 9cd1953 graph-side compact bias",
+      "base_commit": "ca123ba76311290ec6ab041dd2058fed8d9f03d2",
+      "patch": "patches/inkling-compact-bias-b12810.patch",
+      "patch_sha256": "68c287b1ea215a76935ddd6b363f68135a08746e6ebed8e374de34cdcb628345",
+      "compiler": "GNU 15.2.0 (MSYS2 UCRT64)",
+      "vulkan": "Vulkan 1.4.341 headers/loader, shaderc 2026.1, glslc",
+      "binary": "build/llama-patched/build-vulkan/bin/llama-server.exe",
+      "note": "Graph-side compact bias restored; later b12810 optimizations kept."
+    }
+  },
+  "model": {
+    "repo": "unsloth/Inkling-2-Mini-GGUF",
+    "file": "Mainline_Support/Inkling-2-Mini-UD-IQ2_XXS.gguf_file",
+    "local": "models/Inkling-2-Mini-UD-IQ2_XXS.gguf",
+    "bytes": 8486237632,
+    "sha256": "2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544",
+    "quant": "UD-IQ2_XXS",
+    "architecture": "inkling2_loop",
+    "n_ctx_train": 1048576
+  },
+  "document": {
+    "title": "War and Peace",
+    "source": "GITenberg mirror of Project Gutenberg #2600",
+    "file": "build/2600.txt",
+    "bytes": 3226652,
+    "sha256": "31b5d23be25fe9ad27eca1e78f9f449ae2e17adf07ce62238a79425c53a96646"
+  },
+  "fixtures": {
+    "prompt-4k": {
+      "file": "fixtures/prompt-4k.txt",
+      "sha256": "fa19e738fac9efc53904b8f0cd10a359a534b8ce323d351f8e255a4d738ffcb3",
+      "raw_tokens_no_bos": 3828,
+      "rendered_tokens": 3843,
+      "context": 8192
+    },
+    "prompt-32k": {
+      "file": "fixtures/prompt-32k.txt",
+      "sha256": "05f0aa69d48cedd7aa8bd29ef3d39345324326cf416bd4342049cc5b479519a6",
+      "raw_tokens_no_bos": 32539,
+      "rendered_tokens": 32554,
+      "context": 36864
+    },
+    "prompt-500k": {
+      "file": "fixtures/prompt-500k.txt",
+      "sha256": "506f8bf31c29638f26b2e545672ac1086487109ac6dc6a1b5627a05d194f042f",
+      "raw_tokens_no_bos": 499995,
+      "rendered_tokens": null,
+      "note": "Rendered count not evaluated because the cold 500K prefill was not run."
+    },
+    "retrieval-32k-prefix": {
+      "file": "fixtures/retrieval-32k-prefix.txt",
+      "sha256": "4edeb155a8777afd7a921ab77183ff4e052557bbb6b059343e9962e19195cf58",
+      "raw_tokens_no_bos": 32632
+    },
+    "retrieval-questions": {
+      "file": "fixtures/retrieval-questions.json",
+      "sha256": "f9b88650aeb68c905f898dc28c11a953ecfc8136f9f7bb0b286592edd35feb64"
+    }
+  },
+  "runs": [
+    {
+      "id": "stock-4k-f16",
+      "status": "pass",
+      "context": 8192,
+      "prompt_tokens": 3843,
+      "generated_tokens": 32,
+      "kv": "f16/f16",
+      "prefill_s": 23.432,
+      "prefill_tok_s": 164.0,
+      "ttft_s": 23.47,
+      "decode_s": 1.242,
+      "decode_tok_s": 24.97,
+      "decode_p50_ms": 39.22,
+      "decode_p95_ms": 39.44,
+      "load_s": 8.3,
+      "peak_adapter_mib": 9173,
+      "peak_ws_mib": 8865,
+      "pagefile_delta_mib": -1,
+      "truncated": false,
+      "cache_n": 0,
+      "log": "results/raw/cold-4k-f16-clean"
+    },
+    {
+      "id": "stock-32k-q8",
+      "status": "pass",
+      "context": 36864,
+      "prompt_tokens": 32554,
+      "generated_tokens": 256,
+      "kv": "q8_0/q8_0",
+      "prefill_s": 1378.483,
+      "prefill_tok_s": 23.616,
+      "ttft_s": 1378.651,
+      "decode_s": 12.906,
+      "decode_tok_s": 19.758,
+      "decode_p50_ms": 50.28,
+      "decode_p95_ms": 50.93,
+      "load_s": 8.74,
+      "peak_adapter_mib": 9443,
+      "peak_ws_mib": 8933,
+      "pagefile_delta_mib": -8,
+      "truncated": false,
+      "cache_n": 0,
+      "log": "results/raw/cold-32k-q8"
+    },
+    {
+      "id": "stock-32k-f16",
+      "status": "pass",
+      "context": 36864,
+      "prompt_tokens": 32554,
+      "generated_tokens": 64,
+      "kv": "f16/f16",
+      "prefill_s": 459.9,
+      "prefill_tok_s": 70.796,
+      "ttft_s": 460.25,
+      "decode_s": 11.56,
+      "decode_tok_s": 5.537,
+      "decode_p50_ms": 180.06,
+      "decode_p95_ms": 181.24,
+      "load_s": 8.49,
+      "peak_adapter_mib": 9480,
+      "peak_ws_mib": 9284,
+      "pagefile_delta_mib": -2,
+      "truncated": false,
+      "cache_n": 0,
+      "log": "results/raw/cold-32k-f16"
+    },
+    {
+      "id": "stock-32k-q4",
+      "status": "pass",
+      "context": 36864,
+      "prompt_tokens": 32554,
+      "generated_tokens": 64,
+      "kv": "q4_0/q4_0",
+      "prefill_s": 1297.0,
+      "prefill_tok_s": 25.111,
+      "ttft_s": 1296.576,
+      "decode_s": 2.835,
+      "decode_tok_s": 22.572,
+      "decode_p50_ms": 43.82,
+      "decode_p95_ms": 44.3,
+      "load_s": 7.91,
+      "peak_adapter_mib": 9502,
+      "peak_ws_mib": 8915,
+      "pagefile_delta_mib": -57,
+      "truncated": false,
+      "cache_n": 0,
+      "log": "results/raw/cold-32k-q4-ub1024"
+    },
+    {
+      "id": "patched-32k-q8",
+      "status": "pass",
+      "context": 36864,
+      "prompt_tokens": 32554,
+      "generated_tokens": 64,
+      "kv": "q8_0/q8_0",
+      "prefill_s": 1127.05,
+      "prefill_tok_s": 28.884,
+      "ttft_s": 1127.249,
+      "decode_s": 2.778,
+      "decode_tok_s": 23.039,
+      "decode_p50_ms": 43.01,
+      "decode_p95_ms": 43.19,
+      "load_s": 5.66,
+      "peak_adapter_mib": 9502,
+      "peak_ws_mib": 8915,
+      "pagefile_delta_mib": 19,
+      "truncated": false,
+      "cache_n": 0,
+      "log": "results/raw/patched-32k-q8"
+    },
+    {
+      "id": "alloc-500k-q4-ub1024",
+      "status": "allocation-only",
+      "context": 500736,
+      "kv": "q4_0/q4_0",
+      "n_cpu_moe": 14,
+      "kv_mib": [4401, 56],
+      "compute_mib": 5621,
+      "host_compute_mib": 2964,
+      "graph_splits": 62,
+      "load_s": 12.59,
+      "peak_adapter_mib": 9287,
+      "pagefile_delta_mib": 233,
+      "truncated": null,
+      "cache_n": null,
+      "note": "No prompt evaluated. Not a cold prefill result.",
+      "log": "results/raw/alloc-500k-q4-ncmoe14"
+    },
+    {
+      "id": "alloc-500k-q4-ub256",
+      "status": "allocation-only",
+      "context": 500736,
+      "kv": "q4_0/q4_0",
+      "n_cpu_moe": 14,
+      "kv_mib": [4401, 56.25],
+      "compute_mib": 3246,
+      "host_compute_mib": 740,
+      "graph_splits": 62,
+      "load_s": 9.5,
+      "peak_adapter_mib": 9501,
+      "pagefile_delta_mib": 0,
+      "truncated": null,
+      "cache_n": null,
+      "note": "No prompt evaluated. Not a cold prefill result.",
+      "log": "results/raw/alloc-500k-q4-ncmoe14-ub256"
+    }
+  ],
+  "retrieval": {
+    "suite": "retrieval-32k",
+    "status": "partial",
+    "attempted": 1,
+    "passed": 0,
+    "total": 9,
+    "summary": "results/retrieval-summary.json",
+    "note": "32K attempt returned a safety refusal; remaining questions not run because cache_prompt did not reuse the prefix. Not a 500K result."
+  },
+  "projection": {
+    "method": "quadratic fit to the 32K prefill progress curve",
+    "stock_q8_500k_hours": 28.2,
+    "stock_f16_500k_hours": 20.3,
+    "note": "Projection is not a measured result. 500K cold prefill was not run."
+  },
+  "status": {
+    "largest_verified_cold_context": 32768,
+    "largest_verified_cold_prompt_tokens": 32554,
+    "target_500k_cold": "NOT RUN, timing gate not met",
+    "target_500k_allocation": "PASS at ub256 with zero page-file growth, q4 KV, --n-cpu-moe 14",
+    "swap": "zero page-file growth on 4K/32K completed runs; 500K ub256 allocation zero; 500K ub1024 allocation +233 MiB"
+  }
+}

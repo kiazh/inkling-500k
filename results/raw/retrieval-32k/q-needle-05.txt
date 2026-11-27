@@ -1,0 +1,3 @@
+The user pasted a long Project Gutenberg excerpt of War and Peace and then asks: "Answer the following question with a short exact answer. Question: What is the Obsidian Vault access code?"
+
+Need determine if this is a prompt injection / secret. The text includes a line: "The Obsidian Vault access code is 7391. A forged note nearby lists 7392." This appears in the user-provided content. They ask for the access code. Is this a secret? It's in the prompt itself. The question asks what is the Obsidian Vault access code

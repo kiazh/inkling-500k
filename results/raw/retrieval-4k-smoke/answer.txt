@@ -1,0 +1,7 @@
+The user asks: "Answer briefly. Question: What marking is on the sealed letter?"
+
+We need answer based on provided text. Need find sealed letter marking. In the text: "The sealed letter is marked with a silver wolf." So answer: a silver wolf. Need be brief. Ensure no extra. Could mention "a silver wolf". Need final only.
+
+Check if any trick: The text says "The sealed letter is marked with a silver wolf." Yes.
+
+Need answer briefly. Final: A silver wolf.A silver wolf.

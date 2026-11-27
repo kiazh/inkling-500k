@@ -1,0 +1,10 @@
+models/
+build/
+fixtures/
+logs/
+results/raw/*.large
+__pycache__/
+*.pyc
+.venv/
+results/raw/**/request.json
+

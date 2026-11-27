@@ -1,0 +1,30 @@
+{
+  "suite": "retrieval-32k",
+  "status": "partial",
+  "note": "Separate from the cold performance run. Not a 500K result.",
+  "attempted": 1,
+  "passed": 0,
+  "total": 9,
+  "items": [
+    {
+      "id": "needle-05",
+      "category": "single-needle",
+      "status": "safety-refusal",
+      "prompt_n": 32656,
+      "cache_n": 0,
+      "predicted_n": 128,
+      "prefill_s": 1296.0,
+      "answer": "The response analyzed whether the in-prompt access code was a secret and did not give a clean short extraction.",
+      "log": "results/raw/retrieval-32k/q-needle-05.txt"
+    }
+  ],
+  "not_run": {
+    "count": 8,
+    "reason": "cache_prompt=true did not reuse the 32K prefix; a 4K control with a repeated 3,176-token prefix still reported cache_n=0. Each remaining query would need another ~22-minute prefill."
+  },
+  "control": {
+    "id": "4k-benign-needle",
+    "result": "The model located 'silver wolf' in its reasoning within 128 tokens but did not emit a clean short final answer.",
+    "log": "results/raw/retrieval-4k-smoke/answer.txt"
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "schema": "inkling-500k/experiment/v1",
+  "note": "Example configuration. Paths are resolved relative to the repo root. The binary and model are pinned; do not silently substitute another build or quant.",
+  "build": {
+    "name": "llama.cpp b12810 Vulkan Windows x64",
+    "commit": "ca123ba76",
+    "binary_dir": "build/b12810-vulkan",
+    "backend": "vulkan"
+  },
+  "patched_build": {
+    "name": "llama.cpp ca123ba76 + reverse of 9cd1953 graph-side compact bias",
+    "base_commit": "ca123ba76311290ec6ab041dd2058fed8d9f03d2",
+    "patch": "patches/inkling-compact-bias-b12810.patch",
+    "patch_sha256": "68c287b1ea215a76935ddd6b363f68135a08746e6ebed8e374de34cdcb628345",
+    "binary_dir": "build/llama-patched/build-vulkan/bin",
+    "note": "Measured +22% prefill at 32K; not a 500K solution."
+  },
+  "model": {
+    "path": "models/Inkling-2-Mini-UD-IQ2_XXS.gguf",
+    "repo": "unsloth/Inkling-2-Mini-GGUF",
+    "file": "Mainline_Support/Inkling-2-Mini-UD-IQ2_XXS.gguf_file",
+    "hf_lfs_sha256": "2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544",
+    "quant": "UD-IQ2_XXS"
+  },
+  "host_limits": {
+    "os": "windows",
+    "cgroup": null,
+    "memory_cap_gib": null,
+    "swap_cap": null,
+    "note": "Windows has no cgroup v2. No hard cap is claimed; page-file and hard-fault telemetry are recorded instead."
+  },
+  "runtime": {
+    "gpu_layers": 99,
+    "split_mode": "none",
+    "main_gpu": 0,
+    "flash_attn": "on",
+    "cache_type_k": "q4_0",
+    "cache_type_v": "q4_0",
+    "batch_size": 2048,
+    "ubatch_size": 512,
+    "threads": 8,
+    "threads_batch": 12,
+    "swa_full": false,
+    "no_context_shift": true,
+    "no_mmap": true,
+    "jinja": true,
+    "n_cpu_moe": 0,
+    "override_tensor": [],
+    "moe_cache_mib": null
+  },
+  "generation": {
+    "max_tokens": 256,
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "min_p": 0.0,
+    "seed": 42
+  },
+  "cases": [
+    {"id": "baseline-4k", "context": 4096, "prompt_tokens_target": 3800, "kind": "baseline"},
+    {"id": "baseline-32k", "context": 32768, "prompt_tokens_target": 32000, "kind": "baseline"},
+    {"id": "ladder-64k", "context": 65536, "prompt_tokens_target": 64000, "kind": "ladder"},
+    {"id": "ladder-128k", "context": 131072, "prompt_tokens_target": 128000, "kind": "ladder"},
+    {"id": "ladder-256k", "context": 262144, "prompt_tokens_target": 256000, "kind": "ladder"},
+    {"id": "target-500k", "context": 500512, "prompt_tokens_target": 500000, "kind": "target"},
+    {"id": "alloc-500k", "context": 500512, "prompt_tokens_target": 0, "kind": "allocation_only", "n_cpu_moe": 14, "ubatch_size": 256}
+  ],
+  "telemetry": {
+    "sample_interval_ms": 200,
+    "vram_counter": "\\GPU Process Memory(*)\\Dedicated Usage",
+    "adapter_counter": "\\GPU Adapter Memory(*)\\Dedicated Usage",
+    "process_counters": [
+      "\\Process(*)\\Working Set",
+      "\\Process(*)\\Private Bytes",
+      "\\Process(*)\\Page File Bytes",
+      "\\Process(*)\\Page File Bytes Peak"
+    ],
+    "system_counters": [
+      "\\Memory\\Pages Input/sec",
+      "\\Memory\\Available Bytes"
+    ],
+    "pagefile_poll_ms": 1000,
+    "watchdog": {
+      "script": "scripts/watchdog.ps1",
+      "stall_minutes": 5,
+      "pagefile_growth_mib": 512,
+      "poll_seconds": 10
+    }
+  },
+  "evidence": {
+    "ledger": "results/ledger.jsonl",
+    "ledger_format": "machina.bench.ledger.RunRecord JSONL",
+    "raw_logs": "results/raw/",
+    "manifest": "results/manifest.json"
+  }
+}

@@ -1,0 +1,21 @@
+0.00.171.389 I srv  llama_server: initializing ...
+0.00.171.400 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.172.179 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.175.690 I srv    load_model: loading model '.\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.820.025 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.133.335 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.07.252.322 I cmn          init: llama threadpool init, n_threads = 6
+0.07.443.085 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 8192, kv_unified = 'false'
+0.07.447.407 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.07.447.436 I srv  server_run_i: model loaded
+0.07.450.816 I srv  server_on_li: listening on http://127.0.0.1:8091
+0.07.760.700 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.07.760.736 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.11.937.623 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2048, progress = 0.53, t =   4.18 s / 490.32 tokens per second
+0.32.851.146 I slot print_timing: id  0 | task 0 | n_gen =    115, tg =  37.88 t/s, tg_3s =  38.21 t/s
+0.33.192.138 I slot print_timing: id  0 | task 0 | prompt eval time =   22080.58 ms /  3846 tokens (    5.74 ms per token,   174.18 tokens per second)
+0.33.192.146 I slot print_timing: id  0 | task 0 |        eval time =    3350.86 ms /   128 tokens (   26.38 ms per token,    37.90 tokens per second)
+0.33.192.147 I slot print_timing: id  0 | task 0 |       total time =   25431.44 ms /  3974 tokens
+0.33.192.148 I slot print_timing: id  0 | task 0 |    graphs reused =        126
+0.33.192.148 I slot print_timing: id  0 | task 0 |   graph reallocs =          4    /     3        (same size) / (changed size)
+0.33.192.331 I slot      release: id  0 | task 0 | stop processing: n_tokens = 3973, truncated = 0

@@ -1,0 +1,4 @@
+pf_before_MiB=1764
+ready=True exited=False load_s=9.5
+adapter_dedicated_MiB=9501
+pf_after_MiB=1764

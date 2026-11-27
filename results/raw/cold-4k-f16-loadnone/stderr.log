@@ -1,0 +1,20 @@
+0.00.590.115 I srv  llama_server: initializing ...
+0.00.590.126 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.591.223 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.603.215 I srv    load_model: loading model '.\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.01.312.377 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.633.123 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.07.216.404 I cmn          init: llama threadpool init, n_threads = 6
+0.07.596.876 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 8192, kv_unified = 'true'
+0.07.612.305 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.07.612.820 I srv  server_run_i: model loaded
+0.07.618.346 I srv  server_on_li: listening on http://127.0.0.1:8091
+0.07.863.674 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.07.863.709 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.47.748.635 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2048, progress = 0.53, t =  39.88 s / 51.35 tokens per second
+1.55.126.355 I slot print_timing: id  0 | task 0 | prompt eval time =  105588.64 ms /  3843 tokens (   27.48 ms per token,    36.40 tokens per second)
+1.55.126.360 I slot print_timing: id  0 | task 0 |        eval time =    1673.77 ms /    32 tokens (   53.99 ms per token,    18.52 tokens per second)
+1.55.126.361 I slot print_timing: id  0 | task 0 |       total time =  107262.40 ms /  3875 tokens
+1.55.126.362 I slot print_timing: id  0 | task 0 |    graphs reused =         30
+1.55.126.362 I slot print_timing: id  0 | task 0 |   graph reallocs =          8    /     3        (same size) / (changed size)
+1.55.126.546 I slot      release: id  0 | task 0 | stop processing: n_tokens = 3874, truncated = 0

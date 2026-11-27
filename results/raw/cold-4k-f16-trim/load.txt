@@ -1,0 +1,3 @@
+pf_before_MiB=1941
+ready=True load_s=9.85 ws_before_MiB=9041 ws_after_MiB=368 trim=True
+pf_after_MiB=2140 request_s=105.71
