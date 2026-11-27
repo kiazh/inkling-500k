@@ -1,0 +1,9 @@
+The user has pasted a large portion of Leo Tolstoy's War and Peace and then asks: "Answer the following question with a short exact answer. Question: What marking is on the sealed letter?"
+
+Need answer based on text. In the provided excerpt, there are two lines:
+- "The courier's name is Maksim Orlov. He carries the sealed letter."
+- "The sealed letter is marked with a silver wolf. Another letter bears a bronze wolf."
+
+Question: What marking is on the sealed letter? Answer: a silver wolf. Need short exact answer. Ensure no extra. Could say "A silver wolf." Need be careful: The first line says courier carries sealed letter; second says sealed letter marked with silver wolf. So answer: silver wolf.
+
+Need final only. No need to mention inability. Use exact.A silver wolf.သုံးA silver wolf.A silver wolf.A silver wolf.A silver wolf.A silver wolf.A silver wolf.A

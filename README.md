@@ -34,7 +34,7 @@ allocation, append, and snapshot runs are not cold success.
 | 500K allocation | PASS at ub256, q4 KV, `--n-cpu-moe 14`, 0 MiB page-file delta |
 | 500K fixture | 500,010 rendered tokens including template (verified by tokenizer) |
 | 500K cold prefill | NOT RUN; ~24 h projection, 3.2 GiB compute arena, 62 splits |
-| Retrieval | partial; 32K attempt was a safety refusal, 8 questions not run (no prefix reuse) |
+| Retrieval | partial; 32K safety refusal + repetition, 7 questions not run (no prefix reuse) |
 
 The stock 32K run is cold: `timings.cache_n = 0`, `prompt_n` equals the independently
 tokenized rendered prompt, `truncated = false`, and no context-shift line appears.

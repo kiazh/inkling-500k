@@ -167,12 +167,16 @@ tok/s); it did not remove the cost.
 
 ## Retrieval (partial)
 
-See `results/retrieval-summary.json`. The 32K attempt returned a safety refusal on the
-"vault access code" needle; the remaining eight questions were not run because
-`cache_prompt=true` did not reuse the 32K prefix (a 4K control with a repeated 3,176-token
-prefix still reported `cache_n=0`), so each would need another ~22-minute prefill.
+See `results/retrieval-summary.json` and `results/retrieval-32k-benign-summary.json`.
+Two 32K queries were attempted:
 
-A benign 4K control ("The sealed letter is marked with a silver wolf.") shows the model
-locates the fact in its reasoning, but it did not emit a clean short final answer within
-128 tokens. This is a quality/safety limitation of the IQ2_XXS model, not a cold
-performance result, and no 500K retrieval is claimed.
+- "vault access code" needle: safety refusal, no clean extraction.
+- benign "sealed letter" needle: the model found "A silver wolf" in the text, then looped
+  the phrase repeatedly and appended non-ASCII output. The scorer classifies this as
+  `repetition`, not a pass.
+
+The remaining seven questions were not run because `cache_prompt=true` did not reuse the
+32K prefix (a 4K control with a repeated 3,176-token prefix still reported `cache_n=0`),
+so each would need another ~22-minute prefill. A 4K benign control also located the fact
+only in reasoning, with no clean final answer. These are quality/safety limitations of the
+IQ2_XXS model, not a cold performance result; no 500K retrieval is claimed.

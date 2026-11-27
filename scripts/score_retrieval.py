@@ -38,6 +38,19 @@ REASONING_RE = re.compile(
     r"(?i)\b(the user asks|the user wants|we need|need (?:to )?(?:answer|determine)|"
     r"let(?:'s| us) (?:think|check|reason)|step by step|analysis)\b"
 )
+SEGMENT_RE = re.compile(r"(?<=[.!?])\s*|\n+")
+
+
+def repeated_segment(text: str, minimum: int = 4) -> str | None:
+    counts: dict[str, int] = {}
+    for segment in SEGMENT_RE.split(text or ""):
+        normalized = " ".join(segment.lower().split())
+        if len(normalized) < 8:
+            continue
+        counts[normalized] = counts.get(normalized, 0) + 1
+        if counts[normalized] >= minimum:
+            return normalized
+    return None
 
 
 def extract_final(text: str) -> str | None:
@@ -53,6 +66,8 @@ def classify(text: str) -> tuple[str, str | None]:
     final = extract_final(text)
     if REFUSAL_RE.search(text):
         return "refusal", final
+    if repeated_segment(text):
+        return "repetition", final
     if final is not None:
         return "answer", final
     if REASONING_RE.search(text):

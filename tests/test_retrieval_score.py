@@ -25,6 +25,11 @@ class RetrievalScoreTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual(result["class"], "reasoning-only")
 
+    def test_repetition_is_not_a_pass(self) -> None:
+        result = score_text("A silver wolf. A silver wolf. A silver wolf. A silver wolf.", ["silver wolf"], [])
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["class"], "repetition")
+
     def test_truncated_final_is_not_a_pass(self) -> None:
         result = score_text("Final answer: 739", ["7391"], [])
         self.assertFalse(result["passed"])

@@ -2,7 +2,7 @@
   "suite": "retrieval-32k",
   "status": "partial",
   "note": "Separate from the cold performance run. Not a 500K result.",
-  "attempted": 1,
+  "attempted": 2,
   "passed": 0,
   "total": 9,
   "items": [
@@ -16,10 +16,23 @@
       "prefill_s": 1296.0,
       "answer": "The response analyzed whether the in-prompt access code was a secret and did not give a clean short extraction.",
       "log": "results/raw/retrieval-32k/q-needle-05.txt"
+    },
+    {
+      "id": "letter-50",
+      "category": "single-needle",
+      "status": "repetition",
+      "prompt_n": 32654,
+      "cache_n": 0,
+      "predicted_n": 256,
+      "prefill_s": 1317.8,
+      "decode_s": 11.2,
+      "answer": "The model found 'A silver wolf' in the text, then looped the phrase repeatedly and appended non-ASCII output; no clean final answer.",
+      "log": "results/raw/retrieval-32k-benign-single/answer.txt",
+      "scorer": "results/retrieval-32k-benign-summary.json"
     }
   ],
   "not_run": {
-    "count": 8,
+    "count": 7,
     "reason": "cache_prompt=true did not reuse the 32K prefix; a 4K control with a repeated 3,176-token prefix still reported cache_n=0. Each remaining query would need another ~22-minute prefill."
   },
   "control": {

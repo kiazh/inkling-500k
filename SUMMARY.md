@@ -121,11 +121,14 @@ requirement including the template. No prefill was performed for that check.
 - 4K benign needle ("The sealed letter is marked with a silver wolf."): the model located
   the fact in its reasoning (the text contains "silver wolf"), but did not emit a clean
   short final answer within 128 tokens.
-- 32K needle ("The Obsidian Vault access code is 7391."): the first query returned a
-  safety refusal/analysis, not a clean extraction. The remaining eight questions were
-  **NOT RUN**: `cache_prompt=true` did not reuse the 32K prefix (verified at 4K, where a
-  repeated 3,176-token prefix still gave `cache_n=0`), so each query would require another
-  ~22-minute prefill.
+- 32K needle ("The Obsidian Vault access code is 7391."): safety refusal/analysis, not a
+  clean extraction.
+- Benign 32K needle ("The sealed letter is marked with a silver wolf."): the model found
+  "A silver wolf" in the text, then looped the phrase repeatedly and appended non-ASCII
+  output. The scorer classifies this as `repetition`, not a pass.
+- The remaining seven questions were **NOT RUN**: `cache_prompt=true` did not reuse the
+  32K prefix (verified at 4K, where a repeated 3,176-token prefix still gave `cache_n=0`),
+  so each query would require another ~22-minute prefill.
 - No retrieval result is claimed as a 500K result.
 
 ## Diagnosis: why 500K is blocked
@@ -184,8 +187,8 @@ requirement including the template. No prefill was performed for that check.
   `MemorySwapMax=0` (unavailable on Windows).
 - The document is public domain; "previously unseen" cannot be proven for the model's
   training data. The performance proof is cold/no prefix reuse, not novel content.
-- Retrieval is partial and the 32K attempt hit a safety refusal; quality results at 500K
-  are unknown.
+- Retrieval is partial: one 32K safety refusal and one 32K repetition failure; the
+  remaining seven questions were not run. Quality results at 500K are unknown.
 - Per-tensor quant mix was not exhaustively dumped; the GGUF reports IQ2_XXS at 2.0625 bpw
   and `token_embd` is `iq4_xs`.
 - PCIe link width/generation was not readable on this Windows host.

@@ -304,11 +304,12 @@
   "retrieval": {
     "suite": "retrieval-32k",
     "status": "partial",
-    "attempted": 1,
+    "attempted": 2,
     "passed": 0,
     "total": 9,
     "summary": "results/retrieval-summary.json",
-    "note": "32K attempt returned a safety refusal; remaining questions not run because cache_prompt did not reuse the prefix. Not a 500K result."
+    "benign_single": "results/retrieval-32k-benign-summary.json",
+    "note": "First 32K query was a safety refusal; the benign 32K single-needle query found the fact but looped it (repetition). Remaining 7 questions not run because cache_prompt did not reuse the prefix. Not a 500K result."
   },
   "projection": {
     "method": "quadratic fit to observed prompt-progress depth bins",

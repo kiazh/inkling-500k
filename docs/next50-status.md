@@ -29,7 +29,7 @@ not by an observed allocation failure.
 | 20 | Partial | Upstream #32752 and #32898 reviewed; no other Vulkan candidate was built. #33116 fusions are not bundled |
 | 21 | Done (fixture) | Benign 32K prefix `fixtures/retrieval-32k-benign-prefix.txt`; tokenization pending until GPU is free |
 | 22 | Done | `scripts/score_retrieval.py` separates answer/refusal/reasoning-only; 7 unit tests |
-| 23 | Partial | 4K benign smoke located "silver wolf" in reasoning but did not emit a clean final answer; 32K benign query pending/blocked by time |
+| 23 | Done (negative) | 32K benign single-needle query found "A silver wolf" then looped it; scorer classifies `repetition`, 0/1. 4K benign smoke was reasoning-only. Full suite not run |
 | 24 | Done (diagnosis) | 4K repeated 3,176-token prefix still returned `cache_n=0`; warm reuse is not proven. Negative early-token control not run |
 | 25 | Blocked | No Linux/RADV environment; no OS install authorized |
 | 26 | Blocked | No RADV run, so no matched Windows/RADV comparison |
@@ -47,4 +47,4 @@ not by an observed allocation failure.
 | 47 | Done | Patches reviewed: stock default, compact patch opt-in experiment, chunked rejected, rollback is the stock binary |
 | 48 | Done | Manifest, runbook, patch hashes, raw artifact paths; no weights/large traces committed |
 | 49 | Done (64K pass) | `SUMMARY.md`, `results/summary.md`; highest verified rung is 64K, 500K is allocation-only with a 24 h projection |
-| 50 | Pending | Final handoff after the 64K run and any eligible retrieval |
+| 50 | Done | `docs/handoff.md`; final result is 64K cold, 500K allocation-only, retrieval partial with refusal/repetition |

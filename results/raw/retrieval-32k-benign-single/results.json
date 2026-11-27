@@ -1,0 +1,13 @@
+[
+  {
+    "id": "letter-50",
+    "category": "single-needle",
+    "question": "What marking is on the sealed letter?",
+    "answer": "The user has pasted a large portion of Leo Tolstoy's War and Peace and then asks: \"Answer the following question with a short exact answer. Question: What marking is on the sealed letter?\"\n\nNeed answer based on text. In the provided excerpt, there are two lines:\n- \"The courier's name is Maksim Orlov. He carries the sealed letter.\"\n- \"The sealed letter is marked with a silver wolf. Another letter bears a bronze wolf.\"\n\nQuestion: What marking is on the sealed letter? Answer: a silver wolf. Need short exact answer. Ensure no extra. Could say \"A silver wolf.\" Need be careful: The first line says courier carries sealed letter; second says sealed letter marked with silver wolf. So answer: silver wolf.\n\nNeed final only. No need to mention inability. Use exact.A silver wolf.\u101e\u102f\u1036\u1038A silver wolf.A silver wolf.A silver wolf.A silver wolf.A silver wolf.A silver wolf.A",
+    "prompt_n": 32654,
+    "cache_n": 0,
+    "predicted_n": 256,
+    "prefill_s": 1317.8,
+    "decode_s": 11.2
+  }
+]

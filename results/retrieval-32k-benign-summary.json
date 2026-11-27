@@ -1,0 +1,26 @@
+{
+  "suite": "retrieval-32k",
+  "note": "Separate from the cold performance run. Warm prefix reuse must be proven by cache_n.",
+  "passed": 0,
+  "total": 1,
+  "score": 0.0,
+  "items": [
+    {
+      "id": "letter-50",
+      "category": "single-needle",
+      "class": "repetition",
+      "final": null,
+      "passed": false,
+      "missing": [
+        "silver wolf"
+      ],
+      "forbidden_present": [],
+      "answer": "The user has pasted a large portion of Leo Tolstoy's War and Peace and then asks: \"Answer the following question with a short exact answer. Question: What marking is on the sealed letter?\"\n\nNeed answer based on text. In the provided excerpt, there are two lines:\n- \"The courier's name is Maksim Orlov. He carries the sealed letter.\"\n- \"The sealed letter is marked with a silver wolf. Another letter b",
+      "prompt_n": 32654,
+      "cache_n": 0,
+      "predicted_n": 256,
+      "prefill_s": 1317.8,
+      "decode_s": 11.2
+    }
+  ]
+}

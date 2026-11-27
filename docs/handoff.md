@@ -14,6 +14,9 @@
   `/apply-template` + `/tokenize`.
 - **Projection:** quadratic fit to 31 depth bins: 128K 2.45 h, 256K 7.64 h, 500K 24.09 h.
   Exploratory, not measured. 128K/500K exceed the 90-minute per-run budget.
+- **Retrieval:** partial. One 32K query refused a secret-like needle; one benign 32K query
+  found the fact then repeated it (scorer class `repetition`). Seven questions were not run
+  because prefix reuse returned `cache_n=0`; each would need another ~22-minute prefill.
 
 ## Task state
 
@@ -22,7 +25,7 @@
 | 1-10 evidence/repro | Done, with mask/arena attribution still partial |
 | 11-14 exact path | Mask audit done; per-tensor and per-op attribution partial/not run |
 | 15-20 chunked/upstream | PR #32752 head built and rejected on 4K throughput; no chunked promotion |
-| 21-27 retrieval/backend | Benign fixtures/scorer done; 4K/32K cache reuse not observed; RADV blocked |
+| 21-27 retrieval/backend | Benign fixtures/scorer done; 32K results are refusal/repetition, 7 not run; cache reuse not observed; RADV blocked |
 | 28-30 64K/refit | 64K passed; 128K blocked by budget; 64K fit done |
 | 31-40 sparse | Skipped/blocked; separately scoped plan in `docs/sparse-scope.md`; no sparse claim |
 | 41-50 500K/handoff | 500K preflight done; cold 500K blocked; this handoff |
