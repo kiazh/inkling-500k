@@ -1,0 +1,26 @@
+{
+  "model": "inkling-2-mini-custom-iq2-500k",
+  "prompt_file": "fixtures\\prompt-4k.txt",
+  "prompt_chars": 14556,
+  "prompt_tokens": 3843,
+  "generated_tokens": 64,
+  "finish_reason": "length",
+  "ttft_s": 44.085,
+  "decode_s": 1.638,
+  "decode_tok_s": 38.47,
+  "total_s": 45.722,
+  "usage": {
+    "prompt_tokens": 3843,
+    "completion_tokens": 64,
+    "total_tokens": 3907,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 48
+    }
+  },
+  "output_chars": 56,
+  "output_head": "The passage is the opening of Book One, Chapter I of Leo",
+  "output_tail": "The passage is the opening of Book One, Chapter I of Leo"
+}

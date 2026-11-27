@@ -543,5 +543,20 @@
     "verdict": "Strata RDNA2 is slower than llama.cpp on this 10 GB card (4K decode 10.3 vs 37.4). SQ-10 pack needs 12 GB; expert cache misses dominate. Not 40 tok/s.",
     "log": "C:/Users/kiash/AppData/Local/Strata/launch/sq-10-500k.engine.log",
     "doc": "docs/strata-path.md"
+  },
+  "strata_iq2_test": {
+    "date": "2026-11-27",
+    "engine": "strata-inkling-0.1.70 hip rdna2",
+    "model": "UD-IQ2_XXS (our current weights, not a further quantization)",
+    "context": 512000,
+    "kv": "fp8",
+    "vram_experts_gb": 4.54,
+    "ram_experts_gb": 8.23,
+    "drafting": "off",
+    "prefill_4k_tps": 97.1,
+    "decode_4k_tps": 8.0,
+    "note": "Raw GGUF_RAW kernels for 2176/3072 experts; 896 transcoded. Slower than the native SQ-10 pack (10.3 tok/s) despite the smaller model.",
+    "verdict": "Strata RDNA2 is rejected for this card. No available engine reaches 40 tok/s at 500K on 10 GB.",
+    "doc": "docs/strata-path.md"
   }
 }
