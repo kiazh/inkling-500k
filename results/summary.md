@@ -61,6 +61,7 @@ Per-token decode latency from the server's `predicted_ms` deltas (not client tim
 | 32K q4_0 | 62 | 43.82 ms | 44.30 ms | 44.0 ms |
 | 32K q8_0 patched | 62 | 43.01 ms | 43.19 ms | 43.1 ms |
 | 32K f16 | 62 | 180.06 ms | 181.24 ms | 180.17 ms |
+| 64K q4_0 | 254 | 47.69 ms | 48.30 ms | 47.86 ms |
 
 The q8 tail is tight at 32K; the f16 path is uniformly ~3.6x slower per token.
 

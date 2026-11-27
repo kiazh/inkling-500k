@@ -20,6 +20,13 @@ RULES = {
     "distractor-wolf": (["silver wolf"], ["bronze"]),
     "multihop-courier-letter": (["silver wolf"], []),
     "real-document": (["tolstoy"], []),
+    "atlas-05": (["green"], []),
+    "courier-25": (["maksim", "orlov"], []),
+    "letter-50": (["silver wolf"], []),
+    "rendezvous-75": (["old mill", "thursday"], []),
+    "gate-95": (["blue"], []),
+    "distractor-letter": (["silver wolf"], ["bronze"]),
+    "distractor-gate": (["blue"], ["yellow"]),
 }
 
 FINAL_RE = re.compile(r"(?im)^\s*(?:final\s+answer|answer)\s*[:\-]\s*(.+?)\s*$")
@@ -77,11 +84,12 @@ def score_text(text: str, required: list[str], forbidden: list[str]) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", type=Path, default=RUN)
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "retrieval-summary.json")
     args = parser.parse_args()
 
     rows = json.loads((args.run / "results.json").read_text(encoding="utf-8"))
-    questions = {item["id"]: item for item in json.loads(QUESTIONS.read_text(encoding="utf-8"))}
+    questions = {item["id"]: item for item in json.loads(args.questions.read_text(encoding="utf-8"))}
     scored = []
     for row in rows:
         required, forbidden = RULES[row["id"]]
