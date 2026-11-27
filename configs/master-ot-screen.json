@@ -1,0 +1,22 @@
+{
+  "schema": "inkling-500k/master-ot-screen/v1",
+  "note": "Master defaults expert tensors to CPU. These runs add an explicit Vulkan0 override after --n-cpu-moe, with --fit off.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 0,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "master-ot-gpu-all", "n_cpu_moe": 0,
+      "extra_args": ["--fit", "off", "-ot", "\\.ffn_(up|down|gate|gate_up)_(ch|)exps=Vulkan0"] },
+    { "tag": "master-ot-ncmoe14", "n_cpu_moe": 14,
+      "extra_args": ["--fit", "off", "-ot", "\\.ffn_(up|down|gate|gate_up)_(ch|)exps=Vulkan0"] },
+    { "tag": "master-ot-ncmoe8", "n_cpu_moe": 8,
+      "extra_args": ["--fit", "off", "-ot", "\\.ffn_(up|down|gate|gate_up)_(ch|)exps=Vulkan0"] }
+  ]
+}

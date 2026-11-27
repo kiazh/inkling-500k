@@ -66,19 +66,21 @@ Manifest: `results/manifest.json`.
 
 ## Next decision
 
-The 500K cold attempt failed by capacity spill, not by tuning. Do not repeat it on this
-host. The evidence points to two honest routes:
+The optimization campaign is closed. The 500K working set is **~13.5 GiB at every
+`--n-cpu-moe` placement** (0 through 14); moving experts only shifts bytes between adapter
+and shared memory. The card has 10 GiB. The 3,246 MiB “compute arena” at ncmoe14 is
+CPU-expert staging, not the dense mask: stock all-GPU 500K is 818 MiB / 2 splits, identical
+to the compact-bias build. The compact patch is a no-op for compute and regresses
+partial-offload decode (8.3 vs 13.7 tok/s). Chunked mask OOMs at allocation; TurboQuant
+cannot load `inkling2_loop`; DSpark and ngram are negative/zero on prose.
 
-1. **Reduce the compute arena.** The 3,246 MiB 500K mask/attention arena is the only
-   removable large block. The chunked-mask PR reduced it on paper but regressed 4K
-   throughput; it now needs a depth-specific test, not a 4K-only verdict. If it frees
-   ~2.5-3 GiB, the 4.1 GiB shared spill could disappear.
-2. **Use a >=16 GB GPU.** Weights 7.85 GiB + q4 KV 4.45 GiB + a small arena already need
-   ~12.5 GiB. This is the only route that also keeps 14 expert layers on the GPU.
-3. Linux/RADV remains the untested external comparison; it needs operator authorization.
+The only supported next step is a different GPU:
 
-40 tok/s is separately excluded: the all-GPU 4K ceiling is 37.4 tok/s, which is 99% of the
-RX 6700's 320 GB/s peak. No flag, quant, or KV change recovers the missing 6-8% before the
-500K capacity problem is solved.
+1. **>=16 GiB VRAM** to fit 13.5 GiB, ideally 24 GiB for quality and headroom.
+2. **>=528 GB/s** to reach 40 tok/s at 500K with q4 KV (13.21 GB/token). A 24 GB RX 7900 XTX
+   (960 GB/s) or RTX 4090 (1,008 GB/s) clears both. A 16 GB card at 320 GB/s would fit but
+   cap near 24 tok/s.
+3. Linux/RADV remains an untested external comparison; it does not change the VRAM total.
 
-The repo's verified claim remains 128K cold; 500K is a recorded failure at 17.6%.
+The repo's verified claim remains 128K cold at 19.76 tok/s decode; 500K is a recorded
+capacity failure at 17.6%.

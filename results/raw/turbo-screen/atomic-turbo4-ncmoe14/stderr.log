@@ -1,0 +1,23 @@
+0.00.164.989 I cmn  common_param: common_params_print_info: build 11423 (1937695dc) with MSVC 19.44.35229.0 for Windows AMD64
+0.00.164.995 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.164.995 I cmn  common_param: device_info:
+0.00.168.287 I cmn  common_param:   - Vulkan0 : AMD Radeon RX 6700 (10224 MiB, 9426 MiB free)
+0.00.202.482 I cmn  common_param:   - Vulkan1 : Intel(R) UHD Graphics 630 (8119 MiB, 7457 MiB free)
+0.00.202.495 I cmn  common_param:   - CPU     : Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz (16239 MiB, 11716 MiB free)
+0.00.202.547 I cmn  common_param: system_info: n_threads = 8 (n_threads_batch = 8) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.00.202.659 I srv          init: using 11 threads for HTTP server
+0.00.202.934 W srv  llama_server: -----------------
+0.00.202.938 W srv  llama_server: CORS is set to allow all origins ('*') and no API key is set
+0.00.202.938 W srv  llama_server: this can be a security risk (cross-origin attacks)
+0.00.202.938 W srv  llama_server: more info: https://github.com/ggml-org/llama.cpp/pull/25655
+0.00.202.938 W srv  llama_server: -----------------
+0.00.202.963 I srv         start: binding port with default address family
+0.00.206.160 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.206.167 I srv    load_model: local path 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.206.181 I cmn  common_init_: fitting params to device memory ...
+0.00.206.182 I cmn  common_init_: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.206.231 I common_params_fit_impl: getting device memory data for initial parameters:
+0.00.476.167 E llama_model_load: error loading model: unknown model architecture: 'inkling2_loop'
+0.00.476.294 E llama_model_load_from_file_impl: failed to load model
+0.00.476.363 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+0.00.476.370 I common_fit_params: fitting params to free memory took 0.27 seconds

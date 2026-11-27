@@ -195,6 +195,37 @@ At the failure point the marginal rate was 6.73 tok/s and still falling, so even
 the device loss the remaining 412K tokens projected beyond the 30-hour ceiling. The
 largest verified cold run remains **128K**.
 
+## Optimization campaign: the 500K allocation matrix
+
+Stock b12810, q4 KV, ub256, 500,736 cells. The compact-bias build and stock produce the
+same compute and splits, so the table is valid for both.
+
+| `--n-cpu-moe` | Compute MiB | Splits | Adapter MiB | Shared MiB | Total MiB |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 818 | 2 | 9,626 | 5,283 | 14,909 |
+| 4 | 864 | 10 | 9,049 | 5,054 | 14,103 |
+| 6 | 1,196 | 14 | 9,488 | 4,377 | 13,865 |
+| 8 | 1,363 | 26 | 9,366 | 4,176 | 13,542 |
+| 10 | 2,082 | 38 | 9,481 | 4,069 | 13,550 |
+| 12 | 2,730 | 50 | 9,100 | 4,442 | 13,542 |
+| 14 | 3,246 | 62 | 9,408 | 4,133 | 13,541 |
+
+The working set is **~13.5 GiB at every placement**; the card is 10 GiB. Moving experts
+between CPU and GPU only shifts bytes between adapter and shared memory. The 3,246 MiB
+at ncmoe14 is CPU-expert staging, not the dense mask: stock all-GPU 500K is 818 MiB / 2
+splits, identical to the compact-bias build.
+
+Rejected paths: compact bias (no compute change, ncmoe14 decode 8.3 vs 13.7 stock),
+post-#32898 master (all experts CPU, 7 tok/s; `-ot` PCIe copies 1.4-3.1), TurboQuant KV
+(Atomic build cannot load `inkling2_loop`), chunked mask (9.39 GB allocation OOM), DSpark
+(-20.7% on prose), ngram (zero drafts).
+
+At 500K the decode reads 8.43 GB of weights + 4.78 GB of q4 KV = **13.21 GB/token**. At
+320 GB/s that is **24.2 tok/s absolute**, before inefficiency. 40 tok/s needs **528 GB/s
+(165% of peak)**. Even IQ1_S + 2-bit KV is 9.28 GB/token and still needs 371 GB/s for 40.
+The requirement is a >=16 GiB, >=528 GB/s GPU (24 GB RX 7900 XTX / RTX 4090 class). See
+`docs/final-wall.md`.
+
 ## What was tried
 
 1. Stock b12810 Vulkan, 4K f16: pass, 164 tok/s prefill, 25 tok/s decode.

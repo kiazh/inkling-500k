@@ -1,0 +1,20 @@
+{
+  "schema": "inkling-500k/master-screen/v1",
+  "note": "4K A/B for the post-#32898 master Vulkan build. Checks whether --n-cpu-moe is applied and what compact bias does at short context.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 0,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "master-gpu-all", "n_cpu_moe": 0 },
+    { "tag": "master-ncmoe14", "n_cpu_moe": 14 },
+    { "tag": "master-ncmoe4", "n_cpu_moe": 4 },
+    { "tag": "master-ncmoe0-ub512", "n_cpu_moe": 0, "ubatch": 512 }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "inkling-500k/turbo-screen/v1",
+  "note": "TurboQuant KV test on the Atomic b10269 Vulkan build. Same 4K harness; ncmoe14 matches the 500K placement. q4 control included.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 14,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "atomic-q4-ncmoe14", "n_cpu_moe": 14, "ctk": "q4_0", "ctv": "q4_0" },
+    { "tag": "atomic-turbo2-ncmoe14", "n_cpu_moe": 14, "ctk": "turbo2", "ctv": "turbo2" },
+    { "tag": "atomic-turbo3-ncmoe14", "n_cpu_moe": 14, "ctk": "turbo3", "ctv": "turbo3" },
+    { "tag": "atomic-turbo4-ncmoe14", "n_cpu_moe": 14, "ctk": "turbo4", "ctv": "turbo4" }
+  ]
+}

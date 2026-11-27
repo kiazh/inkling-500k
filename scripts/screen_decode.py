@@ -64,13 +64,15 @@ def run_one(cfg: dict, base: dict, prompt: str, n_predict: int, port: int,
     ubatch = cfg.get("ubatch", base["ubatch"])
     threads = cfg.get("threads", base["threads"])
     n_cpu_moe = cfg.get("n_cpu_moe", base["n_cpu_moe"])
+    ctk = cfg.get("ctk", "q4_0")
+    ctv = cfg.get("ctv", "q4_0")
     moe_cache = cfg.get("moe_cache_mib", base["moe_cache_mib"])
     gfx = str(cfg.get("graphics_queue", base["graphics_queue"]))
 
     args = [
         str(server), "-m", str(model),
         "-c", str(ctx), "-ngl", "99", "-fa", "on",
-        "-ctk", "q4_0", "-ctv", "q4_0",
+        "-ctk", ctk, "-ctv", ctv,
         "-b", str(base["batch"]), "-ub", str(ubatch),
         "--no-context-shift", "--jinja", "--metrics", "--slots",
         "--ctx-checkpoints", "0", "-np", "1",
@@ -183,6 +185,7 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "results" / "raw" / "decode-screen"))
     ap.add_argument("--n-predict", type=int, default=128)
     ap.add_argument("--port", type=int, default=8093)
+    ap.add_argument("--server", default="", help="override llama-server.exe path")
     ap.add_argument("--only", nargs="*", help="run only these tags")
     args = ap.parse_args()
 
@@ -190,7 +193,7 @@ def main() -> int:
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     prompt = Path(args.prompt).read_text(encoding="utf-8")
-    server = ROOT / "build" / "b12810-vulkan" / "llama-server.exe"
+    server = Path(args.server) if args.server else ROOT / "build" / "b12810-vulkan" / "llama-server.exe"
     model = ROOT / "models" / "Inkling-2-Mini-UD-IQ2_XXS.gguf"
 
     runs = cfg["runs"]

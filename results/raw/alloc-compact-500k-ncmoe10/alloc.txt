@@ -1,0 +1,10 @@
+tag=alloc-compact-500k-ncmoe10
+n_cpu_moe=10
+ready=True
+load_s=14.8
+kv_mib=4401.00,56.25
+compute_mib=2081.64,739.89
+splits=38
+adapter_dedicated_max_mib=9480.8
+adapter_shared_max_mib=4069.1
+available_min_mib=897.5

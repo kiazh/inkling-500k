@@ -1,0 +1,10 @@
+tag=alloc-stock-500k-ncmoe0
+n_cpu_moe=0
+ready=True
+load_s=19.69
+kv_mib=4401.00,56.25
+compute_mib=818.27,739.89
+splits=2
+adapter_dedicated_max_mib=9625.6
+adapter_shared_max_mib=5282.8
+available_min_mib=289.3

@@ -1,0 +1,10 @@
+tag=alloc-master-500k-ncmoe14
+n_cpu_moe=14
+ready=True
+load_s=18.99
+kv_mib=4401.00,56.25
+compute_mib=817.25,775.89
+splits=90
+adapter_dedicated_max_mib=8269.5
+adapter_shared_max_mib=922.5
+available_min_mib=5746

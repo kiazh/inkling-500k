@@ -24,8 +24,12 @@ actually built, run, measured, and rejected. It does not claim a 500K cold succe
 - **Decode:** 19.8-25.0 tok/s at 32K-128K, so the 8 tok/s stretch goal is met at every
   verified rung. 500K never reached decode; its expert placement (`--n-cpu-moe 14`)
   measured 12.0-13.5 tok/s at 4K.
-- **The blocker is capacity plus compute, not tuning.** Quantized KV made 500K allocate;
-  it did not make 500K survive or run fast.
+- **The blocker is capacity, not tuning.** Every 500K placement totals ~13.5 GiB
+  (weights + q4 KV + CPU-expert staging) against a 10 GiB card. Moving experts between
+  CPU and GPU shifts bytes between adapter and shared memory; it never reduces the total.
+- **The bandwidth wall is separate.** At 500K, one token reads 13.21 GB (8.43 GB weights
+  + 4.78 GB q4 KV). At 320 GB/s that is 24.2 tok/s absolute; 40 tok/s requires 528 GB/s
+  (165% of peak). A >=16 GiB, >=528 GB/s GPU is required.
 
 ## Hardware and software
 
@@ -190,19 +194,20 @@ exists to report.
   88,064 / 500,010 tokens with a Vulkan device loss after spilling 4.1 GiB into shared
   memory. A repeat on this host is not supported by the evidence.
 
-## Smallest next change supported by the measurements
+## What the campaign closed
 
-1. **Memory:** apply the closed upstream `#32752` "build mask in chunks" graph patch or
-   equivalent exact tiling. It would cut the 500K mask buffer from ~3.2 GiB to a few
-   hundred MiB, which is the right order to remove the shared-memory spill. The 4K build
-   tested earlier regressed throughput, so it needs a depth-specific re-measurement, not a
-   promotion on faith.
-2. **Time:** use the Linux/RADV path (external RDNA2 report: 665 tok/s at 24K vs our
-   23.6-28.9) or implement sparse global prefill (guide Task 4B). Both are larger than a
-   patch; the Linux path is an OS/system change and was not attempted here.
-3. **Do not** repeat 500K cold on this Windows/Vulkan path. It needs either a >=16 GB GPU
-   or a chunked/tiled mask that removes the 3.2 GiB arena, plus a re-measured prefill
-   curve at depth.
+Tested and rejected on this host: stock b12810, b12810 + PR #32898 compact bias, post-
+#32898 master, chunked mask (`f08810c`), TurboQuant 2/3/4 KV, DSpark, four ngram decoders,
+MoE cache, ubatch/thread sweeps, IQ2/IQ1 sizing, and every `--n-cpu-moe` from 0 to 14.
+The compact-bias patch is a no-op for compute (stock all-GPU 500K is also 818 MiB / 2
+splits) and regresses partial-offload decode (8.3 vs 13.7 tok/s). The chunked build OOMs at
+allocation. The TurboQuant build cannot load `inkling2_loop`. Spec decode is negative on
+prose. The full matrix is in `docs/final-wall.md`.
+
+The only supported next step is a different GPU: at least 16 GiB VRAM to fit the 13.5 GiB
+working set, and at least 528 GB/s to reach 40 tok/s at 500K with q4 KV. A 24 GB RX 7900 XTX
+(960 GB/s) or RTX 4090 (1,008 GB/s) clears both. On the RX 6700 10 GB, the verified maximum
+is 128K at 19.76 tok/s decode. Do not repeat 500K cold on this host.
 
 ## Reproduce
 

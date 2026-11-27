@@ -409,7 +409,7 @@
   "status": {
     "largest_verified_cold_context": 135168,
     "largest_verified_cold_prompt_tokens": 129434,
-    "target_500k_cold": "FAILED at 88,064/500,010 tokens: Vulkan device lost, 4.1 GiB shared memory, 155 MiB free RAM",
+    "target_500k_cold": "FAILED at 88,064/500,010 tokens; allocation matrix shows ~13.5 GiB working set vs 10 GiB, no placement fits",
     "target_500k_allocation": "PASS at ub256 with zero page-file growth, q4 KV, --n-cpu-moe 14",
     "swap": "zero or negative page-file growth on 4K/32K/64K; 128K +13 MiB; 500K cold +250 MiB at failure; 500K ub256 allocation zero"
   },
@@ -443,5 +443,85 @@
     "verdict": "DSpark is negative on prose (-20.7% all-GPU, -14.7% at ncmoe14); ngram generated zero drafts. Spec decode rejected for the 500K prose run.",
     "log": "results/raw/decode-screen",
     "doc": "docs/spec-screen.md"
+  },
+  "optimization_campaign": {
+    "status": "closed",
+    "date": "2026-11-27",
+    "alloc_matrix_500k": [
+      {
+        "n_cpu_moe": 0,
+        "compute_mib": 818,
+        "splits": 2,
+        "adapter_mib": 9626,
+        "shared_mib": 5283,
+        "total_mib": 14909
+      },
+      {
+        "n_cpu_moe": 4,
+        "compute_mib": 864,
+        "splits": 10,
+        "adapter_mib": 9049,
+        "shared_mib": 5054,
+        "total_mib": 14103
+      },
+      {
+        "n_cpu_moe": 6,
+        "compute_mib": 1196,
+        "splits": 14,
+        "adapter_mib": 9488,
+        "shared_mib": 4377,
+        "total_mib": 13865
+      },
+      {
+        "n_cpu_moe": 8,
+        "compute_mib": 1363,
+        "splits": 26,
+        "adapter_mib": 9366,
+        "shared_mib": 4176,
+        "total_mib": 13542
+      },
+      {
+        "n_cpu_moe": 10,
+        "compute_mib": 2082,
+        "splits": 38,
+        "adapter_mib": 9481,
+        "shared_mib": 4069,
+        "total_mib": 13550
+      },
+      {
+        "n_cpu_moe": 12,
+        "compute_mib": 2730,
+        "splits": 50,
+        "adapter_mib": 9100,
+        "shared_mib": 4442,
+        "total_mib": 13542
+      },
+      {
+        "n_cpu_moe": 14,
+        "compute_mib": 3246,
+        "splits": 62,
+        "adapter_mib": 9408,
+        "shared_mib": 4133,
+        "total_mib": 13541
+      }
+    ],
+    "findings": {
+      "total_working_set_mib": "~13,541 at every placement; card is 10,240 MiB",
+      "compact_bias": "PR #32898 active but stock and patched all-GPU 500K compute are both 818 MiB / 2 splits; 3,246 MiB at ncmoe14 is CPU-expert staging. ncmoe14 decode 8.3 vs 13.7 stock. Rejected.",
+      "master_32898": "Defaults all expert tensors to CPU, ignores --n-cpu-moe; -ot leaves MoE op CPU and copies over PCIe at 1.4-3.1 tok/s. Rejected.",
+      "turbo_kv": "Atomic b10269 supports turbo2/3/4 but cannot load inkling2_loop. Incompatible without a port.",
+      "chunked_500k": "f08810c fails allocation with a 9.39 GB Vulkan buffer OOM. Rejected.",
+      "spec_decode": "DSpark 48.4% acceptance but -20.7% all-GPU and -14.7% at ncmoe14 on prose; ngram zero drafts. Rejected."
+    },
+    "wall": {
+      "gb_per_token_500k": 13.21,
+      "peak_gbs": 320,
+      "max_tok_s": 24.2,
+      "tok_s_40_needs_gbs": 528,
+      "compressed_iq1_turbo2_gb_per_token": 9.28,
+      "compressed_40_needs_gbs": 371
+    },
+    "requirement": ">=16 GiB VRAM to fit 500K; >=528 GB/s for 40 tok/s at q4 KV (24 GB RX 7900 XTX / RTX 4090 class), or ~371 GB/s with IQ1 + 2-bit KV and quality loss.",
+    "doc": "docs/final-wall.md"
   }
 }

@@ -73,8 +73,22 @@ with `vk::Queue::submit: ErrorDeviceLost`. Shared GPU memory reached **4,120 MiB
 available RAM fell to **155 MiB**, hard faults peaked at **53,171/s**, and the page file
 grew 250 MiB. The adapter's dedicated allocation peaked at 9,411 MiB, so the driver moved
 the overflow into shared system memory and the device was lost. This is the measured
-confirmation of the resident-budget table: the 500K working set is ~15.5 GiB before any
-spill, against 10 GB VRAM + 16 GB RAM shared with Windows.
+confirmation of the resident-budget table. The measured allocation matrix is **~13.5 GiB
+at every `--n-cpu-moe` placement** (0 through 14):
+
+| ncmoe | Compute MiB | Adapter MiB | Shared MiB | Total MiB |
+|---:|---:|---:|---:|---:|
+| 0 | 818 | 9,626 | 5,283 | 14,909 |
+| 4 | 864 | 9,049 | 5,054 | 14,103 |
+| 6 | 1,196 | 9,488 | 4,377 | 13,865 |
+| 8 | 1,363 | 9,366 | 4,176 | 13,542 |
+| 10 | 2,082 | 9,481 | 4,069 | 13,550 |
+| 12 | 2,730 | 9,100 | 4,442 | 13,542 |
+| 14 | 3,246 | 9,408 | 4,133 | 13,541 |
+
+Moving experts only shifts bytes between adapter and shared memory. The 3,246 MiB at
+ncmoe14 is CPU-expert staging: stock all-GPU 500K is 818 MiB / 2 splits, identical to the
+compact-bias build. The card has 10 GiB.
 
 Marginal prefill also collapsed: 19.5 tok/s at 2K, 13.6 at 32K, 7.9 at 64K, 6.73 at 88K.
 Even without the device loss, the remaining 412K tokens projected beyond the 30-hour
@@ -85,14 +99,15 @@ ceiling.
 - 500K cold is **not feasible on this host** with the stock graph. The allocation fits on
   paper, but a real prompt spills 4.1 GiB into shared memory and loses the Vulkan device.
 - There is no 500K decode result, so no 500K tok/s claim is made.
-- The only credible routes are:
-  1. remove the 3.2 GiB compute arena with a chunked/tiled mask and re-measure at depth
-     (the 4K-only chunked build regressed, so it is unproven), or
-  2. a GPU with >=16 GB VRAM, which also keeps more expert layers on the GPU, or
-  3. a smaller model / lower-quality quant, which conflicts with "without losing
-     performance."
-- 40 tok/s remains excluded separately by DRAM bandwidth, even if the capacity problem is
-  solved.
+- The only credible route is a different GPU:
+  1. **>=16 GiB VRAM** to fit the 13.5 GiB working set, ideally 24 GiB for quality/headroom.
+  2. **>=528 GB/s** for 40 tok/s at 500K with q4 KV (13.21 GB/token); a 24 GB RX 7900 XTX
+     (960 GB/s) or RTX 4090 (1,008 GB/s) clears both.
+  3. A 16 GB card at 320 GB/s fits but caps near 24 tok/s at 500K.
+- Compression is not a shortcut: IQ1_S + 2-bit KV is 9.28 GB/token, which still needs
+  371 GB/s for 40 and loses substantial model quality.
+- 40 tok/s is excluded on the RX 6700 by both capacity (13.5 GiB vs 10 GiB) and bandwidth
+  (528 GB/s needed vs 320 GB/s peak).
 
 The 64K/128K results remain useful: they show the model can decode at ~20 tok/s when the
 working set fits, and they isolate the 500K problem as capacity plus host-expert traffic,
