@@ -1,0 +1,20 @@
+{
+  "schema": "inkling-500k/budget/v1",
+  "per_run_wall_clock_minutes": 90,
+  "total_new_run_wall_clock_minutes": 240,
+  "repeat_count": 1,
+  "pagefile_growth_kill_mib": 512,
+  "stall_minutes": 5,
+  "permitted": {
+    "os_install_or_reboot": false,
+    "driver_change": false,
+    "kernel_or_global_swap_change": false,
+    "download_over_gib": 2
+  },
+  "long_run_requires_approval": true,
+  "notes": [
+    "No long-run budget was supplied by the operator. 90 minutes per run and 240 minutes total are the local ceiling for this pass.",
+    "500K cold prefill is therefore blocked, not failed: the measurement-backed projection is 20-28 hours.",
+    "A run that exceeds the ceiling is stopped by the watchdog and recorded as a timeout, not as an allocation failure."
+  ]
+}

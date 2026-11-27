@@ -127,10 +127,11 @@ q8), and a quadratic fit to the 32K depth curve projects **20-28 hours** for 500
 the batch count is four times larger than ub1024, so that projection is optimistic for a
 real 500K run. The guide's timing gate is not met.
 
-The 500K compute buffer is the dense relative-bias/mask tensor, not KV: 5.6 GiB at ub1024,
-3.2 GiB at ub256, with 62 graph splits. This is the same mask cost that external CUDA and
-RDNA2 users report. The graph-side compact-bias patch (reverse of `9cd1953`) improved 32K
-prefill only 22% (23.6 -> 28.9 tok/s); it did not remove the mask cost.
+The 500K compute arena is 5.6 GiB at ub1024 and 3.2 GiB at ub256, with 62 scheduler
+splits. The relative-bias/mask tensors are the suspected major component, but this is not
+yet a per-tensor attribution, and 62 splits are not proof of CPU fallback. The graph-side
+compact-bias patch (reverse of `9cd1953`) improved 32K prefill only 22% (23.6 -> 28.9
+tok/s); it did not remove the cost.
 
 ## What was tried
 

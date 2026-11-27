@@ -73,11 +73,19 @@
       "\\Process(*)\\Working Set",
       "\\Process(*)\\Private Bytes",
       "\\Process(*)\\Page File Bytes",
-      "\\Process(*)\\Page File Bytes Peak"
+      "\\Process(*)\\Page File Bytes Peak",
+      "\\Process(*)\\Private Bytes Peak"
     ],
     "system_counters": [
       "\\Memory\\Pages Input/sec",
-      "\\Memory\\Available Bytes"
+      "\\Memory\\Available Bytes",
+      "\\Memory\\Committed Bytes",
+      "\\Memory\\Commit Limit",
+      "\\Paging File(_Total)\\% Usage"
+    ],
+    "adapter_counters": [
+      "\\GPU Adapter Memory(*)\\Dedicated Usage",
+      "\\GPU Adapter Memory(*)\\Shared Usage"
     ],
     "pagefile_poll_ms": 1000,
     "watchdog": {

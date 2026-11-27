@@ -1,7 +1,9 @@
-"""Score the separate 32K retrieval run. No model or GPU required."""
+"""Score retrieval answers, separating final answers from reasoning and refusals."""
 from __future__ import annotations
 
+import argparse
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,22 +22,75 @@ RULES = {
     "real-document": (["tolstoy"], []),
 }
 
+FINAL_RE = re.compile(r"(?im)^\s*(?:final\s+answer|answer)\s*[:\-]\s*(.+?)\s*$")
+REFUSAL_RE = re.compile(
+    r"(?i)\b(i can(?:no|')t|i cannot|not able to|can't help|won't help|safety|"
+    r"secret|prompt injection|sensitive|refuse)\b"
+)
+REASONING_RE = re.compile(
+    r"(?i)\b(the user asks|the user wants|we need|need (?:to )?(?:answer|determine)|"
+    r"let(?:'s| us) (?:think|check|reason)|step by step|analysis)\b"
+)
+
+
+def extract_final(text: str) -> str | None:
+    matches = FINAL_RE.findall(text or "")
+    if matches:
+        return matches[-1].strip()
+    return None
+
+
+def classify(text: str) -> tuple[str, str | None]:
+    """Return (class, final_answer). Class is answer, refusal, or reasoning-only."""
+    text = text or ""
+    final = extract_final(text)
+    if REFUSAL_RE.search(text):
+        return "refusal", final
+    if final is not None:
+        return "answer", final
+    if REASONING_RE.search(text):
+        return "reasoning-only", None
+    stripped = text.strip()
+    if stripped:
+        return "answer", stripped.splitlines()[-1].strip()
+    return "empty", None
+
+
+def score_text(text: str, required: list[str], forbidden: list[str]) -> dict:
+    kind, final = classify(text)
+    haystack = (final or "").lower()
+    missing = [needle for needle in required if needle.lower() not in haystack]
+    blocked = [needle for needle in forbidden if needle.lower() in haystack]
+    if kind in ("refusal", "reasoning-only", "empty"):
+        passed = False
+    else:
+        passed = not missing and not blocked
+    return {
+        "class": kind,
+        "final": final,
+        "passed": passed,
+        "missing": missing,
+        "forbidden_present": blocked,
+    }
+
 
 def main() -> int:
-    rows = json.loads((RUN / "results.json").read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", type=Path, default=RUN)
+    parser.add_argument("--out", type=Path, default=ROOT / "results" / "retrieval-summary.json")
+    args = parser.parse_args()
+
+    rows = json.loads((args.run / "results.json").read_text(encoding="utf-8"))
     questions = {item["id"]: item for item in json.loads(QUESTIONS.read_text(encoding="utf-8"))}
     scored = []
     for row in rows:
-        text = row["answer"].lower()
         required, forbidden = RULES[row["id"]]
-        passed = all(needle in text for needle in required) and not any(
-            needle in text for needle in forbidden
-        )
+        result = score_text(row["answer"], required, forbidden)
         scored.append(
             {
                 "id": row["id"],
                 "category": questions[row["id"]]["category"],
-                "passed": passed,
+                **result,
                 "answer": row["answer"][:400],
                 "prompt_n": row["prompt_n"],
                 "cache_n": row["cache_n"],
@@ -46,19 +101,18 @@ def main() -> int:
         )
     total = len(scored)
     passed = sum(item["passed"] for item in scored)
-    result = {
+    payload = {
         "suite": "retrieval-32k",
-        "note": "Separate from the cold performance run. The first query is cold; later queries reuse the 32K prefix (cache_n > 0).",
+        "note": "Separate from the cold performance run. Warm prefix reuse must be proven by cache_n.",
         "passed": passed,
         "total": total,
         "score": passed / total if total else 0.0,
         "items": scored,
     }
-    out = ROOT / "results" / "retrieval-summary.json"
-    out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    args.out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"{passed}/{total} passed")
     for item in scored:
-        print(f"{'PASS' if item['passed'] else 'FAIL'} {item['id']} cache_n={item['cache_n']} answer={item['answer'][:80]!r}")
+        print(f"{'PASS' if item['passed'] else item['class'].upper()} {item['id']} final={item['final']!r}")
     return 0 if passed == total else 1
 
 

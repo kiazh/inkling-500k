@@ -14,7 +14,8 @@ actually built, run, measured, and rejected. It does not claim a 500K cold succe
   prefetched.
 - **Why not:** measured 32K prefill is 23.6 tok/s (q8) / 25.1 tok/s (q4). A quadratic fit
   to the depth curve projects 20-28 hours for 500K. The 500K graph also carries a
-  3.2 GiB dense-mask compute buffer and splits 62 ways.
+  3.2 GiB compute arena and 62 scheduler splits; mask/bias is the suspected major
+  component, but every byte is not yet attributed.
 - **Decode:** 19.8-25.0 tok/s at 32K, so the 8 tok/s stretch goal is met at 32K. It is
   not demonstrated at 500K.
 - **The blocker is compute/mask cost, not just VRAM.** Quantized KV made 500K fit; it did

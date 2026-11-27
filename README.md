@@ -4,7 +4,8 @@ Status: **measured; target not reached**. The largest verified cold run is **32,
 prompt tokens -> 256 generated** at 32K context. The 500K allocation fits at
 `-ub 256` with `--n-cpu-moe 14` and zero page-file growth, but the cold 500K prefill is
 **not run**: measured scaling projects 20-28 hours and the 500K graph carries a 3.2-5.6
-GiB dense-mask compute buffer with 62 splits. See `results/summary.md` and
+GiB compute arena with 62 scheduler splits (mask/bias attribution still partial). See
+`results/summary.md` and
 `results/manifest.json`. Nothing below claims a 500K cold success.
 
 ## Target
@@ -54,6 +55,7 @@ The build and model are git-ignored; `results/manifest.json` records the local h
 
 ```text
 configs/experiment.example.json   pinned build/model and the run matrix
+configs/budget.json               wall-clock/page-file budget for this pass
 docs/environment.md               measured host/GPU/build/model inventory
 docs/runbook.md                   exact commands and promotion rules
 fixtures/                         prompt fixtures (git-ignored, contain document text)

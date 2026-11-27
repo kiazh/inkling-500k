@@ -1,0 +1,49 @@
+{
+  "fits": [
+    {
+      "source": "results\\raw\\cold-32k-q4-ub1024\\progress.csv",
+      "samples": 15,
+      "last_tokens": 30720,
+      "last_seconds": 1159.23,
+      "c_s_per_token": 0.026312483237673764,
+      "d_s_per_token2": 3.814884783205483e-07,
+      "projected_hours": {
+        "64k": 0.93,
+        "128k": 2.78,
+        "256k": 9.2,
+        "500k": 30.15
+      },
+      "note": "Exploratory projection from observed depth samples, not a measured long run."
+    },
+    {
+      "source": "results\\raw\\cold-32k-q8\\progress.csv",
+      "samples": 15,
+      "last_tokens": 30720,
+      "last_seconds": 1261.4,
+      "c_s_per_token": 0.030633583643729517,
+      "d_s_per_token2": 3.454806351839859e-07,
+      "projected_hours": {
+        "64k": 0.97,
+        "128k": 2.76,
+        "256k": 8.83,
+        "500k": 28.25
+      },
+      "note": "Exploratory projection from observed depth samples, not a measured long run."
+    },
+    {
+      "source": "results\\raw\\cold-32k-f16\\progress.csv",
+      "samples": 15,
+      "last_tokens": 30720,
+      "last_seconds": 407.29,
+      "c_s_per_token": 0.0045753298487093315,
+      "d_s_per_token2": 2.8353264501700203e-07,
+      "projected_hours": {
+        "64k": 0.42,
+        "128k": 1.52,
+        "256k": 5.75,
+        "500k": 20.33
+      },
+      "note": "Exploratory projection from observed depth samples, not a measured long run."
+    }
+  ]
+}

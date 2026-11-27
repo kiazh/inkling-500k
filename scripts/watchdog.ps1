@@ -1,43 +1,64 @@
 param(
     [Parameter(Mandatory = $true)][int]$ServerPid,
     [Parameter(Mandatory = $true)][string]$LogPath,
-    [int]$StallMinutes = 5,
+    [double]$StallMinutes = 5,
+    [double]$DeadlineMinutes = 0,
     [int]$PagefileGrowthMiB = 512,
-    [int]$PollSeconds = 10
+    [int]$PollSeconds = 10,
+    [string]$ProgressPattern = 'prompt processing|n_gen =|eval time|prompt eval time|slot print_timing|model loaded|loading model'
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
 $started = Get-Date
 $pf0 = (Get-CimInstance Win32_PageFileUsage).CurrentUsage
-$lastWrite = $started
-$lastLength = -1
+$lastProgress = $started
+$lastProgressLine = ''
+$reason = ''
 
 while ($true) {
     if (-not (Get-Process -Id $ServerPid)) {
-        "server_exited at $((Get-Date).ToString('o'))" | Set-Content -Path (Join-Path (Split-Path $LogPath) 'watchdog.txt')
+        $reason = 'server_exited'
         break
     }
 
-    $item = Get-Item $LogPath
-    if ($item -and $item.Length -ne $lastLength) {
-        $lastLength = $item.Length
-        $lastWrite = Get-Date
+    if (Test-Path $LogPath) {
+        $tail = Get-Content -Path $LogPath -Tail 500 -ErrorAction SilentlyContinue
+        $match = $tail | Where-Object { $_ -match $ProgressPattern } | Select-Object -Last 1
+        if ($match -and $match -ne $lastProgressLine) {
+            $lastProgress = Get-Date
+            $lastProgressLine = $match.Trim()
+        }
     }
 
     $pf = (Get-CimInstance Win32_PageFileUsage).CurrentUsage
     $growth = $pf - $pf0
     if ($growth -gt $PagefileGrowthMiB) {
-        "pagefile_growth_mib=$growth at $((Get-Date).ToString('o'))" | Set-Content -Path (Join-Path (Split-Path $LogPath) 'watchdog.txt')
-        Stop-Process -Id $ServerPid -Force
+        $reason = "pagefile_growth_mib=$growth"
         break
     }
 
-    $stall = ((Get-Date) - $lastWrite).TotalMinutes
+    $elapsed = ((Get-Date) - $started).TotalMinutes
+    if ($DeadlineMinutes -gt 0 -and $elapsed -gt $DeadlineMinutes) {
+        $reason = "deadline_minutes=$([math]::Round($elapsed,2))"
+        break
+    }
+
+    $stall = ((Get-Date) - $lastProgress).TotalMinutes
     if ($stall -gt $StallMinutes) {
-        "stalled_minutes=$([math]::Round($stall,1)) at $((Get-Date).ToString('o'))" | Set-Content -Path (Join-Path (Split-Path $LogPath) 'watchdog.txt')
-        Stop-Process -Id $ServerPid -Force
+        $reason = "stall_minutes=$([math]::Round($stall,2))"
         break
     }
 
     Start-Sleep -Seconds $PollSeconds
+}
+
+$payload = @(
+    "reason=$reason",
+    "at=$((Get-Date).ToString('o'))",
+    "elapsed_minutes=$([math]::Round(((Get-Date) - $started).TotalMinutes,2))",
+    "last_progress=$lastProgressLine"
+) -join "`n"
+$payload | Set-Content -Path (Join-Path (Split-Path $LogPath) 'watchdog.txt')
+if ($reason -ne 'server_exited') {
+    Stop-Process -Id $ServerPid -Force
 }

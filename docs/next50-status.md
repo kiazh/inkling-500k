@@ -1,0 +1,50 @@
+# Next-50 task status
+
+Operating state: stock control is b12810 `ca123ba76`; compact-bias and chunked-mask are
+experiments. Budget: 90 minutes per run, 240 minutes total for this pass
+(`configs/budget.json`). No OS/driver/global-swap changes. 500K cold is blocked by budget,
+not by an observed allocation failure.
+
+| # | Status | Evidence / reason |
+|---:|---|---|
+| 1 | Done | `SUMMARY.md`, `docs/runbook.md`, `results/manifest.json`, `docs/decisions.md`, `git status`; entry points listed in `docs/harness.md` |
+| 2 | Done | `results/summary.md` ladder + raw run folders; 32K q8 is the 256-output cold run, q4 is the 64-output control |
+| 3 | Done | `results/manifest.json` pins model/archive/prompt hashes, stock/patched/chunked binary hashes, driver |
+| 4 | Done | `configs/budget.json`: 90 min/run, 240 min total, 512 MiB page-file kill, no OS/driver changes |
+| 5 | Done (after one caught bug) | `scripts/watchdog.ps1` matches progress heartbeats, deadline and page-file growth; `docs/watchdog-test.md` has stall/live/deadline/page-file tests. The first 64K attempt was killed by a log-share bug in the earlier reader; fixed and rerun |
+| 6 | Done | `scripts/parse_progress.py`; depth samples in `results/raw/*/progress.csv`; `tests/test_progress.py` |
+| 7 | Done (collection); sample pending | Expanded counters in `configs/experiment.example.json`; 64K run collects dedicated/shared, commit, hard faults |
+| 8 | Done | `tests/test_evidence.py` rejects truncation, wrong prompt length, cache hits, missing generation, allocation mislabels; `tests/test_retrieval_score.py` |
+| 9 | Done | 4K cold smoke in ledger; heartbeat parser validated on 32K logs |
+| 10 | Done | Stock q4 32K control (`cold-32k-q4-ub1024`) and compact q8 pair (`patched-32k-q8`) kept separate |
+| 11 | Done | `docs/mask-audit.md`; PR #32752 closed, base/head recorded |
+| 12 | Partial | Compute arena sizes measured; no per-tensor breakdown. The arena is not assumed to be all mask |
+| 13 | Partial | 2 or 62 scheduler splits measured; no op/device attribution. Split count is not called a fallback |
+| 14 | Not run | Per-op mask/attention/MoE timing needs a separate diagnostic logger build; no claim made |
+| 15 | Done (attempt, rejected) | Standalone PR #32752 head `f08810c` built; compact-bias patch kept separate. PR is a 4K regression (96.4 vs 173.9 tok/s) and 194 splits |
+| 16 | Skipped | Chunked candidate rejected on 4K throughput before a parity campaign; no chunked parity is claimed |
+| 17 | Skipped | Paired 32K stock vs chunked not run: 4K regression made it non-viable |
+| 18 | Skipped | 500K allocation with chunked not run: candidate rejected; stock allocation evidence remains |
+| 19 | Skipped | Larger ub with chunked not run: candidate rejected |
+| 20 | Partial | Upstream #32752 and #32898 reviewed; no other Vulkan candidate was built. #33116 fusions are not bundled |
+| 21 | Done (fixture) | Benign 32K prefix `fixtures/retrieval-32k-benign-prefix.txt`; tokenization pending until GPU is free |
+| 22 | Done | `scripts/score_retrieval.py` separates answer/refusal/reasoning-only; 7 unit tests |
+| 23 | Partial | 4K benign smoke located "silver wolf" in reasoning but did not emit a clean final answer; 32K benign query pending/blocked by time |
+| 24 | Done (diagnosis) | 4K repeated 3,176-token prefix still returned `cache_n=0`; warm reuse is not proven. Negative early-token control not run |
+| 25 | Blocked | No Linux/RADV environment; no OS install authorized |
+| 26 | Blocked | No RADV run, so no matched Windows/RADV comparison |
+| 27 | Done | Stock b12810 q4/q8 chosen; chunked rejected; compact patch not promoted |
+| 28 | In progress | 64K cold q4 + 256 output, `cold-64k-q4-stock-v2`, under the fixed 90-minute watchdog. The first attempt is retained as `cold-64k-q4-stock-watchdog-timeout` |
+| 29 | Blocked | 128K would exceed the 90-minute per-run budget at measured 32K/64K rates |
+| 30 | Pending | Refit linear + growing-attention model after 64K completes |
+| 31-40 | Skipped / blocked | Exact 500K timing fails the budget; sparse prefill is a separately scoped implementation. No Q/K dumps or sparse scorer were built, and no sparse win is claimed |
+| 41 | Blocked | 256K cold exceeds budget; no allocation-only advance |
+| 42 | Done (preflight) | 500K fixture hash/token count (500,010 rendered), capacity 500,736, watchdog thresholds, storage checked |
+| 43 | Blocked | Full 500,010-token cold run needs 20-28 h; not authorized by the 240-minute budget |
+| 44 | Blocked | 500K retrieval would need the same cold prefill; warm reuse is not proven |
+| 45 | Partial | 32K TTFT/prefill/decode/p50/p95 and memory reported; no 500K cold metrics exist |
+| 46 | Done | Evidence tests 15/15 pass; ledger/raw reconciled; allocation labelled allocation-only |
+| 47 | Done | Patches reviewed: stock default, compact patch opt-in experiment, chunked rejected, rollback is the stock binary |
+| 48 | Done | Manifest, runbook, patch hashes, raw artifact paths; no weights/large traces committed |
+| 49 | Done (update after 64K) | `SUMMARY.md`, `results/summary.md`; highest rung will be 64K if it passes, otherwise 32K |
+| 50 | Pending | Final handoff after the 64K run and any eligible retrieval |

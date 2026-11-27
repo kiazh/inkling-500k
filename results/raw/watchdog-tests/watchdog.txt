@@ -1,0 +1,4 @@
+reason=deadline_minutes=0.05
+at=2026-11-27T07:54:15.9962322-05:00
+elapsed_minutes=0.05
+last_progress=prompt processing, n_tokens = 8192, t = 4 s

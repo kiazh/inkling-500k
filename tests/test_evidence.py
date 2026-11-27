@@ -80,6 +80,15 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("KV buffer size =  4401.00 MiB", log)
         self.assertIn("splits = 62", log)
 
+    def test_watchdog_timeout_is_not_a_pass(self) -> None:
+        timeout = RAW / "cold-64k-q4-stock-watchdog-timeout"
+        reason = (timeout / "watchdog.txt").read_text(encoding="utf-8")
+        self.assertIn("stall_minutes=5.02", reason)
+        self.assertFalse((timeout / "sse.tsv").exists())
+        manifest = json.loads((ROOT / "results" / "manifest.json").read_text(encoding="utf-8"))
+        failed = {item["id"]: item for item in manifest["failed_runs"]}
+        self.assertEqual(failed["cold-64k-q4-stock-watchdog-timeout"]["status"], "timeout")
+
     def test_retrieval_is_not_overclaimed(self) -> None:
         manifest = json.loads((ROOT / "results" / "manifest.json").read_text(encoding="utf-8"))
         retrieval = manifest["retrieval"]

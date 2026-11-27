@@ -161,6 +161,12 @@ For the 500K case use `-c 500512` and the KV/offload flags selected by the ladde
 `--swa-full` is deliberately **not** set: the 40 local visits must stay bounded at 1024
 tokens. `--ctx-checkpoints 0` avoids extra context snapshots at 500K.
 
+## 3a. Budget
+
+`configs/budget.json` sets 90 minutes per run, 240 minutes total, 512 MiB page-file growth
+and no OS/driver/global-swap changes. A 500K cold prefill exceeds this ceiling and is
+blocked, not failed. A timeout is recorded as a timeout.
+
 ## 3b. Watchdog
 
 Long prefills can look hung because llama.cpp reports progress only every 2,048

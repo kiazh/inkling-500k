@@ -12,7 +12,8 @@ was built only after a measured 32K prefill collapse.
 - 32K: q8_0 or q4_0. f16 prefill is 3x faster (70.8 vs 23.6-25.1 tok/s) but decode is 3.6x
   slower (5.5 vs 19.8-22.6 tok/s) and f16 cannot fit 500K.
 - 500K: q4_0 is the only tested fit. KV is 4,401 + 56 MiB; the rest of the 500K cost is the
-  dense mask compute buffer, not KV.
+  compute arena, where relative-bias/mask tensors are the suspected major component. Every
+  byte is not yet attributed, and 62 splits are not proof of CPU fallback.
 
 ## D3. Expert placement
 

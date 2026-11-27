@@ -91,8 +91,9 @@ exists, not that the Vulkan path implements the operation.
 | Expert placement | `--n-cpu-moe 14` accepted for the 500K allocation; graph splits 62 ways | allocation logs |
 | 4 GB buffer limit | not hit at 4K/32K; the 500K ub1024 compute buffer is 5.6 GiB and spills/pages | allocation logs |
 
-The 500K dense-mask compute buffer is the dominant memory and time cost; see
-`results/summary.md`.
+The 500K compute arena is the dominant memory and time cost; relative-bias/mask tensors are
+the suspected major component, but per-tensor attribution is incomplete. See
+`results/summary.md` and `docs/mask-audit.md`.
 
 ## Model
 

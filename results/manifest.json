@@ -17,6 +17,7 @@
       "commit": "ca123ba76311290ec6ab041dd2058fed8d9f03d2",
       "archive": "llama-b12810-bin-win-vulkan-x64.zip",
       "archive_sha256": "134e518ee19a7c9d27b478a0d0817ce4e5f11b4f0d4f721dee8cbde2fc8017ee",
+      "binary_sha256": "3348ce1abc133938b22cd85a856e9f0025f093fb100ac5eede158ee33c0d3139",
       "compiler": "Clang 22.1.8"
     },
     "patched": {
@@ -27,7 +28,16 @@
       "compiler": "GNU 15.2.0 (MSYS2 UCRT64)",
       "vulkan": "Vulkan 1.4.341 headers/loader, shaderc 2026.1, glslc",
       "binary": "build/llama-patched/build-vulkan/bin/llama-server.exe",
+      "binary_sha256": "a045b8b158cd18d823cfccf1b52f63b9c9d5088974120f4653aab1452849266f",
       "note": "Graph-side compact bias restored; later b12810 optimizations kept."
+    },
+    "chunked_pr": {
+      "name": "PR #32752 head f08810c, standalone chunked-mask build",
+      "base": "19bc41dbb41e858eebc269b49ccdec1f0d28880c",
+      "head": "f08810c900a87b5ff80a847eaa7ae0aafd9f449c",
+      "binary_sha256": "874302cb20978a394dbdcb809b08024d22fd2d41dd77f6aaaaaeb64b205b9898",
+      "status": "rejected",
+      "reason": "4K q4 ub256: 96.4 tok/s prefill and 17.7 tok/s decode vs stock 173.9/36.8; 194 graph splits. Not promoted."
     }
   },
   "model": {
@@ -62,6 +72,26 @@
       "rendered_tokens": 32554,
       "context": 36864
     },
+    "prompt-64k": {
+      "file": "fixtures/prompt-64k.txt",
+      "sha256": "3a2286825925b9fc73a66d202072baea74be8a8a43dfb8197b8c6bcbc4274d2e",
+      "raw_tokens_no_bos": 64511,
+      "context": 69632
+    },
+    "prompt-128k": {
+      "file": "fixtures/prompt-128k.txt",
+      "sha256": "594f6f5b6b03472f122f2445307d88b255e689d792b21cc67fb869c0d5f8b715",
+      "raw_tokens_no_bos": 129419,
+      "context": 135168,
+      "status": "not run (budget)"
+    },
+    "prompt-256k": {
+      "file": "fixtures/prompt-256k.txt",
+      "sha256": "9af8fca1c5c999a6f3c33047738f2c5844a4d54870b395f762ee60409b42ebfa",
+      "raw_tokens_no_bos": 257932,
+      "context": 263168,
+      "status": "not run (budget)"
+    },
     "prompt-500k": {
       "file": "fixtures/prompt-500k.txt",
       "sha256": "506f8bf31c29638f26b2e545672ac1086487109ac6dc6a1b5627a05d194f042f",
@@ -77,6 +107,16 @@
     "retrieval-questions": {
       "file": "fixtures/retrieval-questions.json",
       "sha256": "f9b88650aeb68c905f898dc28c11a953ecfc8136f9f7bb0b286592edd35feb64"
+    },
+    "retrieval-32k-benign-prefix": {
+      "file": "fixtures/retrieval-32k-benign-prefix.txt",
+      "sha256": "98bd04b6e24b6037ffe8c1a75ede5c0be554f4ef43cb3291679fc6dc6d7dbd60",
+      "raw_tokens_no_bos": null,
+      "note": "Tokenization pending; no secret/access-code wording."
+    },
+    "retrieval-32k-benign-questions": {
+      "file": "fixtures/retrieval-32k-benign-questions.json",
+      "sha256": "6748b95cccabfb1fabee0e51049957d45590efb5bd0f86d0a42ec32099a19c47"
     }
   },
   "runs": [
@@ -225,6 +265,15 @@
       "cache_n": null,
       "note": "No prompt evaluated. Not a cold prefill result.",
       "log": "results/raw/alloc-500k-q4-ncmoe14-ub256"
+    }
+  ],
+  "failed_runs": [
+    {
+      "id": "cold-64k-q4-stock-watchdog-timeout",
+      "status": "timeout",
+      "reason": "stall_minutes=5.02",
+      "note": "Killed by the earlier watchdog implementation, which could not see progress lines through its log share mode. Not a model or allocation failure. Fixed and rerun as cold-64k-q4-stock-v2.",
+      "log": "results/raw/cold-64k-q4-stock-watchdog-timeout"
     }
   ],
   "retrieval": {
