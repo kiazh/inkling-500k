@@ -523,5 +523,25 @@
     },
     "requirement": ">=16 GiB VRAM to fit 500K; >=528 GB/s for 40 tok/s at q4 KV (24 GB RX 7900 XTX / RTX 4090 class), or ~371 GB/s with IQ1 + 2-bit KV and quality loss.",
     "doc": "docs/final-wall.md"
+  },
+  "strata_test": {
+    "date": "2026-11-27",
+    "engine": "strata-inkling-0.1.70 hip rdna2",
+    "pack": "Inkling-2-Mini-SQ-10.strata (10.5 GB)",
+    "context": 512000,
+    "kv": "fp8",
+    "vram_experts_gb": 4.86,
+    "ram_experts_gb": 3.91,
+    "drafting": "dflash2, 1.252x mixed",
+    "plain_code_tps": 8.16,
+    "plain_chat_tps": 8.74,
+    "drafted_code_tps": 12.04,
+    "drafted_chat_tps": 9.29,
+    "prefill_4k_tps": 73.0,
+    "decode_4k_tps": 10.3,
+    "client_4k_57_8_is_artifact": true,
+    "verdict": "Strata RDNA2 is slower than llama.cpp on this 10 GB card (4K decode 10.3 vs 37.4). SQ-10 pack needs 12 GB; expert cache misses dominate. Not 40 tok/s.",
+    "log": "C:/Users/kiash/AppData/Local/Strata/launch/sq-10-500k.engine.log",
+    "doc": "docs/strata-path.md"
   }
 }

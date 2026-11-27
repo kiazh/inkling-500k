@@ -1,7 +1,14 @@
 # The measured wall: 500K on 10 GB
 
-Date: 2026-11-27. This closes the optimization campaign. Every number below is measured on
-the RX 6700 10 GB / i7-8700 / 16 GB Windows host with UD-IQ2_XXS.
+> **Correction (same day):** the bandwidth section below assumed every weight is read
+> per token. Inkling is a Mixture-of-Experts model: a token reads only the active experts,
+> ~1.4 GB, not 7.85 GiB. The 24.2 tok/s / 528 GB/s figures are withdrawn. The 4K decode
+> at 37.4 tok/s is latency-bound (~52 GB/s effective), not bandwidth-bound. The capacity
+> matrix (~13.5 GiB for llama.cpp's placement) and the measured 500K failure remain valid.
+> See `docs/strata-path.md` for the corrected math and the Strata test.
+
+Date: 2026-11-27. Every number below is measured on the RX 6700 10 GB / i7-8700 / 16 GB
+Windows host with UD-IQ2_XXS.
 
 ## 500K allocation matrix
 
