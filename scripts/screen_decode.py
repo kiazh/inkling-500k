@@ -83,6 +83,8 @@ def run_one(cfg: dict, base: dict, prompt: str, n_predict: int, port: int,
         args += ["--moe-cache-mib", str(moe_cache)]
     if cfg.get("no_mmap"):
         args.append("--no-mmap")
+    for extra in cfg.get("extra_args", []):
+        args.append(str(extra))
 
     env = os.environ.copy()
     env["GGML_VK_ALLOW_GRAPHICS_QUEUE"] = gfx

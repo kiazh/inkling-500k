@@ -1,0 +1,32 @@
+{
+  "schema": "inkling-500k/spec-screen/v1",
+  "note": "4K speculative-decoding screen on stock b12810. n_predict=128, greedy, cache_prompt=false. DSpark draft = 481 MiB Q8_0. ngram decoders need no draft model.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 0,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "spec-base-allgpu", "n_cpu_moe": 0 },
+    { "tag": "spec-dspark3-allgpu", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf", "--spec-draft-n-max", "3", "-ngld", "99"] },
+    { "tag": "spec-dspark7-allgpu", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf", "--spec-draft-n-max", "7", "-ngld", "99"] },
+    { "tag": "spec-ngram-simple-allgpu", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "ngram-simple"] },
+    { "tag": "spec-ngram-mapk4v-allgpu", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "ngram-map-k4v"] },
+    { "tag": "spec-ngram-mod-allgpu", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "ngram-mod"] },
+    { "tag": "spec-base-ncmoe14", "n_cpu_moe": 14 },
+    { "tag": "spec-dspark3-ncmoe14", "n_cpu_moe": 14,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf", "--spec-draft-n-max", "3", "-ngld", "99"] },
+    { "tag": "spec-ngram-mapk4v-ncmoe14", "n_cpu_moe": 14,
+      "extra_args": ["--spec-type", "ngram-map-k4v"] }
+  ]
+}

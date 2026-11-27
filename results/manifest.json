@@ -429,5 +429,19 @@
     "note": "40 tok/s needs 106% of peak DRAM bandwidth before KV traffic; not reachable on this GPU.",
     "log": "results/raw/decode-screen",
     "doc": "docs/decode-screen.md"
+  },
+  "spec_screen": {
+    "date": "2026-11-27",
+    "config": "stock b12810, q4_0/q4_0, ub256, 4K, 128 generated, greedy",
+    "dspark_draft": "models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf",
+    "dspark_acceptance": 0.484,
+    "base_all_gpu_tok_s": 38.53,
+    "dspark3_all_gpu_tok_s": 30.54,
+    "dspark3_ncmoe14_tok_s": 11.68,
+    "base_ncmoe14_tok_s": 13.7,
+    "ngram_drafts_generated": 0,
+    "verdict": "DSpark is negative on prose (-20.7% all-GPU, -14.7% at ncmoe14); ngram generated zero drafts. Spec decode rejected for the 500K prose run.",
+    "log": "results/raw/decode-screen",
+    "doc": "docs/spec-screen.md"
   }
 }
