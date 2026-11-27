@@ -66,8 +66,8 @@
       "file": "fixtures/prompt-500k.txt",
       "sha256": "506f8bf31c29638f26b2e545672ac1086487109ac6dc6a1b5627a05d194f042f",
       "raw_tokens_no_bos": 499995,
-      "rendered_tokens": null,
-      "note": "Rendered count not evaluated because the cold 500K prefill was not run."
+      "rendered_tokens": 500010,
+      "note": "Rendered count verified with /apply-template + /tokenize at 500K context. No 500K prefill was run."
     },
     "retrieval-32k-prefix": {
       "file": "fixtures/retrieval-32k-prefix.txt",

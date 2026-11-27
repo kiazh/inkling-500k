@@ -31,6 +31,7 @@ allocation, append, and snapshot runs are not cold success.
 | Peak VRAM / RSS | 9,443 / 8,933 MiB (q8 cold run); 9,502 / 8,915 MiB (q4 control) |
 | Page-file delta | 0 MiB on completed 4K/32K runs |
 | 500K allocation | PASS at ub256, q4 KV, `--n-cpu-moe 14`, 0 MiB page-file delta |
+| 500K fixture | 500,010 rendered tokens including template (verified by tokenizer) |
 | 500K cold prefill | NOT RUN; 20-28 h projection, 3.2 GiB compute buffer, 62 splits |
 | Retrieval | partial; 32K attempt was a safety refusal, 8 questions not run (no prefix reuse) |
 

@@ -72,6 +72,7 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(runs[run_id]["status"], "allocation-only")
             self.assertIsNone(runs[run_id]["truncated"])
         self.assertNotIn("500k-cold", runs)
+        self.assertEqual(manifest["fixtures"]["prompt-500k"]["rendered_tokens"], 500010)
         log = (RAW / "alloc-500k-q4-ncmoe14-ub256" / "stderr.log").read_text(
             encoding="utf-8", errors="replace"
         )

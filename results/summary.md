@@ -118,6 +118,9 @@ Two 500K allocations were attempted, no prompt was evaluated:
 | q4, `--n-cpu-moe 14`, ub1024 | 500,736 | 4,401 + 56 | 5,621 | 62 | 9,287 | +233 MiB | 12.6 s |
 | q4, `--n-cpu-moe 14`, ub256 | 500,736 | 4,401 + 56 | 3,246 | 62 | 9,501 | 0 MiB | 9.5 s |
 
+The 500K fixture renders to **500,010 tokens** including the chat template (verified with
+`/apply-template` + `/tokenize` at 500K context), so it meets the 500,000-token requirement.
+
 The ub256 allocation fits with zero page-file growth, but it is **allocation-only**. A cold
 500K prefill was not run: the measured 32K prefill is 25.1 tok/s (q4) and 28.9 tok/s (patched
 q8), and a quadratic fit to the 32K depth curve projects **20-28 hours** for 500K. At ub256

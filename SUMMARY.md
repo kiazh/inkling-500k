@@ -110,6 +110,10 @@ The ub256 allocation fits with zero page-file growth. It is explicitly **allocat
 no 500K prompt was evaluated. At ub1024 the 5.6 GiB compute buffer and 233 MiB page-file
 growth make the configuration non-viable even before timing.
 
+The 500K fixture itself was verified separately: `/apply-template` + `/tokenize` at the
+500K context returned **500,010 rendered tokens**, so the prompt meets the 500,000-token
+requirement including the template. No prefill was performed for that check.
+
 ### Retrieval (separate, partial)
 
 - 4K benign needle ("The sealed letter is marked with a silver wolf."): the model located
