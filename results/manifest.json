@@ -558,5 +558,18 @@
     "note": "Raw GGUF_RAW kernels for 2176/3072 experts; 896 transcoded. Slower than the native SQ-10 pack (10.3 tok/s) despite the smaller model.",
     "verdict": "Strata RDNA2 is rejected for this card. No available engine reaches 40 tok/s at 500K on 10 GB.",
     "doc": "docs/strata-path.md"
+  },
+  "moe_cache_test": {
+    "date": "2026-11-27",
+    "config": "cmoe, 4 GiB GPU cache, q4 KV, 4K, 128 generated",
+    "no_cache_tok_s": 10.07,
+    "share0_tok_s": 10.32,
+    "share50_tok_s": 10.82,
+    "share95_tok_s": 12.58,
+    "best_gain_vs_no_cache": "+25%",
+    "prefill_tok_s": 77.3,
+    "note": "All experts in host RAM; the CPU computes the misses. A 4 GiB cache is too small and the i7-8700 CPU path is the bottleneck.",
+    "verdict": "Rejected. Cache + CPU miss path gives 12.6 tok/s at 4K, below ncmoe14 (13.7) and far below all-GPU (37.4). 40 tok/s at 500K is not reachable on this 10 GB card with available software.",
+    "doc": "docs/final-wall.md"
   }
 }

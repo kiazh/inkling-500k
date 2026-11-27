@@ -88,3 +88,16 @@ TurboQuant KV (incompatible), DSpark, four ngram decoders, MoE cache, ubatch/thr
 sweeps, IQ2/IQ1 sizing, and every ncmoe placement from 0 to 14. No combination reaches
 40 tok/s at 500K, and the 10 GB card cannot hold the 500K working set at any placement.
 Forty tok/s at 500K requires a different GPU, not another flag.
+
+## MoE cache test (2026-11-27, final)
+
+All experts in host RAM (\-cmoe\) plus a 4 GiB GPU expert cache, q4 KV, 4K prompt, 128 generated:
+
+| Config | Decode tok/s |
+|---|---:|
+| no cache | 10.07 |
+| 4 GiB cache, CPU share 0 | 10.32 |
+| 4 GiB cache, CPU share 0.5 | 10.82 |
+| 4 GiB cache, CPU share 0.95 | **12.58** |
+
+The best cache gain is +25%, not the 2-3x needed. The i7-8700 CPU computes the misses at ~9-10 GB/s effective; the cache is too small and the CPU path is the wall. The all-GPU 4K decode is 37.4, so even zero-KV/all-experts-GPU is below 40 with the current kernel. Combined with the 13.5 GiB 500K working set, 40 tok/s at 500K is not reachable on this card with available software.
