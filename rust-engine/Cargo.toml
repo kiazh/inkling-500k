@@ -1,0 +1,12 @@
+[package]
+name = "inkling-gguf"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "gguf-dump"
+path = "src/main.rs"
+
+[[bin]]
+name = "budget"
+path = "src/bin/budget.rs"
