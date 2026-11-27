@@ -1,9 +1,9 @@
 # Inkling 2 Mini at 500K on one RX 6700 (10 GB VRAM / 16 GB RAM)
 
-Status: **measured; target not reached**. The largest verified cold run is **64,526
-prompt tokens -> 256 generated** at 64K context. The 500K allocation fits at
+Status: **measured; target not reached**. The largest verified cold run is **129,434
+prompt tokens -> 256 generated** at 128K context. The 500K allocation fits at
 `-ub 256` with `--n-cpu-moe 14` and zero page-file growth, but the cold 500K prefill is
-**not run**: measured scaling projects ~24 hours and the 500K graph carries a 3.2-5.6
+**not run**: measured scaling projects ~24 hours for 500K; the 500K graph carries a 3.2-5.6
 GiB compute arena with 62 scheduler splits (mask/bias attribution still partial). See
 `results/summary.md` and
 `results/manifest.json`. Nothing below claims a 500K cold success.
@@ -24,15 +24,16 @@ allocation, append, and snapshot runs are not cold success.
 
 | Metric | Value |
 |---|---|
-| Largest verified cold context | 64K (69,632 cells) |
-| Prompt tokens / generated | 64,526 / 256 (64K q4); 32,554 / 256 (32K q8) |
-| Prefill | 20.5 tok/s q4 at 64K; 25.1 q4 / 23.6 q8 / 70.8 f16 at 32K |
-| Decode | 20.8 tok/s q4 at 64K; 22.6 q4 / 19.8 q8 / 5.5 f16 at 32K |
-| Decode p50 / p95 | 47.69 / 48.30 ms (64K q4); 50.28 / 50.93 ms (32K q8); 43.82 / 44.30 ms (32K q4) |
-| Peak VRAM / RSS | 9,567 / 9,557 MiB (64K q4); 9,443 / 8,933 MiB (32K q8) |
-| Page-file delta | 0 MiB on completed 4K/32K runs |
+| Largest verified cold context | 128K (135,168 cells) |
+| Prompt tokens / generated | 129,434 / 256 (128K q4); 64,526 / 256 (64K q4); 32,554 / 256 (32K q8) |
+| Prefill | 24.6 tok/s q4 at 128K; 20.5 at 64K; 25.1 q4 / 23.6 q8 / 70.8 f16 at 32K |
+| Decode | 19.8 tok/s q4 at 128K; 20.8 at 64K; 22.6 q4 / 19.8 q8 / 5.5 f16 at 32K |
+| Decode p50 / p95 | 50.08 / 51.53 ms (128K); 47.69 / 48.30 ms (64K); 50.28 / 50.93 ms (32K q8) |
+| Peak VRAM / RSS | 9,112 / 8,460 MiB (128K); 9,567 / 9,557 MiB (64K); 9,443 / 8,933 MiB (32K q8) |
+| Page-file delta | +13 MiB at 128K; 0 MiB on completed 4K/32K runs |
 | 500K allocation | PASS at ub256, q4 KV, `--n-cpu-moe 14`, 0 MiB page-file delta |
 | 500K fixture | 500,010 rendered tokens including template (verified by tokenizer) |
+| 128K cold | PASS: 129,434 tokens, 24.63 tok/s prefill, 19.76 tok/s decode, 9,112 MiB adapter, +13 MiB |
 | 500K cold prefill | NOT RUN; ~24 h projection, 3.2 GiB compute arena, 62 splits |
 | Retrieval | partial; 32K safety refusal + repetition, 7 questions not run (no prefix reuse) |
 

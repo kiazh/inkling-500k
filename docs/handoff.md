@@ -2,12 +2,17 @@
 
 ## Result
 
-- **Largest verified cold run:** 64K, `cold-64k-q4-stock-v2`.
+- **Largest verified cold run:** 128K, `cold-128k-q4-ub256-ncmoe6`.
   - 64,526 prompt tokens including template -> 256 generated.
   - Prefill 3,144.09 s (20.52 tok/s); decode 12.23 s (20.84 tok/s).
   - Decode p50 47.69 ms, p95 48.30 ms.
   - Peak adapter 9,567 MiB, peak working set 9,557 MiB, page-file delta -28 MiB.
   - `cache_n=0`, `truncated=false`, no context-shift line.
+- **128K:** PASS. `cold-128k-q4-ub256-ncmoe6` processed all 129,434 prompt tokens in
+  5,254.7 s (24.63 tok/s) and generated 256 in 12.90 s (19.76 tok/s), p50 50.08 ms,
+  9,111.9 MiB adapter, page-file +13 MiB, `cache_n=0`, `truncated=false`. KV 1,188 + 56 MiB,
+  compute 493 MiB, 14 splits, `--n-cpu-moe 6`, ub256. The earlier ub512/`--n-cpu-moe 2`
+  attempt failed at 104,448 tokens with a device loss caused by shared-memory spill.
 - **500K:** allocation-only. q4 KV, `--n-cpu-moe 14`, ub256, 500,736 cells,
   9,501 MiB adapter, 0 MiB page-file delta, 9.5 s load. No cold prefill.
 - **500K fixture:** 500,010 rendered tokens including template, verified by
@@ -65,4 +70,4 @@ If 500K is required, do not start it on stock Windows Vulkan at 24 h. Choose one
 3. Fund a **separately scoped sparse-prefill plan** with the gates in
    `docs/sparse-scope.md`.
 
-Until one is approved, the repo's verified claim is 64K cold, and 500K is allocation-only.
+Until one is approved, the repo's verified claim is 128K cold, and 500K is allocation-only.

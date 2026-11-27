@@ -35,7 +35,7 @@ not by an observed allocation failure.
 | 26 | Blocked | No RADV run, so no matched Windows/RADV comparison |
 | 27 | Done | Stock b12810 q4/q8 chosen; chunked rejected; compact patch not promoted |
 | 28 | Done | 64K cold q4 + 256 output: 64,526 tokens, 20.52 tok/s prefill, 20.84 tok/s decode, p50 47.69 ms, p95 48.30 ms, 9,567 MiB adapter, 9,557 MiB working set, -28 MiB page-file. First attempt retained as `cold-64k-q4-stock-watchdog-timeout` |
-| 29 | Blocked | 128K is projected at 2.45 h, above the 90-minute per-run budget. The measured 64K fit is in `results/time-fit-64k.json` |
+| 29 | Pass | 128K cold q4, ub256, `--n-cpu-moe 6`: 129,434 prompt, 24.63 tok/s prefill, 19.76 tok/s decode, p50 50.08 ms, 9,112 MiB adapter, +13 MiB page-file, `cache_n=0`, no truncation. The earlier ub512/`--n-cpu-moe 2` attempt failed at 104,448 tokens with a shared-memory spill and device loss |
 | 30 | Done | `scripts/fit_time.py` uses 31 depth bins: 128K 2.45 h, 256K 7.64 h, 500K 24.09 h. Exploratory, not measured |
 | 31-40 | Skipped / blocked | Exact 500K timing fails the budget; sparse prefill is a separately scoped implementation. No Q/K dumps or sparse scorer were built, and no sparse win is claimed |
 | 41 | Blocked | 256K cold exceeds budget; no allocation-only advance |

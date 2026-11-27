@@ -1,0 +1,30 @@
+{
+  "schema": "inkling-500k/decode-screen/v1",
+  "note": "4K cold decode screen. n_predict=128. All runs q4_0/q4_0, fa=on, cache_prompt=false. 500K placement is --n-cpu-moe 14.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 12,
+    "n_cpu_moe": 14,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "gpu-all-t12", "n_cpu_moe": 0, "graphics_queue": "0" },
+    { "tag": "gpu-all-t12-gq", "n_cpu_moe": 0 },
+    { "tag": "gpu-all-ub512-gq", "n_cpu_moe": 0, "ubatch": 512 },
+    { "tag": "ncmoe08-t12", "n_cpu_moe": 8 },
+    { "tag": "ncmoe10-t12", "n_cpu_moe": 10 },
+    { "tag": "ncmoe12-t12", "n_cpu_moe": 12 },
+    { "tag": "ncmoe14-t12", "n_cpu_moe": 14 },
+    { "tag": "ncmoe14-t12-nogq", "n_cpu_moe": 14, "graphics_queue": "0" },
+    { "tag": "ncmoe14-t06", "n_cpu_moe": 14, "threads": 6 },
+    { "tag": "ncmoe14-t08", "n_cpu_moe": 14, "threads": 8 },
+    { "tag": "ncmoe14-moe512", "n_cpu_moe": 14, "moe_cache_mib": 512 },
+    { "tag": "ncmoe14-moe1024", "n_cpu_moe": 14, "moe_cache_mib": 1024 },
+    { "tag": "ncmoe14-ub128", "n_cpu_moe": 14, "ubatch": 128 },
+    { "tag": "ncmoe14-nommap", "n_cpu_moe": 14, "no_mmap": true }
+  ]
+}

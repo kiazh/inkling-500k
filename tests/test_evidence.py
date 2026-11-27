@@ -16,6 +16,7 @@ COMPLETED = {
     "cold-32k-q4-ub1024": 64,
     "patched-32k-q8": 64,
     "cold-64k-q4-stock-v2": 256,
+    "cold-128k-q4-ub256-ncmoe6": 256,
 }
 
 
@@ -80,6 +81,17 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("n_ctx                 = 500736", log)
         self.assertIn("KV buffer size =  4401.00 MiB", log)
         self.assertIn("splits = 62", log)
+
+    def test_128k_matches_the_largest_verified_claim(self) -> None:
+        manifest = json.loads((ROOT / "results" / "manifest.json").read_text(encoding="utf-8"))
+        runs = {run["id"]: run for run in manifest["runs"]}
+        run = runs["cold-128k-q4-ub256-ncmoe6"]
+        self.assertEqual(run["status"], "pass")
+        self.assertEqual(run["prompt_tokens"], 129434)
+        self.assertEqual(run["cache_n"], 0)
+        self.assertFalse(run["truncated"])
+        self.assertEqual(manifest["status"]["largest_verified_cold_context"], 135168)
+        self.assertEqual(manifest["status"]["largest_verified_cold_prompt_tokens"], 129434)
 
     def test_watchdog_timeout_is_not_a_pass(self) -> None:
         timeout = RAW / "cold-64k-q4-stock-watchdog-timeout"

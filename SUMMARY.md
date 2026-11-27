@@ -6,9 +6,13 @@ actually built, run, measured, and rejected. It does not claim a 500K cold succe
 
 ## Bottom line
 
-- **Largest verified cold run: 64K.** 64,526 prompt tokens (including the chat template)
-  -> 256 generated tokens, no truncation, no context shift, no prefix reuse, no page-file
-  growth.
+- **Largest verified cold run: 128K.** 129,434 prompt tokens (including the chat template)
+  -> 256 generated tokens at 24.63 tok/s prefill and 19.76 tok/s decode, no truncation, no
+  context shift, no prefix reuse, page-file delta +13 MiB.
+- **The first 128K attempt failed at 81%** with a Vulkan device loss
+  (`vk::Queue::submit: ErrorDeviceLost`) because it was spilling through shared memory.
+  The retry moved four more expert layers to the host and passed; 64K remains the largest
+  run with all experts on the GPU.
 - **500K: allocation-only.** The context loads at q4_0 KV with `--n-cpu-moe 14` and
   `-ub 256`, using 9,501 MiB of adapter memory and 0 MiB page-file growth. It was not
   prefetched.
@@ -16,8 +20,9 @@ actually built, run, measured, and rejected. It does not claim a 500K cold succe
   A quadratic fit to the 64K depth bins projects 2.45 h for 128K and 24.1 h for 500K. The
   500K graph also carries a 3.2 GiB compute arena and 62 scheduler splits; mask/bias is the
   suspected major component, but every byte is not yet attributed.
-- **Decode:** 20.8-25.0 tok/s at 32K/64K, so the 8 tok/s stretch goal is met at the
-  verified rungs. It is not demonstrated at 500K.
+- **Decode:** 19.8-25.0 tok/s at 32K-128K, so the 8 tok/s stretch goal is met at every
+  verified rung. It is not demonstrated at 500K; the 500K expert placement
+  (`--n-cpu-moe 14`) measured 12.6 tok/s decode at 4K.
 - **The blocker is compute/mask cost, not just VRAM.** Quantized KV made 500K fit; it did
   not make 500K fast.
 
@@ -87,7 +92,7 @@ carried in each record's `artifacts` object.
 | Peak VRAM / working set | 9,173 / 8,865 MiB |
 | Page-file delta | 0 MiB after closing Chrome/Discord/Spotify/Steam; +1,065 MiB before |
 
-### 32K and 64K ladder
+### 32K to 128K ladder
 
 | KV | Prompt | Prefill | Decode | p50 / p95 | Peak VRAM | Peak WS | Page-file delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -96,8 +101,9 @@ carried in each record's `artifacts` object.
 | f16 | 32,554 | 70.80 tok/s (460 s) | 5.54 tok/s | 180.06 / 181.24 ms | 9,480 MiB | 9,284 MiB | -2 MiB |
 | q8_0 + patched graph | 32,554 | 28.88 tok/s (1,127 s) | 23.04 tok/s | 43.01 / 43.19 ms | 9,502 MiB | 8,915 MiB | +19 MiB |
 | q4_0 | 64,526 | 20.52 tok/s (3,144 s) | 20.84 tok/s | 47.69 / 48.30 ms | 9,567 MiB | 9,557 MiB | -28 MiB |
+| q4_0, n-cpu-moe 6 | 129,434 | 24.63 tok/s (5,255 s) | 19.76 tok/s | 50.08 / 51.53 ms | 9,112 MiB | 8,460 MiB | +13 MiB |
 
-The 64K q4 run is the largest verified cold run with 256 generated tokens. All completed
+The 128K q4 run is the largest verified cold run with 256 generated tokens. All completed
 runs have `cache_n = 0`, `prompt_n` equal to the independently tokenized rendered prompt,
 `truncated = false`, and no context-shift line.
 
@@ -181,7 +187,7 @@ requirement including the template. No prefill was performed for that check.
 
 ## Honest limitations
 
-- Largest verified cold context is 64K, not 500K.
+- Largest verified cold context is 128K, not 500K.
 - 500K is allocation-only; no cold TTFT or decode is claimed at 500K.
 - "No swap" is judged by page-file delta and hard-fault activity, not by cgroup
   `MemorySwapMax=0` (unavailable on Windows).

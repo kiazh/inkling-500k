@@ -303,6 +303,26 @@ buffer is 5,621 MiB and the page file grew 233 MiB. Neither is a cold run.
 Do not start a full 500K prefill from this configuration without accepting a 20-28 hour
 timing envelope. The measured 32K curve does not meet the guide's timing gate.
 
+## 7c. Approved 500K cold configuration
+
+Operator-approved 2026-11-27, 1,800-minute ceiling. Stock control, no model replacement:
+
+```powershell
+$env:GGML_VK_ALLOW_GRAPHICS_QUEUE = '1'
+.\build\b12810-vulkan\llama-server.exe `
+  -m .\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  -c 500512 -ngl 99 -fa on -ctk q4_0 -ctv q4_0 `
+  -b 2048 -ub 256 -np 1 --n-cpu-moe 14 -t 12 -tb 12 `
+  --no-context-shift --jinja --ctx-checkpoints 0 `
+  --metrics --slots --host 127.0.0.1 --port 8091
+```
+
+Watchdog: `StallMinutes=10`, `DeadlineMinutes=1800`, `PagefileGrowthMiB=512`.
+Request: `cache_prompt=false`, `n_predict=256`, `return_progress=true`,
+`timings_per_token=true`. Expected rendered prompt 500,010 tokens. A timeout is a timeout,
+not an allocation failure. This is the last stock control before any model-side quant
+experiment.
+
 ## 8. Failure categories
 
 `load`, `allocation`, `swap`, `prefill_timeout`, `decode`, `truncation`, `quality`.

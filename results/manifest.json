@@ -83,7 +83,7 @@
       "sha256": "594f6f5b6b03472f122f2445307d88b255e689d792b21cc67fb869c0d5f8b715",
       "raw_tokens_no_bos": 129419,
       "context": 135168,
-      "status": "not run (budget)"
+      "status": "pass (129,434 rendered tokens)"
     },
     "prompt-256k": {
       "file": "fixtures/prompt-256k.txt",
@@ -261,7 +261,10 @@
       "context": 500736,
       "kv": "q4_0/q4_0",
       "n_cpu_moe": 14,
-      "kv_mib": [4401, 56],
+      "kv_mib": [
+        4401,
+        56
+      ],
       "compute_mib": 5621,
       "host_compute_mib": 2964,
       "graph_splits": 62,
@@ -279,7 +282,10 @@
       "context": 500736,
       "kv": "q4_0/q4_0",
       "n_cpu_moe": 14,
-      "kv_mib": [4401, 56.25],
+      "kv_mib": [
+        4401,
+        56.25
+      ],
       "compute_mib": 3246,
       "host_compute_mib": 740,
       "graph_splits": 62,
@@ -290,9 +296,54 @@
       "cache_n": null,
       "note": "No prompt evaluated. Not a cold prefill result.",
       "log": "results/raw/alloc-500k-q4-ncmoe14-ub256"
+    },
+    {
+      "id": "cold-128k-q4-ub256-ncmoe6",
+      "status": "pass",
+      "context": 135168,
+      "kv": "q4_0/q4_0",
+      "n_cpu_moe": 6,
+      "ubatch": 256,
+      "threads": 12,
+      "kv_mib": [
+        1188,
+        56.25
+      ],
+      "compute_mib": 493.14,
+      "graph_splits": 14,
+      "load_s": 5.75,
+      "prompt_tokens": 129434,
+      "prefill_s": 5254.67,
+      "prefill_tok_s": 24.63,
+      "generated_tokens": 256,
+      "decode_s": 12.9,
+      "decode_tok_s": 19.76,
+      "decode_p50_ms": 50.08,
+      "decode_p95_ms": 51.53,
+      "peak_adapter_mib": 9111.9,
+      "peak_ws_mib": 8460.3,
+      "min_avail_mib": 1527.9,
+      "shared_max_mib": 368.3,
+      "pages_input_max": 6360.3,
+      "pagefile_delta_mib": 13,
+      "watchdog": "not fired",
+      "cache_n": 0,
+      "truncated": false,
+      "note": "Cold, no prefix reuse, no context shift. 256-token output is a coherent Tolstoy summary, cut by token limit by design.",
+      "log": "results/raw/cold-128k-q4-ub256-ncmoe6"
     }
   ],
   "failed_runs": [
+    {
+      "id": "cold-128k-q4-ub512-ncmoe2",
+      "status": "device_lost",
+      "prompt_tokens_processed": 104448,
+      "prompt_tokens_expected": 129434,
+      "elapsed_s": 6646.39,
+      "reason": "vk::Queue::submit: ErrorDeviceLost after 81% of the prompt; adapter peak 9423 MiB, available RAM min 706 MiB",
+      "note": "Not a watchdog kill and not an allocation-only result. Retry with more VRAM headroom.",
+      "log": "results/raw/cold-128k-q4-ub512-ncmoe2"
+    },
     {
       "id": "cold-64k-q4-stock-watchdog-timeout",
       "status": "timeout",
@@ -320,10 +371,10 @@
     "note": "Projection is not a measured result. 500K cold prefill was not run. 128K is also above the 90-minute per-run budget."
   },
   "status": {
-    "largest_verified_cold_context": 69632,
-    "largest_verified_cold_prompt_tokens": 64526,
-    "target_500k_cold": "NOT RUN, timing gate not met",
+    "largest_verified_cold_context": 135168,
+    "largest_verified_cold_prompt_tokens": 129434,
+    "target_500k_cold": "NOT RUN; 128K pass is the verified rung",
     "target_500k_allocation": "PASS at ub256 with zero page-file growth, q4 KV, --n-cpu-moe 14",
-    "swap": "zero or negative page-file growth on 4K/32K/64K completed runs; 500K ub256 allocation zero; 500K ub1024 allocation +233 MiB"
+    "swap": "zero or negative page-file growth on 4K/32K/64K; 128K +13 MiB; 500K ub256 allocation zero; 500K ub1024 allocation +233 MiB"
   }
 }

@@ -12,6 +12,18 @@
     "download_over_gib": 2
   },
   "long_run_requires_approval": true,
+  "operator_approved": {
+    "128k-cold": {
+      "max_minutes": 200,
+      "approved_at": "2026-11-27T09:00:00-05:00",
+      "config": "q4_0/q4_0, ub512, --n-cpu-moe 2, context 135168"
+    },
+    "500k-cold": {
+      "max_minutes": 1800,
+      "approved_at": "2026-11-27T10:10:00-05:00",
+      "config": "q4_0/q4_0, ub256, --n-cpu-moe 14, -t 12, context 500512"
+    }
+  },
   "notes": [
     "No long-run budget was supplied by the operator. 90 minutes per run and 240 minutes total are the local ceiling for this pass.",
     "500K cold prefill is therefore blocked, not failed: the measurement-backed projection is 20-28 hours.",

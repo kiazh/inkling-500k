@@ -42,7 +42,8 @@ trimming both cut prefill from ~141–164 tok/s to ~37 tok/s, so neither is used
 | 500K | q4_0, allocation only, ub1024 | 0 | — | — | — | 9,287 | n/m | +233 MiB | ALLOC ONLY, 5.6 GiB compute, 62 splits |
 | 500K | q4_0, allocation only, ub256 | 0 | — | — | — | 9,501 | n/m | 0 MiB | ALLOC ONLY, 3.2 GiB compute, 62 splits |
 | 64K | q4_0 | 64,526 | 20.52 | 3,144 s | 20.84 | 9,567 | 9,557 | -28 MiB | PASS |
-| 128K | — | — | — | — | — | — | — | — | NOT RUN (2.45 h projection > 90 min budget) |
+| 128K | q4_0, n-cpu-moe 6 | 129,434 | 24.63 | 5,255 s | 19.76 | 9,112 | 8,460 | +13 MiB | PASS |
+| 128K | q4_0, n-cpu-moe 2 | 104,448 / 129,434 | 16.04 | 6,511 s | — | 9,423 | 9,335 | +47 MiB | FAIL: Vulkan device lost at 81% |
 | 256K | — | — | — | — | — | — | — | — | NOT RUN (timing gate) |
 | 500K | — | — | — | — | — | — | — | — | COLD PREFILL NOT RUN |
 
@@ -85,31 +86,46 @@ stock numbers above remain the reference.
 
 ## Largest verified cold run
 
-The largest verified cold run is **64K**, not 500K. Do not read this table as a 500K claim.
+The largest verified cold run is **128K**, not 500K. Do not read this table as a 500K claim.
 
 | Field | Value |
 |---|---|
-| Prompt tokens (incl. template) | 64,526 |
+| Prompt tokens (incl. template) | 129,434 |
 | Generated tokens | 256 |
-| Context capacity | 69,632 |
+| Context capacity | 135,168 |
 | Build | b12810 / ca123ba76 |
 | Model | UD-IQ2_XXS |
 | KV types | q4_0 / q4_0 |
-| Expert placement | all 49/49 layers on Vulkan0 |
-| Cold load | 6.25 s |
-| Prefill | 3,144 s, 20.52 tok/s |
-| TTFT | 3,144.32 s (request); ~3,150.6 s cold end-to-end |
-| Decode | 256 in 12.23 s, 20.84 tok/s |
-| Decode p50 / p95 | 47.69 / 48.30 ms |
-| Peak VRAM | 9,567 MiB adapter dedicated; 1,345 MiB shared |
-| Peak RSS | 9,557 MiB working set |
-| Available RAM minimum | 633 MiB |
-| Page-file delta | -28 MiB |
-| Status | PASS at 64K; 500K cold prefill NOT RUN |
+| Expert placement | `--n-cpu-moe 6` (six MoE layers on the host) |
+| Cold load | 5.75 s |
+| Prefill | 5,254.7 s, 24.63 tok/s |
+| Decode | 256 in 12.90 s, 19.76 tok/s |
+| Decode p50 / p95 | 50.08 / 51.53 ms |
+| Peak VRAM | 9,111.9 MiB adapter dedicated; 368.3 MiB shared |
+| Peak RSS | 8,460.3 MiB working set |
+| Available RAM minimum | 1,527.9 MiB |
+| Page-file delta | +13 MiB |
+| Status | PASS at 128K; 500K cold prefill NOT RUN |
 
 The 32K q8 control (256 output) was 23.62 tok/s prefill, 19.76 tok/s decode, p50 50.28 ms,
 p95 50.93 ms, 9,443 MiB VRAM, 8,933 MiB working set, -8 MiB page-file delta. The 32K q4
 control (64 output) was 25.11/22.57 tok/s, p50 43.82 ms, p95 44.30 ms.
+
+## 128K pass (measured)
+
+`cold-128k-q4-ub256-ncmoe6` processed the full **129,434 / 129,434-token** cold prompt in
+5,254.7 s (24.63 tok/s) and generated 256 tokens in 12.90 s (19.76 tok/s), p50 50.08 ms,
+p95 51.53 ms. `cache_n=0`, `truncated=false`, no context shift, page-file delta +13 MiB.
+Adapter peak was 9,111.9 MiB, working set 8,460.3 MiB, available RAM minimum 1,527.9 MiB.
+KV was 1,188 + 56.25 MiB, compute 493.14 MiB, 14 graph splits, `--n-cpu-moe 6`, ub256.
+The 1,000-character output is a coherent Tolstoy summary, cut only by the 256-token limit.
+
+The first attempt (`cold-128k-q4-ub512-ncmoe2`, ub512, `--n-cpu-moe 2`) reached
+104,448/129,434 tokens, then failed with `vk::Queue::submit: ErrorDeviceLost`. It was
+spilling through shared memory: 1,367 MiB shared, 103,388 hard faults/s, 415 MiB free.
+The retry cut shared use to 368 MiB and hard faults to 6,360/s, which is why it is also
+faster (24.63 vs 16.04 tok/s at the failure depth). The speed came from removing a
+pathological spill, not from a new algorithm.
 
 ## 500K gate (measured, allocation only)
 
