@@ -1,9 +1,11 @@
 # Next-50 task status
 
 Operating state: stock control is b12810 `ca123ba76`; compact-bias and chunked-mask are
-experiments. Budget: 90 minutes per run, 240 minutes total for this pass
-(`configs/budget.json`). No OS/driver/global-swap changes. 500K cold is blocked by budget,
-not by an observed allocation failure.
+experiments. Budget: 90 minutes per run by default, with operator approvals for 128K
+(200 min) and 500K (1,800 min) in `configs/budget.json`. No OS/driver/global-swap changes.
+128K cold passed. The 500K cold run is in progress under the 30-hour ceiling
+(`cold-500k-q4-ub256-ncmoe14-t8`); it is not a result yet. The decode screen shows 40 tok/s
+is excluded by DRAM bandwidth, not by a missing flag.
 
 | # | Status | Evidence / reason |
 |---:|---|---|
@@ -36,15 +38,15 @@ not by an observed allocation failure.
 | 27 | Done | Stock b12810 q4/q8 chosen; chunked rejected; compact patch not promoted |
 | 28 | Done | 64K cold q4 + 256 output: 64,526 tokens, 20.52 tok/s prefill, 20.84 tok/s decode, p50 47.69 ms, p95 48.30 ms, 9,567 MiB adapter, 9,557 MiB working set, -28 MiB page-file. First attempt retained as `cold-64k-q4-stock-watchdog-timeout` |
 | 29 | Pass | 128K cold q4, ub256, `--n-cpu-moe 6`: 129,434 prompt, 24.63 tok/s prefill, 19.76 tok/s decode, p50 50.08 ms, 9,112 MiB adapter, +13 MiB page-file, `cache_n=0`, no truncation. The earlier ub512/`--n-cpu-moe 2` attempt failed at 104,448 tokens with a shared-memory spill and device loss |
-| 30 | Done | `scripts/fit_time.py` uses 31 depth bins: 128K 2.45 h, 256K 7.64 h, 500K 24.09 h. Exploratory, not measured |
+| 30 | Done (superseded) | `scripts/fit_time.py` projected 128K 2.45 h and 500K 24.09 h from 64K bins; the measured 128K run took 1.46 h, so the projection was pessimistic. 500K is now measured directly |
 | 31-40 | Skipped / blocked | Exact 500K timing fails the budget; sparse prefill is a separately scoped implementation. No Q/K dumps or sparse scorer were built, and no sparse win is claimed |
-| 41 | Blocked | 256K cold exceeds budget; no allocation-only advance |
+| 41 | Skipped | 256K not run; the operator approved 500K directly after 128K passed |
 | 42 | Done (preflight) | 500K fixture hash/token count (500,010 rendered), capacity 500,736, watchdog thresholds, storage checked |
-| 43 | Blocked | Full 500,010-token cold run needs 20-28 h; not authorized by the 240-minute budget |
+| 43 | Running | `cold-500k-q4-ub256-ncmoe14-t8`, 30-hour ceiling, q4 KV, ub256, `--n-cpu-moe 14`, `-t 8 -tb 12`; 19.5 tok/s over the first 8K tokens, page-file stable. Not a result yet |
 | 44 | Blocked | 500K retrieval would need the same cold prefill; warm reuse is not proven |
-| 45 | Partial | 64K/32K TTFT/prefill/decode/p50/p95 and memory reported; no 500K cold metrics exist |
+| 45 | Partial | 128K/64K/32K TTFT/prefill/decode/p50/p95 and memory reported; 500K cold metrics pending the running job |
 | 46 | Done | Evidence tests 15/15 pass; ledger/raw reconciled; allocation labelled allocation-only |
 | 47 | Done | Patches reviewed: stock default, compact patch opt-in experiment, chunked rejected, rollback is the stock binary |
 | 48 | Done | Manifest, runbook, patch hashes, raw artifact paths; no weights/large traces committed |
-| 49 | Done (64K pass) | `SUMMARY.md`, `results/summary.md`; highest verified rung is 64K, 500K is allocation-only with a 24 h projection |
-| 50 | Done | `docs/handoff.md`; final result is 64K cold, 500K allocation-only, retrieval partial with refusal/repetition |
+| 49 | Done (128K pass) | `SUMMARY.md`, `results/summary.md`; highest verified rung is 128K, 500K is allocation-only until the running cold job completes |
+| 50 | Done | `docs/handoff.md`; current result is 128K cold, 500K cold in progress, retrieval partial with refusal/repetition |

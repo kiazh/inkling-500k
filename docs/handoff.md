@@ -13,12 +13,16 @@
   9,111.9 MiB adapter, page-file +13 MiB, `cache_n=0`, `truncated=false`. KV 1,188 + 56 MiB,
   compute 493 MiB, 14 splits, `--n-cpu-moe 6`, ub256. The earlier ub512/`--n-cpu-moe 2`
   attempt failed at 104,448 tokens with a device loss caused by shared-memory spill.
-- **500K:** allocation-only. q4 KV, `--n-cpu-moe 14`, ub256, 500,736 cells,
-  9,501 MiB adapter, 0 MiB page-file delta, 9.5 s load. No cold prefill.
+- **500K:** cold run in progress (`cold-500k-q4-ub256-ncmoe14-t8`), not a result yet.
+  q4 KV, `--n-cpu-moe 14`, ub256, `-t 8 -tb 12`, 500,736 cells; allocation was 9,501 MiB
+  adapter with 0 MiB page-file delta. First 8K prompt tokens processed at 18.7-19.5 tok/s,
+  62 graph splits, page-file stable.
 - **500K fixture:** 500,010 rendered tokens including template, verified by
   `/apply-template` + `/tokenize`.
-- **Projection:** quadratic fit to 31 depth bins: 128K 2.45 h, 256K 7.64 h, 500K 24.09 h.
-  Exploratory, not measured. 128K/500K exceed the 90-minute per-run budget.
+- **Projection:** the 64K quadratic fit projected 128K at 2.45 h; the measured run took
+  1.46 h, so the 24.09 h 500K projection is pessimistic. The live 500K job is the measured
+  source of truth. 128K/500K run under explicit operator approvals, not the 90-minute
+  default.
 - **Retrieval:** partial. One 32K query refused a secret-like needle; one benign 32K query
   found the fact then repeated it (scorer class `repetition`). Seven questions were not run
   because prefix reuse returned `cache_n=0`; each would need another ~22-minute prefill.
@@ -59,15 +63,18 @@ Manifest: `results/manifest.json`.
   tok/s prefill and 194 splits.
 - No new engine, SSD backend or cross-pass sharing was built.
 
-## One evidence-backed next decision
+## Next decision
 
-If 500K is required, do not start it on stock Windows Vulkan at 24 h. Choose one:
+The 128K rung passed and the 500K cold run is in progress under the 30-hour approval
+(`cold-500k-q4-ub256-ncmoe14-t8`). While it runs, do not start a second GPU job. When it
+finishes, record the measured prefill time, decode rate, p50/p95, peak VRAM/RSS, page-file
+delta, `cache_n`, `truncated`, and output quality, then decide:
 
-1. Approve a **128K cold run** first (2.45 h projection) to validate the depth curve at a
-   cost above the current 90-minute budget; or
-2. Move to **Linux/RADV** and repeat the matched 64K run before trusting the 665 tok/s
-   external RDNA2 headline; or
-3. Fund a **separately scoped sparse-prefill plan** with the gates in
-   `docs/sparse-scope.md`.
+1. If 500K completes without swap or device loss, the capacity target is met and the
+   remaining gap is decode speed; 40 tok/s is excluded by DRAM bandwidth (99% of peak at
+   37.4 tok/s all-GPU), so the only honest upgrade is a >=16 GB GPU or a smaller model.
+2. If 500K fails by page-file growth or device loss, retry is not justified on this host;
+   the failure is recorded as capacity, not timeout.
+3. Linux/RADV remains the untested external comparison; it needs operator authorization.
 
-Until one is approved, the repo's verified claim is 128K cold, and 500K is allocation-only.
+Until the run finishes, the repo's verified claim is 128K cold, and 500K is in progress.
