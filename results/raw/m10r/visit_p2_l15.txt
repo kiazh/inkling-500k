@@ -1,0 +1,69 @@
+== layer-attn: blk.15 full layer, one token ==
+model: C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 4.6 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 5806080 B, k 1935360 B, v 2506752 B, o 7520256 B, gate 5806080 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.04 s  qrange=[-4.187,5.494] krange=[-7.317,14.000] out[0..4]=[0.052171044, -0.26796278, -0.0796038, -0.21156798]
+full cpu ref: ids=[114, 54, 41, 63, 23, 127, 47, 37] margin8-9=2.275e-2 weights=[2.1365857, 1.4388642, 1.068384, 0.79067665, 0.7678136, 0.69803053, 0.7281139, 0.3715314] layer[0..4]=[0.13416782, -1.2061187, 1.6932725, 0.017409906] (0.16 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 750.0 ms
+gpu chain: 1.40 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=1.431e-6 rel_peak=2.963e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=1.081e-6 rel_peak=3.127e-7  PASS
+Q clip                           n=3072  max_abs=1.431e-6 rel_peak=2.604e-7  PASS
+K raw Q6_K                       n=1024  max_abs=1.186e-6 rel_peak=1.993e-7  PASS
+K conv tap3                      n=1024  max_abs=3.099e-6 rel_peak=1.572e-7  PASS
+V conv tap3                      n=1024  max_abs=1.431e-6 rel_peak=1.417e-7  PASS
+K clip                           n=1024  max_abs=2.861e-6 rel_peak=2.044e-7  PASS
+V raw Q8_0                       n=1024  max_abs=5.988e-7 rel_peak=1.115e-7  PASS
+V rms head                       n=1024  max_abs=1.907e-6 rel_peak=2.112e-7  PASS
+R raw                            n=384   max_abs=7.482e-7 rel_peak=1.858e-7  PASS
+R clip                           n=384   max_abs=1.431e-6 rel_peak=1.843e-7  PASS
+sink BF16                        n=24    max_abs=9.768e-7 rel_peak=1.596e-7  PASS
+rel bias row0 - sink             n=24    max_abs=1.448e-6 rel_peak=1.673e-7  PASS
+attention (one key)              n=3072  max_abs=3.798e-7 rel_peak=4.359e-8  PASS
+gate Q6_K                        n=3072  max_abs=1.513e-6 rel_peak=2.737e-7  PASS
+gated attention                  n=3072  max_abs=5.494e-7 rel_peak=3.318e-7  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=2.319e-7 rel_peak=2.304e-7  PASS
+attn_post_conv tap3              n=2304  max_abs=1.907e-6 rel_peak=2.201e-7  PASS
+q4 cache exact: true
+attn mix 0                       n=2304  max_abs=9.537e-7 rel_peak=5.939e-8  PASS
+msg row 0                        n=2304  max_abs=1.907e-6 rel_peak=7.133e-8  PASS
+msg 0                            n=2304  max_abs=1.907e-6 rel_peak=7.133e-8  PASS
+msg row 1                        n=2304  max_abs=1.907e-6 rel_peak=1.084e-7  PASS
+msg 1                            n=2304  max_abs=1.907e-6 rel_peak=1.084e-7  PASS
+msg row 2                        n=2304  max_abs=1.907e-6 rel_peak=1.065e-7  PASS
+msg 2                            n=2304  max_abs=1.907e-6 rel_peak=1.065e-7  PASS
+msg row 3                        n=2304  max_abs=1.907e-6 rel_peak=7.206e-8  PASS
+msg 3                            n=2304  max_abs=1.907e-6 rel_peak=7.206e-8  PASS
+ctrl q                           n=2304  max_abs=5.722e-6 rel_peak=2.418e-7  PASS
+ctrl q gpu[0..4]=[0.36109182, -0.9916912, 0.6009921, -0.18158418] cpu[0..4]=[0.36109197, -0.99169093, 0.6009923, -0.18158366]
+attn mix gpu[0..4]=[-0.028958796, -0.9445675, 0.4751414, -0.4868648] cpu[0..4]=[-0.028958742, -0.9445674, 0.47514156, -0.48686466]
+ctrl k                           n=2304  max_abs=6.676e-6 rel_peak=2.105e-7  PASS
+ctrl v                           n=2304  max_abs=7.629e-6 rel_peak=2.307e-7  PASS
+router top8 gpu=[114, 54, 41, 63, 23, 127, 47, 37] cpu=[114, 54, 41, 63, 23, 127, 47, 37] match=true
+router eff weights               n=8     max_abs=1.455e-11 rel_peak=7.898e-8  PASS
+router gu scale                  n=8     max_abs=0.000e0 rel_peak=0.000e0  PASS
+full: gpu top8 ids=[114, 54, 41, 63, 23, 127, 47, 37] cpu ids=[114, 54, 41, 63, 23, 127, 47, 37] match=true
+ffn depth mix                    n=2304  max_abs=2.861e-6 rel_peak=2.054e-7  PASS
+ffn control                      n=2304  max_abs=2.861e-6 rel_peak=1.047e-7  PASS
+ffn norm                         n=2304  max_abs=9.537e-7 rel_peak=2.854e-7  PASS
+router logits (ffn)              n=128   max_abs=9.256e-7 rel_peak=1.476e-7  PASS
+gate_up raw (full)               n=18432 max_abs=1.587e-2 rel_peak=2.256e-7  PASS
+situ (full)                      n=9216  max_abs=2.433e-6 rel_peak=4.161e-7  PASS
+down raw (full)                  n=18432 max_abs=1.139e-2 rel_peak=4.082e-7  PASS
+moe sum (full)                   n=2304  max_abs=2.459e-6 rel_peak=3.644e-7  PASS
+ffn post conv (full)             n=2304  max_abs=1.431e-6 rel_peak=1.696e-7  PASS
+layer out (full)                 n=2304  max_abs=7.629e-6 rel_peak=1.594e-7  PASS
+layer out[0..8] gpu=[0.13416713, -1.2061186, 1.6932721, 0.017409876, 0.38820535, 0.5345532, -0.24605009, 0.16244179]
+layer out[0..8] cpu=[0.13416782, -1.2061187, 1.6932725, 0.017409906, 0.3882056, 0.53455323, -0.24604984, 0.16244158]
+dumped layer_out_gpu.bin / layer_out_cpu.bin to C:\Users\kiash\inkling-500k\results\raw\m10r\p2_l15
+checksums: xin=-11.438198 Q=-37.717735 K=-10.507020 V=-4.331413 R=-37.953422 attn=34.558908 gated=4.990924 O=9.792884 out=34.568900
+attn out[0..8] gpu=[0.05217113, -0.26796278, -0.07960391, -0.211568, -0.41634524, 0.05878553, 0.019732779, 0.1725248]
+attn out[0..8] cpu=[0.052171044, -0.26796278, -0.0796038, -0.21156798, -0.41634527, 0.05878562, 0.019732814, 0.17252494]
+dumped attention vectors and q4 caches to C:\Users\kiash\inkling-500k\results\raw\m10r\p2_l15
+elapsed 0.78 s
+RESULT: PASS

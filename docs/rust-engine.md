@@ -557,3 +557,10 @@ Reference cos vs llama.cpp: prelude 0.99982, pass0 0.99978, pass1 0.99897,
 final 0.99737. First drift beyond prelude is pass1 (control path). Greedy
 149877 vs llama.cpp 1513. Clean GPU-chain sum 52.31 ms / 48 submits (m9r);
 m9r2 timing contended. No single-process tok/s.
+
+## Track E M10 routing (2026-11-28)
+
+GPU router top-8 exact; dynamic IQ1_S/IQ2_XXS/XS/S and Q2_0/NVFP4 offset
+kernels pass. Full 48 visits with --gpu-route: 48/48, final l23 2.29e-5 vs
+host path. Chain sum 65.60 ms / 48 submits, not tok/s. One-command-buffer
+needs ~8.75 GB resident weights (9.21 GiB budget) plus persistent buffers.

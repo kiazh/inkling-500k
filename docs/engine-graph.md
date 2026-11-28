@@ -991,3 +991,41 @@ The existing offset kernels (`nvfp4_gemv_off`, `q2_0_gemv_off`) take a fixed
 expert offset; a single-command-buffer graph needs GPU-side top-8 and a dynamic
 expert-offset GEMV (llama.cpp's `mul_mat_id` role). The measured 52.31 ms is
 therefore the sum of 48 submits, not a tok/s.
+
+## M10: GPU router and dynamic expert offsets
+
+`router_top8.comp` reads the 128 router logits, the selection bias, and the full
+per-expert gate_up/down scales, then writes ids, gate_up scales, and effective
+down weights to device buffers. No logits download.
+
+Dynamic expert kernels read the expert id from that buffer and compute the
+offset into the full repacked expert tensor on device:
+
+- `iq1s_gemv_dyn`, `iq2xxs_gemv_dyn`, `iq2xs_gemv_dyn`, `iq2s_gemv_dyn`
+  (gate/up, grid y = 8 expert slots)
+- `q2_0_gemv_dyn`, `nvfp4_gemv_dyn` (down, grid y = 8 expert slots)
+
+CPU-vs-GPU with the real router output:
+
+| layer | expert types | router ids | gate/up max_abs | down max_abs | layer out |
+|---|---|---|---:|---:|---:|
+| 0 | IQ1_S + Q2_0 | exact | 1.22e-2 | 1.09e-2 | **2.86e-6** |
+| 5 | IQ2_XXS + NVFP4 | exact | 1.74e-2 | 9.46e-3 | **7.63e-6** |
+| 11 | IQ2_XS + NVFP4 | exact | 8.31e-3 | 1.23e-2 | **1.53e-5** |
+| 16 | IQ2_S + Q2_0 | exact | 1.60e-2 | 1.27e-2 | **7.63e-6** |
+| 6 pass 1 | IQ1_S + Q2_0 + control | exact | 8.59e-3 | — | **4.77e-6** |
+
+The full 48-visit chain with `--gpu-route` passes **48/48**; the final l23
+output matches the host-routed path at **2.29e-5** max_abs (2.88e-7 rel).
+The routed GPU-chain sum is **65.60 ms across 48 submits** — still not a tok/s.
+
+## Remaining M10 edge: one command buffer
+
+All 24 physical-layer weight sets must be resident to record 48 visits without
+a host round-trip. Repacked sizes: gate/up 4.42 GB, down 3.11 GB, dense 0.73 GB,
+output head 0.49 GB, about **8.75 GB** plus activations. The device-local heap
+budget is **9.21 GiB**, so residency is marginal but possible. The current
+runner still creates its buffers/pipelines per visit and submits once per layer;
+a one-command-buffer runner needs a persistent weight cache keyed by physical
+layer plus a reusable activation/barrier plan. That is the exact next edge, not
+a kernel failure.

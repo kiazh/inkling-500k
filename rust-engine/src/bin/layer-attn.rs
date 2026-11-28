@@ -59,6 +59,13 @@ const DEPTH_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix2.spv");
 const GENERAL_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix.spv");
 const ADD_SPV: &[u8] = include_bytes!("../../shaders/add.spv");
 const RMS_ROWS_SPV: &[u8] = include_bytes!("../../shaders/rms_rows.spv");
+const ROUTER_SPV: &[u8] = include_bytes!("../../shaders/router_top8.spv");
+const IQ1S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn.spv");
+const Q2_0_DYN_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn.spv");
+const IQ2XXS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn.spv");
+const NVFP4_DYN_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn.spv");
+const IQ2XS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn.spv");
+const IQ2S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn.spv");
 const CONTROL_APPLY_SPV: &[u8] = include_bytes!("../../shaders/control_apply.spv");
 
 #[repr(C)]
@@ -167,6 +174,23 @@ struct PushQ2 {
     x_off: u32,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct RoutePush {
+    n_expert: u32,
+    n_used: u32,
+    w_scale: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct DynPush {
+    n_rows: u32,
+    n_blocks: u32,
+    rows_per_expert: u32,
+    x_stride: u32,
+}
+
 struct FullRef {
     ffn_norm_w: Vec<f32>,
     resq: Vec<f32>,
@@ -174,6 +198,9 @@ struct FullRef {
     exp_bias: Vec<f32>,
     ffn_post_w: Vec<f32>,
     gu_scale: Vec<f32>,
+    down_scale: Vec<f32>,
+    gu_scale_all: Vec<f32>,
+    down_scale_all: Vec<f32>,
     eff_w: Vec<f32>,
     gu_raw: Vec<u8>,
     down_raw: Vec<u8>,
@@ -204,6 +231,17 @@ struct FullGpu {
     dlayer: gpu::Buf,
     dffn_states: gpu::Buf,
     n_ffn_states: usize,
+    dids: gpu::Buf,
+    deff_w: gpu::Buf,
+    dgu_w_sel: gpu::Buf,
+    p_route: gpu::Pipe,
+    gpu_route: bool,
+    p_iq1s_dyn: Option<gpu::Pipe>,
+    p_q2_dyn: Option<gpu::Pipe>,
+    p_iq2xxs_dyn: Option<gpu::Pipe>,
+    p_iq2xs_dyn: Option<gpu::Pipe>,
+    p_iq2s_dyn: Option<gpu::Pipe>,
+    p_nvfp4_dyn: Option<gpu::Pipe>,
     p_depth: gpu::Pipe,
     p_ffnmix: gpu::Pipe,
     p_ffnnorm: gpu::Pipe,
@@ -954,6 +992,7 @@ fn main() -> Result<()> {
         .and_then(|i| args.get(i + 1))
         .cloned();
     let full = args.iter().any(|a| a == "--full");
+    let gpu_route = args.iter().any(|a| a == "--gpu-route");
     let layer: usize = args
         .iter()
         .position(|a| a == "--layer")
@@ -1493,6 +1532,9 @@ fn main() -> Result<()> {
             exp_bias,
             ffn_post_w,
             gu_scale,
+            down_scale,
+            gu_scale_all,
+            down_scale_all,
             eff_w,
             gu_raw,
             down_raw,
@@ -1779,23 +1821,33 @@ fn main() -> Result<()> {
         let dgrid_xs = mk((512 * 8) as u64)?;
         let dgrid_s = mk((1024 * 8) as u64)?;
         let dsigns = mk(128)?;
+        let full_gu_raw = if gpu_route { gguf.read_tensor(gguf.tensor_required(&tn("ffn_gate_up_exps.weight"))?)? } else { Vec::new() };
+        let full_down_raw = if gpu_route { gguf.read_tensor(gguf.tensor_required(&tn("ffn_down_exps.weight"))?)? } else { Vec::new() };
+        let gu_src = if gpu_route { &full_gu_raw } else { &fr.gu_raw };
+        let down_src = if gpu_route { &full_down_raw } else { &fr.down_raw };
         let gu_words: Vec<u32> = match fr.gu_kind {
-            19 => to_words(repack_iq1s(&fr.gu_raw)),
-            16 => repack_iq2(&fr.gu_raw, 66, 17),
-            17 => repack_iq2(&fr.gu_raw, 74, 19),
-            _ => repack_iq2(&fr.gu_raw, 82, 21),
+            19 => to_words(repack_iq1s(gu_src)),
+            16 => repack_iq2(gu_src, 66, 17),
+            17 => repack_iq2(gu_src, 74, 19),
+            _ => repack_iq2(gu_src, 82, 21),
         };
         let dgu_w = mk((gu_words.len() * 4) as u64)?;
         let dgu_y = mk(nwords(n_used * 2 * n_ff))?;
         let dact = mk(nwords(n_used * n_ff))?;
         let down_words: Vec<u32> = match fr.down_kind {
-            42 => to_words(repack_q2_0(&fr.down_raw)),
-            _ => fr.down_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect(),
+            42 => to_words(repack_q2_0(down_src)),
+            _ => down_src.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect(),
         };
         let ddown_w = mk((down_words.len() * 4) as u64)?;
         let ddown_y = mk(nwords(n_used * n_embd))?;
         let dweights = mk(nwords(n_used))?;
         let dgu_scale = mk(nwords(n_used))?;
+        let dexp_bias = mk(nwords(n_expert))?;
+        let dgu_scale_all = mk(nwords(n_expert))?;
+        let ddown_scale_all = mk(nwords(n_expert))?;
+        let dids = mk((n_used * 4) as u64)?;
+        let deff_w = mk(nwords(n_used))?;
+        let dgu_w_sel = mk(nwords(n_used))?;
         let dffn_post = mk(nwords(fr.ffn_post_w.len()))?;
         let dfin = mk(nwords(n_embd))?;
         let dfn = mk(nwords(n_embd))?;
@@ -1822,6 +1874,9 @@ fn main() -> Result<()> {
         gpu.upload(&ddown_w, bytemuck::cast_slice(&down_words))?;
         gpu.upload(&dweights, &f32_bytes(&fr.eff_w))?;
         gpu.upload(&dgu_scale, &f32_bytes(&fr.gu_scale))?;
+        gpu.upload(&dexp_bias, &f32_bytes(&fr.exp_bias))?;
+        gpu.upload(&dgu_scale_all, &f32_bytes(&fr.gu_scale_all))?;
+        gpu.upload(&ddown_scale_all, &f32_bytes(&fr.down_scale_all))?;
         gpu.upload(&dffn_post, &f32_bytes(&fr.ffn_post_w))?;
         gpu.upload(&dffn_states, &f32_bytes(&ffn_host))?;
 
@@ -1839,20 +1894,36 @@ fn main() -> Result<()> {
         let p_wsum = gpu.pipe(WEIGHTED_SUM_SPV, 3, 8)?;
         let p_ffnpost = gpu.pipe(CONV_T0_SPV, 3, 8)?;
         let p_add = gpu.pipe(ADD_SPV, 3, 4)?;
+        let p_route = gpu.pipe(ROUTER_SPV, 7, 12)?;
+        let p_iq1s_dyn = if gpu_route && fr.gu_kind == 19 { Some(gpu.pipe(IQ1S_DYN_SPV, 5, 16)?) } else { None };
+        let p_q2_dyn = if gpu_route && fr.down_kind == 42 { Some(gpu.pipe(Q2_0_DYN_SPV, 4, 16)?) } else { None };
+        let p_iq2xxs_dyn = if gpu_route && fr.gu_kind == 16 { Some(gpu.pipe(IQ2XXS_DYN_SPV, 6, 16)?) } else { None };
+        let p_iq2xs_dyn = if gpu_route && fr.gu_kind == 17 { Some(gpu.pipe(IQ2XS_DYN_SPV, 6, 16)?) } else { None };
+        let p_iq2s_dyn = if gpu_route && fr.gu_kind == 22 { Some(gpu.pipe(IQ2S_DYN_SPV, 6, 16)?) } else { None };
+        let p_nvfp4_dyn = if gpu_route && fr.down_kind == 40 { Some(gpu.pipe(NVFP4_DYN_SPV, 4, 16)?) } else { None };
 
         gpu.bind(&p_depth, &[&dx0, &dout, &dresq, &dfin]);
         gpu.bind(&p_ffnmix, &[&dffn_states, &dresq, &dfin]);
         let ffn_norm_src = if pass_no > 0 { &d_ctrl_out[3] } else { &dfin };
         gpu.bind(&p_ffnnorm, &[ffn_norm_src, &dffn_w, &dfn]);
         gpu.bind(&p_router, &[&drouter, &dfn, &dlogits]);
+        gpu.bind(&p_route, &[&dlogits, &dexp_bias, &dgu_scale_all, &ddown_scale_all, &dids, &deff_w, &dgu_w_sel]);
         gpu.bind(&p_iq1s, &[&dgu_w, &dgrid, &dfn, &dgu_y]);
         gpu.bind(&p_iq2xxs, &[&dgu_w, &dgrid_xxs, &dsigns, &dfn, &dgu_y]);
         gpu.bind(&p_iq2xs, &[&dgu_w, &dgrid_xs, &dsigns, &dfn, &dgu_y]);
         gpu.bind(&p_iq2s, &[&dgu_w, &dgrid_s, &dsigns, &dfn, &dgu_y]);
-        gpu.bind(&p_situ, &[&dgu_y, &dact, &dgu_scale]);
+        if let Some(p) = &p_iq1s_dyn { gpu.bind(p, &[&dgu_w, &dgrid, &dfn, &dgu_y, &dids]); }
+        if let Some(p) = &p_iq2xxs_dyn { gpu.bind(p, &[&dgu_w, &dgrid_xxs, &dsigns, &dfn, &dgu_y, &dids]); }
+        if let Some(p) = &p_iq2xs_dyn { gpu.bind(p, &[&dgu_w, &dgrid_xs, &dsigns, &dfn, &dgu_y, &dids]); }
+        if let Some(p) = &p_iq2s_dyn { gpu.bind(p, &[&dgu_w, &dgrid_s, &dsigns, &dfn, &dgu_y, &dids]); }
+        if let Some(p) = &p_q2_dyn { gpu.bind(p, &[&ddown_w, &dact, &ddown_y, &dids]); }
+        if let Some(p) = &p_nvfp4_dyn { gpu.bind(p, &[&ddown_w, &dact, &ddown_y, &dids]); }
+        let situ_scale = if gpu_route { &dgu_w_sel } else { &dgu_scale };
+        gpu.bind(&p_situ, &[&dgu_y, &dact, situ_scale]);
         gpu.bind(&p_q2, &[&ddown_w, &dact, &ddown_y]);
         gpu.bind(&p_nvfp4, &[&ddown_w, &dact, &ddown_y]);
-        gpu.bind(&p_wsum, &[&dweights, &ddown_y, &dmoe]);
+        let wsum_w = if gpu_route { &deff_w } else { &dweights };
+        gpu.bind(&p_wsum, &[wsum_w, &ddown_y, &dmoe]);
         gpu.bind(&p_ffnpost, &[&dmoe, &dffn_post, &dmoe2]);
         gpu.bind(&p_add, &[&d_ffn_in, &dmoe2, &dlayer]);
 
@@ -1868,6 +1939,17 @@ fn main() -> Result<()> {
             dlayer,
             dffn_states,
             n_ffn_states,
+            dids,
+            deff_w,
+            dgu_w_sel,
+            p_route,
+            gpu_route,
+            p_iq1s_dyn,
+            p_q2_dyn,
+            p_iq2xxs_dyn,
+            p_iq2xs_dyn,
+            p_iq2s_dyn,
+            p_nvfp4_dyn,
             p_depth,
             p_ffnmix,
             p_ffnnorm,
@@ -2227,8 +2309,69 @@ fn main() -> Result<()> {
                 (n_expert as u32, 1, 1),
             );
             gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &f.p_route,
+                bytemuck::bytes_of(&RoutePush {
+                    n_expert: n_expert as u32,
+                    n_used: n_used as u32,
+                    w_scale: w_scale as f32,
+                }),
+                (1, 1, 1),
+            );
+            gpu.barrier(cmd);
             let gu_total = (n_used * 2 * n_ff) as u32;
-            if f.gu_kind == 19 {
+            if f.gpu_route {
+                if let Some(p) = &f.p_iq1s_dyn {
+                    gpu.dispatch(
+                        cmd,
+                        p,
+                        bytemuck::bytes_of(&DynPush {
+                            n_rows: (2 * n_ff) as u32,
+                            n_blocks: 9,
+                            rows_per_expert: (2 * n_ff) as u32,
+                            x_stride: 0,
+                        }),
+                        (((2 * n_ff) as u32 + 6) / 7, n_used as u32, 1),
+                    );
+                } else if let Some(p) = &f.p_iq2xxs_dyn {
+                    gpu.dispatch(
+                        cmd,
+                        p,
+                        bytemuck::bytes_of(&DynPush {
+                            n_rows: (2 * n_ff) as u32,
+                            n_blocks: 9,
+                            rows_per_expert: (2 * n_ff) as u32,
+                            x_stride: 0,
+                        }),
+                        (((2 * n_ff) as u32 + 13) / 14, n_used as u32, 1),
+                    );
+                } else if let Some(p) = &f.p_iq2xs_dyn {
+                    gpu.dispatch(
+                        cmd,
+                        p,
+                        bytemuck::bytes_of(&DynPush {
+                            n_rows: (2 * n_ff) as u32,
+                            n_blocks: 9,
+                            rows_per_expert: (2 * n_ff) as u32,
+                            x_stride: 0,
+                        }),
+                        (((2 * n_ff) as u32 + 13) / 14, n_used as u32, 1),
+                    );
+                } else if let Some(p) = &f.p_iq2s_dyn {
+                    gpu.dispatch(
+                        cmd,
+                        p,
+                        bytemuck::bytes_of(&DynPush {
+                            n_rows: (2 * n_ff) as u32,
+                            n_blocks: 9,
+                            rows_per_expert: (2 * n_ff) as u32,
+                            x_stride: 0,
+                        }),
+                        (((2 * n_ff) as u32 + 13) / 14, n_used as u32, 1),
+                    );
+                }
+            } else if f.gu_kind == 19 {
                 gpu.dispatch(
                     cmd,
                     &f.p_iq1s,
@@ -2259,6 +2402,35 @@ fn main() -> Result<()> {
                 ((act_total + 63) / 64, 1, 1),
             );
             gpu.barrier(cmd);
+            if f.gpu_route {
+                if let Some(p) = &f.p_q2_dyn {
+                    gpu.dispatch(
+                        cmd,
+                        p,
+                        bytemuck::bytes_of(&DynPush {
+                            n_rows: n_embd as u32,
+                            n_blocks: 18,
+                            rows_per_expert: n_embd as u32,
+                            x_stride: n_ff as u32,
+                        }),
+                        ((n_embd as u32 + 2) / 3, n_used as u32, 1),
+                    );
+                    gpu.barrier(cmd);
+                } else if let Some(p) = &f.p_nvfp4_dyn {
+                    gpu.dispatch(
+                        cmd,
+                        p,
+                        bytemuck::bytes_of(&DynPush {
+                            n_rows: n_embd as u32,
+                            n_blocks: 18,
+                            rows_per_expert: n_embd as u32,
+                            x_stride: n_ff as u32,
+                        }),
+                        (n_embd as u32, n_used as u32, 1),
+                    );
+                    gpu.barrier(cmd);
+                }
+            } else {
             for e in 0..n_used {
                 let push = PushQ2 {
                     n_rows: n_embd as u32,
@@ -2283,6 +2455,7 @@ fn main() -> Result<()> {
                     );
                 }
                 gpu.barrier(cmd);
+            }
             }
             gpu.dispatch(
                 cmd,
@@ -2424,6 +2597,15 @@ fn main() -> Result<()> {
         let dfin_g = bytes_to_f32(&gpu.download(&fg.dfin, nwords(n_embd))?);
         let dfn_g = bytes_to_f32(&gpu.download(&fg.dfn, nwords(n_embd))?);
         let logits_g = bytes_to_f32(&gpu.download(&fg.dlogits, nwords(n_expert))?);
+        let ids_g: Vec<u32> = gpu.download(&fg.dids, (n_used * 4) as u64)?
+            .chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+        let effw_g = bytes_to_f32(&gpu.download(&fg.deff_w, nwords(n_used))?);
+        let guw_g = bytes_to_f32(&gpu.download(&fg.dgu_w_sel, nwords(n_used))?);
+        let ids_cpu: Vec<u32> = fr.ids.iter().map(|&v| v as u32).collect();
+        println!("router top8 gpu={:?} cpu={:?} match={}", ids_g, ids_cpu, ids_g == ids_cpu);
+        if ids_g != ids_cpu { ok = false; }
+        ok &= check("router eff weights", &effw_g, &fr.eff_w.iter().map(|v| *v as f64).collect::<Vec<_>>(), 5e-6, 5e-6);
+        ok &= check("router gu scale", &guw_g, &fr.gu_scale.iter().map(|v| *v as f64).collect::<Vec<_>>(), 5e-7, 5e-7);
         let gu_g = bytes_to_f32(&gpu.download(&fg.dgu_y, nwords(n_used * 2 * n_ff))?);
         let act_g = bytes_to_f32(&gpu.download(&fg.dact, nwords(n_used * n_ff))?);
         let down_g = bytes_to_f32(&gpu.download(&fg.ddown_y, nwords(n_used * n_embd))?);

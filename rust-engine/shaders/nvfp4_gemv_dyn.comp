@@ -1,0 +1,65 @@
+#version 450
+
+// NVFP4 down GEMV with row and x offsets. Block = 36 B = 9 u32:
+// [d:4 UE4M3 scales][qs:32 E2M1]. Row = n_blocks blocks of 64 values.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared float red[64];
+
+const int KV[16] = int[16](0,1,2,3,4,6,8,12,0,-1,-2,-3,-4,-6,-8,-12);
+
+float ue4m3(uint b) {
+    if (b == 0u || b == 0x7Fu) { return 0.0; }
+    int e = int((b >> 3u) & 0xFu);
+    int man = int(b & 0x7u);
+    float raw = e == 0 ? ldexp(float(man), -9) : ldexp(1.0 + float(man) / 8.0, e - 7);
+    return raw * 0.5;
+}
+uint byte_at(uint base, uint j) {
+    uint word = w[base + (j >> 2u)];
+    return (word >> (8u * (j & 3u))) & 0xFFu;
+}
+
+void main() {
+    uint e = gl_WorkGroupID.y;
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) { return; }
+    uint tid = gl_LocalInvocationID.x;
+    float acc = 0.0;
+    uint wrow = ids[e] * p.rows_per_expert + row;
+    for (uint b = tid; b < p.n_blocks; b += 64u) {
+        uint base = (wrow * p.n_blocks + b) * 9u;
+        uint dw = w[base];
+        float a = 0.0;
+        for (uint s = 0u; s < 4u; ++s) {
+            float ds = ue4m3((dw >> (8u * s)) & 0xFFu);
+            uint qb = base + 1u + s * 2u;
+            uint xb = e * p.x_stride + b * 64u + s * 16u;
+            for (uint j = 0u; j < 8u; ++j) {
+                uint q = byte_at(qb, j);
+                a += ds * float(KV[q & 0xFu]) * x[xb + j];
+                a += ds * float(KV[q >> 4u]) * x[xb + 8u + j];
+            }
+        }
+        acc += a;
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) { red[tid] += red[tid + st]; }
+        barrier();
+    }
+    if (tid == 0u) { y[e * p.n_rows + row] = red[0]; }
+}

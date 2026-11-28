@@ -1,0 +1,52 @@
+== layer-attn: blk.16 full layer, one token ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 5.0 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 4866048 B, k 1935360 B, v 2506752 B, o 7520256 B, gate 5806080 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.04 s  qrange=[-17.586,11.552] krange=[-8.619,17.599] out[0..4]=[-0.07278965, 0.44899076, 0.5147912, -0.047723867]
+full cpu ref: ids=[63, 90, 92, 8, 26, 9, 64, 86] margin8-9=1.491e-2 weights=[2.8086014, 1.4774843, 0.86371076, 0.872382, 0.6298183, 0.49369916, 0.52275187, 0.33155206] layer[0..4]=[-1.8122509, -4.859537, 5.38749, -0.28741002] (0.26 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 1187.8 ms
+gpu chain: 1.58 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=7.153e-7 rel_peak=1.229e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=1.205e-6 rel_peak=2.309e-7  PASS
+Q clip                           n=3072  max_abs=2.146e-6 rel_peak=1.220e-7  PASS
+K raw Q6_K                       n=1024  max_abs=1.885e-6 rel_peak=2.466e-7  PASS
+K conv tap3                      n=1024  max_abs=5.722e-6 rel_peak=2.090e-7  PASS
+V conv tap3                      n=1024  max_abs=9.537e-7 rel_peak=8.163e-8  PASS
+K clip                           n=1024  max_abs=2.861e-6 rel_peak=1.626e-7  PASS
+V raw Q8_0                       n=1024  max_abs=5.523e-7 rel_peak=6.975e-8  PASS
+V rms head                       n=1024  max_abs=9.537e-7 rel_peak=9.445e-8  PASS
+R raw                            n=384   max_abs=5.762e-7 rel_peak=1.216e-7  PASS
+R clip                           n=384   max_abs=1.505e-6 rel_peak=2.194e-7  PASS
+sink BF16                        n=24    max_abs=5.594e-7 rel_peak=6.800e-8  PASS
+rel bias row0 - sink             n=24    max_abs=8.279e-7 rel_peak=6.232e-8  PASS
+attention (one key)              n=3072  max_abs=4.206e-7 rel_peak=4.601e-8  PASS
+gate Q6_K                        n=3072  max_abs=1.431e-6 rel_peak=1.569e-7  PASS
+gated attention                  n=3072  max_abs=2.689e-7 rel_peak=1.903e-7  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=1.115e-7 rel_peak=2.247e-7  PASS
+attn_post_conv tap3              n=2304  max_abs=7.553e-7 rel_peak=4.998e-7  PASS
+q4 cache exact: true
+router top8 gpu=[63, 90, 92, 8, 26, 9, 64, 86] cpu=[63, 90, 92, 8, 26, 9, 64, 86] match=true
+router eff weights               n=8     max_abs=2.910e-11 rel_peak=6.766e-8  PASS
+router gu scale                  n=8     max_abs=0.000e0 rel_peak=0.000e0  PASS
+full: gpu top8 ids=[63, 90, 92, 8, 26, 9, 64, 86] cpu ids=[63, 90, 92, 8, 26, 9, 64, 86] match=true
+ffn depth mix                    n=2304  max_abs=9.537e-7 rel_peak=6.708e-8  PASS
+ffn norm                         n=2304  max_abs=1.431e-6 rel_peak=2.384e-7  PASS
+router logits (ffn)              n=128   max_abs=1.453e-6 rel_peak=1.727e-7  PASS
+gate_up raw (full)               n=18432 max_abs=1.599e-2 rel_peak=9.969e-8  PASS
+situ (full)                      n=9216  max_abs=5.585e-6 rel_peak=1.138e-7  PASS
+down raw (full)                  n=18432 max_abs=1.266e-2 rel_peak=1.290e-7  PASS
+moe sum (full)                   n=2304  max_abs=6.431e-6 rel_peak=1.356e-7  PASS
+ffn post conv (full)             n=2304  max_abs=5.245e-6 rel_peak=8.562e-8  PASS
+layer out (full)                 n=2304  max_abs=7.629e-6 rel_peak=9.908e-8  PASS
+layer out[0..8] gpu=[-1.8122504, -4.8595376, 5.3874893, -0.28741065, -0.16158712, -0.63981646, 0.15035644, 1.2060449]
+layer out[0..8] cpu=[-1.8122509, -4.859537, 5.38749, -0.28741002, -0.16158617, -0.6398164, 0.15035677, 1.2060444]
+checksums: xin=-11.200701 Q=24.412091 K=4.308949 V=20.273831 R=-23.849681 attn=-6.198489 gated=2.297133 O=3.264562 out=13.800494
+attn out[0..8] gpu=[-0.07278973, 0.44899064, 0.51479125, -0.047723934, 0.07829701, -0.027998904, 0.026236298, -0.2751143]
+attn out[0..8] cpu=[-0.07278965, 0.44899076, 0.5147912, -0.047723867, 0.07829697, -0.027999023, 0.026236359, -0.27511433]
+elapsed 1.21 s
+RESULT: PASS

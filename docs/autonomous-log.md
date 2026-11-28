@@ -582,3 +582,13 @@ Closed. Commit 6b485ea; docs/novel-kv.md.
 
 The live architecture path is global cross-pass KV sharing: PPL 8.9100 vs 8.3848 (+6.3%),
 global KV 8->4, ~5.1 GB/token -> 50 at 255. Validate 32K/500K.
+
+## 2026-11-28 - Track E M10: GPU router + dynamic experts
+
+Router top-8 on GPU (logits + bias + full scales -> ids/weights) is exact on
+every tested layer. Dynamic offset kernels for IQ1_S/IQ2_XXS/IQ2_XS/IQ2_S
+gate-up and Q2_0/NVFP4 down pass CPU-vs-GPU; layer outputs 2.86e-6..1.53e-5.
+Full 48-visit chain with --gpu-route: 48/48 pass, final l23 vs host path
+2.29e-5. GPU-chain sum 65.60 ms across 48 submits, not a tok/s. One-command-
+buffer edge: ~8.75 GB resident weights vs 9.21 GiB device budget, and the
+runner still creates per-visit buffers/pipelines. Raw results/raw/m10r/.
