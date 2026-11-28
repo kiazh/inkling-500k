@@ -1588,6 +1588,7 @@ def main() -> int:
     write_json(out_dir / "manifest.json", payload["inputs"])
 
     ok = True
+    gpu_blocked = False
     if "ppl" in args.stages:
         for mode in args.modes:
             print(f"[ppl/{mode}]", flush=True)
@@ -1595,13 +1596,15 @@ def main() -> int:
                 row = run_ppl(args, mode, out_dir)
             except GpuBusy as exc:
                 print(f"GPU GUARD: {exc}", file=sys.stderr)
-                return 2
+                gpu_blocked = True
+                ok = False
+                break
             payload["ppl"].append(row)
             if not row.get("ok"):
                 ok = False
             print(f"  ok={row.get('ok')} ppl={row.get('ppl')} error={row.get('error', '')}", flush=True)
 
-    if {"retrieval", "coherence"} & args.stages:
+    if not gpu_blocked and {"retrieval", "coherence"} & args.stages:
         index = 0
         for context in args.contexts:
             for mode in args.modes:
@@ -1614,7 +1617,9 @@ def main() -> int:
                     )
                 except GpuBusy as exc:
                     print(f"GPU GUARD: {exc}", file=sys.stderr)
-                    return 2
+                    gpu_blocked = True
+                    ok = False
+                    break
                 payload["runs"].append(row)
                 ret = (row.get("retrieval") or {}).get("scored") or {}
                 coh = (row.get("coherence") or {}).get("scored") or {}
@@ -1626,15 +1631,20 @@ def main() -> int:
                 )
                 if not row.get("ok"):
                     ok = False
+            if gpu_blocked:
+                break
 
     payload["summary"] = {
         "ok": ok,
+        "gpu_blocked": gpu_blocked,
         "ppl_rows": len(payload["ppl"]),
         "run_rows": len(payload["runs"]),
     }
     write_json(out_dir / "summary.json", payload)
     (out_dir / "summary.md").write_text(build_summary(args.tag, payload), encoding="utf-8", newline="\n")
     print(f"\nwrote {out_dir / 'summary.md'}")
+    if gpu_blocked:
+        return 2
     return 0 if ok else 1
 
 
