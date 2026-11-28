@@ -1,0 +1,25 @@
+{
+  "K": 8,
+  "steps": 255,
+  "fire_rate": 0.2706,
+  "cheat_mean_acc_per_pass": 2.6377,
+  "cheat_mean_acc_all_steps": 1.4431,
+  "cheat_draft_accept_rate": 0.2055,
+  "hist_acc": {
+    "0": 0,
+    "1": 38,
+    "2": 21,
+    "3": 7,
+    "4": 3,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0
+  },
+  "hist_n": {
+    "2": 41,
+    "3": 18,
+    "4": 7,
+    "5": 3
+  }
+}

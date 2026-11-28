@@ -1,0 +1,642 @@
+[
+  {
+    "K": 4,
+    "steps": 252,
+    "fire_rate": 0.5754,
+    "mean_acc_per_pass": 1.4897,
+    "mean_acc_all_steps": 1.2817,
+    "draft_token_accept_rate": 0.1224,
+    "hist_acc": {
+      "0": 94,
+      "1": 34,
+      "2": 15,
+      "3": 1,
+      "4": 1
+    },
+    "hist_match_n": {
+      "2": 76,
+      "3": 38,
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 2
+  },
+  {
+    "K": 4,
+    "steps": 252,
+    "fire_rate": 0.2738,
+    "mean_acc_per_pass": 1.4203,
+    "mean_acc_all_steps": 1.1151,
+    "draft_token_accept_rate": 0.1051,
+    "hist_acc": {
+      "0": 46,
+      "1": 18,
+      "2": 4,
+      "3": 1,
+      "4": 0
+    },
+    "hist_match_n": {
+      "3": 38,
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 3
+  },
+  {
+    "K": 4,
+    "steps": 252,
+    "fire_rate": 0.123,
+    "mean_acc_per_pass": 1.2581,
+    "mean_acc_all_steps": 1.0317,
+    "draft_token_accept_rate": 0.0645,
+    "hist_acc": {
+      "0": 25,
+      "1": 4,
+      "2": 2,
+      "3": 0,
+      "4": 0
+    },
+    "hist_match_n": {
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 4
+  },
+  {
+    "K": 4,
+    "steps": 252,
+    "fire_rate": 0.0119,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "hist_match_n": {
+      "6": 3
+    },
+    "min_n": 6
+  },
+  {
+    "K": 4,
+    "steps": 252,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "hist_match_n": {},
+    "min_n": 8
+  },
+  {
+    "K": 6,
+    "steps": 250,
+    "fire_rate": 0.572,
+    "mean_acc_per_pass": 1.4965,
+    "mean_acc_all_steps": 1.284,
+    "draft_token_accept_rate": 0.0828,
+    "hist_acc": {
+      "0": 92,
+      "1": 34,
+      "2": 15,
+      "3": 1,
+      "4": 1,
+      "5": 0,
+      "6": 0
+    },
+    "hist_match_n": {
+      "2": 74,
+      "3": 38,
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 2
+  },
+  {
+    "K": 6,
+    "steps": 250,
+    "fire_rate": 0.276,
+    "mean_acc_per_pass": 1.4203,
+    "mean_acc_all_steps": 1.116,
+    "draft_token_accept_rate": 0.07,
+    "hist_acc": {
+      "0": 46,
+      "1": 18,
+      "2": 4,
+      "3": 1,
+      "4": 0,
+      "5": 0,
+      "6": 0
+    },
+    "hist_match_n": {
+      "3": 38,
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 3
+  },
+  {
+    "K": 6,
+    "steps": 250,
+    "fire_rate": 0.124,
+    "mean_acc_per_pass": 1.2581,
+    "mean_acc_all_steps": 1.032,
+    "draft_token_accept_rate": 0.043,
+    "hist_acc": {
+      "0": 25,
+      "1": 4,
+      "2": 2,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0
+    },
+    "hist_match_n": {
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 4
+  },
+  {
+    "K": 6,
+    "steps": 250,
+    "fire_rate": 0.012,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0
+    },
+    "hist_match_n": {
+      "6": 3
+    },
+    "min_n": 6
+  },
+  {
+    "K": 6,
+    "steps": 250,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0
+    },
+    "hist_match_n": {},
+    "min_n": 8
+  },
+  {
+    "K": 8,
+    "steps": 248,
+    "fire_rate": 0.5766,
+    "mean_acc_per_pass": 1.4965,
+    "mean_acc_all_steps": 1.2863,
+    "draft_token_accept_rate": 0.0622,
+    "hist_acc": {
+      "0": 92,
+      "1": 34,
+      "2": 15,
+      "3": 1,
+      "4": 1,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    },
+    "hist_match_n": {
+      "2": 74,
+      "3": 38,
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 2
+  },
+  {
+    "K": 8,
+    "steps": 248,
+    "fire_rate": 0.2782,
+    "mean_acc_per_pass": 1.4203,
+    "mean_acc_all_steps": 1.1169,
+    "draft_token_accept_rate": 0.0527,
+    "hist_acc": {
+      "0": 46,
+      "1": 18,
+      "2": 4,
+      "3": 1,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    },
+    "hist_match_n": {
+      "3": 38,
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 3
+  },
+  {
+    "K": 8,
+    "steps": 248,
+    "fire_rate": 0.125,
+    "mean_acc_per_pass": 1.2581,
+    "mean_acc_all_steps": 1.0323,
+    "draft_token_accept_rate": 0.0324,
+    "hist_acc": {
+      "0": 25,
+      "1": 4,
+      "2": 2,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    },
+    "hist_match_n": {
+      "4": 21,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 4
+  },
+  {
+    "K": 8,
+    "steps": 248,
+    "fire_rate": 0.0121,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    },
+    "hist_match_n": {
+      "6": 3
+    },
+    "min_n": 6
+  },
+  {
+    "K": 8,
+    "steps": 248,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    },
+    "hist_match_n": {},
+    "min_n": 8
+  },
+  {
+    "K": 12,
+    "steps": 244,
+    "fire_rate": 0.5738,
+    "mean_acc_per_pass": 1.5,
+    "mean_acc_all_steps": 1.2869,
+    "draft_token_accept_rate": 0.042,
+    "hist_acc": {
+      "0": 90,
+      "1": 33,
+      "2": 15,
+      "3": 1,
+      "4": 1,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0
+    },
+    "hist_match_n": {
+      "2": 74,
+      "3": 37,
+      "4": 19,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 2
+  },
+  {
+    "K": 12,
+    "steps": 244,
+    "fire_rate": 0.2705,
+    "mean_acc_per_pass": 1.4242,
+    "mean_acc_all_steps": 1.1148,
+    "draft_token_accept_rate": 0.0358,
+    "hist_acc": {
+      "0": 44,
+      "1": 17,
+      "2": 4,
+      "3": 1,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0
+    },
+    "hist_match_n": {
+      "3": 37,
+      "4": 19,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 3
+  },
+  {
+    "K": 12,
+    "steps": 244,
+    "fire_rate": 0.1189,
+    "mean_acc_per_pass": 1.2759,
+    "mean_acc_all_steps": 1.0328,
+    "draft_token_accept_rate": 0.0233,
+    "hist_acc": {
+      "0": 23,
+      "1": 4,
+      "2": 2,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0
+    },
+    "hist_match_n": {
+      "4": 19,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 4
+  },
+  {
+    "K": 12,
+    "steps": 244,
+    "fire_rate": 0.0123,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0
+    },
+    "hist_match_n": {
+      "6": 3
+    },
+    "min_n": 6
+  },
+  {
+    "K": 12,
+    "steps": 244,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0
+    },
+    "hist_match_n": {},
+    "min_n": 8
+  },
+  {
+    "K": 16,
+    "steps": 240,
+    "fire_rate": 0.5667,
+    "mean_acc_per_pass": 1.5,
+    "mean_acc_all_steps": 1.2833,
+    "draft_token_accept_rate": 0.0316,
+    "hist_acc": {
+      "0": 87,
+      "1": 33,
+      "2": 14,
+      "3": 1,
+      "4": 1,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 0
+    },
+    "hist_match_n": {
+      "2": 70,
+      "3": 37,
+      "4": 19,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 2
+  },
+  {
+    "K": 16,
+    "steps": 240,
+    "fire_rate": 0.275,
+    "mean_acc_per_pass": 1.4242,
+    "mean_acc_all_steps": 1.1167,
+    "draft_token_accept_rate": 0.027,
+    "hist_acc": {
+      "0": 44,
+      "1": 17,
+      "2": 4,
+      "3": 1,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 0
+    },
+    "hist_match_n": {
+      "3": 37,
+      "4": 19,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 3
+  },
+  {
+    "K": 16,
+    "steps": 240,
+    "fire_rate": 0.1208,
+    "mean_acc_per_pass": 1.2759,
+    "mean_acc_all_steps": 1.0333,
+    "draft_token_accept_rate": 0.0176,
+    "hist_acc": {
+      "0": 23,
+      "1": 4,
+      "2": 2,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 0
+    },
+    "hist_match_n": {
+      "4": 19,
+      "5": 7,
+      "6": 3
+    },
+    "min_n": 4
+  },
+  {
+    "K": 16,
+    "steps": 240,
+    "fire_rate": 0.0125,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 0
+    },
+    "hist_match_n": {
+      "6": 3
+    },
+    "min_n": 6
+  },
+  {
+    "K": 16,
+    "steps": 240,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_token_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "10": 0,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 0
+    },
+    "hist_match_n": {},
+    "min_n": 8
+  }
+]

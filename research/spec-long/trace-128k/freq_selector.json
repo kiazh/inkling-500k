@@ -1,0 +1,382 @@
+[
+  {
+    "K": 4,
+    "n": 2,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.5765,
+    "mean_acc_per_pass": 1.483,
+    "mean_acc_all_steps": 1.2784,
+    "draft_accept_rate": 0.1207,
+    "hist_acc": {
+      "0": 99,
+      "1": 30,
+      "2": 15,
+      "3": 1,
+      "4": 2
+    }
+  },
+  {
+    "K": 4,
+    "n": 2,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.1961,
+    "mean_acc_per_pass": 1.54,
+    "mean_acc_all_steps": 1.1059,
+    "draft_accept_rate": 0.135,
+    "hist_acc": {
+      "0": 33,
+      "1": 9,
+      "2": 7,
+      "3": 0,
+      "4": 1
+    }
+  },
+  {
+    "K": 4,
+    "n": 3,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.2706,
+    "mean_acc_per_pass": 1.4493,
+    "mean_acc_all_steps": 1.1216,
+    "draft_accept_rate": 0.1123,
+    "hist_acc": {
+      "0": 44,
+      "1": 20,
+      "2": 4,
+      "3": 1,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 3,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.051,
+    "mean_acc_per_pass": 1.3077,
+    "mean_acc_all_steps": 1.0157,
+    "draft_accept_rate": 0.0769,
+    "hist_acc": {
+      "0": 9,
+      "1": 4,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 4,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.1216,
+    "mean_acc_per_pass": 1.2903,
+    "mean_acc_all_steps": 1.0353,
+    "draft_accept_rate": 0.0726,
+    "hist_acc": {
+      "0": 24,
+      "1": 5,
+      "2": 2,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 4,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0157,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 4,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 6,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.0118,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 6,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 8,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 4,
+    "n": 8,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 2,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.5765,
+    "mean_acc_per_pass": 1.5034,
+    "mean_acc_all_steps": 1.2902,
+    "draft_accept_rate": 0.063,
+    "hist_acc": {
+      "0": 97,
+      "1": 31,
+      "2": 15,
+      "3": 3,
+      "4": 1,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 2,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0627,
+    "mean_acc_per_pass": 1.3125,
+    "mean_acc_all_steps": 1.0196,
+    "draft_accept_rate": 0.0391,
+    "hist_acc": {
+      "0": 11,
+      "1": 5,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 3,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.2706,
+    "mean_acc_per_pass": 1.4928,
+    "mean_acc_all_steps": 1.1333,
+    "draft_accept_rate": 0.0618,
+    "hist_acc": {
+      "0": 43,
+      "1": 20,
+      "2": 4,
+      "3": 2,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 3,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0157,
+    "mean_acc_per_pass": 1.25,
+    "mean_acc_all_steps": 1.0039,
+    "draft_accept_rate": 0.0312,
+    "hist_acc": {
+      "0": 3,
+      "1": 1,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 4,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.1216,
+    "mean_acc_per_pass": 1.2903,
+    "mean_acc_all_steps": 1.0353,
+    "draft_accept_rate": 0.0364,
+    "hist_acc": {
+      "0": 24,
+      "1": 5,
+      "2": 2,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 4,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0039,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 1,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 6,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.0118,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0.0,
+    "hist_acc": {
+      "0": 3,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 6,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 8,
+    "min_hits": 1,
+    "steps": 255,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  },
+  {
+    "K": 8,
+    "n": 8,
+    "min_hits": 2,
+    "steps": 255,
+    "fire_rate": 0.0,
+    "mean_acc_per_pass": 1.0,
+    "mean_acc_all_steps": 1.0,
+    "draft_accept_rate": 0,
+    "hist_acc": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0
+    }
+  }
+]

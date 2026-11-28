@@ -1,5 +1,18 @@
 # Speculative-decoding screen (4K, measured)
 
+> **Correction (2026-11-27 late): not valid for mainline DSpark.**
+> The drafter used here, `models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf`, is the
+> old root/Unsloth drafter format. Mainline DSpark is PR #32218 at head
+> `e4b1cb531` and needs
+> `Mainline_Support/dspark-Inkling-2-Mini-Q8_0.gguf_file` (503,889,952 B,
+> sha256 `3da00cf7c31bbe5662b3c0d373ecf782d74d32ef43990acc158ce60c2add72e0`),
+> renamed to `.gguf`. The 48.4% acceptance / mean len 2.44 numbers below do not
+> apply to the mainline drafter. The mainline support README reports only
+> **~1.1-1.2x** with `--spec-draft-n-max 5`, and says n_max=2 can be slower than
+> no drafter at all. The old drafter was not re-tested on #32218. This screen is
+> historical evidence only. New acceptance runs use temp 1.0, top_p 1.0,
+> top_k 0, min_p 0 (small quants loop at temp 0); this screen used greedy temp 0.
+
 Date: 2026-11-27. Stock b12810 (`ca123ba76`), UD-IQ2_XXS, q4_0/q4_0 KV, ub256,
 8 threads, 3,843-token cold prompt, 128 generated tokens, `cache_prompt=false`.
 
