@@ -1433,3 +1433,9 @@ Prefill-chain 48-visit run active. run36 24-layer validation: attention self-che
 g2-r4 failed context init (unordered_map::at) after 11.6 s, no PPL; global baseline
 reproduced 8.9100. M14 q8warp-1key log stops at layer 12, no token yet; waiting GPU.
 No 50 claim; work active.
+
+## 2026-11-28 - M14 small-memory validation queued
+
+Small-memory validation script ready; waiting for a free GPU window (dwm below ~2.5 GB).
+Q8_0 warp kernel will be reverted if neutral; control interleave is the clear barrier win.
+The 34.0/30.2 numbers remain the committed validated state. No new tok/s. Work active.
