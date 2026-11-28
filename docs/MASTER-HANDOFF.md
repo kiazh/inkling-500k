@@ -226,6 +226,27 @@ Two edges found: (1) one attention dispatch covering all 256 query blocks at 32K
 shared restores 1.77 TFLOP/s. Remaining M2 work is host wiring: per-layer tensor types,
 attention-input depth mix, and 48 per-visit KV/conv slots.
 
+**Multi-layer prefill is blocked by the SWA window.** M2 wires 4 layers end to end (real
+types, depth mix, 48-slot KV/conv, checkpoint) and loads all 24 types; attention
+self-checks are 1.9-4.8e-6, and q4 is exact. 16K through 4 layers is **1,565 ms =
+10,469 tok/s**, but that is full-prefix SWA, not the model.
+
+Exact bug: SWA 1024-window attention stops restricting at position 1024. Layer 0, 16K
+cache, GPU vs f64:
+
+| q0 | max_abs | cos |
+|---:|---:|---:|
+| 0 | 1.43e-6 | 1.0 |
+| 512 | 7.15e-6 | 1.0 |
+| **1024** | **8.170** | **0.7819** |
+| 8192 | 9.912 | 0.4755 |
+| 16376 | 11.09 | 0.4690 |
+
+At q0=1024 the same output matches full-prefix attention at cos 0.999538. Both the batched
+and per-query kernels show it; a compile-time 1024 constant did not fix it. Largest correct
+chunk prefix is 512 queries. The global path is correct (window=0 at q0=16376: 6.9e-5,
+cos 1.0). No correct 16K 24-layer run until this is fixed.
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -570,10 +591,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
 4. **Global cross-pass KV sharing: 32K win, 500K hangs at 50.4%.** **Chunked prefill
-   prototype works:** 16K real tokens, one global layer, 17,173 tok/s; 8 global 2,147;
-   24 layers 716. Checkpoint 84 MB, save 238 ms, reload 208 ms; continuation verified.
-   500K prefill budget **133.6 min**. Next: multi-layer/48-slot host wiring, then the
-   full chunked 500K run.
+   prototype works for one layer, but M2 is blocked:** SWA 1024-window does not restrict
+   at q0>=1024 (matches full-prefix at cos .999538); largest correct prefix 512. Global
+   path is correct. Fix the SWA window, then rerun 4/24-layer 16K and the 500K budget.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;

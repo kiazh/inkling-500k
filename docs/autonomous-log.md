@@ -1139,3 +1139,15 @@ check at position 16,376 fails: SWA max_abs 1.109e1 cos 0.46897, global max_abs 
 cos 0.81688. Chunk-1 continuation also fails (cos 0.60758). This is a long-context/position
 or KV/bias bug, not a speed wall; correctness is not trustworthy until fixed. The M2
 subagent is diagnosing. No new job launched. No 40/50 claim.
+
+## 2026-11-28 - M2 4-layer prefill: SWA window bug blocks 16K
+
+4 layers real weights/depth mix/48-slot KV: 16-token worst 6.3e-5; attn self-check
+1.4-2.9e-6; q4 exact. 16K chunk 1,565 ms = 10,469 tok/s (full-prefix SWA fallback);
+checkpoint 84.09 MB write 625.7 ms/reload 207.1 ms. All 24 types load; 24-layer 16-token
+self-checks 1.9-4.8e-6. Fixed global 3-query input norm OOB and dynamic conv order.
+
+Blocker: SWA 1024 window stops restricting at q0>=1024. q0 0/512 exact; q0=1024 max_abs
+8.170 cos .7819, and matches full-prefix at cos .999538; q0=16376 cos .4690. Both batched
+and per-query kernels; compile-time 1024 did not fix. Largest correct prefix 512. Global
+path exact (6.9e-5). Commit 5e50a89; docs/prefill-chain.md. No 40/50 claim.
