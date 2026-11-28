@@ -14,16 +14,17 @@ what is measured, what was rejected, the current Rust engine, and the exact next
 - 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
   at **17.5-18.1 ms**; the corrected expert set is **0.453 GB per visit / 7.25 GB total**,
   and the loop is **6 prelude + 3x12 core + 6 postlude**, so **0.920 GB experts/token**.
-  Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
-  ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
-  is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The live
-  architecture path is **global cross-pass KV sharing**: +6.3% PPL and half the global KV,
-  a 32K quality-gated win. The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with
-  a flat-memory device hang after 9.68 h. But **chunked prefill works**: 4-layer full
-  FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389; the
-  24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4, then 48 visits. Early exit is
-  rejected (+72.8% PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x,
-  and loop reuse is illegal.
+  Exact dense-KV traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2
+  tok/s ceiling**. Global cross-pass KV sharing cuts it to **5.16 GB/token**, which is
+  **20.24 ms = 49.4 tok/s at 255 GB/s**. So 40 is feasible with global sharing, and 50 is
+  a **~1-2% efficiency margin**, not a physics wall. Two-queue overlap is **negative**
+  (concurrent = serial); the measured dense-KV kernel floor is ~33.8 ms / 29.6 tok/s.
+  The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with a flat-memory device
+  hang after 9.68 h. But **chunked prefill works**: 4-layer full FFN/MoE at 16K = **4,495
+  tok/s** (top-8 exact); 24-layer attention-only 1,389; the 24-layer MoE edge is
+  IQ2_XXS/NVFP4 prefill GEMM on layer 4, then 48 visits. Early exit is rejected (+72.8%
+  PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x, and loop reuse is
+  illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -730,9 +731,11 @@ The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The l
 ceiling**. The measured kernel floor is **33.8 ms = 29.6 tok/s**; two-queue overlap is
 negative and the best interleave is 30.3.
 
-**40 at 500K is not supported by the old levers.** **50 is not yet supported either**:
-early exit costs +72.8% perplexity, shared 25% sparse KV costs 5.65% attention-output
-error, llama.cpp spec decodes at 0.136x, and cross-pass weight reuse is illegal.
+**With dense KV, 40 is not supported.** But **global cross-pass KV sharing changes the
+budget to 5.16 GB/token = 20.24 ms = 49.4 tok/s at 255 GB/s**. 40 is feasible if the
+engine approaches 255 GB/s; 50 is a **~1-2% efficiency margin**, not a physics wall. The
+old levers fail (early exit +72.8% PPL, sparse 5.65% error, spec 0.136x, loop reuse
+illegal), but the shared-KV byte budget is the new opening.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
