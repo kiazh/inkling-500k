@@ -524,3 +524,12 @@ NVFP4 down (7 layers), Q4_K/Q5_K (layers 18-23 dense), IQ3_XXS (3 q tensors),
 `attn_multikey` scores capped at 1024 keys (4K needs a chunked/online-softmax
 kernel), and the full 246 MB output head. The schedule and slot budget are ready;
 the graph cannot be correct across all 48 visits until those kernels exist.
+
+## Sampling stub
+
+`sample-stub` defines the logits contract: greedy, temperature softmax, top-k,
+top-p, and a deterministic LCG draw. Raw: `results/raw/sample-stub.txt`.
+
+Self-test on logits [1, 3, 2, 0.5, -1]: probs sum 1, greedy=1, top-2=[1,2],
+top-p80=[1,2], draw=1. This is CPU-only and not yet connected to the output head;
+the head kernel exists (IQ4_XS) but only 256 rows have been validated.

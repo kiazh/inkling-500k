@@ -39,3 +39,7 @@ path = "src/bin/type-test.rs"
 [[bin]]
 name = "visit-plan"
 path = "src/bin/visit-plan.rs"
+
+[[bin]]
+name = "sample-stub"
+path = "src/bin/sample-stub.rs"

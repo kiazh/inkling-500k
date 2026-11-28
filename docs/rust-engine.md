@@ -457,3 +457,9 @@ the full 201024-row head, sampling.
 240 MiB at 4K and 4.82 GiB at 500K. The 4K 24-layer run is not attempted; it is
 blocked by NVFP4, Q4_K/Q5_K, IQ3_XXS, the 1024-key attention cap, and the full
 output head.
+
+## Track E sampling stub (2026-11-27 late)
+
+`sample-stub` covers greedy, temperature softmax, top-k, top-p, and a seeded LCG
+draw; the fixed-logit self-test passes. It is CPU-only and not yet wired to the
+IQ4_XS output head.

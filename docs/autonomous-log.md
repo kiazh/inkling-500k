@@ -131,3 +131,10 @@ q4 KV: 240 MiB at 4K, 4.82 GiB at 500K (20-byte aligned blocks vs 18-byte compac
 in the handoff). The 4K 24-layer run remains blocked on NVFP4, Q4_K/Q5_K,
 IQ3_XXS, a 1024+ key attention kernel, and the full output head. Raw:
 results/raw/visit-plan.txt.
+
+## 2026-11-27 late - Track E sampling stub
+
+`sample-stub` implements greedy, temperature softmax, top-k, top-p, and a
+deterministic LCG draw; self-test passes on fixed logits (probs sum 1, greedy 1,
+top2 [1,2], top_p80 [1,2]). Not yet connected to the output head. Raw:
+results/raw/sample-stub.txt.
