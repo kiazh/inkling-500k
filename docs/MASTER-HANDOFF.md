@@ -16,11 +16,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   and the loop is **6 prelude + 3x12 core + 6 postlude**, so **0.920 GB experts/token**.
   Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
-  is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the current measurements.** 50
-  is **not supported by any measured lever**: early exit is rejected (+72.8% perplexity),
-  sparse shared 25% costs 5.65% attention-output error for ~4-5 ms, llama.cpp spec is
-  0.136x, and loop reuse is illegal. The honest range is ~29-40 tok/s depending on how much
-  quality/sparse/head optimization is accepted.
+  is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The one live
+  architecture path is **cross-pass global KV sharing**: +6.3% PPL, global KV 8 -> 4
+  visits, total ~5.1 GB/token -> 50 tok/s at 255 GB/s, pending 32K/500K validation.
+  Early exit is rejected (+72.8% PPL), the novel KV codec failed the 2% gate, llama.cpp
+  spec is 0.136x, and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -131,6 +131,27 @@ so 3 passes is the trained fixed point, not a convergence curve. Closed.
 
 Even if quality had held, count=2 is 5,609 MB/token = 45.5 tok/s at the 255 GB/s ceiling,
 or ~39-40 scaled from the 33.8 ms floor. Early exit alone was never 50.
+
+## 0f. Novel KV codec rejected; global KV sharing is the only architecture win
+
+Gate: <=2% attention-output error at <=72 B/key (2x fewer than q4 K+V = 144 B/key),
+per-head worst case. Real layer 5, 128K, 3,072 query-head pairs:
+
+- Bias-first: the learned bias clamps at tap 1024 for **128,001 of 129,025 keys**, so it
+  cannot rank the tail. Bias-only is 32.1% mass / 18.45% error; top-256 is hopeless.
+- Shared exact 25%: **4.83% mean / 45.7% worst** at 90.3 B/key; q2 shared **5.58% / 37.0%**
+  at 72.5 B/key. Per-head exact 25% is 2.03% mean but **16.9% worst** and ~83.5 B/key
+  (1.72x, not 2x).
+- Low-rank KV: rank-64 PCA residuals are 34.9% (K), 33.5% (V); r64 is **18.0% mean /
+  92.6% worst** at 132.5 B/key. Random projections are worse. The 128-dim output is not
+  low-rank even with held-out bases.
+- Attention-output-aware hybrid (exact top-25% + K16/V16 tail): **2.90% mean / 22.7% worst**
+  at 68.5 B/key. The V tail alone can reach 1.07% mean, but the tail partition function is
+  overestimated by 7-15% and the worst head stays ~13%.
+
+No kernel; the representation is not sufficient. The one architecture win is **cross-pass
+global KV sharing**: PPL **8.9100 vs 8.3848 (+6.3%)**, global KV 8 -> 4 visits, ~4.6 ->
+2.3 GB at 500K, total ~5.1 GB/token -> 50 tok/s at 255 GB/s if it holds at 32K/500K.
 
 ## 1. Hardware and model
 
@@ -408,25 +429,22 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 ## 7. Next gates
 
-1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
+1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
 3. Engine Track E: M9 true 48 visits run, worst 6.87e-5, top-8 exact; GPU-chain sum
    52.31 ms across 48 submits. M10: GPU-side top-8 routing + dynamic expert-offset GEMV
    (`mul_mat_id`), one command buffer, process-local ms/token, then fix the pass-1 drift.
-4. Sparse KV: real 128K gate **done**. Per-head top 25% = 2.07% attention-output error
-   (~15 ms/8); shared 25% q2 = **5.65% error** (~13.4 ms/8); <=8 ms not met. Next:
-   global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/perplexity. If
-   it cannot get under ~5% and ~13 ms, sparse alone cannot carry 50.
-5. Early exit: **DONE, rejected.** count=2 is +34% speed but +72.8% perplexity and
-   degenerate output; count=4 is also +68%. Three passes is a trained fixed point.
-6. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
-   best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy; only a native Rust
-   multi-token verify kernel could revive it, after sparse KV.
-7. llama.cpp controls: **DONE, no win.** `--cache-ram 0` and `--parallel 1` neutral;
-   manual core pinning loses ~20%; all-GPU 4K/32K is faster (38.39/31.86) but cannot fit
-   128K. b12810 is current enough; the 128K 19.76 tok/s baseline stands.
-8. End-to-end 500K/1M cold run only after the engine graph and one of sparse/early exit
-   works. No 40/50 claim before that.
+4. **Global cross-pass KV sharing: the one live 50 path.** PPL 8.9100 vs 8.3848 (+6.3%),
+   global KV 8 -> 4 visits (~4.6 -> 2.3 GB). Validate at 32K, measure decode/KV, then
+   500K allocation and quality. If +6.3% holds, total ~5.1 GB/token -> 50 at 255 GB/s.
+5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
+   Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
+6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
+   low-rank K/V is high-rank (rank-64 residual 35%); bias clamps for 128k/129k keys.
+7. Early exit **rejected** (+72.8% PPL); llama.cpp spec **parked** (0.136x); llama.cpp
+   controls **done, neutral**. The 128K 19.76 tok/s baseline stands.
+8. End-to-end 500K/1M cold run only after global KV sharing or the engine graph works.
+   No 40/50 claim before that.
 
 ## 8. Budget, constraints, do-not-claims
 

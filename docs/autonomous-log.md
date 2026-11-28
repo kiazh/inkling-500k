@@ -569,3 +569,16 @@ docs/novel-kv.md; raw results/raw/novel-kv/; tool
 rust-engine/src/bin/attn-kvrep.rs. Next representation: attention-output-aware
 codec with a query-conditioned tail normalizer and a fixed hot set, gated on the
 same worst-case 3,072 pairs before any kernel.
+
+## 2026-11-28 - Track J: novel KV codec rejected
+
+Gate <=2% attention-output error at <=72 B/key, per-head worst. Real layer 5, 128K,
+3072 pairs. Bias clamps at tap 1024 for 128001/129025 keys; bias-only 32.1% mass/18.45%
+err. Shared exact 25% 4.83%/45.7% worst at 90.3 B/key; q2 5.58%/37.0% at 72.5; per-head
+exact 2.03%/16.9% worst at 83.5 B/key (1.72x). Low-rank: rank64 residual 34.9% K/33.5% V;
+r64 18.0%/92.6% worst at 132.5 B/key. Output-aware hybrid exact top25 + K16/V16 tail:
+2.90%/22.7% worst at 68.5 B/key; V tail 1.07%/13.1%, partition bias 7-15%. No kernel.
+Closed. Commit 6b485ea; docs/novel-kv.md.
+
+The live architecture path is global cross-pass KV sharing: PPL 8.9100 vs 8.3848 (+6.3%),
+global KV 8->4, ~5.1 GB/token -> 50 at 255. Validate 32K/500K.
