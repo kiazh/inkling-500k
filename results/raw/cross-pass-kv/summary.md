@@ -1,0 +1,33 @@
+# Cross-pass KV raw summary
+
+Date: 2026-11-28. Patch: patches/cross-pass-kv-b12810.patch. Tree:
+build/llama-b12810-xkv (mode none reproduces stock PPL exactly).
+
+## PPL, 4K context, q4 KV, all-GPU
+
+| tokens | none | global | pass1 | swa | all |
+|---:|---:|---:|---:|---:|---:|
+| 4,096 | 9.3410 | 9.9156 (+6.15%) | 9.8647 (+5.61%) | 11.3853 (+21.9%) | 14.4135 (+54.3%) |
+| 16,384 | 8.3848 | 8.9100 (+6.27%) | 8.8676 (+5.76%) | 10.1929 (+21.6%) | 13.2119 (+57.6%) |
+| 28,672 | 8.5989 | 9.1488 (+6.39%) | 9.0740 (+5.53%) | - | - |
+
+## 32K server, 32,554 prompt, 128 generated
+
+| mode | slots | global layers | global KV | SWA KV | total KV | prefill | decode | temp 1.0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| none | 48 | 8 | 324.00 MiB | 56.25 | 380.25 | 66.78 | 30.44 | 29.46 |
+| global | 44 | 4 | 162.00 | 56.25 | 218.25 | 67.72 | 31.14 | 30.16 |
+
+## 500K allocation, global mode, -c 500512
+
+| ncmoe | KV MiB | compute dev/host | splits | adapter ded | adapter shared | avail RAM |
+|---:|---:|---:|---:|---:|---:|---:|
+| 6 | 2,256.75 | 1,195.71 / 739.89 | 14 | 9,757.5 | 1,851.7 | 2,308.9 |
+| 8 | 2,256.75 | 1,362.77 / 739.89 | 26 | 9,509.4 | 1,851.0 | 2,463.6 |
+| 10 | 2,256.75 | 2,081.64 / 739.89 | 38 | 6,214.5 | 5,078.7 | 1,144.0 |
+| 12 | 2,256.75 | 2,729.64 / 739.89 | 50 | 9,717.3 | 1,575.9 | 4,215.0 |
+
+## 500K cold run
+
+Tag xkv-cold-500k-global-ncmoe8. Launched 2026-11-28 01:27 local.
+See load.txt, heartbeat.txt, done.txt/failed.txt.

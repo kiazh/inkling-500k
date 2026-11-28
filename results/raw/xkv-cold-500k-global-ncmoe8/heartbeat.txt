@@ -1,0 +1,4 @@
+at=2026-11-28T01:30:49.7457554-05:00
+pf_mib=3106
+free_mib=815
+last=2.44.007.457 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   4096, progress = 0.01, t = 146.45 s / 27.97 tokens per second

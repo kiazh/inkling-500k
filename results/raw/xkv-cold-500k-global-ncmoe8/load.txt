@@ -1,0 +1,11 @@
+pf_before_MiB=3115
+tag=xkv-cold-500k-global-ncmoe8
+ctx=500512
+placement=ncmoe8
+kv_share=global
+cache_ram0=False
+threads=8
+threads_batch=8
+ubatch=256
+ready=True load_s=13.55
+expected_tokens=500010
