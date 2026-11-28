@@ -604,3 +604,30 @@ not a tok/s. Residency: 7.97 GiB weights vs 9.21 GiB device-local, ~1.2 GiB acti
 Remaining: one command buffer with persistent weight cache keyed by physical layer,
 reusable activations, 48-visit barrier/state. Reference mismatch unchanged (149877 vs
 1513). Commits 743360a, 3a7e929, 109e164.
+
+## 2026-11-28 - Track I: cross-pass KV sharing, global layers 8 -> 4
+
+Patch `patches/cross-pass-kv-b12810.patch` on b12810; private tree
+`build/llama-b12810-xkv`. Variant `INKLING_KV_SHARE=global`: pass 1/2 core
+visits read the pass-0 KV slot for the two global core layers (11, 17) and do
+not build K/V; the 40 SWA visits keep separate KV. Slots 48 -> 44; 4K KV
+96.75 -> 76.50 MiB; 32K KV 380.25 -> 218.25 MiB.
+
+Quality (q4 KV, all-GPU, 4K context, War and Peace): baseline 9.3410 / 8.3848 /
+8.5989 at 4,096 / 16,384 / 28,672 tokens; global 9.9156 / 8.9100 / 9.1488
+(+6.15 / +6.27 / +6.39%). All-core 13.2119 (+57.6%) and SWA-only 10.1929
+(+21.6%) are rejected. Pass1-only 8.8676 (+5.76%) is a secondary that saves
+half as much KV.
+
+32K server, 32,554 prompt, 128 tokens: baseline 66.78 prefill / 30.44 decode /
+29.46 at temp 1.0; global 67.72 / 31.14 / 30.16 (+2.3% decode). Coherent
+greedy and temp-1.0 outputs.
+
+500K allocation: KV 2,256.75 MiB, ncmoe6/8/10/12 adapter 9,757.5 / 9,509.4 /
+6,214.5 / 9,717.3 MiB, shared 1,851.7 / 1,851.0 / 5,078.7 / 1,575.9 MiB.
+ncmoe8 chosen (731 MiB dedicated headroom, 2.46 GB RAM free). Byte model
+5,161.9 MB/token = 20.24 ms = 49.4 tok/s at 255 GB/s; measured-rate estimate
+~40 tok/s. 500K cold run `xkv-cold-500k-global-ncmoe8` launched 01:27,
+500,010 tokens, 1,800 min budget. No 50 claim. 32K-context PPL is not
+measurable: llama-perplexity aborts `std::bad_alloc` above 4K context on stock
+and patched b12810. Docs `docs/cross-pass-kv.md`.

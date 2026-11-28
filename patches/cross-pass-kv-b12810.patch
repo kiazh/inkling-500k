@@ -1,0 +1,292 @@
+diff --git a/src/models/models.h b/src/models/models.h
+index 85b97dd..fcf41ee 100644
+--- a/src/models/models.h
++++ b/src/models/models.h
+@@ -2666,7 +2666,8 @@ struct llama_model_inkling2 : public llama_model_base {
+                 ggml_tensor * state,
+                 ggml_tensor * history,
+                 llm_graph_input_rs * inp,
+-                int64_t offset);
++                int64_t offset,
++                bool store = true);
+         ggml_tensor * control(ggml_tensor * cur, ggml_tensor * message, const loop_layer & loop, int ctrl);
+ 
+     protected:
+@@ -2678,7 +2679,8 @@ struct llama_model_inkling2 : public llama_model_base {
+         ggml_tensor * build_inputs();
+         // cache slot il of physical layer ip; messages [LOOP_CTRL_COUNT, n_embd, n_tokens] are mixed into its inputs
+         ggml_tensor * build_layer(int il, int ip, ggml_tensor * cur, std::vector<ggml_tensor *> & blocks,
+-                ggml_tensor * messages = nullptr, const loop_layer * loop = nullptr);
++                ggml_tensor * messages = nullptr, const loop_layer * loop = nullptr,
++                bool kv_read_only = false, bool conv_store_post = true);
+         void build_output(ggml_tensor * cur, const std::vector<ggml_tensor *> & blocks);
+ 
+         llm_graph_input_mem_hybrid_iswa_rel * inp  = nullptr;
+@@ -2707,6 +2709,14 @@ struct llama_model_inkling2_loop : public llama_model_inkling2 {
+     int n_layer_phys() const override { return n_phys; }
+     int layer_phys(int il) const;
+ 
++    // cache slot of a core visit; pass 0 owns slots [0, n_phys), later visits either
++    // reuse those slots or take one of the extra slots [n_phys, n_slot)
++    int  slot(int pass, int ip) const { return visit_slot[pass][ip - core_start]; }
++    bool shared_slot(int pass, int ip) const { return pass > 0 && slot(pass, ip) == ip; }
++    // the last visit of a shared slot keeps the conv state, earlier visits defer it
++    bool conv_store_last(int pass, int ip) const;
++    int  n_visits() const { return (int) (n_phys + (n_passes - 1)*(core_end - core_start)); }
++
+     int      n_phys     = 0;
+     uint32_t core_start = 0;
+     uint32_t core_end   = 0;
+@@ -2714,6 +2724,14 @@ struct llama_model_inkling2_loop : public llama_model_inkling2 {
+     uint32_t gate_rank  = 0;
+     bool     varying    = false; // trained for a varying number of passes
+ 
++    // 0 = none, 1 = all core, 2 = SWA core, 3 = global core, 4 = pass 1 only
++    int share_mode = 0;
++
++    // indexed by cache slot: the physical layer it runs
++    std::vector<int> slot_phys;
++    // indexed by [pass][physical layer - core_start]
++    std::vector<std::vector<int>> visit_slot;
++
+     // indexed by physical layer - core_start
+     std::vector<loop_layer> loop_layers;
+ 
+diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
+index 48fd203..935d6de 100644
+--- a/src/models/inkling2-loop.cpp
++++ b/src/models/inkling2-loop.cpp
+@@ -1,9 +1,22 @@
+ #include "models.h"
+ 
+ #include <cstdlib>
++#include <cstring>
+ 
+ int llama_model_inkling2_loop::layer_phys(int il) const {
+-    return il < n_phys ? il : core_start + (il - n_phys) % (core_end - core_start);
++    if (il >= 0 && il < (int) slot_phys.size()) {
++        return slot_phys[il];
++    }
++    return core_start + (il - n_phys) % (core_end - core_start);
++}
++
++bool llama_model_inkling2_loop::conv_store_last(int pass, int ip) const {
++    for (uint32_t q = pass + 1; q < n_passes; ++q) {
++        if (slot(q, ip) == slot(pass, ip)) {
++            return false;
++        }
++    }
++    return true;
+ }
+ 
+ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+@@ -15,6 +28,19 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+     ml.get_key(LLM_KV_LOOP_GATE_RANK, gate_rank);
+     ml.get_key(LLM_KV_LOOP_VARYING,   varying, false);
+ 
++    // cross-pass KV/conv sharing: later core passes read the pass-0 slot instead of
++    // keeping their own. a model change, gated on quality.
++    const char * share = getenv("INKLING_KV_SHARE");
++    if (share && strcmp(share, "none") != 0) {
++        if      (strcmp(share, "all")    == 0) share_mode = 1;
++        else if (strcmp(share, "swa")    == 0) share_mode = 2;
++        else if (strcmp(share, "global") == 0) share_mode = 3;
++        else if (strcmp(share, "pass1")  == 0) share_mode = 4;
++        else {
++            throw std::runtime_error(format("inkling2_loop: unknown INKLING_KV_SHARE=%s", share));
++        }
++    }
++
+     n_phys = hparams.n_layer();
+     const uint32_t block = hparams.attn_res_block_size;
+     // a fixed loop needs at least 2 passes, a variable loop at least 1
+@@ -23,10 +49,40 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+         throw std::runtime_error(format("inkling2_loop: invalid loop core [%u, %u) with block size %u, %u passes or gate rank %u for %d layers",
+                 core_start, core_end, block, n_passes, gate_rank, n_phys));
+     }
+-    const size_t n_slot = n_phys + (size_t) (n_passes - 1)*(core_end - core_start);
++
++    // pass 0 keeps the physical slots; each later core visit either reuses the pass-0
++    // slot or takes a new slot, in pass-major order
++    slot_phys.clear();
++    for (int il = 0; il < n_phys; ++il) {
++        slot_phys.push_back(il);
++    }
++    visit_slot.assign(n_passes, std::vector<int>(core_end - core_start, -1));
++    for (uint32_t ip = core_start; ip < core_end; ++ip) {
++        visit_slot[0][ip - core_start] = (int) ip;
++    }
++    int next = n_phys;
++    for (uint32_t pass = 1; pass < n_passes; ++pass) {
++        for (uint32_t ip = core_start; ip < core_end; ++ip) {
++            const bool shared = share_mode == 1 ||
++                    (share_mode == 2 && hparams.is_swa(ip)) ||
++                    (share_mode == 3 && !hparams.is_swa(ip)) ||
++                    (share_mode == 4 && pass == 1);
++            if (shared) {
++                visit_slot[pass][ip - core_start] = (int) ip;
++            } else {
++                visit_slot[pass][ip - core_start] = next;
++                slot_phys.push_back((int) ip);
++                ++next;
++            }
++        }
++    }
++
++    const size_t n_slot = slot_phys.size();
+     if (n_slot > LLAMA_MAX_LAYERS) {
+         throw std::runtime_error(format("inkling2_loop: %zu cache slots exceed the maximum of %d", n_slot, LLAMA_MAX_LAYERS));
+     }
++    LLAMA_LOG_INFO("inkling2_loop: %u passes, %zu cache slots, share mode %d (%s)\n",
++            n_passes, n_slot, share_mode, share ? share : "none");
+ 
+     // expand to the cache slots before load_tensors() allocates the layers and the memory
+     hparams.n_layer_all = n_slot;
+@@ -96,7 +152,6 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+     const auto prelude_blocks = blocks;
+     // debug: build only the prelude, for a fast long-context attention-input dump
+     const bool prelude_only = getenv("INKLING_PRELUDE_ONLY") != nullptr;
+-    bool stop_early = false;
+     if (!prelude_only) {
+     for (uint32_t pass = 0; pass < m.n_passes; ++pass) {
+         // the bank of the previous pass: its blocks after the first core block, and its output
+@@ -109,39 +164,29 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+             blocks = prelude_blocks;
+         }
+         for (int ip = start; ip < end; ++ip) {
+-            const int il = pass == 0 ? ip : m.n_phys + (pass - 1)*(end - start) + (ip - start);
++            const int il = m.slot(pass, ip);
++            const bool kv_read_only = m.shared_slot(pass, ip);
++            const bool conv_store_post = m.conv_store_last(pass, ip);
+             res->t_layer_inp[visit++] = cur;
+             if (pass == 0) {
+-                cur = build_layer(il, ip, cur, blocks);
++                cur = build_layer(il, ip, cur, blocks, nullptr, nullptr, false, conv_store_post);
+                 continue;
+             }
+             const auto & loop = m.loop_layers[ip - start];
+-            cur = build_layer(il, ip, cur, blocks, mix(bank, bank_out, loop.msg_query), &loop);
+-        }
+-        // debug: stop after a chosen pass for hidden-state comparison
+-        if (const char * sp = getenv("INKLING_STOP_PASS")) {
+-            if (pass == (uint32_t) atoi(sp)) {
+-                stop_early = true;
+-                break;
+-            }
++            cur = build_layer(il, ip, cur, blocks, mix(bank, bank_out, loop.msg_query), &loop,
++                    kv_read_only, conv_store_post);
+         }
+     }
+ 
+-    if (!stop_early) {
+-        for (int il = end; il < m.n_phys; ++il) {
+-            res->t_layer_inp[visit++] = cur;
+-            cur = build_layer(il, il, cur, blocks);
+-        }
+-    } else {
+-        while (visit < n_layer) {
+-            res->t_layer_inp[visit++] = cur;
+-        }
++    for (int il = end; il < m.n_phys; ++il) {
++        res->t_layer_inp[visit++] = cur;
++        cur = build_layer(il, il, cur, blocks);
+     }
+     } else {
+-        while (visit < n_layer) {
++        while (visit < m.n_visits()) {
+             res->t_layer_inp[visit++] = cur;
+         }
+     }
+-    GGML_ASSERT(visit == n_layer);
++    GGML_ASSERT(visit == m.n_visits());
+     build_output(cur, blocks);
+ }
+diff --git a/src/models/inkling2.cpp b/src/models/inkling2.cpp
+index f55e4ac..c8e92cf 100644
+--- a/src/models/inkling2.cpp
++++ b/src/models/inkling2.cpp
+@@ -214,7 +214,8 @@ ggml_tensor * llama_model_inkling2::graph::convolve(
+         ggml_tensor * state,
+         ggml_tensor * history,
+         llm_graph_input_rs * inp,
+-        int64_t offset) {
++        int64_t offset,
++        bool store) {
+     const int64_t n_conv       = hparams.n_shortconv_l_cache;
+     const int64_t n_channels   = cur->ne[0];
+     const int64_t n_seq_tokens = ubatch.n_seq_tokens;
+@@ -230,7 +231,9 @@ ggml_tensor * llama_model_inkling2::graph::convolve(
+     ggml_tensor * x = ggml_transpose(ctx0, ggml_reshape_3d(ctx0, cur, n_channels, n_seq_tokens, n_seqs));
+     x = ggml_concat(ctx0, past, x, 0);
+ 
+-    build_conv_state_store(inp, state, x, n_conv - 1, offset*(n_conv - 1)*ggml_element_size(state));
++    if (store) {
++        build_conv_state_store(inp, state, x, n_conv - 1, offset*(n_conv - 1)*ggml_element_size(state));
++    }
+ 
+     ggml_tensor * out = ggml_ssm_conv(ctx0, x, weight);
+     out = ggml_reshape_2d(ctx0, out, n_channels, n_tokens);
+@@ -296,7 +299,7 @@ ggml_tensor * llama_model_inkling2::graph::build_inputs() {
+ }
+ 
+ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tensor * cur, std::vector<ggml_tensor *> & blocks,
+-        ggml_tensor * messages, const loop_layer * loop) {
++        ggml_tensor * messages, const loop_layer * loop, bool kv_read_only, bool conv_store_post) {
+     GGML_ASSERT(!messages == !loop);
+ 
+     const auto & layer = model.layers[il];
+@@ -350,15 +353,21 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+     // self-attention
+     {
+         ggml_tensor * Qcur = build_lora_mm(layer.wq, inputs[0]);
+-        ggml_tensor * Kcur = convolve(build_lora_mm(layer.wk, inputs[1]), layer.attn_k_conv,
+-                is_swa ? nullptr : build_lora_mm(layer.attn_k_conv_proj, inputs[1]), state, history, recr, 0);
+-        ggml_tensor * Vcur = convolve(build_lora_mm(layer.wv, inputs[2]), layer.attn_v_conv,
+-                is_swa ? nullptr : build_lora_mm(layer.attn_v_conv_proj, inputs[2]), state, history, recr, n_embd_k_gqa);
++        ggml_tensor * Kcur = nullptr;
++        ggml_tensor * Vcur = nullptr;
++        if (!kv_read_only) {
++            Kcur = convolve(build_lora_mm(layer.wk, inputs[1]), layer.attn_k_conv,
++                    is_swa ? nullptr : build_lora_mm(layer.attn_k_conv_proj, inputs[1]), state, history, recr, 0);
++            Vcur = convolve(build_lora_mm(layer.wv, inputs[2]), layer.attn_v_conv,
++                    is_swa ? nullptr : build_lora_mm(layer.attn_v_conv_proj, inputs[2]), state, history, recr, n_embd_k_gqa);
++        }
+         ggml_tensor * Rcur = build_lora_mm(layer.attn_rel, inputs[0]);
+ 
+         Qcur = clip(ggml_reshape_3d(ctx0, Qcur, n_embd_head, n_head,    n_tokens), layer.attn_q_clip, hparams.f_qk_clip);
+-        Kcur = clip(ggml_reshape_3d(ctx0, Kcur, n_embd_head, n_head_kv, n_tokens), nullptr,           hparams.f_qk_clip);
+-        Vcur = ggml_rms_norm(ctx0, ggml_reshape_3d(ctx0, Vcur, n_embd_head, n_head_kv, n_tokens), hparams.f_norm_rms_eps);
++        if (Kcur) {
++            Kcur = clip(ggml_reshape_3d(ctx0, Kcur, n_embd_head, n_head_kv, n_tokens), nullptr, hparams.f_qk_clip);
++            Vcur = ggml_rms_norm(ctx0, ggml_reshape_3d(ctx0, Vcur, n_embd_head, n_head_kv, n_tokens), hparams.f_norm_rms_eps);
++        }
+         Rcur = clip(ggml_reshape_3d(ctx0, Rcur, hparams.n_relative, n_head, n_tokens), layer.attn_rel_clip, hparams.f_relative_clip);
+ 
+         if (!is_swa) {
+@@ -367,8 +376,6 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+         }
+ 
+         cb(Qcur, "Qcur", il);
+-        cb(Kcur, "Kcur", il);
+-        cb(Vcur, "Vcur", il);
+         cb(Rcur, "Rcur", il);
+ 
+         ggml_tensor * sinks = build_lora_mm(layer.attn_sink_proj, inputs[0]);
+@@ -390,7 +397,7 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+                 Qcur, Kcur, Vcur, table, sinks, 1.0f/sqrtf(n_embd_head), il);
+ 
+         cur = ggml_mul(ctx0, cur, ggml_sigmoid(ctx0, build_lora_mm(layer.wqkv_gate, inputs[0])));
+-        cur = convolve(build_lora_mm(layer.wo, cur), layer.attn_post_conv, nullptr, state, history, recr, 2*n_embd_k_gqa);
++        cur = convolve(build_lora_mm(layer.wo, cur), layer.attn_post_conv, nullptr, state, history, recr, 2*n_embd_k_gqa, conv_store_post);
+         cb(cur, "attn_out", il);
+     }
+ 
+@@ -427,7 +434,7 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+             nullptr,
+             layer.ffn_gate_up_exps);
+ 
+-    cur = convolve(cur, layer.ffn_post_conv, nullptr, state, history, recr, 2*n_embd_k_gqa + n_embd);
++    cur = convolve(cur, layer.ffn_post_conv, nullptr, state, history, recr, 2*n_embd_k_gqa + n_embd, conv_store_post);
+     cb(cur, "ffn_out", il);
+ 
+     cur = ggml_add(ctx0, ffn_inp, cur);

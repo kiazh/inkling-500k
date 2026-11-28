@@ -12,12 +12,14 @@ param(
     [int]$PagefileGrowthMiB = 512,
     [int]$Port = 8091,
     [switch]$CacheRam0,
-    [switch]$OtOuter
+    [switch]$OtOuter,
+    [string]$Server = 'build\b12810-vulkan\llama-server.exe',
+    [string]$KvShare = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$serverExe = Join-Path $root 'build\b12810-vulkan\llama-server.exe'
+$serverExe = Join-Path $root $Server
 $model = Join-Path $root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $promptPath = Join-Path $root "fixtures\$Fixture"
 $logDir = Join-Path $root "results\raw\$Tag"
@@ -38,7 +40,7 @@ function Write-Status([string]$path, [string[]]$lines) {
 
 $pf0 = (Get-CimInstance Win32_PageFileUsage).CurrentUsage
 $placement = if ($OtOuter) { 'ot-outer' } else { "ncmoe$Ncmoe" }
-Write-Status $loadPath @("pf_before_MiB=$pf0", "tag=$Tag", "ctx=$Ctx", "placement=$placement", "cache_ram0=$($CacheRam0.IsPresent)", "threads=$Threads", "threads_batch=$ThreadsBatch", "ubatch=$UBatch")
+Write-Status $loadPath @("pf_before_MiB=$pf0", "tag=$Tag", "ctx=$Ctx", "placement=$placement", "kv_share=$KvShare", "cache_ram0=$($CacheRam0.IsPresent)", "threads=$Threads", "threads_batch=$ThreadsBatch", "ubatch=$UBatch")
 
 $args = @(
     '-m', $model,
@@ -61,6 +63,7 @@ if ($OtOuter) {
 if ($CacheRam0) { $args += @('--cache-ram', '0') }
 
 $env:GGML_VK_ALLOW_GRAPHICS_QUEUE = '1'
+if ($KvShare -ne '') { $env:INKLING_KV_SHARE = $KvShare }
 $srv = Start-Process $serverExe -ArgumentList $args -NoNewWindow -PassThru `
     -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
 $srv.Id | Set-Content (Join-Path $logDir 'server.pid')

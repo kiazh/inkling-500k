@@ -1,0 +1,10 @@
+tag=xkv-alloc-500k-global-ncmoe12
+n_cpu_moe=12
+ready=True
+load_s=20
+kv_mib=2200.50,56.25
+compute_mib=2729.64,739.89
+splits=50
+adapter_dedicated_max_mib=9717.3
+adapter_shared_max_mib=1575.9
+available_min_mib=4215

@@ -1,0 +1,221 @@
+# Cross-pass KV sharing: global core layers, 8 -> 4 visits
+
+Date: 2026-11-28. Track I. Patch: `patches/cross-pass-kv-b12810.patch`
+against llama.cpp b12810 `ca123ba76`. Private tree:
+`build/llama-b12810-xkv` (the working `build/llama-b12810` tree is untouched).
+
+## Verdict first
+
+1. **Sharing only the global-attention core layers across passes passes the
+   quality gate.** 4K-context PPL 8.3848 -> 8.9100 (**+6.27%**, 16,384 tokens)
+   and 8.5989 -> 9.1488 (**+6.39%**, 28,672 tokens). The gate is <=10%.
+2. **It halves the global KV.** 32K context: 324.00 -> 162.00 MiB global KV;
+   total 380.25 -> 218.25 MiB. Slots 48 -> 44; global cache layers 8 -> 4; the
+   40 SWA visits are unchanged.
+3. **At 500K the byte model is 5,161.9 MB/token** (weights 2,810.7 + KV
+   2,351.2), down from 7,465.9. At the measured 255 GB/s attention rate that is
+   **20.24 ms = 49.4 tok/s ceiling**, not 50. Scaled from the measured 33.8 ms
+   kernel floor, the estimate is **~40 tok/s**. No 50 claim until an end-to-end
+   500K run measures it.
+4. **Sharing all core layers is rejected.** All-core gives the same byte win
+   (SWA KV is only 47 MB) but PPL 13.2119 (**+57.6%**). SWA-only is also
+   rejected: 10.1929 (**+21.6%**) and it saves only 23.6 MB/token.
+5. **Pass-1-only is a viable secondary.** PPL 8.8676 (+5.76%) at 16,384 tokens
+   and 9.0740 (+5.53%) at 28,672 tokens, but it saves only 1,164 MB/token
+   (global 8 -> 6, SWA 40 -> 30), so its ceiling is ~40.5 tok/s. It is not the
+   chosen path because global-only saves twice the KV at similar quality.
+
+## What was changed
+
+The loop is `6 prelude + 3x12 core + 6 postlude`; the core layers 6-17 are
+visited three times. The stock cache allocates one KV/conv slot per visit
+(48). The patch maps a later core visit to the pass-0 slot and makes the
+attention read-only for that visit:
+
+- `inkling2-loop.cpp`: `visit_slot[pass][layer]`, `slot()`, `shared_slot()`,
+  `conv_store_last()`. `hparams.n_layer_all` is the number of distinct slots,
+  not the number of visits. The physical-layer expansion of extra slots uses
+  `slot_phys`.
+- `inkling2.cpp`: `build_layer(il, ip, ..., kv_read_only, conv_store_post)`.
+  For a shared visit it does not build the K/V projections or convolutions;
+  `build_attn(..., k_cur = nullptr, v_cur = nullptr, ...)` reads the pass-0
+  K/V from the cache (the existing optional-K/V path in `llama-graph.cpp`).
+  Q, R, the learned relative bias, the sinks and the FFN still run every pass.
+  The pass-0 conv state is shared: `convolve(..., store)` skips the
+  attn-post/FFN-post stores on all but the last visit of a shared slot, so the
+  shared conv history is written once per token and every visit reads the
+  previous token's state.
+- `INKLING_KV_SHARE` selects the variant: `none` (48 slots, bit-identical to
+  stock), `all` (24), `swa` (44), `global` (44), `pass1` (36).
+
+Only the global core layers 11 and 17 are shared in the chosen mode. The
+prelude/postlude global layers 5 and 23 are never shared. The 20 SWA physical
+layers keep all 40 visits. Positions and masks are unchanged: the pass-0 K/V
+is written at the normal positions and later passes read the same cache with
+the same mask.
+
+Runtime log, global mode, 4K context:
+
+```
+inkling2_loop: 3 passes, 44 cache slots, share mode 3 (global)
+llama_kv_cache: size = 20.25 MiB (4608 cells, 4 layers), K 10.12, V 10.12
+llama_kv_cache: size = 56.25 MiB (1280 cells, 40 layers), K 28.12, V 28.12
+```
+
+Baseline, same context:
+
+```
+inkling2_loop: 3 passes, 48 cache slots, share mode 0 (none)
+llama_kv_cache: size = 40.50 MiB (4608 cells, 8 layers), K 20.25, V 20.25
+llama_kv_cache: size = 56.25 MiB (1280 cells, 40 layers), K 28.12, V 28.12
+```
+
+## Quality
+
+`llama-perplexity`, fixed War and Peace text, q4_0 K/V, all-GPU (`-ngl 99
+--n-cpu-moe 0`), 4K context, non-overlapping chunks. Baseline and patched
+binaries are built from the same tree; mode `none` reproduces the stock PPL
+exactly (9.3410 / 8.3848).
+
+| Eval | Mode | PPL | delta |
+|---|---|---:|---:|
+| 4,096 tok | none | 9.3410 +/- 0.4936 | - |
+| 4,096 tok | **global** | **9.9156 +/- 0.5260** | **+6.15%** |
+| 4,096 tok | pass1 | 9.8647 | +5.61% |
+| 4,096 tok | swa | 11.3853 | +21.9% |
+| 4,096 tok | all | 14.4135 | +54.3% |
+| 16,384 tok | none | 8.3848 +/- 0.2187 | - |
+| 16,384 tok | **global** | **8.9100 +/- 0.2365** | **+6.27%** |
+| 16,384 tok | pass1 | 8.8676 | +5.76% |
+| 16,384 tok | swa | 10.1929 | +21.6% |
+| 16,384 tok | all | 13.2119 | +57.6% |
+| 28,672 tok | none | 8.5989 | - |
+| 28,672 tok | **global** | **9.1488** | **+6.39%** |
+| 28,672 tok | pass1 | 9.0740 | +5.53% |
+
+The `28,672 tok` row is 7 full 4K chunks from `fixtures/prompt-32k.txt`; the
+perplexity tool reports the number of chunks it can evaluate, not the requested
+`--chunks 8`.
+
+**32K-context PPL was not measurable.** `llama-perplexity` aborts with
+`std::bad_alloc` after tokenization for `-c 16384` and `-c 32768` with this
+model, on both the stock b12810 binary and the patched binary, with `-b 2048
+-ub 256` and `-b 512 -ub 128`. This is a tool/graph allocation limit, not the
+patch. The 32K-context evidence is therefore a server run: 32,554 prompt
+tokens, 128 generated tokens, both greedy and temp 1.0.
+
+## Speed and KV at 32K
+
+`llama-server`, `-c 36864 -b 2048 -ub 256`, `-ngl 99 --n-cpu-moe 0`,
+q4_0 K/V, flash attention, one 32,554-token prompt, 128 tokens.
+
+| Mode | slots | global layers | global KV | SWA KV | total KV | prefill tok/s | decode tok/s | temp 1.0 tok/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| none | 48 | 8 | 324.00 MiB | 56.25 | 380.25 | 66.78 | 30.44 | 29.46 |
+| **global** | **44** | **4** | **162.00** | **56.25** | **218.25** | **67.72** | **31.14** | **30.16** |
+
+Decode +2.30%, prefill +1.41% (prefill is within noise). The small 32K speed
+gain is expected: halving 32K global KV saves 162 MiB/token, about 0.59 ms at
+255 GB/s, on a 32.1 ms token. The same change saves 2,304 MB/token at 500K.
+
+KV at other contexts (same cache geometry):
+
+| Context | Mode | global KV | SWA KV | total | saved |
+|---:|---|---:|---:|---:|---:|
+| 4,608 | none | 40.50 MiB | 56.25 | 96.75 | - |
+| 4,608 | global | 20.25 | 56.25 | 76.50 | 20.25 |
+| 36,864 | none | 324.00 | 56.25 | 380.25 | - |
+| 36,864 | global | 162.00 | 56.25 | 218.25 | 162.00 |
+| 500K (model) | none | 4,608.0 MB | 47.2 | 4,655.2 | - |
+| 500K (model) | global | 2,304.0 | 47.2 | 2,351.2 | 2,304.0 |
+
+## Coherence at 32K, temp 1.0
+
+Global, greedy: "The user wants a detailed, accurate summary of the provided
+War and Peace EBook excerpt. I need to include main characters, setting, and
+central events... The excerpt is from Leo Tolstoy's War and Peace, Book One:
+1805, Chapters I-XV. It covers Anna Pavlovna Scherer's reception in July 1805,
+Prince Vasili Kuragin, his daughter Helene, Princess Bolkonskaya (Lise),
+Prince Andrew Bolkonski, Prince Hippoly..."
+
+Global, temp 1.0: "The user wants a detailed, accurate summary of the Leo
+Tolstoy War and Napoleon War and War chapters: 1805 CHAPTERS I-XII, CHAPTER
+XV. Actually the provided text covers: - CHAPTER I: Anna Pavlovna Scherer's
+reception; Prince Vasili Kuragin Anatole, the Empress, etc. - CHAPTER II:
+Anna Pavlovna's drawing room soiree; Princess Bolkonskaya, the vicomte..."
+Coherent with a small local repetition ("War and Napoleon War and War") that
+does not destroy the answer. The baseline temp 1.0 output is cleaner but the
+gate is coherence, not identity.
+
+## 500K allocation
+
+`-c 500512 -b 2048 -ub 256`, q4_0 K/V, global mode. Allocation only; the
+server becomes healthy and is stopped before prefill. Baseline numbers are
+from the handoff matrix.
+
+| ncmoe | KV MiB | compute MiB (dev/host) | splits | adapter dedicated | adapter shared | available RAM |
+|---:|---:|---:|---:|---:|---:|---:|
+| 6 | 2,256.75 | 1,195.71 / 739.89 | 14 | 9,757.5 | 1,851.7 | 2,308.9 |
+| **8** | **2,256.75** | **1,362.77 / 739.89** | **26** | **9,509.4** | **1,851.0** | **2,463.6** |
+| 10 | 2,256.75 | 2,081.64 / 739.89 | 38 | 6,214.5 | 5,078.7 | 1,144.0 |
+| 12 | 2,256.75 | 2,729.64 / 739.89 | 50 | 9,717.3 | 1,575.9 | 4,215.0 |
+
+Baseline stock ncmoe6 at 500K: KV 4,491, compute 1,196, adapter 9,488, shared
+4,377, available 155 MiB at the 17.6% failure. Global ncmoe8 keeps the same
+class of compute but removes 2,234 MiB of KV and 2,526 MiB of shared memory;
+adapter dedicated is 731 MiB under the 10,240 MiB card and host RAM has
+2.46 GB free at load. ncmoe8 was chosen for the cold run.
+
+ncmoe10 shows the shared-memory failure mode (5,079 MiB shared, 1,144 MiB
+available) even though dedicated is low. ncmoe12 leaves 4,215 MiB available
+but 523 MiB of dedicated headroom, less than ncmoe8.
+
+## 500K cold run
+
+Launched 2026-11-28 01:27 local as `xkv-cold-500k-global-ncmoe8` via
+`scripts/run-cold.ps1` with `-Server build/llama-b12810-xkv/build-vulkan/bin/
+llama-server.exe -KvShare global -Ncmoe 8 -Ctx 500512 -UBatch 256 -NPredict 256
+-DeadlineMinutes 1800 -StallMinutes 15 -PagefileGrowthMiB 512`. Expected
+500,010 prompt tokens. Status is recorded in
+`results/raw/xkv-cold-500k-global-ncmoe8/` (`load.txt`, `heartbeat.txt`,
+`done.txt` or `failed.txt`, `watchdog.txt`).
+
+Do not claim 500K success or 40/50 tok/s from the allocation or the 32K run.
+The only accepted 500K claim is the end-to-end request result.
+
+## Reproduction
+
+```powershell
+# build (private tree)
+cmake -S build/llama-b12810-xkv -B build/llama-b12810-xkv/build-vulkan -G Ninja `
+  -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON `
+  -DGGML_BUILD_EXAMPLES=OFF -DGGML_BUILD_TESTS=OFF `
+  -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=OFF `
+  -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_UI=OFF `
+  -DVulkan_INCLUDE_DIR=C:/msys64/ucrt64/include `
+  -DVulkan_LIBRARY=C:/msys64/ucrt64/lib/libvulkan-1.dll.a `
+  -DVulkan_GLSLC_EXECUTABLE=C:/msys64/ucrt64/bin/glslc.exe
+cmake --build build/llama-b12810-xkv/build-vulkan --target llama-perplexity llama-server -j 12
+
+# quality
+$env:INKLING_KV_SHARE = 'global'
+build/llama-b12810-xkv/build-vulkan/bin/llama-perplexity.exe `
+  -m models/Inkling-2-Mini-UD-IQ2_XXS.gguf -f fixtures/prompt-32k.txt `
+  -c 4096 -b 2048 -ub 256 -ngl 99 --n-cpu-moe 0 -fa on `
+  -ctk q4_0 -ctv q4_0 --chunks 4
+
+# 32K server run
+pwsh -File scripts/xkv-run.ps1 -Tag xkv-32k-global -Fixture prompt-32k.txt `
+  -KvShare global -Ctx 36864 -Ncmoe 0 -NPredict 128 -Port 8111
+```
+
+## Raw results
+
+- `results/raw/xkv-smoke-{none,all,swa,global,pass1}/`: 4,096-token PPL.
+- `results/raw/xkv-ppl-4k-16k-{none,all,swa,global,pass1}/`: 16,384-token PPL.
+- `results/raw/xkv-ppl-4k-32k-{none,global,pass1}/`: 28,672-token PPL.
+- `results/raw/xkv-slots-{none,global}*`: 4K cache geometry logs.
+- `results/raw/cross-pass-kv/xkv-32k-{none,global}/`: server argv, stderr,
+  load/done, greedy and temp-1.0 outputs.
+- `results/raw/xkv-alloc-500k-global-ncmoe{6,8,10,12}/`: allocation logs.
+- `results/raw/xkv-cold-500k-global-ncmoe8/`: 500K cold run.

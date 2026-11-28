@@ -1,0 +1,11 @@
+tag=xkv-32k-global
+fixture=prompt-32k.txt
+ctx=36864
+kv_share=global
+temperature=0
+n_cpu_moe=0
+server=C:\Users\kiash\inkling-500k\build\llama-b12810-xkv\build-vulkan\bin\llama-server.exe
+started=2026-11-28T01:08:33.1048304-05:00
+ready_s=13.93
+expected_tokens=32554
+request_s=484.95
