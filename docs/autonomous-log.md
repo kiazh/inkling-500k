@@ -830,3 +830,15 @@ Commit f9971fd; docs/kv-precision.md.
 
 500K failure points: 122,880 (ub256) and ~124,928 (another attempt), both device loss.
 A clean ub128 retry (PID 15056, port 8133) is running; no decode yet. No 50 claim.
+
+## 2026-11-28 - clean ub128 500K retry live
+
+Pre-run GPU clean; the post-summary perplexity at 04:53-04:58 was the chunks=1 KV-geometry
+pass, allowed to finish; q6k-rejected load test failed validation before allocating.
+Prior contended ub128c folder renamed, not overwritten.
+
+xkv-cold-500k-global-ncmoe8-ub128c (PID 15056, port 8133) ready 12.98 s. Load: adapter
+9,171 MiB dedicated / 1,412.5 shared / 1,687.5 available; pagefile 3,478 MiB. Early
+prefill 12,288 tokens at 26.74 tok/s (459.6 s), 14,336 at 26.31 (545 s); adapter 9,174 /
+1,398, available 1,543, pagefile 3,417 (stable). A watcher logs any foreign GPU process;
+none. No decode yet. No 40/50 claim.
