@@ -212,8 +212,8 @@ pages are rejected. Truncated 32/64-dim K scores do not preserve top-key ranking
 12.625 ms/layer, 34.2 GB/s, 101 ms for 8 visits. 128K dump analysis gates are still blank;
 the 2-bit search kernel is the next test.
 
-Track G 4K: cache-ram 0 unchanged (request 33.78 s both); outer-layer -ot slower
-(39.85 s vs 33.78 s). 32K control in progress.
+Track G 4K: cache-ram 0 unchanged; outer-layer -ot slower. See the final Track G
+section for the complete 4K/32K table.
 
 M5 increment 1: general depth mix (5 states x 3 queries) 2.30e-6; loop control gate
 1.91e-6, down 4.21e-7, gain 1.68e-6, forget 7.28e-7, output 2.08e-6.
@@ -253,7 +253,8 @@ Net kernel arithmetic: sparse saves ~6.9 ms vs dense attention, floor ~26.9 ms /
 50 still needs the head (6 -> 1.5 ms), expert/graph work, and a passing quality gate.
 
 Track G 32K ot-outer: prompt 59.74 tok/s, decode 21.03 tok/s; no gain vs baseline.
-32K all-GPU control is running. M6 is on blk.5/global/fast attention.
+32K all-GPU control completed (31.86 tok/s); see the final Track G section. M6 is on
+blk.5/global/fast attention.
 
 ## 2026-11-27 late - Track E M6 increment 1
 
