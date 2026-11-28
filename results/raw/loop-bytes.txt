@@ -1,0 +1,74 @@
+Inkling 2 Mini loop byte accounting from GGUF tensor offsets
+================================================================
+file: Inkling-2-Mini-UD-IQ2_XXS.gguf
+loop.start=6 loop.end=18 loop.count=3 block=6
+physical layers=24 experts=128 used=8 visits=48
+
+layer  visits   total_MiB  attn_MiB  exps_all_MiB  exps_act_MiB  ffn_MiB  loop_MiB  active_MiB
+    0      1     243.047    24.224       217.688       13.606    1.134     0.000      38.964
+    1      1     244.690    25.868       217.688       13.606    1.134     0.000      40.607
+    2      1     244.486    25.663       217.688       13.606    1.134     0.000      40.403
+    3      1     243.590    24.767       217.688       13.606    1.134     0.000      39.507
+    4      1     244.146    25.323       217.688       13.606    1.134     0.000      40.063
+    5      1     376.427    25.980       349.313       21.832    1.134     0.000      48.946
+    6      3     255.360    27.502       217.688       13.606    1.134     9.035      51.277
+    7      3     295.656    27.298       258.188       16.137    1.134     9.035      53.604
+    8      3     386.985    27.502       349.313       21.832    1.134     9.035      59.504
+    9      3     407.235    27.502       369.563       23.098    1.134     9.035      60.770
+   10      3     316.110    27.502       278.438       17.402    1.134     9.035      55.074
+   11      3     407.552    27.819       369.563       23.098    1.134     9.035      61.086
+   12      3     294.226    25.868       258.188       16.137    1.134     9.035      52.174
+   13      3     295.656    27.298       258.188       16.137    1.134     9.035      53.604
+   14      3     292.591    24.233       258.188       16.137    1.134     9.035      50.539
+   15      3     312.296    23.688       278.438       17.402    1.134     9.035      51.260
+   16      3     331.649    22.792       298.688       18.668    1.134     9.035      51.629
+   17      3     404.282    24.549       369.563       23.098    1.134     9.035      57.816
+   18      1     369.361    18.913       349.313       21.832    1.134     0.000      41.880
+   19      1     407.576    16.628       389.813       24.363    1.134     0.000      42.126
+   20      1     314.545    14.723       298.688       18.668    1.134     0.000      34.525
+   21      1     314.439    14.618       298.688       18.668    1.134     0.000      34.420
+   22      1     294.189    14.618       278.438       17.402    1.134     0.000      33.154
+   23      1     316.250    16.428       298.688       18.668    1.134     0.000      36.230
+
+Per-token weight traffic (visits applied):
+  attention             1188.42 MiB   1246.14 MB
+  experts (all)        14043.42 MiB  (reference, not read)
+  experts (8/128)        877.71 MiB    920.35 MB
+  ffn dense               54.45 MiB     57.09 MB
+  loop control           325.27 MiB    341.07 MB
+  output head            234.65 MiB    246.05 MB
+  weight total          2680.49 MiB   2810.70 MB
+  global tensors         469.34 MiB (embd+head+norm; head counted above)
+
+KV traffic at 500K (q4_0, 18 bytes per 32 values):
+  8 global visits  4608.000 MB
+  40 SWA visits      47.186 MB
+  KV total         4655.186 MB
+  weights + KV     7465.888 MB
+  at 255 GB/s         29.28 ms = 34.16 tok/s
+
+One core pass (12 layers, 8/128 experts):
+    658.34 MiB = 690.32 MB
+Two core passes (hypothetical wavefront removing 2 of 3 visits):
+   1380.64 MB
+Hypothetical totals:
+  one pass removed                            6775.57 MB   26.57 ms   37.6 tok/s
+  two passes removed (single-pass core)       6085.25 MB   23.86 ms   41.9 tok/s
+
+Reuse distance for a core layer (between end of visit p and start of visit p+1):
+  always 11 intervening core layer visits
+  layer  6: weights  636.55 MB + KV 1162.62 MB = 1799.17 MB total gap traffic
+  layer 11: weights  626.26 MB + KV  587.80 MB = 1214.06 MB total gap traffic
+  layer 12: weights  635.61 MB + KV 1162.62 MB = 1798.23 MB total gap traffic
+  layer 17: weights  629.69 MB + KV  587.80 MB = 1217.49 MB total gap traffic
+
+Cache geometry:
+  Infinity Cache (handoff figure) 96 MB
+  one core layer active set 57.53 MB -> fits
+  two adjacent core layers  115.05 MB -> does not fit
+  core active one pass      690.32 MB -> does not fit (7.2x)
+
+Visit-weighted expert bytes by section:
+  prelude 0-5     all=1507.60 MB  active/visit= 94.22 MB  visits=1  per-token= 94.22 MB
+  core 6-17       all=3737.14 MB  active/visit=233.57 MB  visits=3  per-token=700.71 MB
+  postlude 18-23  all=2006.58 MB  active/visit=125.41 MB  visits=1  per-token=125.41 MB
