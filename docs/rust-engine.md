@@ -493,3 +493,11 @@ after rms -> ctrl_down -> gain/forget tanh. Both ops are CPU-vs-GPU validated.
 K=Q6_K is wired into the layer runner; blk.4 full passes at 5.72e-6, giving a
 5-layer prefix (0-4) at 1.43/1.91/3.82/3.82/5.72e-6 with top-8 matches. Remaining
 for 6 layers: blk.5 global attention and its IQ2_XXS/NVFP4 FFN.
+
+## Track E M6 fast attention (2026-11-27 late)
+
+`attn_fast` + `attn_fast_combine` use 32-lane clusters, 4 keys in flight, 4 dims
+per lane, subgroupClusteredAdd, online softmax, 128-key chunks, bias in lane 0,
+sink in combine. 4096 global 0.252 ms (1.53e-8), SWA 0.192 ms, 1024 0.164 ms,
+8 0.095 ms; 13-19x faster than the 3.665 ms correctness kernel, still above
+0.1 ms. Not yet wired to the layer runner.

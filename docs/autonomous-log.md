@@ -254,3 +254,12 @@ Net kernel arithmetic: sparse saves ~6.9 ms vs dense attention, floor ~26.9 ms /
 
 Track G 32K ot-outer: prompt 59.74 tok/s, decode 21.03 tok/s; no gain vs baseline.
 32K all-GPU control is running. M6 is on blk.5/global/fast attention.
+
+## 2026-11-27 late - Track E M6 increment 1
+
+Fast 4K attention with bias/sink: 0.252 ms global (1.53e-8), 0.192 ms SWA,
+0.164 ms at 1024, 0.095 ms at 8 keys; 13-19x faster than the 3.665 ms
+correctness kernel, still above the 0.1 ms target. Design: 4 clusters/WG,
+32 lanes/key, 4 dims/lane, subgroupClusteredAdd, 128-key chunk split + combine,
+bias folded into lane 0. Not yet wired into the layer runner. Raw:
+results/raw/attn4k-fast-*.txt.

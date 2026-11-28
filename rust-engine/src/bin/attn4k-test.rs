@@ -15,6 +15,34 @@ use gguf::Gguf;
 use gpu::{bytes_to_f32, f32_bytes, Gpu};
 
 const ATTN_ONLINE_SPV: &[u8] = include_bytes!("../../shaders/attn_online.spv");
+const ATTN_FAST_SPV: &[u8] = include_bytes!("../../shaders/attn_fast.spv");
+const ATTN_FAST_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_combine.spv");
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct FastPush {
+    n_keys: u32,
+    max_keys: u32,
+    n_heads: u32,
+    n_kv_heads: u32,
+    hd: u32,
+    window: u32,
+    extent: u32,
+    scale: f32,
+    query_pos: u32,
+    tau: f32,
+    chunk_start: u32,
+    chunk_keys: u32,
+    n_chunks: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CombinePush {
+    n_chunks: u32,
+    n_heads: u32,
+    hd: u32,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -141,7 +169,11 @@ fn main() -> Result<()> {
     let model = std::env::args()
         .nth(1)
         .unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
-    let n_keys = 4096usize;
+    let n_keys: usize = std::env::args()
+        .position(|a| a == "--keys")
+        .and_then(|i| std::env::args().nth(i + 1))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4096);
     let n_heads = 24usize;
     let n_kv = 8usize;
     let hd = 128usize;
@@ -152,6 +184,12 @@ fn main() -> Result<()> {
         .and_then(|i| std::env::args().nth(i + 1))
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
+    let fast = std::env::args().any(|a| a == "--fast");
+    let chunk_keys: usize = std::env::args()
+        .position(|a| a == "--chunk")
+        .and_then(|i| std::env::args().nth(i + 1))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(512);
     let gguf = Gguf::open(&model)?;
     let t = gguf.tensor_required("blk.0.attn_rel_bias.weight")?;
     let rb_raw = gguf.read_tensor(t)?;
@@ -243,6 +281,28 @@ fn main() -> Result<()> {
     gpu.upload(&dsink, &f32_bytes(&sink))?;
     let p = gpu.pipe(ATTN_ONLINE_SPV, 7, 40)?;
     gpu.bind(&p, &[&dq, &dk, &dv, &dr, &drb, &dsink, &dout]);
+    let n_chunks = (n_keys + chunk_keys - 1) / chunk_keys;
+    let dpart = mk((n_heads * n_chunks * 4 * 130 * 4) as u64)?;
+    let p_fast = gpu.pipe(ATTN_FAST_SPV, 6, 52)?;
+    let p_comb = gpu.pipe(ATTN_FAST_COMBINE_SPV, 3, 12)?;
+    gpu.bind(&p_fast, &[&dq, &dk, &dv, &dr, &drb, &dpart]);
+    gpu.bind(&p_comb, &[&dpart, &dsink, &dout]);
+    let fpush = FastPush {
+        n_keys: n_keys as u32,
+        max_keys: n_keys as u32,
+        n_heads: n_heads as u32,
+        n_kv_heads: n_kv as u32,
+        hd: hd as u32,
+        window,
+        extent: extent as u32,
+        scale: 1.0 / (hd as f32).sqrt(),
+        query_pos: (n_keys - 1) as u32,
+        tau: 1.0,
+        chunk_start: 0,
+        chunk_keys: chunk_keys as u32,
+        n_chunks: n_chunks as u32,
+    };
+    let cpush = CombinePush { n_chunks: n_chunks as u32, n_heads: n_heads as u32, hd: hd as u32 };
     let push = AttnPush {
         n_keys: n_keys as u32,
         max_keys: n_keys as u32,
@@ -260,9 +320,17 @@ fn main() -> Result<()> {
     let mut got = Vec::new();
     for _ in 0..5 {
         let t0 = std::time::Instant::now();
-        gpu.run(|cmd| {
-            gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (n_heads as u32, 1, 1));
-        })?;
+        if fast {
+            gpu.run(|cmd| {
+                gpu.dispatch(cmd, &p_fast, bytemuck::bytes_of(&fpush), ((n_heads * n_chunks) as u32, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &p_comb, bytemuck::bytes_of(&cpush), (n_heads as u32, 1, 1));
+            })?;
+        } else {
+            gpu.run(|cmd| {
+                gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (n_heads as u32, 1, 1));
+            })?;
+        }
         times.push(t0.elapsed().as_secs_f64() * 1e3);
         got = bytes_to_f32(&gpu.download(&dout, (n_heads * hd * 4) as u64)?);
     }
@@ -273,7 +341,8 @@ fn main() -> Result<()> {
         peak = peak.max(w.abs());
     }
     let ms = times.iter().cloned().fold(f64::INFINITY, f64::min);
-    println!("== attn4k: keys={n_keys} window={window} heads={n_heads} ==");
+    println!("== attn4k: keys={n_keys} window={window} heads={n_heads} mode={} chunks={n_chunks} ==",
+        if fast { "fast" } else { "online" });
     println!(
         "cpu-vs-gpu max_abs={max_abs:.3e} rel_peak={:.3e}",
         max_abs / peak.max(1e-12)

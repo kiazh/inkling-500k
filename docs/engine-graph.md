@@ -676,3 +676,33 @@ Next edge: blk.5 global attention (3-query mix, separate Q/K/V norms, dynamic
 conv) and blk.5 FFN (IQ2_XXS gate/up, NVFP4 down). The general depth mix and loop
 control ops are already validated; the remaining work is wiring them into the
 layer runner and the 48-slot state manager.
+
+## M6 increment: fast 4K attention with bias/sink
+
+`attn_fast.comp` + `attn_fast_combine.comp`: 4 clusters of 32 lanes per
+workgroup, 4 keys in flight, 4 dims per lane, `subgroupClusteredAdd` per key,
+online softmax per cluster, bias folded into lane 0's dot, split into 128-key
+chunks and combined with the sink. Same 20-byte q4 cache, causal mask, SWA
+window, tau and bias table as the correctness kernel.
+
+Raw `results/raw/attn4k-fast-{global,swa,1024,8}.txt`. CPU-vs-GPU:
+
+| Keys / mode | max_abs | best of 5 |
+|---|---:|---:|
+| 4096 global | 1.53e-8 | **0.252 ms** (20.8 GB/s) |
+| 4096 SWA 1024 | 1.87e-8 | **0.192 ms** |
+| 1024 global | 2.30e-8 | 0.164 ms |
+| 8 global | 1.83e-7 | 0.095 ms |
+
+This is 13-19x faster than the correctness `attn_online` kernel (3.665 ms at
+4096 global), but still above the 0.1 ms target (2-2.5x). The remaining cost is
+the per-key 4-dim q4 dequant plus clustered reduction; next step is 8 dims per
+lane / 16-lane clusters or vectorized q4 loads. The graph is not yet wired to
+this kernel.
+
+## Still open for M6
+
+- blk.5 global layer full (attention + IQ2_XXS/NVFP4 FFN).
+- 48-slot KV/conv state manager.
+- Batched 4K prefill (per-token path only).
+- 24-layer output mix and the 48-visit loop; first full-graph number.

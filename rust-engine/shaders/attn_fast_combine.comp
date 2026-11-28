@@ -1,0 +1,51 @@
+#version 450
+
+// Combine fast attention partials: 4 clusters per chunk, n_chunks chunks.
+// Adds the per-head sink as an extra logit once.
+layout(local_size_x = 32) in;
+
+layout(binding = 0) readonly buffer P { float part[]; };
+layout(binding = 1) readonly buffer S { float sink[]; };
+layout(binding = 2) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform PC {
+    uint n_chunks;
+    uint n_heads;
+    uint hd;
+} p;
+
+shared float sm;
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint lane = gl_LocalInvocationID.x;
+    uint c0 = lane * 4u;
+    uint n_part = p.n_chunks * 4u;
+    if (lane == 0u) {
+        float m = sink[h];
+        for (uint i = 0u; i < n_part; ++i) {
+            m = max(m, part[(h * p.n_chunks * 4u + i) * 130u]);
+        }
+        sm = m;
+    }
+    barrier();
+    float m = sm;
+    float l = exp(sink[h] - m);
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+    for (uint i = 0u; i < n_part; ++i) {
+        uint base = (h * p.n_chunks * 4u + i) * 130u;
+        float mi = part[base];
+        float li = part[base + 1u];
+        float w = exp(mi - m);
+        l += li * w;
+        a0 += part[base + 2u + c0 + 0u] * w;
+        a1 += part[base + 2u + c0 + 1u] * w;
+        a2 += part[base + 2u + c0 + 2u] * w;
+        a3 += part[base + 2u + c0 + 3u] * w;
+    }
+    float inv = 1.0 / l;
+    o[h * p.hd + c0 + 0u] = a0 * inv;
+    o[h * p.hd + c0 + 1u] = a1 * inv;
+    o[h * p.hd + c0 + 2u] = a2 * inv;
+    o[h * p.hd + c0 + 3u] = a3 * inv;
+}
