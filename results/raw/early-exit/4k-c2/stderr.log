@@ -1,0 +1,2047 @@
+0.00.164.041 I srv  llama_server: initializing ...
+0.00.164.060 I cmn  common_param: common_params_print_info: build 1 (ca123ba) with GNU 15.2.0 for Windows AMD64
+0.00.164.060 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.164.061 I cmn  common_param: device_info:
+0.00.167.390 I cmn  common_param:   - Vulkan0 : AMD Radeon RX 6700 (10224 MiB, 9426 MiB free)
+0.00.170.490 I cmn  common_param:   - Vulkan1 : Intel(R) UHD Graphics 630 (8119 MiB, 7457 MiB free)
+0.00.170.496 I cmn  common_param:   - CPU     : Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz (16239 MiB, 11240 MiB free)
+0.00.170.531 I cmn  common_param: system_info: n_threads = 8 (n_threads_batch = 8) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.00.171.967 I srv          init: using 11 threads for HTTP server
+0.00.172.099 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.189.468 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.189.469 I srv    load_model: local path 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.189.483 I cmn  common_fit_a: fitting params to device memory ...
+0.00.189.483 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.189.532 I common_params_fit_impl: getting device memory data for initial parameters:
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+0.02.569.674 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+0.02.569.680 I common_memory_breakdown_print: |   - Vulkan0 (RX 6700)  | 10224 = 9426 + (8009 =  7847 +      78 +      84) +       -7211 |
+0.02.569.680 I common_memory_breakdown_print: |   - Host               |                  247 =   234 +       0 +      13                |
+0.02.621.335 I common_params_fit_impl: projected to use 8009 MiB of device memory vs. 9426 MiB of free device memory
+0.02.621.341 I common_params_fit_impl: will leave 1417 >= 1024 MiB of free device memory, no changes needed
+0.02.621.348 I common_fit_params: successfully fit params to free device memory
+0.02.621.360 I common_fit_params: fitting params to free memory took 2.43 seconds
+0.02.718.171 I llama_model_loader: loaded meta data with 63 key-value pairs and 744 tensors from C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf (version GGUF V3 (latest))
+0.02.718.204 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.02.718.206 I llama_model_loader: - kv   0:                       general.architecture str              = inkling2_loop
+0.02.718.207 I llama_model_loader: - kv   1:                               general.type str              = model
+0.02.718.208 I llama_model_loader: - kv   2:                               general.name str              = Inkling-2-Mini
+0.02.718.209 I llama_model_loader: - kv   3:                         general.size_label str              = 128x1.8B
+0.02.718.210 I llama_model_loader: - kv   4:                  inkling2_loop.block_count u32              = 24
+0.02.718.211 I llama_model_loader: - kv   5:               inkling2_loop.context_length u32              = 1048576
+0.02.718.212 I llama_model_loader: - kv   6:             inkling2_loop.embedding_length u32              = 2304
+0.02.718.212 I llama_model_loader: - kv   7:          inkling2_loop.feed_forward_length u32              = 1152
+0.02.718.217 I llama_model_loader: - kv   8:         inkling2_loop.attention.head_count arr[i32,24]      = [24, 24, 24, 24, 24, 24, 24, 24, 24, ...
+0.02.718.219 I llama_model_loader: - kv   9:      inkling2_loop.attention.head_count_kv arr[i32,24]      = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, ...
+0.02.718.224 I llama_model_loader: - kv  10: inkling2_loop.attention.layer_norm_rms_epsilon f32              = 0.000001
+0.02.718.224 I llama_model_loader: - kv  11:                 inkling2_loop.expert_count u32              = 128
+0.02.718.225 I llama_model_loader: - kv  12:            inkling2_loop.expert_used_count u32              = 8
+0.02.718.226 I llama_model_loader: - kv  13:         inkling2_loop.attention.key_length u32              = 128
+0.02.718.227 I llama_model_loader: - kv  14:       inkling2_loop.attention.value_length u32              = 128
+0.02.718.227 I llama_model_loader: - kv  15:                   inkling2_loop.loop.count u32              = 3
+0.02.718.228 I llama_model_loader: - kv  16:                   inkling2_loop.loop.start u32              = 6
+0.02.718.229 I llama_model_loader: - kv  17:                     inkling2_loop.loop.end u32              = 18
+0.02.718.229 I llama_model_loader: - kv  18:               inkling2_loop.loop.gate_rank u32              = 64
+0.02.718.230 I llama_model_loader: - kv  19:                   inkling2_loop.vocab_size u32              = 201024
+0.02.718.231 I llama_model_loader: - kv  20:          inkling2_loop.vocab_size_unpadded u32              = 200058
+0.02.718.231 I llama_model_loader: - kv  21:   inkling2_loop.expert_feed_forward_length u32              = 1152
+0.02.718.232 I llama_model_loader: - kv  22:     inkling2_loop.attention.key_length_swa u32              = 128
+0.02.718.233 I llama_model_loader: - kv  23:   inkling2_loop.attention.value_length_swa u32              = 128
+0.02.718.233 I llama_model_loader: - kv  24:         inkling2_loop.rope.dimension_count u32              = 0
+0.02.718.234 I llama_model_loader: - kv  25:     inkling2_loop.attention.sliding_window u32              = 1024
+0.02.718.237 I llama_model_loader: - kv  26: inkling2_loop.attention.sliding_window_pattern arr[bool,24]     = [true, true, true, true, true, false,...
+0.02.718.238 I llama_model_loader: - kv  27:            inkling2_loop.shortconv.l_cache u32              = 4
+0.02.718.239 I llama_model_loader: - kv  28:         inkling2_loop.expert_weights_scale f32              = 8.000000
+0.02.718.240 I llama_model_loader: - kv  29:         inkling2_loop.activation.situ_beta f32              = 4.000000
+0.02.718.241 I llama_model_loader: - kv  30:  inkling2_loop.activation.situ_linear_beta f32              = 25.000000
+0.02.718.242 I llama_model_loader: - kv  31:          inkling2_loop.attn_res.block_size u32              = 6
+0.02.718.243 I llama_model_loader: - kv  32:      inkling2_loop.final_logit_softcapping f32              = 30.000000
+0.02.718.243 I llama_model_loader: - kv  33:    inkling2_loop.attention.relative_length u32              = 16
+0.02.718.244 I llama_model_loader: - kv  34:    inkling2_loop.attention.relative_extent u32              = 1024
+0.02.718.245 I llama_model_loader: - kv  35:            inkling2_loop.attention.qk_clip f32              = 22.627417
+0.02.718.246 I llama_model_loader: - kv  36:      inkling2_loop.attention.relative_clip f32              = 8.000000
+0.02.718.247 I llama_model_loader: - kv  37:    inkling2_loop.attention.log_scale_floor u32              = 8192
+0.02.718.248 I llama_model_loader: - kv  38:    inkling2_loop.attention.log_scale_alpha f32              = 0.100000
+0.02.718.249 I llama_model_loader: - kv  39:                       tokenizer.ggml.model str              = gpt2
+0.02.718.249 I llama_model_loader: - kv  40:                         tokenizer.ggml.pre str              = inkling2
+0.02.718.252 I llama_model_loader: - kv  41:                      tokenizer.ggml.tokens arr[str,200058]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+0.02.718.255 I llama_model_loader: - kv  42:                  tokenizer.ggml.token_type arr[i32,200058]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+0.02.718.257 I llama_model_loader: - kv  43:                      tokenizer.ggml.merges arr[str,424413]  = ["i n", "e r", "t h", "a n", "o n", "...
+0.02.718.258 I llama_model_loader: - kv  44:                tokenizer.ggml.eos_token_id u32              = 200006
+0.02.718.259 I llama_model_loader: - kv  45:                tokenizer.ggml.eot_token_id u32              = 200006
+0.02.718.260 I llama_model_loader: - kv  46:               tokenizer.ggml.add_bos_token bool             = false
+0.02.718.260 I llama_model_loader: - kv  47:               tokenizer.ggml.add_eos_token bool             = false
+0.02.718.261 I llama_model_loader: - kv  48:                tokenizer.ggml.clean_spaces bool             = false
+0.02.718.262 I llama_model_loader: - kv  49:               general.quantization_version u32              = 2
+0.02.718.262 I llama_model_loader: - kv  50:                          general.file_type u32              = 19
+0.02.718.263 I llama_model_loader: - kv  51:                      quantize.imatrix.file str              = imatrix_clean.gguf
+0.02.718.264 I llama_model_loader: - kv  52:                   quantize.imatrix.dataset str              = imx_s0.conv.jsonl
+0.02.718.265 I llama_model_loader: - kv  53:             quantize.imatrix.entries_count u32              = 392
+0.02.718.266 I llama_model_loader: - kv  54:              quantize.imatrix.chunks_count u32              = 8238
+0.02.718.269 I llama_model_loader: - kv  55:                    tokenizer.chat_template str              = {%- set effort_map = {"none": 0.0, "m...
+0.02.718.270 I llama_model_loader: - kv  56:            tokenizer.ggml.padding_token_id u32              = 199999
+0.02.718.271 I llama_model_loader: - kv  57:                      general.sampling.temp f32              = 1.000000
+0.02.718.272 I llama_model_loader: - kv  58:                     general.sampling.top_k i32              = 0
+0.02.718.272 I llama_model_loader: - kv  59:                     general.sampling.top_p f32              = 1.000000
+0.02.718.273 I llama_model_loader: - kv  60:                     general.sampling.min_p f32              = 0.000000
+0.02.718.274 I llama_model_loader: - kv  61:                           general.basename str              = Inkling-2-Mini
+0.02.718.275 I llama_model_loader: - kv  62:                 inkling2_loop.loop.varying bool             = false
+0.02.718.275 I llama_model_loader: - type  f32:  518 tensors
+0.02.718.276 I llama_model_loader: - type q8_0:   85 tensors
+0.02.718.277 I llama_model_loader: - type q4_K:   14 tensors
+0.02.718.277 I llama_model_loader: - type q5_K:   16 tensors
+0.02.718.277 I llama_model_loader: - type q6_K:   26 tensors
+0.02.718.278 I llama_model_loader: - type iq2_xxs:    7 tensors
+0.02.718.278 I llama_model_loader: - type iq2_xs:    6 tensors
+0.02.718.279 I llama_model_loader: - type iq3_xxs:    3 tensors
+0.02.718.279 I llama_model_loader: - type iq1_s:    6 tensors
+0.02.718.280 I llama_model_loader: - type iq2_s:    5 tensors
+0.02.718.280 I llama_model_loader: - type iq4_xs:    2 tensors
+0.02.718.280 I llama_model_loader: - type bf16:   32 tensors
+0.02.718.281 I llama_model_loader: - type nvfp4:    7 tensors
+0.02.718.281 I llama_model_loader: - type q2_0:   17 tensors
+0.02.718.283 I print_info: file format = GGUF V3 (latest)
+0.02.718.283 I print_info: file type   = IQ2_XXS - 2.0625 bpw
+0.02.718.284 I print_info: file size   = 7.89 GiB (2.60 BPW) 
+0.02.724.440 I llama_prepare_model_devices: using device Vulkan0 (AMD Radeon RX 6700) (unknown id) - 9426 MiB free
+0.02.724.526 I validate_override: Using metadata override (  int) 'inkling2_loop.loop.count' = 0.02.724.526 I 2
+0.02.907.071 I load: 45 unused tokens
+0.02.942.153 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.02.942.154 I load: printing all EOG tokens:
+0.02.942.155 I load:   - 199999 ('<|endoftext|>')
+0.02.942.156 I load:   - 200006 ('<|content_model_end_sampling|>')
+0.02.942.511 I load: special tokens cache size = 60
+0.02.971.332 I load: token to piece cache size = 1.2012 MB
+0.02.971.342 I print_info: arch                  = inkling2_loop
+0.02.971.342 I print_info: vocab_only            = 0
+0.02.971.343 I print_info: no_alloc              = 0
+0.02.971.343 I print_info: n_ctx_train           = 1048576
+0.02.971.344 I print_info: n_embd_inp            = 2304
+0.02.971.344 I print_info: n_embd                = 2304
+0.02.971.344 I print_info: n_embd_out            = 2304
+0.02.971.345 I print_info: n_layer               = 36
+0.02.971.345 I print_info: n_layer_all           = 36
+0.02.971.350 I print_info: n_head                = 24
+0.02.971.351 I print_info: n_head_kv             = 8
+0.02.971.352 I print_info: n_rot                 = 0
+0.02.971.352 I print_info: n_swa                 = 1024
+0.02.971.352 I print_info: is_swa_any            = 1
+0.02.971.353 I print_info: non_causal_type       = 0
+0.02.971.353 I print_info: n_embd_head_k         = 128
+0.02.971.353 I print_info: n_embd_head_v         = 128
+0.02.971.355 I print_info: n_gqa                 = 3
+0.02.971.356 I print_info: n_embd_k_gqa          = 1024
+0.02.971.357 I print_info: n_embd_v_gqa          = 1024
+0.02.971.358 I print_info: f_norm_eps            = 0.0e+00
+0.02.971.359 I print_info: f_norm_rms_eps        = 1.0e-06
+0.02.971.360 I print_info: f_clamp_kqv           = 0.0e+00
+0.02.971.360 I print_info: f_max_alibi_bias      = 0.0e+00
+0.02.971.361 I print_info: f_logit_scale         = 0.0e+00
+0.02.971.361 I print_info: f_attn_scale          = 0.0e+00
+0.02.971.362 I print_info: f_attn_value_scale    = 0.0000
+0.02.971.363 I print_info: n_ff                  = 1152
+0.02.971.363 I print_info: n_expert              = 128
+0.02.971.364 I print_info: n_expert_used         = 8
+0.02.971.364 I print_info: n_expert_groups       = 0
+0.02.971.364 I print_info: n_group_used          = 0
+0.02.971.365 I print_info: causal attn           = 1
+0.02.971.365 I print_info: pooling type          = -1
+0.02.971.366 I print_info: rope type             = -1
+0.02.971.366 I print_info: rope scaling          = linear
+0.02.971.367 I print_info: freq_base_train       = 10000.0
+0.02.971.368 I print_info: freq_scale_train      = 1
+0.02.971.368 I print_info: freq_base_swa         = 10000.0
+0.02.971.369 I print_info: freq_scale_swa        = 1
+0.02.971.369 I print_info: n_embd_head_k_swa     = 128
+0.02.971.370 I print_info: n_embd_head_v_swa     = 128
+0.02.971.370 I print_info: n_rot_swa             = 0
+0.02.971.370 I print_info: n_ctx_orig_yarn       = 1048576
+0.02.971.371 I print_info: rope_yarn_log_mul     = 0.0000
+0.02.971.371 I print_info: rope_finetuned        = unknown
+0.02.971.372 I print_info: model type            = ?B
+0.02.971.373 I print_info: model params          = 26.07 B
+0.02.971.374 I print_info: general.name          = Inkling-2-Mini
+0.02.971.374 I print_info: vocab type            = BPE
+0.02.971.375 I print_info: n_vocab               = 200058
+0.02.971.375 I print_info: n_merges              = 424413
+0.02.971.376 I print_info: EOS token             = 200006 '<|content_model_end_sampling|>'
+0.02.971.376 I print_info: EOT token             = 200006 '<|content_model_end_sampling|>'
+0.02.971.377 I print_info: PAD token             = 199999 '<|endoftext|>'
+0.02.971.378 I print_info: LF token              = 198 'Ċ'
+0.02.971.378 I print_info: EOG token             = 199999 '<|endoftext|>'
+0.02.971.379 I print_info: EOG token             = 200006 '<|content_model_end_sampling|>'
+0.02.971.379 I print_info: max token length      = 92
+0.02.974.532 I load_tensors: loading model tensors, this can take a while... (load_mode = mmap)
+0.04.570.273 I load_tensors: offloading output layer to GPU
+0.04.570.278 I load_tensors: offloading 35 repeating layers to GPU
+0.04.570.279 I load_tensors: offloaded 37/37 layers to GPU
+0.04.570.282 I load_tensors:   CPU_Mapped model buffer size =   234.65 MiB
+0.04.570.283 I load_tensors:      Vulkan0 model buffer size =  7847.03 MiB
+0.08.976.133 I cmn  common_init_: added <|endoftext|> logit bias = -inf
+0.08.976.140 I cmn  common_init_: added <|content_model_end_sampling|> logit bias = -inf
+0.08.976.204 I llama_context: constructing llama_context
+0.08.976.214 I llama_context: n_seq_max             = 1
+0.08.976.214 I llama_context: n_ctx                 = 4608
+0.08.976.215 I llama_context: n_ctx_seq             = 4608
+0.08.976.215 I llama_context: n_batch               = 2048
+0.08.976.215 I llama_context: n_ubatch              = 256
+0.08.976.216 I llama_context: causal_attn           = 1
+0.08.976.216 I llama_context: flash_attn            = enabled
+0.08.976.217 I llama_context: kv_unified            = false
+0.08.976.219 I llama_context: freq_base             = 10000.0
+0.08.976.220 I llama_context: freq_scale            = 1
+0.08.976.221 I llama_context: n_rs_seq              = 0
+0.08.976.221 I llama_context: rs_replay             = false
+0.08.976.222 I llama_context: n_outputs_max         = 1
+0.08.976.222 I llama_context: n_outputs_max_per_seq = 1
+0.08.976.223 I llama_context: n_ctx_seq (4608) < n_ctx_train (1048576) -- the full capacity of the model will not be utilized
+0.08.976.876 I llama_context: Vulkan_Host  output buffer size =     0.76 MiB
+0.08.976.879 I llama_kv_cache_iswa: creating non-SWA KV cache, size = 4608 cells
+0.08.983.191 I llama_kv_cache:    Vulkan0 KV buffer size =    30.38 MiB
+0.08.983.195 I llama_kv_cache: size =   30.38 MiB (  4608 cells,   6 layers,  1/1 seqs), K (q4_0):   15.19 MiB, V (q4_0):   15.19 MiB
+0.08.983.201 I llama_kv_cache: n_rot_k = 128, n_embd_head_k_all = 128
+0.08.983.202 I llama_kv_cache: n_rot_v = 64, n_embd_head_k_all = 128
+0.08.983.819 I init_rotation:    Vulkan0 rotation buffer size =     0.47 MiB
+0.08.983.892 I llama_kv_cache_iswa: creating     SWA KV cache, size = 1280 cells
+0.08.989.801 I llama_kv_cache:    Vulkan0 KV buffer size =    42.19 MiB
+0.08.989.805 I llama_kv_cache: size =   42.19 MiB (  1280 cells,  30 layers,  1/1 seqs), K (q4_0):   21.09 MiB, V (q4_0):   21.09 MiB
+0.08.989.810 I llama_kv_cache: n_rot_k = 128, n_embd_head_k_all = 128
+0.08.989.810 I llama_kv_cache: n_rot_v = 64, n_embd_head_k_all = 128
+0.08.990.727 I init_rotation:    Vulkan0 rotation buffer size =     2.34 MiB
+0.08.992.056 I llama_memory_recurrent:    Vulkan0 RS buffer size =     2.74 MiB
+0.08.992.062 I llama_memory_recurrent: size =    2.74 MiB (     1 cells,  36 layers,  1 seqs  0 rs_seq), R (f32):    2.74 MiB, S (f32):    0.00 MiB, P (f32):    0.00 MiB
+0.08.992.066 I sched_reserve: reserving ...
+0.08.995.698 I resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+0.09.590.616 I resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+0.09.932.075 I resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+0.10.267.666 I resolve_fused_ops: fused DeepSeek V4 HC post enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4608 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=6297600
+0.11.333.173 I sched_reserve:    Vulkan0 compute buffer size =    84.05 MiB
+0.11.333.180 I sched_reserve: Vulkan_Host compute buffer size =    13.14 MiB
+0.11.333.184 I sched_reserve: graph (pp bs=256, tg bs=1): nodes = 8026 / 7942, splits = 2 / 2, input objects = 4 / 4, input tensors = 10 / 10
+0.11.333.186 I sched_reserve: reserve took 2341.12 ms, sched copies = 1
+0.11.333.360 I cmn          init: llama threadpool init, n_threads = 8
+0.11.333.375 I cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+0.11.711.185 I sched_graph_realloc: graph reallocation: nodes = 7966 (changed = 1), splits = 2, n_same = 0, n_diff = 1
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+0.12.107.867 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 1), splits = 2, n_same = 0, n_diff = 2
+0.12.131.388 I cmn  common_conte: the context does not support partial sequence removal
+0.12.143.117 I srv    load_model: speculative decoding will use checkpoints
+0.12.143.122 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 4608, kv_unified = 'false'
+0.12.143.139 I spec common_specu: no implementations specified for speculative decoding
+0.12.143.140 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 4608
+0.12.143.168 I srv    load_model: prompt cache is enabled, size limit: 8192 MiB
+0.12.143.168 I srv    load_model: use `--cache-ram 0` to disable the prompt cache
+0.12.143.169 I srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+0.12.143.170 I srv    load_model: context checkpoints disabled
+0.12.143.190 I srv          init: idle slots will be saved to prompt cache upon starting a new task
+0.12.147.665 I srv          init: init: chat template, example_format: '<|message_system|><|content_text|>You are a helpful assistant<|end_message|><|message_system|><|content_text|>Thinking effort level: 0.9<|end_message|><|message_user|><|content_text|>Hello<|end_message|><|message_model|><|content_text|>Hi there<|end_message|><|content_model_end_sampling|><|message_user|><|content_text|>How are you?<|end_message|>'
+0.12.147.962 I srv          init: init: chat template, thinking = 1
+0.12.147.980 I srv          init: preserve_reasoning kwarg: true
+0.12.147.980 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.12.148.010 I srv  server_run_i: model loaded
+0.12.151.275 I srv  server_on_li: listening on http://127.0.0.1:8101
+0.12.151.331 I srv  update_slots: all slots are idle
+0.12.432.285 I srv  server_strea: conv_id= (empty=1)
+0.12.444.226 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.12.444.234 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.12.444.237 I srv  update_promp: updating prompt cache
+0.12.444.245 I srv   find_better:  - looking for better prompt, base f_keep = -1.000, f_sim = 0.000
+0.12.444.248 I srv        update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 4608 tokens, 8589934592 est)
+0.12.444.249 I srv  update_promp: prompt cache update took 0.01 ms
+0.12.444.274 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> logit-bias -> ?penalties -> ?dry -> ?top-n-sigma -> ?top-k -> ?typical -> ?top-p -> ?min-p -> ?xtc -> temp-ext -> greedy 
+0.12.444.285 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 0, top_p = 1.000, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.12.444.286 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.12.444.300 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 4608, n_keep = 0, task.n_tokens = 3843
+0.12.444.314 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+0.12.951.262 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 1, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+0.13.363.121 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 2, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+0.14.094.456 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 3, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+0.14.626.491 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 4, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+0.15.276.705 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 5, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+0.16.408.920 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 6, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+0.17.653.411 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 7, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+0.18.971.104 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 8, n_diff = 2
+0.19.986.424 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2048, progress = 0.53, t =   7.54 s / 271.54 tokens per second
+0.19.986.428 I slot   operator(): id  0 | task 0 | cached n_tokens = 2048, memory_seq_rm [2048, end)
+0.19.986.903 I slot init_sampler: id  0 | task 0 | init sampler, took 0.39 ms, tokens: text = 3843, total = 3843
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+0.20.357.654 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 9, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+0.21.715.522 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 10, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+0.23.122.346 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 11, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+0.24.541.176 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 12, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+0.25.975.345 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 13, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+0.27.451.239 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 14, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+0.28.959.770 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 15, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+0.30.544.572 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 16, n_diff = 2
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+0.32.055.353 I sched_graph_realloc: graph reallocation: nodes = 7966 (changed = 1), splits = 2, n_same = 16, n_diff = 3
+0.34.567.192 I slot print_timing: id  0 | task 0 | prompt eval time =   19289.55 ms /  3843 tokens (    5.02 ms per token,   199.23 tokens per second)
+0.34.567.197 I slot print_timing: id  0 | task 0 |        eval time =    2833.33 ms /   128 tokens (   22.31 ms per token,    44.82 tokens per second)
+0.34.567.198 I slot print_timing: id  0 | task 0 |       total time =   22122.88 ms /  3971 tokens
+0.34.567.198 I slot print_timing: id  0 | task 0 |    graphs reused =        126
+0.34.567.199 I slot print_timing: id  0 | task 0 |   graph reallocs =         16    /     3        (same size) / (changed size)
+0.34.567.354 I slot      release: id  0 | task 0 | stop processing: n_tokens = 3970, truncated = 0
+0.34.567.364 I srv  update_slots: all slots are idle
+0.34.586.358 I srv  server_strea: conv_id= (empty=1)
+0.34.598.318 I slot       select: id  0 | task -1 |  - checking sim = 1.000 (3843/3843) > 0.100
+0.34.598.320 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.968
+0.34.598.321 I srv   find_better:  - looking for better prompt, base f_keep = 0.968, f_sim = 1.000
+0.34.598.461 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> logit-bias -> ?penalties -> ?dry -> ?top-n-sigma -> ?top-k -> ?typical -> ?top-p -> ?min-p -> ?xtc -> ?temp-ext -> dist 
+0.34.598.473 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 0, top_p = 1.000, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 1.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.34.598.474 I slot launch_slot_: id  0 | task 130 | processing task, is_child = 0
+0.34.598.480 I slot   operator(): id  0 | task 130 | new prompt, n_ctx_slot = 4608, n_keep = 0, task.n_tokens = 3843
+0.34.598.487 I slot   operator(): id  0 | task 130 | forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+0.34.598.495 I slot   operator(): id  0 | task 130 | cached n_tokens = 0, memory_seq_rm [0, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+0.35.149.875 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 1), splits = 2, n_same = 16, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+0.35.506.569 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 17, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+0.36.186.463 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 18, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+0.36.817.026 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 19, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+0.37.458.927 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 20, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+0.38.596.328 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 21, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+0.39.836.284 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 22, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+0.41.149.711 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 23, n_diff = 4
+0.42.167.167 I slot print_timing: id  0 | task 130 | prompt processing, n_tokens =   2048, progress = 0.53, t =   7.57 s / 270.59 tokens per second
+0.42.167.172 I slot   operator(): id  0 | task 130 | cached n_tokens = 2048, memory_seq_rm [2048, end)
+0.42.167.660 I slot init_sampler: id  0 | task 130 | init sampler, took 0.40 ms, tokens: text = 3843, total = 3843
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+0.42.562.180 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 24, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+0.43.888.751 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 25, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+0.45.301.162 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 26, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+0.46.721.484 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 27, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+0.48.165.167 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 28, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+0.49.628.835 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 29, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+0.51.129.884 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 30, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+0.52.651.041 I sched_graph_realloc: graph reallocation: nodes = 8050 (changed = 0), splits = 2, n_same = 31, n_diff = 4
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=6 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=7 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=8 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=9 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=10 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=11 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=12 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=13 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=14 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=15 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=16 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=17 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=24 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=25 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=26 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=27 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=28 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=29 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=30 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=31 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=32 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=33 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=34 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=35 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+DBG bias il=18 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=19 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=20 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=21 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=22 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=23 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+0.54.234.280 I sched_graph_realloc: graph reallocation: nodes = 7966 (changed = 1), splits = 2, n_same = 31, n_diff = 5
+0.56.850.957 I slot print_timing: id  0 | task 1

@@ -1,0 +1,16 @@
+status=complete
+cache_n=0
+prompt_n=3843
+prompt_s=26.15
+prompt_tok_s=146.94
+predicted_n=128
+decode_s=3.8
+decode_tok_s=33.41
+truncated=False
+t2_temperature=1
+t2_cache_n=0
+t2_prompt_n=3843
+t2_prompt_s=26.22
+t2_decode_s=3.9
+t2_decode_tok_s=32.59
+t2_predicted_n=128

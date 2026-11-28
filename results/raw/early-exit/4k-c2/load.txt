@@ -1,0 +1,11 @@
+tag=4k-c2
+fixture=prompt-4k.txt
+ctx=4608
+loop_count=2
+temperature=0
+n_cpu_moe=0
+server=C:\Users\kiash\inkling-500k\build\llama-b12810\build-vulkan\bin\llama-server.exe
+started=2026-11-27T23:26:17.6440037-05:00
+ready_s=12.37
+expected_tokens=3843
+request_s=22.14

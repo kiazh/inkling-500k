@@ -1,0 +1,8 @@
+0.01.180.764 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.07.336.050 I cmn          init: llama threadpool init, n_threads = 8
+0.07.426.741 I 
+0.07.426.782 I system_info: n_threads = 8 (n_threads_batch = 8) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.07.426.791 I perplexity: tokenizing the input ..
+0.07.463.038 I perplexity: tokenization took 36.229 ms
+0.07.463.206 I perplexity: calculating perplexity over 4 chunks, n_ctx=4096, batch_size=2048, n_seq=1
+0.28.795.240 I perplexity: 21.33 seconds per pass - ETA 1.33.141.017 I Final estimate: PPL = 14.4907 +/- 0.40832

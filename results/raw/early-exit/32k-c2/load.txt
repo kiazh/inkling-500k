@@ -1,0 +1,11 @@
+tag=32k-c2
+fixture=prompt-32k.txt
+ctx=36864
+loop_count=2
+temperature=0
+n_cpu_moe=0
+server=C:\Users\kiash\inkling-500k\build\llama-b12810\build-vulkan\bin\llama-server.exe
+started=2026-11-27T23:43:54.9081748-05:00
+ready_s=12.37
+expected_tokens=32554
+request_s=362.43

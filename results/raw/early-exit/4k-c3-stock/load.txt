@@ -1,0 +1,11 @@
+tag=4k-c3-stock
+fixture=prompt-4k.txt
+ctx=4608
+loop_count=3
+temperature=0
+n_cpu_moe=0
+server=C:\Users\kiash\inkling-500k\build\b12810-vulkan\llama-server.exe
+started=2026-11-27T23:57:44.1942019-05:00
+ready_s=18.25
+expected_tokens=3843
+request_s=63.32

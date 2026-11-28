@@ -431,3 +431,28 @@ include the just-pushed inpSA; (3) Gpu::barrier now covers TRANSFER->COMPUTE,
 because the control/mix buffer copies were racing (blk.8 flipped between 9.8e-6
 and 1.2e-1). M7 pass-0 numbers for layers >= 6 are superseded and the 48 visits
 are being re-run on the corrected residual stream.
+
+## 2026-11-28 - Track H early exit: count=2 rejected on quality
+
+Mechanics: `--override-kv inkling2_loop.loop.count=int:2` works with no GGUF
+copy. 36 visits (6 + 2x12 + 6), n_layer=36, KV 96.75 -> 72.57 MiB at 4K and
+380.25 -> 285.19 MiB at 32K (exactly -25%). Model buffer unchanged.
+
+Speed: +34% decode, all-GPU, same binary per pair. 4K 33.41 -> 44.82 tok/s;
+32K 30.41 -> 40.76 tok/s (prompt 67.63 -> 90.63 tok/s). The speed lever is real.
+
+Quality: fails hard. 4K PPL over 16K tokens 8.3848 -> 14.4907 (+72.8%); 1K ctx
+3.3329 -> 7.4916 (+124.8%); 4K single chunk 9.3410 -> 15.1753 (+62.5%). A
+count=4 control is 14.0961 (+68.1%), so 2 and 4 passes both collapse while the
+trained 3 passes is 8.38. Generation repeats words at 4K/32K ("Empress Empress
+... Napoleon Napoleon", "The user wants a detailed summary" loop); count=3 is
+coherent. Short context does not rescue it. Needle not run: PPL failed by 5x
+and plain coherence failed.
+
+Verdict: the 3-pass loop is a trained fixed point, not a convergence curve.
+Early exit as pass removal is closed. Even if it held, the byte model gives
+5,609 MB/token = 45.5 tok/s at 255 GB/s (or ~39-40 from the measured floor),
+not 50. The 500K 29-30 tok/s floor is unchanged; sparse KV and engine work are
+the remaining levers. No 40/50 claim. Docs `docs/early-exit.md`; raw
+`results/raw/early-exit/` including summary.md and all logs; runner
+`scripts/early-exit-run.ps1`.
