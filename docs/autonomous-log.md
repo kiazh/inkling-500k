@@ -731,3 +731,11 @@ reverted. No new full-graph tok/s: 500K server holds 9.14 GB local, graph needs 
 M11 23.37 tok/s stands. Commits 0bae367, df417a3.
 
 M13: fix dense mapping, optimize dense (53% of bytes), re-run one-buffer after 500K.
+
+## 2026-11-28 - Track E M13: dense fast path fixed
+
+Dense fast kernels staged only x[2304]; O input is 3072. K-O also needs 21
+rows/12 blocks, not 28. Fixed (shared x 3072, load n_blocks*elems, 21-row K-O,
+2-row Q8-O). dense-diff real rows: 8 shapes <=4.8e-7. Layer 0 1.67e-6, layer 18
+1.91e-6 vs corrected host. K occupancy 9/64 -> 252/256. Full rerun still blocked
+by 500K server at 8.51 GB; no new tok/s.

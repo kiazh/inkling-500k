@@ -1133,3 +1133,38 @@ Measured head ceiling: 40.2 GiB/s (28 rows / 256 threads) vs 35.5 GiB/s old,
 back-to-back on AMD. 100+ GiB/s was not reached; the head is instruction-bound
 on the nibble dequant. fast2 (56 rows/512 threads, table in storage) was slower
 and rejected.
+## M13: dense fast path fixed
+
+Root cause of the 11.2% layer-0 error: the fast dense kernels staged only
+`x[2304]` in shared memory, but the O projection input is **3072** wide. The
+K-type O projection also has 12 blocks, so 28 rows overflow a 256-thread
+workgroup; it needs 21 rows.
+
+Fixes:
+- shared x is 3072 and the load length is `n_blocks * 256` (K types) or
+  `n_blocks * 32` (Q8_0).
+- K-type O uses 21 rows / 256 threads; Q8_0 O uses 2 rows / 256 threads.
+
+`dense-diff` on real GGUF rows, old vs fast:
+
+| tensor | type | blocks | max_abs |
+|---|---|---:|---:|
+| blk.0.attn_q | Q6_K | 9 | 1.19e-7 |
+| blk.0.attn_k | Q8_0 | 72 | 3.58e-7 |
+| blk.0.attn_output | Q8_0 | 96 | 2.38e-7 |
+| blk.0.attn_rel | Q8_0 | 72 | 4.77e-7 |
+| blk.18.attn_q | Q4_K | 9 | 1.19e-7 |
+| blk.18.attn_k | Q5_K | 9 | 1.19e-7 |
+| blk.18.attn_output | Q6_K | 12 | 1.19e-7 |
+| blk.19.attn_output | Q5_K | 12 | 1.19e-7 |
+
+End-to-end with all fast dense + fast experts:
+- layer 0: **1.67e-6** vs host
+- layer 18 (21-row K-O): **1.91e-6** vs corrected host
+
+Occupancy for the K dense projections goes from 9 active threads per 64-thread
+workgroup to 252 of 256; Q8 k/v/r uses 3 rows, Q8 O 2 rows.
+
+The full one-buffer rerun and timestamp profile are still blocked: Track I's
+500K server holds 8.51 GB local of the 10 GB card and the graph needs 7.97 GiB.
+No new tok/s is claimed.
