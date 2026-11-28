@@ -57,6 +57,10 @@ name = "visit-plan"
 path = "src/bin/visit-plan.rs"
 
 [[bin]]
+name = "ctx-plan"
+path = "src/bin/ctx-plan.rs"
+
+[[bin]]
 name = "sample-stub"
 path = "src/bin/sample-stub.rs"
 
