@@ -325,6 +325,7 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 - `ceef1c6` IQ2 kernel results: serial 37.9 (superseded by 4ea572c)
 - `f17e9a6` IQ2_XXS/XS/S dequant GEMV: 125/118/89 GB/s
 - `3899fc4` Q2_0 kernel, faster IQ1_S, real mixed expert types
+- `e6cf9fb` Spec decode parked: 0.136x, 67 Vulkan graph reallocations
 - `b5dfafc` Real q4 KV attention: 255 GB/s, 18.1 ms at 500K
 - `0d51703` PCIe 3.0 gate: 12.7 GB/s
 - `79472a7` corrected expert bytes: 0.34 GB active, 40 feasible
@@ -337,7 +338,8 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 - `821e3da` 128K pass
 - Docs: `docs/MASTER-HANDOFF.md` (this file), `docs/rust-engine.md`,
   `docs/500k-feasibility.md`, `docs/final-wall.md` (has a correction banner),
-  `docs/strata-path.md`, `results/summary.md`, `SUMMARY.md`.
+  `docs/strata-path.md`, `docs/spec-decode.md`, `docs/loop-reuse.md`,
+  `docs/engine-graph.md`, `docs/video-triage.md`, `results/summary.md`, `SUMMARY.md`.
 - Raw evidence: `results/raw/`; Strata engine log
   `%LOCALAPPDATA%\Strata\launch\sq-10-500k.engine.log`; Strata model
   `%LOCALAPPDATA%\Strata\Strata-data\models\inkling-2-mini\Inkling-2-Mini-SQ-10.strata`.
