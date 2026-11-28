@@ -27,6 +27,9 @@ layout(binding = 2) writeonly buffer Y { float y[]; };
 #if defined(TYPE_IQ3XXS)
 layout(binding = 3) readonly buffer G { uint g[]; };
 layout(binding = 4) readonly buffer SG { uint sg[]; };
+#elif defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
+layout(binding = 3) readonly buffer G { uvec2 g[]; };
+layout(binding = 4) readonly buffer SG { uint sg[]; };
 #else
 layout(binding = 3) readonly buffer G { uvec2 g[]; };
 #endif
@@ -91,10 +94,10 @@ void main() {
     bool rv = row < p.n_rows;
     uint dst = dr * RSTRIDE + dh * 16u;
 
-#if defined(TYPE_Q2_0)
-    const uint GPB = 2u;  // 32-value groups per 64-value Q2_0 block
+#if defined(TYPE_Q2_0) || defined(TYPE_NVFP4)
+    const uint GPB = 2u;  // 32-value groups per 64-value block
     uint wb_count = p.n_groups >> 1u;
-#elif defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS)
+#elif defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS) || defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
     const uint GPB = 8u;  // 32-value groups per 256-value weight block
     uint wb_count = p.n_groups >> 3u;
 #else
@@ -199,6 +202,86 @@ void main() {
             for (uint i = 0u; i < 16u; ++i) {
                 uint j = dh * 16u + i;
                 ws[dst + i] = uintBitsToFloat(w[base + j]);
+            }
+#elif defined(TYPE_NVFP4)
+            const int KV[16] = int[16](0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12);
+            uint base = p.w_base + (row * wb_count + wb) * 9u;
+            uint dw = w[base];
+            uint gg = k32 & 1u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint sb = 2u * gg + (p >> 4u);
+                uint j = p & 7u;
+                uint b = (dw >> (8u * sb)) & 0xFFu;
+                float ds;
+                if (b == 0u || b == 0x7Fu) { ds = 0.0; }
+                else {
+                    int e = int((b >> 3u) & 0xFu);
+                    int man = int(b & 0x7u);
+                    ds = (e == 0) ? ldexp(float(man), -9) : ldexp(1.0 + float(man) / 8.0, e - 7);
+                    ds *= 0.5;
+                }
+                uint q = byte_at(base + 1u + sb * 2u, j);
+                uint nib = (((p >> 3u) & 1u) == 0u) ? (q & 0xFu) : (q >> 4u);
+                ws[dst + i] = ds * float(KV[nib]);
+            }
+#elif defined(TYPE_IQ2XXS)
+            uint base = p.w_base + (row * wb_count + wb) * 17u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint q0 = w[base + 1u + 2u * gg];
+            uint q1 = w[base + 2u + 2u * gg];
+            float db = d * (0.5 + float(q1 >> 28u)) * 0.25;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint j = p & 7u;
+                uint idx = (q0 >> (8u * l)) & 0xFFu;
+                uint signs = sg[(q1 >> (7u * l)) & 127u];
+                uvec2 gv = g[idx];
+                uint word = (j < 4u) ? gv.x : gv.y;
+                uint v = (word >> (8u * (j & 3u))) & 0xFFu;
+                float s = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = db * float(v) * s;
+            }
+#elif defined(TYPE_IQ2XS)
+            uint base = p.w_base + (row * wb_count + wb) * 19u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint q0 = w[base + 1u + 2u * gg];
+            uint q1 = w[base + 2u + 2u * gg];
+            uint sc = (w[base + 17u + (gg >> 2u)] >> (8u * (gg & 3u))) & 0xFFu;
+            float db0 = d * (0.5 + float(sc & 0xFu)) * 0.25;
+            float db1 = d * (0.5 + float(sc >> 4u)) * 0.25;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint j = p & 7u;
+                uint qq = (((l < 2u) ? q0 : q1) >> (16u * (l & 1u))) & 0xFFFFu;
+                uint idx = qq & 511u;
+                uint signs = sg[qq >> 9u];
+                uvec2 gv = g[idx];
+                uint word = (j < 4u) ? gv.x : gv.y;
+                uint v = (word >> (8u * (j & 3u))) & 0xFFu;
+                float s = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = ((l < 2u) ? db0 : db1) * float(v) * s;
+            }
+#elif defined(TYPE_IQ2S)
+            uint base = p.w_base + (row * wb_count + wb) * 21u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint qh = (w[base + 17u + (gg >> 2u)] >> (8u * (gg & 3u))) & 0xFFu;
+            uint sc = (w[base + 19u + (gg >> 2u)] >> (8u * (gg & 3u))) & 0xFFu;
+            float db0 = d * (0.5 + float(sc & 0xFu)) * 0.25;
+            float db1 = d * (0.5 + float(sc >> 4u)) * 0.25;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint j = p & 7u;
+                uint idx = byte_at(base + 1u, 4u * gg + l) | ((qh << (8u - 2u * l)) & 0x300u);
+                uint signs = byte_at(base + 9u, 4u * gg + l);
+                uvec2 gv = g[idx];
+                uint word = (j < 4u) ? gv.x : gv.y;
+                uint v = (word >> (8u * (j & 3u))) & 0xFFu;
+                float s = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = ((l < 2u) ? db0 : db1) * float(v) * s;
             }
 #elif defined(TYPE_Q2_0)
             uint base = p.w_base + (row * wb_count + wb) * 5u;
