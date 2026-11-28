@@ -277,10 +277,23 @@ The online 4K attention kernel is for correctness, not speed. The 24-layer 4K ru
 the fast q4 attention kernel for decode, or the 4K graph will be dominated by 3.6 ms per
 global layer. The head kernel at 40 GiB/s is also a target (q4 GEMV reaches 187 GB/s).
 
-Remaining 24-layer blockers: general depth mix over 3-5 states and 3 queries; global
-layers 5/11/17/23 with separate Q/K/V norms, dynamic conv taps, tau and 3-query mix; loop
-control for core visits 2-3 (`msg_query`, `ctrl_down [4608,64]`, gain/forget); 48-slot
-KV/conv state manager; batched 4K prefill; 24-layer output mix.
+M5 increments (`e783b84`, `42b8440`): general depth mix over 5 states x 3 queries is
+**2.30e-6**; loop control on real blk.6 weights is **2.08e-6** (gate 1.91e-6, down
+4.21e-7, gain 1.68e-6, forget 7.28e-7). Q6_K K projections added; layers 0-4 now run
+end-to-end at **1.43 / 1.91 / 3.82 / 3.82 / 5.72e-6**.
+
+Remaining edges to the 24-layer 4K graph:
+
+1. blk.5 global layer wiring: separate Q/K/V input norms, dynamic K/V conv taps, global
+   window, and the blk.5 FFN (IQ2_XXS gate/up + NVFP4 down).
+2. 48-slot KV/conv state manager with per-visit lifetimes (8 global / 40 SWA).
+3. Batched 4K prefill; the current paths are per-token decode.
+4. Fast attention with bias/sink support; `attn_online` is correctness-only (3.665 ms
+   per 4K global head set, 1-2 GB/s), and `attn_q4` still needs bias/sink.
+5. 24-layer output mix and the 48-visit loop; then the end-to-end 4K run and a
+   llama.cpp logit/ppl comparison.
+
+The head remains 40 GiB/s (0.006 s for 201k rows). No full-graph speed number yet.
 
 Commands:
 
@@ -312,10 +325,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M4 done (all type kernels, full head, 4-layer prefix 3.82e-6). M5:
-   general depth mix, global-layer path, loop control, 48-slot state manager, batched 4K
-   prefill, fast 4K attention (the online kernel is correctness-only), head kernel >100
-   GiB/s, then the 24-layer 4K end-to-end run.
+3. Engine Track E: M5 done (depth mix 2.30e-6, loop control 2.08e-6, 5-layer prefix
+   5.72e-6). M6 edges: blk.5 global wiring, 48-slot manager, batched 4K prefill, fast
+   attention with bias/sink, 24-layer output mix/48 visits, then the end-to-end 4K run.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust

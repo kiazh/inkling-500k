@@ -224,3 +224,14 @@ K=Q6_K support added to layer-attn; layer 4 full passes at 5.72e-6 (K raw
 1.08e-6), so layers 0-4 form a validated 5-layer prefix. Raw:
 results/raw/prefix6/layer4.txt. Next edge: blk.5 global attention + IQ2/NVFP4
 FFN, then 48-slot manager and 4K prefill.
+
+## 2026-11-27 late - Track E M5 complete
+
+Depth mix (5 states x 3 queries) 2.30e-6; loop control on real blk.6 weights 2.08e-6
+(gate 1.91e-6, down 4.21e-7, gain 1.68e-6, forget 7.28e-7, output 2.08e-6). Q6_K K
+projection added; 5-layer prefix 0-4: 1.43 / 1.91 / 3.82 / 3.82 / 5.72e-6, top-8 exact.
+Commits e783b84, 42b8440.
+
+M6 edges: blk.5 global wiring (3 norms, dynamic conv, IQ2/NVFP4 FFN), 48-slot manager,
+batched 4K prefill, fast attention with bias/sink (attn_online is 3.665 ms/global, 1-2
+GB/s), 24-layer output mix/48 visits, head >100 GiB/s. No full-graph speed number yet.
