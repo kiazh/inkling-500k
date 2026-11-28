@@ -11,6 +11,19 @@ Track M14 (decode). Date 2026-11-28. Owner: decode subagent.
 | barrier regrouping (this track) | 0.92 | 32.27 | 33.29 | 30.04 | 149877, same top5 |
 | + warp head, fused O/post-conv/residual, fused wsum/post-conv/add | 0.86 | 31.73 | 32.59 | 30.69 | 149877, same top5 |
 | + parallel router top-8 | 1.10 | 27.48 | 28.58 | **34.995** | 149877, same top5 |
+| same graph, repeat batch | 0.84 | 28.54 | 29.38 | 34.04 | 149877, same top5 |
+| real 4K attention in-graph (timing graph, synthetic KV) | 0.83 | 32.24 | 33.07 | **30.24** | 105407 (timing only) |
+| same 4K graph, second run | 1.02 | 32.53 | 33.55 | 29.81 | 105407 (timing only) |
+
+The 4K row is the same 48-visit graph with `--ctx 4096`: per-layer q4 KV caches and
+`attn_fast` + combine replace the one-key stub. The caches are zero-filled, so the
+token is not meaningful; the *timing* is, because the kernels read the same bytes from
+the same layout. It does not model the per-token q4 append (2 dispatches, ~3 us/visit,
+~0.15 ms/token). The delta over the stub graph is **3.7 ms**, not the 9.6 ms the
+isolated `attn4k-test` numbers suggest: those are best-of-5 around `queue_submit` +
+`wait_idle`, and on this driver submit/teardown dominates a 0.2 ms kernel. Warm,
+back-to-back inside one command buffer, the same attention costs ~77 us per visit
+(8 global + 40 SWA).
 
 Validated on the real GGUF, one token, the true 48-visit order (prelude 0-5, core
 6-17 pass 0/1/2, postlude 18-23), output mix, norm, 201024-row IQ4_XS head, softcap,
@@ -24,32 +37,36 @@ Quality: the final norm vs the M11 corrected-host reference
 19.069696. The per-visit state dumps fused1 and fused2 are byte-identical, so the
 router rewrite did not change any expert id.
 
-Caveat that must travel with this number: **the graph's attention is still the
-one-key token-0 stub** (`attn_t0_q4`, 24 workgroups, one key). It is not 4K-context
-attention. See "Real 4K attention" below. 35.0 is the validated graph; it is not yet a
-validated 4K decode.
+Caveat that must travel with these numbers: the validated token/top5 graph still uses
+the **one-key token-0 attention stub** (`attn_t0_q4`). The `--ctx 4096` timing graph
+has real per-layer 4K KV caches and real `attn_fast`, but zero-filled KV, so it measures
+**30.2 tok/s** without validating a 4K token. That is the honest state: 30+ at 4K is
+measured as a timing result, not as a quality-validated 4K decode.
 
 ## What was actually slow
 
 The graph is a chain of ~1400 tiny dispatches with a full pipeline barrier between
-dependent steps. Ablation on the final graph (one flag removes a category and its
-barriers; the token is garbage in those runs, only the time is used):
+dependent steps. Ablation on the post-router graph (one flag removes a category and its
+barriers; the token is garbage in those runs, only the time is used). Rows come from
+separate runs, so they do not sum exactly to the baseline (variance is ~1 ms):
 
 | ablation | GPU ms | marginal cost | share |
 |---|---:|---:|---:|
-| none | 27.48 | - | - |
-| skip moe | 14.86 | **12.6 ms** | 46% |
-| skip dense | 20.79 | **6.7 ms** | 24% |
-| skip attn | 24.88 | 2.6 ms | 9% |
-| skip head | 25.56 | 1.9 ms | 7% |
-| skip ctrl | 26.56 | 0.9 ms | 3% |
-| `--no-barriers` (timing only, races) | 20.45 | 7.0 ms sync | 25% |
+| none (post-router) | 27.5-28.5 | - | - |
+| skip moe | 14.86 | ~12.6 ms | 45% |
+| skip dense | 20.79 | ~6.7 ms | 24% |
+| skip attn | 25.35 | 3.2 ms | 11% |
+| skip ctrl | 25.22 | 3.3 ms | 12% |
+| skip head | 25.56 | ~1.9 ms | 7% |
+| `--no-barriers` (timing only, races) | 20.45 | ~7 ms sync | 25% |
 
-`results/raw/m14/abl-base2.txt`, `abl-nomoe.txt`, `abl-nodense.txt` and `abl-nobar.txt`
-are the saved runs; the attention/control/head rows were re-run after the router fix
-(no GPU window to re-save them yet; they are reproducible with `--skip attn|ctrl|head`).
-The single largest per-kernel finding
-was not bandwidth: the router's top-8 selection was **one thread doing 8 x 128
+The control is more expensive than its kernel bytes (0.9 ms of kernels, 226/170 GB/s)
+because 24 of the 48 visits run 22 barriers of control bookkeeping. That is the next
+target: fuse the four control directions (q/k/v/ffn) into four dispatches instead of
+16-24. An earlier 0.9 ms control reading came from a mislabeled raw file and is
+superseded by the saved `abl2-ctrl.txt` (25.22 ms).
+
+The single largest per-kernel finding was not bandwidth: the router's top-8 selection was **one thread doing 8 x 128
 serial comparisons**, 92 us of latency per visit = 4.4 ms/token. Its back-to-back
 number looked like 1.2 us because 200 independent single-workgroup dispatches
 overlap across CUs; a barrier exposes the true latency. Anything measured
@@ -131,27 +148,42 @@ Rejected:
 - **Barrier removal outright** (`--no-barriers`): 20.45 ms, but races; kept only as
   a lower-bound tool.
 
-## Real 4K attention (the honest gap)
+## Real 4K attention: measured in-graph 30.2 tok/s
 
-The graph uses `attn_t0_q4`, which is exact only for a 1-key cache. Measured with
-`attn4k-test --fast` on an idle GPU (best of 5, CPU-verified):
+The validated 1-key graph uses `attn_t0_q4`, which is exact only for a one-key cache.
+`--ctx 4096` replaces it with per-layer q4 KV caches (4 global x 2.62 MB, 20 SWA x
+0.66 MB) and `attn_fast` + `attn_fast_combine`: **32.24 ms = 30.24 tok/s** and
+32.53 ms = 29.81 tok/s on two runs. The caches are zero-filled, so the token (105407)
+is not a quality result; the timing is real because the same kernels read the same
+bytes from the same layout. The path does not model the per-token q4 append
+(2 dispatches, ~0.15 ms/token).
+
+Isolated kernel numbers (`attn4k-test --fast`, best of 5, CPU-verified, around
+`queue_submit` + `wait_idle`):
 
 | case | ms | unique KV | GB/s |
 |---|---:|---:|---:|
-| 4096 keys, global, chunk 512 | **0.266** | 5.00 MiB | 19.7 |
-| 1024 keys, window 1024, chunk 512 | **0.186** | 1.25 MiB | 7.0 |
+| 4096 keys, global, chunk 512 | 0.248-0.297 | 5.00 MiB | 17.7-21.1 |
+| 1024 keys, window 1024, chunk 128 | 0.169-0.186 | 1.25 MiB | 7.0-7.8 |
 
-Per token the real 4K graph would add 8 x 0.266 + 40 x 0.186 = **9.57 ms**, i.e.
-27.5 + 9.6 = 37.1 ms = **27.0 tok/s projected**, not measured in-graph. So 30+ is
-not yet met for a real 4K context; it is met only for the validated stub graph.
+Those overstate the in-graph cost ~3x: submit/teardown dominates a 0.2 ms kernel.
+Warm and back-to-back in one command buffer the 48 attention visits add **3.7 ms**
+(~77 us/visit), not 9.6 ms.
 
-Why the attention kernel is at 20 GB/s: it issues 3x redundant K/V reads (24 Q heads
-over 8 KV heads, no sharing between the 3 heads of a KV head) and each workgroup
-advances one key per cluster with a serial online-softmax chain. The next experiment
-is `attn_fast3.comp`: one workgroup per (KV head, chunk) computing all 3 Q heads from
-a single K/V load, 8 clusters of 16 lanes (8 keys in flight, 8 dims/lane). That cuts
-issued bytes 3x and doubles key-level parallelism; it needs ~0.12 ms global and
-~0.08 ms SWA to keep the full 4K graph at 30+.
+Two attention optimizations were built, validated against the CPU reference, and
+rejected on speed:
+
+- **Precomputed per-(head,distance) bias table** (`rel_bias_table.comp` +
+  `attn_fast_b.comp`): correct (max_abs 1.25e-8) but 0.671 ms vs 0.440 ms at 4096. The
+  16-term lane-0 bias dot is L1-resident; the table lookup is a worse access pattern.
+- **64-key K/V tiles in shared memory** (`attn_fast_smem.comp`): correct; 0.227-0.304
+  vs 0.248-0.297, within noise. It is retained in `attn4k-test --smem`, not wired into
+  the graph.
+
+Remaining attention ideas, not built: one workgroup per (KV head, chunk) computing all
+3 Q heads from one K/V load (cuts issued K/V 3x), and reusing the prefill tile kernel
+at M=1. Neither is needed to clear 30 at 4K; they are where the next 2-3 ms live.
+
 
 ## Reproduce
 

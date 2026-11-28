@@ -1,0 +1,33 @@
+#version 450
+
+// Precompute the relative-bias score for every (head, distance) once per token.
+// The decode attention kernel otherwise evaluates
+//   bias(h,d) = sum_j rel_bias[j + 16*d] * r[h*16+j]
+// on lane 0 for EVERY key: 16 serial MACs while the other 31 lanes wait, which is
+// 4x the per-key dot work and the real reason attn_fast sits at ~20 GB/s.
+// d >= extent contributes 0 (same clamp as attn_fast).
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer RB { float rb[]; };
+layout(binding = 1) readonly buffer R { float r[]; };
+layout(binding = 2) writeonly buffer B { float b[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint extent;
+} p;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    uint stride = p.extent + 1u;
+    if (i >= p.n_heads * stride) { return; }
+    uint h = i / stride;
+    uint d = i - h * stride;
+    float s = 0.0;
+    if (d < p.extent) {
+        for (uint j = 0u; j < 16u; ++j) {
+            s += rb[j + 16u * d] * r[h * 16u + j];
+        }
+    }
+    b[i] = s;
+}

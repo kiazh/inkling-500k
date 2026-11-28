@@ -1,0 +1,151 @@
+#version 450
+
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+
+// attn_fast with 64-key K/V tiles staged in shared memory.
+//
+// The original kernel issues one 20 B K load and one 20 B V load per key and
+// immediately consumes them, so every key costs a full DRAM round trip: 4096 keys
+// at 0.266 ms is ~770 ns per key per cluster, i.e. latency-bound, not bandwidth.
+// Here all 128 threads cooperatively stream 64 keys (5 KiB of K + 5 KiB of V)
+// into shared, then the four clusters consume the tile. Memory-level parallelism
+// goes from 1 key to 64 keys per workgroup.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer R { float r[]; };
+layout(binding = 4) readonly buffer RB { float rb[]; };
+layout(binding = 5) writeonly buffer P { float part[]; };
+
+layout(push_constant) uniform PC {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint window;
+    uint extent;
+    float scale;
+    uint query_pos;
+    float tau;
+    uint chunk_start;
+    uint chunk_keys;
+    uint n_chunks;
+} p;
+
+const uint TILE = 64u;      // keys per tile
+const uint WPK = 20u;       // words per key per KV head (4 blocks x 5)
+
+shared uint ks[TILE * WPK];
+shared uint vs[TILE * WPK];
+
+uint kbyte_s(uint base, uint j) {
+    uint word = (j < 2u) ? (ks[base] >> 16u) : ks[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+uint vbyte_s(uint base, uint j) {
+    uint word = (j < 2u) ? (vs[base] >> 16u) : vs[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+int knib_s(uint base, uint j) {
+    uint b = kbyte_s(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+int vnib_s(uint base, uint j) {
+    uint b = vbyte_s(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+void main() {
+    uint wg = gl_WorkGroupID.x;
+    uint chunk = wg % p.n_chunks;
+    uint h = wg / p.n_chunks;
+    uint tid = gl_LocalInvocationID.x;
+    uint lane = tid % 32u;
+    uint cluster = tid / 32u;
+    uint n_keys = min(p.n_keys, p.max_keys);
+    uint start = p.chunk_start + chunk * p.chunk_keys;
+    uint end = min(start + p.chunk_keys, n_keys);
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = h / n_rep;
+    uint c0 = lane * 4u;
+    uint blk = c0 / 32u;
+    uint j0 = c0 & 31u;
+    float q0 = q[h * p.hd + c0 + 0u];
+    float q1 = q[h * p.hd + c0 + 1u];
+    float q2 = q[h * p.hd + c0 + 2u];
+    float q3 = q[h * p.hd + c0 + 3u];
+    float m = -1.0e30;
+    float l = 0.0;
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+    uint cache_base = kv * p.max_keys * WPK;
+
+    for (uint ts = start; ts < end; ts += TILE) {
+        uint cnt = min(TILE, end - ts);
+        uint nw = cnt * WPK;
+        barrier();
+        for (uint i = tid; i < nw; i += 128u) {
+            ks[i] = k[cache_base + ts * WPK + i];
+            vs[i] = v[cache_base + ts * WPK + i];
+        }
+        barrier();
+        for (uint ko = cluster; ko < cnt; ko += 4u) {
+            uint s = ts + ko;
+            uint d = p.query_pos - s;
+            if (p.window != 0u && d >= p.window) {
+                continue;
+            }
+            uint base = ko * WPK + blk * 5u;
+            float kd = unpackHalf2x16(ks[base]).x;
+            float dot = q0 * (kd * float(knib_s(base, j0 + 0u)))
+                      + q1 * (kd * float(knib_s(base, j0 + 1u)))
+                      + q2 * (kd * float(knib_s(base, j0 + 2u)))
+                      + q3 * (kd * float(knib_s(base, j0 + 3u)));
+            float dotb = dot;
+            if (lane == 0u) {
+                uint dd = min(d, p.extent);
+                float bias = 0.0;
+                if (dd < p.extent) {
+                    for (uint j = 0u; j < 16u; ++j) {
+                        bias += rb[j + 16u * dd] * r[h * 16u + j];
+                    }
+                }
+                dotb += bias / p.scale;
+            }
+            float sum = subgroupClusteredAdd(dotb, 32u);
+            float score = sum * p.scale * p.tau;
+
+            if (score > m) {
+                float corr = exp(m - score);
+                l = l * corr + 1.0;
+                a0 *= corr; a1 *= corr; a2 *= corr; a3 *= corr;
+                m = score;
+            } else {
+                l += exp(score - m);
+            }
+            float pv = exp(score - m);
+            float vd = unpackHalf2x16(vs[base]).x;
+            a0 += pv * (vd * float(vnib_s(base, j0 + 0u)));
+            a1 += pv * (vd * float(vnib_s(base, j0 + 1u)));
+            a2 += pv * (vd * float(vnib_s(base, j0 + 2u)));
+            a3 += pv * (vd * float(vnib_s(base, j0 + 3u)));
+        }
+    }
+
+    uint pbase = ((h * p.n_chunks + chunk) * 4u + cluster) * 130u;
+    if (lane == 0u) {
+        part[pbase + 0u] = m;
+        part[pbase + 1u] = l;
+    }
+    part[pbase + 2u + c0 + 0u] = a0;
+    part[pbase + 2u + c0 + 1u] = a1;
+    part[pbase + 2u + c0 + 2u] = a2;
+    part[pbase + 2u + c0 + 3u] = a3;
+}

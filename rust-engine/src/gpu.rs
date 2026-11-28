@@ -137,7 +137,7 @@ impl Gpu {
         };
 
         let mut s = Self { _entry: entry, instance, device, queue, cmd, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None };
-        s.staging = Some(s.create_buffer(256 << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
+        s.staging = Some(s.create_buffer(64 << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
         Ok(s)
     }
 
@@ -242,7 +242,7 @@ impl Gpu {
 
     pub fn upload(&self, dst: &Buf, data: &[u8]) -> Result<()> {
         assert!(data.len() as u64 <= dst.size);
-        let reuse = data.len() as u64 <= (256 << 20);
+        let reuse = data.len() as u64 <= (64 << 20);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
@@ -264,7 +264,7 @@ impl Gpu {
     }
 
     pub fn download_range(&self, src: &Buf, offset: u64, size: u64) -> Result<Vec<u8>> {
-        let reuse = size <= (256 << 20);
+        let reuse = size <= (64 << 20);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
@@ -294,7 +294,7 @@ impl Gpu {
     }
 
     pub fn download(&self, src: &Buf, size: u64) -> Result<Vec<u8>> {
-        let reuse = size <= (256 << 20);
+        let reuse = size <= (64 << 20);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
