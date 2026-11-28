@@ -203,6 +203,10 @@ pass-1 layer.
 
 ## 3. Cache reuse: residency does not help
 
+VRAM residency is not reuse. In the all-GPU case the weights are already in VRAM; every
+GEMV still pulls them through L2/DRAM. Only on-chip retention avoids the read, and the
+on-chip cache is 80 MB. That is the constraint analyzed here.
+
 Per-core-layer active set (weights actually read per visit, 8/128 experts, MiB):
 
 | Layer | Active MiB | Layer | Active MiB |
