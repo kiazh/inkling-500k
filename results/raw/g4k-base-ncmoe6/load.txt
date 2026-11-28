@@ -1,0 +1,16 @@
+tag=g4k-base-ncmoe6
+pf_before_MiB=3100
+ctx=4608
+n_cpu_moe=6
+cache_ram0=False
+explicit_parallel=False
+ot_outer=False
+ubatch=256
+threads=8
+threads_batch=8
+ready=True load_s=7.28
+expected_tokens=3843
+pf_after_MiB=3097 request_s=33.78
+server_stop_forced=False
+max_servers=1
+contended=False

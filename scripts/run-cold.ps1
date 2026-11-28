@@ -10,7 +10,9 @@ param(
     [int]$DeadlineMinutes = 1800,
     [double]$StallMinutes = 15,
     [int]$PagefileGrowthMiB = 512,
-    [int]$Port = 8091
+    [int]$Port = 8091,
+    [switch]$CacheRam0,
+    [switch]$OtOuter
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +37,8 @@ function Write-Status([string]$path, [string[]]$lines) {
 }
 
 $pf0 = (Get-CimInstance Win32_PageFileUsage).CurrentUsage
-Write-Status $loadPath @("pf_before_MiB=$pf0", "tag=$Tag", "ctx=$Ctx", "n_cpu_moe=$Ncmoe", "threads=$Threads", "threads_batch=$ThreadsBatch", "ubatch=$UBatch")
+$placement = if ($OtOuter) { 'ot-outer' } else { "ncmoe$Ncmoe" }
+Write-Status $loadPath @("pf_before_MiB=$pf0", "tag=$Tag", "ctx=$Ctx", "placement=$placement", "cache_ram0=$($CacheRam0.IsPresent)", "threads=$Threads", "threads_batch=$ThreadsBatch", "ubatch=$UBatch")
 
 $args = @(
     '-m', $model,
@@ -44,11 +47,18 @@ $args = @(
     '-b', '2048', '-ub', "$UBatch",
     '--no-context-shift', '--jinja', '--metrics', '--slots',
     '--ctx-checkpoints', '0', '-np', '1',
-    '--n-cpu-moe', "$Ncmoe",
     '-t', "$Threads", '-tb', "$ThreadsBatch",
     '-lv', '4',
     '--host', '127.0.0.1', '--port', "$Port"
 )
+if ($OtOuter) {
+    # Keep the 3x-read core (6-17) on Vulkan0; offload 1x-read outer experts.
+    $ot = 'blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU'
+    $args += @('-ot', $ot)
+} else {
+    $args += @('--n-cpu-moe', "$Ncmoe")
+}
+if ($CacheRam0) { $args += @('--cache-ram', '0') }
 
 $env:GGML_VK_ALLOW_GRAPHICS_QUEUE = '1'
 $srv = Start-Process $serverExe -ArgumentList $args -NoNewWindow -PassThru `

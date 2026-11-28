@@ -1,0 +1,16 @@
+tag=g4k-allgpu
+pf_before_MiB=3021
+ctx=4608
+n_cpu_moe=0
+cache_ram0=False
+explicit_parallel=False
+ot_outer=False
+ubatch=256
+threads=8
+threads_batch=8
+ready=True load_s=8.77
+expected_tokens=3843
+pf_after_MiB=3019 request_s=29.01
+server_stop_forced=False
+max_servers=1
+contended=False

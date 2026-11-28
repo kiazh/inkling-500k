@@ -1,0 +1,10 @@
+pf_before_MiB=2941
+ready=False
+exited=False
+elapsed_s=45.12
+pf_after_MiB=2939
+listening=True (stderr server_on_li at 0.07.9)
+note=allocation probe only; server stopped before any request
+fit_projected_MiB=9381
+fit_free_MiB=9426
+fit_need_reduce_MiB=979

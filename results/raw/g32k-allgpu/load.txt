@@ -1,0 +1,16 @@
+tag=g32k-allgpu
+pf_before_MiB=2960
+ctx=36864
+n_cpu_moe=0
+cache_ram0=False
+explicit_parallel=False
+ot_outer=False
+ubatch=256
+threads=8
+threads_batch=8
+ready=True load_s=7.79
+expected_tokens=32554
+pf_after_MiB=2996 request_s=486.88
+server_stop_forced=False
+max_servers=1
+contended=False

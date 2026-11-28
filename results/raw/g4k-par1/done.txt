@@ -1,0 +1,10 @@
+status=complete
+cache_n=0
+prompt_n=3843
+prompt_s=29.87
+prompt_tok_s=128.66
+predicted_n=128
+decode_s=4.5
+decode_tok_s=28.24
+truncated=False
+contended=False

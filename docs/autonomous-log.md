@@ -264,6 +264,50 @@ correctness kernel, still above the 0.1 ms target. Design: 4 clusters/WG,
 bias folded into lane 0. Not yet wired into the layer runner. Raw:
 results/raw/attn4k-fast-*.txt.
 
+## 2026-11-27 late - Track G complete: controls measured, 128K baseline unchanged
+
+Model file verified: `Inkling-2-Mini-UD-IQ2_XXS.gguf` is 8,486,237,632 B, SHA-256
+`2f953a44...c544`, exactly the Mainline_Support file. No re-download.
+
+Build check: b12810 (`ca123ba76`) is 16 commits behind master. Three touch Vulkan:
+empty-conv3d validation (#33106), coopmat2 GDN (#32860), generic fp8/nvfp4 scales
+(#28898). None is an RDNA2 attention/MoE fix. The Inkling nvfp4 commit is
+converter-only; #33133 only affects `--moe-cache-mib`. b12810 includes #32704.
+No rebuild.
+
+Uncontended runs (monitor checked every 3 s; `contended=False`), b12810, q4 KV,
+FA on, ub 256, 128 generated tokens, one cold request:
+
+| Config | 4K decode | 32K decode | 32K GPU proc / adapter | 32K free min |
+|---|---:|---:|---:|---:|
+| all-GPU (`ncmoe 0`) | 38.39 | 31.86 | 8,564 / 9,394 MiB | 416 MiB |
+| `ncmoe 6` baseline | 28.12 | 26.09 | 7,319 / 8,148 MiB | 926 MiB |
+| baseline + `--cache-ram 0` | 27.89 | 26.07 | 7,319 / 8,148 MiB | same GPU; host noise |
+| baseline + `--parallel 1` | 28.24 | alias of `-np 1` | same | same GPU |
+| manual outer experts CPU (`-ot`) | 22.42 | 21.03 | 5,420 / 6,249 MiB | 2,468 MiB |
+
+Verdicts:
+
+- `--cache-ram 0` is neutral: -0.8% at 4K, -0.1% at 32K, identical memory and
+  page-file delta. The prompt cache starts at 0 prompts / 0 MiB and is only
+  populated when the next task starts; a single cold run never uses it. It is
+  **not** a 500K fix. The 500K device loss was capacity/shared memory.
+- `--parallel 1` is the same option as `-np 1`; +0.4% is noise. `n_slots=1` already.
+- Manual core pinning loses ~20% decode at both 4K and 32K while freeing ~1.9 GiB.
+  With `ncmoe6` the 3x core (6-17) is already on the GPU; `ncmoe` offloads the 1x
+  prelude. Rejected.
+- All-GPU is fastest at 4K/32K but 32K leaves only 416 MiB free. A 128K allocation
+  probe projected 9,381 MiB vs 9,426 free and failed the 1,024 MiB fit target by
+  979 MiB (`n_gpu_layers` already 99, fit aborted); it loaded with ~50 MiB free.
+  No full 128K all-GPU run. Raw: `results/raw/g128k-allgpu-alloc/`.
+
+Decision: no 128K rerun and no 500K attempt. No 128K-capable config beat the
+`ncmoe6` baseline at 32K; the existing 128K result (**19.76 tok/s**, `ncmoe6`)
+stands. `--cache-ram 0` would not change it. Raw:
+`results/raw/g-controls/summary.md` plus the `g4k-*`/`g32k-*` run dirs.
+
+Next: Track G closed. GPU left to Track A sparse KV and Track E graph work.
+
 ## 2026-11-27 late - Track E M6: fast 4K attention
 
 attn_fast: 4096 global 1.53e-8, **0.252 ms** (20.8 GB/s); 4096 SWA 1.87e-8, **0.192 ms**;

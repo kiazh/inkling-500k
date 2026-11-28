@@ -1,0 +1,16 @@
+tag=g4k-par1
+pf_before_MiB=3069
+ctx=4608
+n_cpu_moe=6
+cache_ram0=False
+explicit_parallel=True
+ot_outer=False
+ubatch=256
+threads=8
+threads_batch=8
+ready=True load_s=6.72
+expected_tokens=3843
+pf_after_MiB=3061 request_s=34.41
+server_stop_forced=False
+max_servers=1
+contended=False
