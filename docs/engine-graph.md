@@ -650,3 +650,29 @@ These remove two M5 graph blockers. Still open for M5: the global-layer branch
 (separate Q/K/V norms, dynamic conv, 3-query attention mix), IQ2/NVFP4 expert
 wiring in the layer runner, 48-slot state manager, batched 4K prefill, fast
 attention, and the 24-layer output mix.
+
+## M5 increment 2: K=Q6_K and a 5-layer prefix
+
+`layer-attn` now handles Q6_K K projections (blk.4), in addition to Q8_0. Layer 4
+full, chained from the committed layer-3 output:
+
+```
+layer-attn --layer 4 --full --prev-gpu prefix4/l3/layer_out_gpu.bin \
+  --prev-cpu prefix4/l3/layer_out_cpu.bin
+```
+
+Raw `results/raw/prefix6/layer4.txt`.
+
+| Stage | max_abs |
+|---|---:|
+| K raw (Q6_K, label in the raw log predates the label fix) | 1.08e-6 |
+| layer 4 output | **5.72e-6** |
+
+Layers 0-4 now run end-to-end: 1.43e-6, 1.91e-6, 3.82e-6, 3.82e-6, 5.72e-6.
+Top-8 matches at every layer. The 5-layer prefix includes IQ1_S/Q2_0 experts and
+Q5_K/Q6_K dense projections.
+
+Next edge: blk.5 global attention (3-query mix, separate Q/K/V norms, dynamic
+conv) and blk.5 FFN (IQ2_XXS gate/up, NVFP4 down). The general depth mix and loop
+control ops are already validated; the remaining work is wiring them into the
+layer runner and the 48-slot state manager.

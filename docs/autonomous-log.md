@@ -217,3 +217,10 @@ Track G 4K: cache-ram 0 unchanged (request 33.78 s both); outer-layer -ot slower
 
 M5 increment 1: general depth mix (5 states x 3 queries) 2.30e-6; loop control gate
 1.91e-6, down 4.21e-7, gain 1.68e-6, forget 7.28e-7, output 2.08e-6.
+
+## 2026-11-27 late - Track E M5 increment 2
+
+K=Q6_K support added to layer-attn; layer 4 full passes at 5.72e-6 (K raw
+1.08e-6), so layers 0-4 form a validated 5-layer prefix. Raw:
+results/raw/prefix6/layer4.txt. Next edge: blk.5 global attention + IQ2/NVFP4
+FFN, then 48-slot manager and 4K prefill.

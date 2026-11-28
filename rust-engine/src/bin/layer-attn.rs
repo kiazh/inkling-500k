@@ -773,8 +773,12 @@ fn main() -> Result<()> {
     if t_gate.ggml_type != 14 && t_gate.ggml_type != 8 {
         bail!("attn_gate must be Q6_K or Q8_0");
     }
-    if t_k.ggml_type != 8 || t_v.ggml_type != 8 || t_o.ggml_type != 8 {
-        bail!("attn_k/v/o must be Q8_0");
+    if t_v.ggml_type != 8 || t_o.ggml_type != 8 {
+        bail!("attn_v/o must be Q8_0");
+    }
+    let k_kind = t_k.ggml_type;
+    if k_kind != 14 && k_kind != 8 {
+        bail!("unsupported attn_k type {k_kind}");
     }
     let rel_kind = t_rel.ggml_type;
     if rel_kind != 14 && rel_kind != 8 {
@@ -836,8 +840,12 @@ fn main() -> Result<()> {
 
     let kv_rows = 1024usize;
     let q8row_kv = n_embd / 32 * 34;
+    let krow_bytes = if k_kind == 14 { n_embd / 256 * 210 } else { q8row_kv };
     let kraw64: Vec<f64> = (0..kv_rows)
-        .map(|r| q8_0_row_dot(&k_raw[r * q8row_kv..(r + 1) * q8row_kv], &xin))
+        .map(|r| {
+            let row = &k_raw[r * krow_bytes..(r + 1) * krow_bytes];
+            if k_kind == 14 { q6k_row_dot(row, &xin) } else { q8_0_row_dot(row, &xin) }
+        })
         .collect();
     let vraw64: Vec<f64> = (0..kv_rows)
         .map(|r| q8_0_row_dot(&v_raw[r * q8row_kv..(r + 1) * q8row_kv], &xin))
@@ -1071,7 +1079,12 @@ fn main() -> Result<()> {
         to_words(repack_q8_0(&q_raw))
     };
     let dq_w = mk((q_words.len() * 4) as u64)?;
-    let dk_w = mk((to_words(repack_q8_0(&k_raw)).len() * 4) as u64)?;
+    let k_words: Vec<u32> = if k_kind == 14 {
+        to_words(repack_q6k(&k_raw))
+    } else {
+        to_words(repack_q8_0(&k_raw))
+    };
+    let dk_w = mk((k_words.len() * 4) as u64)?;
     let dv_w = mk((to_words(repack_q8_0(&v_raw)).len() * 4) as u64)?;
     let gate_packed = if gate_q6 { repack_q6k(&gate_raw) } else { repack_q8_0(&gate_raw) };
     let dgate_w = mk((to_words(gate_packed.clone()).len() * 4) as u64)?;
@@ -1115,7 +1128,7 @@ fn main() -> Result<()> {
     if let Some(rq) = &attn_resq { gpu.upload(&d_attn_resq, &f32_bytes(rq))?; }
     gpu.upload(&d_normw, &f32_bytes(&attn_norm))?;
     gpu.upload(&dq_w, bytemuck::cast_slice(&q_words))?;
-    gpu.upload(&dk_w, bytemuck::cast_slice(&to_words(repack_q8_0(&k_raw))))?;
+    gpu.upload(&dk_w, bytemuck::cast_slice(&k_words))?;
     gpu.upload(&dv_w, bytemuck::cast_slice(&to_words(repack_q8_0(&v_raw))))?;
     gpu.upload(&dgate_w, bytemuck::cast_slice(&to_words(gate_packed)))?;
     gpu.upload(&drel_w, bytemuck::cast_slice(&rel_words))?;
@@ -1132,7 +1145,7 @@ fn main() -> Result<()> {
     let p_attn_mix = gpu.pipe(DEPTH_MIX_SPV, 4, 12)?;
     let p_norm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
     let p_q = gpu.pipe(if q_kind == 14 { Q6_K_GEMV_SPV } else if q_kind == 13 { Q5_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
-    let p_k = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
+    let p_k = gpu.pipe(if k_kind == 14 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_v = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
     let p_r = gpu.pipe(if rel_kind == 14 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_o = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
@@ -1280,7 +1293,7 @@ fn main() -> Result<()> {
         );
         gpu.barrier(cmd);
         for (p, rows, blocks) in [
-            (&p_k, 1024u32, 72u32),
+            (&p_k, 1024u32, if k_kind == 14 { 9 } else { 72 }),
             (&p_v, 1024u32, 72u32),
             (&p_r, 384u32, if rel_kind == 14 { 9 } else { 72 }),
         ] {
@@ -1561,7 +1574,7 @@ fn main() -> Result<()> {
     ok &= check("attn_norm RMS", &xin_g, &xin.iter().map(|v| *v as f64).collect::<Vec<_>>(), 3e-6, 3e-6);
     ok &= check("Q raw Q6_K", &qg, &qraw_dot, 2e-3, 1e-5);
     ok &= check("Q clip", &qcg, &qc.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
-    ok &= check("K raw Q8_0", &kg, &kraw64, 5e-4, 1e-5);
+    ok &= check(if k_kind == 14 { "K raw Q6_K" } else { "K raw Q8_0" }, &kg, &kraw64, 5e-4, 1e-5);
     ok &= check("K conv tap3", &kconvg, &kconv.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
     ok &= check("V conv tap3", &vconvg, &vconv.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
     ok &= check("K clip", &kcg, &kc.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);

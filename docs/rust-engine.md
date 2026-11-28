@@ -487,3 +487,9 @@ blocks (63 threads): 0.259 s -> 0.006 s (40.0 GiB/s), all 201024 logits still at
 General depth mix up to 8 states / 3 queries: 2.30e-6 on 5 real states and the
 real 3-query attn_res_query. Loop control with real blk.6 weights: 2.08e-6 output
 after rms -> ctrl_down -> gain/forget tanh. Both ops are CPU-vs-GPU validated.
+
+## Track E M5 increment 2 (2026-11-27 late)
+
+K=Q6_K is wired into the layer runner; blk.4 full passes at 5.72e-6, giving a
+5-layer prefix (0-4) at 1.43/1.91/3.82/3.82/5.72e-6 with top-8 matches. Remaining
+for 6 layers: blk.5 global attention and its IQ2_XXS/NVFP4 FFN.
