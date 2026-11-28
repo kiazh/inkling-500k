@@ -720,3 +720,14 @@ Q4_K/Q5_K/Q6_K (28r/256t) and Q8_0 (3r/2r) kernels compiled but layer 0 was
 11.2% off vs host; reverted. First failing edge is the dense fast mapping (not
 a bandwidth ceiling). Head ceiling 40.2 GiB/s; fast2 slower. Fast expert
 kernels remain. No new tok/s; 500K server still owns the GPU.
+
+## 2026-11-28 - Track E M12: dense is 53% of traffic
+
+Per-stage timestamps added; fast head/expert kernels integrated (head 40.2 GiB/s ceiling,
+instruction-bound; IQ1 28/256, IQ2 112/512, Q2/NVFP4 14/256). Weight traffic per token:
+dense 1302 MB (53%), expert gate/up 544 (22%), down 376 (15%), head 246 (10%), total 2468.
+Dense fast path (Q4_K/Q5_K/Q6_K/Q8_0) had a mapping bug: layer 0 max_abs 1.317/11.2% rel,
+reverted. No new full-graph tok/s: 500K server holds 9.14 GB local, graph needs 7.97 GiB.
+M11 23.37 tok/s stands. Commits 0bae367, df417a3.
+
+M13: fix dense mapping, optimize dense (53% of bytes), re-run one-buffer after 500K.

@@ -443,8 +443,31 @@ the mirror duplicate. Each corrected layer matches the host at 9.54e-7. A full c
 re-run is blocked only by Track I's 500K server (8.51 GB local + 1.71 GB shared) not
 coexisting with the 7.97 GiB graph.
 
-**Next edge:** per-stage timing and kernel optimization (head 40 GiB/s, expert IQ1 57 GB/s,
-dense Q4_K/Q5_K), then the corrected re-run when the 500K server releases the GPU.
+M12 (`0bae367`, `df417a3`): per-stage Vulkan timestamps added to `graph48 --profile`; fast
+kernels integrated for IQ4_XS head (28 rows/256 threads), IQ1_S gate/up, IQ2_XXS/XS/S
+(112/512), Q2_0/NVFP4 down. Head ceiling measured **40.2 GiB/s** (old 35.5; 56/512 slower);
+100+ was not reached — the head is instruction-bound on nibble dequant, not bandwidth-bound.
+
+Measured weight traffic per token at 4K:
+
+| category | MB | share |
+|---|---:|---:|
+| dense projections | **1,302** | **53%** |
+| expert gate/up | 544 | 22% |
+| expert down | 376 | 15% |
+| head | 246 | 10% |
+| total | 2,468 | |
+
+The dense fast path is the biggest opportunity and the current failure: fast Q4_K/Q5_K/Q6_K
+(28/256) and Q8_0 compiled but layer 0 came out **max_abs 1.317 (11.2% rel)** against the
+host; the old dense path is exact. Reverted rather than ship a mapping bug.
+
+No new full-graph tok/s: Track I's 500K server holds 9.14 GB local; the graph needs 7.97
+GiB and cannot allocate. The M11 **23.37 tok/s** stands.
+
+**Next edge:** fix the dense fast-path mapping (Q4_K/Q5_K/Q6_K/Q8_0), validate layer 0
+exact, then profile/optimize dense — it is 53% of the bytes. Re-run the one-buffer graph
+when the 500K server releases the GPU.
 
 Commands:
 
@@ -476,9 +499,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M11 one process/one command buffer: **23.37 tok/s** at 4K (42.79 ms
-   total, 40.89 GPU, 1.91 record), cosine .999811, same token/top5. M12: per-stage timing,
-   head/expert/dense kernel optimization, corrected re-run after the 500K server frees GPU.
+3. Engine Track E: M12 profile shows dense projections are 53% of weight traffic (1,302
+   MB/token); head 40.2 GiB/s is instruction-bound. M13: fix dense fast-path mapping,
+   optimize Q4_K/Q5_K/Q6_K/Q8_0, re-run one-buffer after 500K releases GPU.
 4. **Global cross-pass KV sharing: validated at 32K, 500K fits.** PPL +6.27/6.39%; 32K
    decode 31.14; 500K KV 2,256.75 MiB, adapter 9,509 MiB, ncmoe8. The 500K cold run is in
    progress (6,144/500,010 at 27.05 tok/s, ETA 8-15 h). Decode is the remaining unknown.
