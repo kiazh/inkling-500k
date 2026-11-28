@@ -644,3 +644,17 @@ ETA 8-15 h. First 500K-capable config; the old baseline died at 88,064 tokens.
 
 Patch patches/cross-pass-kv-b12810.patch; docs/cross-pass-kv.md. Decode at 500K is the
 remaining unknown; no 40/50 claim.
+
+## 2026-11-28 - automation checkpoint: M11 first tok/s; 500K at 65K
+
+M11 one-command-buffer 48-visit graph (results/raw/m11/graph48.txt): record 1.909 ms,
+GPU 40.886 ms, total 42.795 ms, **23.37 tok/s** for one token. Token 149877, top5
+[149877,272,1513,3282,916]. This is the first process-local engine tok/s; 40.9 ms GPU vs
+the 65.6 ms 48-submit sum, so host overhead was ~25 ms.
+
+500K global-KV-share run (PID 10488, tag xkv-cold-500k-global-ncmoe8) is alive:
+65,536/500,010 prefill at 3,930 s, current ~16.7 tok/s (decaying from 29), page file
+3,115 MiB stable, 906 MiB free. ETA ~8-9 h for prefill. No decode yet.
+
+Active: 500K prefill (Track I), M11 finalization (Track E). No new work launched by this
+checkpoint. No 40/50 claim.
