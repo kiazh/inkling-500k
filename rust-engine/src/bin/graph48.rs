@@ -1950,10 +1950,11 @@ fn main() -> Result<()> {
         let rp = if layer == 12 { Some(if pass == 0 { 2 } else if pass == 1 { 4 } else { 6 }) } else if layer == 18 { Some(7) } else { None };
         let v = Visit { layer, pass, prev, extras, bank, block_out: bo, reset_prev: rp };
         let profile = args.iter().any(|a| a == "--profile");
-        let (_, gpu_ms) = gpu.run_timed(|cmd| {
+        let (rec_ms, gpu_ms) = gpu.run_timed(|cmd| {
             if profile { gpu.ts_reset(cmd); }
             record_visit(&gpu, cmd, &cfg, &act, &lw, &v, &states, &Prof { enabled: profile }, 0);
         })?;
+        println!("single gpu {:.3} ms rec {:.3} ms", gpu_ms, rec_ms);
         if profile {
             let ts = gpu.ts_read(12)?;
             let names = ["depth/control", "attention", "ffn mix/control", "gate/up+situ", "down+wsum", "ffn post+add"];

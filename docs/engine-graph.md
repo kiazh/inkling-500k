@@ -1168,3 +1168,21 @@ workgroup to 252 of 256; Q8 k/v/r uses 3 rows, Q8 O 2 rows.
 The full one-buffer rerun and timestamp profile are still blocked: Track I's
 500K server holds 8.51 GB local of the 10 GB card and the graph needs 7.97 GiB.
 No new tok/s is claimed.
+## M13 dense timing under GPU contention
+
+Single-layer old-vs-fast GPU times, back-to-back while the 500K server held the
+card (minimum of 3):
+
+| layer | old dense | fast dense | change |
+|---|---:|---:|---:|
+| 0 | 0.815 ms | 0.762 ms | -6.5% |
+| 18 (Q6_K O) | 1.039 ms | 1.030 ms | ~0% |
+
+The server time-slices the GPU, so individual samples ranged from <1 ms to
+33 ms; these are the minima, not a clean benchmark. The dense fast path is
+correct (8 shapes <=4.8e-7, layer 0 1.67e-6, layer 18 1.91e-6) but the isolated
+layer gain is small/within noise. A full-graph rerun is still required to know
+the real dense speedup.
+
+The 500K server remains at 98,304 tokens and 8.51 GB local. The one-buffer
+graph needs 7.97 GiB, so it cannot run concurrently. No new tok/s.

@@ -1,0 +1,12 @@
+rep1 old l0: single gpu_total 0.964 ms
+rep1 fast l0: single gpu 33.440 ms rec 0.142 ms
+rep1 old l18: single gpu_total 1.039 ms
+rep1 fast l18: single gpu 23.844 ms rec 0.153 ms
+rep2 old l0: single gpu_total 0.815 ms
+rep2 fast l0: single gpu 0.762 ms rec 0.104 ms
+rep2 old l18: single gpu_total 1.186 ms
+rep2 fast l18: single gpu 1.050 ms rec 0.118 ms
+rep3 old l0: single gpu_total 13.079 ms
+rep3 fast l0: single gpu 0.899 ms rec 0.105 ms
+rep3 old l18: single gpu_total 1.174 ms
+rep3 fast l18: single gpu 1.030 ms rec 0.123 ms
