@@ -466,8 +466,8 @@ Implementation rules that follow from the budget:
 
 - No GPU job and no end-to-end 500K run. The arena is a budget, not an allocation
   test.
-- The 48-visit order, the 4-slot global sharing, the 4/8-expert grouped MoE at
-  16K, the stream ring, and checkpoint resume are not wired end-to-end. The
+- The 48-visit order, the 4-slot global sharing, the top-8 grouped MoE at 16K,
+  the stream ring, and checkpoint resume are not wired end-to-end. The
   anchors are the M3 4-layer full MoE (4,495 tok/s, top-8 exact), the M2
   24-layer attention-only chain (1,389 tok/s) and the M1 global-layer chunk
   (17,173 tok/s).
@@ -505,7 +505,7 @@ Useful variants:
 .\target\release\prefill-plan.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --ctx 500000
 ```
 
-The tool prints `[ok]` for the arena cap, the 48-slot count and the engine
-ceiling, and exits non-zero if any of them is violated. It does not touch the
+The tool prints `[ok]` for the arena cap, the 48-visit / 44-slot count and the
+engine ceiling, and exits non-zero if any of them is violated. It does not touch the
 GPU. The output used for this document is
 `results/raw/prefill-arena/plan.txt`.
