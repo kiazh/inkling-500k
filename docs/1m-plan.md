@@ -177,6 +177,12 @@ These totals use one 500 MB expert staging buffer. Double-buffering it (+477 MiB
 leaves 2,152 MiB q4 / 104 MiB q8-shared after reserve; q8-all is then 1,984 MiB
 short. The q8-shared fit is therefore real but has almost no cache margin.
 
+Allocation granularity: the 7.1 GiB q4 figure assumes a single arena. If the
+driver's `maxMemoryAllocationSize` is smaller, split it into KV (5.17 GiB),
+dense (0.93 GiB), staging (0.5 GiB) and workspace (0.3 GiB); the byte total is
+unchanged. The current prototypes allocate buffers separately, so this is a
+host-wiring choice, not a new memory cost.
+
 Checkpoint staging is host-side: one 16K slot set is 80 MiB (q4), 112 MiB
 (q8-shared), or 144 MiB (q8-all). If it is double-buffered in VRAM instead,
 subtract 160/224/288 MiB from the headroom.
