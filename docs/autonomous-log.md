@@ -849,3 +849,10 @@ Clean ub128 run at 94,208 / 500,010 tokens, 5,626 s, 16.74 tok/s; pagefile 3,122
 2,434 MiB free. It has passed the old 88,064 wall and is approaching the 122,880 ub256
 failure point with much more headroom (2.4 GB free vs ~0.9 GB). No failure. At the current
 rate, remaining ~6.7 h. Active; no new job launched by this checkpoint. No 40/50 claim.
+
+## 2026-11-28 - ub128c passes 122,880; 143K at 11.33 tok/s
+
+Clean ub128 run at 143,360 / 500,010 tokens (28.7%), 12,648.96 s, 11.33 tok/s. It has
+passed the 122,880 ub256 failure point and the old 88,064 wall. Pagefile 3,042 MiB, 2,326
+MiB free. No failure. At the current rate, remaining ~8.7 h (likely longer as context
+grows). Active; no new job launched. No 40/50 claim.
