@@ -300,16 +300,6 @@ Caveats, all deliberate for token 0:
 New kernels: `head_norm` (clip/RMS per head), `conv_t0`, `q4_build`,
 `attn_t0_q4`, `rel_bias_t0`, `bf16_gemv`, `sigmoid_mul`.
 
-## Next milestone
-
-M3: connect the attention sublayer and the MoE into one complete blk.0 layer for
-token 0: ffn depth mix (2-state: norm(inpSA), norm(attn_out)) -> ffn_norm -> MoE
-(done) -> ffn_post_conv (tap 3) -> residual add. The router needs one host sync
-between the dense phase and the expert phase. Then the same layer for blk.1 to
-exercise the per-layer `attn_res_query` depth mix and the varying expert types,
-then 24 layers x 3 core passes at 4K with the general multi-key softmax and conv
-state.
-
 ## Complete blk.0 layer (attention + MoE)
 
 Status: complete for token 0. `layer-attn --full` connects the attention sublayer
@@ -533,3 +523,15 @@ top-p, and a deterministic LCG draw. Raw: `results/raw/sample-stub.txt`.
 Self-test on logits [1, 3, 2, 0.5, -1]: probs sum 1, greedy=1, top-2=[1,2],
 top-p80=[1,2], draw=1. This is CPU-only and not yet connected to the output head;
 the head kernel exists (IQ4_XS) but only 256 rows have been validated.
+
+## Next milestone (after M3 steps 1-3)
+
+1. Implement the missing types: NVFP4 down, Q4_K/Q5_K, IQ3_XXS. These block
+   layers 18-23 and 7 NVFP4 down layers; blk.0/1 do not need them.
+2. Replace `attn_multikey`'s 1024-key shared-score cap with a chunked or online
+   softmax so the 4K attention path can run. The 8-key kernel is correct.
+3. Run the full 201024-row IQ4_XS output head (246 MB) and connect `sample-stub`.
+4. Assemble the 48-visit 4K graph from `visit-plan` (48 slots, per-slot KV/conv
+   state) and measure the GPU chain separately from host/sync overhead.
+5. A multi-token full blk.1 run with conv state is still open; the state kernel is
+   validated on blk.0 (static) and blk.5 (dynamic) in `layer-seq`.
