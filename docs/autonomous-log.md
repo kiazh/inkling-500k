@@ -1236,3 +1236,17 @@ GPU sum 3,599.6). Attention-only 1,576.5 ms; MoE adds ~2.0 s (55%). Checkpoint s
 
 24-layer edge: layer 4 FFN is IQ2_XXS gate/up (16) + NVFP4 down (40); prefill GEMM variants
 not ported. 48 visits also need loop control/slots. Commit 2729b50. No 40/50 claim.
+
+## 2026-11-28 - 1M budget: capacity feasible only in chunked engine, not time
+
+1M KV (4 global slots, 2 shared + 2 outer, 40 SWA): q4/q4 llama 4,653 MiB; q4 engine-padded
+5,170; q8-shared 6,701; q8-uniform 8,789. Engine budget q4: KV 5,170 + dense 931.6 + embd
+234.7 + staging 476.8 + workspace 286.1 = 7,099.2 MiB, 2,628.8 cache after 512 reserve.
+q8-shared 9,147.2 MiB / 581 MiB cache; q8-uniform 995 MiB over. llama.cpp 1M is 1,265.8
+dedicated / 2,304.4 GPU-visible over at best; no ncmoe/ub fixes.
+
+Checkpoints q4 80 MiB/chunk x64 = 5.37 GB; q8-shared 7.52 GB. Time 9.11 h component,
+40.3 h flat / ~68 h marginal > 1,800 min; 48-visit path unmeasured. 500K device hang
+unresolved; checkpoints resumable. Commits 6895805, e85e422, 9c3efed; docs/1m-plan.md.
+
+1M: capacity-feasible only in chunked engine, not time-feasible. 500K remains target.

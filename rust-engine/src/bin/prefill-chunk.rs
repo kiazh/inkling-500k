@@ -21,6 +21,7 @@ use anyhow::{bail, Context, Result};
 use ash::vk;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 #[path = "../gguf.rs"]
@@ -56,6 +57,11 @@ const BQ: usize = 64;
 const TYPE_F32: u32 = 0;
 const TYPE_Q8: u32 = 8;
 const TYPE_Q6K: u32 = 14;
+
+// per-chunk checkpoint delta: magic, q0, n_tokens, max_keys, n_kv,
+// payload_len (u64), payload hash (u64), reserved to 64 bytes.
+const DELTA_MAGIC: &[u8; 8] = b"INKPD01\0";
+const DELTA_HEADER: usize = 64;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -471,6 +477,96 @@ fn load_bf16_as_f32(g: &Gguf, name: &'static str) -> Result<Mat> {
     })
 }
 
+// IQ4_XS token-embedding row gather + token_embd_norm. The engine has no GPU
+// gather yet, so this is CPU work outside the layer timer (same contract as the
+// original 16K demo). `ids` are real token ids; the demo path passes 1000...
+fn load_embeddings(
+    g: &Gguf,
+    t_embd: &gguf::TensorInfo,
+    tok_norm: &[f32],
+    ids: &[u32],
+    n_embd: usize,
+    eps: f32,
+) -> Result<Vec<f32>> {
+    const IQ4NL: [i8; 16] = [
+        -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113,
+    ];
+    let emb_row_bytes = t_embd.ne(0) as usize / 256 * 136;
+    let mut xs = Vec::with_capacity(ids.len() * n_embd);
+    let mut at = 0usize;
+    while at < ids.len() {
+        // Batch contiguous token ids (the demo path is one run; a real prompt
+        // may have arbitrary ids). Embedding rows are read through the GGUF
+        // row reader, one contiguous run at a time.
+        let start = at;
+        while at + 1 < ids.len() && ids[at + 1] == ids[at].wrapping_add(1) {
+            at += 1;
+        }
+        let run = at - start + 1;
+        let raw = g.read_rows(t_embd, ids[start] as u64, run as u64)?;
+        if raw.len() < run * emb_row_bytes {
+            bail!(
+                "token {}: short embedding run {} < {}",
+                ids[start],
+                raw.len(),
+                run * emb_row_bytes
+            );
+        }
+        for t in 0..run {
+            let base = t * emb_row_bytes;
+            let mut emb = vec![0.0f32; n_embd];
+            for s in 0..n_embd / 256 {
+                let b = &raw[base + s * 136..base + (s + 1) * 136];
+                let d = half_to_f32(u16::from_le_bytes([b[0], b[1]])) as f64;
+                let sh = u16::from_le_bytes([b[2], b[3]]);
+                for ib in 0..8 {
+                    let sl = b[4 + ib / 2];
+                    let ls = (((sl >> (4 * (ib % 2))) & 0xF) as u32)
+                        | ((((sh >> (2 * ib)) & 3) as u32) << 4);
+                    let dl = d * (ls as f64 - 32.0);
+                    for j in 0..16 {
+                        let qq = b[8 + ib * 16 + j];
+                        emb[s * 256 + ib * 32 + j] =
+                            (dl * IQ4NL[(qq & 0xF) as usize] as f64) as f32;
+                        emb[s * 256 + ib * 32 + 16 + j] =
+                            (dl * IQ4NL[(qq >> 4) as usize] as f64) as f32;
+                    }
+                }
+            }
+            xs.extend(rms_norm(&emb, tok_norm, eps));
+        }
+        at += 1;
+    }
+    Ok(xs)
+}
+
+fn load_x_range(
+    g: &Gguf,
+    t_embd: &gguf::TensorInfo,
+    tok_norm: &[f32],
+    token0: usize,
+    n: usize,
+    n_embd: usize,
+    eps: f32,
+) -> Result<Vec<f32>> {
+    let ids: Vec<u32> = (token0..token0 + n).map(|t| t as u32).collect();
+    load_embeddings(g, t_embd, tok_norm, &ids, n_embd, eps)
+}
+
+fn read_token_ids(path: &Path, pos: usize, n: usize) -> Result<Vec<u32>> {
+    let all = std::fs::read(path).with_context(|| format!("read token ids {}", path.display()))?;
+    if all.len() % 4 != 0 {
+        bail!("token id file {} is not a multiple of 4 bytes", path.display());
+    }
+    let total = all.len() / 4;
+    if pos + n > total {
+        bail!("token id file has {total} ids, need {}..{}", pos, pos + n);
+    }
+    Ok((0..n)
+        .map(|i| u32::from_le_bytes(all[(pos + i) * 4..(pos + i) * 4 + 4].try_into().unwrap()))
+        .collect())
+}
+
 // ---------------------------------------------------------------- GPU layout
 
 fn buf(gpu: &Gpu, bytes: u64) -> Result<Buf> {
@@ -826,8 +922,21 @@ impl Layer {
     }
 }
 
-// Split attention into <=64-block submits so no single queue submission runs
-// long enough to trip the Windows TDR. At 32K keys each submit is ~0.9 s.
+// Split attention into bounded submits so no single queue submission runs
+// long enough to trip the Windows TDR. The safe submit length shrinks as the
+// prefix grows: at 32K keys 64 query blocks is ~0.9 s, but the same 64 blocks
+// at 500K keys is ~14 s. Target ~1.6 TFLOP per submit (<=1.2 s at the measured
+// 1.77 TFLOP/s 500K rate); that gives 64 blocks at 32K, 31 at 64K, 4 at 500K.
+fn attn_blocks_per_submit(n_keys: usize) -> usize {
+    // Keep the measured 32K shape exactly as it was (64 blocks, ~0.9 s).
+    if n_keys <= 32_768 {
+        return 64;
+    }
+    let flops_per_block = 64.0 * n_keys as f64 * (4.0 * (NH * HD) as f64);
+    let target = 1.6e12f64;
+    ((target / flops_per_block.max(1.0)).floor() as usize).clamp(4, 64)
+}
+
 fn run_layer_split(layer: &Layer, gpu: &Gpu, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
     let mut total = 0.0f64;
     if timed {
@@ -837,7 +946,7 @@ fn run_layer_split(layer: &Layer, gpu: &Gpu, m: usize, q0: usize, n_keys: usize,
         gpu.run(|cmd| layer.run_pre(gpu, cmd, m, q0, false))?;
     }
     let nblk = (m + BQ - 1) / BQ;
-    let step = 64usize;
+    let step = attn_blocks_per_submit(n_keys);
     let mut b = 0usize;
     while b < nblk {
         let nb = (nblk - b).min(step);
@@ -902,12 +1011,81 @@ struct Mats {
     v_inp_norm_buf: Buf,
 }
 
+fn print_usage() {
+    println!("prefill-chunk: 16K-token chunks through real blk.5 weights");
+    println!();
+    println!("  prefill-chunk.exe <gguf> [--small]");
+    println!("      original demo: validation + chunk 0 + checkpoint + chunk 1");
+    println!();
+    println!("  prefill-chunk.exe <gguf> --pos N --n-tokens M [options]");
+    println!("      one chunk in a checkpoint/resume run (used by scripts/chunked-prefill.ps1)");
+    println!("      --pos N          first token position (default 0)");
+    println!("      --n-tokens M     tokens in this chunk (<=16384)");
+    println!("      --max-keys K     KV capacity (default max(32768, pos+n))");
+    println!("      --tokens FILE    binary little-endian u32 token ids");
+    println!("      --load DIR       load chunk-*-slot0.bin deltas covering 0..pos");
+    println!("      --save DIR       write this chunk's delta + slot copies");
+    println!("      --slots S        checkpoint copies (default 4; 24 for the 504 MB test)");
+    println!("      --json FILE      write engine metrics JSON");
+    println!("      --skip-validation  accepted for scheduler symmetry (chunk mode skips it)");
+    println!();
+    println!("  chunk-mode checkpoint delta: magic INKPD01, q0, n_tokens, max_keys,");
+    println!("  payload K+V for the new keys + K/V/O conv history. Slot 0 is canonical.");
+}
+
+fn arg_value(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        print_usage();
+        return Ok(());
+    }
     let path = args.get(1).cloned().unwrap_or_else(|| {
         r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string()
     });
     let small = args.iter().any(|a| a == "--small");
+    let chunk_pos: usize = arg_value(&args, "--pos")
+        .map(|s| s.parse().context("--pos"))
+        .transpose()?
+        .unwrap_or(0);
+    let chunk_n: Option<usize> = arg_value(&args, "--n-tokens")
+        .map(|s| s.parse().context("--n-tokens"))
+        .transpose()?;
+    let max_keys_opt: Option<usize> = arg_value(&args, "--max-keys")
+        .map(|s| s.parse().context("--max-keys"))
+        .transpose()?;
+    let tokens_path = arg_value(&args, "--tokens").map(PathBuf::from);
+    let load_dir = arg_value(&args, "--load").map(PathBuf::from);
+    let save_dir = arg_value(&args, "--save").map(PathBuf::from);
+    let json_path = arg_value(&args, "--json").map(PathBuf::from);
+    let slots: usize = arg_value(&args, "--slots")
+        .map(|s| s.parse().context("--slots"))
+        .transpose()?
+        .unwrap_or(4);
+    let chunk_mode = chunk_pos != 0
+        || chunk_n.is_some()
+        || load_dir.is_some()
+        || save_dir.is_some()
+        || tokens_path.is_some()
+        || json_path.is_some();
+    if chunk_mode {
+        let n = chunk_n.unwrap_or(16_384);
+        if n == 0 || n > 16_384 {
+            bail!("--n-tokens must be 1..16384");
+        }
+        if slots == 0 || slots > 24 {
+            bail!("--slots must be 1..24");
+        }
+        if load_dir.is_none() && chunk_pos != 0 {
+            bail!("--pos {chunk_pos} needs --load (resume from a checkpoint)");
+        }
+    }
 
     let gpu = Gpu::new()?;
     println!("GPU: {}", gpu.name);
@@ -973,6 +1151,122 @@ fn main() -> Result<()> {
         q_inp_norm_buf, k_inp_norm_buf, v_inp_norm_buf,
     };
 
+    // ------------------------------------------------------------ single-chunk mode
+    // The scheduler invokes this once per 16K chunk. `--load` restores the
+    // append-only KV + conv-history deltas from every earlier chunk, `--save`
+    // writes this chunk's delta. A device loss costs at most one chunk.
+    if chunk_mode {
+        let n = chunk_n.unwrap_or(16_384);
+        let max_keys = max_keys_opt.unwrap_or_else(|| 32_768usize.max(chunk_pos + n));
+        if max_keys < chunk_pos + n {
+            bail!("--max-keys {max_keys} < pos+n {}", chunk_pos + n);
+        }
+        let layer = Layer::new(
+            &gpu, &mats, &q_clip, &r_clip, &k_conv, &v_conv, &post_conv, &rel_bias,
+            16_384, max_keys, eps, cap_q, cap_r,
+        )?;
+        println!(
+            "chunk mode: pos={chunk_pos} n={n} max_keys={max_keys} slots={slots} load={} save={}",
+            load_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "-".into()),
+            save_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "-".into()),
+        );
+
+        let t_load = Instant::now();
+        let mut loaded_keys = 0usize;
+        let mut load_ms = 0.0f64;
+        let mut hist_k = vec![0u8; 3 * NKV_ROWS * 4];
+        let mut hist_v = vec![0u8; 3 * NKV_ROWS * 4];
+        let mut hist_post = vec![0u8; 3 * n_embd * 4];
+        if let Some(dir) = &load_dir {
+            let loaded = load_delta_checkpoints(dir, max_keys, chunk_pos)?;
+            if loaded.n_keys != chunk_pos {
+                bail!(
+                    "checkpoint deltas cover {} keys, but --pos is {chunk_pos}",
+                    loaded.n_keys
+                );
+            }
+            if loaded.n_keys == 0 {
+                bail!("--load {} contains no chunk deltas", dir.display());
+            }
+            gpu.upload(&layer.dkcache, &loaded.k)?;
+            gpu.upload(&layer.dvcache, &loaded.v)?;
+            hist_k = loaded.hist_k;
+            hist_v = loaded.hist_v;
+            hist_post = loaded.hist_post;
+            loaded_keys = loaded.n_keys;
+            load_ms = t_load.elapsed().as_secs_f64() * 1e3;
+            println!(
+                "  loaded {loaded_keys} keys from {} deltas in {:.1} ms",
+                loaded.deltas, load_ms
+            );
+        } else {
+            gpu.upload(&layer.dkcache, &vec![0u8; NKV * max_keys * 80])?;
+            gpu.upload(&layer.dvcache, &vec![0u8; NKV * max_keys * 80])?;
+        }
+        gpu.upload(&layer.hist_k, &hist_k)?;
+        gpu.upload(&layer.hist_v, &hist_v)?;
+        gpu.upload(&layer.hist_post, &hist_post)?;
+
+        let ids: Vec<u32> = if let Some(p) = &tokens_path {
+            read_token_ids(p, chunk_pos, n)?
+        } else {
+            (1000 + chunk_pos..1000 + chunk_pos + n).map(|t| t as u32).collect()
+        };
+        let t_emb = Instant::now();
+        let xs = load_embeddings(&g, t_embd, &tok_norm, &ids, n_embd, eps)?;
+        let emb_s = t_emb.elapsed().as_secs_f64();
+        gpu.upload(&layer.dx, &f32_bytes(&xs))?;
+
+        let t_chunk = Instant::now();
+        let gpu_ms = run_layer_split(&layer, &gpu, n, chunk_pos, chunk_pos + n, true)?;
+        let wall_ms = t_chunk.elapsed().as_secs_f64() * 1e3;
+        println!(
+            "  chunk {chunk_pos}..{}: wall {:.1} ms ({:.0} tok/s), GPU sum {:.1} ms, embeddings {:.2} s",
+            chunk_pos + n,
+            wall_ms,
+            n as f64 / (wall_ms / 1e3),
+            gpu_ms,
+            emb_s
+        );
+
+        let mut ckpt = CheckpointWrite {
+            slot_bytes: 0,
+            total_bytes: 0,
+            write_ms: 0.0,
+            files: 0,
+        };
+        if let Some(dir) = &save_dir {
+            ckpt = save_delta_checkpoint(&gpu, &layer, dir, chunk_pos, n, max_keys, slots, n_embd)?;
+            println!(
+                "  checkpoint: {:.2} MB/slot, {:.2} MB for {slots} slots, {:.1} ms ({:.2} GB/s)",
+                ckpt.slot_bytes as f64 / 1e6,
+                ckpt.total_bytes as f64 / 1e6,
+                ckpt.write_ms,
+                ckpt.total_bytes as f64 / 1e9 / (ckpt.write_ms / 1e3).max(1e-9),
+            );
+        }
+
+        if let Some(p) = &json_path {
+            write_chunk_json(
+                p,
+                &gpu.name,
+                &path,
+                chunk_pos,
+                n,
+                max_keys,
+                slots,
+                loaded_keys,
+                load_ms,
+                wall_ms,
+                gpu_ms,
+                emb_s,
+                &ckpt,
+            )?;
+        }
+        println!("NOTE: one real global layer (blk.5), attention sublayer only; no 40/50 claim.");
+        return Ok(());
+    }
+
     let chunk = 16_384usize;
     let max_keys = 32_768usize;
     let layer = Layer::new(
@@ -982,36 +1276,8 @@ fn main() -> Result<()> {
     println!("layer buffers ready");
 
     // ------------------------------------------------------------ real embeddings
-    let emb_row_bytes = t_embd.ne(0) as usize / 256 * 136;
     let load_x = |token0: usize, n: usize| -> Result<Vec<f32>> {
-        const IQ4NL: [i8; 16] = [
-            -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113,
-        ];
-        let raw = g.read_rows(t_embd, token0 as u64, n as u64)?;
-        let mut xs = Vec::with_capacity(n * n_embd);
-        for t in 0..n {
-            let base = t * emb_row_bytes;
-            let mut emb = vec![0.0f32; n_embd];
-            for s in 0..n_embd / 256 {
-                let b = &raw[base + s * 136..base + (s + 1) * 136];
-                let d = half_to_f32(u16::from_le_bytes([b[0], b[1]])) as f64;
-                let sh = u16::from_le_bytes([b[2], b[3]]);
-                for ib in 0..8 {
-                    let sl = b[4 + ib / 2];
-                    let ls = (((sl >> (4 * (ib % 2))) & 0xF) as u32)
-                        | ((((sh >> (2 * ib)) & 3) as u32) << 4);
-                    let dl = d * (ls as f64 - 32.0);
-                    for j in 0..16 {
-                        let qq = b[8 + ib * 16 + j];
-                        emb[s * 256 + ib * 32 + j] = (dl * IQ4NL[(qq & 0xF) as usize] as f64) as f32;
-                        emb[s * 256 + ib * 32 + 16 + j] =
-                            (dl * IQ4NL[(qq >> 4) as usize] as f64) as f32;
-                    }
-                }
-            }
-            xs.extend(rms_norm(&emb, &tok_norm, eps));
-        }
-        Ok(xs)
+        load_x_range(&g, t_embd, &tok_norm, token0, n, n_embd, eps)
     };
 
     // ------------------------------------------------------------ validation M=16
@@ -1436,6 +1702,237 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- chunk delta checkpoint
+
+struct LoadedDeltas {
+    k: Vec<u8>,
+    v: Vec<u8>,
+    hist_k: Vec<u8>,
+    hist_v: Vec<u8>,
+    hist_post: Vec<u8>,
+    n_keys: usize,
+    deltas: usize,
+}
+
+struct CheckpointWrite {
+    slot_bytes: usize,
+    total_bytes: usize,
+    write_ms: f64,
+    files: usize,
+}
+
+fn delta_payload_len(n: usize, n_embd: usize) -> usize {
+    2 * NKV * n * 80 + 2 * 3 * NKV_ROWS * 4 + 3 * n_embd * 4
+}
+
+fn delta_header(q0: usize, n: usize, max_keys: usize, payload_len: usize, hash: u64) -> [u8; DELTA_HEADER] {
+    let mut h = [0u8; DELTA_HEADER];
+    h[0..8].copy_from_slice(DELTA_MAGIC);
+    h[8..12].copy_from_slice(&(q0 as u32).to_le_bytes());
+    h[12..16].copy_from_slice(&(n as u32).to_le_bytes());
+    h[16..20].copy_from_slice(&(max_keys as u32).to_le_bytes());
+    h[20..24].copy_from_slice(&(NKV as u32).to_le_bytes());
+    h[24..32].copy_from_slice(&(payload_len as u64).to_le_bytes());
+    h[32..40].copy_from_slice(&hash.to_le_bytes());
+    h
+}
+
+fn parse_delta_header(h: &[u8]) -> Result<(usize, usize, usize, usize, u64)> {
+    if h.len() < DELTA_HEADER || &h[0..8] != DELTA_MAGIC {
+        bail!("bad chunk delta header");
+    }
+    let q0 = u32::from_le_bytes(h[8..12].try_into().unwrap()) as usize;
+    let n = u32::from_le_bytes(h[12..16].try_into().unwrap()) as usize;
+    let max_keys = u32::from_le_bytes(h[16..20].try_into().unwrap()) as usize;
+    let payload_len = u64::from_le_bytes(h[24..32].try_into().unwrap()) as usize;
+    let hash = u64::from_le_bytes(h[32..40].try_into().unwrap());
+    Ok((q0, n, max_keys, payload_len, hash))
+}
+
+// Read every `chunk-*-slot0.bin` in `dir`, require them to cover 0..N with no
+// gap, and rebuild the full [kv][max_keys][80] K/V caches. Only slot 0 is read;
+// the other slots are I/O replicas.
+fn load_delta_checkpoints(dir: &Path, max_keys: usize, stop_at: usize) -> Result<LoadedDeltas> {
+    let mut files: Vec<(usize, PathBuf)> = Vec::new();
+    for e in std::fs::read_dir(dir).with_context(|| format!("read checkpoint dir {}", dir.display()))? {
+        let p = e?.path();
+        let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+        if name.starts_with("chunk-") && name.ends_with("-slot0.bin") {
+            let mut f = File::open(&p)?;
+            let mut h = [0u8; DELTA_HEADER];
+            f.read_exact(&mut h)?;
+            let (q0, _n, _mk, _plen, _hash) = parse_delta_header(&h)?;
+            if q0 < stop_at {
+                files.push((q0, p));
+            }
+        }
+    }
+    files.sort_by_key(|(q0, _)| *q0);
+    let mut k = vec![0u8; NKV * max_keys * 80];
+    let mut v = vec![0u8; NKV * max_keys * 80];
+    let mut hist_k = vec![0u8; 3 * NKV_ROWS * 4];
+    let mut hist_v = vec![0u8; 3 * NKV_ROWS * 4];
+    let mut hist_post = vec![0u8; 3 * 2304 * 4];
+    let mut expect = 0usize;
+    let mut deltas = 0usize;
+    for (q0, p) in files {
+        if q0 != expect {
+            bail!(
+                "checkpoint gap: {} starts at {q0}, expected {expect}",
+                p.display()
+            );
+        }
+        let mut f = File::open(&p)?;
+        let mut h = [0u8; DELTA_HEADER];
+        f.read_exact(&mut h)?;
+        let (hq0, n, hmax, plen, hash) = parse_delta_header(&h)?;
+        if hq0 != q0 || n == 0 {
+            bail!("bad delta header in {}", p.display());
+        }
+        if q0 + n > max_keys {
+            bail!("delta {} ends at {} > max_keys {max_keys}", q0 + n, p.display());
+        }
+        if hmax < q0 + n {
+            bail!("delta {} header max_keys {hmax} < end {}", p.display(), q0 + n);
+        }
+        let want = delta_payload_len(n, 2304);
+        if plen != want {
+            bail!("delta {} payload {plen} != expected {want}", p.display());
+        }
+        let mut payload = vec![0u8; plen];
+        f.read_exact(&mut payload)?;
+        if fnv1a(&payload) != hash {
+            bail!("delta {} hash mismatch", p.display());
+        }
+        let kv_bytes = NKV * n * 80;
+        for kv in 0..NKV {
+            let src = &payload[kv * n * 80..(kv + 1) * n * 80];
+            let dst = (kv * max_keys + q0) * 80;
+            k[dst..dst + n * 80].copy_from_slice(src);
+            let srcv = &payload[kv_bytes + kv * n * 80..kv_bytes + (kv + 1) * n * 80];
+            let dstv = (kv * max_keys + q0) * 80;
+            v[dstv..dstv + n * 80].copy_from_slice(srcv);
+        }
+        let off = 2 * kv_bytes;
+        hist_k.copy_from_slice(&payload[off..off + 3 * NKV_ROWS * 4]);
+        hist_v.copy_from_slice(&payload[off + 3 * NKV_ROWS * 4..off + 6 * NKV_ROWS * 4]);
+        hist_post.copy_from_slice(&payload[off + 6 * NKV_ROWS * 4..off + 6 * NKV_ROWS * 4 + 3 * 2304 * 4]);
+        expect += n;
+        deltas += 1;
+    }
+    Ok(LoadedDeltas { k, v, hist_k, hist_v, hist_post, n_keys: expect, deltas })
+}
+
+fn download_new_kv(gpu: &Gpu, cache: &Buf, q0: usize, n: usize, max_keys: usize) -> Result<Vec<u8>> {
+    let mut out = vec![0u8; NKV * n * 80];
+    for kv in 0..NKV {
+        let off = ((kv * max_keys + q0) * 80) as u64;
+        let b = gpu.download_range(cache, off, (n * 80) as u64)?;
+        out[kv * n * 80..(kv + 1) * n * 80].copy_from_slice(&b);
+    }
+    Ok(out)
+}
+
+fn save_delta_checkpoint(
+    gpu: &Gpu,
+    layer: &Layer,
+    dir: &Path,
+    q0: usize,
+    n: usize,
+    max_keys: usize,
+    slots: usize,
+    n_embd: usize,
+) -> Result<CheckpointWrite> {
+    std::fs::create_dir_all(dir)?;
+    let t0 = Instant::now();
+    let knew = download_new_kv(gpu, &layer.dkcache, q0, n, max_keys)?;
+    let vnew = download_new_kv(gpu, &layer.dvcache, q0, n, max_keys)?;
+    let hk = gpu.download(&layer.hist_k, (3 * NKV_ROWS * 4) as u64)?;
+    let hv = gpu.download(&layer.hist_v, (3 * NKV_ROWS * 4) as u64)?;
+    let hp = gpu.download(&layer.hist_post, (3 * n_embd * 4) as u64)?;
+    let mut payload = Vec::with_capacity(delta_payload_len(n, n_embd));
+    payload.extend_from_slice(&knew);
+    payload.extend_from_slice(&vnew);
+    payload.extend_from_slice(&hk);
+    payload.extend_from_slice(&hv);
+    payload.extend_from_slice(&hp);
+    let header = delta_header(q0, n, max_keys, payload.len(), fnv1a(&payload));
+    let slot_bytes = DELTA_HEADER + payload.len();
+    for slot in 0..slots {
+        let name = format!("chunk-{q0:08}-slot{slot}.bin");
+        let path = dir.join(&name);
+        let tmp = dir.join(format!("{name}.tmp"));
+        {
+            let f = File::create(&tmp)?;
+            let mut w = BufWriter::new(f);
+            w.write_all(&header)?;
+            w.write_all(&payload)?;
+            w.flush()?;
+            if slot == 0 {
+                w.into_inner()?.sync_all()?;
+            }
+        }
+        if path.exists() {
+            std::fs::remove_file(&path)?;
+        }
+        std::fs::rename(&tmp, &path)?;
+    }
+    Ok(CheckpointWrite {
+        slot_bytes,
+        total_bytes: slot_bytes * slots,
+        write_ms: t0.elapsed().as_secs_f64() * 1e3,
+        files: slots,
+    })
+}
+
+fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_chunk_json(
+    path: &Path,
+    gpu_name: &str,
+    gguf: &str,
+    pos: usize,
+    n: usize,
+    max_keys: usize,
+    slots: usize,
+    loaded_keys: usize,
+    load_ms: f64,
+    wall_ms: f64,
+    gpu_ms: f64,
+    emb_s: f64,
+    ckpt: &CheckpointWrite,
+) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut f = File::create(path)?;
+    writeln!(f, "{{")?;
+    writeln!(f, "  \"engine\": \"prefill-chunk\",")?;
+    writeln!(f, "  \"ok\": true,")?;
+    writeln!(f, "  \"gpu\": \"{}\",", json_escape(gpu_name))?;
+    writeln!(f, "  \"gguf\": \"{}\",", json_escape(gguf))?;
+    writeln!(f, "  \"pos\": {pos},")?;
+    writeln!(f, "  \"n_tokens\": {n},")?;
+    writeln!(f, "  \"end_pos\": {},", pos + n)?;
+    writeln!(f, "  \"max_keys\": {max_keys},")?;
+    writeln!(f, "  \"slots\": {slots},")?;
+    writeln!(f, "  \"loaded_keys\": {loaded_keys},")?;
+    writeln!(f, "  \"load_ms\": {load_ms:.3},")?;
+    writeln!(f, "  \"layer_wall_ms\": {wall_ms:.3},")?;
+    writeln!(f, "  \"layer_gpu_ms\": {gpu_ms:.3},")?;
+    writeln!(f, "  \"embeddings_s\": {emb_s:.6},")?;
+    writeln!(f, "  \"tokens_per_s\": {:.3},", n as f64 / (wall_ms / 1e3).max(1e-9))?;
+    writeln!(f, "  \"checkpoint_slot_bytes\": {},", ckpt.slot_bytes)?;
+    writeln!(f, "  \"checkpoint_total_bytes\": {},", ckpt.total_bytes)?;
+    writeln!(f, "  \"checkpoint_files\": {},", ckpt.files)?;
+    writeln!(f, "  \"checkpoint_write_ms\": {:.3}", ckpt.write_ms)?;
+    writeln!(f, "}}")?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------- checkpoint helpers
 
 fn compact_kv(cache: &[u8], n_keys: usize, max_keys: usize) -> Vec<u8> {
@@ -1563,4 +2060,32 @@ fn cpu_attention_rows(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delta_header_roundtrip() {
+        let h = delta_header(16384, 8480, 500000, 12_345, 0xdead_beef_cafe_1234);
+        let (q0, n, max_keys, plen, hash) = parse_delta_header(&h).unwrap();
+        assert_eq!((q0, n, max_keys, plen, hash), (16384, 8480, 500000, 12_345, 0xdead_beef_cafe_1234));
+    }
+
+    #[test]
+    fn delta_sizes_match_the_runner() {
+        assert_eq!(delta_payload_len(16384, 2304), 21_023_744);
+        assert_eq!(DELTA_HEADER + delta_payload_len(16384, 2304), 21_023_808);
+        assert_eq!(delta_payload_len(8480, 2304), 10_906_624);
+        assert_eq!(4 * (DELTA_HEADER + delta_payload_len(16384, 2304)), 84_095_232);
+        assert_eq!(24 * (DELTA_HEADER + delta_payload_len(16384, 2304)), 504_571_392);
+    }
+
+    #[test]
+    fn attention_submit_shrinks_with_prefix() {
+        assert_eq!(attn_blocks_per_submit(32_768), 64);
+        assert_eq!(attn_blocks_per_submit(500_000), 4);
+        assert_eq!(attn_blocks_per_submit(16_384), 64);
+    }
 }
