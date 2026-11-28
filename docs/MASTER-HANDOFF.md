@@ -17,7 +17,8 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the current measurements.** 50
-  needs sparse KV, speculative decode, or early exit.
+  needs sparse KV or early exit; llama.cpp speculative decoding is **parked** (0.136x at
+  4K, best-case intrinsic 0.67-0.81x; only a native Rust verify kernel could revive it).
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -53,7 +54,7 @@ Consequences:
   inside 10 GiB (10.74 GB). Cold 0.19 GB = ~15 ms over PCIe.
 - Exact per-token traffic is **7.466 GB** (0c), not 6.11 or 7.21; at 255 GB/s that is
   **29.3 ms = 34.2 tok/s ceiling**. The measured kernel floor is **33.8 ms = 29.6 tok/s**.
-  **40 is not reachable serially.** It needs sparse KV, speculative decode, or early exit.
+  **40 is not reachable serially.** It needs sparse KV or early exit; llama.cpp spec is parked.
 - No 40 claim until one of those is measured end-to-end.
 
 ## 0c. Loop shape: 6 prelude + 3x12 core + 6 postlude (not 2x24)
@@ -93,7 +94,7 @@ automatic); early exit after pass 1 removes 1.84 GB/token including its KV slots
 quality-gated and unmeasured.
 
 Measured floor: **33.8 ms = 29.6 tok/s** (attention 17.54 + experts 9.25 + dense ~7).
-40 is not supported. 50 needs sparse KV, speculative decode, or early exit.
+40 is not supported. 50 needs sparse KV or early exit; llama.cpp spec is parked.
 
 ## 1. Hardware and model
 
@@ -287,11 +288,12 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: blk.1 attention-depth mix, multi-key softmax with bias table/zero sink,
    conv state; then 24 layers x 3 core passes at 4K.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
-5. Spec decode: 1.48-1.50 accepted/pass is a 1.5x multiplier, not standalone. Test the
-   500K rollback cost; if full KV is copied per draft, use a Rust multi-token verify kernel.
+5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
+   best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust
+   multi-token verify kernel remains the only revival path, after sparse KV.
 6. llama.cpp controls: `--cache-ram 0`, manual core pinning 6-17, newer Vulkan build check.
-7. End-to-end 500K/1M cold run only after the engine graph and one of sparse/spec works.
-   No 40/50 claim before that.
+7. End-to-end 500K/1M cold run only after the engine graph and sparse KV or early exit
+   works. No 40/50 claim before that.
 
 ## 8. Budget, constraints, do-not-claims
 
@@ -342,5 +344,6 @@ concurrency was measured and is **negative**: attention 17.54 + experts 9.25 = 2
 concurrent vs 27.01 ms serial. The measured kernel floor is **33.8 ms (29.6 tok/s)**; best
 interleave 33.0 ms (30.3). **40 at 500K is not supported by the measurements on this card.**
 A 4.0 GB hot cache fits only by cutting workspace, and the 0.4 GB cold path needs a CPU
-expert path, not PCIe. 50 needs sparse KV, speculative decode, or loop-aware weight reuse.
+expert path, not PCIe. 50 needs sparse KV or early exit; llama.cpp spec is parked, and a
+native Rust verify kernel is optional after sparse KV.
 The verified result remains **128K at 19.76 tok/s**.

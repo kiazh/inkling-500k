@@ -1,6 +1,6 @@
 # Autonomous log
 
-## 2026-11-27 Track B interim (updated with 4K wall time)
+## 2026-11-27 Track B verdict: llama.cpp spec is parked
 
 Suffix/PLD oracle on the real 128K prose trace: **1.48-1.50 accepted tokens per
 verification pass**, ~1.29 per generation step. Standalone gate >=2 not met.
@@ -25,7 +25,9 @@ blocker.
 
 Combined projection with sparse KV attention 8 ms: no-spec 43.6 tok/s; measured
 S=0.136 -> 5.9 tok/s; best-case intrinsic S=0.67-0.81 -> 29-35 tok/s. Below 45.
-128K wall-time run is in progress; park unless it changes the multiplier.
+**Verdict: park llama.cpp spec.** Cancel queued 128K spec runs; free the GPU for A/G.
+The 1.5-accepted oracle matters only for a native Rust multi-token verify kernel, and
+only after sparse KV works.
 
 ## 2026-11-27 start (initial state)
 
