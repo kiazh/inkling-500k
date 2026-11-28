@@ -31,3 +31,7 @@ bytemuck = { version = "1", features = ["derive"] }
 [[bin]]
 name = "layer-seq"
 path = "src/bin/layer-seq.rs"
+
+[[bin]]
+name = "type-test"
+path = "src/bin/type-test.rs"

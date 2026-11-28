@@ -441,3 +441,11 @@ both layers; GPU top-8 matches CPU. Raw: `results/raw/layer-seq/`.
 
 Cap: `attn_multikey` keeps scores in 1024 shared floats; the 4K graph needs a
 chunked/online-softmax kernel. The 48-slot scheduler is next.
+
+## Track E M3 type coverage (2026-11-27 late)
+
+`type-test` validates engine GEMVs on real GGUF rows: IQ4_XS output head rows
+0-255 (new kernel) 3.18e-7; IQ2_XXS/XS/S gate_up expert rows 0-255 (ported
+vk-bench kernels) 2.93e-3 / 7.81e-3 / 1.47e-3, relative 1.3-2.2e-7. blk.1 is
+fully covered by the existing types. Remaining: NVFP4 down, Q4_K/Q5_K, IQ3_XXS,
+the full 201024-row head, sampling.

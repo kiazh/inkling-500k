@@ -1,17 +1,31 @@
 # Autonomous log
 
-## 2026-11-27 Track B interim
+## 2026-11-27 Track B interim (updated with 4K wall time)
 
 Suffix/PLD oracle on the real 128K prose trace: **1.48-1.50 accepted tokens per
-verification pass**, ~1.29 per generation step. Standalone gate >=2 not met, but at 1.5x
-with ~1.2x verify cost it is ~33.8 -> 27 ms (37 tok/s) alone, and **~19-20 ms (50+)**
-combined with sparse KV attention at ~8 ms. Spec stays alive as a multiplier. Old DSpark
-48.4% screen is invalid for mainline (old drafter format); mainline DSpark is only ~1.1-1.2x.
-Critical open question: does the patched rollback copy the 4.6 GB KV per draft at 500K?
-If yes, llama.cpp spec is dead at 500K; the Rust multi-token verify kernel is required.
+verification pass**, ~1.29 per generation step. Standalone gate >=2 not met.
 
-Track A holds the GPU for a 128K sparse dump (~87 min prefill). Track B waits, then runs
-4K/128K wall-time and rollback-byte tests.
+4K wall time, temp 1.0, all GPU: control 35.18 tok/s; `ngram-map-k4v` n=2 m=3
+**4.79 tok/s = 0.136x**, mean len 2.05, 67 Vulkan `sched_graph_realloc` events in
+256 tokens. Draft time is only 0.56 ms total; the 53 s eval is graph rebuild, not
+attention or experts. A fixed-draft-length patch made it worse (2.84 tok/s,
+0.081x); it is reverted. Stock llama.cpp cannot measure the intrinsic verify cost
+at batch 1 on this Vulkan backend.
+
+Best-case intrinsic 4K evidence: the fixed-graph DSpark run measured a 4-token
+pass at 79.9 ms vs 25.95 ms plain (**3.08x**); mean len 2.44 -> 0.81x. A suffix
+mean of 2.05 at the same pass cost projects to 0.67x. Both are below the 1.15x
+park threshold.
+
+500K rollback: patched `n_rs_seq=8` skips the full KV checkpoint. 43/43 drafts
+at 4K logged `checkpoint_bytes=0 kv_data_copy=0`; recurrent rollback is an index
+change and attention rollback frees cells (metadata). The 4.6 GB KV is **not**
+copied. Spec is not dead at 500K from checkpoints; the verify pass cost is the
+blocker.
+
+Combined projection with sparse KV attention 8 ms: no-spec 43.6 tok/s; measured
+S=0.136 -> 5.9 tok/s; best-case intrinsic S=0.67-0.81 -> 29-35 tok/s. Below 45.
+128K wall-time run is in progress; park unless it changes the multiplier.
 
 ## 2026-11-27 start (initial state)
 
@@ -97,3 +111,12 @@ matches. Raw: results/raw/layer-seq/.
 
 Next: 48-slot scheduler, 4K chunked attention, then type coverage (IQ2/NVFP4/
 Q4_K/Q5_K/IQ3_XXS/IQ4_XS) and the 24-layer graph.
+
+## 2026-11-27 late - Track E M3 step 3 (type coverage)
+
+`type-test` on real GGUF rows, 256 rows/type: IQ4_XS output head 3.18e-7
+(new [iq4xs_gemv]); IQ2_XXS 2.93e-3 (rel 1.47e-7), IQ2_XS 7.81e-3 (2.17e-7),
+IQ2_S 1.47e-3 (1.26e-7) using the ported vk-bench kernels. blk.1 needs none of
+the missing types. Remaining: NVFP4 down (no kernel), Q4_K/Q5_K (no kernel),
+IQ3_XXS (no kernel/table), full 246 MB output head, sampling. Raw:
+results/raw/type-test/iq4xs-iq2.txt.

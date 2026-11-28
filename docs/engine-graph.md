@@ -455,3 +455,42 @@ shared. The scheduler must set window=0 for the 8 global visits and window=1024
 for the 40 SWA visits, and use the per-visit cache slot. `layer-seq --layer 0` and
 `--layer 5` validate the two attention modes; the 48-slot scheduler is the next
 step.
+
+## M3 step 3: type coverage (partial)
+
+`type-test` runs engine GEMV kernels on real GGUF rows and compares to CPU
+dequant/dot references. Command:
+
+```
+rust-engine/target/release/type-test.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+```
+
+256 rows per type, raw `results/raw/type-test/iq4xs-iq2.txt`:
+
+| Type | Tensor | max_abs | rel peak | Kernel |
+|---|---|---:|---:|---|
+| IQ4_XS | output.weight rows 0-255 | 3.18e-7 | 1.67e-7 | new `iq4xs_gemv` |
+| IQ2_XXS | blk.5 gate_up expert 0 rows 0-255 | 2.93e-3 | 1.47e-7 | ported vk-bench |
+| IQ2_XS | blk.9 gate_up expert 0 rows 0-255 | 7.81e-3 | 2.17e-7 | ported vk-bench |
+| IQ2_S | blk.16 gate_up expert 0 rows 0-255 | 1.47e-3 | 1.26e-7 | ported vk-bench |
+
+The IQ2 kernels are the vk-bench shaders; this pass proves they run unchanged on
+real GGUF expert slabs in the engine. The IQ4_XS kernel is new; its block layout
+(`d`, `scales_h`, `scales_l[4]`, `qs[128]` = 136 B) was checked one-hot against
+the CPU dequant before the row runs.
+
+blk.1 needs none of the remaining types; it is fully covered by IQ1_S, Q2_0,
+Q6_K, Q8_0, BF16, and F32. Remaining gaps for a 24-layer 4K graph:
+
+- **NVFP4 down** (7 layers, type 40): no kernel. Needs the E4M3 block scales and
+  FP4 codebook from `block_nvfp4`. Not attempted in this pass.
+- **Q4_K / Q5_K** (layers 18-23 dense, types 12/13): no kernel. Block layouts are
+  144 B / 176 B with 6-bit scales; not attempted.
+- **IQ3_XXS** (3 q tensors, layers 20-22, type 18): no kernel; needs the
+  `iq3xxs_grid` and sign table, not present in the engine tables.
+- **Full output head**: only rows 0-255 were run. The full 201024x2304 tensor is
+  246 MB; uploading it alongside the resident llama servers was not attempted.
+- **Sampling / logit softcap**: not written.
+
+These are exact gaps, not measured failures. The 4K 24-layer graph cannot run
+until at least NVFP4 and Q4_K/Q5_K are implemented.

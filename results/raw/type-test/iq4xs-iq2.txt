@@ -1,0 +1,9 @@
+== type-test: real GGUF rows, 256 rows/type ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+IQ4_XS row 1: gpu=-0.32666752 cpu=-0.3266678356141375 | rows0..3 gpu=[-0.22970946, -0.32666752, 0.22091898, -0.74944586] cpu=[-0.22970939, -0.32666785, 0.22091897, -0.74944603]
+IQ4_XS output head                 rows=256   max_abs=3.182e-7 rel_peak=1.673e-7  PASS
+IQ2_XXS                            rows=256   max_abs=2.930e-3 rel_peak=1.471e-7  PASS
+IQ2_XS                             rows=256   max_abs=7.812e-3 rel_peak=2.165e-7  PASS
+IQ2_S                              rows=256   max_abs=1.465e-3 rel_peak=1.261e-7  PASS
+RESULT: PASS
