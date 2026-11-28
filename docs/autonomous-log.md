@@ -739,3 +739,17 @@ rows/12 blocks, not 28. Fixed (shared x 3072, load n_blocks*elems, 21-row K-O,
 2-row Q8-O). dense-diff real rows: 8 shapes <=4.8e-7. Layer 0 1.67e-6, layer 18
 1.91e-6 vs corrected host. K occupancy 9/64 -> 252/256. Full rerun still blocked
 by 500K server at 8.51 GB; no new tok/s.
+
+## 2026-11-28 - Track E M13: dense fast path fixed
+
+Root cause: fast dense kernels staged only x[2304], but O input is 3072 wide; K-type O has
+12 blocks, so 28 rows overflow 256 threads. Fixed: shared x 3072, load n_blocks*256 (K) /
+n_blocks*32 (Q8_0), K-O 21 rows/256, Q8-O 2 rows/256. Validated blk.0 Q6_K/Q8_0 and blk.18
+Q4_K/Q5_K/Q6_K/Q5_K at 1.19e-7..4.77e-7; layer 0 1.67e-6, layer 18 1.91e-6. K dense
+occupancy 9/64 -> 252/256.
+
+No clean speed: 500K server time-slices the GPU; isolated samples <1..33 ms, minimum-of-3
+dense gain within noise. One-buffer graph cannot allocate (500K server at 98,304 tokens,
+8.51 GB local; graph 7.97 GiB). 23.37 tok/s stands. Commits 55a26ab, 6022117.
+
+Next: clean profile/rerun after 500K exits; then Track K PPL variants.

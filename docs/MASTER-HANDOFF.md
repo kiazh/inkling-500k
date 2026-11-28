@@ -465,9 +465,21 @@ host; the old dense path is exact. Reverted rather than ship a mapping bug.
 No new full-graph tok/s: Track I's 500K server holds 9.14 GB local; the graph needs 7.97
 GiB and cannot allocate. The M11 **23.37 tok/s** stands.
 
-**Next edge:** fix the dense fast-path mapping (Q4_K/Q5_K/Q6_K/Q8_0), validate layer 0
-exact, then profile/optimize dense — it is 53% of the bytes. Re-run the one-buffer graph
-when the 500K server releases the GPU.
+M13 (`55a26ab`, `6022117`): dense fast path fixed. Root cause: every fast dense kernel
+staged only `x[2304]`, but the O projection input is **3072** wide; the K-type O has 12
+blocks, so 28 rows overflow a 256-thread workgroup. Fixes: shared x 3072, load
+`n_blocks*256` (K types) / `n_blocks*32` (Q8_0), K-O 21 rows/256, Q8-O 2 rows/256.
+Validation: blk.0 Q6_K/Q8_0/Q8_0/Q8_0 and blk.18 Q4_K/Q5_K/Q6_K/Q5_K all 1.19e-7 to
+4.77e-7; layer 0 end-to-end **1.67e-6**, layer 18 (21-row K-O) **1.91e-6**. K dense
+occupancy 9/64 -> 252/256 active threads.
+
+No clean speed: the 500K server time-slices the GPU, so single-layer samples were <1 to
+33 ms; minimum-of-3 dense gain is within noise. The one-buffer graph still cannot
+allocate (500K server at 98,304 tokens, 8.51 GB local, 7.97 GiB graph). **23.37 tok/s**
+stands; no 30+ claim.
+
+**Next edge:** clean timestamp profile and one-buffer re-run when the 500K server exits;
+then measure whether the dense fix moves 23.37 toward 30+.
 
 Commands:
 
@@ -499,9 +511,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M12 profile shows dense projections are 53% of weight traffic (1,302
-   MB/token); head 40.2 GiB/s is instruction-bound. M13: fix dense fast-path mapping,
-   optimize Q4_K/Q5_K/Q6_K/Q8_0, re-run one-buffer after 500K releases GPU.
+3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
+   1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
+   one-buffer re-run after 500K exits; target 30+ at 4K.
 4. **Global cross-pass KV sharing: validated at 32K, 500K fits.** PPL +6.27/6.39%; 32K
    decode 31.14; 500K KV 2,256.75 MiB, adapter 9,509 MiB, ncmoe8. The 500K cold run is in
    progress (6,144/500,010 at 27.05 tok/s, ETA 8-15 h). Decode is the remaining unknown.
