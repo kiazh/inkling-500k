@@ -1382,3 +1382,15 @@ Caveat: attention is still the one-key token-0 stub. Real 4K attention +9.57 ms/
 27.0 tok/s projected. Next batch (rel-bias table precompute, attn_fast_b, ctx4096 KV) is
 written and waiting for the GPU. No 30+ at real 4K yet; no 50 claim. Commit ef3a665;
 docs/decode-opt.md. This is progress, not a wall.
+
+## 2026-11-28 - M14: bias-table and barrier rejected; smem MLP kernel ready
+
+Precomputed relative-bias table is correct (1.25e-8) but slower: 0.671 vs 0.440 ms at 4096
+keys; the 16-term dot is L1-resident and the table lookup is worse. Compute-only barrier was
+wrong and slower. Not wired.
+
+New: 4096 keys at 0.266 ms = ~770 ns/key/cluster, one DRAM round trip/key with no MLP.
+attn_fast_smem stages 64-key K/V tiles (10 KB) so 64 keys are in flight; compiles and is
+wired to attn4k-test --smem. Next batch validates token 149877, ctx4096 timing, ablations,
+and attn_fast vs smem at 4096/1024. Need <=0.12 ms global / 0.08 SWA for 30+ at true 4K.
+No 30+/50 claim yet. Progress, not a wall.
