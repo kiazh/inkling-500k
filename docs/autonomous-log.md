@@ -23,10 +23,15 @@ known blk.3 q4-flip cluster. 16K chunk: **chunk 0 36,476.8 ms = 449 tok/s**
 adds 13.4 s GPU. Checkpoint 505.23 MB for 24 slots, 1.06 s reload, boundary
 1.05e-5.
 
-48 visits did not land: controlled Q/K/V/FFN inputs, the 4-query message mix,
-and 48 per-visit slots are absent. First hard edge: 48 slots at 32K keys is
-2.01 GB KV vs 0.505 GB now (+1.50 GB) on a 6.97 GB peak; ring-buffered SWA slots
-(KV 392 MB) plus the control buffers still leave <0.4 GB. No 48-visit number.
+48 visits: the scheduler, 48 slots, true block-start FFN mix, and the loop
+control op are now in the host behind `--visits48`. The control op matches f64
+at 7.5e-6/7.9e-6 cos 1.0; prelude visits 0-5 are bit-identical to the validated
+pass-0 chain; pass-0 visits 0-13 match CPU at cos 1.0 with top-8 exact (visit 6,
+the true block-start mix, 9.5e-6); the full 48-visit sequence is finite at 16
+tokens. Not yet validated: pass-1/2 controlled-layer CPU reference and the
+48-slot checkpoint. The 16K 48-visit run was not measured (another GPU job was
+resident); no 48-visit tok/s. The idle budget is 9.26 GB and the 48 config uses
+~8.6 GB; the earlier 7.32 GB failures were a concurrent graph48 process.
 
 Projection for the 24-layer pass-0 chain from the measured chunk slope
 `31.786 + 4.691*(c+1)` s: 64K 174 s (376 tok/s), 128K 423 s (310), 500K 3,312 s
@@ -1419,3 +1424,12 @@ Validation script with OOM retries is ready, waiting on the GPU watcher. Next wi
 control reordering. The 64 MB staging experiment was reverted (dbb807b): it exhausted the
 host-visible heap at 4.07 GB because large uploads stopped reusing the staging buffer;
 256 MB staging is required. No new tok/s; 30.24 real 4K stands. Progress, not a wall.
+
+## 2026-11-28 - active: 48-visit prefill, KV synth context failure, M14 wait
+
+Prefill-chain 48-visit run active. run36 24-layer validation: attention self-checks
+2e-6..4.5e-6, MoE ids exact, but blk.3 has 2 q4-byte mismatches and stage diffs up to
+1.7e-2 (known quantization sensitivity); run37 16K in progress. Cross-layer KV synth
+g2-r4 failed context init (unordered_map::at) after 11.6 s, no PPL; global baseline
+reproduced 8.9100. M14 q8warp-1key log stops at layer 12, no token yet; waiting GPU.
+No 50 claim; work active.
