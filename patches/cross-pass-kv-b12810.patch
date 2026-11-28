@@ -53,7 +53,7 @@ index 85b97dd..fcf41ee 100644
      std::vector<loop_layer> loop_layers;
  
 diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
-index 48fd203..935d6de 100644
+index 48fd203..23086df 100644
 --- a/src/models/inkling2-loop.cpp
 +++ b/src/models/inkling2-loop.cpp
 @@ -1,9 +1,22 @@
@@ -142,15 +142,7 @@ index 48fd203..935d6de 100644
  
      // expand to the cache slots before load_tensors() allocates the layers and the memory
      hparams.n_layer_all = n_slot;
-@@ -96,7 +152,6 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
-     const auto prelude_blocks = blocks;
-     // debug: build only the prelude, for a fast long-context attention-input dump
-     const bool prelude_only = getenv("INKLING_PRELUDE_ONLY") != nullptr;
--    bool stop_early = false;
-     if (!prelude_only) {
-     for (uint32_t pass = 0; pass < m.n_passes; ++pass) {
-         // the bank of the previous pass: its blocks after the first core block, and its output
-@@ -109,39 +164,29 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+@@ -109,14 +165,17 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
              blocks = prelude_blocks;
          }
          for (int ip = start; ip < end; ++ip) {
@@ -166,30 +158,19 @@ index 48fd203..935d6de 100644
              }
              const auto & loop = m.loop_layers[ip - start];
 -            cur = build_layer(il, ip, cur, blocks, mix(bank, bank_out, loop.msg_query), &loop);
--        }
--        // debug: stop after a chosen pass for hidden-state comparison
--        if (const char * sp = getenv("INKLING_STOP_PASS")) {
--            if (pass == (uint32_t) atoi(sp)) {
--                stop_early = true;
--                break;
--            }
 +            cur = build_layer(il, ip, cur, blocks, mix(bank, bank_out, loop.msg_query), &loop,
 +                    kv_read_only, conv_store_post);
          }
-     }
- 
--    if (!stop_early) {
--        for (int il = end; il < m.n_phys; ++il) {
--            res->t_layer_inp[visit++] = cur;
--            cur = build_layer(il, il, cur, blocks);
--        }
--    } else {
+         // debug: stop after a chosen pass for hidden-state comparison
+         if (const char * sp = getenv("INKLING_STOP_PASS")) {
+@@ -133,15 +192,15 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+             cur = build_layer(il, il, cur, blocks);
+         }
+     } else {
 -        while (visit < n_layer) {
--            res->t_layer_inp[visit++] = cur;
--        }
-+    for (int il = end; il < m.n_phys; ++il) {
-+        res->t_layer_inp[visit++] = cur;
-+        cur = build_layer(il, il, cur, blocks);
++        while (visit < m.n_visits()) {
+             res->t_layer_inp[visit++] = cur;
+         }
      }
      } else {
 -        while (visit < n_layer) {

@@ -616,8 +616,8 @@ not build K/V; the 40 SWA visits keep separate KV. Slots 48 -> 44; 4K KV
 Quality (q4 KV, all-GPU, 4K context, War and Peace): baseline 9.3410 / 8.3848 /
 8.5989 at 4,096 / 16,384 / 28,672 tokens; global 9.9156 / 8.9100 / 9.1488
 (+6.15 / +6.27 / +6.39%). All-core 13.2119 (+57.6%) and SWA-only 10.1929
-(+21.6%) are rejected. Pass1-only 8.8676 (+5.76%) is a secondary that saves
-half as much KV.
+(+21.6%) are rejected. Pass1-only 8.8676 (+5.76%) also passes PPL but its decode
+run failed under contention and it saves half as much KV; not pursued.
 
 32K server, 32,554 prompt, 128 tokens: baseline 66.78 prefill / 30.44 decode /
 29.46 at temp 1.0; global 67.72 / 31.14 / 30.16 (+2.3% decode). Coherent

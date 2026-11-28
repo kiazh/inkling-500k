@@ -20,10 +20,11 @@ against llama.cpp b12810 `ca123ba76`. Private tree:
 4. **Sharing all core layers is rejected.** All-core gives the same byte win
    (SWA KV is only 47 MB) but PPL 13.2119 (**+57.6%**). SWA-only is also
    rejected: 10.1929 (**+21.6%**) and it saves only 23.6 MB/token.
-5. **Pass-1-only is a viable secondary.** PPL 8.8676 (+5.76%) at 16,384 tokens
-   and 9.0740 (+5.53%) at 28,672 tokens, but it saves only 1,164 MB/token
-   (global 8 -> 6, SWA 40 -> 30), so its ceiling is ~40.5 tok/s. It is not the
-   chosen path because global-only saves twice the KV at similar quality.
+5. **Pass-1-only also lands inside the PPL gate, but is not pursued.** PPL
+   8.8676 (+5.76%) at 16,384 tokens and 9.0740 (+5.53%) at 28,672 tokens, but
+   its decode run failed under Track E contention and it saves only 1,164
+   MB/token (global 8 -> 6, SWA 40 -> 30), so its ceiling is ~40.5 tok/s.
+   Global-only saves twice the KV at similar PPL and is the chosen path.
 
 ## What was changed
 
