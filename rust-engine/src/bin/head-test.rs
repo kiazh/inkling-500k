@@ -75,9 +75,42 @@ fn iq4xs_row_dot(raw: &[u8], x: &[f32]) -> f64 {
     acc
 }
 
+fn rms_norm(x: &[f32], w: &[f32], eps: f32) -> Vec<f32> {
+    let mut s = 0.0f64;
+    for &v in x { s += (v as f64) * (v as f64); }
+    let inv = 1.0 / ((s / x.len() as f64) + eps as f64).sqrt();
+    x.iter().zip(w).map(|(&v, &wv)| (v as f64 * inv * wv as f64) as f32).collect()
+}
+
+fn depth_mix_cpu(states: &[Vec<f32>], q: &[f32], eps: f32) -> Vec<f32> {
+    let n = states[0].len();
+    let ns = states.len();
+    let mut inv = Vec::with_capacity(ns);
+    let mut sc = Vec::with_capacity(ns);
+    for s in states {
+        let n2: f64 = s.iter().map(|v| (*v as f64) * (*v as f64)).sum();
+        inv.push(1.0 / ((n2 / n as f64) + eps as f64).sqrt());
+    }
+    for k in 0..ns {
+        let d: f64 = states[k].iter().zip(q).map(|(&a, &b)| a as f64 * b as f64).sum();
+        sc.push(d * inv[k] / (n as f64).sqrt());
+    }
+    let m = sc.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let den: f64 = sc.iter().map(|s| (s - m).exp()).sum();
+    (0..n)
+        .map(|i| {
+            (0..ns)
+                .map(|k| ((sc[k] - m).exp() / den) * states[k][i] as f64 * inv[k])
+                .sum::<f64>() as f32
+        })
+        .collect()
+}
+
 fn main() -> Result<()> {
-    let model = std::env::args()
-        .nth(1)
+    let args: Vec<String> = std::env::args().collect();
+    let model = args
+        .get(1)
+        .cloned()
         .unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
     let g = Gguf::open(&model)?;
     let t = g.tensor_required("output.weight")?;
@@ -91,9 +124,30 @@ fn main() -> Result<()> {
     let softcap = g
         .meta_f32("inkling2_loop.final_logit_softcapping")
         .unwrap_or(30.0);
-    let x: Vec<f32> = (0..N_EMBD)
-        .map(|i| (((i * 13 + 7) % 19) as f32 - 9.0) * 0.1)
-        .collect();
+    let state_paths: Vec<String> = args.iter().enumerate()
+        .filter(|(_, a)| a.as_str() == "--state")
+        .filter_map(|(i, _)| args.get(i + 1).cloned()).collect();
+    let out_x = args.iter().position(|a| a == "--out-x")
+        .and_then(|i| args.get(i + 1)).cloned();
+    let x: Vec<f32> = if state_paths.is_empty() {
+        (0..N_EMBD)
+            .map(|i| (((i * 13 + 7) % 19) as f32 - 9.0) * 0.1)
+            .collect()
+    } else {
+        let states: Vec<Vec<f32>> = state_paths.iter()
+            .map(|p| Ok(bytes_to_f32(&std::fs::read(p)?)))
+            .collect::<Result<Vec<_>>>()?;
+        for s in &states { if s.len() != N_EMBD { bail!("state must be {N_EMBD} f32"); } }
+        let q = bytes_to_f32(&g.read_tensor(g.tensor_required("output_res_query.weight")?)?);
+        let eps = g.meta_f32("inkling2_loop.attention.layer_norm_rms_epsilon").unwrap_or(1e-6);
+        let mixed = depth_mix_cpu(&states, &q, eps);
+        let w = bytes_to_f32(&g.read_tensor(g.tensor_required("output_norm.weight")?)?);
+        let x = rms_norm(&mixed, &w, eps);
+        if let Some(p) = &out_x { std::fs::write(p, f32_bytes(&x))?; }
+        println!("output mix: {} states, mix[0..4]={:?} norm[0..4]={:?}",
+            states.len(), &mixed[..4], &x[..4]);
+        x
+    };
     println!("== head-test: IQ4_XS output head rows={n_rows} vocab={unpadded} ==");
 
     // CPU reference over all rows.

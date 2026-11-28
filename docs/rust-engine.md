@@ -527,3 +527,11 @@ slots, and the single-process output mix/head.
 
 Gate not reached: layer runner has no per-input control. Message mix 2.50e-6,
 control op 2.08e-6, pass-0 layer23 36.24e-6. No controlled pass-1 layer number.
+
+## Track E M9 (2026-11-27 late)
+
+Control gate passed: blk.6 pass 1 messages 6.68e-6, ctrl Q/K/V 9.54e-6, FFN
+control 9.54e-6, layer out 3.82e-6, top-8 exact. Three model-fidelity fixes:
+non-block-start residual join, block-start FFN mix state list, and a
+TRANSFER->COMPUTE barrier (the control/mix copies were racing). M7 pass-0
+numbers for layers >= 6 are superseded; the 48-visit order is being re-run.

@@ -1,0 +1,51 @@
+== layer-attn: blk.10 full layer, one token ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 5.1 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 7520256 B, k 2506752 B, v 2506752 B, o 7520256 B, gate 7520256 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.03 s  qrange=[-10.305,15.197] krange=[-3.834,12.470] out[0..4]=[-0.2241957, 0.5684128, 0.4731498, 0.09773635]
+full cpu ref: ids=[74, 38, 72, 37, 34, 64, 15, 1] margin8-9=4.207e-3 weights=[1.7907906, 1.5183626, 1.0675995, 1.1073177, 0.6972906, 0.44932145, 0.5330537, 0.8362638] layer[0..4]=[-0.16996513, 1.0546143, 0.76284575, 1.6593543] (0.14 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 394.6 ms
+gpu chain: 0.78 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=1.788e-6 rel_peak=3.591e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=1.858e-6 rel_peak=3.832e-7  PASS
+Q clip                           n=3072  max_abs=5.722e-6 rel_peak=3.765e-7  PASS
+K raw Q8_0                       n=1024  max_abs=1.657e-6 rel_peak=2.439e-7  PASS
+K conv tap3                      n=1024  max_abs=3.815e-6 rel_peak=1.488e-7  PASS
+V conv tap3                      n=1024  max_abs=2.205e-6 rel_peak=3.130e-7  PASS
+K clip                           n=1024  max_abs=2.384e-6 rel_peak=1.912e-7  PASS
+V raw Q8_0                       n=1024  max_abs=1.952e-6 rel_peak=4.391e-7  PASS
+V rms head                       n=1024  max_abs=2.623e-6 rel_peak=3.959e-7  PASS
+R raw                            n=384   max_abs=1.727e-6 rel_peak=4.187e-7  PASS
+R clip                           n=384   max_abs=3.815e-6 rel_peak=5.190e-7  PASS
+sink BF16                        n=24    max_abs=1.465e-6 rel_peak=2.047e-7  PASS
+rel bias row0 - sink             n=24    max_abs=2.394e-6 rel_peak=2.242e-7  PASS
+attention (one key)              n=3072  max_abs=2.993e-7 rel_peak=4.642e-8  PASS
+gate Q8_0                        n=3072  max_abs=1.850e-6 rel_peak=3.546e-7  PASS
+gated attention                  n=3072  max_abs=1.230e-6 rel_peak=3.388e-7  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=3.521e-7 rel_peak=3.928e-7  PASS
+attn_post_conv tap3              n=2304  max_abs=3.934e-6 rel_peak=3.152e-7  PASS
+q4 cache exact: true
+full: gpu top8 ids=[74, 38, 72, 37, 34, 64, 15, 1] cpu ids=[74, 38, 72, 37, 34, 64, 15, 1] match=true
+ffn depth mix                    n=2304  max_abs=7.629e-6 rel_peak=6.559e-7  PASS
+ffn norm                         n=2304  max_abs=2.623e-6 rel_peak=7.064e-7  PASS
+router logits (ffn)              n=128   max_abs=2.117e-6 rel_peak=3.498e-7  PASS
+gate_up raw (full)               n=18432 max_abs=4.502e-2 rel_peak=5.981e-7  PASS
+situ (full)                      n=9216  max_abs=9.459e-6 rel_peak=1.279e-6  PASS
+down raw (full)                  n=18432 max_abs=2.896e-2 rel_peak=9.974e-7  PASS
+moe sum (full)                   n=2304  max_abs=4.954e-6 rel_peak=9.438e-7  PASS
+ffn post conv (full)             n=2304  max_abs=1.526e-5 rel_peak=7.226e-7  PASS
+layer out (full)                 n=2304  max_abs=1.526e-5 rel_peak=6.961e-7  PASS
+layer out[0..8] gpu=[-0.16996631, 1.0546129, 0.76284504, 1.6593548, 2.6770766, -2.662511, -1.9038091, 3.3951871]
+layer out[0..8] cpu=[-0.16996513, 1.0546143, 0.76284575, 1.6593543, 2.677076, -2.6625128, -1.9038119, 3.395188]
+dumped layer_out_gpu.bin / layer_out_cpu.bin to ..\results\raw\m9\p0\l10
+checksums: xin=0.160529 Q=109.592354 K=-0.557381 V=-37.268484 R=-2.528358 attn=-67.865498 gated=-31.033837 O=7.828529 out=-1.127625
+attn out[0..8] gpu=[-0.2241963, 0.5684129, 0.47314966, 0.09773631, 0.17146896, -1.1464309, 0.16458842, 0.38030884]
+attn out[0..8] cpu=[-0.2241957, 0.5684128, 0.4731498, 0.09773635, 0.17146891, -1.1464312, 0.16458827, 0.38030845]
+dumped attention vectors and q4 caches to ..\results\raw\m9\p0\l10
+elapsed 0.42 s
+RESULT: PASS

@@ -418,3 +418,16 @@ threshold needed. Commits 73ca48d, 0582746; docs/sparse-kv.md.
 
 Next lever: early exit loop.count=2 (remove one core pass, ~5.6 GB/token, ~22 ms/45 tok/s),
 quality-gated. Launching Track H.
+
+## 2026-11-27 late - Track E M9: control gate, three fidelity fixes
+
+blk.6 pass 1 with real loop control passes: messages 6.68e-6, ctrl q/k/v
+9.54e-6, ffn control 9.54e-6, layer out 3.82e-6, top-8 exact. Raw
+results/raw/m9/p1/layer6.txt.
+
+Three fixes from inkling2.cpp: (1) non-block-start layers must add inpSA to
+attn_out before the FFN mix and to the layer output; (2) block-start FFN mixes
+include the just-pushed inpSA; (3) Gpu::barrier now covers TRANSFER->COMPUTE,
+because the control/mix buffer copies were racing (blk.8 flipped between 9.8e-6
+and 1.2e-1). M7 pass-0 numbers for layers >= 6 are superseded and the 48 visits
+are being re-run on the corrected residual stream.

@@ -837,3 +837,40 @@ Still required for the true graph:
 4. Output mix/head/softcap/sampler, then a process-local tok/s.
 
 No 40/50 claim and no 48-visit tok/s.
+
+## M9 correctness fixes before the 48-visit run
+
+Three model-fidelity fixes, all taken from `inkling2.cpp`:
+
+1. **Ordinary residual join.** For non-block-start layers the reference sets
+   `cur = inpSA + attn_out` before the FFN mix, and the layer output is
+   `inpSA + attn_out + ffn_out`. The runner mixed and returned
+   `attn_out + ffn_out` only. Fixed in both the CPU reference and the GPU path
+   (`add.comp`); blk.1 with the residual passes at **3.82e-6**, top-8 exact.
+2. **Block-start FFN mix.** At `ip % 6 == 0` (layers 6/12/18) the just-pushed
+   `inpSA` is part of `blocks`, so the FFN mix is
+   `[x0, prior block states, inpSA, cur]`, not `[x0, cur]`. Fixed; the old
+   layer-6 output (8.58e-6 against the old reference) had the wrong top-8.
+3. **Transfer barrier.** `Gpu::barrier` fenced only COMPUTE->COMPUTE. The
+   buffer copies feeding the depth-mix and control kernels are TRANSFER ops,
+   so the dependency was missing. The same blk.8 pass-1 run flipped between
+   9.8e-6 and 1.2e-1 before the fix; two identical runs now give 9.775e-6.
+
+The M7 pass-0 layer numbers >= 6 were measured against a CPU reference that
+shared fixes 1 and 2, so they are superseded. The 48-visit order is being
+re-run on the corrected stream.
+
+## M9 control gate: blk.6 pass 1
+
+`mix(bank=[p0 l17, p0 l11], msg_query)` -> 4 messages, then control on Q/K/V
+and FFN with the real `blk.6.loop_*_ctrl_*` weights:
+
+| stage | n | max_abs | rel |
+|---|---:|---:|---:|
+| messages (4) | 2304 each | 6.68e-6 | 4.3e-7 |
+| ctrl q / k / v | 2304 each | 9.54e-6 | 9.6e-7 |
+| ffn control | 2304 | 9.54e-6 | 3.8e-7 |
+| **blk.6 pass-1 layer out** | 2304 | **3.82e-6** | **3.9e-7** |
+
+Top-8 exact. Raw `results/raw/m9/p1/layer6.txt`. This validates the control
+path; the layer number will be re-measured with the corrected prelude/bank.

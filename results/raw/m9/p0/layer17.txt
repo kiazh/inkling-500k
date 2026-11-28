@@ -1,0 +1,51 @@
+== layer-attn: blk.17 full layer, one token ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 4.5 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 5806080 B, k 2506752 B, v 2506752 B, o 7520256 B, gate 5806080 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.04 s  qrange=[-15.119,16.102] krange=[-8.071,10.240] out[0..4]=[0.007851471, -0.0066979113, 0.46844825, -0.74855155]
+full cpu ref: ids=[5, 103, 85, 95, 19, 36, 61, 29] margin8-9=8.354e-3 weights=[1.5633525, 1.4233283, 1.0230817, 1.2038846, 0.8501483, 0.7219114, 0.6241763, 0.590117] layer[0..4]=[-0.29529738, 0.732118, 3.375011, 0.5452557] (0.18 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 429.9 ms
+gpu chain: 1.31 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=3.815e-6 rel_peak=4.576e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=2.914e-6 rel_peak=4.992e-7  PASS
+Q clip                           n=3072  max_abs=4.232e-6 rel_peak=2.628e-7  PASS
+K raw Q8_0                       n=1024  max_abs=2.362e-6 rel_peak=4.067e-7  PASS
+K conv tap3                      n=1024  max_abs=7.272e-6 rel_peak=3.816e-7  PASS
+V conv tap3                      n=1024  max_abs=1.907e-6 rel_peak=6.469e-7  PASS
+K clip                           n=1024  max_abs=3.815e-6 rel_peak=3.725e-7  PASS
+V raw Q8_0                       n=1024  max_abs=1.198e-6 rel_peak=5.004e-7  PASS
+V rms head                       n=1024  max_abs=2.623e-6 rel_peak=3.816e-7  PASS
+R raw                            n=384   max_abs=2.402e-6 rel_peak=4.394e-7  PASS
+R clip                           n=384   max_abs=3.576e-6 rel_peak=5.227e-7  PASS
+sink BF16                        n=24    max_abs=1.792e-6 rel_peak=1.707e-7  PASS
+rel bias row0 - sink             n=24    max_abs=3.170e-6 rel_peak=1.678e-7  PASS
+attention (one key)              n=3072  max_abs=9.312e-7 rel_peak=1.708e-7  PASS
+gate Q6_K                        n=3072  max_abs=2.706e-6 rel_peak=4.550e-7  PASS
+gated attention                  n=3072  max_abs=1.108e-6 rel_peak=1.078e-6  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=1.273e-7 rel_peak=5.012e-7  PASS
+attn_post_conv tap3              n=2304  max_abs=1.431e-6 rel_peak=6.055e-7  PASS
+q4 cache exact: true
+full: gpu top8 ids=[5, 103, 85, 95, 19, 36, 61, 29] cpu ids=[5, 103, 85, 95, 19, 36, 61, 29] match=true
+ffn depth mix                    n=2304  max_abs=9.537e-7 rel_peak=1.168e-7  PASS
+ffn norm                         n=2304  max_abs=1.907e-6 rel_peak=2.561e-7  PASS
+router logits (ffn)              n=128   max_abs=1.258e-6 rel_peak=1.779e-7  PASS
+gate_up raw (full)               n=18432 max_abs=3.993e-2 rel_peak=3.746e-7  PASS
+situ (full)                      n=9216  max_abs=6.078e-6 rel_peak=4.688e-7  PASS
+down raw (full)                  n=18432 max_abs=2.875e-2 rel_peak=6.816e-7  PASS
+moe sum (full)                   n=2304  max_abs=5.960e-6 rel_peak=5.343e-7  PASS
+ffn post conv (full)             n=2304  max_abs=1.335e-5 rel_peak=4.854e-7  PASS
+layer out (full)                 n=2304  max_abs=1.526e-5 rel_peak=6.069e-7  PASS
+layer out[0..8] gpu=[-0.29529607, 0.7321183, 3.375011, 0.5452565, 1.7332745, 0.4601732, 0.18207264, 0.27555668]
+layer out[0..8] cpu=[-0.29529738, 0.732118, 3.375011, 0.5452557, 1.7332749, 0.4601739, 0.18207283, 0.27555707]
+dumped layer_out_gpu.bin / layer_out_cpu.bin to ..\results\raw\m9\p0\l17
+checksums: xin=-59.156498 Q=3.682618 K=-4.665823 V=25.106709 R=32.838621 attn=40.315582 gated=4.702147 O=2.908704 out=16.620206
+attn out[0..8] gpu=[0.007851236, -0.00669828, 0.4684488, -0.7485517, 0.54302746, 0.14135224, -0.0059389523, 0.56163305]
+attn out[0..8] cpu=[0.007851471, -0.0066979113, 0.46844825, -0.74855155, 0.5430274, 0.14135206, -0.0059392154, 0.5616327]
+dumped attention vectors and q4 caches to ..\results\raw\m9\p0\l17
+elapsed 0.45 s
+RESULT: PASS
