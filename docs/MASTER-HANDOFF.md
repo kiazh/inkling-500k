@@ -399,7 +399,21 @@ router logits, picks top-8 on the host, and uploads eight expert matrices. A sin
 buffer needs GPU-side top-8 plus a dynamic expert-offset GEMV (llama.cpp `mul_mat_id`).
 The existing offset kernels take a fixed expert offset.
 
-Fast attention is ready but unwired: 0.252 ms at 4K global, 0.192 ms SWA. Head 40 GiB/s.
+M10 (`743360a`, `3a7e929`, `109e164`): GPU-side routing and dynamic expert offsets are in.
+`router_top8.comp` reads the 128 logits, selection bias, and expert scales, and writes ids,
+gate/up scales, and effective down weights; six `*_gemv_dyn` kernels compute the matrix
+offset on device. Validated on real router output: layers 0/5/11/16 and blk.6 pass 1 all
+match host routing (2.86e-6 to 1.53e-5). The full 48-visit `--gpu-route` chain is 48/48;
+final l23 matches the host-routed graph at **2.29e-5** (2.88e-7 rel).
+
+GPU-chain sum is **65.60 ms across 48 submits** (avg 1.37, min 1.05, max 2.04), still not
+a tok/s. Residency fits: gate/up 4.42 GB + down 3.14 + dense 0.75 + head 0.25 = **7.97 GiB**
+against a 9.21 GiB device-local budget, leaving ~1.2 GiB for activations.
+
+**Remaining edge:** a one-command-buffer runner with a persistent weight cache keyed by
+physical layer, a reusable activation set, and a 48-visit barrier/state plan. That is code,
+not memory or a missing kernel. Reference mismatch is unchanged: Rust greedy 149877 vs
+llama.cpp 1513.
 
 Commands:
 
@@ -431,9 +445,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M9 true 48 visits run, worst 6.87e-5, top-8 exact; GPU-chain sum
-   52.31 ms across 48 submits. M10: GPU-side top-8 routing + dynamic expert-offset GEMV
-   (`mul_mat_id`), one command buffer, process-local ms/token, then fix the pass-1 drift.
+3. Engine Track E: M10 GPU routing + dynamic expert offsets, 48/48, final matches host
+   at 2.29e-5, 65.60 ms across 48 submits. M11: one command buffer, persistent weight
+   cache, reusable activations, 48-visit barrier/state; process-local ms/token and tok/s.
 4. **Global cross-pass KV sharing: the one live 50 path.** PPL 8.9100 vs 8.3848 (+6.3%),
    global KV 8 -> 4 visits (~4.6 -> 2.3 GB). Validate at 32K, measure decode/KV, then
    500K allocation and quality. If +6.3% holds, total ~5.1 GB/token -> 50 at 255 GB/s.

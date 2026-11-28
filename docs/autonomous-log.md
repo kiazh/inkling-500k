@@ -592,3 +592,15 @@ Full 48-visit chain with --gpu-route: 48/48 pass, final l23 vs host path
 2.29e-5. GPU-chain sum 65.60 ms across 48 submits, not a tok/s. One-command-
 buffer edge: ~8.75 GB resident weights vs 9.21 GiB device budget, and the
 runner still creates per-visit buffers/pipelines. Raw results/raw/m10r/.
+
+## 2026-11-28 - Track E M10: GPU routing, 48/48
+
+router_top8.comp + six *_gemv_dyn kernels (IQ1_S/IQ2_XXS/XS/S/Q2_0/NVFP4). Real router
+output: layers 0/5/11/16 and blk.6 pass1 all match host routing (2.86e-6..1.53e-5).
+Full 48-visit --gpu-route chain 48/48; final l23 matches host-routed at 2.29e-5
+(2.88e-7 rel). GPU-chain sum 65.60 ms across 48 submits (avg 1.37, min 1.05, max 2.04);
+not a tok/s. Residency: 7.97 GiB weights vs 9.21 GiB device-local, ~1.2 GiB activations.
+
+Remaining: one command buffer with persistent weight cache keyed by physical layer,
+reusable activations, 48-visit barrier/state. Reference mismatch unchanged (149877 vs
+1513). Commits 743360a, 3a7e929, 109e164.
