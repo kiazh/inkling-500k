@@ -923,3 +923,19 @@ ncmoe8, so the old 6,214.5/5,078.7/1,144 row was stock, not global. ub64 has the
 effective headroom but cannot finish in budget. No memory placement both avoids the
 ~10 h device hang and completes 500K inside 1,800 min. Next: resumable/checkpointed
 prefill or an operator deadline decision. No 40/50 claim.
+
+## 2026-11-28 - 500K ub128 fails at 50.4%; prefill is the wall
+
+Clean ub128 reached 251,904 / 500,010 (50.4%) in 34,846 s (9.68 h), 7.24 tok/s cumulative;
+last 2,048 at 4.29. Failure: device fault on Vulkan0: No fault detected -> device lost,
+right after a graph reallocation. Memory flat for the final 7 h: adapter 9,174.0 MiB
+dedicated, 1,412.4 shared, 2,200.5 available, page file 2,983 (delta -496). 2.05x the
+ub256 progress and 2.86x the old 88,064 wall.
+
+ub64 pivot: compute 755.92 dev / 184.97 host, 3,112.5 available, but 22.24 vs 27.20 tok/s
+at 10,240 (-18.2%), projecting ~37 h to 500K > 1,800-min budget; stopped at 10,240.
+Two independent walls: flat-memory device hang at ~10 h, and 30-37 h best-case prefill.
+A straight rerun is expected to hang or time out.
+
+Next gate: prefill acceleration (batched GEMM) and/or checkpointed prefill; decode is not
+the bottleneck. No 40/50 claim.

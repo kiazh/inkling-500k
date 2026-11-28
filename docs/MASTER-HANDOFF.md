@@ -18,9 +18,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The live
   architecture path is **global cross-pass KV sharing**: +6.3% PPL and half the global KV,
-  a 32K quality-gated win. **500K still fails at 122,880/500,010 (24.6%) with a device
-  loss**; the ub128 retry is untested. Early exit is rejected (+72.8% PPL), the novel KV
-  codec failed the 2% gate, llama.cpp spec is 0.136x, and loop reuse is illegal.
+  a 32K quality-gated win. **500K still fails at 251,904/500,010 (50.4%)** with a
+  flat-memory device hang after 9.68 h; ub64 projects 37 h, past the 30 h budget. Two
+  walls: a ~10 h device hang and a 30-37 h prefill. Early exit is rejected (+72.8% PPL),
+  the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x, and loop reuse is
+  illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -163,14 +165,18 @@ The global-only patch is validated and committed. It shares the two global core 
 - PPL: 8.3848 -> 8.9100 (**+6.27%**, 16,384 tokens); 8.5989 -> 9.1488 (**+6.39%**, 28,672).
 - 32K decode: 30.44 -> 31.14 tok/s (+2.3%); temp 1.0 29.46 -> 30.16; coherent.
 
-**500K still does not complete.** The clean ub256 run failed at **122,880 / 500,010 tokens
-(24.6%)** after 11,041 s with `ErrorDeviceLost`; prefill had decayed to 11.41 tok/s, page
-file stable. That is +39.5% further than the old 88,064 wall, but not a pass.
+**500K does not complete.** The clean ub128 run reached **251,904 / 500,010 tokens
+(50.4%)** in 34,846 s (9.68 h) at 7.24 tok/s cumulative, then failed with
+`device fault on Vulkan0: No fault detected` -> device lost, immediately after a graph
+reallocation. Memory was flat for the final 7 hours: adapter 9,174.0 MiB dedicated,
+1,412.4 shared, 2,200.5 available RAM, page file 2,983 MiB (delta -496). No creep, no
+host pressure. It is 2.05x the ub256 progress (122,880) and 2.86x the old 88,064 wall.
 
-The ub128 allocation is leaner: KV 2,200.50 + 56.25 MiB, compute 944.70 + 369.94, adapter
-9,091 MiB, shared 1,412.5, available min **2,040.7 MiB** (1,149 MiB headroom). A clean
-ub128 run is **untested**: three retries were killed by concurrent 1-chunk perplexity jobs,
-not by the model.
+The ub64 pivot cuts compute to 755.92 dev / 184.97 host and frees 3,112.5 MiB, but measures
+**22.24 tok/s vs 27.20 at 10,240 tokens (-18.2%)**, projecting **~37 h to 500K**, past the
+1,800-minute budget; stopped at 10,240 tokens. There are now two independent walls: a
+flat-memory device hang at ~10 h, and a 30-37 h best-case prefill. A straight rerun is
+expected to hang or time out.
 
 **Asymmetric KV precision does not recover the +6.3%:** k8v4 8.9048, k4v8 8.8957, k5v4
 8.9027, k5v5 8.8991, k8v8 8.886 vs q4/q4 8.9100 and unshared 8.3848. The quality cost is
@@ -519,10 +525,11 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
-4. **Global cross-pass KV sharing: 32K win, 500K fails.** PPL +6.27/6.39%; 32K decode
-   31.14; 500K ub256 dies at 122,880/500,010 (24.6%) with device loss. ub128 allocation
-   has 1,149 MiB headroom but is untested clean. KV precision variants do not recover the
-   +6% (k8v4 8.9048, k8v8 8.886 vs q4/q4 8.9100).
+4. **Global cross-pass KV sharing: 32K win, 500K fails at 50.4%.** PPL +6.27/6.39%; 32K
+   decode 31.14. ub128 reaches 251,904/500,010 in 9.68 h then device-hangs with flat
+   memory. ub64 is 18% slower, projects 37 h > 30 h budget. KV precision variants do not
+   recover the +6% (k8v4 8.9048, k8v8 8.886 vs q4/q4 8.9100). The prefill wall is now the
+   blocker, not decode.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -581,9 +588,10 @@ early exit costs +72.8% perplexity, shared 25% sparse KV costs 5.65% attention-o
 error, llama.cpp spec decodes at 0.136x, and cross-pass weight reuse is illegal.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
-and raises 32K decode to 31.14 tok/s. The 500K allocation fits in the leaner ub128 profile,
-but the clean ub256 run still dies at **122,880/500,010 (24.6%)** with a GPU device loss.
-The ub128 retry is untested; the capacity wall is not fully broken.
+and raises 32K decode to 31.14 tok/s. But 500K still fails: the clean ub128 run reaches
+**251,904/500,010 (50.4%)** in 9.68 h, then device-hangs with flat memory. ub64 projects
+37 h, past the 30 h budget. The prefill path itself is now the wall, not KV capacity or
+decode.
 
-The Rust engine runs the true 48 visits with GPU routing; the one-command-buffer graph
-measures **23.37 tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.
+The Rust engine runs the true 48 visits; the one-command-buffer graph measures **23.37
+tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.
