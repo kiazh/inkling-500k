@@ -632,19 +632,15 @@ top-8 (92 us -> 7.8 us/visit, 4.4 ms/token saved). Timestamps are dead on this d
 (`timestampValidBits=0`), so the profile uses isolated dispatches/ablation; `gpu.rs` now
 detects it instead of hanging.
 
-Caveat: the graph's attention is still the one-key token-0 stub. Real 4K fast attention
-costs 0.266 ms/global visit + 0.186/SWA -> **+9.57 ms/token = 27.0 tok/s projected**, so
-the 34.995 is not a true 4K number.
+M14 update (`76f5deb`): the **real `--ctx 4096` timing graph is 30.24 / 29.81 tok/s**;
+the 1-key graph is 34.0-35.0 with exact token/top5. Precomputed bias table (correct, 1.5x
+slower) and 64-key shared-memory K/V tiles (correct, neutral) are rejected. Written and
+awaiting validation: control-chain interleaving (4 barriers instead of 12 per pass>0 visit)
+and warp-coalesced Q8_0 GEMV for K/V/R/gate/O. One `graph48` run validates both (token
+149877, logits within ~1e-6), then `--ctx 4096` for the new number.
 
-Two measured rejections: precomputed relative-bias table is correct (1.25e-8) but **slower**
-(0.671 vs 0.440 ms at 4096 keys) - the 16-term dot is L1-resident, the table lookup is a worse
-access pattern; not wired. A compute-only barrier gave wrong results and was slower.
-
-New hypothesis/kernel: 4096 keys at 0.266 ms is ~770 ns/key/cluster, one DRAM round trip per
-key with zero memory-level parallelism. `attn_fast_smem.comp` stages 64-key K/V tiles (10 KB)
-in shared memory so 64 keys are in flight. The next GPU batch validates it and compares
-`attn_fast` vs `attn_fast_smem` at 4096/1024. To reach 30+ at true 4K it needs <=~0.12 ms
-global / ~0.08 ms SWA. No 30+ claim yet; no 50 claim.
+The graph's attention is still the one-key token-0 stub for the 34-35 number; the 30.24 is
+the real 4K timing graph. No 50 claim.
 
 Commands:
 
@@ -676,9 +672,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M13 dense fix validated; M14 one-buffer **34.995 tok/s** on the
-   one-key attention stub, cos .9999463, token/top5 identical. Real 4K attention projects
-   27.0 tok/s; next batch (rel-bias precompute, attn_fast_b, ctx4096 KV) waits for GPU.
+3. Engine Track E: M14 **real 4K timing graph 30.24/29.81 tok/s** (1-key 34-35 exact);
+   bias-table and 64-key smem rejected. Pending control-chain interleaving + warp-coalesced
+   Q8_0 GEMV; then the new 4K number and 50 path.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 4-layer full MoE 16K = 4,495 tok/s; 24-layer attention-only 1,389. The
    24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
@@ -756,7 +752,7 @@ and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/50
 FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389. The 24-layer
 MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
 
-The Rust engine runs the true 48 visits; the one-command-buffer graph is now **34.995
-tok/s** on the one-key attention stub, with identical token/top5 and cos .9999463. Real 4K
-attention projects **27.0 tok/s**; the next batch (rel-bias precompute, attn_fast_b,
-ctx4096 KV) is waiting for the GPU. The verified result remains **128K at 19.76 tok/s**.
+The Rust engine runs the true 48 visits; the **real 4K timing graph is 30.24/29.81
+tok/s**, and the 1-key graph is 34-35 with exact token/top5. Pending control-chain
+interleaving and warp-coalesced Q8_0 GEMV. The verified external result remains **128K at
+19.76 tok/s**.

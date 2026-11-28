@@ -1403,3 +1403,11 @@ attn_fast_smem stages 64-key K/V tiles (10 KB) so 64 keys are in flight; compile
 wired to attn4k-test --smem. Next batch validates token 149877, ctx4096 timing, ablations,
 and attn_fast vs smem at 4096/1024. Need <=0.12 ms global / 0.08 SWA for 30+ at true 4K.
 No 30+/50 claim yet. Progress, not a wall.
+
+## 2026-11-28 - M14 real 4K: 30.24 / 29.81 tok/s
+
+Real --ctx 4096 timing graph: **30.24 / 29.81 tok/s**; 1-key graph 34.0-35.0 with exact
+token/top5. Bias table (correct, 1.5x slower) and 64-key smem K/V (correct, neutral)
+rejected. Pending: control-chain interleaving (4 barriers vs 12 per pass>0) and
+warp-coalesced Q8_0 GEMV for K/V/R/gate/O; one graph48 validates token 149877/logits ~1e-6,
+then ctx4096. Commit 76f5deb; docs/decode-opt.md. No 50 claim; progress.
