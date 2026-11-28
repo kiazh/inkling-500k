@@ -1,0 +1,37 @@
+tag=xkv-cold-500k-global-ncmoe8-ub64
+server_pid=3264
+port=8133
+launched=2026-11-28T14:47:37-05:00
+stopped=2026-11-28T15:00:00-05:00 (approx; deliberate operator stop)
+
+reason=projected prefill time exceeds approved 1800-minute budget
+detail:
+  ub64/ncmoe8 prefill is 18.2-18.3% slower than ub128/ncmoe8 at every
+  checkpoint from 2K to 10K tokens:
+    2K   25.43 tok/s (ub64) vs 30.71 (ub128)  -17.2%
+    4K   23.93 vs 29.24                        -18.2%
+    6K   23.18 vs 28.38                        -18.3%
+    8K   22.66 vs 27.74                        -18.3%
+    10K  22.24 vs 27.20                        -18.2%
+  The ub128 run took 34,846 s to 251,904 tokens and its late-chunk fit
+  projected 500K at ~30.6 h. A 1.222x time factor gives ~37.4 h for ub64,
+  far beyond the 1,800-minute (30 h) watchdog ceiling. Even a hang-free
+  ub64 run would be killed near 80-85% of the prompt.
+
+  The pivot was a device-stability test, not a completion path. It was
+  stopped after 8 minutes because no outcome can produce a 500K completion
+  inside the approved budget; the 30 h would be better spent on a resumable
+  prefill or a deadline decision.
+
+allocation (measured, 500K global, -c 500512 -b 2048):
+  ub64/ncmoe8   KV 2200.50+56.25  compute 755.92/184.97  26 splits
+                adapter ded 9098.3  shared 1038.6  avail 3112.5  ded headroom 1125.7
+  ub128/ncmoe8  KV 2200.50+56.25  compute 944.70/369.94  26 splits
+                adapter ded 9091.0  shared 1412.5  avail 2040.7  ded headroom 1149.0
+  ub128/ncmoe10 KV 2200.50+56.25  compute 1663.58/369.94 38 splits
+                adapter ded 9316.7  shared 1186.6  avail 3569.4  ded headroom 907.3
+  note: the old ncmoe10 6214.5/5078.7/1144 row was stock, not global.
+
+runtime at load (ub64): adapter ded 9168.5, shared 1038.6, avail 1369.4 MiB,
+pagefile 2858 MiB. Dedicated is essentially the same as the failed ub128 run
+(9171.5 at load); ub64 removes 374 MiB of shared but is 18% slower.

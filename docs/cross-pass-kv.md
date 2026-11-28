@@ -319,10 +319,18 @@ ncmoe10 therefore has **less** dedicated headroom than ncmoe8, not more.
 ub64/ncmoe8 keeps dedicated essentially unchanged (9,098.3 vs 9,091.0 MiB)
 but removes 374 MiB of shared GPU memory and frees 1,072 MiB more RAM than the
 failed run; total GPU-visible memory is 10,137 vs 10,586 MiB. It is the pivot
-with the most effective headroom. Its 64-token ubatch doubles the submit count
-and halves attention KV reuse, so it is expected to be slower and cannot turn
-the ~30.6 h ub128 projection into a deadline-safe completion; it is a
-device-stability test.
+with the most effective headroom.
+
+**Measured pivot cost.** A clean ub64 probe (10,240 tokens, no competing job)
+ran at **22.24 tok/s** versus **27.20 tok/s** for ub128 at the same token
+count, **-18.2%**; the penalty is 17.2-18.3% at every 2K checkpoint. At that
+factor the ~30.6 h ub128 projection becomes **~37 h**, well past the
+1,800-minute ceiling. The probe was stopped after 10,240 tokens by operator
+decision, not by a model fault, because no outcome can produce a 500K
+completion inside the approved budget. It remains a valid device-stability
+probe but is not a completion path. ub128/ncmoe10 keeps the ub128 ubatch and
+speed but has less dedicated headroom (9,316.7 MiB), so it is not a better
+completion path either.
 
 ### Final 500K status
 
@@ -332,9 +340,11 @@ device-stability test.
 **248,106 tokens (49.6%)**. The failure is GPU-side and time-based, not a
 KV-allocation or host-swap failure: dedicated was 9,174 MiB of 10,240, shared
 1,412 MiB, available RAM 2.2 GiB, and page file shrank by 496 MiB over the
-run. The ub64 pivot is the next test; no memory pivot adds meaningful
-dedicated headroom, and the prefill curve alone is at/over the 1,800-minute
-ceiling.
+run. The ub64 pivot was launched and measured, then stopped at 10,240 tokens
+because it is 18.2% slower and projects ~37 h, far past the 1,800-minute
+ceiling; no memory pivot adds meaningful dedicated headroom, and the prefill
+curve alone is at/over the budget. The next step is a resumable/checkpointed
+prefill or an operator deadline decision, not another memory placement.
 
 Do not claim 500K success or 40/50 tok/s from the allocation, the 32K run, the
 ub256 24.6% partial, or the ub128 50.4% partial. The only accepted 500K claim

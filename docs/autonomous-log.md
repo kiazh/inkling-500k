@@ -906,3 +906,20 @@ less dedicated headroom than ncmoe8. **ub64/ncmoe8** is chosen: same dedicated a
 failed run, 374 MiB less shared, 1,072 MiB more available (total 10,137 vs 10,586 MiB).
 It is a device-stability test; the ub128 projection is already at/over the 30 h ceiling.
 No 40/50 claim.
+
+## 2026-11-28 - ub64 pivot measured: 18.2% slower, stopped, no completion path
+
+The ub64/ncmoe8 pivot was launched clean at 14:47 (port 8133, PID 3264). At 10,240
+tokens it ran **22.24 tok/s vs 27.20** for ub128 at the same token count, **-18.2%**;
+the penalty was 17.2-18.3% at every 2K checkpoint. That converts the ~30.6 h ub128
+projection to **~37 h**, far past the 1,800-minute watchdog. The probe was stopped at
+10,240 tokens by operator decision, not a model fault; `pivot-notes.txt` records it.
+Runtime memory at load was 9,168.5 MiB dedicated / 1,038.6 shared / 1,369.4 available
+- dedicated is the same as the failed ub128 run, only shared drops by 374 MiB.
+
+Both pivots are now documented: ub128/ncmoe10 measured 9,316.7 dedicated / 1,186.6
+shared / 3,569.4 available, 1,663.58 compute, 38 splits - less dedicated headroom than
+ncmoe8, so the old 6,214.5/5,078.7/1,144 row was stock, not global. ub64 has the most
+effective headroom but cannot finish in budget. No memory placement both avoids the
+~10 h device hang and completes 500K inside 1,800 min. Next: resumable/checkpointed
+prefill or an operator deadline decision. No 40/50 claim.
