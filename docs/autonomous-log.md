@@ -631,3 +631,16 @@ ncmoe8 chosen (731 MiB dedicated headroom, 2.46 GB RAM free). Byte model
 500,010 tokens, 1,800 min budget. No 50 claim. 32K-context PPL is not
 measurable: llama-perplexity aborts `std::bad_alloc` above 4K context on stock
 and patched b12810. Docs `docs/cross-pass-kv.md`.
+
+## 2026-11-28 - 500K fits: global cross-pass KV sharing validated
+
+Slots 48 -> 44; global cache layers 8 -> 4; SWA 40 unchanged. 32K KV 380.25 -> 218.25 MiB
+(global 324 -> 162). PPL 8.3848 -> 8.9100 (+6.27%, 16K tokens); 8.5989 -> 9.1488
+(+6.39%, 28K). 32K decode 30.44 -> 31.14 tok/s (+2.3%); temp1 29.46 -> 30.16; coherent.
+
+500K allocation fits at ncmoe8: KV 2,256.75 MiB, adapter 9,509 MiB, 2.46 GB RAM free.
+Cold run in progress: 6,144/500,010 at 27.05 tok/s, page file stable, ~0.8 GB free;
+ETA 8-15 h. First 500K-capable config; the old baseline died at 88,064 tokens.
+
+Patch patches/cross-pass-kv-b12810.patch; docs/cross-pass-kv.md. Decode at 500K is the
+remaining unknown; no 40/50 claim.
