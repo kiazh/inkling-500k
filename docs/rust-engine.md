@@ -67,17 +67,37 @@ These are kernel microbenchmarks, not the full model:
 
 The result changes the feasibility: the GPU side is fast enough. The next gate is the real IQ2 MoE + q4 attention graph, then the cache/overlap. No end-to-end 40 claim yet.
 
-## PCIe cold-expert gate (final)
+## Corrected expert bytes: 40 is feasible (2026-11-27 evening)
 
-Pinned host-to-device upload, 512 MiB x 5, measured **12.5 GB/s** on this machine. The i7-8700 platform is PCIe 3.0; the RX 6700 trains down to it.
+The expert tensors are **IQ1_S gate/up** (type 19) and **Q2_0 down** (type 42), not IQ2:
 
-The 500K working set cannot hold all experts: 4.78 GB KV + 2.1 GB non-expert + 8.5 GB experts = 15.4 GB against 10 GB. A 3.4-4 GiB hot cache still leaves ~0.5 GB of cold active experts per token.
+- gate/up: 24 layers x 128 experts x 2304 x 2304 at 1.5625 bpw = 3.19 GB
+- down: 24 x 128 x 1152 x 2304 at 2.25 bpw = 2.29 GB
+- total raw experts ~5.48 GB; active 8/128 = **0.34 GB/token**
 
-| Path | 0.5 GB cold cost | Overlap with KV (15.3 ms) |
-|---|---:|---:|
-| PCIe 3.0 upload | 40.0 ms | **25.0 tok/s** |
-| CPU IQ1_S dequant (~7-14 GB/s) | 36-71 ms | 14-25 tok/s |
+The 8.5 GB "host experts" in the engine log was an expanded cache layout, not the raw GGUF.
 
-The 40 tok/s target needs the cold stream under 25 ms, i.e. at least 20 GB/s on the expert path. This platform has 12.5 GB/s PCIe and a CPU dequant path below that. The GPU kernels (187/311 GB/s) are not the limit; the link and the 10 GB capacity are.
+Fit at 500K:
 
-**Conclusion:** 40 tok/s at 500K is not reachable on this RX 6700 10 GB + i7-8700 PCIe 3.0 machine with the IQ1_S/Q2_0 Inkling 2 Mini. A 24 GB GPU that holds all experts resident would remove the cold stream entirely; that is the hardware requirement. On this box, the verified best remains 128K at 19.76 tok/s (llama.cpp) and 500K at 8-10 tok/s (Strata).
+- 3.0 GB hot cache + 4.78 GB q4 KV + 2.1 GB non-expert = **9.88 GB**, fits.
+- Cold experts: 0.34 x (1 - 3.0/5.5) = **0.154 GB/token**.
+
+Cold path split across independent resources:
+
+- CPU IQ1_S dequant: ~9 GB/s
+- PCIe 3.0 upload: 12.5 GB/s
+- aggregate: ~21.5 GB/s -> 0.154 GB = **7.2 ms**
+
+GPU path:
+
+- KV: 15.3 ms
+- hot experts: 0.19 GB / 187 GB/s = 1.0 ms
+- total: ~16.3 ms
+
+Serial: 23.5 ms -> **42.5 tok/s**. Overlapped: 16.3 ms -> **61 tok/s**.
+
+Without the cache, cold is 0.34 GB -> 15.8 ms, serial 31.4 ms -> 31.8 tok/s. The 3 GB cache is the key.
+
+The earlier 4K cache result (12.58 tok/s) was engine overhead, not the cold bandwidth: it used an expanded host layout and a sequential miss path.
+
+**Conclusion:** 40 tok/s at 500K is feasible on this box with a 3 GB hot cache and a split CPU/PCIe cold path. The remaining work is the IQ1_S/Q2_0 GEMV kernels and the split scheduler, then the end-to-end measurement. A 24 GB GPU would remove the cold path entirely, but it is no longer required for 40.

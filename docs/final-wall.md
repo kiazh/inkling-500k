@@ -101,3 +101,5 @@ All experts in host RAM (\-cmoe\) plus a 4 GiB GPU expert cache, q4 KV, 4K promp
 | 4 GiB cache, CPU share 0.95 | **12.58** |
 
 The best cache gain is +25%, not the 2-3x needed. The i7-8700 CPU computes the misses at ~9-10 GB/s effective; the cache is too small and the CPU path is the wall. The all-GPU 4K decode is 37.4, so even zero-KV/all-experts-GPU is below 40 with the current kernel. Combined with the 13.5 GiB 500K working set, 40 tok/s at 500K is not reachable on this card with available software.
+
+> **Superseded (same evening):** the expert tensors are IQ1_S/Q2_0, not IQ2. Active expert bytes are 0.34 GB/token, not 1.4 GB. With a 3 GB hot cache and a split CPU/PCIe cold path (21.5 GB/s aggregate), the 500K projection is 42.5 tok/s serial. See docs/rust-engine.md. The 40 target is feasible on this card; it is not yet measured end-to-end.

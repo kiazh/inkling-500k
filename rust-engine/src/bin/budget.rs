@@ -3,9 +3,9 @@ use std::env;
 const GPU_GBS: f64 = 320.0;
 const PCIE_GBS: f64 = 25.0;
 const KV_500K_GB: f64 = 4.78; // measured q4_0: 4,401 + 56 MiB
-const ACTIVE_EXPERT_GB: f64 = 1.20;
+const ACTIVE_EXPERT_GB: f64 = 0.34; // IQ1_S gate/up + Q2_0 down, 8 of 128 experts
 const ACTIVE_NON_EXPERT_GB: f64 = 0.20;
-const EXPERT_TOTAL_GIB: f64 = 8.50; // host expert bytes seen by the cache
+const EXPERT_TOTAL_GIB: f64 = 5.50; // raw IQ1_S/Q2_0 expert bytes in the GGUF
 
 fn main() {
     let args: Vec<String> = env::args().collect();
