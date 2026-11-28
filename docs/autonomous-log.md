@@ -1370,3 +1370,15 @@ head, one K/V load, 8 clusters x 16 lanes) needs <=0.12/0.08 ms to land 30+.
 Also: `--profile` never worked here, the AMD compute queue has timestampValidBits=0 and
 a timestamp wait hangs; gpu.rs now detects it. All numbers are isolated dispatches or
 ablations.
+
+## 2026-11-28 - decode M14: 34.995 tok/s on the attention stub
+
+One-buffer 48 visits: 28.58 ms = 34.995 tok/s; token 149877, top5 identical, final-norm
+cos .9999463 vs M11. Wins: barrier regrouping 35.19 -> 32.27 ms; warp-coalesced head 6 ->
+1-2 ms; fused O and wsum; parallel router top-8 92 -> 7.8 us/visit (4.4 ms/token).
+Timestamps are invalid on this driver (timestampValidBits=0); gpu.rs detects it.
+
+Caveat: attention is still the one-key token-0 stub. Real 4K attention +9.57 ms/token =
+27.0 tok/s projected. Next batch (rel-bias table precompute, attn_fast_b, ctx4096 KV) is
+written and waiting for the GPU. No 30+ at real 4K yet; no 50 claim. Commit ef3a665;
+docs/decode-opt.md. This is progress, not a wall.

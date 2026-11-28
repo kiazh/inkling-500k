@@ -625,13 +625,18 @@ Validation: blk.0 Q6_K/Q8_0/Q8_0/Q8_0 and blk.18 Q4_K/Q5_K/Q6_K/Q5_K all 1.19e-7
 4.77e-7; layer 0 end-to-end **1.67e-6**, layer 18 (21-row K-O) **1.91e-6**. K dense
 occupancy 9/64 -> 252/256 active threads.
 
-No clean speed: the 500K server time-slices the GPU, so single-layer samples were <1 to
-33 ms; minimum-of-3 dense gain is within noise. The one-buffer graph still cannot
-allocate (500K server at 98,304 tokens, 8.51 GB local, 7.97 GiB graph). **23.37 tok/s**
-stands; no 30+ claim.
+M14 (`ef3a665`): one-buffer decode is now **28.58 ms = 34.995 tok/s**, token 149877,
+top5 identical, final-norm cos 0.9999463 vs M11. Four wins: barrier regrouping (35.19 ->
+32.27 ms), warp-coalesced head (in-graph 6 -> 1-2 ms), fused O and wsum, parallel router
+top-8 (92 us -> 7.8 us/visit, 4.4 ms/token saved). Timestamps are dead on this driver
+(`timestampValidBits=0`), so the profile uses isolated dispatches/ablation; `gpu.rs` now
+detects it instead of hanging.
 
-**Next edge:** clean timestamp profile and one-buffer re-run when the 500K server exits;
-then measure whether the dense fix moves 23.37 toward 30+.
+Caveat: the graph's attention is still the one-key token-0 stub. Real 4K fast attention
+costs 0.266 ms/global visit + 0.186/SWA -> **+9.57 ms/token = 27.0 tok/s projected**, so
+the 34.995 is not a true 4K number. The next GPU batch (rel-bias table precompute,
+`attn_fast_b`, full `--ctx 4096` per-layer KV) is written and waiting for the GPU. No 30+
+at real 4K yet; no 50 claim.
 
 Commands:
 
@@ -663,9 +668,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
-   1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
-   one-buffer re-run after 500K exits; target 30+ at 4K.
+3. Engine Track E: M13 dense fix validated; M14 one-buffer **34.995 tok/s** on the
+   one-key attention stub, cos .9999463, token/top5 identical. Real 4K attention projects
+   27.0 tok/s; next batch (rel-bias precompute, attn_fast_b, ctx4096 KV) waits for GPU.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 4-layer full MoE 16K = 4,495 tok/s; 24-layer attention-only 1,389. The
    24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
@@ -743,5 +748,7 @@ and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/50
 FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389. The 24-layer
 MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
 
-The Rust engine runs the true 48 visits; the one-command-buffer graph measures **23.37
-tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.
+The Rust engine runs the true 48 visits; the one-command-buffer graph is now **34.995
+tok/s** on the one-key attention stub, with identical token/top5 and cos .9999463. Real 4K
+attention projects **27.0 tok/s**; the next batch (rel-bias precompute, attn_fast_b,
+ctx4096 KV) is waiting for the GPU. The verified result remains **128K at 19.76 tok/s**.
