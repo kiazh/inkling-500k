@@ -874,3 +874,47 @@ and FFN with the real `blk.6.loop_*_ctrl_*` weights:
 
 Top-8 exact. Raw `results/raw/m9/p1/layer6.txt`. This validates the control
 path; the layer number will be re-measured with the corrected prelude/bank.
+
+## M9 result: 48-visit order runs, 52.31 ms GPU-chain sum
+
+The true visit order now runs end to end for one token, one chained process per
+visit: prelude 0-5, core 6-17 pass 0, core 6-17 pass 1, core 6-17 pass 2,
+postlude 18-23. All 48 CPU-vs-GPU layer checks pass; top-8 matches at every
+visit. Raw: `results/raw/m9r/visit_*.txt`.
+
+| stage | visits | worst layer-out max_abs |
+|---|---:|---:|
+| prelude 0-5 | 6 | 3.05e-5 (l5) |
+| pass 0 core 6-17 | 12 | 6.10e-5 (l11) |
+| pass 1 core 6-17 | 12 | 3.05e-5 (l11) |
+| pass 2 core 6-17 | 12 | 2.29e-5 (l11) |
+| postlude 18-23 | 6 | 2.29e-5 (l23) |
+
+The per-visit `gpu chain` times sum to **52.31 ms** across 48 submits. That is
+GPU work, not a tok/s number: the visits are 48 processes and 48 submits, and
+host/process overhead dominates. The true single-process command buffer is not
+built yet.
+
+## Output mix and head
+
+`mix([x0, l5, p2_l11, p2_l17, post_l23], output_res_query)` -> output_norm ->
+201024-row IQ4_XS head -> softcap 30:
+
+- head CPU-vs-GPU: max_abs 6.68e-6 (2.76e-7 rel), 36.4 GiB/s kernel, 0.247 s wall
+- greedy **149877** (" de"), top5 149877, 1513, 3282, 272, 1287
+- logits 20.0516, 20.0276, 19.7489, 19.6926, 19.5949
+
+Raw `results/raw/m9r/head.txt`, `results/raw/m9r/final_norm.bin`.
+
+## First failing edge: prelude vs llama.cpp
+
+llama.cpp on the same GGUF and the same token 1000 ("fin") gives greedy
+**1513** ("tech"), top5 1513, 149877, 272, 3282, 1287, logprobs
+-2.8397 / -2.8892 / -3.2017 / -3.4586 / -3.6252. The top-5 set matches; the
+order does not (our top-2 gap is 0.024 logits in favor of " de", llama.cpp has
+"tech" ahead by 0.0495).
+
+The final norm output differs: max_abs 5.14, rel 0.144, cosine 0.99059.
+Bisecting with `INKLING_PRELUDE_ONLY=1` (layers 0-5 only) still differs:
+max_abs 6.19, rel 0.113, cosine 0.99778. So the first divergence is inside the
+prelude, not the loop passes, the postlude, the output mix, or the head.

@@ -535,3 +535,11 @@ control 9.54e-6, layer out 3.82e-6, top-8 exact. Three model-fidelity fixes:
 non-block-start residual join, block-start FFN mix state list, and a
 TRANSFER->COMPUTE barrier (the control/mix copies were racing). M7 pass-0
 numbers for layers >= 6 are superseded; the 48-visit order is being re-run.
+
+## Track E M9 result (2026-11-28)
+
+48-visit order runs one token, all layer checks pass, GPU-chain sum 52.31 ms
+across 48 submits. Output mix + full head: greedy 149877, top5 set matches
+llama.cpp but order differs (llama.cpp greedy 1513, "tech" ahead by 0.0495).
+Final norm cos 0.99059; prelude-only cos 0.99778, so the first divergence is in
+layers 0-5, not the loop/postlude/output mix. No tok/s claim.

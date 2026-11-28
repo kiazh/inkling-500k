@@ -1,0 +1,51 @@
+== layer-attn: blk.1 full layer, one token ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 5.1 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 5806080 B, k 2506752 B, v 2506752 B, o 7520256 B, gate 7520256 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.03 s  qrange=[-6.264,5.625] krange=[-18.072,12.924] out[0..4]=[-1.0138893, 0.262906, 1.0962163, 0.06608082]
+full cpu ref: ids=[111, 45, 115, 92, 93, 47, 19, 59] margin8-9=1.256e-2 weights=[1.4259058, 1.1464162, 1.1662096, 1.0456091, 0.84304667, 0.9023092, 0.7509527, 0.7195506] layer[0..4]=[-1.0048295, 0.065845415, 1.522308, -0.06594196] (0.11 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 377.7 ms
+gpu chain: 1.06 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=1.907e-6 rel_peak=1.147e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=1.985e-6 rel_peak=3.445e-7  PASS
+Q clip                           n=3072  max_abs=2.146e-6 rel_peak=3.425e-7  PASS
+K raw Q8_0                       n=1024  max_abs=1.322e-6 rel_peak=1.059e-7  PASS
+K conv tap3                      n=1024  max_abs=3.815e-6 rel_peak=1.121e-7  PASS
+V conv tap3                      n=1024  max_abs=3.338e-6 rel_peak=9.227e-8  PASS
+K clip                           n=1024  max_abs=1.907e-6 rel_peak=1.055e-7  PASS
+V raw Q8_0                       n=1024  max_abs=1.534e-6 rel_peak=1.451e-7  PASS
+V rms head                       n=1024  max_abs=1.192e-6 rel_peak=1.364e-7  PASS
+R raw                            n=384   max_abs=1.918e-6 rel_peak=1.904e-7  PASS
+R clip                           n=384   max_abs=1.431e-6 rel_peak=1.962e-7  PASS
+sink BF16                        n=24    max_abs=1.677e-6 rel_peak=1.614e-7  PASS
+rel bias row0 - sink             n=24    max_abs=1.948e-6 rel_peak=1.561e-7  PASS
+attention (one key)              n=3072  max_abs=4.242e-7 rel_peak=4.857e-8  PASS
+gate Q8_0                        n=3072  max_abs=1.580e-6 rel_peak=1.151e-7  PASS
+gated attention                  n=3072  max_abs=6.217e-7 rel_peak=7.129e-8  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=2.467e-7 rel_peak=1.140e-7  PASS
+attn_post_conv tap3              n=2304  max_abs=1.431e-6 rel_peak=1.443e-7  PASS
+q4 cache exact: true
+full: gpu top8 ids=[111, 45, 115, 92, 93, 47, 19, 59] cpu ids=[111, 45, 115, 92, 93, 47, 19, 59] match=true
+ffn depth mix                    n=2304  max_abs=8.047e-7 rel_peak=9.476e-8  PASS
+ffn norm                         n=2304  max_abs=4.768e-7 rel_peak=1.024e-7  PASS
+router logits (ffn)              n=128   max_abs=5.718e-7 rel_peak=1.014e-7  PASS
+gate_up raw (full)               n=18432 max_abs=1.271e-2 rel_peak=1.780e-7  PASS
+situ (full)                      n=9216  max_abs=1.556e-6 rel_peak=1.892e-7  PASS
+down raw (full)                  n=18432 max_abs=7.684e-3 rel_peak=4.749e-7  PASS
+moe sum (full)                   n=2304  max_abs=1.597e-6 rel_peak=2.551e-7  PASS
+ffn post conv (full)             n=2304  max_abs=2.861e-6 rel_peak=2.049e-7  PASS
+layer out (full)                 n=2304  max_abs=3.815e-6 rel_peak=1.246e-7  PASS
+layer out[0..8] gpu=[-1.0048301, 0.06584555, 1.5223078, -0.0659422, 1.3055766, 0.022373259, 0.75922924, 0.21355675]
+layer out[0..8] cpu=[-1.0048295, 0.065845415, 1.522308, -0.06594196, 1.3055763, 0.022373497, 0.7592292, 0.21355675]
+dumped layer_out_gpu.bin / layer_out_cpu.bin to ..\results\raw\m9r\l1
+checksums: xin=-94.842834 Q=107.947064 K=27.857713 V=109.062828 R=159.618392 attn=46.559521 gated=2.852472 O=22.796994 out=28.003140
+attn out[0..8] gpu=[-1.0138892, 0.26290593, 1.0962162, 0.06608079, 0.3964693, 0.299928, 0.34992868, 0.27183452]
+attn out[0..8] cpu=[-1.0138893, 0.262906, 1.0962163, 0.06608082, 0.39646927, 0.29992804, 0.3499287, 0.27183458]
+dumped attention vectors and q4 caches to ..\results\raw\m9r\l1
+elapsed 0.40 s
+RESULT: PASS

@@ -467,3 +467,14 @@ tok/s at 255 GB/s, ~39-40 scaled; not 50. Commit 7751dba; docs/early-exit.md.
 
 Verdict on 50 at 500K: not supported by any measured lever. Honest range ~29-40 tok/s
 depending on quality/sparse/head tradeoffs. Verified 128K 19.76 tok/s stands.
+
+## 2026-11-28 - Track E M9: 48 visits, output head, first divergence
+
+True 48-visit order runs for one token: prelude 0-5, core 6-17 x3, postlude
+18-23. All 48 layer checks pass, top-8 exact. GPU-chain sum 52.31 ms across 48
+submits (not a tok/s number; not one command buffer). Output mix + 201024-row
+head: greedy 149877 (" de"), top5 {149877, 1513, 3282, 272, 1287}; head
+CPU-vs-GPU 6.68e-6. llama.cpp on the same token gives greedy 1513 ("tech") with
+the same top-5 set and "tech" ahead by 0.0495 logits. Final norm: max_abs 5.14,
+cos 0.99059. Prelude-only (layers 0-5) still differs (max_abs 6.19, cos 0.99778),
+so the first divergence is inside the prelude. Raw results/raw/m9r/.

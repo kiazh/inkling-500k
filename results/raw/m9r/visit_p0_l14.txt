@@ -1,0 +1,51 @@
+== layer-attn: blk.14 full layer, one token ==
+model: C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 4.7 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 5806080 B, k 2506752 B, v 2506752 B, o 7520256 B, gate 5806080 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.04 s  qrange=[-8.203,16.242] krange=[-18.562,19.086] out[0..4]=[-0.034547724, 0.06654162, 0.0881993, -0.0078363605]
+full cpu ref: ids=[106, 27, 39, 102, 114, 85, 14, 61] margin8-9=8.521e-4 weights=[1.8651907, 1.0799754, 1.0804695, 1.0628389, 0.9848069, 0.57435393, 0.47768065, 0.874684] layer[0..4]=[-0.19256964, -0.23376985, 1.1886852, 0.048621655] (0.24 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 474.2 ms
+gpu chain: 0.91 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=7.153e-7 rel_peak=1.098e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=1.009e-6 rel_peak=2.742e-7  PASS
+Q clip                           n=3072  max_abs=2.861e-6 rel_peak=1.762e-7  PASS
+K raw Q8_0                       n=1024  max_abs=5.281e-7 rel_peak=6.516e-8  PASS
+K conv tap3                      n=1024  max_abs=1.907e-6 rel_peak=6.578e-8  PASS
+V conv tap3                      n=1024  max_abs=1.907e-6 rel_peak=1.519e-7  PASS
+K clip                           n=1024  max_abs=1.907e-6 rel_peak=9.994e-8  PASS
+V raw Q8_0                       n=1024  max_abs=7.495e-7 rel_peak=1.242e-7  PASS
+V rms head                       n=1024  max_abs=9.537e-7 rel_peak=9.042e-8  PASS
+R raw                            n=384   max_abs=5.451e-7 rel_peak=1.096e-7  PASS
+R clip                           n=384   max_abs=9.537e-7 rel_peak=1.226e-7  PASS
+sink BF16                        n=24    max_abs=1.256e-6 rel_peak=1.249e-7  PASS
+rel bias row0 - sink             n=24    max_abs=1.596e-6 rel_peak=1.129e-7  PASS
+attention (one key)              n=3072  max_abs=2.088e-6 rel_peak=1.980e-7  PASS
+gate Q6_K                        n=3072  max_abs=1.136e-6 rel_peak=1.676e-7  PASS
+gated attention                  n=3072  max_abs=4.999e-7 rel_peak=5.809e-7  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=1.823e-7 rel_peak=3.027e-7  PASS
+attn_post_conv tap3              n=2304  max_abs=9.537e-7 rel_peak=3.609e-7  PASS
+q4 cache exact: true
+full: gpu top8 ids=[106, 27, 39, 102, 114, 85, 14, 61] cpu ids=[106, 27, 39, 102, 114, 85, 14, 61] match=true
+ffn depth mix                    n=2304  max_abs=1.907e-6 rel_peak=1.073e-7  PASS
+ffn norm                         n=2304  max_abs=7.451e-7 rel_peak=1.863e-7  PASS
+router logits (ffn)              n=128   max_abs=4.837e-7 rel_peak=9.492e-8  PASS
+gate_up raw (full)               n=18432 max_abs=1.313e-2 rel_peak=2.001e-7  PASS
+situ (full)                      n=9216  max_abs=1.714e-6 rel_peak=2.029e-7  PASS
+down raw (full)                  n=18432 max_abs=1.005e-2 rel_peak=3.870e-7  PASS
+moe sum (full)                   n=2304  max_abs=1.923e-6 rel_peak=4.205e-7  PASS
+ffn post conv (full)             n=2304  max_abs=1.431e-6 rel_peak=2.615e-7  PASS
+layer out (full)                 n=2304  max_abs=3.815e-6 rel_peak=2.567e-7  PASS
+layer out[0..8] gpu=[-0.19256955, -0.23376988, 1.1886849, 0.04862143, 0.4645293, 0.17489925, 0.26801407, 0.55267495]
+layer out[0..8] cpu=[-0.19256964, -0.23376985, 1.1886852, 0.048621655, 0.46452916, 0.17489927, 0.26801404, 0.55267525]
+dumped layer_out_gpu.bin / layer_out_cpu.bin to C:\Users\kiash\inkling-500k\results\raw\m9r\p0_l14
+checksums: xin=-2.802477 Q=-62.527682 K=-56.415734 V=60.072063 R=-30.192148 attn=80.172202 gated=5.864830 O=0.729760 out=2.761876
+attn out[0..8] gpu=[-0.034547746, 0.06654165, 0.08819932, -0.007836347, -1.3882105e-5, -0.12614806, -0.0019627048, 0.0033292288]
+attn out[0..8] cpu=[-0.034547724, 0.06654162, 0.0881993, -0.0078363605, -1.3836763e-5, -0.1261481, -0.0019627276, 0.0033292118]
+dumped attention vectors and q4 caches to C:\Users\kiash\inkling-500k\results\raw\m9r\p0_l14
+elapsed 0.50 s
+RESULT: PASS

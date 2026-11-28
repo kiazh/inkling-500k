@@ -1,0 +1,8 @@
+output mix: 5 states, mix[0..4]=[0.28567126, -0.0058747376, -0.52463233, 0.3861457] norm[0..4]=[1.7685398, -0.032465383, -2.6974127, 2.2825112]
+== head-test: IQ4_XS output head rows=201024 vocab=200058 ==
+cpu head: 0.6 s
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+gpu head: kernel 0.006 s (36.4 GiB/s), wall 0.247 s with host I/O; max_abs=6.676e-6 rel=2.755e-7
+greedy=149877 top5=[149877, 1513, 3282, 272, 1287] logits=[20.051552, 20.027576, 19.748934, 19.692648, 19.594906]
+RESULT: PASS

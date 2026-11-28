@@ -2477,6 +2477,7 @@ fn main() -> Result<()> {
     println!("attn out[0..8] cpu={:?}", &out_cpu[..8]);
     if let Some(dir) = &dump {
         std::fs::create_dir_all(dir)?;
+        std::fs::write(format!("{dir}/x0.bin"), f32_bytes(&x0))?;
         std::fs::write(format!("{dir}/xin.bin"), f32_bytes(&xq_g))?;
         std::fs::write(format!("{dir}/qc.bin"), f32_bytes(&qcg))?;
         std::fs::write(format!("{dir}/kc.bin"), f32_bytes(&kcg))?;
