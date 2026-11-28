@@ -367,3 +367,14 @@ blk.6.loop_msg_query: 2.50e-6 max abs (1.74e-7 rel). Control op already 2.08e-6.
 True 48-visit graph still blocked on per-input Q/K/V/FFN control integration, 48
 per-visit slots, and a single-process loop/output mix. Raw:
 results/raw/depth-msg-mix.txt.
+
+## 2026-11-27 late - Track E M8: pass-1 mix, runner edge
+
+Pass-1 message mix (4 states x 4 queries, real blk.6 msg_query) 2.50e-6, rel 1.74e-7.
+Control remains 2.08e-6. Commit ce519e1.
+
+First failing edge: the layer runner always computes one attention input and one FFN
+input; there is no controlled Q/K/V/FFN input path, so it never reaches a pass-1 core
+layer. Remaining: controlled inputs -> blk.6 pass 1 vs CPU; 48 per-visit slots; single-
+process prelude/pass0/1/2/postlude; output mix/head/softcap/sampler; process-local
+ms/token. Fast attention unwired (0.252 ms 4K global); head 40 GiB/s.
