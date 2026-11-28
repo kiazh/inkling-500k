@@ -1277,3 +1277,14 @@ the 22.27 s expert GEMM; 2x8 ring 49.4 MiB, 0.893 GB/s required (14.2x margin). 
 ncmoe8/ub64 10,136.9 MiB is 705.9 over the engine ceiling; ncmoe14 3,317 over the card.
 Single 4.4GB pool short 3,291.1; split KV/states has zero shortfall. Commit 22f0778;
 docs/prefill-arena.md. No 40/50 claim.
+
+## 2026-11-28 - expert cache trace: 4 GiB covers 96% requests, serial 28.5 tok/s
+
+316 decode tokens, 30 host-layer visits/token (0-13, core 6-13 3x). Reuse p50 245 MiB,
+p90 1,172 MiB; 81.5% repeats within 4 tokens, 36.5% same token. Top-64 per layer cover
+95.4% requests; 4 GiB covers 58% weights but ~96% requests. Predictors: prev-visit 53.9%,
+prev-token 47.1%, prev-layer 49.1%, union 60.1%, exact <1%; on misses 24-30% predicted.
+Recommended 3.5 GiB static + 448 MiB LRU + 64 MiB stage: replay 16.4 MB/token, 1.3 ms.
+All-core pinning costs 96.6 MB/7.6 ms; use value-density (897 core + 701 outer). Serial
+model 35.1 ms = 28.5 tok/s; 4 GiB/500K fit 10.50 GB vs 10.74. Commit 28fb02d;
+docs/expert-prefetch.md. This supports ~30 tok/s, not 40/50.
