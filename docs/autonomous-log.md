@@ -1266,3 +1266,14 @@ page-file; self-test 7/7, dry-run OK, guard correctly blocked while M4 held GPU.
 708c39a, 20d75b1. No raw quality runs yet.
 
 No end-to-end 500K, no 40/50 claim.
+
+## 2026-11-28 - arena plan: 16K/500K fits with 1.74 GiB headroom
+
+prefill-plan: arena 4,400 MiB cap, 4,349.4 used (dense 723.2 + core experts 7-17 3,472.9 +
+rings/head), 50.6 slack. KV 2,495.1 MiB (44 slots: 4 global 2,441.5 + 40 SWA 50.0 + conv
+3.7). Device total 7,691.1 MiB = 81.55% of the 9,431 MiB ceiling, **1,739.9 MiB headroom**.
+Stream prelude/postlude + layer6 x3 = 4,201.9 MiB/chunk at 12.7 GB/s = 346.9 ms, 1.56% of
+the 22.27 s expert GEMM; 2x8 ring 49.4 MiB, 0.893 GB/s required (14.2x margin). llama.cpp
+ncmoe8/ub64 10,136.9 MiB is 705.9 over the engine ceiling; ncmoe14 3,317 over the card.
+Single 4.4GB pool short 3,291.1; split KV/states has zero shortfall. Commit 22f0778;
+docs/prefill-arena.md. No 40/50 claim.
