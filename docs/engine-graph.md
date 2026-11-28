@@ -1,0 +1,247 @@
+# Engine graph: Inkling 2 Mini, one layer to full model
+
+Status: Milestone 1 complete (2026-11-27, Track E). A real blk.0 MoE path runs from
+the GGUF on the RX 6700 and matches a CPU reference built from the same bytes.
+This file is the per-op inventory and the exact gap list for Milestones 2-3.
+
+## What runs today
+
+```
+rust-engine/target/release/layer-test.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --token 1000
+```
+
+Chain (all weights from the GGUF, no synthetic matrices):
+
+```
+token_embd row 1000 (IQ4_XS, CPU dequant) -> tok_norm RMS (CPU) -> x0 [2304]
+GPU: ffn_norm RMS -> router F32 GEMV [128] -> host sigmoid+bias+top-8
+GPU: IQ1_S gate_up GEMV (8 experts, 18432 rows) -> x per-expert gate_up scale
+GPU: SiTU -> Q2_0 down GEMV (8 experts, 18432 rows) -> x routing weight x down scale -> sum [2304]
+```
+
+Also validated in the same run: `q8_0_gemv` on all 1024 rows of `blk.0.attn_k`
+and `q6_k_gemv` on all 3072 rows of `blk.0.attn_q`, against f64 CPU dots.
+
+M1 caveats, explicit:
+
+- The attention sublayer is not run. The MoE input is `ffn_norm(tok_norm(embd))`,
+  not the model's real blk.0 FFN input (which is a depth mix of the block input and
+  the attention output).
+- Top-8 selection is host-side from the downloaded router logits. The router GEMV
+  is validated; the GPU top-k is not implemented.
+- This is a correctness test, not a speed result. GPU chain time was 0.84 ms for
+  this one-token slice; no tok/s claim.
+
+Raw output: `results/raw/layer-test/run6.txt`. GPU-vs-CPU checks from that run:
+
+| Stage | n | max_abs | rel (vs peak) | tolerance |
+|---|---:|---:|---:|---:|
+| ffn_norm | 2304 | 4.77e-7 | 1.43e-7 | 3e-6 |
+| router logits | 128 | 5.02e-7 | 1.79e-7 | 5e-3 |
+| gate_up raw GEMV | 18432 | 1.16e-2 | 1.05e-7 | 3e-2 |
+| situ + gate_up scale | 9216 | 3.03e-6 | 3.28e-7 | 2e-2 |
+| down raw GEMV | 18432 | 1.40e-2 | 4.75e-7 | 5e-2 |
+| weighted sum + scales | 2304 | 2.04e-6 | 4.01e-7 | 5e-2 |
+| gate_up in weight space | 18432 | 5.96e-7 | 1.30e-7 | 2e-5 |
+| down in weight space | 18432 | 9.97e-7 | 4.86e-7 | 1e-5 |
+| q8_0 GEMV attn_k | 1024 | 4.25e-7 | 1.79e-7 | 1e-2 |
+| q6_k GEMV attn_q | 3072 | 8.65e-7 | 3.18e-7 | 3e-2 |
+
+The "raw" errors look large only because the stored IQ1_S/Q2_0 values are scaled
+up by 1/per-expert-scale (rows are O(1e4-1e5)); in weight space the same error is
+1e-6. CPU dots accumulate in f64, the GPU in f32.
+
+## Dequant layout cross-check against llama.cpp
+
+The engine's block layouts were checked against b12810's own
+`dequantize_row_iq1_s`, `q2_0`, `q8_0`, `q6_K`, `iq4_xs` (not against another
+copy of the Rust code). Tool: `rust-engine/tools/dequant-ref.c`, linked with
+`build/llama-b12810/build-vulkan/ggml/src/ggml-base.a`, run on the exact GGUF
+rows dumped by `layer-test --dump`.
+
+| Type | Row | Engine | llama.cpp b12810 |
+|---|---|---:|---:|
+| IQ1_S | blk.0 gu expert 74 row 0 | dot -1.162023016e4, sum 1.273184375e4 | identical |
+| Q2_0 | blk.0 down expert 74 row 0 | dot 3.246689904e3, sum -3.807000000e3 | identical |
+| Q8_0 | blk.0 attn_k row 0 | dot -1.536479299e-1, sum -5.155227184e-1 | identical |
+| Q6_K | blk.0 attn_q row 0 | dot 7.825012532e-1, sum 3.738163710e-1 | identical |
+| IQ4_XS | token_embd token 1000 | sum -1.430352921e2, rms 1.000673817 | identical |
+
+Raw: `results/raw/layer-test/llama-dequant-ref.txt`.
+
+## Two findings that change the engine design
+
+1. **Per-expert `.scale` tensors are required.** Layers 0-19 store
+   `ffn_gate_up_exps.scale` and `ffn_down_exps.scale` [128] F32. llama.cpp applies
+   them after the expert matmul (`build_lora_mm_id` -> `ggml_mul(res, s)`), not to
+   the weights. They are O(4e-5 to 1.6e-4); the stored IQ1_S/Q2_0 values are
+   pre-divided by that scale. Ignoring them makes the expert output ~1e4x too
+   large. Layers 20-23 have no scale tensors (scale 1.0).
+2. **`loop.count = 3`, not 2.** Metadata: `loop.start=6`, `loop.end=18`,
+   `loop.count=3`, `gate_rank=64`, `loop.varying=false`. The core layers 6-17 run
+   3 times total (pass 0, then two more with loop control), so visits =
+   6 + 3*12 + 6 = **48**. The average visit multiplier is still 48/24 = 2x, so the
+   handoff's 2x byte correction stands; the "n_passes=2" label in
+   `MASTER-HANDOFF.md` is the average, not the metadata value. Flagged for the
+   operator; the handoff is not edited here.
+
+## Model constants (from GGUF metadata)
+
+| Key | Value |
+|---|---|
+| architecture | inkling2_loop |
+| block_count | 24 |
+| embedding_length | 2304 |
+| feed_forward_length | 1152 |
+| expert_feed_forward_length | 1152 |
+| expert_count / used | 128 / 8 |
+| attention heads / kv | 24 / 8 |
+| head dim (q,k,v) | 128 |
+| context_length | 1,048,576 |
+| sliding_window / pattern | 1024; 4 SWA + 1 global per 6-layer block (global at 5,11,17,23) |
+| rope.dimension_count | 0 (no RoPE) |
+| attention.relative_length / extent | 16 / 1024 |
+| qk_clip / relative_clip | 22.627417 / 8.0 |
+| log_scale_floor / alpha | 8192 / 0.1 |
+| shortconv.l_cache | 4 |
+| attn_res.block_size | 6 |
+| situ_beta / linear_beta | 4.0 / 25.0 |
+| expert_weights_scale | 8.0 |
+| final_logit_softcapping | 30.0 |
+| rms eps | 1e-6 |
+| vocab padded / unpadded | 201024 / 200058 |
+
+## Tensor inventory, blk.0 (the M1 layer)
+
+| Tensor | Type | Dims (ne0,ne1,...) | Role | Engine status |
+|---|---|---|---|---|
+| token_embd.weight | IQ4_XS | 2304 x 201024 | row lookup, pre-norm | CPU row dequant done; GPU gather+dequant missing |
+| token_embd_norm.weight | F32 | 2304 | RMS | CPU done; GPU rmsnorm exists |
+| blk.0.attn_norm.weight | F32 | 2304 | RMS (SWA layer) | GPU rmsnorm exists, not wired |
+| blk.0.attn_q.weight | Q6_K | 2304 x 3072 | Q proj | `q6_k_gemv` validated |
+| blk.0.attn_k.weight | Q8_0 | 2304 x 1024 | K proj | `q8_0_gemv` validated |
+| blk.0.attn_v.weight | Q8_0 | 2304 x 1024 | V proj | `q8_0_gemv` validated |
+| blk.0.attn_output.weight | Q8_0 | 3072 x 2304 | O proj | kernel exists; 3072-wide input not tested |
+| blk.0.attn_gate.weight | Q6_K | 2304 x 3072 | sigmoid gate | kernel exists; sigmoid+mul missing |
+| blk.0.attn_rel.weight | Q8_0 | 2304 x 384 | relative-bias query R | kernel exists; clip missing |
+| blk.0.attn_rel_bias.weight | F32 | 16 x 1024 | bias table basis | table matmul missing |
+| blk.0.attn_rel_clip.weight | F32 | 16 x 24 | R per-head/channel cap | clip missing |
+| blk.0.attn_q_clip.weight | F32 | 128 x 24 | Q per-head/channel cap | clip missing |
+| blk.0.attn_k_conv.weight | F32 | 4 x 1024 | K 4-tap conv | conv missing |
+| blk.0.attn_v_conv.weight | F32 | 4 x 1024 | V 4-tap conv | conv missing |
+| blk.0.attn_post_conv.weight | F32 | 4 x 2304 | attn-out 4-tap conv | conv missing |
+| blk.0.attn_sink_proj.weight | BF16 | 2304 x 24 | sink logit/head | BF16 GEMV missing |
+| blk.0.ffn_norm.weight | F32 | 2304 | RMS | done |
+| blk.0.ffn_gate_inp.weight | F32 | 2304 x 128 | router | `f32_gemv` done |
+| blk.0.exp_probs_b.bias | F32 | 128 | selection bias | host done; GPU missing |
+| blk.0.ffn_gate_up_exps.weight | IQ1_S | 2304 x 2304 x 128 | 8 experts gate+up | done |
+| blk.0.ffn_gate_up_exps.scale | F32 | 128 | post-matmul expert scale | applied |
+| blk.0.ffn_down_exps.weight | Q2_0 | 1152 x 2304 x 128 | 8 experts down | done |
+| blk.0.ffn_down_exps.scale | F32 | 128 | post-matmul expert scale | applied (folded into sum weights) |
+| blk.0.ffn_post_conv.weight | F32 | 4 x 2304 | FFN-out 4-tap conv | conv missing |
+| blk.0.ffn_res_query.weight | F32 | 2304 | depth-mix query | depth mix missing |
+
+blk.0 is SWA, so it has `attn_norm` and no `attn_res_query` (layer 0 starts the
+residual stack), no Q/K/V input norms and no dynamic conv projections. The FFN
+depth mix still runs: `mix([inpSA], attn_out, ffn_res_query)`.
+
+## Cross-layer type matrix
+
+Dense attention projections by layer (q, k, v, o, gate, rel). 8=Q8_0, 12=Q4_K,
+13=Q5_K, 14=Q6_K, 18=IQ3_XXS. Expert gate/up: 19=IQ1_S, 16=IQ2_XXS, 17=IQ2_XS,
+22=IQ2_S. Down: 42=Q2_0, 40=NVFP4.
+
+| Layer | gu | down | q | k | v | o | gate | rel | extra |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 0 | 19 | 42 | 14 | 8 | 8 | 8 | 14 | 8 | - |
+| 1 | 19 | 42 | 14 | 8 | 8 | 8 | 8 | 8 | resq |
+| 2 | 19 | 42 | 14 | 8 | 8 | 8 | 8 | 14 | resq |
+| 3 | 19 | 42 | 13 | 8 | 8 | 8 | 8 | 14 | resq |
+| 4 | 19 | 42 | 14 | 14 | 8 | 8 | 8 | 8 | resq |
+| 5 | 16 | 40 | 14 | 8 | 8 | 8 | 8 | 14 | global: q/k/v inp norms, 3 resq, conv proj |
+| 6-10 | mixed | 42/40 | 8/13/14 | 8/14 | 8 | 8 | 8/14 | 8/14 | resq, loop ctrl |
+| 11 | 17 | 40 | 8 | 8 | 8 | 8 | 8 | 8 | global + loop ctrl |
+| 12-16 | mixed | 42/40 | 8/13/14 | 8/14 | 8 | 8 | 8/14 | 8/14 | resq, loop ctrl |
+| 17 | 17 | 40 | 14 | 8 | 8 | 8 | 8 | 8 | global + loop ctrl |
+| 18-19 | 16/22 | 40 | 12 | 13 | 8/14 | 13/14 | 12/13 | 14 | resq |
+| 20-22 | 22/17 | 42 | 18 | 12 | 13 | 13 | 12 | 12/13 | resq |
+| 23 | 22 | 42 | 12 | 13 | 13 | 13 | 12 | 12 | global: q/k/v inp norms, 3 resq, conv proj |
+
+Dense attention type counts: Q8_0 85, Q6_K 26, Q5_K 16, Q4_K 14, IQ3_XXS 3
+(144 matrices). Expert `.scale` exists for layers 0-19 only.
+
+## Full-layer op graph and kernel status
+
+Status codes: DONE (runs in layer-test), HAVE (kernel exists, not wired/tested),
+MISS (no kernel).
+
+| # | Op | Inputs | Output | Status / gap |
+|---:|---|---|---|---|
+| 1 | token embed row | token id, IQ4_XS table | x [2304] | CPU DONE; GPU gather+dequant MISS |
+| 2 | tok RMS norm | x, tok_norm | x0 | CPU DONE; GPU HAVE (`rmsnorm_f32`) |
+| 3 | attention input depth mix | blocks[], cur, attn_res_query | q/k/v inputs | MISS (blk.0 has no attention mix) |
+| 4 | RMS norm | input, attn_norm or q/k/v inp norms | normed | HAVE |
+| 5 | Q proj | Q6_K 2304x3072 | Q [24x128] | HAVE, validated on the matrix |
+| 6 | K proj | Q8_0 2304x1024 | K [8x128] | HAVE, validated on the matrix |
+| 7 | V proj | Q8_0 2304x1024 | V [8x128] | HAVE, validated on the matrix |
+| 8 | Q clip | Q, attn_q_clip [128,24], cap 22.627 | Q | MISS: per-head per-channel mul + L2 normalize to cap |
+| 9 | K clip | K, cap 22.627 | K | MISS: per-head L2 cap |
+| 10 | V RMS | V, eps 1e-6 | V | MISS (per-head RMS, no weight) |
+| 11 | K conv | K, k_conv [4,1024], state | K | MISS. Token 0: history=0, out=(K + w[3]*K)/sqrt(5) (last tap; ggml_ssm_conv window is [past, cur]) |
+| 12 | V conv | V, v_conv, state | V | MISS, same as K |
+| 13 | R proj | Q8_0 2304x384 | R [16x24] | HAVE |
+| 14 | R clip | R, rel_clip [16,24], cap 8 | R | MISS |
+| 15 | rel bias table | pad(rel_bias 16x1024 -> 16x1025), R | [1025 x 24] | MISS (small F32 matmul) |
+| 16 | sink proj | BF16 2304x24 | [24] | MISS (BF16 GEMV) |
+| 17 | bias fold | table - sink (broadcast) | table | MISS (can fold into table builder) |
+| 18 | tau (global only) | pos, floor 8192, alpha 0.1 | tau | MISS; not needed for SWA layers or pos < 8192? tau=1+0.1*log(max(1,(pos+1)/8192)) |
+| 19 | Q/R tau mul (global) | Q, R, tau | scaled | MISS |
+| 20 | QK^T + bias + scale | Q, K cache, table, sink=0 | logits | partial: `attn_q4` does q4 KV softmax without bias/sink |
+| 21 | softmax (zero sink) | logits (+1 zero sink) | probs | partial |
+| 22 | PV | probs, V cache | attn out | partial |
+| 23 | attn gate | gate GEMV Q6_K, sigmoid | gated out | HAVE GEMV; sigmoid+mul MISS |
+| 24 | O proj | Q8_0 3072x2304 | [2304] | HAVE (3072-wide input untested) |
+| 25 | attn post conv | O, post_conv [4,2304], state | [2304] | MISS. Token 0: (O + w[3]*O)/sqrt(5) |
+| 26 | residual join | inpSA, attn out | cur | MISS (trivial add; block-start layers do not add) |
+| 27 | FFN depth mix | blocks[], cur, ffn_res_query | ffn input | MISS (RMS + 2-way softmax mix for blk.0) |
+| 28 | FFN RMS | ffn input, ffn_norm | xn | DONE |
+| 29 | router | F32 2304x128 | logits [128] | DONE |
+| 30 | sigmoid + bias + top-8 | logits, exp_probs_b | ids, weights | host DONE; GPU MISS |
+| 31 | weight normalize | 8 sigmoid probs | w, sum=1, x8 | host DONE |
+| 32 | gate_up experts | IQ1_S, ids | 8 x 2304 | DONE |
+| 33 | expert scale (gu) | gate_up, gu_scale | scaled | DONE (folded into SiTU) |
+| 34 | SiTU | gate, up, beta 4, lb 25 | act 8 x 1152 | DONE |
+| 35 | down experts | Q2_0, act, ids | 8 x 2304 | DONE |
+| 36 | expert scale (down) + route | down, down_scale, weights | sum [2304] | DONE (folded into sum weights) |
+| 37 | FFN post conv | moe out, ffn_post_conv, state | [2304] | MISS |
+| 38 | residual add | ffn_inp, ffn out | cur | MISS |
+| 39 | loop control (visits 2-3 of blk.6-17) | cur, message, msg_query [2304,4], ctrl_down [4608,64], ctrl_gain/forget [64,2304] | mixed cur | MISS: all four control ops |
+| 40 | output depth mix | blocks[], cur, output_res_query | [2304] | MISS |
+| 41 | output RMS | output_norm | [2304] | HAVE |
+| 42 | output head | IQ4_XS 2304x201024 | 200058 logits | MISS (IQ4_XS GEMV, 246 MB read) |
+| 43 | logit softcap | logits, 30 | logits | MISS (elementwise) |
+| 44 | sample | logits | token | MISS |
+
+Kernel gaps, priority order for Milestone 2:
+
+1. pointwise suite: per-head L2 clip with channel scale, per-head RMS, sigmoid,
+   residual add, softcap (one shader with modes is enough).
+2. conv4 (static and dynamic taps) with a small history state, token 0 uses tap 3.
+3. BF16 GEMV (sink + global conv projections).
+4. relative-bias table build ([16x1025] x [16x24]) and the bias/sink-aware
+   single-token attention; the q4 KV cache build can be deferred to the multi-token
+   path because token 0 has one key.
+5. depth mix (2-state for blk.0 FFN).
+6. IQ4_XS GEMV for the output head (and a row gather for embeddings).
+
+Milestone 3 additionally needs: Q4_K Q5_K IQ3_XXS GEMV, NVFP4 down, loop control,
+the two extra core passes, 24 layers, and the 4K attention path with q4 KV.
+
+## Next milestone
+
+M2: run the full blk.0 attention sublayer plus the FFN depth mix for one token,
+with the same CPU-vs-GPU discipline. Token 0 has exactly one KV entry, so RoPE is
+irrelevant (the model has none anyway), the convs reduce to a single tap, and the
+softmax has one real key plus a zero sink. This isolates the dense path, clip
+semantics, relative bias row 0, and the depth mix without needing the multi-token
+KV cache. Then duplicate the layer for 4K.

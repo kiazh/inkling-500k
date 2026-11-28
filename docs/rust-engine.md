@@ -342,3 +342,50 @@ benchmark reads contiguous synthetic active slabs, not 8 scattered slabs per lay
 NVFP4 is an estimate; dense is an estimate; this is kernel-level, not an end-to-end
 graph.
 
+
+## Track E Milestone 1: real blk.0 MoE (2026-11-27 late)
+
+`rust-engine/src/bin/layer-test.rs` runs the first real op chain from the GGUF:
+token_embd row (IQ4_XS) -> tok_norm -> ffn_norm -> router F32 -> sigmoid+bias+top-8
+-> IQ1_S gate_up (8 experts) -> per-expert scale -> SiTU -> Q2_0 down -> per-expert
+scale + route -> weighted sum. CPU reference is built from the same bytes with f64
+dots. Raw: `results/raw/layer-test/run6.txt`; op inventory: `docs/engine-graph.md`.
+
+GPU vs CPU, one token (id 1000), blk.0:
+
+| Stage | n | max_abs | rel peak |
+|---|---:|---:|---:|
+| ffn_norm | 2304 | 4.8e-7 | 1.4e-7 |
+| router logits | 128 | 5.0e-7 | 1.8e-7 |
+| gate_up raw | 18432 | 1.16e-2 | 1.0e-7 |
+| situ + gu scale | 9216 | 3.0e-6 | 3.3e-7 |
+| down raw | 18432 | 1.40e-2 | 4.7e-7 |
+| moe out + scales | 2304 | 2.0e-6 | 4.0e-7 |
+| q8_0 GEMV (attn_k, all rows) | 1024 | 4.2e-7 | 1.8e-7 |
+| q6_k GEMV (attn_q, all rows) | 3072 | 8.6e-7 | 3.2e-7 |
+
+The raw gate_up/down errors are large only because the stored expert values are
+pre-scaled by 1/per-expert-scale (rows O(1e4-1e5)); in weight space the error is
+6e-7 / 1e-6.
+
+New pieces: `src/gguf.rs` (shared reader), `src/gpu.rs` (single-queue Vulkan),
+`shaders/{rmsnorm_f32,f32_gemv,q8_0_gemv,q6_k_gemv,q2_0_gemv_off,situ,weighted_sum}.comp`,
+`src/bin/iq1s_table.rs`, `tools/dequant-ref.c`.
+
+Corrections found:
+
+- The per-expert `ffn_{gate_up,down}_exps.scale` tensors are real and required.
+  llama.cpp's `build_lora_mm_id` multiplies the matmul result by the scale.
+  Layers 0-19 have them; layers 20-23 do not. Ignoring them makes the MoE output
+  about 1e4x too large.
+- `Gguf::open` was taking 41 s because tokenizer string arrays used `seek(Current)`
+  per string, defeating the BufReader. `seek_relative` drops model open to 4.6 ms.
+- `loop.count = 3`: core layers 6-17 run 3 times, total visits 6+3*12+6 = 48.
+  Average visit multiplier is still 2x, so the byte correction stands.
+
+All block layouts (IQ1_S, Q2_0, Q8_0, Q6_K, IQ4_XS) match b12810's own
+`dequantize_row_*` on the exact GGUF rows (`results/raw/layer-test/llama-dequant-ref.txt`).
+
+M1 does not run attention or the depth mix. Next: full blk.0 attention sublayer for
+token 0 (one key, one conv tap, relative-bias row 0, zero sink), then the 2-state
+FFN depth mix. Gap list and kernel priorities are in `docs/engine-graph.md`.

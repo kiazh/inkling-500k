@@ -1,0 +1,27 @@
+== layer-test: blk.0 MoE from real GGUF ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  version=3  tensors=744  data_offset=11979968
+arch=inkling2_loop n_embd=2304 n_ff=1152 experts=128/8 eps=1.00e-6 situ=(4.0,25.0) w_scale=8.0 token=1000
+x0: emb_row bytes=1224 emb_rms=1.000674 x0_rms=1.017006 x0[0..4]=[-0.16471335, -0.0055705444, 0.114742294, 1.2609092]
+blk.0: ffn_gate_up type=19 dims=[2304, 2304, 128] | down type=42 dims=[1152, 2304, 128] | router type=0 dims=[2304, 128] | attn_k type=8 dims=[2304, 1024] | attn_q type=14 dims=[2304, 3072]
+router: top8 ids=[74, 24, 86, 103, 44, 11, 109, 79] weights=[1.2896106, 1.1444353, 1.116535, 1.0060008, 0.9177397, 0.8628443, 0.8233134, 0.839521] margin8-9=9.974e-3 sum(weights)=8.0000
+cpu reference: 8 expert slabs, 0.08 s
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+gpu: AMD Radeon RX 6700
+gpu chain: 0.98 ms (one submit, barriered)
+
+-- checks (GPU vs CPU, f64 reference from the same GGUF bytes) --
+ffn_norm (GPU vs CPU)              n=2304   max_abs=4.768e-7 rel_peak=1.433e-7 tol=3.0e-6/3.0e-6  PASS
+router logits                      n=128    max_abs=5.016e-7 rel_peak=1.792e-7 tol=5.0e-3/1.0e-4  PASS
+gate_up (8 experts)                n=18432  max_abs=1.157e-2 rel_peak=1.049e-7 tol=3.0e-2/3.0e-4  PASS
+situ activation                    n=9216   max_abs=3.690e-3 rel_peak=3.690e-5 tol=2.0e-2/3.0e-4  PASS
+down (8 experts)                   n=18432  max_abs=0.000e0 rel_peak=0.000e0 tol=5.0e-2/3.0e-4  PASS
+moe weighted sum                   n=2304   max_abs=0.000e0 rel_peak=0.000e0 tol=5.0e-2/3.0e-4  PASS
+q8_0 gemv blk.0.attn_k             n=1024   max_abs=4.247e-7 rel_peak=1.788e-7 tol=1.0e-2/3.0e-4  PASS
+q6_k gemv blk.0.attn_q             n=3072   max_abs=8.648e-7 rel_peak=3.183e-7 tol=3.0e-2/3.0e-4  PASS
+
+checksums: xn=-95.616912 logits=-152.531632 gateup=-15230396.493351 act=NaN down=NaN out=NaN
+moe out[0..8] gpu=[NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN]
+moe out[0..8] cpu=[2864835.3, -2543601.5, -2497503.0, -330289.25, -944151.5, 1162271.0, 3567924.5, 3023276.5]
+elapsed 41.65 s
+RESULT: PASS

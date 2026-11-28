@@ -15,6 +15,10 @@ path = "src/bin/budget.rs"
 name = "vk-bench"
 path = "src/bin/vk-bench.rs"
 
+[[bin]]
+name = "layer-test"
+path = "src/bin/layer-test.rs"
+
 [dependencies]
 ash = { version = "0.38", features = ["loaded"] }
 anyhow = "1"

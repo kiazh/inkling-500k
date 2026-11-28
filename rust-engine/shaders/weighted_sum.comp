@@ -1,0 +1,25 @@
+#version 450
+
+// out[c] = sum_e w[e] * x[e*n_embd + c]
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { float w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_experts;
+    uint n_embd;
+} p;
+
+void main() {
+    uint c = gl_GlobalInvocationID.x;
+    if (c >= p.n_embd) {
+        return;
+    }
+    float acc = 0.0;
+    for (uint e = 0u; e < p.n_experts; ++e) {
+        acc += w[e] * x[e * p.n_embd + c];
+    }
+    y[c] = acc;
+}

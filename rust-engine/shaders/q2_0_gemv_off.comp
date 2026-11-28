@@ -1,0 +1,70 @@
+#version 450
+
+// Q2_0 GEMV over one expert slab with row and x offsets.
+// W block = [d:2][qs:16][pad:2] = 20 B = 5 u32; row = n_blocks blocks of 64.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;    // rows in this dispatch (2304 for one expert)
+    uint n_blocks;  // 18
+    uint w_row;     // first row of this expert slab in W
+    uint y_row;     // first output row
+    uint x_off;     // first element of this expert's input vector
+} p;
+
+shared float red[64];
+
+const uint ROWS_PER_WG = 3u;
+
+void main() {
+    uint wg = gl_WorkGroupID.x + gl_WorkGroupID.y * 65535u;
+    uint tid = gl_LocalInvocationID.x;
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    bool valid = local_row < ROWS_PER_WG && local_row < p.n_rows;
+
+    float val = 0.0;
+    if (valid) {
+        uint row = p.w_row + wg * ROWS_PER_WG + local_row;
+        uint base = (row * p.n_blocks + b) * 5u;
+        float d = unpackHalf2x16(w[base]).x;
+        uint w0 = w[base];
+        uint w1 = w[base + 1u];
+        uint w2 = w[base + 2u];
+        uint w3 = w[base + 3u];
+        uint w4 = w[base + 4u];
+        float a0 = 0.0;
+        float a1 = 0.0;
+        float a2 = 0.0;
+        float a3 = 0.0;
+        uint xb = p.x_off + b * 64u;
+
+        for (uint bi = 0u; bi < 16u; ++bi) {
+            uint word = bi < 2u ? (w0 >> 16u) : bi < 6u ? w1 : bi < 10u ? w2 : bi < 14u ? w3 : w4;
+            uint sh = bi < 2u ? bi * 8u : ((bi - 2u) & 3u) * 8u;
+            uint byte = (word >> sh) & 0xFFu;
+            uint xo = xb + bi * 4u;
+            a0 += float(int(byte & 3u) - 1) * x[xo];
+            a1 += float(int((byte >> 2u) & 3u) - 1) * x[xo + 1u];
+            a2 += float(int((byte >> 4u) & 3u) - 1) * x[xo + 2u];
+            a3 += float(int((byte >> 6u) & 3u) - 1) * x[xo + 3u];
+        }
+        val = d * ((a0 + a1) + (a2 + a3));
+    }
+    red[tid] = val;
+    barrier();
+
+    if (valid && b == 0u) {
+        uint local = wg * ROWS_PER_WG + local_row;
+        float s = 0.0;
+        uint rb = local_row * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s += red[rb + i];
+        }
+        y[p.y_row + local] = s;
+    }
+}

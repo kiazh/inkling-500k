@@ -1,0 +1,343 @@
+// Minimal single-queue Vulkan compute wrapper for the engine bins.
+// vk-bench keeps its own copy so the benchmark harness is untouched.
+#![allow(dead_code)]
+use anyhow::{anyhow, Result};
+use ash::vk;
+use std::ffi::CStr;
+
+pub struct Buf {
+    pub buffer: vk::Buffer,
+    pub memory: vk::DeviceMemory,
+    pub size: u64,
+}
+
+pub struct Pipe {
+    pub pipeline: vk::Pipeline,
+    pub layout: vk::PipelineLayout,
+    pub set: vk::DescriptorSet,
+    pub bindings: u32,
+}
+
+pub struct Gpu {
+    _entry: ash::Entry,
+    pub instance: ash::Instance,
+    pub device: ash::Device,
+    pub queue: vk::Queue,
+    pub cmd: vk::CommandBuffer,
+    mem_props: vk::PhysicalDeviceMemoryProperties,
+    pub name: String,
+}
+
+impl Gpu {
+    pub fn new() -> Result<Self> {
+        let entry = unsafe { ash::Entry::load()? };
+        let app = vk::ApplicationInfo::default()
+            .application_name(CStr::from_bytes_with_nul(b"inkling-layer-test\0")?)
+            .api_version(vk::make_api_version(0, 1, 3, 0));
+        let instance = unsafe {
+            entry.create_instance(&vk::InstanceCreateInfo::default().application_info(&app), None)?
+        };
+
+        let pdevs = unsafe { instance.enumerate_physical_devices()? };
+        let mut selected = None;
+        for p in pdevs {
+            let props = unsafe { instance.get_physical_device_properties(p) };
+            let name = unsafe { CStr::from_ptr(props.device_name.as_ptr()) }
+                .to_string_lossy()
+                .into_owned();
+            println!("device: {name} type={:?} vendor={:#x}", props.device_type, props.vendor_id);
+            if selected.is_none() && props.device_type == vk::PhysicalDeviceType::DISCRETE_GPU {
+                selected = Some((p, name));
+            }
+        }
+        let (pdev, name) = selected.ok_or_else(|| anyhow!("no discrete GPU found"))?;
+
+        let qprops = unsafe { instance.get_physical_device_queue_family_properties(pdev) };
+        let qfam = qprops
+            .iter()
+            .position(|q| q.queue_flags.contains(vk::QueueFlags::COMPUTE))
+            .ok_or_else(|| anyhow!("no compute queue"))? as u32;
+        let prio = [1.0f32];
+        let qinfo = [vk::DeviceQueueCreateInfo::default()
+            .queue_family_index(qfam)
+            .queue_priorities(&prio)];
+        let dev_info = vk::DeviceCreateInfo::default().queue_create_infos(&qinfo);
+        let device = unsafe { instance.create_device(pdev, &dev_info, None)? };
+        let queue = unsafe { device.get_device_queue(qfam, 0) };
+        let pool = unsafe {
+            device.create_command_pool(
+                &vk::CommandPoolCreateInfo::default()
+                    .queue_family_index(qfam)
+                    .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
+                None,
+            )?
+        };
+        let cmd = unsafe {
+            device.allocate_command_buffers(
+                &vk::CommandBufferAllocateInfo::default()
+                    .command_pool(pool)
+                    .level(vk::CommandBufferLevel::PRIMARY)
+                    .command_buffer_count(1),
+            )?[0]
+        };
+        let mem_props = unsafe { instance.get_physical_device_memory_properties(pdev) };
+
+        Ok(Self { _entry: entry, instance, device, queue, cmd, mem_props, name })
+    }
+
+    pub fn create_buffer(&self, size: u64, usage: vk::BufferUsageFlags, host: bool) -> Result<Buf> {
+        let buffer = unsafe {
+            self.device.create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(size.max(4))
+                    .usage(usage)
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                None,
+            )?
+        };
+        let req = unsafe { self.device.get_buffer_memory_requirements(buffer) };
+        let flags = if host {
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT
+        } else {
+            vk::MemoryPropertyFlags::DEVICE_LOCAL
+        };
+        let idx = (0..self.mem_props.memory_type_count)
+            .find(|i| {
+                req.memory_type_bits & (1u32 << i) != 0
+                    && self.mem_props.memory_types[*i as usize]
+                        .property_flags
+                        .contains(flags)
+            })
+            .ok_or_else(|| anyhow!("no memory type for flags {flags:?}"))?;
+        let memory = unsafe {
+            self.device.allocate_memory(
+                &vk::MemoryAllocateInfo::default()
+                    .allocation_size(req.size)
+                    .memory_type_index(idx),
+                None,
+            )?
+        };
+        unsafe { self.device.bind_buffer_memory(buffer, memory, 0)? };
+        Ok(Buf { buffer, memory, size })
+    }
+
+    pub fn destroy_buffer(&self, b: &Buf) {
+        unsafe {
+            self.device.destroy_buffer(b.buffer, None);
+            self.device.free_memory(b.memory, None);
+        }
+    }
+
+    pub fn run<F: FnOnce(vk::CommandBuffer)>(&self, f: F) -> Result<()> {
+        unsafe {
+            self.device.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            f(self.cmd);
+            self.device.end_command_buffer(self.cmd)?;
+            let submit = vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&self.cmd));
+            self.device
+                .queue_submit(self.queue, &[submit], vk::Fence::null())?;
+            self.device.queue_wait_idle(self.queue)?;
+        }
+        Ok(())
+    }
+
+    fn copy_buffer(&self, src: &Buf, dst: &Buf, size: u64) -> Result<()> {
+        self.run(|cmd| unsafe {
+            self.device.cmd_copy_buffer(
+                cmd,
+                src.buffer,
+                dst.buffer,
+                &[vk::BufferCopy::default().size(size)],
+            );
+        })
+    }
+
+    pub fn upload(&self, dst: &Buf, data: &[u8]) -> Result<()> {
+        assert!(data.len() as u64 <= dst.size);
+        let staging = self.create_buffer(
+            data.len() as u64,
+            vk::BufferUsageFlags::TRANSFER_SRC,
+            true,
+        )?;
+        unsafe {
+            let ptr = self.device.map_memory(
+                staging.memory,
+                0,
+                data.len() as u64,
+                vk::MemoryMapFlags::empty(),
+            )?;
+            std::ptr::copy_nonoverlapping(data.as_ptr(), ptr as *mut u8, data.len());
+            self.device.unmap_memory(staging.memory);
+        }
+        self.copy_buffer(&staging, dst, data.len() as u64)?;
+        self.destroy_buffer(&staging);
+        Ok(())
+    }
+
+    pub fn download(&self, src: &Buf, size: u64) -> Result<Vec<u8>> {
+        let staging = self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?;
+        self.copy_buffer(src, &staging, size)?;
+        let mut out = vec![0u8; size as usize];
+        unsafe {
+            let ptr = self.device.map_memory(
+                staging.memory,
+                0,
+                size,
+                vk::MemoryMapFlags::empty(),
+            )?;
+            std::ptr::copy_nonoverlapping(ptr as *const u8, out.as_mut_ptr(), size as usize);
+            self.device.unmap_memory(staging.memory);
+        }
+        self.destroy_buffer(&staging);
+        Ok(out)
+    }
+
+    pub fn pipe(&self, spv: &[u8], bindings: u32, push_size: u32) -> Result<Pipe> {
+        let code = unsafe { std::slice::from_raw_parts(spv.as_ptr() as *const u32, spv.len() / 4) };
+        let module = unsafe {
+            self.device
+                .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(code), None)?
+        };
+        let set_bindings: Vec<_> = (0..bindings)
+            .map(|i| {
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(i)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .descriptor_count(1)
+                    .stage_flags(vk::ShaderStageFlags::COMPUTE)
+            })
+            .collect();
+        let set_layout = unsafe {
+            self.device.create_descriptor_set_layout(
+                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&set_bindings),
+                None,
+            )?
+        };
+        let range = vk::PushConstantRange::default()
+            .stage_flags(vk::ShaderStageFlags::COMPUTE)
+            .offset(0)
+            .size(push_size);
+        let layout = unsafe {
+            self.device.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default()
+                    .set_layouts(&[set_layout])
+                    .push_constant_ranges(&[range]),
+                None,
+            )?
+        };
+        let stage = vk::PipelineShaderStageCreateInfo::default()
+            .stage(vk::ShaderStageFlags::COMPUTE)
+            .module(module)
+            .name(CStr::from_bytes_with_nul(b"main\0")?);
+        let infos = [vk::ComputePipelineCreateInfo::default().stage(stage).layout(layout)];
+        let pipelines = unsafe {
+            self.device
+                .create_compute_pipelines(vk::PipelineCache::null(), &infos, None)
+                .map_err(|(_, e)| anyhow!("create_compute_pipelines: {e:?}"))?
+        };
+        let pool_sizes = [vk::DescriptorPoolSize::default()
+            .ty(vk::DescriptorType::STORAGE_BUFFER)
+            .descriptor_count(bindings)];
+        let pool = unsafe {
+            self.device.create_descriptor_pool(
+                &vk::DescriptorPoolCreateInfo::default()
+                    .max_sets(1)
+                    .pool_sizes(&pool_sizes),
+                None,
+            )?
+        };
+        let set = unsafe {
+            self.device.allocate_descriptor_sets(
+                &vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(pool)
+                    .set_layouts(&[set_layout]),
+            )?[0]
+        };
+        unsafe { self.device.destroy_shader_module(module, None) };
+        Ok(Pipe { pipeline: pipelines[0], layout, set, bindings })
+    }
+
+    pub fn bind(&self, pipe: &Pipe, bufs: &[&Buf]) {
+        assert_eq!(bufs.len() as u32, pipe.bindings);
+        let infos: Vec<vk::DescriptorBufferInfo> = bufs
+            .iter()
+            .map(|b| {
+                vk::DescriptorBufferInfo::default()
+                    .buffer(b.buffer)
+                    .offset(0)
+                    .range(vk::WHOLE_SIZE)
+            })
+            .collect();
+        let writes: Vec<vk::WriteDescriptorSet> = infos
+            .iter()
+            .enumerate()
+            .map(|(i, info)| {
+                vk::WriteDescriptorSet::default()
+                    .dst_set(pipe.set)
+                    .dst_binding(i as u32)
+                    .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
+                    .buffer_info(std::slice::from_ref(info))
+            })
+            .collect();
+        unsafe { self.device.update_descriptor_sets(&writes, &[]) };
+    }
+
+    pub fn dispatch(
+        &self,
+        cmd: vk::CommandBuffer,
+        pipe: &Pipe,
+        push: &[u8],
+        groups: (u32, u32, u32),
+    ) {
+        unsafe {
+            self.device
+                .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe.pipeline);
+            self.device.cmd_bind_descriptor_sets(
+                cmd,
+                vk::PipelineBindPoint::COMPUTE,
+                pipe.layout,
+                0,
+                &[pipe.set],
+                &[],
+            );
+            self.device
+                .cmd_push_constants(cmd, pipe.layout, vk::ShaderStageFlags::COMPUTE, 0, push);
+            self.device.cmd_dispatch(cmd, groups.0, groups.1, groups.2);
+        }
+    }
+
+    pub fn barrier(&self, cmd: vk::CommandBuffer) {
+        let mb = vk::MemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+            .dst_access_mask(vk::AccessFlags::SHADER_READ | vk::AccessFlags::SHADER_WRITE);
+        unsafe {
+            self.device.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                vk::DependencyFlags::empty(),
+                &[mb],
+                &[],
+                &[],
+            );
+        }
+    }
+}
+
+pub fn f32_bytes(v: &[f32]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(v.len() * 4);
+    for x in v {
+        out.extend_from_slice(&x.to_le_bytes());
+    }
+    out
+}
+
+pub fn bytes_to_f32(b: &[u8]) -> Vec<f32> {
+    b.chunks_exact(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect()
+}

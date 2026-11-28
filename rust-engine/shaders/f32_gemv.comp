@@ -1,0 +1,39 @@
+#version 450
+
+// y[row] = dot(W[row, :], x). One workgroup per row, 64 threads, vec4 x.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { vec4 w[]; };
+layout(binding = 1) readonly buffer X { vec4 x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_cols;
+} p;
+
+shared float red[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    uint n4 = p.n_cols / 4u;
+    float acc = 0.0;
+    for (uint c = tid; c < n4; c += 64u) {
+        acc += dot(w[row * n4 + c], x[c]);
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            red[tid] += red[tid + st];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red[0];
+    }
+}
