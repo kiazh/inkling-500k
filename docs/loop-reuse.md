@@ -176,8 +176,13 @@ QED.
 
 The cut vertex is `Y_p`. Removing `X12_p` alone would still leave the barrier; the
 final output is the binding constraint. `X12_p` is available after layer 11, so absent
-`bank_out`, pass 1 could have started after layer 11 (a 6-layer-deep wavefront). The
-`bank_out` edge extends the dependency to layer 17 and kills that wavefront.
+`bank_out`, pass 1 could have started after layer 11 (a 6-layer-deep wavefront). But
+even then pass 1 layer 6 would run 5 layers after pass 0 layer 6, so the same layer's
+weights would still be ~290 MB of traffic away, 3.6x the cache. The only adjacent
+cross-pass pair is pass 0 layer 17 and pass 1 layer 6, which are different layers. The
+brief's "run pass 0 layer i, then pass 1 layer i" is not reachable even without the
+barrier, because pass 1 layer i needs pass 1 layer i-1 first. The `bank_out` edge
+extends the dependency from layer 11 to layer 17 and removes the 6-layer wavefront too.
 
 Consequences:
 
@@ -224,9 +229,15 @@ of visit p+1 of the same layer there are always exactly 11 other core layer visi
 So the minimum traffic between two reads of the same weights is **1.21-1.80 GB**,
 which is 15-22x the 80 MB cache. An ideal LRU cache retains the last ~1.4 layers
 (80/57.5); the target layer was touched 11 layers ago, so it is gone with certainty.
-Even a non-LRU policy cannot keep more than 80/630 = 13% of the target's weight lines
-without refusing to cache the 11 intervening layers, and the 4.6 GB/token KV stream
-thrashes the cache on its own.
+
+There is a stronger, policy-independent bound. A cache of C bytes can hold at most C
+bytes of weights. Even a clairvoyant cache that knows the whole schedule can therefore
+avoid at most C bytes of re-reads per pass, no matter which layers it pins. With
+C = 80 MB and a 690 MB pass, the absolute upper bound is 80/690 = 11.6% of one pass,
+or 240 MB/token across the three passes (3.2% of total traffic). The wavefront saving
+of 690 MB/token would need 690 MB of cache, 8.6x the card's capacity. The 4.6 GB/token
+KV stream, which also flows through the cache, makes the practical number far smaller
+than the bound.
 
 Even if the barrier were removed, a pass-0/pass-1 wavefront would still not work:
 
@@ -428,11 +439,11 @@ Two measurements are worth doing because they are cheap and could be large:
    a prefetcher on this: the next pass is 11 layers away, and two-queue overlap is
    already measured negative.
 
-Instrumentation sketch: add a debug branch in `build_layer` that appends `cur` (for
-`l_out`) and `selected_experts` (from `build_moe_ffn`) to `res->t_layer_inp` or a side
-vector, mark them as graph outputs, and read them with `ggml_backend_tensor_get` after
-`graph_compute`. Run CPU-only at 4K, 8-16 tokens. Gate: if `||Y2-Y1||/||Y1|| > 0.05`,
-drop the early-exit idea; if < 0.01, run a 128K quality check before claiming it.
+Instrumentation sketch: add a debug branch in `build_layer` that records `l_out` and
+`selected_experts` (from `build_moe_ffn`) in a side vector, mark them as graph outputs,
+and read them with `ggml_backend_tensor_get` after `graph_compute`. Run CPU-only at 4K,
+8-16 tokens. Gate: if `||Y2-Y1||/||Y1|| > 0.05`, drop the early-exit idea; if < 0.01,
+run a 128K quality check before claiming it.
 
 ### 5.6 What not to build
 
@@ -461,7 +472,8 @@ drop the early-exit idea; if < 0.01, run a 128K quality check before claiming it
 1. The loop is a hard serial recurrence. The `Y_p -> mix -> control` edge forbids any
    cross-pass overlap, for every layer, not just the first.
 2. The weight-only saving is 690 MB/token per eliminated core pass, 9.2% of traffic.
-   At 255 GB/s that is 34.2 -> 37.6 tok/s; with two passes, 41.9 tok/s. Illegal.
+   At 255 GB/s that is 34.2 -> 37.6 tok/s; with two of the three passes removed,
+   41.9 tok/s. Illegal.
 3. Cache residency cannot deliver it: the reuse distance is 11 layer visits and
    1.2-1.8 GB, versus an 80 MB Infinity Cache.
 4. The legal loop-aware win is visit-aware expert placement: core experts 3x priority,
