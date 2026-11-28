@@ -1,0 +1,23 @@
+{
+  "log": "results\\raw\\xkv-cold-500k-global-ncmoe8\\stderr.log",
+  "progress": [
+    {
+      "tokens": 2048,
+      "progress": 0.0,
+      "seconds": 69.45,
+      "tok_s": 29.49
+    },
+    {
+      "tokens": 4096,
+      "progress": 0.01,
+      "seconds": 146.45,
+      "tok_s": 27.97
+    },
+    {
+      "tokens": 6144,
+      "progress": 0.01,
+      "seconds": 227.12,
+      "tok_s": 27.05
+    }
+  ]
+}

@@ -14,9 +14,14 @@ against llama.cpp b12810 `ca123ba76`. Private tree:
    40 SWA visits are unchanged.
 3. **At 500K the byte model is 5,161.9 MB/token** (weights 2,810.7 + KV
    2,351.2), down from 7,465.9. At the measured 255 GB/s attention rate that is
-   **20.24 ms = 49.4 tok/s ceiling**, not 50. Scaled from the measured 33.8 ms
-   kernel floor, the estimate is **~40 tok/s**. No 50 claim until an end-to-end
-   500K run measures it.
+   **20.24 ms = 49.4 tok/s ceiling**, not 50. Scaling the measured 33.8 ms
+   kernel floor by the attention component (17.54 ms for 4,655 MB -> 8.87 ms
+   for 2,351 MB) gives **25.13 ms = 39.8 tok/s**. No 50 claim until an
+   end-to-end 500K run measures it.
+   For the 128K reference: global KV saves 576 MB/token there, about 2.26 ms
+   at 255 GB/s, so the 19.76 tok/s baseline projects to ~20.7 tok/s (+4.7%).
+   The measured 32K gain is +2.3%, consistent with the smaller 162 MiB/token
+   saving at that context.
 4. **Sharing all core layers is rejected.** All-core gives the same byte win
    (SWA KV is only 47 MB) but PPL 13.2119 (**+57.6%**). SWA-only is also
    rejected: 10.1929 (**+21.6%**) and it saves only 23.6 MB/token.
