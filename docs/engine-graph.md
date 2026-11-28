@@ -918,3 +918,27 @@ The final norm output differs: max_abs 5.14, rel 0.144, cosine 0.99059.
 Bisecting with `INKLING_PRELUDE_ONLY=1` (layers 0-5 only) still differs:
 max_abs 6.19, rel 0.113, cosine 0.99778. So the first divergence is inside the
 prelude, not the loop passes, the postlude, the output mix, or the head.
+
+## M9 fix: global dynamic conv tap index
+
+The dynamic K/V conv for global layers (5/11/17/23) indexed the per-head taps
+as `dyn[head]`; the model reshapes the projection as `[n_conv, n_heads]`, so the
+current-token tap is `dyn[4*head]`. Fixed in `conv_t0_dyn.comp` and the CPU
+reference. This was the first prelude divergence.
+
+| check | before fix | after fix |
+|---|---:|---:|
+| prelude output norm vs llama.cpp, max_abs | 6.19 | **0.704** |
+| prelude cosine | 0.99778 | **0.99982** |
+| final norm vs llama.cpp, max_abs | 5.14 | **1.14** |
+| final cosine | 0.99059 | **0.99737** |
+
+The 48 visits still all pass (worst layer-out 6.87e-5). Output head on the
+corrected state: greedy 149877, top5 149877, 272, 1513, 257, 1287. llama.cpp
+same token: greedy 1513, top5 1513, 149877, 272, 3282, 1287. Still a near-tie
+ordering difference; top-1 is not matched.
+
+Raw: `results/raw/m9r2/` (48 visits), `results/raw/m9r2/head.txt`,
+`results/raw/m9r/ref-embedding.json` (llama.cpp reference). The m9r2 GPU-chain
+sum is 305 ms, measured while another track was using the GPU; it is not a
+valid timing.

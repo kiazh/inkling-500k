@@ -543,3 +543,10 @@ across 48 submits. Output mix + full head: greedy 149877, top5 set matches
 llama.cpp but order differs (llama.cpp greedy 1513, "tech" ahead by 0.0495).
 Final norm cos 0.99059; prelude-only cos 0.99778, so the first divergence is in
 layers 0-5, not the loop/postlude/output mix. No tok/s claim.
+
+## Track E M9 dynamic tap fix (2026-11-28)
+
+Global dynamic conv used dyn[head] instead of dyn[4*head]. Prelude cos vs
+llama.cpp 0.99778 -> 0.99982, final norm cos 0.99059 -> 0.99737. All 48 visits
+pass. Greedy 149877 vs llama.cpp 1513; top5 order still differs. The 305 ms
+chain sum in m9r2 was under GPU contention, not a timing.

@@ -478,3 +478,12 @@ CPU-vs-GPU 6.68e-6. llama.cpp on the same token gives greedy 1513 ("tech") with
 the same top-5 set and "tech" ahead by 0.0495 logits. Final norm: max_abs 5.14,
 cos 0.99059. Prelude-only (layers 0-5) still differs (max_abs 6.19, cos 0.99778),
 so the first divergence is inside the prelude. Raw results/raw/m9r/.
+
+## 2026-11-28 - Track E M9: dynamic conv tap fix
+
+Global layers indexed dynamic conv taps as dyn[head] instead of dyn[4*head].
+Fixed in shader + CPU ref. Prelude vs llama.cpp: max_abs 6.19 -> 0.704, cos
+0.99778 -> 0.99982. Final norm: max_abs 5.14 -> 1.14, cos 0.99059 -> 0.99737.
+All 48 visits still pass; output greedy 149877, llama.cpp greedy 1513, top5 set
+overlaps but order differs. m9r2 GPU-chain sum 305 ms was measured under GPU
+contention and is not a timing. Raw results/raw/m9r2/.

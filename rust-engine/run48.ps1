@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $model = Join-Path $root "models\Inkling-2-Mini-UD-IQ2_XXS.gguf"
 $exe = Join-Path $PSScriptRoot "target\release\layer-attn.exe"
-$base = Join-Path $root "results\raw\m9r"
+$base = Join-Path $root "results\raw\m9r2"
 New-Item -ItemType Directory -Force $base | Out-Null
 
 function Wait-GpuIdle {

@@ -1276,8 +1276,8 @@ fn main() -> Result<()> {
         let mut vc = vec![0.0f32; kv_rows];
         for c in 0..kv_rows {
             let head = c / (kv_rows / n_head_kv);
-            kc[c] = ((kraw64[c] + k_conv_w[3+4*c] as f64*kraw64[c] + dk[head]*kraw64[c]) / 3.0) as f32;
-            vc[c] = ((vraw64[c] + v_conv_w[3+4*c] as f64*vraw64[c] + dv[head]*vraw64[c]) / 3.0) as f32;
+            kc[c] = ((kraw64[c] + k_conv_w[3+4*c] as f64*kraw64[c] + dk[head*4]*kraw64[c]) / 3.0) as f32;
+            vc[c] = ((vraw64[c] + v_conv_w[3+4*c] as f64*vraw64[c] + dv[head*4]*vraw64[c]) / 3.0) as f32;
         }
         (kc, vc)
     };
