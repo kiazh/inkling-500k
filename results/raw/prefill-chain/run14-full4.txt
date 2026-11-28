@@ -1,0 +1,47 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 0.36 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 124.04 ms
+  blk.1 GPU 128.51 ms
+  blk.2 GPU 129.79 ms
+  blk.3 GPU 128.12 ms
+  blk.0  attn self-check max_abs=1.907e-6 rel=2.022e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.764e-5
+  blk.1  attn self-check max_abs=1.907e-6 rel=2.297e-7 cos=1.000000000
+  blk.1 q4 bytes vs CPU pipeline mismatches=1
+  blk.1  worst attn   max_abs=8.118e-4
+  blk.2  attn self-check max_abs=1.431e-6 rel=2.085e-7 cos=1.000000000
+  blk.2 q4 bytes vs CPU pipeline mismatches=1
+  blk.2  worst attn   max_abs=8.606e-4
+  blk.3  attn self-check max_abs=2.027e-6 rel=2.764e-7 cos=1.000000000
+  blk.3  worst post   max_abs=6.294e-5
+
+== chunk 0: 16384 tokens through 4 layer(s) ==
+  10764.0 ms  (1522 tok/s for this chain)
+  chunk0 blk.0 q0=0     max_abs=1.431e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=512   max_abs=7.153e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=1024  max_abs=8.170e0 cos=0.781898065  FAIL
+  chunk0 blk.0 q0=8192  max_abs=9.912e0 cos=0.475498324  FAIL
+  chunk0 blk.0 q0=16376 max_abs=1.109e1 cos=0.468971722  FAIL
+WARNING: chunk-0 SWA boundary above tolerance (see q0=1024/16376 numbers)
+
+== checkpoint: 4 KV slots ==
+  one layer slot 21.02 MB; 4 slots 84.09 MB written in 625.7 ms (0.13 GB/s)
+  4 slots reloaded in 207.1 ms
+
+== chunk 1: positions 16384..32768, continuing from the checkpoint ==
+  10961.6 ms  (1495 tok/s for the second chunk)
+  boundary blk.0 8 queries @ 16384: max_abs=7.004e0 rel=8.058e-1 cos=0.607581979  FAIL
+WARNING: chunk-1 SWA boundary above tolerance
+
+== projection ==
+  4 layers, 16K chunk: 10764.0 ms = 1522 tok/s
+  checkpoint: one layer 21.02 MB; 4 slots 84.09 MB; reload 207.1 ms
+
+NOTE: attention-sublayer chain only. FFN/MoE, output mix/head and the 48-visit
+loop are excluded. No end-to-end or 40/50 claim.

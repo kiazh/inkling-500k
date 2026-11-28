@@ -1,0 +1,16 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 1 layer specs ...
+  weights+layer buffers ready in 0.23 s
+
+== validation: 16 tokens through 1 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 125.77 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+
+== chunk 0: 16384 tokens through 1 layer(s) ==
+  390.5 ms  (41956 tok/s for this chain)
+  chunk0 boundary blk.0 8 queries @ 16376: SWA max_abs=1.109e1 cos=0.468971726  |  global max_abs=5.437e0 cos=0.816880725
+Error: chunk-0 boundary failed

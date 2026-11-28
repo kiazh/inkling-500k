@@ -1,0 +1,32 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 0.35 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 126.43 ms
+  blk.1 GPU 130.96 ms
+  blk.2 GPU 128.56 ms
+  blk.3 GPU 131.00 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+  blk.1  attn self-check max_abs=1.907e-6 rel=2.297e-7 cos=1.000000000
+  blk.1  worst attn   max_abs=2.217e-5
+  blk.2  attn self-check max_abs=2.384e-6 rel=3.475e-7 cos=1.000000000
+  blk.2  worst post   max_abs=6.485e-5
+  blk.3  attn self-check max_abs=2.861e-6 rel=3.902e-7 cos=1.000000000
+  blk.3  worst post   max_abs=5.722e-5
+
+== chunk 0: 16384 tokens through 4 layer(s) ==
+  1565.0 ms  (10469 tok/s for this chain)
+
+== checkpoint: 4 KV slots ==
+  one layer slot 21.02 MB; 4 slots 84.09 MB written in 621.8 ms (0.14 GB/s)
+  4 slots reloaded in 209.7 ms
+
+== chunk 1: positions 16384..32768, continuing from the checkpoint ==
+  1586.8 ms  (10325 tok/s for the second chunk)
+  boundary blk.0 8 queries @ 16384: max_abs=7.004e0 rel=8.058e-1 cos=0.607581995  FAIL
+Error: chunk-1 boundary failed

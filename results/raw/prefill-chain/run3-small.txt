@@ -1,0 +1,57 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 0.35 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  dbg res[0..4]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014]
+  dbg prev[0..4]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014]
+  dbg blk2[0..4]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014]
+  dbg direct mix vs cpu(GPU prev): max_abs=1.907e-6 rel=1.406e-7 cos=1.000000000
+  dbg direct mix got[0..8]=[-0.115707494, 0.10074143, 0.04652686, 0.64437634, -0.3082035, -1.3235437, 0.2731223, 0.47322717]
+  dbg direct mix want[0..8]=[-0.1157075, 0.10074144, 0.046526857, 0.6443764, -0.3082035, -1.3235438, 0.27312234, 0.47322717]
+  blk.0 GPU 133.40 ms
+  blk.1 GPU 127.15 ms
+  blk.2 GPU 127.72 ms
+  blk.3 GPU 126.43 ms
+  blk.0  worst attn   max_abs=1.645e-5
+  dbg prev vs blk0 out: max_abs=1.161e1 cos=0.695172150
+  dbg prev vs gpu blk0 out: max_abs=1.161e1 cos=0.695172129
+  dbg prev[0..8]=[-0.14831662, -0.034336418, 0.23691823, 0.18384379, -0.051769044, -0.07386848, 0.15586513, 0.28729588]
+  dbg gpu out[0..8]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014, -0.0033136755, -0.27583373, 0.0013405298, 0.03993382]
+  dbg mix gpu[0..8]=[-0.115707494, 0.10074143, 0.04652686, 0.64437634, -0.3082035, -1.3235437, 0.2731223, 0.47322717]
+  dbg mix cpu[0..8]=[-0.115707554, 0.10074133, 0.04652685, 0.6443764, -0.30820358, -1.3235457, 0.27312237, 0.47322765]
+  dbg norm(prev)[0..8]=[-0.09020846, 0.15930128, 0.009976493, 0.31609732, -0.024622701, -2.0496094, 0.009960958, 0.29673243]
+  dbg norm(x0)[0..8]=[-0.16195898, -0.0054773926, 0.112823546, 1.239824, -0.8225755, -0.006578241, 0.7504565, 0.79336274]
+  dbg implied prev-weight from elem0 = 0.644615
+  blk.1 q4 bytes mismatches=1  FAIL
+  blk.1  worst attn   max_abs=1.219e-3
+  blk.2 V      n=16384  max_abs=1.112e-3 rel=7.469e-5 cos=1.000000000  FAIL
+  blk.2 gate   n=49152  max_abs=1.813e-3 rel=9.437e-5 cos=1.000000000  FAIL
+  blk.2 attn   n=49152  max_abs=9.380e-3 rel=1.367e-3 cos=0.999999953  FAIL
+  blk.2 gated  n=49152  max_abs=3.561e-3 rel=5.246e-4 cos=0.999999958  FAIL
+  blk.2 post   n=36864  max_abs=5.795e-3 rel=2.169e-4 cos=0.999999976  FAIL
+  blk.2 out    n=36864  max_abs=5.785e-3 rel=1.862e-4 cos=0.999999987  FAIL
+  blk.2 q4 bytes mismatches=7  FAIL
+  blk.2  worst attn   max_abs=9.380e-3
+  blk.3 Q      n=49152  max_abs=2.494e-3 rel=2.612e-4 cos=0.999999987  FAIL
+  blk.3 K      n=16384  max_abs=3.169e-3 rel=2.494e-4 cos=0.999999985  FAIL
+  blk.3 V      n=16384  max_abs=7.947e-3 rel=5.587e-4 cos=0.999999984  FAIL
+  blk.3 R      n=6144   max_abs=3.241e-3 rel=2.793e-4 cos=0.999999993  FAIL
+  blk.3 sink   n=384    max_abs=1.857e-3 rel=1.144e-4 cos=0.999999999  FAIL
+  blk.3 gate   n=49152  max_abs=1.077e-2 rel=8.328e-4 cos=0.999999994  FAIL
+  blk.3 Qclip  n=49152  max_abs=6.273e-3 rel=4.042e-4 cos=0.999999984  FAIL
+  blk.3 Rclip  n=6144   max_abs=2.393e-3 rel=3.049e-4 cos=0.999999994  FAIL
+  blk.3 Kconv  n=16384  max_abs=6.721e-3 rel=3.726e-4 cos=0.999999988  FAIL
+  blk.3 Vrms   n=16384  max_abs=6.061e-3 rel=7.119e-4 cos=0.999999978  FAIL
+  blk.3 attn   n=49152  max_abs=5.505e-1 rel=7.508e-2 cos=0.999991617  FAIL
+  blk.3 gated  n=49152  max_abs=1.318e-1 rel=1.799e-2 cos=0.999991274  FAIL
+  blk.3 O      n=36864  max_abs=1.309e-2 rel=6.787e-3 cos=0.999993400  FAIL
+  blk.3 post   n=36864  max_abs=3.015e-1 rel=6.755e-3 cos=0.999996120  FAIL
+  blk.3 out    n=36864  max_abs=2.965e-1 rel=4.101e-3 cos=0.999998563  FAIL
+  blk.3 mix    n=36864  max_abs=5.301e-3 rel=2.217e-4 cos=0.999999990  FAIL
+  blk.3 q4 bytes mismatches=75  FAIL
+  blk.3  worst attn   max_abs=5.505e-1
+Error: 25 chain stage(s) failed validation

@@ -1,0 +1,68 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 1.00 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 125.74 ms
+  blk.1 GPU 126.51 ms
+  blk.2 GPU 127.93 ms
+  blk.3 GPU 125.20 ms
+  blk.0  worst attn   max_abs=1.645e-5
+  blk.1 Q      n=49152  max_abs=3.175e0 rel=3.869e-1 cos=0.989335518  FAIL
+  blk.1 K      n=16384  max_abs=2.378e0 rel=2.469e-1 cos=0.991132162  FAIL
+  blk.1 V      n=16384  max_abs=2.713e0 rel=2.712e-1 cos=0.991761872  FAIL
+  blk.1 R      n=6144   max_abs=4.650e0 rel=2.816e-1 cos=0.990120712  FAIL
+  blk.1 sink   n=384    max_abs=4.355e0 rel=3.308e-1 cos=0.992301228  FAIL
+  blk.1 gate   n=49152  max_abs=3.048e0 rel=2.178e-1 cos=0.993319684  FAIL
+  blk.1 Qclip  n=49152  max_abs=1.757e0 rel=2.444e-1 cos=0.989734467  FAIL
+  blk.1 Rclip  n=6144   max_abs=5.517e0 rel=7.100e-1 cos=0.994012503  FAIL
+  blk.1 Kconv  n=16384  max_abs=4.793e0 rel=2.673e-1 cos=0.993798821  FAIL
+  blk.1 Vrms   n=16384  max_abs=2.538e0 rel=2.908e-1 cos=0.992264972  FAIL
+  blk.1 attn   n=49152  max_abs=2.767e0 rel=3.556e-1 cos=0.989952964  FAIL
+  blk.1 gated  n=49152  max_abs=1.563e0 rel=2.515e-1 cos=0.971241273  FAIL
+  blk.1 O      n=36864  max_abs=1.090e0 rel=5.360e-1 cos=0.965728607  FAIL
+  blk.1 post   n=36864  max_abs=8.226e0 rel=6.330e-1 cos=0.958457224  FAIL
+  blk.1 out    n=36864  max_abs=8.226e0 rel=4.855e-1 cos=0.977899490  FAIL
+  blk.1 mix    n=36864  max_abs=4.567e0 rel=3.511e-1 cos=0.989008485  FAIL
+  blk.1 q4 bytes mismatches=6801  FAIL
+  blk.1  worst out    max_abs=8.226e0
+  blk.2 Q      n=49152  max_abs=3.740e0 rel=2.817e-1 cos=0.928970971  FAIL
+  blk.2 K      n=16384  max_abs=3.604e0 rel=3.624e-1 cos=0.933984398  FAIL
+  blk.2 V      n=16384  max_abs=4.222e0 rel=2.591e-1 cos=0.941871521  FAIL
+  blk.2 R      n=6144   max_abs=5.102e0 rel=2.505e-1 cos=0.968696280  FAIL
+  blk.2 sink   n=384    max_abs=7.166e0 rel=3.925e-1 cos=0.987210486  FAIL
+  blk.2 gate   n=49152  max_abs=6.092e0 rel=3.121e-1 cos=0.980271251  FAIL
+  blk.2 Qclip  n=49152  max_abs=5.051e0 rel=2.307e-1 cos=0.944114813  FAIL
+  blk.2 Rclip  n=6144   max_abs=3.532e0 rel=4.579e-1 cos=0.980460175  FAIL
+  blk.2 Kconv  n=16384  max_abs=6.394e0 rel=4.540e-1 cos=0.949340992  FAIL
+  blk.2 Vrms   n=16384  max_abs=4.326e0 rel=5.790e-1 cos=0.933328981  FAIL
+  blk.2 attn   n=49152  max_abs=4.273e0 rel=6.614e-1 cos=0.880532840  FAIL
+  blk.2 gated  n=49152  max_abs=2.856e0 rel=5.365e-1 cos=0.818290680  FAIL
+  blk.2 O      n=36864  max_abs=8.645e-1 rel=4.900e-1 cos=0.809711234  FAIL
+  blk.2 post   n=36864  max_abs=1.337e1 rel=4.762e-1 cos=0.851204953  FAIL
+  blk.2 out    n=36864  max_abs=1.361e1 rel=3.726e-1 cos=0.928560584  FAIL
+  blk.2 mix    n=36864  max_abs=6.872e0 rel=3.874e-1 cos=0.919925905  FAIL
+  blk.2 q4 bytes mismatches=14405  FAIL
+  blk.2  worst out    max_abs=1.361e1
+  blk.3 Q      n=49152  max_abs=7.460e0 rel=7.941e-1 cos=0.739757073  FAIL
+  blk.3 K      n=16384  max_abs=4.705e0 rel=4.054e-1 cos=0.750887819  FAIL
+  blk.3 V      n=16384  max_abs=7.086e0 rel=6.180e-1 cos=0.779655570  FAIL
+  blk.3 R      n=6144   max_abs=5.884e0 rel=5.301e-1 cos=0.860713066  FAIL
+  blk.3 sink   n=384    max_abs=5.507e0 rel=3.462e-1 cos=0.975286086  FAIL
+  blk.3 gate   n=49152  max_abs=8.615e0 rel=6.134e-1 cos=0.934681445  FAIL
+  blk.3 Qclip  n=49152  max_abs=1.881e1 rel=1.126e0 cos=0.717816806  FAIL
+  blk.3 Rclip  n=6144   max_abs=3.783e0 rel=4.779e-1 cos=0.920638386  FAIL
+  blk.3 Kconv  n=16384  max_abs=8.726e0 rel=4.721e-1 cos=0.805393044  FAIL
+  blk.3 Vrms   n=16384  max_abs=6.088e0 rel=6.807e-1 cos=0.775092154  FAIL
+  blk.3 attn   n=49152  max_abs=6.619e0 rel=9.573e-1 cos=0.736567890  FAIL
+  blk.3 gated  n=49152  max_abs=6.764e0 rel=9.938e-1 cos=0.446043310  FAIL
+  blk.3 O      n=36864  max_abs=1.826e0 rel=1.140e0 cos=0.443107127  FAIL
+  blk.3 post   n=36864  max_abs=3.968e1 rel=1.022e0 cos=0.761328135  FAIL
+  blk.3 out    n=36864  max_abs=5.318e1 rel=9.812e-1 cos=0.869883077  FAIL
+  blk.3 mix    n=36864  max_abs=1.187e1 rel=4.717e-1 cos=0.808286074  FAIL
+  blk.3 q4 bytes mismatches=16998  FAIL
+  blk.3  worst out    max_abs=5.318e1
+Error: 51 chain stage(s) failed validation

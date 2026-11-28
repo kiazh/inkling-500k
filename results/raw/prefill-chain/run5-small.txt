@@ -1,0 +1,37 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 0.35 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  dbg res[0..4]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014]
+  dbg prev[0..4]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014]
+  dbg blk2[0..4]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014]
+  dbg direct mix vs cpu(GPU prev): max_abs=1.907e-6 rel=1.406e-7 cos=1.000000000
+  dbg direct mix got[0..8]=[-0.115707494, 0.10074143, 0.04652686, 0.64437634, -0.3082035, -1.3235437, 0.2731223, 0.47322717]
+  dbg direct mix want[0..8]=[-0.1157075, 0.10074144, 0.046526857, 0.6443764, -0.3082035, -1.3235438, 0.27312234, 0.47322717]
+  blk.0 GPU 132.50 ms
+  blk.1 GPU 128.09 ms
+  blk.2 GPU 126.62 ms
+  blk.3 GPU 126.28 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+  dbg prev vs blk0 out: max_abs=1.161e1 cos=0.695172150
+  dbg prev vs gpu blk0 out: max_abs=1.161e1 cos=0.695172129
+  dbg prev[0..8]=[-0.14831662, -0.034336418, 0.23691823, 0.18384379, -0.051769044, -0.07386848, 0.15586513, 0.28729588]
+  dbg gpu out[0..8]=[-0.012140142, 0.021438612, 0.0013426271, 0.042540014, -0.0033136755, -0.27583373, 0.0013405298, 0.03993382]
+  dbg mix gpu[0..8]=[-0.115707494, 0.10074143, 0.04652686, 0.64437634, -0.3082035, -1.3235437, 0.2731223, 0.47322717]
+  dbg mix cpu[0..8]=[-0.1157075, 0.10074144, 0.046526857, 0.6443764, -0.3082035, -1.3235438, 0.27312234, 0.47322717]
+  dbg norm(prev)[0..8]=[-0.09020846, 0.15930128, 0.009976493, 0.31609732, -0.024622701, -2.0496094, 0.009960958, 0.29673243]
+  dbg norm(x0)[0..8]=[-0.16195898, -0.0054773926, 0.112823546, 1.239824, -0.8225755, -0.006578241, 0.7504565, 0.79336274]
+  dbg implied prev-weight from elem0 = 0.644615
+  blk.1  attn self-check max_abs=1.907e-6 rel=2.297e-7 cos=1.000000000
+  blk.1  worst attn   max_abs=2.217e-5
+  blk.2  attn self-check max_abs=2.384e-6 rel=3.475e-7 cos=1.000000000
+  blk.2  worst post   max_abs=6.485e-5
+  blk.3  attn self-check max_abs=2.861e-6 rel=3.902e-7 cos=1.000000000
+  blk.3  worst post   max_abs=5.722e-5
+
+--small: validation passed

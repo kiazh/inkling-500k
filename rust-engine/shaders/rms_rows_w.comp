@@ -11,6 +11,7 @@ layout(binding = 2) writeonly buffer Y { float y[]; };
 layout(push_constant) uniform P {
     uint n;
     float eps;
+    uint row0;      // first row in the bound buffer (query-plane offset)
 } p;
 
 shared float red[256];
@@ -18,7 +19,7 @@ shared float red[256];
 void main() {
     uint row = gl_WorkGroupID.x;
     uint t = gl_LocalInvocationID.x;
-    uint base = row * p.n;
+    uint base = (row + p.row0) * p.n;
     float s = 0.0;
     for (uint i = t; i < p.n; i += 256u) {
         float v = x[base + i];
@@ -31,7 +32,8 @@ void main() {
         barrier();
     }
     float inv = 1.0 / sqrt(red[0] / float(p.n) + p.eps);
+    uint obase = row * p.n;
     for (uint i = t; i < p.n; i += 256u) {
-        y[base + i] = x[base + i] * inv * w[i];
+        y[obase + i] = x[base + i] * inv * w[i];
     }
 }

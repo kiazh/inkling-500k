@@ -1,0 +1,94 @@
+#version 450
+
+// Batched depth mix over up to 5 states. One workgroup per (token, query).
+// For each state k: inv[k] = rsqrt(mean(state[k]^2)+eps),
+// score[k] = dot(state[k], query[q]) * inv[k] / sqrt(n),
+// out[q,t] = sum_k softmax(score)[k] * state[k][t] * inv[k].
+// Output layout is query-major: [n_queries][n_tokens][n].
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer S0 { float s0[]; };
+layout(binding = 1) readonly buffer S1 { float s1[]; };
+layout(binding = 2) readonly buffer S2 { float s2[]; };
+layout(binding = 3) readonly buffer S3 { float s3[]; };
+layout(binding = 4) readonly buffer S4 { float s4[]; };
+layout(binding = 5) readonly buffer Q { float q[]; };
+layout(binding = 6) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    uint n_states;
+    uint n_queries;
+    uint n_tokens;
+    float eps;
+    float scale;
+} p;
+
+shared float red[256];
+shared float inv[8];
+shared float sc[8];
+shared float prob[8];
+
+float state_at(uint k, uint idx) {
+    if (k == 0u) return s0[idx];
+    if (k == 1u) return s1[idx];
+    if (k == 2u) return s2[idx];
+    if (k == 3u) return s3[idx];
+    return s4[idx];
+}
+
+void main() {
+    uint t = gl_WorkGroupID.x;
+    uint qi = gl_WorkGroupID.y;
+    uint tid = gl_LocalInvocationID.x;
+    if (t >= p.n_tokens || qi >= p.n_queries) {
+        return;
+    }
+    uint base = t * p.n;
+
+    for (uint k = 0u; k < p.n_states; ++k) {
+        float n2 = 0.0;
+        float dt = 0.0;
+        for (uint i = tid; i < p.n; i += 256u) {
+            float v = state_at(k, base + i);
+            n2 += v * v;
+            dt += v * q[qi * p.n + i];
+        }
+        red[tid] = n2;
+        barrier();
+        for (uint st = 128u; st > 0u; st >>= 1u) {
+            if (tid < st) { red[tid] += red[tid + st]; }
+            barrier();
+        }
+        if (tid == 0u) {
+            inv[k] = 1.0 / sqrt(red[0] / float(p.n) + p.eps);
+        }
+        barrier();
+        red[tid] = dt;
+        barrier();
+        for (uint st = 128u; st > 0u; st >>= 1u) {
+            if (tid < st) { red[tid] += red[tid + st]; }
+            barrier();
+        }
+        if (tid == 0u) {
+            sc[k] = red[0] * inv[k] * p.scale;
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        float m = sc[0];
+        for (uint k = 1u; k < p.n_states; ++k) { m = max(m, sc[k]); }
+        float den = 0.0;
+        for (uint k = 0u; k < p.n_states; ++k) { den += exp(sc[k] - m); }
+        for (uint k = 0u; k < p.n_states; ++k) { prob[k] = exp(sc[k] - m) / den; }
+    }
+    barrier();
+    uint ob = (qi * p.n_tokens + t) * p.n;
+    for (uint i = tid; i < p.n; i += 256u) {
+        float acc = 0.0;
+        for (uint k = 0u; k < p.n_states; ++k) {
+            acc += prob[k] * state_at(k, base + i) * inv[k];
+        }
+        o[ob + i] = acc;
+    }
+}

@@ -28,6 +28,10 @@ name = "prefill-chunk"
 path = "src/bin/prefill-chunk.rs"
 
 [[bin]]
+name = "prefill-chain"
+path = "src/bin/prefill-chain.rs"
+
+[[bin]]
 name = "layer-test"
 path = "src/bin/layer-test.rs"
 

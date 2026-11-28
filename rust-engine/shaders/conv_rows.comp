@@ -47,12 +47,14 @@ void main() {
     float s = cur + w[3u + 4u * c] * cur + w[2u + 4u * c] * h0
             + w[1u + 4u * c] * h1 + w[0u + 4u * c] * h2;
     if (p.has_dyn != 0u) {
+        // Model layout: dynamic = reshape(n_conv, n_heads, tokens), so the
+        // four taps of a head are consecutive: dyn[head*4 + lag].
         uint head = c / (p.n_ch / p.n_heads);
-        uint db = t * 4u * p.n_heads;
-        s += dyn[db + 0u * p.n_heads + head] * cur;
-        s += dyn[db + 1u * p.n_heads + head] * h0;
-        s += dyn[db + 2u * p.n_heads + head] * h1;
-        s += dyn[db + 3u * p.n_heads + head] * h2;
+        uint db = t * 4u * p.n_heads + head * 4u;
+        s += dyn[db + 0u] * cur;
+        s += dyn[db + 1u] * h0;
+        s += dyn[db + 2u] * h1;
+        s += dyn[db + 3u] * h2;
     }
     o[base] = s * p.inv_scale;
 }

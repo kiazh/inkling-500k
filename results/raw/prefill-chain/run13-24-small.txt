@@ -1,0 +1,136 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 24 layer specs ...
+  pipe blk.0 is_swa=true attn=swa_batch
+  pipe blk.1 is_swa=true attn=swa_batch
+  pipe blk.2 is_swa=true attn=swa_batch
+  pipe blk.3 is_swa=true attn=swa_batch
+  pipe blk.4 is_swa=true attn=swa_batch
+  pipe blk.5 is_swa=false attn=global_prefill
+  pipe blk.6 is_swa=true attn=swa_batch
+  pipe blk.7 is_swa=true attn=swa_batch
+  pipe blk.8 is_swa=true attn=swa_batch
+  pipe blk.9 is_swa=true attn=swa_batch
+  pipe blk.10 is_swa=true attn=swa_batch
+  pipe blk.11 is_swa=false attn=global_prefill
+  pipe blk.12 is_swa=true attn=swa_batch
+  pipe blk.13 is_swa=true attn=swa_batch
+  pipe blk.14 is_swa=true attn=swa_batch
+  pipe blk.15 is_swa=true attn=swa_batch
+  pipe blk.16 is_swa=true attn=swa_batch
+  pipe blk.17 is_swa=false attn=global_prefill
+  pipe blk.18 is_swa=true attn=swa_batch
+  pipe blk.19 is_swa=true attn=swa_batch
+  pipe blk.20 is_swa=true attn=swa_batch
+  pipe blk.21 is_swa=true attn=swa_batch
+  pipe blk.22 is_swa=true attn=swa_batch
+  pipe blk.23 is_swa=false attn=global_prefill
+  weights+layer buffers ready in 1.29 s
+
+== validation: 16 tokens through 24 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 135.95 ms
+  blk.1 GPU 140.16 ms
+  blk.2 GPU 140.19 ms
+  blk.3 GPU 125.19 ms
+  blk.4 GPU 129.18 ms
+  blk.5 GPU 132.33 ms
+  blk.6 GPU 126.59 ms
+  blk.7 GPU 127.12 ms
+  blk.8 GPU 125.55 ms
+  blk.9 GPU 126.69 ms
+  blk.10 GPU 124.71 ms
+  blk.11 GPU 128.55 ms
+  blk.12 GPU 125.70 ms
+  blk.13 GPU 134.54 ms
+  blk.14 GPU 131.65 ms
+  blk.15 GPU 135.86 ms
+  blk.16 GPU 133.70 ms
+  blk.17 GPU 136.11 ms
+  blk.18 GPU 134.01 ms
+  blk.19 GPU 133.88 ms
+  blk.20 GPU 126.53 ms
+  blk.21 GPU 125.56 ms
+  blk.22 GPU 124.84 ms
+  blk.23 GPU 134.93 ms
+  blk.0  attn self-check max_abs=1.907e-6 rel=2.022e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.764e-5
+  blk.1  attn self-check max_abs=1.907e-6 rel=2.297e-7 cos=1.000000000
+  blk.1 q4 bytes vs CPU pipeline mismatches=1
+  blk.1  worst attn   max_abs=8.118e-4
+  blk.2  attn self-check max_abs=1.431e-6 rel=2.085e-7 cos=1.000000000
+  blk.2 q4 bytes vs CPU pipeline mismatches=1
+  blk.2  worst attn   max_abs=8.606e-4
+  blk.3  attn self-check max_abs=2.027e-6 rel=2.764e-7 cos=1.000000000
+  blk.3  worst post   max_abs=6.294e-5
+  blk.4  attn self-check max_abs=1.907e-6 rel=2.785e-7 cos=1.000000000
+  blk.4 q4 bytes vs CPU pipeline mismatches=1
+  blk.4  worst post   max_abs=1.030e-4
+  blk.5  attn self-check max_abs=4.768e-6 rel=4.239e-7 cos=1.000000000
+  blk.5  worst attn   max_abs=4.959e-5
+  blk.6  attn self-check max_abs=2.384e-6 rel=2.526e-7 cos=1.000000000
+  blk.6  worst attn   max_abs=3.886e-5
+  blk.7  attn self-check max_abs=2.384e-6 rel=2.566e-7 cos=1.000000000
+  blk.7 q4 bytes vs CPU pipeline mismatches=1
+  blk.7  worst attn   max_abs=1.369e-3
+  blk.8  attn self-check max_abs=1.788e-6 rel=2.061e-7 cos=1.000000000
+  blk.8  worst attn   max_abs=4.530e-5
+  blk.9  attn self-check max_abs=2.384e-6 rel=2.469e-7 cos=1.000000000
+  blk.9 q4 bytes vs CPU pipeline mismatches=1
+  blk.9  worst attn   max_abs=6.187e-5
+  blk.10 attn self-check max_abs=1.431e-6 rel=1.802e-7 cos=1.000000000
+  blk.10 worst post   max_abs=2.861e-5
+  blk.11 attn self-check max_abs=1.907e-6 rel=2.899e-7 cos=1.000000000
+  blk.11 q4 bytes vs CPU pipeline mismatches=1
+  blk.11 worst attn   max_abs=4.491e-4
+  blk.12 attn self-check max_abs=4.172e-6 rel=5.050e-7 cos=1.000000000
+  blk.12 worst attn   max_abs=2.050e-5
+  blk.13 attn self-check max_abs=1.907e-6 rel=1.926e-7 cos=1.000000000
+  blk.13 worst attn   max_abs=2.885e-5
+  blk.14 post   n=36864  max_abs=1.123e-3 rel=2.008e-4 cos=0.999999998  FAIL
+  blk.14 out    n=36864  max_abs=1.123e-3 rel=1.315e-4 cos=0.999999999  FAIL
+  blk.14 attn self-check max_abs=2.861e-6 rel=2.665e-7 cos=1.000000000
+  blk.14 q4 bytes vs CPU pipeline mismatches=1
+  blk.14 worst post   max_abs=1.123e-3
+  blk.15 attn self-check max_abs=2.861e-6 rel=2.866e-7 cos=1.000000000
+  blk.15 worst attn   max_abs=2.098e-5
+  blk.16 attn   n=49152  max_abs=1.822e-2 rel=1.891e-3 cos=0.999999906  FAIL
+  blk.16 gated  n=49152  max_abs=5.537e-3 rel=1.731e-3 cos=0.999999885  FAIL
+  blk.16 post   n=36864  max_abs=3.501e-3 rel=1.954e-4 cos=0.999999886  FAIL
+  blk.16 out    n=36864  max_abs=3.501e-3 rel=1.389e-4 cos=0.999999956  FAIL
+  blk.16 attn self-check max_abs=1.431e-6 rel=1.485e-7 cos=1.000000000
+  blk.16 q4 bytes vs CPU pipeline mismatches=1
+  blk.16 worst attn   max_abs=1.822e-2
+  blk.17 attn self-check max_abs=2.086e-6 rel=3.427e-7 cos=1.000000000
+  blk.17 q4 bytes vs CPU pipeline mismatches=1
+  blk.17 worst attn   max_abs=1.318e-3
+  blk.18 attn self-check max_abs=2.384e-6 rel=2.410e-7 cos=1.000000000
+  blk.18 q4 bytes vs CPU pipeline mismatches=2
+  blk.18 worst attn   max_abs=8.795e-4
+  blk.19 attn self-check max_abs=1.431e-6 rel=1.853e-7 cos=1.000000000
+  blk.19 q4 bytes vs CPU pipeline mismatches=2
+  blk.19 worst attn   max_abs=5.680e-4
+  blk.20 attn self-check max_abs=1.907e-6 rel=2.171e-7 cos=1.000000000
+  blk.20 worst out    max_abs=2.289e-5
+  blk.21 attn   n=49152  max_abs=2.078e-1 rel=2.737e-2 cos=0.999994590  FAIL
+  blk.21 gated  n=49152  max_abs=1.667e-1 rel=4.224e-2 cos=0.999952663  FAIL
+  blk.21 O      n=36864  max_abs=9.281e-3 rel=6.929e-3 cos=0.999932272  FAIL
+  blk.21 post   n=36864  max_abs=3.966e-2 rel=3.415e-3 cos=0.999965600  FAIL
+  blk.21 out    n=36864  max_abs=3.966e-2 rel=1.252e-3 cos=0.999997103  FAIL
+  blk.21 attn self-check max_abs=1.907e-6 rel=2.513e-7 cos=1.000000000
+  blk.21 q4 bytes vs CPU pipeline mismatches=2
+  blk.21 q4 quantizer mismatches=1  FAIL
+  blk.21 worst attn   max_abs=2.078e-1
+  blk.22 attn   n=49152  max_abs=4.811e-2 rel=5.842e-3 cos=0.999999967  FAIL
+  blk.22 gated  n=49152  max_abs=4.109e-2 rel=1.272e-2 cos=0.999999772  FAIL
+  blk.22 O      n=36864  max_abs=2.077e-3 rel=1.285e-3 cos=0.999999840  FAIL
+  blk.22 post   n=36864  max_abs=8.623e-3 rel=6.243e-4 cos=0.999999917  FAIL
+  blk.22 out    n=36864  max_abs=8.624e-3 rel=2.034e-4 cos=0.999999988  FAIL
+  blk.22 attn self-check max_abs=2.384e-6 rel=2.895e-7 cos=1.000000000
+  blk.22 q4 bytes vs CPU pipeline mismatches=1
+  blk.22 worst attn   max_abs=4.811e-2
+  blk.23 attn self-check max_abs=1.907e-6 rel=2.493e-7 cos=1.000000000
+  blk.23 q4 bytes vs CPU pipeline mismatches=1
+  blk.23 worst post   max_abs=3.413e-4
+Error: 17 chain stage(s) failed validation
