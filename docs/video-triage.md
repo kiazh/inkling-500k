@@ -22,6 +22,28 @@ Verdicts are for this exact machine, not the video's Nvidia/Apple systems.
 | Radeon R9700 Vulkan fix 19->54 | RDNA4; may or may not help RDNA2. | Check merged fix in a newer llama.cpp. |
 | Strata high numbers are self-reported | Matches our measured 8-10 tok/s at 500K. | Keep the measurement. |
 
+## Model file verification (Mainline_Support)
+
+We already have the correct mainline file. The `Mainline_Support/Inkling-2-Mini-UD-IQ2_XXS.gguf_file`
+is 8,486,237,632 bytes, LFS SHA-256 `2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544`.
+Our `models/Inkling-2-Mini-UD-IQ2_XXS.gguf` has exactly that size and hash (verified with
+`Get-FileHash`). No re-download needed.
+
+The README confirms:
+- Mainline needs llama.cpp **b12611 or newer** (#32704 merged); our b12810 is newer.
+- Older builds lose NVFP4 per-expert scales on passes 2-3 and produce perplexity ~130.
+- The root/Unsloth GGUFs use a different layout; ours is the mainline layout.
+- Recommended sampling is **temp 1.0, top-p 1.0, top-k 0, min-p 0**. Our benchmark runs
+  use temp 0 (greedy), which is fine for timing but can loop on small quants; quality runs
+  should use temp 1.0.
+- DSpark drafting on mainline needs PR #32218 at e4b1cb531 and the **mainline drafter**
+  (`Mainline_Support/dspark-Inkling-2-Mini-Q8_0.gguf_file`, 503,889,952 B). Our
+  `models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf` is the old root format (503,857,696 B)
+  and is not the mainline drafter. The earlier 48.4% acceptance was not on the mainline
+  drafter path.
+- Mainline README reports only ~1.1-1.2x for the drafter on mainline (#32218), and 2-token
+  drafts can be slower. This matches our negative prose result.
+
 ## New finding from our own 128K log
 
 `llama-server` starts with **prompt cache enabled, 8192 MiB RAM limit**. For cold 500K
