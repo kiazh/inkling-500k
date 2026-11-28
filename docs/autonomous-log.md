@@ -196,3 +196,24 @@ General depth mix (5 states x 3 queries) 2.30e-6; loop control op with real blk.
 weights: gate 1.91e-6, down 4.21e-7, gain 1.68e-6, forget 7.28e-7, output 2.08e-6.
 Two M5 blockers removed. Next: global layer 5 (3 norms, dynamic conv, 3-query
 mix), IQ2/NVFP4 expert wiring, 48-slot manager, 4K prefill.
+
+## 2026-11-27 late - automation checkpoint (work active)
+
+Active: Track E M5 subagent (general depth mix + loop control committed e783b84; next
+global layer 5, 48-slot manager, 4K prefill). Track G is running a 32K llama.cpp control
+(llama-server PID 17624, 99.9% 3D, 8.6 GB WS). No new work launched by the checkpoint.
+
+Sparse KV: the 4K real-layer probe changed the method. Attention mass is concentrated on
+individual keys, not contiguous pages: top 25% of keys carry 0.9998; 90% mass needs ~5.4
+keys. Quest min/max page bounds at 25% capture only 0.652 mean and 0 worst head, so Quest
+pages are rejected. Truncated 32/64-dim K scores do not preserve top-key ranking (recall10
+0.73/0.88). New design: 2-bit K search copy (36 B/key), exact q4 rerank, attend top 256;
+~148 MB/layer vs 576 MB dense. Synthetic 25%-budget gather kernel is not viable yet:
+12.625 ms/layer, 34.2 GB/s, 101 ms for 8 visits. 128K dump analysis gates are still blank;
+the 2-bit search kernel is the next test.
+
+Track G 4K: cache-ram 0 unchanged (request 33.78 s both); outer-layer -ot slower
+(39.85 s vs 33.78 s). 32K control in progress.
+
+M5 increment 1: general depth mix (5 states x 3 queries) 2.30e-6; loop control gate
+1.91e-6, down 4.21e-7, gain 1.68e-6, forget 7.28e-7, output 2.08e-6.
