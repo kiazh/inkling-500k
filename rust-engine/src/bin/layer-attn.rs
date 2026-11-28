@@ -24,7 +24,9 @@ mod gguf;
 mod gpu;
 #[path = "iq1s_table.rs"]
 mod iq1s_table;
-use gguf::Gguf;
+#[path = "iq2_tables.rs"]
+mod iq2_tables;
+use gguf::{Gguf, MetaValue};
 use gpu::{bytes_to_f32, f32_bytes, Gpu};
 use iq1s_table::IQ1S_GRID;
 
@@ -32,9 +34,14 @@ const RMSNORM_SPV: &[u8] = include_bytes!("../../shaders/rmsnorm_f32.spv");
 const Q6_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
 const Q8_0_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
 const Q5_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
+const IQ2XXS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv.spv");
+const IQ2XS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv.spv");
+const IQ2S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv.spv");
+const NVFP4_OFF_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_off.spv");
 const BF16_GEMV_SPV: &[u8] = include_bytes!("../../shaders/bf16_gemv.spv");
 const HEAD_NORM_SPV: &[u8] = include_bytes!("../../shaders/head_norm.spv");
 const CONV_T0_SPV: &[u8] = include_bytes!("../../shaders/conv_t0.spv");
+const CONV_T0_DYN_SPV: &[u8] = include_bytes!("../../shaders/conv_t0_dyn.spv");
 const Q4_BUILD_SPV: &[u8] = include_bytes!("../../shaders/q4_build.spv");
 const ATTN_T0_SPV: &[u8] = include_bytes!("../../shaders/attn_t0_q4.spv");
 const REL_BIAS_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_t0.spv");
@@ -45,6 +52,7 @@ const Q2_0_GEMV_OFF_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_off.spv
 const SITU_SPV: &[u8] = include_bytes!("../../shaders/situ.spv");
 const WEIGHTED_SUM_SPV: &[u8] = include_bytes!("../../shaders/weighted_sum.spv");
 const DEPTH_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix2.spv");
+const GENERAL_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix.spv");
 const ADD_SPV: &[u8] = include_bytes!("../../shaders/add.spv");
 
 #[repr(C)]
@@ -75,6 +83,14 @@ struct HeadPush {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct ConvPush {
     n: u32,
+    inv_scale: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct ConvDynPush {
+    n: u32,
+    n_heads: u32,
     inv_scale: f32,
 }
 
@@ -127,6 +143,16 @@ struct DepthPush {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct GeneralMixPush {
+    n: u32,
+    n_states: u32,
+    n_queries: u32,
+    eps: f32,
+    scale: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct PushQ2 {
     n_rows: u32,
     n_blocks: u32,
@@ -145,6 +171,8 @@ struct FullRef {
     eff_w: Vec<f32>,
     gu_raw: Vec<u8>,
     down_raw: Vec<u8>,
+    gu_kind: u32,
+    down_kind: u32,
     ids: Vec<usize>,
     dfin: Vec<f32>,
     dfn: Vec<f32>,
@@ -171,8 +199,14 @@ struct FullGpu {
     p_ffnnorm: gpu::Pipe,
     p_router: gpu::Pipe,
     p_iq1s: gpu::Pipe,
+    p_iq2xxs: gpu::Pipe,
+    p_iq2xs: gpu::Pipe,
+    p_iq2s: gpu::Pipe,
     p_situ: gpu::Pipe,
     p_q2: gpu::Pipe,
+    p_nvfp4: gpu::Pipe,
+    gu_kind: u32,
+    down_kind: u32,
     p_wsum: gpu::Pipe,
     p_ffnpost: gpu::Pipe,
     p_add: gpu::Pipe,
@@ -185,6 +219,148 @@ fn dot_f64(a: &[f32], b: &[f32]) -> f64 {
         s += a[i] as f64 * b[i] as f64;
     }
     s
+}
+
+fn ue4m3(b: u8) -> f64 {
+    if b == 0 || b == 0x7f { return 0.0; }
+    let e = (b >> 3) & 0xf;
+    let man = b & 7;
+    let raw = if e == 0 { (man as f64) * 2f64.powi(-9) } else { (1.0 + man as f64 / 8.0) * 2f64.powi(e as i32 - 7) };
+    raw * 0.5
+}
+
+fn nvfp4_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    const KV: [i8; 16] = [0,1,2,3,4,6,8,12,0,-1,-2,-3,-4,-6,-8,-12];
+    let nb = x.len() / 64;
+    assert_eq!(raw.len(), nb * 36);
+    let mut acc = 0.0f64;
+    for b in 0..nb {
+        let blk = &raw[b*36..(b+1)*36];
+        for s in 0..4usize {
+            let ds = ue4m3(blk[s]);
+            for j in 0..8usize {
+                let q = blk[4 + s*8 + j];
+                acc += ds * KV[(q & 0xf) as usize] as f64 * x[b*64 + s*16 + j] as f64;
+                acc += ds * KV[(q >> 4) as usize] as f64 * x[b*64 + s*16 + 8 + j] as f64;
+            }
+        }
+    }
+    acc
+}
+
+fn iq2xxs_row_ref(w: &[u8], x: &[f32]) -> f64 {
+    const STRIDE: usize = 68;
+    let mut acc = 0.0f64;
+    for b in 0..9usize {
+        let base = b * STRIDE;
+        let d = half_to_f32(u16::from_le_bytes([w[base], w[base+1]])) as f64;
+        for ib in 0..8usize {
+            let q0 = u32::from_le_bytes([w[base+4+8*ib],w[base+5+8*ib],w[base+6+8*ib],w[base+7+8*ib]]);
+            let q1 = u32::from_le_bytes([w[base+8+8*ib],w[base+9+8*ib],w[base+10+8*ib],w[base+11+8*ib]]);
+            let db = d * (0.5 + (q1 >> 28) as f64) * 0.25;
+            let mut a = 0.0f64;
+            for l in 0..4usize {
+                let idx = ((q0 >> (8*l)) & 0xFF) as usize;
+                let signs = iq2_tables::KSIGNS_IQ2XS[((q1 >> (7*l)) & 127) as usize];
+                let gv = iq2_tables::IQ2XXS_GRID[idx];
+                for j in 0..8usize {
+                    let g = ((gv >> (8*j)) & 0xFF) as f64;
+                    let s = if signs & (1 << j) != 0 { -1.0 } else { 1.0 };
+                    a += g * s * x[b*256 + ib*32 + l*8 + j] as f64;
+                }
+            }
+            acc += db * a;
+        }
+    }
+    acc
+}
+
+fn iq2xs_row_ref(w: &[u8], x: &[f32]) -> f64 {
+    const STRIDE: usize = 76;
+    let mut acc = 0.0f64;
+    for b in 0..9usize {
+        let base = b*STRIDE;
+        let d = half_to_f32(u16::from_le_bytes([w[base],w[base+1]])) as f64;
+        for ib in 0..8usize {
+            let sc = w[base+68+ib];
+            let db0 = d * (0.5 + (sc & 0xF) as f64) * 0.25;
+            let db1 = d * (0.5 + (sc >> 4) as f64) * 0.25;
+            let mut a0 = 0.0f64; let mut a1 = 0.0f64;
+            for l in 0..4usize {
+                let off = base+4+8*ib+2*l;
+                let q = u16::from_le_bytes([w[off],w[off+1]]);
+                let idx = (q & 511) as usize;
+                let signs = iq2_tables::KSIGNS_IQ2XS[(q >> 9) as usize];
+                let gv = iq2_tables::IQ2XS_GRID[idx];
+                let mut v = 0.0f64;
+                for j in 0..8usize {
+                    let g = ((gv >> (8*j)) & 0xFF) as f64;
+                    let s = if signs & (1 << j) != 0 { -1.0 } else { 1.0 };
+                    v += g * s * x[b*256 + ib*32 + l*8 + j] as f64;
+                }
+                if l < 2 { a0 += v; } else { a1 += v; }
+            }
+            acc += db0*a0 + db1*a1;
+        }
+    }
+    acc
+}
+
+fn iq2s_row_ref(w: &[u8], x: &[f32]) -> f64 {
+    const STRIDE: usize = 84;
+    let mut acc = 0.0f64;
+    for b in 0..9usize {
+        let base = b*STRIDE;
+        let d = half_to_f32(u16::from_le_bytes([w[base],w[base+1]])) as f64;
+        for ib in 0..8usize {
+            let sc = w[base+76+ib];
+            let db0 = d * (0.5 + (sc & 0xF) as f64) * 0.25;
+            let db1 = d * (0.5 + (sc >> 4) as f64) * 0.25;
+            let qh = w[base+68+ib] as u32;
+            let mut a0 = 0.0f64; let mut a1 = 0.0f64;
+            for l in 0..4usize {
+                let idx = (w[base+4+4*ib+l] as u32 | ((qh << (8-2*l)) & 0x300)) as usize;
+                let signs = w[base+36+4*ib+l];
+                let gv = iq2_tables::IQ2S_GRID[idx];
+                let mut v = 0.0f64;
+                for j in 0..8usize {
+                    let g = ((gv >> (8*j)) & 0xFF) as f64;
+                    let s = if signs & (1 << j) != 0 { -1.0 } else { 1.0 };
+                    v += g * s * x[b*256 + ib*32 + l*8 + j] as f64;
+                }
+                if l < 2 { a0 += v; } else { a1 += v; }
+            }
+            acc += db0*a0 + db1*a1;
+        }
+    }
+    acc
+}
+
+fn iq2_row_ref(kind: u32, raw: &[u8], x: &[f32]) -> f64 {
+    let bb = match kind { 16 => 66, 17 => 74, _ => 82 };
+    let bu = match kind { 16 => 17, 17 => 19, _ => 21 };
+    let stride = bu * 4;
+    let mut packed = vec![0u8; 9 * stride];
+    for b in 0..9 {
+        let src = &raw[b*bb..(b+1)*bb];
+        let dst = &mut packed[b*stride..(b+1)*stride];
+        dst[..2].copy_from_slice(&src[..2]);
+        dst[4..4+bb-2].copy_from_slice(&src[2..]);
+    }
+    match kind { 16 => iq2xxs_row_ref(&packed, x), 17 => iq2xs_row_ref(&packed, x), _ => iq2s_row_ref(&packed, x) }
+}
+
+fn repack_iq2(raw: &[u8], bb: usize, bu: usize) -> Vec<u32> {
+    let blocks = raw.len() / bb;
+    let stride = bu * 4;
+    let mut out = vec![0u8; blocks * stride];
+    for b in 0..blocks {
+        let src = &raw[b*bb..(b+1)*bb];
+        let dst = &mut out[b*stride..(b+1)*stride];
+        dst[..2].copy_from_slice(&src[..2]);
+        dst[4..4+bb-2].copy_from_slice(&src[2..]);
+    }
+    out.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
 }
 
 fn iq1s_row_dot(raw: &[u8], x: &[f32]) -> f64 {
@@ -250,6 +426,30 @@ fn repack_q2_0(raw: &[u8]) -> Vec<u8> {
         let d = &mut out[b * 20..(b + 1) * 20];
         d[0..2].copy_from_slice(&s[0..2]);
         d[2..18].copy_from_slice(&s[2..18]);
+    }
+    out
+}
+
+fn depth_mix_cpu(states: &[Vec<f32>], queries: &[f32], nq: usize, eps: f32) -> Vec<Vec<f32>> {
+    let n = states[0].len();
+    let ns = states.len();
+    let mut inv = Vec::new();
+    let mut sc = Vec::new();
+    for k in 0..ns {
+        let n2: f64 = states[k].iter().map(|v| (*v as f64)*(*v as f64)).sum();
+        inv.push(1.0 / ((n2/n as f64)+eps as f64).sqrt());
+    }
+    let mut out = Vec::new();
+    for q in 0..nq {
+        sc.clear();
+        for k in 0..ns {
+            let d: f64 = states[k].iter().zip(&queries[q*n..(q+1)*n]).map(|(&a,&b)| a as f64*b as f64).sum();
+            sc.push(d*inv[k]/(n as f64).sqrt());
+        }
+        let m = sc.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let den: f64 = sc.iter().map(|s| (s-m).exp()).sum();
+        let p: Vec<f64> = sc.iter().map(|s| (s-m).exp()/den).collect();
+        out.push((0..n).map(|i| (0..ns).map(|k| p[k]*states[k][i] as f64*inv[k]).sum::<f64>() as f32).collect());
     }
     out
 }
@@ -649,8 +849,8 @@ fn main() -> Result<()> {
         .position(|a| a == "--prev-cpu")
         .and_then(|i| args.get(i + 1))
         .cloned();
-    if layer >= 6 {
-        bail!("layer-attn prefix mode supports the SWA prelude layers 0-5 only");
+    if layer >= 18 {
+        bail!("layers 18+ need Q4_K/Q5_K/K/V/O type variants; this runner supports layers 0-17");
     }
     let tn = |s: &str| format!("blk.{layer}.{s}");
 
@@ -678,6 +878,10 @@ fn main() -> Result<()> {
     let n_rel = gguf
         .meta_u32("inkling2_loop.attention.relative_length")
         .unwrap_or(16) as usize;
+    let is_swa = match gguf.meta("inkling2_loop.attention.sliding_window_pattern") {
+        Some(MetaValue::Array { values, .. }) => values.get(layer).and_then(|v| v.as_bool()).unwrap_or(true),
+        _ => layer % 6 != 5,
+    };
     let n_ff = gguf
         .meta_u32("inkling2_loop.expert_feed_forward_length")
         .unwrap_or(1152) as usize;
@@ -752,10 +956,25 @@ fn main() -> Result<()> {
     if layer > 0 && (prev_gpu.is_none() || prev_cpu.is_none()) {
         bail!("blk.1 needs --prev-gpu and --prev-cpu (blk.0 layer output)");
     }
-    let attn_in_cpu = if let (Some(p), Some(rq)) = (&prev_cpu, &attn_resq) {
-        depth_mix2_cpu(&x0, p, rq, 1e-6, 1.0 / (n_embd as f64).sqrt())
+    let extra_gpu_paths: Vec<String> = args.iter().enumerate()
+        .filter(|(_, a)| a.as_str() == "--extra-gpu")
+        .filter_map(|(i, _)| args.get(i + 1).cloned()).collect();
+    let extra_cpu_paths: Vec<String> = args.iter().enumerate()
+        .filter(|(_, a)| a.as_str() == "--extra-cpu")
+        .filter_map(|(i, _)| args.get(i + 1).cloned()).collect();
+    if extra_gpu_paths.len() != extra_cpu_paths.len() { bail!("extra gpu/cpu count"); }
+    let extras_gpu: Vec<Vec<f32>> = extra_gpu_paths.iter().map(|p| Ok(bytes_to_f32(&std::fs::read(p)?))).collect::<Result<Vec<_>>>()?;
+    let extras_cpu: Vec<Vec<f32>> = extra_cpu_paths.iter().map(|p| Ok(bytes_to_f32(&std::fs::read(p)?))).collect::<Result<Vec<_>>>()?;
+    let nq = if is_swa { 1 } else { 3 };
+    let attn_inputs_cpu: Vec<Vec<f32>> = if layer == 0 {
+        vec![x0.clone()]
+    } else if is_swa && extras_cpu.is_empty() {
+        vec![depth_mix2_cpu(&x0, prev_cpu.as_ref().unwrap(), attn_resq.as_ref().unwrap(), 1e-6, 1.0 / (n_embd as f64).sqrt())]
     } else {
-        x0.clone()
+        let mut states = vec![x0.clone()];
+        states.extend(extras_cpu.iter().cloned());
+        states.push(prev_cpu.clone().unwrap());
+        depth_mix_cpu(&states, attn_resq.as_ref().unwrap(), nq, 1e-6)
     };
 
     // ---- tensor load / type checks ----
@@ -798,7 +1017,11 @@ fn main() -> Result<()> {
     let gate_raw = gguf.read_tensor(t_gate)?;
     let rel_raw = gguf.read_tensor(t_rel)?;
     let sink_raw = gguf.read_tensor(t_sink)?;
-    let attn_norm = read_f32(&gguf, &tn("attn_norm.weight"))?;
+    let norm_q = if is_swa { read_f32(&gguf, &tn("attn_norm.weight"))? } else { read_f32(&gguf, &tn("attn_q_inp_norm.weight"))? };
+    let norm_k = if is_swa { norm_q.clone() } else { read_f32(&gguf, &tn("attn_k_inp_norm.weight"))? };
+    let norm_v = if is_swa { norm_q.clone() } else { read_f32(&gguf, &tn("attn_v_inp_norm.weight"))? };
+    let k_dyn_w = if is_swa { None } else { Some(gguf.read_tensor(gguf.tensor_required(&tn("attn_k_conv_proj.weight"))?)?) };
+    let v_dyn_w = if is_swa { None } else { Some(gguf.read_tensor(gguf.tensor_required(&tn("attn_v_conv_proj.weight"))?)?) };
     let q_clip_w = read_f32(&gguf, &tn("attn_q_clip.weight"))?;
     let rel_clip_w = read_f32(&gguf, &tn("attn_rel_clip.weight"))?;
     let k_conv_w = read_f32(&gguf, &tn("attn_k_conv.weight"))?;
@@ -814,7 +1037,9 @@ fn main() -> Result<()> {
 
     // ---- CPU reference ----
     let t_ref = Instant::now();
-    let xin = rms_norm(&attn_in_cpu, &attn_norm, eps);
+    let xq = rms_norm(&attn_inputs_cpu[0], &norm_q, eps);
+    let xk = if is_swa { xq.clone() } else { rms_norm(&attn_inputs_cpu[1], &norm_k, eps) };
+    let xv = if is_swa { xq.clone() } else { rms_norm(&attn_inputs_cpu[2], &norm_v, eps) };
     let q_rows = 3072usize;
     let qrow_bytes = if q_kind == 14 {
         n_embd / 256 * 210
@@ -827,11 +1052,11 @@ fn main() -> Result<()> {
         .map(|r| {
             let row = &q_raw[r * qrow_bytes..(r + 1) * qrow_bytes];
             if q_kind == 14 {
-                q6k_row_dot(row, &xin)
+                q6k_row_dot(row, &xq)
             } else if q_kind == 13 {
-                q5k_row_dot(row, &xin)
+                q5k_row_dot(row, &xq)
             } else {
-                q8_0_row_dot(row, &xin)
+                q8_0_row_dot(row, &xq)
             }
         })
         .collect();
@@ -844,16 +1069,29 @@ fn main() -> Result<()> {
     let kraw64: Vec<f64> = (0..kv_rows)
         .map(|r| {
             let row = &k_raw[r * krow_bytes..(r + 1) * krow_bytes];
-            if k_kind == 14 { q6k_row_dot(row, &xin) } else { q8_0_row_dot(row, &xin) }
+            if k_kind == 14 { q6k_row_dot(row, &xk) } else { q8_0_row_dot(row, &xk) }
         })
         .collect();
     let vraw64: Vec<f64> = (0..kv_rows)
-        .map(|r| q8_0_row_dot(&v_raw[r * q8row_kv..(r + 1) * q8row_kv], &xin))
+        .map(|r| q8_0_row_dot(&v_raw[r * q8row_kv..(r + 1) * q8row_kv], &xv))
         .collect();
     let kraw32: Vec<f32> = kraw64.iter().map(|v| *v as f32).collect();
     let vraw32: Vec<f32> = vraw64.iter().map(|v| *v as f32).collect();
-    let kconv = conv_t0(&kraw32, &k_conv_w, 1.0 / 5.0f32.sqrt());
-    let vconv = conv_t0(&vraw32, &v_conv_w, 1.0 / 5.0f32.sqrt());
+    let (kconv, vconv) = if is_swa {
+        (conv_t0(&kraw32, &k_conv_w, 1.0 / 5.0f32.sqrt()),
+         conv_t0(&vraw32, &v_conv_w, 1.0 / 5.0f32.sqrt()))
+    } else {
+        let dk: Vec<f64> = (0..n_head_kv*4).map(|r| bf16_row_dot(&k_dyn_w.as_ref().unwrap()[r*n_embd*2..(r+1)*n_embd*2], &xk)).collect();
+        let dv: Vec<f64> = (0..n_head_kv*4).map(|r| bf16_row_dot(&v_dyn_w.as_ref().unwrap()[r*n_embd*2..(r+1)*n_embd*2], &xv)).collect();
+        let mut kc = vec![0.0f32; kv_rows];
+        let mut vc = vec![0.0f32; kv_rows];
+        for c in 0..kv_rows {
+            let head = c / (kv_rows / n_head_kv);
+            kc[c] = ((kraw64[c] + k_conv_w[3+4*c] as f64*kraw64[c] + dk[head]*kraw64[c]) / 3.0) as f32;
+            vc[c] = ((vraw64[c] + v_conv_w[3+4*c] as f64*vraw64[c] + dv[head]*vraw64[c]) / 3.0) as f32;
+        }
+        (kc, vc)
+    };
     let kc = head_clip(&kconv, None, n_head_kv, hd, cap_q);
     let vr = rms_head(&vconv, n_head_kv, hd, eps);
 
@@ -862,7 +1100,7 @@ fn main() -> Result<()> {
     let rraw64: Vec<f64> = (0..rel_rows)
         .map(|r| {
             let row = &rel_raw[r * rel_row_bytes..(r + 1) * rel_row_bytes];
-            if rel_kind == 14 { q6k_row_dot(row, &xin) } else { q8_0_row_dot(row, &xin) }
+            if rel_kind == 14 { q6k_row_dot(row, &xq) } else { q8_0_row_dot(row, &xq) }
         })
         .collect();
     let rraw32: Vec<f32> = rraw64.iter().map(|v| *v as f32).collect();
@@ -870,7 +1108,7 @@ fn main() -> Result<()> {
 
     let sink_row_bytes = n_embd * 2;
     let sink64: Vec<f64> = (0..n_head)
-        .map(|h| bf16_row_dot(&sink_raw[h * sink_row_bytes..(h + 1) * sink_row_bytes], &xin))
+        .map(|h| bf16_row_dot(&sink_raw[h * sink_row_bytes..(h + 1) * sink_row_bytes], &xq))
         .collect();
     let bias: Vec<f64> = (0..n_head)
         .map(|h| {
@@ -902,12 +1140,13 @@ fn main() -> Result<()> {
         }
     }
     let q8row = n_embd / 32 * 34;
+    let gate_row_bytes = if gate_q6 { n_embd / 256 * 210 } else { q8row };
     let gate64: Vec<f64> = (0..q_rows)
         .map(|r| {
             if gate_q6 {
-                q6k_row_dot(&gate_raw[r * qrow_bytes..(r + 1) * qrow_bytes], &xin)
+                q6k_row_dot(&gate_raw[r * gate_row_bytes..(r + 1) * gate_row_bytes], &xq)
             } else {
-                q8_0_row_dot(&gate_raw[r * q8row..(r + 1) * q8row], &xin)
+                q8_0_row_dot(&gate_raw[r * q8row..(r + 1) * q8row], &xq)
             }
         })
         .collect();
@@ -946,12 +1185,14 @@ fn main() -> Result<()> {
         let ffn_post_w = read_f32(&gguf, &tn("ffn_post_conv.weight"))?;
         let t_gu = gguf.tensor_required(&tn("ffn_gate_up_exps.weight"))?;
         let t_down = gguf.tensor_required(&tn("ffn_down_exps.weight"))?;
-        if t_gu.ggml_type != 19 || t_down.ggml_type != 42 {
-            bail!("unexpected expert types");
+        let gu_kind = t_gu.ggml_type;
+        let down_kind = t_down.ggml_type;
+        if !matches!(gu_kind, 19 | 16 | 17 | 22) || !matches!(down_kind, 42 | 40) {
+            bail!("unexpected expert types gu={gu_kind} down={down_kind}");
         }
         let gu_rows = 2 * n_ff;
-        let gu_row_bytes = n_embd / 256 * 50;
-        let down_row_bytes = n_ff / 64 * 18;
+        let gu_row_bytes = match gu_kind { 19 => 9*50, 16 => 9*66, 17 => 9*74, _ => 9*82 };
+        let down_row_bytes = match down_kind { 42 => n_ff/64*18, _ => n_ff/64*36 };
         let dfin = depth_mix2_cpu(&x0, &out_cpu, &resq, 1e-6, 1.0 / (n_embd as f64).sqrt());
         let dfn = rms_norm(&dfin, &ffn_norm_w, eps);
         let logits: Vec<f64> = (0..n_expert)
@@ -981,8 +1222,12 @@ fn main() -> Result<()> {
         for (e, &id) in ids.iter().enumerate() {
             let raw = gguf.read_rows(t_gu, id as u64 * gu_rows as u64, gu_rows as u64)?;
             for r in 0..gu_rows {
-                gateup[e * gu_rows + r] =
-                    iq1s_row_dot(&raw[r * gu_row_bytes..(r + 1) * gu_row_bytes], &dfn);
+                let row = &raw[r * gu_row_bytes..(r + 1) * gu_row_bytes];
+                gateup[e * gu_rows + r] = if gu_kind == 19 {
+                    iq1s_row_dot(row, &dfn)
+                } else {
+                    iq2_row_ref(gu_kind, row, &dfn)
+                };
             }
             gu_raw.extend_from_slice(&raw);
         }
@@ -1005,8 +1250,12 @@ fn main() -> Result<()> {
                 .map(|v| *v as f32)
                 .collect();
             for r in 0..n_embd {
-                down[e * n_embd + r] =
-                    q2_0_row_dot(&raw[r * down_row_bytes..(r + 1) * down_row_bytes], &xact);
+                let row = &raw[r * down_row_bytes..(r + 1) * down_row_bytes];
+                down[e * n_embd + r] = if down_kind == 42 {
+                    q2_0_row_dot(row, &xact)
+                } else {
+                    nvfp4_row_dot(row, &xact)
+                };
             }
             down_raw.extend_from_slice(&raw);
         }
@@ -1042,6 +1291,8 @@ fn main() -> Result<()> {
             eff_w,
             gu_raw,
             down_raw,
+            gu_kind,
+            down_kind,
             ids,
             dfin,
             dfn,
@@ -1067,10 +1318,20 @@ fn main() -> Result<()> {
 
     let dx0 = mk(nwords(n_embd))?;
     let d_attn_in = mk(nwords(n_embd))?;
+    let d_k_in = mk(nwords(n_embd))?;
+    let d_v_in = mk(nwords(n_embd))?;
     let d_prev = mk(nwords(n_embd))?;
-    let d_attn_resq = mk(nwords(n_embd))?;
-    let d_normw = mk(nwords(n_embd))?;
-    let dxin = mk(nwords(n_embd))?;
+    let mix_n = if is_swa { n_embd } else { 3 * n_embd };
+    let d_attn_resq = mk(nwords(mix_n))?;
+    let n_states = 1 + extras_gpu.len() + 1;
+    let d_states = mk((n_states * n_embd * 4) as u64)?;
+    let d_mix3 = mk(nwords(3*n_embd))?;
+    let d_normw_q = mk(nwords(n_embd))?;
+    let d_normw_k = mk(nwords(n_embd))?;
+    let d_normw_v = mk(nwords(n_embd))?;
+    let dqin = mk(nwords(n_embd))?;
+    let dkin = mk(nwords(n_embd))?;
+    let dvin = mk(nwords(n_embd))?;
     let q_words: Vec<u32> = if q_kind == 14 {
         to_words(repack_q6k(&q_raw))
     } else if q_kind == 13 {
@@ -1111,6 +1372,10 @@ fn main() -> Result<()> {
     let dbias = mk(nwords(n_head))?;
     let dqc = mk(nwords(q_rows))?;
     let dkconv = mk(nwords(kv_rows))?;
+    let ddynk_w = mk(k_dyn_w.as_ref().map(|r| r.len() as u64).unwrap_or(64))?;
+    let ddynv_w = mk(v_dyn_w.as_ref().map(|r| r.len() as u64).unwrap_or(64))?;
+    let ddynk = mk(nwords(n_head_kv*4))?;
+    let ddynv = mk(nwords(n_head_kv*4))?;
     let dkc = mk(nwords(kv_rows))?;
     let dvconv = mk(nwords(kv_rows))?;
     let dvr = mk(nwords(kv_rows))?;
@@ -1126,7 +1391,15 @@ fn main() -> Result<()> {
     gpu.upload(&dx0, &f32_bytes(&x0))?;
     if let Some(p) = &prev_gpu { gpu.upload(&d_prev, &f32_bytes(p))?; }
     if let Some(rq) = &attn_resq { gpu.upload(&d_attn_resq, &f32_bytes(rq))?; }
-    gpu.upload(&d_normw, &f32_bytes(&attn_norm))?;
+    if layer > 0 {
+        let mut st = x0.clone();
+        for e in &extras_gpu { st.extend_from_slice(e); }
+        st.extend_from_slice(prev_gpu.as_ref().unwrap());
+        gpu.upload(&d_states, &f32_bytes(&st))?;
+    }
+    gpu.upload(&d_normw_q, &f32_bytes(&norm_q))?;
+    gpu.upload(&d_normw_k, &f32_bytes(&norm_k))?;
+    gpu.upload(&d_normw_v, &f32_bytes(&norm_v))?;
     gpu.upload(&dq_w, bytemuck::cast_slice(&q_words))?;
     gpu.upload(&dk_w, bytemuck::cast_slice(&k_words))?;
     gpu.upload(&dv_w, bytemuck::cast_slice(&to_words(repack_q8_0(&v_raw))))?;
@@ -1138,12 +1411,17 @@ fn main() -> Result<()> {
     gpu.upload(&d_ones, &f32_bytes(&vec![1.0f32; kv_rows]))?;
     gpu.upload(&d_rclip, &f32_bytes(&rel_clip_w))?;
     gpu.upload(&d_kconv_w, &f32_bytes(&k_conv_w))?;
+    if let Some(r) = &k_dyn_w { gpu.upload(&ddynk_w, r)?; }
+    if let Some(r) = &v_dyn_w { gpu.upload(&ddynv_w, r)?; }
     gpu.upload(&d_vconv_w, &f32_bytes(&v_conv_w))?;
     gpu.upload(&d_post_w, &f32_bytes(&post_conv_w))?;
     gpu.upload(&d_relbias, &f32_bytes(&rel_bias[..n_rel]))?;
 
     let p_attn_mix = gpu.pipe(DEPTH_MIX_SPV, 4, 12)?;
-    let p_norm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
+    let p_mix_gen = gpu.pipe(GENERAL_MIX_SPV, 3, 20)?;
+    let p_norm_q = gpu.pipe(RMSNORM_SPV, 3, 8)?;
+    let p_norm_k = gpu.pipe(RMSNORM_SPV, 3, 8)?;
+    let p_norm_v = gpu.pipe(RMSNORM_SPV, 3, 8)?;
     let p_q = gpu.pipe(if q_kind == 14 { Q6_K_GEMV_SPV } else if q_kind == 13 { Q5_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_k = gpu.pipe(if k_kind == 14 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_v = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
@@ -1157,6 +1435,10 @@ fn main() -> Result<()> {
     let p_rclip = gpu.pipe(HEAD_NORM_SPV, 3, 20)?;
     let p_kconv = gpu.pipe(CONV_T0_SPV, 3, 8)?;
     let p_vconv = gpu.pipe(CONV_T0_SPV, 3, 8)?;
+    let p_dynk = gpu.pipe(BF16_GEMV_SPV, 3, 8)?;
+    let p_dynv = gpu.pipe(BF16_GEMV_SPV, 3, 8)?;
+    let p_kconvg = gpu.pipe(CONV_T0_DYN_SPV, 4, 12)?;
+    let p_vconvg = gpu.pipe(CONV_T0_DYN_SPV, 4, 12)?;
     let p_postconv = gpu.pipe(CONV_T0_SPV, 3, 8)?;
     let p_q4k = gpu.pipe(Q4_BUILD_SPV, 2, 4)?;
     let p_q4v = gpu.pipe(Q4_BUILD_SPV, 2, 4)?;
@@ -1165,24 +1447,38 @@ fn main() -> Result<()> {
     let p_sigmul = gpu.pipe(SIGMOID_MUL_SPV, 3, 4)?;
 
     if layer > 0 {
-        gpu.bind(&p_attn_mix, &[&dx0, &d_prev, &d_attn_resq, &d_attn_in]);
-        gpu.bind(&p_norm, &[&d_attn_in, &d_normw, &dxin]);
-    } else {
-        gpu.bind(&p_norm, &[&dx0, &d_normw, &dxin]);
+        if is_swa && extras_gpu.is_empty() {
+            gpu.bind(&p_attn_mix, &[&dx0, &d_prev, &d_attn_resq, &d_attn_in]);
+        } else {
+            gpu.bind(&p_mix_gen, &[&d_states, &d_attn_resq, &d_mix3]);
+        }
     }
-    gpu.bind(&p_q, &[&dq_w, &dxin, &dq]);
-    gpu.bind(&p_k, &[&dk_w, &dxin, &dk]);
-    gpu.bind(&p_v, &[&dv_w, &dxin, &dv]);
-    gpu.bind(&p_r, &[&drel_w, &dxin, &dr]);
+    if is_swa {
+        gpu.bind(&p_norm_q, &[&d_attn_in, &d_normw_q, &dqin]);
+        gpu.bind(&p_norm_k, &[&d_attn_in, &d_normw_k, &dkin]);
+        gpu.bind(&p_norm_v, &[&d_attn_in, &d_normw_v, &dvin]);
+    } else {
+        gpu.bind(&p_norm_q, &[&d_attn_in, &d_normw_q, &dqin]);
+        gpu.bind(&p_norm_k, &[&d_k_in, &d_normw_k, &dkin]);
+        gpu.bind(&p_norm_v, &[&d_v_in, &d_normw_v, &dvin]);
+    }
+    gpu.bind(&p_q, &[&dq_w, &dqin, &dq]);
+    gpu.bind(&p_k, &[&dk_w, &dkin, &dk]);
+    gpu.bind(&p_v, &[&dv_w, &dvin, &dv]);
+    gpu.bind(&p_r, &[&drel_w, &dqin, &dr]);
     gpu.bind(&p_o, &[&do_w, &dgated, &d_o]);
-    gpu.bind(&p_gate, &[&dgate_w, &dxin, &dgate]);
-    gpu.bind(&p_bf16, &[&dsink_w, &dxin, &dsink]);
+    gpu.bind(&p_gate, &[&dgate_w, &dqin, &dgate]);
+    gpu.bind(&p_bf16, &[&dsink_w, &dqin, &dsink]);
     gpu.bind(&p_qclip, &[&dq, &d_qclip, &dqc]);
     gpu.bind(&p_kclip, &[&dkconv, &d_ones, &dkc]);
     gpu.bind(&p_vrms, &[&dvconv, &d_ones, &dvr]);
     gpu.bind(&p_rclip, &[&dr, &d_rclip, &drc]);
     gpu.bind(&p_kconv, &[&dk, &d_kconv_w, &dkconv]);
     gpu.bind(&p_vconv, &[&dv, &d_vconv_w, &dvconv]);
+    gpu.bind(&p_dynk, &[&ddynk_w, &dkin, &ddynk]);
+    gpu.bind(&p_dynv, &[&ddynv_w, &dvin, &ddynv]);
+    gpu.bind(&p_kconvg, &[&dk, &d_kconv_w, &ddynk, &dkconv]);
+    gpu.bind(&p_vconvg, &[&dv, &d_vconv_w, &ddynv, &dvconv]);
     gpu.bind(&p_postconv, &[&d_o, &d_post_w, &dout]);
     gpu.bind(&p_q4k, &[&dkc, &dkcache]);
     gpu.bind(&p_q4v, &[&dvr, &dvcache]);
@@ -1195,10 +1491,24 @@ fn main() -> Result<()> {
         let dresq = mk(nwords(n_embd))?;
         let drouter = mk(nwords(n_expert * n_embd))?;
         let dgrid = mk((IQ1S_GRID.len() * 8) as u64)?;
-        let dgu_w = mk((to_words(repack_iq1s(&fr.gu_raw)).len() * 4) as u64)?;
+        let dgrid_xxs = mk((256 * 8) as u64)?;
+        let dgrid_xs = mk((512 * 8) as u64)?;
+        let dgrid_s = mk((1024 * 8) as u64)?;
+        let dsigns = mk(128)?;
+        let gu_words: Vec<u32> = match fr.gu_kind {
+            19 => to_words(repack_iq1s(&fr.gu_raw)),
+            16 => repack_iq2(&fr.gu_raw, 66, 17),
+            17 => repack_iq2(&fr.gu_raw, 74, 19),
+            _ => repack_iq2(&fr.gu_raw, 82, 21),
+        };
+        let dgu_w = mk((gu_words.len() * 4) as u64)?;
         let dgu_y = mk(nwords(n_used * 2 * n_ff))?;
         let dact = mk(nwords(n_used * n_ff))?;
-        let ddown_w = mk((to_words(repack_q2_0(&fr.down_raw)).len() * 4) as u64)?;
+        let down_words: Vec<u32> = match fr.down_kind {
+            42 => to_words(repack_q2_0(&fr.down_raw)),
+            _ => fr.down_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect(),
+        };
+        let ddown_w = mk((down_words.len() * 4) as u64)?;
         let ddown_y = mk(nwords(n_used * n_embd))?;
         let dweights = mk(nwords(n_used))?;
         let dgu_scale = mk(nwords(n_used))?;
@@ -1215,8 +1525,12 @@ fn main() -> Result<()> {
         gpu.upload(&dresq, &f32_bytes(&fr.resq))?;
         gpu.upload(&drouter, &f32_bytes(&fr.router_w))?;
         gpu.upload(&dgrid, &grid_bytes)?;
-        gpu.upload(&dgu_w, bytemuck::cast_slice(&to_words(repack_iq1s(&fr.gu_raw))))?;
-        gpu.upload(&ddown_w, bytemuck::cast_slice(&to_words(repack_q2_0(&fr.down_raw))))?;
+        gpu.upload(&dgrid_xxs, bytemuck::cast_slice(&iq2_tables::IQ2XXS_GRID))?;
+        gpu.upload(&dgrid_xs, bytemuck::cast_slice(&iq2_tables::IQ2XS_GRID))?;
+        gpu.upload(&dgrid_s, bytemuck::cast_slice(&iq2_tables::IQ2S_GRID))?;
+        gpu.upload(&dsigns, &iq2_tables::KSIGNS_IQ2XS)?;
+        gpu.upload(&dgu_w, bytemuck::cast_slice(&gu_words))?;
+        gpu.upload(&ddown_w, bytemuck::cast_slice(&down_words))?;
         gpu.upload(&dweights, &f32_bytes(&fr.eff_w))?;
         gpu.upload(&dgu_scale, &f32_bytes(&fr.gu_scale))?;
         gpu.upload(&dffn_post, &f32_bytes(&fr.ffn_post_w))?;
@@ -1225,8 +1539,12 @@ fn main() -> Result<()> {
         let p_ffnnorm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
         let p_router = gpu.pipe(F32_GEMV_SPV, 3, 8)?;
         let p_iq1s = gpu.pipe(IQ1S_GEMV_SPV, 4, 8)?;
+        let p_iq2xxs = gpu.pipe(IQ2XXS_GEMV_SPV, 5, 8)?;
+        let p_iq2xs = gpu.pipe(IQ2XS_GEMV_SPV, 5, 8)?;
+        let p_iq2s = gpu.pipe(IQ2S_GEMV_SPV, 5, 8)?;
         let p_situ = gpu.pipe(SITU_SPV, 3, 20)?;
         let p_q2 = gpu.pipe(Q2_0_GEMV_OFF_SPV, 3, 20)?;
+        let p_nvfp4 = gpu.pipe(NVFP4_OFF_SPV, 3, 20)?;
         let p_wsum = gpu.pipe(WEIGHTED_SUM_SPV, 3, 8)?;
         let p_ffnpost = gpu.pipe(CONV_T0_SPV, 3, 8)?;
         let p_add = gpu.pipe(ADD_SPV, 3, 4)?;
@@ -1235,8 +1553,12 @@ fn main() -> Result<()> {
         gpu.bind(&p_ffnnorm, &[&dfin, &dffn_w, &dfn]);
         gpu.bind(&p_router, &[&drouter, &dfn, &dlogits]);
         gpu.bind(&p_iq1s, &[&dgu_w, &dgrid, &dfn, &dgu_y]);
+        gpu.bind(&p_iq2xxs, &[&dgu_w, &dgrid_xxs, &dsigns, &dfn, &dgu_y]);
+        gpu.bind(&p_iq2xs, &[&dgu_w, &dgrid_xs, &dsigns, &dfn, &dgu_y]);
+        gpu.bind(&p_iq2s, &[&dgu_w, &dgrid_s, &dsigns, &dfn, &dgu_y]);
         gpu.bind(&p_situ, &[&dgu_y, &dact, &dgu_scale]);
         gpu.bind(&p_q2, &[&ddown_w, &dact, &ddown_y]);
+        gpu.bind(&p_nvfp4, &[&ddown_w, &dact, &ddown_y]);
         gpu.bind(&p_wsum, &[&dweights, &ddown_y, &dmoe]);
         gpu.bind(&p_ffnpost, &[&dmoe, &dffn_post, &dmoe2]);
         gpu.bind(&p_add, &[&dout, &dmoe2, &dlayer]);
@@ -1255,8 +1577,14 @@ fn main() -> Result<()> {
             p_ffnnorm,
             p_router,
             p_iq1s,
+            p_iq2xxs,
+            p_iq2xs,
+            p_iq2s,
             p_situ,
             p_q2,
+            p_nvfp4,
+            gu_kind: fr.gu_kind,
+            down_kind: fr.down_kind,
             p_wsum,
             p_ffnpost,
             p_add,
@@ -1269,7 +1597,10 @@ fn main() -> Result<()> {
     let t_gpu = Instant::now();
     gpu.run(|cmd| {
         let one = (1, 1, 1);
-        if layer > 0 {
+        if layer == 0 {
+            gpu.cmd_copy(cmd, &dx0, 0, &d_attn_in, 0, (n_embd*4) as u64);
+            gpu.barrier(cmd);
+        } else if is_swa && extras_gpu.is_empty() {
             gpu.dispatch(
                 cmd,
                 &p_attn_mix,
@@ -1277,13 +1608,32 @@ fn main() -> Result<()> {
                 one,
             );
             gpu.barrier(cmd);
+        } else {
+            gpu.dispatch(
+                cmd,
+                &p_mix_gen,
+                bytemuck::bytes_of(&GeneralMixPush {
+                    n: n_embd as u32,
+                    n_states: n_states as u32,
+                    n_queries: nq as u32,
+                    eps: 1e-6,
+                    scale: 1.0 / (n_embd as f32).sqrt(),
+                }),
+                (nq as u32, 1, 1),
+            );
+            gpu.barrier(cmd);
+            gpu.cmd_copy(cmd, &d_mix3, 0, &d_attn_in, 0, (n_embd*4) as u64);
+            if nq > 1 {
+                gpu.cmd_copy(cmd, &d_mix3, (n_embd*4) as u64, &d_k_in, 0, (n_embd*4) as u64);
+                gpu.cmd_copy(cmd, &d_mix3, (2*n_embd*4) as u64, &d_v_in, 0, (n_embd*4) as u64);
+            }
+            gpu.barrier(cmd);
         }
-        gpu.dispatch(
-            cmd,
-            &p_norm,
-            bytemuck::bytes_of(&NormPush { n: n_embd as u32, eps }),
-            one,
-        );
+        gpu.dispatch(cmd, &p_norm_q, bytemuck::bytes_of(&NormPush { n: n_embd as u32, eps }), one);
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &p_norm_k, bytemuck::bytes_of(&NormPush { n: n_embd as u32, eps }), one);
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &p_norm_v, bytemuck::bytes_of(&NormPush { n: n_embd as u32, eps }), one);
         gpu.barrier(cmd);
         gpu.dispatch(
             cmd,
@@ -1323,20 +1673,49 @@ fn main() -> Result<()> {
         gpu.dispatch(cmd, &p_qclip, bytemuck::bytes_of(&qpush), (n_head as u32, 1, 1));
         gpu.barrier(cmd);
         let inv5 = 1.0 / 5.0f32.sqrt();
-        gpu.dispatch(
-            cmd,
-            &p_kconv,
-            bytemuck::bytes_of(&ConvPush { n: kv_rows as u32, inv_scale: inv5 }),
-            ((kv_rows as u32 + 63) / 64, 1, 1),
-        );
-        gpu.barrier(cmd);
-        gpu.dispatch(
-            cmd,
-            &p_vconv,
-            bytemuck::bytes_of(&ConvPush { n: kv_rows as u32, inv_scale: inv5 }),
-            ((kv_rows as u32 + 63) / 64, 1, 1),
-        );
-        gpu.barrier(cmd);
+        if is_swa {
+            gpu.dispatch(
+                cmd,
+                &p_kconv,
+                bytemuck::bytes_of(&ConvPush { n: kv_rows as u32, inv_scale: inv5 }),
+                ((kv_rows as u32 + 63) / 64, 1, 1),
+            );
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &p_vconv,
+                bytemuck::bytes_of(&ConvPush { n: kv_rows as u32, inv_scale: inv5 }),
+                ((kv_rows as u32 + 63) / 64, 1, 1),
+            );
+            gpu.barrier(cmd);
+        } else {
+            gpu.dispatch(
+                cmd,
+                &p_dynk,
+                bytemuck::bytes_of(&GemvPush { n_rows: (n_head_kv*4) as u32, n_blocks: n_embd as u32 }),
+                ((n_head_kv*4) as u32, 1, 1),
+            );
+            gpu.dispatch(
+                cmd,
+                &p_dynv,
+                bytemuck::bytes_of(&GemvPush { n_rows: (n_head_kv*4) as u32, n_blocks: n_embd as u32 }),
+                ((n_head_kv*4) as u32, 1, 1),
+            );
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &p_kconvg,
+                bytemuck::bytes_of(&ConvDynPush { n: kv_rows as u32, n_heads: n_head_kv as u32, inv_scale: 1.0/3.0 }),
+                ((kv_rows as u32 + 63) / 64, 1, 1),
+            );
+            gpu.dispatch(
+                cmd,
+                &p_vconvg,
+                bytemuck::bytes_of(&ConvDynPush { n: kv_rows as u32, n_heads: n_head_kv as u32, inv_scale: 1.0/3.0 }),
+                ((kv_rows as u32 + 63) / 64, 1, 1),
+            );
+            gpu.barrier(cmd);
+        }
         let kpush = HeadPush {
             n_heads: n_head_kv as u32,
             hd: hd as u32,
@@ -1458,12 +1837,22 @@ fn main() -> Result<()> {
             );
             gpu.barrier(cmd);
             let gu_total = (n_used * 2 * n_ff) as u32;
-            gpu.dispatch(
-                cmd,
-                &f.p_iq1s,
-                bytemuck::bytes_of(&GemvPush { n_rows: gu_total, n_blocks: 9 }),
-                ((gu_total + 6) / 7, 1, 1),
-            );
+            if f.gu_kind == 19 {
+                gpu.dispatch(
+                    cmd,
+                    &f.p_iq1s,
+                    bytemuck::bytes_of(&GemvPush { n_rows: gu_total, n_blocks: 9 }),
+                    ((gu_total + 6) / 7, 1, 1),
+                );
+            } else {
+                let p = if f.gu_kind == 16 { &f.p_iq2xxs } else if f.gu_kind == 17 { &f.p_iq2xs } else { &f.p_iq2s };
+                gpu.dispatch(
+                    cmd,
+                    p,
+                    bytemuck::bytes_of(&GemvPush { n_rows: gu_total, n_blocks: 9 }),
+                    ((gu_total + 13) / 14, 1, 1),
+                );
+            }
             gpu.barrier(cmd);
             let act_total = (n_used * n_ff) as u32;
             gpu.dispatch(
@@ -1487,12 +1876,21 @@ fn main() -> Result<()> {
                     y_row: (e * n_embd) as u32,
                     x_off: (e * n_ff) as u32,
                 };
-                gpu.dispatch(
-                    cmd,
-                    &f.p_q2,
-                    bytemuck::bytes_of(&push),
-                    ((n_embd as u32 + 2) / 3, 1, 1),
-                );
+                if f.down_kind == 42 {
+                    gpu.dispatch(
+                        cmd,
+                        &f.p_q2,
+                        bytemuck::bytes_of(&push),
+                        ((n_embd as u32 + 2) / 3, 1, 1),
+                    );
+                } else {
+                    gpu.dispatch(
+                        cmd,
+                        &f.p_nvfp4,
+                        bytemuck::bytes_of(&push),
+                        (n_embd as u32, 1, 1),
+                    );
+                }
                 gpu.barrier(cmd);
             }
             gpu.dispatch(
@@ -1522,7 +1920,7 @@ fn main() -> Result<()> {
     })?;
     let gpu_ms = t_gpu.elapsed().as_secs_f64() * 1e3;
 
-    let xin_g = bytes_to_f32(&gpu.download(&dxin, nwords(n_embd))?);
+    let xq_g = bytes_to_f32(&gpu.download(&dqin, nwords(n_embd))?);
     let qg = bytes_to_f32(&gpu.download(&dq, nwords(q_rows))?);
     let kg = bytes_to_f32(&gpu.download(&dk, nwords(kv_rows))?);
     let vg = bytes_to_f32(&gpu.download(&dv, nwords(kv_rows))?);
@@ -1571,7 +1969,7 @@ fn main() -> Result<()> {
 
     println!("\n-- checks --");
     let mut ok = true;
-    ok &= check("attn_norm RMS", &xin_g, &xin.iter().map(|v| *v as f64).collect::<Vec<_>>(), 3e-6, 3e-6);
+    ok &= check("attn_norm RMS", &xq_g, &xq.iter().map(|v| *v as f64).collect::<Vec<_>>(), 3e-6, 3e-6);
     ok &= check("Q raw Q6_K", &qg, &qraw_dot, 2e-3, 1e-5);
     ok &= check("Q clip", &qcg, &qc.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
     ok &= check(if k_kind == 14 { "K raw Q6_K" } else { "K raw Q8_0" }, &kg, &kraw64, 5e-4, 1e-5);
@@ -1640,14 +2038,14 @@ fn main() -> Result<()> {
     let sum = |v: &[f32]| v.iter().map(|x| *x as f64).sum::<f64>();
     println!(
         "checksums: xin={:.6} Q={:.6} K={:.6} V={:.6} R={:.6} attn={:.6} gated={:.6} O={:.6} out={:.6}",
-        sum(&xin_g), sum(&qg), sum(&kg), sum(&vg), sum(&rg),
+        sum(&xq_g), sum(&qg), sum(&kg), sum(&vg), sum(&rg),
         sum(&attng), sum(&gatedg), sum(&og), sum(&outg)
     );
     println!("attn out[0..8] gpu={:?}", &outg[..8]);
     println!("attn out[0..8] cpu={:?}", &out_cpu[..8]);
     if let Some(dir) = &dump {
         std::fs::create_dir_all(dir)?;
-        std::fs::write(format!("{dir}/xin.bin"), f32_bytes(&xin_g))?;
+        std::fs::write(format!("{dir}/xin.bin"), f32_bytes(&xq_g))?;
         std::fs::write(format!("{dir}/qc.bin"), f32_bytes(&qcg))?;
         std::fs::write(format!("{dir}/kc.bin"), f32_bytes(&kcg))?;
         std::fs::write(format!("{dir}/vr.bin"), f32_bytes(&vrg))?;

@@ -310,6 +310,16 @@ impl Gpu {
         }
     }
 
+    pub fn cmd_copy(&self, cmd: vk::CommandBuffer, src: &Buf, src_off: u64, dst: &Buf, dst_off: u64, size: u64) {
+        unsafe {
+            self.device.cmd_copy_buffer(cmd, src.buffer, dst.buffer, &[vk::BufferCopy {
+                src_offset: src_off,
+                dst_offset: dst_off,
+                size,
+            }]);
+        }
+    }
+
     pub fn barrier(&self, cmd: vk::CommandBuffer) {
         let mb = vk::MemoryBarrier::default()
             .src_access_mask(vk::AccessFlags::SHADER_WRITE)

@@ -501,3 +501,10 @@ per lane, subgroupClusteredAdd, online softmax, 128-key chunks, bias in lane 0,
 sink in combine. 4096 global 0.252 ms (1.53e-8), SWA 0.192 ms, 1024 0.164 ms,
 8 0.095 ms; 13-19x faster than the 3.665 ms correctness kernel, still above
 0.1 ms. Not yet wired to the layer runner.
+
+## Track E M6 increment 2 (2026-11-27 late)
+
+blk.5 global full passes at 5.72e-6 (3-query mix, separate q/k/v norms, dynamic
+conv, IQ2_XXS gate/up, NVFP4 down). Layers 6-17 pass-0 pass with 2-4 state depth
+mixes; layer17 final 1.91e-5, top-8 matches. 18-layer pass-0 chain runnable.
+First edge: layer 18 dense type matrix (Q4_K/Q5_K/Q6_K variants).

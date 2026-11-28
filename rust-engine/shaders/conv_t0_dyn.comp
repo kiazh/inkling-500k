@@ -1,0 +1,24 @@
+#version 450
+
+// Token-0 dynamic short conv: out[ch] = (x + w[3,ch]*x + dyn[0,head]*x) * inv
+// Global layers use inv = 1/sqrt(2*4+1) = 1/3 and one dynamic tap per KV head.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer W { float w[]; };
+layout(binding = 2) readonly buffer D { float dyn[]; };
+layout(binding = 3) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    uint n_heads;
+    float inv_scale;
+} p;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i < p.n) {
+        uint head = i / (p.n / p.n_heads);
+        o[i] = (x[i] + w[3u + 4u * i] * x[i] + dyn[head] * x[i]) * p.inv_scale;
+    }
+}

@@ -330,3 +330,11 @@ neutral (27.89/26.07); --parallel 1 neutral (28.24/26.04); manual outer -ot lose
 b12810 is 16 commits behind master; the three Vulkan commits are not RDNA2 attention/MoE
 fixes, so no rebuild. Model hash verified. 128K 19.76 tok/s baseline stands; no 128K/500K
 rerun. Commits fef8fea, ab81d6a, 8e97646.
+
+## 2026-11-27 late - Track E M6 increment 2
+
+blk.5 full (global attention, 3-query mix, dynamic conv, IQ2_XXS+NVFP4 FFN) at
+5.72e-6. Layers 6-17 pass-0 also pass: layer6 8.58e-6, layer7 2.86e-6,
+layer11 1.91e-5, layer17 1.91e-5; top-8 matches. 18-layer pass-0 chain is now
+runnable at ~1 ms GPU/layer. First failing edge: layer 18 dense matrix
+(Q4_K Q, Q5_K K, Q6_K O, Q5_K gate). Raw: results/raw/prefix18/.

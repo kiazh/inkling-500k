@@ -706,3 +706,45 @@ this kernel.
 - 48-slot KV/conv state manager.
 - Batched 4K prefill (per-token path only).
 - 24-layer output mix and the 48-visit loop; first full-graph number.
+
+## M6 increment 2: blk.5 global layer and an 18-layer pass-0 chain
+
+`layer-attn` now supports:
+- blk.5 global attention: 3-query depth mix, separate Q/K/V input norms, dynamic K/V conv taps (1/3 scale), global window, tau=1 below 8192.
+- IQ2_XXS / IQ2_XS / IQ2_S gate/up and NVFP4 down in the full layer.
+- General depth mix over 2-5 block states (x0 + block starts + cur).
+- Q6_K K projections, Q5_K/Q8 Q, Q6_K/Q8 rel, Q8 gate, Q6/Q8/Q5/Q4/IQ3 kernels.
+
+Validation, one token, chained through dumped layer outputs:
+
+| Layer | Kind | layer-out max_abs |
+|---|---|---|
+| 0-4 | SWA | 1.43 / 1.91 / 3.82 / 3.82 / 5.72e-6 |
+| 5 | global, IQ2_XXS+NVFP4 | **5.72e-6** |
+| 6 | SWA (block start) | 8.58e-6 |
+| 7 | SWA, 3-state mix | 2.86e-6 |
+| 8 | SWA, NVFP4 down | 1.53e-5 |
+| 9 | SWA, NVFP4 down | 1.81e-5 |
+| 10 | SWA | 1.38e-5 |
+| 11 | global | 1.91e-5 |
+| 12 | SWA, Q6 gate | 1.43e-6 |
+| 13 | SWA, 4-state mix | 1.91e-6 |
+| 14 | SWA | 1.55e-6 |
+| 15 | SWA, K Q6 | 5.72e-6 |
+| 16 | SWA, Q Q5 | 1.38e-5 |
+| 17 | global | **1.91e-5** |
+
+Top-8 matches at every layer. Raw: `results/raw/prefix6/layer5.txt`,
+`results/raw/prefix18/layer{6..17}.txt`. Per-layer GPU chain ~0.96 ms in its own
+submit; 18 layers ~17 ms GPU, host/pipeline overhead ~7 s across the 18
+processes. This is the **pass-0** path only; the model's loop control for passes
+1-2 is not wired.
+
+First failing edge: **layer 18**. Its dense matrix is Q4_K Q, Q5_K K, Q6_K O,
+Q5_K gate, Q6_K rel. The kernels exist (Q4_K/Q5_K/Q6_K validated), but the layer
+runner's Q/K/O/gate type branches stop at Q6_K/Q5_K/Q8. Layer 18 is the exact
+next piece; layers 19-23 add more combinations (Q6_K V, Q5_K O, Q4_K gate/rel,
+IQ3_XXS Q for 20-22).
+
+Still open: per-slot KV/conv manager, loop control integration, output mix, and
+the final 24-layer/48-visit number.
