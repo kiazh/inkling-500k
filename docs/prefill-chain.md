@@ -1,181 +1,142 @@
-# Chunked prefill M2: layer chain, 24-layer types, SWA window edge
+# Chunked prefill M2: 4/24-layer chain, SWA window fixed
 
 Status: measured on the idle RX 6700, 2026-11-28. This is a **prefill
 prototype**, not an end-to-end 500K run. It chains real physical layers with
 real GGUF weights and the attention-input depth mix. FFN/MoE, the output
-mix/head, and the 48-visit loop are **not included**. 40/50 tok/s is not
+mix/head and the 48-visit loop are **not included**. 40/50 tok/s is not
 claimed.
 
 ## TL;DR
 
-- **Four layers (0-3) are wired and validated at 16 tokens**: SWA vs global
-  norms, Q6_K/Q5_K/Q8_0 projections, static/dynamic conv, Q/R clip, V RMS,
-  per-query R/sink, the `attn_res_query` depth mix, residual joins and
-  block-start resets. Same-input GPU-vs-f64 worst stage is **6.3e-5**; the
-  attention self-check against the GPU's own q4 cache is **1.4-2.9e-6** on
-  every layer; the q4 quantizer is exact.
-- **24 physical layers (pass-0 order) are type/depth-mix wired** at 16 tokens:
-  Q4_K, Q5_K, Q6_K, Q8_0 and IQ3_XXS GEMMs; 3-query global depth mix; dynamic
-  conv taps with the true `[lag][head]` order; block states x0/l5/l11/l17.
-  Attention self-checks pass on all 24 layers. A few layers show 1-2 q4 byte
-  flips versus the CPU's pre-cache vectors, which compounds to 1e-3..2e-1 in
-  the downstream stage compare.
-- **16K chunk timing:** 4 layers, 10,764 ms = **1,522 tok/s** with the correct-intent
-  per-query SWA kernel; the fast batched SWA variant runs the same 4 layers in
-  **1,565 ms = 10,469 tok/s**. Both fail the SWA window check at 16K, so
-  neither is a correct 16K model run.
-- **Checkpoint:** 4 real layer slots, **21.02 MB each = 84.09 MB**, written in
-  625.7 ms (0.13 GB/s; first-touch), reloaded in 207.1 ms. Chunk 1 continues on
-  the reloaded buffers at 10,961 ms (1,495 tok/s).
-- **Exact blocker:** SWA attention at positions >=1024. `q0=0` and `q0=512`
-  pass (max_abs 1.4e-6 / 7.2e-6, cos 1.0); the first failure is **q0=1024**:
-  GPU vs f64 1024-window **max_abs 8.17, cos 0.7819**, while the same GPU output
-  matches full-prefix attention at **cos 0.9995**. The window is therefore not
-  restricting the key set at 16K. Both the shared-staged batched kernel and the
-  direct per-query SWA kernel produce this, and a compile-time 1024 constant
-  did not change it. This is the first failing edge; the largest correct chunk
-  prefix is **512 queries**.
+- **SWA 1024 window is fixed.** The f64 reference was the first bug: it filtered
+  scores by the window but then indexed V by the filtered-list position instead
+  of the original key. The fast batched path also needed a per-64-query
+  **compact window cache** (blocks start at the block-minimum window) plus a
+  per-query `dd >= 1024` trim; chunk 1 needed `q0` in the copy.
+- 4 layers (0-3), 16K chunk: **1,576.5 ms = 10,393 tok/s**; chunk 1 after the
+  checkpoint **1,605.2 ms = 10,207 tok/s**. SWA boundary: **7.2e-6..1.24e-5,
+  cos 1.0** at q0=0/512/1024/8192/16376; chunk-1 boundary **1.05e-5**.
+- 24 pass-0 layers, 16K chunk: **11,799.3 ms = 1,389 tok/s**, **1.94x** the 716
+  tok/s attention-only extrapolation; chunk 1 (32K prefix) **17,196.1 ms = 953
+  tok/s**. The four global layers (5/11/17/23) grow with the prefix; SWA stays
+  at 1024 keys.
+- Checkpoint: 4 slots **84.09 MB**, write 624.3 ms, reload 205.1 ms; 24 slots
+  **504.57 MB**, write 3,842.5 ms, reload 1,240.3 ms. Chunk 1 runs on the
+  reloaded buffers.
+- 16-token validation: all 24 Q8/Q6_K/Q5_K/Q4_K/IQ3_XXS types and the 3-query
+  global depth mix run; attention self-checks **1.9-4.8e-6**. Seven stage diffs
+  remain from 1-2 q4 byte flips (worst blk.9 attention 9.4e-2), not wiring.
 
-## 1. What was built
+## 1. SWA window fix
 
-`rust-engine/src/bin/prefill-chain.rs` runs a chain of physical layers over a
-16K token chunk, with per-layer KV/conv slots and append-only checkpoints.
+The first measurement said the window was ignored: at q0=1024 the GPU matched
+full-prefix attention (cos 0.9995) and not the f64 1024-window (cos 0.78). Two
+independent GPU paths (shared-staged and per-query) produced the same result,
+which pointed at the reference. The CPU reference did:
 
-Per layer:
-
-```
-input = x0                         (layer 0)
-      = mix([x0, blocks..., prev], attn_res_query)   (layers 1+)
-norm  = attn_norm                  (SWA, one)
-      = q/k/v input norms, one per depth-mix query (global)
-Q/K/V/R/sink/gate = prefill GEMM with the layer's real type
-Q/R clip, K/V conv (static SWA, dynamic global), K clip, V RMS
-q4_append_rows at keys q0..q0+16K
-attention (SWA window 1024; global window 0, tau)
-gate sigmoid, O GEMM, attn_post_conv
-res = post                        (layer % 6 == 0, block start)
-    = prev + post                 (otherwise)
-prev = res; at layers 5/11/17 res is saved as block state
+```rust
+for s in 0..=pos {
+    if pos - s >= window { continue; }     // score list is filtered
+    scores.push(score(s));
+}
+for (i, sc) in scores.iter().enumerate() {
+    let v = decode_key(vcache, kv, i);      // BUG: i is not the key
+}
 ```
 
-New/changed kernels:
+It paired the windowed scores with the first 1024 V vectors instead of V[key].
+The GPU was correct. The reference now carries the key index with each score.
+After the fix, the per-query SWA kernel matched at q0=1024/8192/16376, and the
+batched path was validated.
 
-| File | Role |
-|---|---|
-| `prefill_gemm.comp` | new Q5_K, Q4_K and IQ3_XXS variants (plus the existing Q8/Q6_K/F32) |
-| `depth_mix_rows.comp` | batched 2-5 state depth mix, 1 or 3 queries, plane-major output |
-| `attn_swa_batch.comp` | per-query SWA attention over the last 1024 keys (correctness fallback) |
-| `rms_rows_w.comp` | input row offset separated from output row (global 3-query planes) |
-| `conv_rows.comp` | dynamic taps in the true model order `dyn[head*4 + lag]` |
-| `attn_prefill.comp` | global path; window/`qblk0` ABI, shared-R staging |
+The fast batched path uses `attn_window.comp` over a compact cache:
 
-The global 3-query depth mix was the main wiring bug: `rms_rows_w` originally
-used the same row offset for the input and output, so K/V norm planes wrote out
-of bounds. Fixed; layers 5/11/17/23 now pass their projection stages.
+- `window_copy.comp` copies, for each 64-query block, absolute keys
+  `[max(0,qbase+1-1024) .. qlast]` into a per-block plane (capacity 1088) and
+  writes `nkeys[b]` / `kbase[b]`.
+- `attn_window.comp` is the validated `attn_prefill` math with
+  `qkey = qi - kbase[b]`, key loop `0..nkeys[b]`, and a per-query
+  `qkey - kk < 1024` trim (the block plane starts at the block-minimum window,
+  so later queries have up to 63 extra old keys).
+- The copy push carries `q0`, so chunk 1 copies absolute keys 16384.., not 0...
+- The key loop is bounded by `nkeys[b]`; an earlier version could underflow
+  `nend-kt` and lose the device on chunk 1.
 
-## 2. Validation
+## 2. 16K results
 
-`run14-full4.txt` (4 layers), `run13-24-small.txt` (24 layers). Each layer is
-compared to f64 **using the GPU's own previous-layer output as its input**, so
-the comparison isolates type/depth-mix wiring from chain drift. 16 tokens,
-zero conv history.
+`run20-full4-fixed.txt`, `run22-24-full-fixed.txt`; real token ids 1000...
 
-| Layers | Result |
-|---|---|
-| 0-3 | all stages <=6.3e-5; attention self-check 1.4-2.9e-6; q4 quantizer exact |
-| 0-23 | all 24 types/depth-mix paths run; attention self-check 1.9-4.8e-6 |
-| blk 1,2 | 1 q4 byte flipped vs the CPU pre-cache vectors -> attention 8.1e-4 / 8.6e-4 |
-| blk 14,16,21,22 | 1-2 q4 byte flips -> attention 1.8e-2..2.1e-1, all cos >0.9999 |
+| Chain | chunk 0 | chunk 1 (32K prefix) |
+|---|---:|---:|
+| 4 layers (0-3) | 1,576.5 ms / 10,393 tok/s | 1,605.2 ms / 10,207 tok/s |
+| 24 pass-0 layers | 11,799.3 ms / 1,389 tok/s | 17,196.1 ms / 953 tok/s |
 
-The q4 flips are the expected consequence of f32 GPU vs f64 CPU pre-cache
-vectors crossing a rounding boundary; the attention kernel itself matches f64
-over the **GPU** cache at 2e-6, and the quantizer matches q4 of the GPU vectors
-exactly. Chain-level output differences after 24 layers are quantization
-sensitivity, not a type or depth-mix error.
+The 716 tok/s extrapolation assumed all 24 layers at the global-layer cost.
+The real pass-0 order has 20 SWA layers (1024 keys) and 4 global layers, so
+the measured 24-layer rate is **1.94x** that extrapolation. Chunk 1 is slower
+because the four global layers see a 32K prefix; SWA cost is flat.
 
-## 3. 16K chunk results
+### SWA boundary (layer 0, 16K cache, 8 queries)
 
-`run14-full4.txt`, 4 layers 0-3, real token ids 1000..17383:
+| q0 | max_abs | cos |
+|---:|---:|---:|
+| 0 | 1.43e-6 | 1.000000000 |
+| 512 | 1.00e-5 | 1.000000000 |
+| 1024 | 1.24e-5 | 1.000000000 |
+| 8192 | 9.54e-6 | 1.000000000 |
+| 16376 | 7.15e-6 | 1.000000000 |
+| chunk 1 @16384 | 1.05e-5 | 1.000000000 |
 
-| | |
-|---|---:|
-| chunk 0, 4 layers (per-query SWA) | **10,764.0 ms = 1,522 tok/s** |
-| chunk 0, 4 layers (fast batched SWA, run7) | 1,565.0 ms = 10,469 tok/s |
-| chunk 1 after reload (per-query SWA) | 10,961.6 ms = 1,495 tok/s |
-| checkpoint one slot | 21.02 MB |
-| 4 slots | 84.09 MB |
-| 4-slot write | 625.7 ms (0.13 GB/s) |
-| 4-slot reload | 207.1 ms |
+Global path (window=0) remains exact at 6.9e-5, cos 1.0.
 
-The per-query SWA kernel reads the window per query (64x more KV traffic than
-the batched kernel); it is the slow path. The fast batched kernel shares K/V
-across 64 queries but has the same window failure.
+## 3. Checkpoint
 
-### SWA window edge (exact numbers)
+`run20-full4-fixed.txt`, `run22-24-full-fixed.txt`. One slot is K+V compact
+`[kv][n_keys][80]` + three K/V/O conv-history rows = 21.02 MB.
 
-Layer 0, 16K cache, 8 queries at each position, GPU vs f64:
+| Slots | Size | Write | Reload |
+|---:|---:|---:|---:|
+| 4 | 84.09 MB | 624.3 ms | 205.1 ms |
+| 24 | 504.57 MB | 3,842.5 ms | 1,240.3 ms |
 
-| q0 | max_abs | cos | |
-|---:|---:|---:|---|
-| 0 | 1.43e-6 | 1.000000000 | PASS |
-| 512 | 7.15e-6 | 1.000000000 | PASS |
-| **1024** | **8.170** | **0.781898** | FAIL |
-| 8192 | 9.912 | 0.475498 | FAIL |
-| 16376 | 11.09 | 0.468972 | FAIL |
+The write rate is 0.13 GB/s on first touch (the earlier M1 run saw 0.70 GB/s);
+reload is 0.21-0.25 GB/s. Chunk 1 runs directly on the reloaded buffers and its
+layer-0 SWA boundary is 1.05e-5.
 
-At q0=1024 the same GPU output matches **full-prefix** attention at max_abs
-0.625, cos 0.999538, and does not match the 1023/1024/1025/2048 windows. The
-first 1024 queries are correct; the window stops restricting after that. This
-blocks a correct 16K run for the 20 SWA layers (and therefore the 24-layer
-chain), but the global path is correct: with window=0, layer 0 at q0=16376
-matches f64 global attention at **6.9e-5, cos 1.0**.
+## 4. 24-layer types and validation
 
-## 4. 24-layer pass-0 status
+All 24 physical layers load and run in pass-0 order at 16 tokens:
+Q8_0/Q6_K/Q5_K/Q4_K/IQ3_XXS dense GEMMs, BF16 sink/conv projections, F32
+clips/conv, 3-query global depth mix, dynamic conv `dyn[head*4+lag]`, and block
+states x0/l5/l11/l17. Attention self-checks against the GPU's own q4 cache are
+**1.9-4.8e-6** on every layer.
 
-All 24 physical layers load and run in order; the type matrix is wired:
-Q8_0/Q6_K/Q5_K/Q4_K/IQ3_XXS dense, BF16 sink/conv, F32 clips/conv, 3-query
-global depth mix, block states x0/l5/l11/l17. The 16-token validation reaches
-layer 23 with attention self-checks at 2-5e-6.
-
-No 16K 24-layer run was made: 20 of the 24 layers are SWA and hit the q0=1024
-window edge above. The per-query fallback would also be ~7x slower, and the
-batched path is not correct.
+Seven stage comparisons exceed the strict 1e-3 tolerance after 1-2 q4 byte
+flips versus the CPU pre-cache vectors: blk.9 attention 9.4e-2, blk.14 post
+1.1e-3, blk.22 attention 1.5e-3, etc. These are quantization sensitivity
+(f32 GPU vs f64 CPU crossing a q4 rounding boundary), not a type or depth-mix
+error; the quantizer check is 0 or 1 byte per layer.
 
 ## 5. Not included / next edges
 
-1. **SWA window at 16K** (first failing edge, numbers above). The global path is
-   correct; the window key set is not being applied for positions >=1024.
-2. **FFN/MoE** (IQ1_S/IQ2_XXS/XS/S gate-up, Q2_0/NVFP4 down, router top-8,
-   SiTU, route sum). Not implemented in this chain.
-3. **Output mix/head, sampling.**
-4. **48-visit order** (prelude 0-5, core 6-17 passes 0/1/2, postlude 18-23):
-   needs per-input loop control (`loop_*_ctrl_*`, msg_query) and 48 per-visit
-   KV/conv slots. Cross-pass global sharing (11/17) is not wired.
-5. The fast batched SWA kernel is retained for timing only; do not use it for a
-   correctness run until the window edge is fixed.
+1. FFN/MoE (IQ1_S/IQ2_XXS/XS/S gate-up, Q2_0/NVFP4 down, router top-8, SiTU,
+   route sum). The chain is the attention sublayer plus residual/depth mix.
+2. Output mix/head, sampling.
+3. The true 48-visit order and per-input loop control. The 24-layer run is
+   pass-0 only; cross-pass global KV sharing (11/17) is not wired.
 
 ## 6. Reproduction
 
 ```powershell
 cd C:\Users\kiash\inkling-500k\rust-engine
-
-C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O -DWG=256 -DQPT=4 shaders\attn_prefill.comp -o shaders\attn_prefill_64.spv
-C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\attn_swa_batch.comp -o shaders\attn_swa_batch.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -DTYPE_Q5K=1  -O shaders\prefill_gemm.comp -o shaders\prefill_gemm_q5k.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -DTYPE_Q4K=1  -O shaders\prefill_gemm.comp -o shaders\prefill_gemm_q4k.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -DTYPE_IQ3XXS=1 -O shaders\prefill_gemm.comp -o shaders\prefill_gemm_iq3xxs.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -O shaders\depth_mix_rows.comp -o shaders\depth_mix_rows.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -O shaders\rms_rows_w.comp -o shaders\rms_rows_w.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -O shaders\conv_rows.comp -o shaders\conv_rows.spv
-C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -O shaders\q4_append_rows.comp -o shaders\q4_append_rows.spv
-
+C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O -DWG=256 -DQPT=4 shaders\attn_window.comp -o shaders\attn_window.spv
+C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute -O shaders\window_copy.comp -o shaders\window_copy.spv
 cargo build --release --bin prefill-chain
-.\target\release\prefill-chain.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layers 4 --small
 .\target\release\prefill-chain.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layers 4
-.\target\release\prefill-chain.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layers 24 --small
+.\target\release\prefill-chain.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layers 24
 ```
 
-Raw: `results/raw/prefill-chain/run14-full4.txt` (final 4-layer),
-`run13-24-small.txt` (24-layer types), `run7-full4.txt` (fast batched SWA),
-`run10-swa-batch.txt` (SWA fallback), `run12-24-small.txt` (before the CPU mix
-layout fix). Host: `src/bin/prefill-chain.rs`.
+Raw: `results/raw/prefill-chain/run20-full4-fixed.txt`,
+`run22-24-full-fixed.txt`, `run21-24-small-fixed.txt`, `run16-window-fix.txt`.
+Host: `src/bin/prefill-chain.rs`; kernels: `attn_window.comp`, `window_copy.comp`,
+`depth_mix_rows.comp`, `prefill_gemm.comp`, `attn_prefill.comp`.

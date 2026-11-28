@@ -1,0 +1,52 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 0.47 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 124.41 ms
+  blk.1 GPU 128.77 ms
+  blk.2 GPU 132.25 ms
+  blk.3 GPU 127.81 ms
+  blk.0 attn   n=49152  max_abs=9.432e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.0 gated  n=49152  max_abs=7.867e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.0 O      n=36864  max_abs=3.596e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.0 post   n=36864  max_abs=9.198e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.0 out    n=36864  max_abs=9.198e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.0  attn self-check max_abs=9.432e0 rel=1.000e0 cos=0.000000000
+  blk.0  worst attn   max_abs=9.432e0
+  blk.1 attn   n=49152  max_abs=7.827e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.1 gated  n=49152  max_abs=5.615e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.1 O      n=36864  max_abs=2.939e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.1 post   n=36864  max_abs=3.242e1 rel=1.000e0 cos=0.000000000  FAIL
+  blk.1 out    n=36864  max_abs=3.242e1 rel=1.000e0 cos=0.000000000  FAIL
+  blk.1  attn self-check max_abs=7.827e0 rel=1.000e0 cos=0.000000000
+  blk.1 q4 bytes vs CPU pipeline mismatches=2
+  blk.1  worst post   max_abs=3.242e1
+  blk.2 attn   n=49152  max_abs=5.863e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.2 gated  n=49152  max_abs=5.690e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.2 O      n=36864  max_abs=3.208e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.2 post   n=36864  max_abs=5.671e1 rel=1.000e0 cos=0.000000000  FAIL
+  blk.2 out    n=36864  max_abs=5.671e1 rel=1.000e0 cos=0.000000000  FAIL
+  blk.2  attn self-check max_abs=5.863e0 rel=1.000e0 cos=0.000000000
+  blk.2  worst post   max_abs=5.671e1
+  blk.3 attn   n=49152  max_abs=8.141e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.3 gated  n=49152  max_abs=8.140e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.3 O      n=36864  max_abs=5.428e0 rel=1.000e0 cos=0.000000000  FAIL
+  blk.3 post   n=36864  max_abs=1.329e2 rel=1.000e0 cos=0.000000000  FAIL
+  blk.3 out    n=36864  max_abs=1.329e2 rel=1.000e0 cos=0.000000000  FAIL
+  blk.3  attn self-check max_abs=8.141e0 rel=1.000e0 cos=0.000000000
+  blk.3 q4 bytes vs CPU pipeline mismatches=1
+  blk.3  worst post   max_abs=1.329e2
+WARNING: 24 chain stage(s) above the strict tolerance (see above)
+
+== chunk 0: 16384 tokens through 4 layer(s) ==
+  1036.4 ms  (15808 tok/s for this chain)
+  chunk0 blk.0 q0=0     max_abs=9.218e0 cos=0.000000000  FAIL
+  chunk0 blk.0 q0=512   max_abs=9.466e0 cos=0.000000000  FAIL
+  chunk0 blk.0 q0=1024  max_abs=8.276e0 cos=0.000000000  FAIL
+  chunk0 blk.0 q0=8192  max_abs=8.967e0 cos=0.000000000  FAIL
+  chunk0 blk.0 q0=16376 max_abs=9.183e0 cos=0.000000000  FAIL
+Error: chunk-0 SWA boundary failed

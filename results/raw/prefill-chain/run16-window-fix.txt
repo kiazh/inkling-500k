@@ -1,0 +1,68 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 1 layer specs ...
+  weights+layer buffers ready in 0.33 s
+
+== validation: 16 tokens through 1 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 130.24 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+
+== chunk 0: 16384 tokens through 1 layer(s) ==
+  388.4 ms  (42182 tok/s for this chain)
+  zero-key0     delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key1     delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key2     delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key1023  delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key1024  delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key1025  delta row1024: max_abs=0.000e0 cos=1.000000000
+      row 1024 delta max=0.000e0 cos=1.000000000
+      row 1025 delta max=0.000e0 cos=1.000000000
+      row 1026 delta max=0.000e0 cos=1.000000000
+      row 1027 delta max=0.000e0 cos=1.000000000
+      row 1028 delta max=0.000e0 cos=1.000000000
+      row 1029 delta max=0.000e0 cos=1.000000000
+      row 1030 delta max=0.000e0 cos=1.000000000
+      row 1031 delta max=0.000e0 cos=1.000000000
+  zero-key1026  delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key2048  delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key4096  delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key8192  delta row1024: max_abs=0.000e0 cos=1.000000000
+  zero-key16376 delta row1024: max_abs=0.000e0 cos=1.000000000
+  swa dbg row=0 qi=0 start=0 n=0
+  swa dbg row=512 qi=0 start=0 n=0
+  swa dbg row=1024 qi=0 start=0 n=0
+  swa dbg row=1025 qi=0 start=0 n=0
+  swa dbg row=1026 qi=0 start=0 n=0
+  swa dbg row=1031 qi=0 start=0 n=0
+  swa dbg row=8192 qi=0 start=0 n=0
+  swa dbg row=16376 qi=0 start=0 n=0
+  chunk0 blk.0 q0=0     max_abs=1.431e-6 cos=1.000000000  PASS  | vs512 1.431e-6/1.000000000
+  chunk0 blk.0 q0=512   max_abs=1.001e-5 cos=1.000000000  PASS  | vs512 4.285e0/0.810020327
+  chunk0 blk.0 q0=1024  max_abs=8.158e0 cos=0.784189539  FAIL  | vs512 9.099e0/0.772407864
+  cpu window keys for pos 1024: 1024
+      qi=0 vs win max=2.495e0 cos=0.854449144 | vs global max=6.059e-2 cos=0.999966132
+      qi=1 vs win max=1.487e0 cos=0.967044727 | vs global max=2.958e-2 cos=0.999988943
+      qi=2 vs win max=5.834e0 cos=0.511312944 | vs global max=6.196e-2 cos=0.999957736
+      qi=3 vs win max=8.158e0 cos=0.749043107 | vs global max=8.256e-2 cos=0.999970035
+      qi=4 vs win max=4.333e0 cos=0.797482708 | vs global max=4.970e-2 cos=0.999975899
+      qi=5 vs win max=3.953e0 cos=0.835534538 | vs global max=7.263e-2 cos=0.999957168
+      qi=6 vs win max=4.311e0 cos=0.861381479 | vs global max=8.811e-2 cos=0.999920359
+      qi=7 vs win max=6.174e0 cos=0.726164131 | vs global max=2.625e-2 cos=0.999987568
+  chunk0 blk.0 q0=8192  max_abs=9.871e0 cos=0.477368560  FAIL  | vs512 6.668e0/0.687960567
+  chunk0 blk.0 q0=16376 max_abs=1.106e1 cos=0.483040696  FAIL  | vs512 6.240e0/0.708501088
+WARNING: chunk-0 SWA boundary above tolerance (see q0=1024/16376 numbers)
+
+== checkpoint: 1 KV slots ==
+  one layer slot 21.02 MB; 1 slots 21.02 MB written in 157.8 ms (0.13 GB/s)
+  1 slots reloaded in 58.0 ms
+
+== chunk 1: positions 16384..32768, continuing from the checkpoint ==
+
+thread 'main' (16248) panicked at src\bin\..\gpu.rs:329:9:
+assertion `left == right` failed
+  left: 7
+ right: 9
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

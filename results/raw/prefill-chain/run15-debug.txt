@@ -1,0 +1,37 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 1 layer specs ...
+  weights+layer buffers ready in 0.23 s
+
+== validation: 16 tokens through 1 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 128.62 ms
+  blk.0  attn self-check max_abs=1.907e-6 rel=2.022e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.764e-5
+
+== chunk 0: 16384 tokens through 1 layer(s) ==
+  2696.9 ms  (6075 tok/s for this chain)
+  swa dbg row=0 qi=0 start=0 n=1
+  swa dbg row=512 qi=512 start=0 n=513
+  swa dbg row=1024 qi=1024 start=1 n=1024
+  swa dbg row=8192 qi=8192 start=7169 n=1024
+  swa dbg row=16376 qi=16376 start=15353 n=1024
+  chunk0 blk.0 q0=0     max_abs=1.431e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=512   max_abs=7.153e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=1024  max_abs=8.170e0 cos=0.781898065  FAIL
+  chunk0 blk.0 q0=8192  max_abs=9.912e0 cos=0.475498324  FAIL
+  chunk0 blk.0 q0=16376 max_abs=1.109e1 cos=0.468971722  FAIL
+WARNING: chunk-0 SWA boundary above tolerance (see q0=1024/16376 numbers)
+
+== checkpoint: 1 KV slots ==
+  one layer slot 21.02 MB; 1 slots 21.02 MB written in 153.6 ms (0.14 GB/s)
+  1 slots reloaded in 58.1 ms
+
+== chunk 1: positions 16384..32768, continuing from the checkpoint ==
+
+thread 'main' (3436) panicked at src\bin\..\gpu.rs:329:9:
+assertion `left == right` failed
+  left: 7
+ right: 8
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

@@ -1,0 +1,40 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 0.37 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 126.14 ms
+  blk.1 GPU 130.41 ms
+  blk.2 GPU 131.52 ms
+  blk.3 GPU 126.51 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+  blk.1  attn self-check max_abs=1.907e-6 rel=2.297e-7 cos=1.000000000
+  blk.1  worst attn   max_abs=2.217e-5
+  blk.2  attn self-check max_abs=2.384e-6 rel=3.475e-7 cos=1.000000000
+  blk.2  worst post   max_abs=6.485e-5
+  blk.3  attn self-check max_abs=2.861e-6 rel=3.902e-7 cos=1.000000000
+  blk.3  worst post   max_abs=5.722e-5
+
+== chunk 0: 16384 tokens through 4 layer(s) ==
+  1578.0 ms  (10383 tok/s for this chain)
+  chunk0 blk.0 q0=0     max_abs=1.431e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=512   max_abs=1.001e-5 cos=1.000000000  PASS
+  chunk0 blk.0 q0=1024  max_abs=1.240e-5 cos=1.000000000  PASS
+  chunk0 blk.0 q0=8192  max_abs=9.537e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=16376 max_abs=7.153e-6 cos=1.000000000  PASS
+
+== checkpoint: 4 KV slots ==
+  one layer slot 21.02 MB; 4 slots 84.09 MB written in 622.3 ms (0.14 GB/s)
+  4 slots reloaded in 205.5 ms
+
+== chunk 1: positions 16384..32768, continuing from the checkpoint ==
+
+thread 'main' (16052) panicked at src\bin\..\gpu.rs:329:9:
+assertion `left == right` failed
+  left: 7
+ right: 9
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

@@ -1,6 +1,37 @@
 # Autonomous log
 
-## 2026-11-28 M2 chain: 4 layers + 24 types, SWA window is the edge
+## 2026-11-28 M2 SWA fix: 24-layer 16K at 1,389 tok/s
+
+The "SWA window not restricting" result was a **reference bug**. `cpu_attention_rows`
+filtered the scores by the 1024 window but then decoded V by the
+filtered-list index instead of the original key, so it compared against the
+wrong V vectors. The GPU was correct. The fast batched path also needed a
+**compact per-64-query-block window cache** (`window_copy.comp`), a per-query
+`dd>=1024` trim (the block plane starts at the block-minimum window), and
+`q0` in the copy push for chunk 1. An earlier key-loop underflow past
+`nkeys[b]` caused the chunk-1 device lost; bounded now.
+
+Corrected 16K results (attention-sublayer chain, FFN/MoE excluded):
+
+| Chain | chunk 0 | chunk 1 (32K prefix) |
+|---|---:|---:|
+| 4 layers 0-3 | **1,576.5 ms = 10,393 tok/s** | 1,605.2 ms = 10,207 tok/s |
+| 24 pass-0 layers | **11,799.3 ms = 1,389 tok/s** | 17,196.1 ms = 953 tok/s |
+
+24 layers is **1.94x** the 716 tok/s extrapolation (the extrapolation charged
+all 24 layers at the global cost; 20 are SWA at 1024 keys). SWA layer-0
+boundary: q0=0 1.43e-6; 512 1.00e-5; 1024 **1.24e-5**; 8192 9.54e-6; 16376
+7.15e-6; chunk 1 1.05e-5, all cos 1.0. Checkpoint: 4 slots 84.09 MB (624 ms
+write / 205 ms reload); 24 slots 504.57 MB (3.84 s / 1.24 s). 24-layer
+16-token validation passes all types; attention self-checks 1.9-4.8e-6, with
+seven downstream diffs from 1-2 q4 byte flips (worst blk.9 attention 9.4e-2).
+
+New kernels: `attn_window.comp` (validated attention math over a compact
+window plane), `window_copy.comp`. Doc `docs/prefill-chain.md`; raw
+`results/raw/prefill-chain/run20-full4-fixed.txt`, `run22-24-full-fixed.txt`.
+No 40/50 claim.
+
+## 2026-11-28 M2 chain: 4 layers + 24 types, SWA window was the edge
 
 `prefill-chain` chains real physical layers with the attention-input depth mix,
 residual/block-start state, real per-layer KV/conv slots and append-only
@@ -21,12 +52,10 @@ rounding), not a wiring error.
 **21.02 MB each = 84.09 MB**, write 625.7 ms, reload 207.1 ms; chunk 1 continues
 at 10,961 ms.
 
-**First failing edge:** SWA window at positions >=1024. q0=0/512 pass
-(1.4e-6/7.2e-6); **q0=1024 max_abs 8.17, cos 0.7819** vs the f64 1024-window,
-while the same output matches full-prefix at cos 0.9995. The window is not
-restricting at 16K; both SWA kernels show it. Largest correct chunk prefix is
-512 queries. The global path is correct (window=0 at q0=16376: 6.9e-5). FFN/MoE,
-output mix/head and the 48-visit loop remain out. No 40/50 claim.
+**Superseded:** the q0=1024 "window ignored" number was a CPU-reference bug
+(V indexed by filtered-list position). The window was correct; see the next
+entry. The global path was and is correct (window=0 at q0=16376: 6.9e-5).
+FFN/MoE, output mix/head and the 48-visit loop remain out. No 40/50 claim.
 
 Doc `docs/prefill-chain.md`; raw `results/raw/prefill-chain/run14-full4.txt`,
 `run13-24-small.txt`, `run7-full4.txt`.

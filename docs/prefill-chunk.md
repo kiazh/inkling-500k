@@ -7,8 +7,12 @@ FFN/MoE, depth mix, loop control, the output head and sampling are not included.
 40/50 tok/s is not claimed.
 
 M2 continuation: `docs/prefill-chain.md` chains real layers 0-3 and the 24
-pass-0 layers with the depth mix. Its first failing edge is the SWA 1024 window
-at 16K (`q0=1024`, cos 0.7819 vs f64), not a type or depth-mix issue.
+pass-0 layers with the depth mix. The SWA 1024 window is fixed: 4 layers at
+16K run at 10,393 tok/s, 24 pass-0 layers at 1,389 tok/s, with the layer-0
+boundary at 7e-6..1.2e-5. The original "window ignored" reading was a bug in
+the f64 reference (V was indexed by the filtered score position, not the key);
+the fast path also needed a compact per-block window cache and a per-query
+`dd>=1024` trim.
 
 **2026-11-28 correction (dynamic conv order).** `conv_rows.comp` and the f64
 reference now use the true model layout `dyn[head*4 + lag]` from
