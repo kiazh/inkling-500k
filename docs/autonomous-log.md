@@ -817,3 +817,16 @@ k5v5 77.25; k8v8 82.25. 500K projection: 2,256.75 / 2,745.75 / 2,745.75 /
 not the quality gate. Global sharing stays at q4/q4, 2,256.75 MiB. Patch
 `patches/kv-precision-b12810.patch`; docs `docs/kv-precision.md`. No 40/50
 claim.
+
+## 2026-11-28 - Track K final: precision cannot buy back sharing loss
+
+Same 4K/16,384-token harness: unshared 8.3848, shared q4/q4 8.9100 (+6.26%). q8K/q4V
+8.9048 (+6.20%), q4K/q8V 8.8957 (+6.09%), q5_1K/q4V 8.9027 (+6.18%), q5_1/q5_1 8.8991
+(+6.13%), q8/q8 8.8860 (+5.98%). q8/q8 recovers only 4.6% of the gap; the +3% gate
+(<=8.6364) is missed by all. The loss is the content of pass-0 K/V reused by later
+passes, not quantization. Global sharing stays q4/q4 at 2,256.75 MiB/500K. q6_K is
+structurally unusable (256-element blocks vs 128-element heads); q5_1 used instead.
+Commit f9971fd; docs/kv-precision.md.
+
+500K failure points: 122,880 (ub256) and ~124,928 (another attempt), both device loss.
+A clean ub128 retry (PID 15056, port 8133) is running; no decode yet. No 50 claim.
