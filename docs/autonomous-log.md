@@ -320,3 +320,13 @@ Layer runner is not wired to it. 5-layer prefix still 5.72e-6. Head 40 GiB/s. Co
 
 M7 narrow goal: blk.5 global + 48-slot manager + minimal single-token 24-layer graph;
 batched 4K prefill after the graph runs.
+
+## 2026-11-27 late - Track G complete: controls, no 128K win
+
+All-GPU ncmoe0: 4K 38.39, 32K 31.86 tok/s, but 32K leaves 416 MiB and a 128K alloc projects
+9,381 MiB vs 9,426 free -> no 128K. ncmoe6 baseline: 4K 28.12, 32K 26.09. --cache-ram 0
+neutral (27.89/26.07); --parallel 1 neutral (28.24/26.04); manual outer -ot loses (22.42/
+21.03) despite freeing 1.9 GiB. Page-file delta -21..+36 MiB, no spill at 4K/32K.
+b12810 is 16 commits behind master; the three Vulkan commits are not RDNA2 attention/MoE
+fixes, so no rebuild. Model hash verified. 128K 19.76 tok/s baseline stands; no 128K/500K
+rerun. Commits fef8fea, ab81d6a, 8e97646.

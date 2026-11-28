@@ -135,6 +135,21 @@ splits, `cache_n=0`, `truncated=false`, coherent summary output.
 500K failure: shared GPU memory 4,120 MiB, available RAM 155 MiB, hard faults 53,171/s,
 `vk::Queue::submit: ErrorDeviceLost`, 17.6% complete, marginal prefill 6.73 tok/s.
 
+Track G controls (uncontended, 128 generated tokens):
+
+| Config | 4K decode | 32K decode | 32K GPU proc / adapter | 32K free min |
+|---|---:|---:|---:|---:|
+| all-GPU (`ncmoe 0`) | **38.39** | **31.86** | 8,564 / 9,394 MiB | 416 MiB |
+| `ncmoe 6` baseline | 28.12 | 26.09 | 7,319 / 8,148 MiB | 926 MiB |
+| baseline + `--cache-ram 0` | 27.89 | 26.07 | same | same |
+| baseline + `--parallel 1` | 28.24 | 26.04 | same | same |
+| manual outer experts CPU (`-ot`) | 22.42 | 21.03 | 5,420 / 6,249 MiB | 2,468 MiB |
+
+`--cache-ram 0` and `--parallel 1` are neutral; manual core pinning loses ~20%. All-GPU
+wins at 4K/32K but cannot fit 128K (projected 9,381 MiB vs 9,426 free; ~50 MiB free at
+load). b12810 is 16 commits behind master; no relevant RDNA2 Vulkan fix, so no rebuild.
+The 128K `ncmoe6` 19.76 tok/s baseline stands; no 128K rerun or 500K attempt.
+
 ## 3. 500K allocation matrix (llama.cpp)
 
 | ncmoe | Compute MiB | Splits | Adapter MiB | Shared MiB | Total MiB |
@@ -339,7 +354,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust
    multi-token verify kernel remains the only revival path, after sparse KV.
-6. llama.cpp controls: `--cache-ram 0`, manual core pinning 6-17, newer Vulkan build check.
+6. llama.cpp controls: **DONE, no win.** `--cache-ram 0` and `--parallel 1` neutral;
+   manual core pinning loses ~20%; all-GPU 4K/32K is faster (38.39/31.86) but cannot fit
+   128K. b12810 is current enough; the 128K 19.76 tok/s baseline stands.
 7. End-to-end 500K/1M cold run only after the engine graph and sparse KV or early exit
    works. No 40/50 claim before that.
 
