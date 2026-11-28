@@ -1,0 +1,78 @@
+file: models\Inkling-2-Mini-UD-IQ2_XXS.gguf  bytes=8486237632 (7.90 GiB)
+gguf version: 3  tensors: 744  metadata: 63
+
+-- selected metadata --
+general.architecture = "inkling2_loop"
+general.name = "Inkling-2-Mini"
+inkling2_loop.attention.head_count = [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24]
+inkling2_loop.attention.head_count_kv = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+inkling2_loop.attention.layer_norm_rms_epsilon = 0.000001
+inkling2_loop.attention.sliding_window = 1024
+inkling2_loop.attention.sliding_window_pattern = [true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+inkling2_loop.block_count = 24
+inkling2_loop.context_length = 1048576
+inkling2_loop.embedding_length = 2304
+inkling2_loop.expert_count = 128
+inkling2_loop.expert_used_count = 8
+inkling2_loop.feed_forward_length = 1152
+inkling2_loop.rope.dimension_count = 0
+
+-- tensor types --
+type 0: 518 tensors
+type 8: 85 tensors
+type 12: 14 tensors
+type 13: 16 tensors
+type 14: 26 tensors
+type 16: 7 tensors
+type 17: 6 tensors
+type 18: 3 tensors
+type 19: 6 tensors
+type 22: 5 tensors
+type 23: 2 tensors
+type 30: 32 tensors
+type 40: 7 tensors
+type 42: 17 tensors
+
+-- first 30 tensors --
+output.weight                                    dims=[2304, 201024] type=23 off=0
+output_norm.weight                               dims=[2304] type=0 off=246053376
+output_res_query.weight                          dims=[2304] type=0 off=246062592
+token_embd.weight                                dims=[2304, 201024] type=23 off=246071808
+token_embd_norm.weight                           dims=[2304] type=0 off=492125184
+blk.0.attn_gate.weight                           dims=[2304, 3072] type=14 off=492134400
+blk.0.attn_k.weight                              dims=[2304, 1024] type=8 off=497940480
+blk.0.attn_k_conv.weight                         dims=[4, 1024] type=0 off=500447232
+blk.0.attn_norm.weight                           dims=[2304] type=0 off=500463616
+blk.0.attn_output.weight                         dims=[3072, 2304] type=8 off=500472832
+blk.0.attn_post_conv.weight                      dims=[4, 2304] type=0 off=507993088
+blk.0.attn_q.weight                              dims=[2304, 3072] type=14 off=508029952
+blk.0.attn_q_clip.weight                         dims=[128, 24] type=0 off=513836032
+blk.0.attn_rel.weight                            dims=[2304, 384] type=8 off=513848320
+blk.0.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=514788352
+blk.0.attn_rel_clip.weight                       dims=[16, 24] type=0 off=514853888
+blk.0.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=514855424
+blk.0.attn_v.weight                              dims=[2304, 1024] type=8 off=514966016
+blk.0.attn_v_conv.weight                         dims=[4, 1024] type=0 off=517472768
+blk.0.exp_probs_b.bias                           dims=[128] type=0 off=517489152
+blk.0.ffn_down_exps.scale                        dims=[128] type=0 off=517489664
+blk.0.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=517490176
+blk.0.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=613041664
+blk.0.ffn_gate_up_exps.scale                     dims=[128] type=0 off=614221312
+blk.0.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=614221824
+blk.0.ffn_norm.weight                            dims=[2304] type=0 off=746932224
+blk.0.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=746941440
+blk.0.ffn_res_query.weight                       dims=[2304] type=0 off=746978304
+blk.1.attn_gate.weight                           dims=[2304, 3072] type=8 off=746987520
+blk.1.attn_k.weight                              dims=[2304, 1024] type=8 off=754507776
+
+-- last 10 tensors --
+blk.8.loop_msg_query.weight                      dims=[2304, 4] type=0 off=8473889024
+blk.9.loop_msg_query.weight                      dims=[2304, 4] type=0 off=8473925888
+blk.10.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8473962752
+blk.11.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8473999616
+blk.12.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474036480
+blk.13.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474073344
+blk.14.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474110208
+blk.15.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474147072
+blk.16.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474183936
+blk.17.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474220800

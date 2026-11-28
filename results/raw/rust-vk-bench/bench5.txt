@@ -1,0 +1,43 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+
+q4 GEMV: 180.0 MiB/dispatch, 20 dispatches, 20.3 ms, 186.0 GB/s, y[0]=-4608.0
+  projected MoE read (1.2 GB/token): 6.5 ms
+
+IQ1_S GEMV: 102.8 MiB/dispatch, 20 dispatches, 52.1 ms, 41.4 GB/s barriered (unbarriered 41.5), y[0]=15399.0
+  gate/up 0.207 GB padded -> 5.0 ms (0.199 GB useful)
+
+Q2_0 row-0 check: gpu=-4.599998 cpu=-4.599996 diff=2.38e-6
+Q2_0 GEMV: 136.7 MiB useful/dispatch, 20 dispatches, 46.8 ms, 61.3 GB/s useful barriered (unbarriered 61.6), padded 68.1 GB/s
+  down 0.143 GB useful -> 2.3 ms
+
+stream: 256 MiB x 16, 13.8 ms, 312.0 GB/s
+  projected 500K q4 KV read (4.78 GB/token): 15.3 ms
+
+gpu_y[0..8] = [-0.30986732, 0.24802281, 0.31660488, -0.30695656, -0.16236797, -0.4347854, 0.11869607, -0.09756612]
+attn check (1024 keys x 8 heads): max |gpu-cpu| = 1.028e-6, max|y| = 0.4534, finite = true
+  KV scan 2.22 ms (259.2 GB/s); serial with combine 2.26 ms (254.4 GB/s)
+q4 KV attention: 549.3 MiB K+V x 10, 2.26 ms/layer, 254.4 GB/s, max|y|=0.397 finite=true
+  per-layer 0.576 GB; 8 full-attn layers = 4.608 GB -> 18.1 ms
+  projected 500K q4 KV (4.78 GB): 18.8 ms (target <19 ms: PASS)
+  hot IQ1_S 8.2 ms + KV 18.8 ms = 27.0 ms -> 37.0 tok/s
+  actual 8-layer KV 18.1 ms + hot 8.2 ms -> 38.0 tok/s serial
+  (stream reference: 14.8 ms)
+
+q4 reference: all-resident active experts 1.2 GB = 6.5 ms
+hot experts per token (8/128 active):
+  IQ1_S gate/up 0.207 GB @ 41.4 GB/s = 5.0 ms
+  Q2_0  down    0.143 GB @ 61.3 GB/s = 2.3 ms
+  total                    = 7.3 ms
+
+500K, actual 8-attention-visit KV:
+  hot 7.3 ms + KV 18.1 ms = 25.5 ms -> 39.3 tok/s
+
+pinned PCIe upload: 512 MiB x 5, 212.8 ms, 12.6 GB/s
+  projected 0.5 GB cold-expert stream: 39.6 ms
+500K with 3 GB hot cache:
+  cold 0.154 GB = 12.2 ms over PCIe
+  serial (GPU then cold)  26.5 tok/s
+  cold hidden under GPU   39.3 tok/s
+  hot+KV over 25 ms: 40 tok/s needs faster experts or attention

@@ -1,0 +1,46 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+q4 GEMV: 180.0 MiB/dispatch, 20 dispatches, 20.2 ms, 187.1 GB/s, y[0]=-4608.0
+  projected MoE read (1.2 GB/token): 6.4 ms
+
+IQ1_S GEMV: 102.8 MiB/dispatch, 20 dispatches, 37.8 ms, 57.1 GB/s barriered (unbarriered 57.3), y[0]=15399.0
+  gate/up 0.207 GB padded -> 3.6 ms (0.199 GB useful)
+
+Q2_0 row-0 check: gpu=-4.600001 cpu=-4.599996 diff=5.25e-6
+Q2_0 GEMV: 136.7 MiB useful/dispatch, 20 dispatches, 34.2 ms, 83.9 GB/s useful barriered (unbarriered 83.4), padded 93.3 GB/s
+  down 0.143 GB useful -> 1.7 ms
+
+stream: 256 MiB x 16, 13.8 ms, 311.3 GB/s
+  projected 500K q4 KV read (4.78 GB/token): 15.4 ms
+
+gpu_y[0..8] = [-0.30986732, 0.24802281, 0.31660488, -0.30695656, -0.16236797, -0.4347854, 0.11869607, -0.09756612]
+attn check (1024 keys x 8 heads): max |gpu-cpu| = 1.028e-6, max|y| = 0.4534, finite = true
+  KV scan 2.20 ms (261.3 GB/s); serial with combine 2.26 ms (254.8 GB/s)
+q4 KV attention: 549.3 MiB K+V x 10, 2.26 ms/layer, 254.8 GB/s, max|y|=0.397 finite=true
+  per-layer 0.576 GB; 8 full-attn layers = 4.608 GB -> 18.1 ms
+  projected 500K q4 KV (4.78 GB): 18.8 ms (target <19 ms: PASS)
+  (stream reference: 14.8 ms)
+
+q4 reference: all-resident active experts 1.2 GB = 6.4 ms
+hot experts per token (real mixed types, 0.453 GB active):
+  IQ1_S gate/up 0.052 GB @ 57.1 GB/s = 0.9 ms (measured)
+  Q2_0  down    0.102 GB @ 83.9 GB/s = 1.2 ms (measured)
+  IQ2_XXS/XS/S + NVFP4 0.302 GB -> 5.1 ms (estimate, no kernel)
+  experts total ~7.2 ms
+
+500K, actual 8-attention-visit KV:
+  KV 18.1 ms + experts ~7.2 ms + dense ~3.5 ms
+  serial 28.8 ms -> 34.8 tok/s
+  byte-overlap budget 6.11 GB @ 255 GB/s = 24.0 ms -> 41.7 tok/s
+
+pinned PCIe upload: 512 MiB x 5, 214.1 ms, 12.5 GB/s
+  projected 0.5 GB cold-expert stream: 39.9 ms
+500K with a 4.2 GB hot cache:
+  cold 0.190 GB = 15.2 ms over PCIe
+  serial (GPU then cold)  22.8 tok/s
+  cold hidden under GPU   34.8 tok/s
+  fit: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 ws = 10.36 GB
+  serial GPU path over 25 ms: 40 needs the expert bytes to co-run with attention

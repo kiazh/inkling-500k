@@ -11,10 +11,45 @@ what is measured, what was rejected, the current Rust engine, and the exact next
 - 500K cold with llama.cpp: **failed at 88,064 / 500,010 tokens (17.6%)** by Vulkan device
   loss after a shared-memory spill.
 - 500K cold with Strata RDNA2: fits and answers, but only **8-10 tok/s**.
-- 40 tok/s at 500K is **not yet measured end-to-end**. The current Rust engine kernel
-  projection is **42.5 tok/s** with a 3 GB hot cache and overlapped cold path. The last
-  unknown is the real q4 KV attention kernel (subagent running).
+- 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
+  at **18.1 ms**; the corrected expert set is **0.453 GB active / 7.25 GB total**, not
+  0.34/5.48. Serial floor is ~28.6 ms (~35 tok/s). The 40 path is **overlap**: 6.11 GB
+  total VRAM traffic at 255 GB/s = 24.0 ms (41.7 tok/s), conditional on concurrent
+  expert/attention execution. No overlap has been measured yet.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
+
+## 0b. CRITICAL CORRECTION: the experts are mixed-type
+
+The earlier "IQ1_S gate/up + Q2_0 down, 5.48 GB, 0.34 GB active" was wrong. The GGUF
+stores six expert quant types, layer by layer (dynamic quant). Measured from the tensor
+offsets (`results/raw/gguf-tensors.txt`):
+
+| Path | Type | Layers | Total | Active (8/128) |
+|---|---|---:|---:|---:|
+| gate/up | IQ1_S (19) | 6 | 796.3 MB | 49.8 MB |
+| gate/up | IQ2_XXS (16) | 7 | 1,226.2 MB | 76.6 MB |
+| gate/up | IQ2_XS (17) | 6 | 1,178.5 MB | 73.7 MB |
+| gate/up | IQ2_S (22) | 5 | 1,088.2 MB | 68.0 MB |
+| down | Q2_0 (42) | 17 | 1,624.4 MB | 101.5 MB |
+| down | NVFP4 (40) | 7 | 1,337.7 MB | 83.6 MB |
+| **all experts** | | **24** | **7.251 GB** | **0.453 GB** |
+
+The dense/non-expert read per token is ~1.05 GB: attention 0.587 GB, output head
+0.246 GB, loop/other 0.155 GB, ffn/router 0.058 GB. The token embedding is a row lookup,
+not a full read.
+
+Consequences:
+
+- Only the IQ1_S (6 layers) and Q2_0 (17 layers) kernels exist. The IQ2_XXS, IQ2_XS,
+  IQ2_S and NVFP4 kernels do not exist yet.
+- A 3 GB expert cache covers 3/7.25 = 41%, not 55%; cold experts are ~0.27 GB, not 0.154.
+  A 4.2 GB cache covers 58%, cold ~0.19 GB.
+- Fit with a 4.2 GB cache: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 workspace = 10.36 GB,
+  inside 10 GiB (10.74 GB). Cold 0.19 GB = ~15 ms over PCIe.
+- Naive serial floor: 18.1 KV + ~7 experts + ~3.5 dense = ~28.6 ms = ~35 tok/s.
+  **40 is not reachable serially.** It requires expert bytes to co-run with attention
+  (6.11 GB total at 255 GB/s = 24.0 ms = 41.7 tok/s) and the cold path to hide.
+- No 40 claim until that overlap is measured end-to-end.
 
 ## 1. Hardware and model
 
@@ -26,17 +61,13 @@ what is measured, what was rejected, the current Rust engine, and the exact next
 | Link | PCIe 3.0 x16; measured pinned upload **12.7 GB/s** |
 | Model | Inkling 2 Mini UD-IQ2_XXS GGUF, 8,486,237,632 bytes (7.90 GiB) |
 | Architecture | `inkling2_loop`, 24 physical layers, 48 visits |
-| Attention | 24 Q heads / 8 KV heads; 4 full-attention layers (one per 6-layer block), 20 SWA layers, window 1024 |
-| Experts | 128 per layer, 8 active; IQ1_S gate/up, Q2_0 down |
+| Attention | 24 Q heads / 8 KV heads; 4 full-attention physical layers (one per 6-layer block), 20 SWA physical layers, window 1024; loop visits each block twice, so **8 global-attention visits + 40 SWA visits** |
+| Experts | 128 per layer, 8 active; **mixed**: IQ1_S / IQ2_XXS / IQ2_XS / IQ2_S gate/up, Q2_0 / NVFP4 down (see 0b) |
 | Context | 1,048,576 trained; 744 tensors |
 | Build | llama.cpp b12810, commit `ca123ba76` |
 
-Expert byte correction (important):
-
-- gate/up IQ1_S: 3.19 GB (1.5625 bpw)
-- down Q2_0: 2.29 GB (2.25 bpw)
-- raw experts total: **5.48 GB**
-- active 8/128: **0.34 GB/token**, not the 1.4 GB used in earlier IQ2 estimates.
+Expert bytes: see section 0b. The uniform IQ1_S/Q2_0 assumption and its 5.48 GB /
+0.34 GB numbers are superseded.
 
 ## 2. Verified llama.cpp ladder
 
@@ -100,26 +131,33 @@ Measured GPU kernels (Rust + Vulkan, `ash` 0.38, glslc):
 | Kernel | Effective bandwidth | 500K cost |
 |---|---:|---:|
 | q4 GEMV (simple) | **187 GB/s** | reference |
-| IQ1_S dequant GEMV | **41.4 GB/s** | 0.34 GB hot = **8.2 ms** |
-| q4 KV sequential stream | **311.5 GB/s** | 4.78 GB = **15.3 ms** |
-| Pinned PCIe upload | **12.7 GB/s** | 0.154 GB cold = **12.1 ms** |
+| IQ1_S dequant GEMV (v2, 63 blocks/wg) | **57.0 GB/s** | type-19 active 0.050 GB = **0.9 ms** |
+| Q2_0 dequant GEMV (3 rows/wg) | **83.5 GB/s** | type-42 active 0.102 GB = **1.2 ms** |
+| q4 KV **attention** (softmax, 500K) | **255 GB/s** | 4.608 GB = **18.1 ms** |
+| q4 KV sequential stream | **311.5 GB/s** | reference ceiling |
+| Pinned PCIe upload | **12.7 GB/s** | 0.19 GB cold = **15 ms** |
 
-Fit with a 3 GB hot expert cache:
+The attention kernel passes: CPU-vs-GPU max error 1.03e-6 on 1K keys, 2.04e-4 on the
+full 500K head, 10 barriered repeats. The 18.1 ms is real attention, not the stream proxy.
 
-- 3.0 GB cache + 4.78 GB q4 KV + 2.1 GB non-expert = **9.88 GB** (fits 10 GB).
-- Cold experts: 0.34 x (1 - 3.0/5.5) = **0.154 GB/token**.
-- Hot + KV = 23.5 ms -> **42.5 tok/s**; cold 12.1 ms fits inside that 23.5 ms shadow.
-- Serial hot+KV+cold = 28.0 tok/s; the target needs the overlap.
+Measured kernels cover only part of the experts: IQ1_S 6 layers and Q2_0 17 layers.
+IQ2_XXS (7), IQ2_XS (6), IQ2_S (5) and NVFP4 (7) have no kernel yet. If they run at
+~50-60 GB/s, the full expert path is ~7 ms. The dense ~1.05 GB/token at ~300 GB/s is
+~3.5 ms.
 
-The last unknown is the real q4 KV attention (softmax), not the sequential stream. A
-background subagent is implementing it in `rust-engine`:
+Serial floor: 18.1 + ~7 + 3.5 = ~28.6 ms = **~35 tok/s**. This cannot reach 40.
 
-- Session `ses_de0752d59ffexkLBkTnGI53GEi`.
-- Task: one-pass online-softmax q4 attention at 500K, benchmark ms/GB/s, target <19 ms.
-- If attention <19 ms and the cold pipeline overlaps, the 40 gate is feasible.
+The only 40 path is overlap: total VRAM bytes per token = 4.608 KV + 0.453 experts +
+1.05 dense = 6.11 GB. At the measured 255 GB/s attention rate that is **24.0 ms = 41.7
+tok/s**, with the cold 0.19 GB on PCIe hidden underneath. That requires concurrent
+expert/attention execution (or a CPU expert path), which is not measured yet.
 
-Caveats: IQ1_S kernel is v1 (q4 reaches 187 GB/s); Q2_0 kernel not yet measured;
-graph/launch overhead not included; no end-to-end 500K run.
+Fit with a 4.2 GB hot expert cache: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 workspace =
+**10.36 GB**, inside the 10 GiB (10.74 GB) card. Cold experts 0.453 x (1 - 4.2/7.25) =
+**0.19 GB/token**.
+
+Caveats: IQ2/NVFP4 kernels missing; overlap unmeasured; graph/launch overhead not
+included; no end-to-end 500K run.
 
 ## 6. Rust engine layout and commands
 
@@ -130,7 +168,10 @@ C:\Users\kiash\inkling-500k\rust-engine
   src/bin/budget.rs        500K cache/overlap budget
   src/bin/vk-bench.rs      Vulkan kernel benchmarks
   shaders/q4_gemv.comp     q4 MoE GEMV (187 GB/s)
-  shaders/iq1s_gemv.comp   IQ1_S dequant GEMV (41.4 GB/s)
+  shaders/iq1s_gemv.comp   IQ1_S dequant GEMV (57 GB/s)
+  shaders/q2_0_gemv.comp   Q2_0 dequant GEMV (83 GB/s)
+  shaders/attn_q4.comp     one-pass q4 KV attention (18.1 ms at 500K)
+  shaders/attn_combine.comp split-K combine
   shaders/stream.comp      sequential q4 KV stream (311.5 GB/s)
   target/release/...
 ```
@@ -150,6 +191,9 @@ Shader compile:
 ```powershell
 C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute shaders\q4_gemv.comp -o shaders\q4_gemv.spv
 C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute shaders\iq1s_gemv.comp -o shaders\iq1s_gemv.spv
+C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute shaders\q2_0_gemv.comp -o shaders\q2_0_gemv.spv
+C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\attn_q4.comp -o shaders\attn_q4.spv
+C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\attn_combine.comp -o shaders\attn_combine.spv
 C:\msys64\ucrt64\bin\glslc.exe -fshader-stage=compute shaders\stream.comp -o shaders\stream.spv
 ```
 
@@ -158,18 +202,18 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 ## 7. Next gates
 
-1. q4 KV **attention** (softmax) < 19 ms at 500K; subagent result.
-2. Q2_0 GPU dequant GEMV (down experts); measure GB/s.
-3. Full 4K graph: q4 KV + IQ1_S/Q2_0 + router + sampling; gate **>40 tok/s**.
-4. 3 GB hot cache + PCIe/CPU cold pipeline at 500K; fit 9.88 GB; gate **>40 tok/s**.
+1. IQ2_XXS, IQ2_XS, IQ2_S and NVFP4 GPU dequant GEMV kernels; measure each.
+2. Measure concurrent attention + expert execution (or CPU expert path) at 500K.
+3. Full 4K graph: attention + all expert types + router + sampling; gate **>40 tok/s**.
+4. 4.2 GB hot cache + cold pipeline at 500K; fit 10.36 GB; gate **>40 tok/s**.
 5. End-to-end 500K cold run; only then claim 40.
 
 ## 8. Budget, constraints, do-not-claims
 
 - `configs/budget.json`: 128K approved 200 min; 500K approved 1,800 min; page-file
   growth kill 512 MiB; no OS/driver/global-swap changes.
-- Do not further quantize the weights (user requirement). IQ1_S/Q2_0 are the current
-  model; q4 KV is current.
+- Do not further quantize the weights (user requirement). The six existing expert types
+  and q4 KV are the current model; no type changes.
 - Do not claim 40 tok/s at 500K until the end-to-end 500K run measures it.
 - Do not claim 500K success from an allocation-only or partial run.
 - The 500K llama.cpp failure is a capacity/device-loss failure, not a timeout.
@@ -195,8 +239,13 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 ## 10. Bottom line
 
-The GPU kernels prove this card can move the 500K bytes fast enough. The corrected
-IQ1_S/Q2_0 expert bytes (0.34 GB active) and a 3 GB hot cache make the 500K fit at
-9.88 GB, with a kernel-level projection of 42.5 tok/s. The remaining work is the real
-attention kernel, the cold pipeline, and the end-to-end run. No 40 claim yet; the
-verified result on this machine remains 128K at 19.76 tok/s.
+The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The expert
+path is not what the earlier notes said: the model mixes six expert types, **7.25 GB
+total, 0.453 GB active per token**, and four of those types have no kernel yet. The
+serial floor is **~28.6 ms (~35 tok/s)**, so 40 is not reachable by adding up kernels.
+
+The remaining 40 path is explicit overlap: **6.11 GB/token at 255 GB/s = 24.0 ms**, with
+0.19 GB of cold experts on PCIe (15 ms) hidden underneath, and a 4.2 GB hot cache that
+fits at **10.36 GB**. That path is physically plausible but unmeasured. The next work is
+the missing expert kernels, then a measured concurrent attention+expert run, then the
+end-to-end 500K run. The verified result on this machine remains **128K at 19.76 tok/s**.

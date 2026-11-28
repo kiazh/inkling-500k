@@ -5,6 +5,7 @@ use std::time::Instant;
 
 const Q4_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4_gemv.spv");
 const IQ1S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv.spv");
+const Q2_0_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv.spv");
 const STREAM_SPV: &[u8] = include_bytes!("../../shaders/stream.spv");
 const ATTN_Q4_SPV: &[u8] = include_bytes!("../../shaders/attn_q4.spv");
 const ATTN_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_combine.spv");
@@ -61,6 +62,10 @@ impl Gpu {
             .iter()
             .position(|q| q.queue_flags.contains(vk::QueueFlags::COMPUTE))
             .ok_or_else(|| anyhow!("no compute queue"))? as u32;
+        println!(
+            "compute queue family {qfam}: {} queues, flags {:?}",
+            qprops[qfam as usize].queue_count, qprops[qfam as usize].queue_flags
+        );
         let prio = [1.0f32];
         let qinfo = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(qfam)
@@ -433,6 +438,67 @@ impl Gpu {
         }
     }
 
+    /// Time dispatches with a storage barrier after each one, so the GPU cannot
+    /// overlap consecutive dispatches and inflate the apparent bandwidth.
+    fn dispatch_barrier_repeat(
+        &self,
+        pipe: &Pipe,
+        push: &[u8],
+        groups: (u32, u32, u32),
+        repeats: u32,
+    ) -> Result<f64> {
+        unsafe {
+            self.device.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            self.device
+                .cmd_bind_pipeline(self.cmd, vk::PipelineBindPoint::COMPUTE, pipe.pipeline);
+            self.device.cmd_bind_descriptor_sets(
+                self.cmd,
+                vk::PipelineBindPoint::COMPUTE,
+                pipe.layout,
+                0,
+                &[pipe.set],
+                &[],
+            );
+            self.device.cmd_push_constants(
+                self.cmd,
+                pipe.layout,
+                vk::ShaderStageFlags::COMPUTE,
+                0,
+                push,
+            );
+            for _ in 0..repeats {
+                self.device
+                    .cmd_dispatch(self.cmd, groups.0, groups.1, groups.2);
+                let mb = vk::MemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                    .dst_access_mask(
+                        vk::AccessFlags::SHADER_READ | vk::AccessFlags::SHADER_WRITE,
+                    );
+                self.device.cmd_pipeline_barrier(
+                    self.cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[mb],
+                    &[],
+                    &[],
+                );
+            }
+            self.device.end_command_buffer(self.cmd)?;
+            let submit =
+                vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&self.cmd));
+            let start = Instant::now();
+            self.device
+                .queue_submit(self.queue, &[submit], vk::Fence::null())?;
+            self.device.queue_wait_idle(self.queue)?;
+            Ok(start.elapsed().as_secs_f64())
+        }
+    }
+
     /// Time a pair of kernels (e.g. attention + combine) once per repeat.
     fn dispatch_pair_repeat(
         &self,
@@ -651,28 +717,134 @@ fn bench_iq1s(gpu: &Gpu) -> Result<f64> {
     let pipe = gpu.pipe(IQ1S_GEMV_SPV, 4, 8)?;
     gpu.bind(&pipe, &[&bw, &bg, &bx, &by]);
     let push = GemvPush { n_rows: ROWS, n_blocks: BLOCKS };
-    let groups = (65_535, (ROWS + 65_534) / 65_535, 1);
+    let wg_rows = (ROWS + 6) / 7;
+    let groups = (65_535, (wg_rows + 65_534) / 65_535, 1);
     gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push), groups, 2)?;
-    let secs = gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push), groups, REPEATS)?;
+    let secs_raw = gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push), groups, REPEATS)?;
+    let secs = gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push), groups, REPEATS)?;
     let bytes = REPEATS as f64 * n_u32 as f64 * 4.0;
+    let gbs_raw = bytes / secs_raw / 1e9;
     let gbs = bytes / secs / 1e9;
     let out = gpu.download(&by, 4)?;
     let val = f32::from_le_bytes(out[..4].try_into().unwrap());
     println!(
-        "IQ1_S GEMV: {:.1} MiB/dispatch, {} dispatches, {:.1} ms, {:.1} GB/s, y[0]={:.1}",
+        "IQ1_S GEMV: {:.1} MiB/dispatch, {} dispatches, {:.1} ms, {:.1} GB/s barriered (unbarriered {:.1}), y[0]={:.1}",
         (n_u32 * 4) as f64 / (1u64 << 20) as f64,
         REPEATS,
         secs * 1e3,
         gbs,
+        gbs_raw,
         val
     );
-    let hot_ms = 0.34 / gbs * 1000.0;
-    println!("  projected hot-expert read (0.34 GB/token): {hot_ms:.1} ms");
+    // gate/up active bytes per token: 24 layers * 8 experts * 2304 rows * 9 blocks * 52 B padded.
+    let gate_up_gb = 24.0 * 8.0 * 2304.0 * 9.0 * 52.0 / 1e9;
+    let hot_ms = gate_up_gb / gbs * 1000.0;
+    println!(
+        "  gate/up {gate_up_gb:.3} GB padded -> {hot_ms:.1} ms (0.199 GB useful)"
+    );
     Ok(gbs)
 }
 
-fn bench_stream(gpu: &Gpu) -> Result<f64> {
-    const N_WORDS: u32 = 67_108_864; // 256 MiB
+fn q2_row_ref(w: &[u32], row: u32, blocks: u32, x: &[f32]) -> f32 {
+    let mut acc = 0.0f32;
+    for b in 0..blocks {
+        let base = ((row * blocks + b) * 5) as usize;
+        let d = half_to_f32((w[base] & 0xFFFF) as u16);
+        for bi in 0..16u32 {
+            let word = if bi < 2 {
+                w[base] >> 16
+            } else if bi < 6 {
+                w[base + 1]
+            } else if bi < 10 {
+                w[base + 2]
+            } else if bi < 14 {
+                w[base + 3]
+            } else {
+                w[base + 4]
+            };
+            let sh = if bi < 2 { bi * 8 } else { ((bi - 2) & 3) * 8 };
+            let byte = (word >> sh) & 0xFF;
+            for k in 0..4u32 {
+                let q = ((byte >> (2 * k)) & 3) as i32 - 1;
+                acc += (q as f32) * d * x[(b * 64 + bi * 4 + k) as usize];
+            }
+        }
+    }
+    acc
+}
+
+fn bench_q2(gpu: &Gpu) -> Result<f64> {
+    // 24 layers * 8 active experts * 2304 rows; each row is 1152 vals = 18 q2_0 blocks.
+    const ROWS: u32 = 442_368;
+    const BLOCKS: u32 = 18;
+    const BLOCK_U32: u32 = 5;
+    const REPEATS: u32 = 20;
+
+    let n_u32 = ROWS as usize * BLOCKS as usize * BLOCK_U32 as usize;
+    let mut w = vec![0u32; n_u32];
+    let mut s: u32 = 0x51ED_2701;
+    for v in w.iter_mut() {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        *v = s;
+    }
+    for r in 0..ROWS as usize {
+        for b in 0..BLOCKS as usize {
+            let base = (r * BLOCKS as usize + b) * BLOCK_U32 as usize;
+            w[base] = (w[base] & 0xFFFF_0000) | 0x0000_3C00; // fp16 1.0 scale
+        }
+    }
+    let x: Vec<f32> = (0..(BLOCKS * 64) as usize)
+        .map(|i| (((i * 13 + 7) % 19) as f32 - 9.0) * 0.1)
+        .collect();
+    let y = vec![0.0f32; ROWS as usize];
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bw = gpu.create_buffer((n_u32 * 4) as u64, usage, false)?;
+    let bx = gpu.create_buffer((x.len() * 4) as u64, usage, false)?;
+    let by = gpu.create_buffer((y.len() * 4) as u64, usage, false)?;
+    gpu.upload(&bw, bytemuck::cast_slice(&w))?;
+    gpu.upload(&bx, bytemuck::cast_slice(&x))?;
+    gpu.upload(&by, bytemuck::cast_slice(&y))?;
+
+    let pipe = gpu.pipe(Q2_0_GEMV_SPV, 3, 8)?;
+    gpu.bind(&pipe, &[&bw, &bx, &by]);
+    let push = GemvPush { n_rows: ROWS, n_blocks: BLOCKS };
+    let wg_rows = (ROWS + 2) / 3;
+    let groups = (65_535, (wg_rows + 65_534) / 65_535, 1);
+    gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push), groups, 1)?;
+    let out = gpu.download(&by, 4)?;
+    let got = f32::from_le_bytes(out[..4].try_into().unwrap());
+    let want = q2_row_ref(&w, 0, BLOCKS, &x);
+    println!("Q2_0 row-0 check: gpu={got:.6} cpu={want:.6} diff={:.2e}", (got - want).abs());
+    if (got - want).abs() > 1e-3 {
+        return Err(anyhow!("q2_0 correctness failed"));
+    }
+
+    gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push), groups, 2)?;
+    let secs_raw = gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push), groups, REPEATS)?;
+    let secs = gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push), groups, REPEATS)?;
+    let useful = REPEATS as f64 * ROWS as f64 * BLOCKS as f64 * 18.0;
+    let padded = REPEATS as f64 * n_u32 as f64 * 4.0;
+    let gbs_raw = useful / secs_raw / 1e9;
+    let gbs = useful / secs / 1e9;
+    println!(
+        "Q2_0 GEMV: {:.1} MiB useful/dispatch, {} dispatches, {:.1} ms, {:.1} GB/s useful barriered (unbarriered {:.1}), padded {:.1} GB/s",
+        ROWS as f64 * BLOCKS as f64 * 18.0 / (1u64 << 20) as f64,
+        REPEATS,
+        secs * 1e3,
+        gbs,
+        gbs_raw,
+        padded / secs / 1e9
+    );
+    let down_gb = 24.0 * 8.0 * 2304.0 * 18.0 * 18.0 / 1e9;
+    let down_ms = down_gb / gbs * 1000.0;
+    println!("  down {down_gb:.3} GB useful -> {down_ms:.1} ms");
+    Ok(gbs)
+}
+
+fn bench_stream(gpu: &Gpu) -> Result<f64> {    const N_WORDS: u32 = 67_108_864; // 256 MiB
     const PER_WG: u32 = 8192;
     const REPEATS: u32 = 16;
 
@@ -950,18 +1122,7 @@ fn bench_attn(gpu: &Gpu) -> Result<f64> {
     );
     let pass = if kv_ms < 19.0 { "PASS" } else { "FAIL" };
     println!("  projected 500K q4 KV (4.78 GB): {kv_ms:.1} ms (target <19 ms: {pass})");
-    let hot_ms = 8.2;
-    println!(
-        "  hot IQ1_S {hot_ms:.1} ms + KV {kv_ms:.1} ms = {:.1} ms -> {:.1} tok/s",
-        hot_ms + kv_ms,
-        1000.0 / (hot_ms + kv_ms)
-    );
-    println!(
-        "  actual 8-layer KV {layers_ms:.1} ms + hot {:.1} ms -> {:.1} tok/s serial",
-        hot_ms,
-        1000.0 / (layers_ms + hot_ms)
-    );
-    Ok(kv_ms)
+    Ok(layers_ms)
 }
 
 fn bench_upload(gpu: &Gpu) -> Result<f64> {
@@ -1004,31 +1165,73 @@ fn main() -> Result<()> {
         bench_attn(&gpu)?;
         return Ok(());
     }
+    if std::env::args().nth(1).as_deref() == Some("iq1s") {
+        bench_iq1s(&gpu)?;
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("q2") {
+        bench_q2(&gpu)?;
+        return Ok(());
+    }
     let moe_gbs = bench_gemv(&gpu)?;
     println!();
     let iq1s_gbs = bench_iq1s(&gpu)?;
     println!();
+    let q2_gbs = bench_q2(&gpu)?;
+    println!();
     let stream_gbs = bench_stream(&gpu)?;
     println!();
     let kv_ms = bench_attn(&gpu)?;
-    println!("  (stream reference: {:.1} ms)", 4.78 / stream_gbs * 1000.0);
+    println!("  (stream reference: {:.1} ms)", 4.608 / stream_gbs * 1000.0);
     println!();
-    let hot_ms = 0.34 / iq1s_gbs * 1000.0;
+
+    // Real active expert bytes from the GGUF tensor offsets (see MASTER-HANDOFF 0b):
+    // gate/up IQ1_S 6 layers 49.77 MB, Q2_0 down 17 layers 101.52 MB,
+    // IQ2_XXS/XS/S 0.218 GB, NVFP4 down 0.0836 GB.
+    let iq1_active_gb = 49.766e6 * (52.0 / 50.0) / 1e9;
+    let q2_active_gb = 101.524e6 / 1e9;
+    let iq2_active_gb = (76.64 + 73.65 + 68.01) * 1e6 / 1e9;
+    let nvfp4_active_gb = 83.61e6 / 1e9;
+    let iq1_ms = iq1_active_gb / iq1s_gbs * 1000.0;
+    let q2_ms = q2_active_gb / q2_gbs * 1000.0;
+    let missing_ms = iq2_active_gb / 50.0 * 1000.0 + nvfp4_active_gb / 120.0 * 1000.0;
+    let expert_ms = iq1_ms + q2_ms + missing_ms;
+    let dense_gb = 1.05;
+    let dense_ms = dense_gb / 300.0 * 1000.0;
     let moe_ms = 1.2 / moe_gbs * 1000.0;
     println!("q4 reference: all-resident active experts 1.2 GB = {moe_ms:.1} ms");
-    println!("projection at 500K, all 0.34 GB active experts device-resident:");
-    println!("  serial:  {:.1} tok/s", 1000.0 / (hot_ms + kv_ms));
-    println!("  overlap: {:.1} tok/s", 1000.0 / hot_ms.max(kv_ms));
+    println!("hot experts per token (real mixed types, 0.453 GB active):");
+    println!("  IQ1_S gate/up {iq1_active_gb:.3} GB @ {iq1s_gbs:.1} GB/s = {iq1_ms:.1} ms (measured)");
+    println!("  Q2_0  down    {q2_active_gb:.3} GB @ {q2_gbs:.1} GB/s = {q2_ms:.1} ms (measured)");
+    println!("  IQ2_XXS/XS/S + NVFP4 {:.3} GB -> {missing_ms:.1} ms (estimate, no kernel)",
+             iq2_active_gb + nvfp4_active_gb);
+    println!("  experts total ~{expert_ms:.1} ms");
+    println!();
+    println!("500K, actual 8-attention-visit KV:");
+    println!("  KV {kv_ms:.1} ms + experts ~{expert_ms:.1} ms + dense ~{dense_ms:.1} ms");
+    println!("  serial {:.1} ms -> {:.1} tok/s",
+             kv_ms + expert_ms + dense_ms,
+             1000.0 / (kv_ms + expert_ms + dense_ms));
+    let overlap_gb = 4.608 + 0.453 + dense_gb;
+    println!("  byte-overlap budget {overlap_gb:.2} GB @ 255 GB/s = {:.1} ms -> {:.1} tok/s",
+             overlap_gb / 255.0 * 1000.0,
+             255.0 / overlap_gb);
     println!();
     let upload_gbs = bench_upload(&gpu)?;
-    let cold_gb = 0.154;
+    let cold_gb = 0.19;
     let cold_ms = cold_gb / upload_gbs * 1000.0;
-    println!("500K with 3 GB hot cache:");
-    println!("  hot IQ1_S {hot_ms:.1} ms + KV {kv_ms:.1} ms = {:.1} ms", hot_ms + kv_ms);
-    println!("  cold {cold_gb:.3} GB = {cold_ms:.1} ms (PCIe 12.5 GB/s), CPU share adds");
-    println!("  serial  {:.1} tok/s", 1000.0 / (hot_ms + kv_ms + cold_ms));
-    println!("  overlap {:.1} tok/s", 1000.0 / (hot_ms + kv_ms).max(cold_ms));
-    println!("  target 40 tok/s needs the hot+KV path under 25 ms with the cold in its shadow");
+    println!("500K with a 4.2 GB hot cache:");
+    println!("  cold {cold_gb:.3} GB = {cold_ms:.1} ms over PCIe");
+    println!("  serial (GPU then cold)  {:.1} tok/s",
+             1000.0 / (kv_ms + expert_ms + dense_ms + cold_ms));
+    println!("  cold hidden under GPU   {:.1} tok/s",
+             1000.0 / (kv_ms + expert_ms + dense_ms).max(cold_ms));
+    println!("  fit: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 ws = 10.36 GB");
+    if kv_ms + expert_ms + dense_ms < 25.0 {
+        println!("  serial GPU path under 25 ms");
+    } else {
+        println!("  serial GPU path over 25 ms: 40 needs the expert bytes to co-run with attention");
+    }
     Ok(())
 }
 

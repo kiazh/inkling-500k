@@ -255,6 +255,13 @@ fn main() -> io::Result<()> {
         println!("type {t}: {n} tensors");
     }
 
+    if std::env::args().any(|a| a == "--all") {
+        for t in &tensors {
+            println!("{:<48} dims={:?} type={} off={}", t.name, t.dims, t.ggml_type, t.offset);
+        }
+        return Ok(());
+    }
+
     println!("\n-- first 30 tensors --");
     for t in tensors.iter().take(30) {
         println!("{:<48} dims={:?} type={} off={}", t.name, t.dims, t.ggml_type, t.offset);

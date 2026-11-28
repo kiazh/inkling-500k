@@ -172,3 +172,30 @@ What this changes:
   measured pattern ceiling. The actual 8-layer layout (4.608 GB) gives 17.7-18.2
   ms, i.e. 25.9-26.4 ms with the 8.2 ms hot path -> 37.9-38.6 tok/s, so serial 40
   remains just out of reach. Overlap is the practical path.
+
+## Expert types corrected (2026-11-27 late)
+
+The model does not use IQ1_S gate/up and Q2_0 down uniformly. From the GGUF tensor offsets (esults/raw/gguf-tensors.txt):
+
+| Path | Type | Layers | Total | Active 8/128 |
+|---|---|---:|---:|---:|
+| gate/up | IQ1_S (19) | 6 | 796.3 MB | 49.8 MB |
+| gate/up | IQ2_XXS (16) | 7 | 1,226.2 MB | 76.6 MB |
+| gate/up | IQ2_XS (17) | 6 | 1,178.5 MB | 73.7 MB |
+| gate/up | IQ2_S (22) | 5 | 1,088.2 MB | 68.0 MB |
+| down | Q2_0 (42) | 17 | 1,624.4 MB | 101.5 MB |
+| down | NVFP4 (40) | 7 | 1,337.7 MB | 83.6 MB |
+| all | | 24 | **7.251 GB** | **0.453 GB** |
+
+Measured kernels:
+
+| Kernel | Result |
+|---|---:|
+| IQ1_S v2 (7 rows/wg, 63 blocks, vec4 x, uvec2 grid) | **57.1 GB/s**, type-19 active 0.052 GB = **0.9 ms** |
+| Q2_0 (3 rows/wg, 4 accumulators) | **83.9 GB/s**, type-42 active 0.102 GB = **1.2 ms** |
+| q4 KV attention | **18.1 ms** for 4.608 GB (255 GB/s) |
+
+Only 6/24 gate/up layers and 17/24 down layers have kernels. IQ2_XXS/XS/S and NVFP4 are not implemented. Dense weights are ~1.05 GB/token. Serial floor is ~28.8 ms = **34.8 tok/s**; 40 is not reachable serially.
+
+The 'overlapped GPU path max(8.2, 18.9)' line above is **not measured** and is not valid for bandwidth-bound kernels on one GPU. The bounded overlap budget is total bytes: (4.608 KV + 0.453 experts + 1.05 dense) / 255 GB/s = **24.0 ms = 41.7 tok/s**, conditional on expert work actually co-running with attention. That concurrency is the next gate.
+

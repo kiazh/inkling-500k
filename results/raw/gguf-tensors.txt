@@ -1,0 +1,778 @@
+file: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  bytes=8486237632 (7.90 GiB)
+gguf version: 3  tensors: 744  metadata: 63
+
+-- selected metadata --
+general.architecture = "inkling2_loop"
+general.name = "Inkling-2-Mini"
+inkling2_loop.attention.head_count = [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24]
+inkling2_loop.attention.head_count_kv = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+inkling2_loop.attention.layer_norm_rms_epsilon = 0.000001
+inkling2_loop.attention.sliding_window = 1024
+inkling2_loop.attention.sliding_window_pattern = [true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+inkling2_loop.block_count = 24
+inkling2_loop.context_length = 1048576
+inkling2_loop.embedding_length = 2304
+inkling2_loop.expert_count = 128
+inkling2_loop.expert_used_count = 8
+inkling2_loop.feed_forward_length = 1152
+inkling2_loop.rope.dimension_count = 0
+
+-- tensor types --
+type 0: 518 tensors
+type 8: 85 tensors
+type 12: 14 tensors
+type 13: 16 tensors
+type 14: 26 tensors
+type 16: 7 tensors
+type 17: 6 tensors
+type 18: 3 tensors
+type 19: 6 tensors
+type 22: 5 tensors
+type 23: 2 tensors
+type 30: 32 tensors
+type 40: 7 tensors
+type 42: 17 tensors
+output.weight                                    dims=[2304, 201024] type=23 off=0
+output_norm.weight                               dims=[2304] type=0 off=246053376
+output_res_query.weight                          dims=[2304] type=0 off=246062592
+token_embd.weight                                dims=[2304, 201024] type=23 off=246071808
+token_embd_norm.weight                           dims=[2304] type=0 off=492125184
+blk.0.attn_gate.weight                           dims=[2304, 3072] type=14 off=492134400
+blk.0.attn_k.weight                              dims=[2304, 1024] type=8 off=497940480
+blk.0.attn_k_conv.weight                         dims=[4, 1024] type=0 off=500447232
+blk.0.attn_norm.weight                           dims=[2304] type=0 off=500463616
+blk.0.attn_output.weight                         dims=[3072, 2304] type=8 off=500472832
+blk.0.attn_post_conv.weight                      dims=[4, 2304] type=0 off=507993088
+blk.0.attn_q.weight                              dims=[2304, 3072] type=14 off=508029952
+blk.0.attn_q_clip.weight                         dims=[128, 24] type=0 off=513836032
+blk.0.attn_rel.weight                            dims=[2304, 384] type=8 off=513848320
+blk.0.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=514788352
+blk.0.attn_rel_clip.weight                       dims=[16, 24] type=0 off=514853888
+blk.0.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=514855424
+blk.0.attn_v.weight                              dims=[2304, 1024] type=8 off=514966016
+blk.0.attn_v_conv.weight                         dims=[4, 1024] type=0 off=517472768
+blk.0.exp_probs_b.bias                           dims=[128] type=0 off=517489152
+blk.0.ffn_down_exps.scale                        dims=[128] type=0 off=517489664
+blk.0.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=517490176
+blk.0.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=613041664
+blk.0.ffn_gate_up_exps.scale                     dims=[128] type=0 off=614221312
+blk.0.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=614221824
+blk.0.ffn_norm.weight                            dims=[2304] type=0 off=746932224
+blk.0.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=746941440
+blk.0.ffn_res_query.weight                       dims=[2304] type=0 off=746978304
+blk.1.attn_gate.weight                           dims=[2304, 3072] type=8 off=746987520
+blk.1.attn_k.weight                              dims=[2304, 1024] type=8 off=754507776
+blk.1.attn_k_conv.weight                         dims=[4, 1024] type=0 off=757014528
+blk.1.attn_norm.weight                           dims=[2304] type=0 off=757030912
+blk.1.attn_output.weight                         dims=[3072, 2304] type=8 off=757040128
+blk.1.attn_post_conv.weight                      dims=[4, 2304] type=0 off=764560384
+blk.1.attn_q.weight                              dims=[2304, 3072] type=14 off=764597248
+blk.1.attn_q_clip.weight                         dims=[128, 24] type=0 off=770403328
+blk.1.attn_rel.weight                            dims=[2304, 384] type=8 off=770415616
+blk.1.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=771355648
+blk.1.attn_rel_clip.weight                       dims=[16, 24] type=0 off=771421184
+blk.1.attn_res_query.weight                      dims=[2304] type=0 off=771422720
+blk.1.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=771431936
+blk.1.attn_v.weight                              dims=[2304, 1024] type=8 off=771542528
+blk.1.attn_v_conv.weight                         dims=[4, 1024] type=0 off=774049280
+blk.1.exp_probs_b.bias                           dims=[128] type=0 off=774065664
+blk.1.ffn_down_exps.scale                        dims=[128] type=0 off=774066176
+blk.1.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=774066688
+blk.1.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=869618176
+blk.1.ffn_gate_up_exps.scale                     dims=[128] type=0 off=870797824
+blk.1.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=870798336
+blk.1.ffn_norm.weight                            dims=[2304] type=0 off=1003508736
+blk.1.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=1003517952
+blk.1.ffn_res_query.weight                       dims=[2304] type=0 off=1003554816
+blk.2.attn_gate.weight                           dims=[2304, 3072] type=8 off=1003564032
+blk.2.attn_k.weight                              dims=[2304, 1024] type=8 off=1011084288
+blk.2.attn_k_conv.weight                         dims=[4, 1024] type=0 off=1013591040
+blk.2.attn_norm.weight                           dims=[2304] type=0 off=1013607424
+blk.2.attn_output.weight                         dims=[3072, 2304] type=8 off=1013616640
+blk.2.attn_post_conv.weight                      dims=[4, 2304] type=0 off=1021136896
+blk.2.attn_q.weight                              dims=[2304, 3072] type=14 off=1021173760
+blk.2.attn_q_clip.weight                         dims=[128, 24] type=0 off=1026979840
+blk.2.attn_rel.weight                            dims=[2304, 384] type=14 off=1026992128
+blk.2.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=1027717888
+blk.2.attn_rel_clip.weight                       dims=[16, 24] type=0 off=1027783424
+blk.2.attn_res_query.weight                      dims=[2304] type=0 off=1027784960
+blk.2.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=1027794176
+blk.2.attn_v.weight                              dims=[2304, 1024] type=8 off=1027904768
+blk.2.attn_v_conv.weight                         dims=[4, 1024] type=0 off=1030411520
+blk.2.exp_probs_b.bias                           dims=[128] type=0 off=1030427904
+blk.2.ffn_down_exps.scale                        dims=[128] type=0 off=1030428416
+blk.2.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=1030428928
+blk.2.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=1125980416
+blk.2.ffn_gate_up_exps.scale                     dims=[128] type=0 off=1127160064
+blk.2.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=1127160576
+blk.2.ffn_norm.weight                            dims=[2304] type=0 off=1259870976
+blk.2.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=1259880192
+blk.2.ffn_res_query.weight                       dims=[2304] type=0 off=1259917056
+blk.3.attn_gate.weight                           dims=[2304, 3072] type=8 off=1259926272
+blk.3.attn_k.weight                              dims=[2304, 1024] type=8 off=1267446528
+blk.3.attn_k_conv.weight                         dims=[4, 1024] type=0 off=1269953280
+blk.3.attn_norm.weight                           dims=[2304] type=0 off=1269969664
+blk.3.attn_output.weight                         dims=[3072, 2304] type=8 off=1269978880
+blk.3.attn_post_conv.weight                      dims=[4, 2304] type=0 off=1277499136
+blk.3.attn_q.weight                              dims=[2304, 3072] type=13 off=1277536000
+blk.3.attn_q_clip.weight                         dims=[128, 24] type=0 off=1282402048
+blk.3.attn_rel.weight                            dims=[2304, 384] type=14 off=1282414336
+blk.3.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=1283140096
+blk.3.attn_rel_clip.weight                       dims=[16, 24] type=0 off=1283205632
+blk.3.attn_res_query.weight                      dims=[2304] type=0 off=1283207168
+blk.3.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=1283216384
+blk.3.attn_v.weight                              dims=[2304, 1024] type=8 off=1283326976
+blk.3.attn_v_conv.weight                         dims=[4, 1024] type=0 off=1285833728
+blk.3.exp_probs_b.bias                           dims=[128] type=0 off=1285850112
+blk.3.ffn_down_exps.scale                        dims=[128] type=0 off=1285850624
+blk.3.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=1285851136
+blk.3.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=1381402624
+blk.3.ffn_gate_up_exps.scale                     dims=[128] type=0 off=1382582272
+blk.3.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=1382582784
+blk.3.ffn_norm.weight                            dims=[2304] type=0 off=1515293184
+blk.3.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=1515302400
+blk.3.ffn_res_query.weight                       dims=[2304] type=0 off=1515339264
+blk.4.attn_gate.weight                           dims=[2304, 3072] type=8 off=1515348480
+blk.4.attn_k.weight                              dims=[2304, 1024] type=14 off=1522868736
+blk.4.attn_k_conv.weight                         dims=[4, 1024] type=0 off=1524804096
+blk.4.attn_norm.weight                           dims=[2304] type=0 off=1524820480
+blk.4.attn_output.weight                         dims=[3072, 2304] type=8 off=1524829696
+blk.4.attn_post_conv.weight                      dims=[4, 2304] type=0 off=1532349952
+blk.4.attn_q.weight                              dims=[2304, 3072] type=14 off=1532386816
+blk.4.attn_q_clip.weight                         dims=[128, 24] type=0 off=1538192896
+blk.4.attn_rel.weight                            dims=[2304, 384] type=8 off=1538205184
+blk.4.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=1539145216
+blk.4.attn_rel_clip.weight                       dims=[16, 24] type=0 off=1539210752
+blk.4.attn_res_query.weight                      dims=[2304] type=0 off=1539212288
+blk.4.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=1539221504
+blk.4.attn_v.weight                              dims=[2304, 1024] type=8 off=1539332096
+blk.4.attn_v_conv.weight                         dims=[4, 1024] type=0 off=1541838848
+blk.4.exp_probs_b.bias                           dims=[128] type=0 off=1541855232
+blk.4.ffn_down_exps.scale                        dims=[128] type=0 off=1541855744
+blk.4.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=1541856256
+blk.4.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=1637407744
+blk.4.ffn_gate_up_exps.scale                     dims=[128] type=0 off=1638587392
+blk.4.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=1638587904
+blk.4.ffn_norm.weight                            dims=[2304] type=0 off=1771298304
+blk.4.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=1771307520
+blk.4.ffn_res_query.weight                       dims=[2304] type=0 off=1771344384
+blk.5.attn_gate.weight                           dims=[2304, 3072] type=8 off=1771353600
+blk.5.attn_k.weight                              dims=[2304, 1024] type=8 off=1778873856
+blk.5.attn_k_conv.weight                         dims=[4, 1024] type=0 off=1781380608
+blk.5.attn_k_conv_proj.weight                    dims=[2304, 32] type=30 off=1781396992
+blk.5.attn_k_inp_norm.weight                     dims=[2304] type=0 off=1781544448
+blk.5.attn_output.weight                         dims=[3072, 2304] type=8 off=1781553664
+blk.5.attn_post_conv.weight                      dims=[4, 2304] type=0 off=1789073920
+blk.5.attn_q.weight                              dims=[2304, 3072] type=14 off=1789110784
+blk.5.attn_q_clip.weight                         dims=[128, 24] type=0 off=1794916864
+blk.5.attn_q_inp_norm.weight                     dims=[2304] type=0 off=1794929152
+blk.5.attn_rel.weight                            dims=[2304, 384] type=14 off=1794938368
+blk.5.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=1795664128
+blk.5.attn_rel_clip.weight                       dims=[16, 24] type=0 off=1795729664
+blk.5.attn_res_query.weight                      dims=[2304, 3] type=0 off=1795731200
+blk.5.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=1795758848
+blk.5.attn_v.weight                              dims=[2304, 1024] type=8 off=1795869440
+blk.5.attn_v_conv.weight                         dims=[4, 1024] type=0 off=1798376192
+blk.5.attn_v_conv_proj.weight                    dims=[2304, 32] type=30 off=1798392576
+blk.5.attn_v_inp_norm.weight                     dims=[2304] type=0 off=1798540032
+blk.5.exp_probs_b.bias                           dims=[128] type=0 off=1798549248
+blk.5.ffn_down_exps.scale                        dims=[128] type=0 off=1798549760
+blk.5.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=40 off=1798550272
+blk.5.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=1989653248
+blk.5.ffn_gate_up_exps.scale                     dims=[128] type=0 off=1990832896
+blk.5.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=16 off=1990833408
+blk.5.ffn_norm.weight                            dims=[2304] type=0 off=2166011136
+blk.5.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=2166020352
+blk.5.ffn_res_query.weight                       dims=[2304] type=0 off=2166057216
+blk.6.attn_gate.weight                           dims=[2304, 3072] type=8 off=2166066432
+blk.6.attn_k.weight                              dims=[2304, 1024] type=8 off=2173586688
+blk.6.attn_k_conv.weight                         dims=[4, 1024] type=0 off=2176093440
+blk.6.attn_norm.weight                           dims=[2304] type=0 off=2176109824
+blk.6.attn_output.weight                         dims=[3072, 2304] type=8 off=2176119040
+blk.6.attn_post_conv.weight                      dims=[4, 2304] type=0 off=2183639296
+blk.6.attn_q.weight                              dims=[2304, 3072] type=8 off=2183676160
+blk.6.attn_q_clip.weight                         dims=[128, 24] type=0 off=2191196416
+blk.6.attn_rel.weight                            dims=[2304, 384] type=8 off=2191208704
+blk.6.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=2192148736
+blk.6.attn_rel_clip.weight                       dims=[16, 24] type=0 off=2192214272
+blk.6.attn_res_query.weight                      dims=[2304] type=0 off=2192215808
+blk.6.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=2192225024
+blk.6.attn_v.weight                              dims=[2304, 1024] type=8 off=2192335616
+blk.6.attn_v_conv.weight                         dims=[4, 1024] type=0 off=2194842368
+blk.6.exp_probs_b.bias                           dims=[128] type=0 off=2194858752
+blk.6.ffn_down_exps.scale                        dims=[128] type=0 off=2194859264
+blk.6.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=2194859776
+blk.6.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=2290411264
+blk.6.ffn_gate_up_exps.scale                     dims=[128] type=0 off=2291590912
+blk.6.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=19 off=2291591424
+blk.6.ffn_norm.weight                            dims=[2304] type=0 off=2424301824
+blk.6.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=2424311040
+blk.6.ffn_res_query.weight                       dims=[2304] type=0 off=2424347904
+blk.6.loop_q_ctrl_down.weight                    dims=[4608, 64] type=0 off=2424357120
+blk.6.loop_q_ctrl_forget.weight                  dims=[64, 2304] type=0 off=2425536768
+blk.6.loop_q_ctrl_gain.weight                    dims=[64, 2304] type=0 off=2426126592
+blk.6.loop_k_ctrl_down.weight                    dims=[4608, 64] type=0 off=2426716416
+blk.6.loop_k_ctrl_forget.weight                  dims=[64, 2304] type=0 off=2427896064
+blk.6.loop_k_ctrl_gain.weight                    dims=[64, 2304] type=0 off=2428485888
+blk.6.loop_ffn_ctrl_down.weight                  dims=[4608, 64] type=0 off=2429075712
+blk.6.loop_ffn_ctrl_forget.weight                dims=[64, 2304] type=0 off=2430255360
+blk.6.loop_ffn_ctrl_gain.weight                  dims=[64, 2304] type=0 off=2430845184
+blk.6.loop_v_ctrl_down.weight                    dims=[4608, 64] type=0 off=2431435008
+blk.6.loop_v_ctrl_forget.weight                  dims=[64, 2304] type=0 off=2432614656
+blk.6.loop_v_ctrl_gain.weight                    dims=[64, 2304] type=0 off=2433204480
+blk.7.attn_gate.weight                           dims=[2304, 3072] type=8 off=2433794304
+blk.7.attn_k.weight                              dims=[2304, 1024] type=8 off=2441314560
+blk.7.attn_k_conv.weight                         dims=[4, 1024] type=0 off=2443821312
+blk.7.attn_norm.weight                           dims=[2304] type=0 off=2443837696
+blk.7.attn_output.weight                         dims=[3072, 2304] type=8 off=2443846912
+blk.7.attn_post_conv.weight                      dims=[4, 2304] type=0 off=2451367168
+blk.7.attn_q.weight                              dims=[2304, 3072] type=8 off=2451404032
+blk.7.attn_q_clip.weight                         dims=[128, 24] type=0 off=2458924288
+blk.7.attn_rel.weight                            dims=[2304, 384] type=14 off=2458936576
+blk.7.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=2459662336
+blk.7.attn_rel_clip.weight                       dims=[16, 24] type=0 off=2459727872
+blk.7.attn_res_query.weight                      dims=[2304] type=0 off=2459729408
+blk.7.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=2459738624
+blk.7.attn_v.weight                              dims=[2304, 1024] type=8 off=2459849216
+blk.7.attn_v_conv.weight                         dims=[4, 1024] type=0 off=2462355968
+blk.7.exp_probs_b.bias                           dims=[128] type=0 off=2462372352
+blk.7.ffn_down_exps.scale                        dims=[128] type=0 off=2462372864
+blk.7.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=42 off=2462373376
+blk.7.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=2557924864
+blk.7.ffn_gate_up_exps.scale                     dims=[128] type=0 off=2559104512
+blk.7.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=16 off=2559105024
+blk.7.ffn_norm.weight                            dims=[2304] type=0 off=2734282752
+blk.7.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=2734291968
+blk.7.ffn_res_query.weight                       dims=[2304] type=0 off=2734328832
+blk.7.loop_q_ctrl_down.weight                    dims=[4608, 64] type=0 off=2734338048
+blk.7.loop_q_ctrl_forget.weight                  dims=[64, 2304] type=0 off=2735517696
+blk.7.loop_q_ctrl_gain.weight                    dims=[64, 2304] type=0 off=2736107520
+blk.7.loop_k_ctrl_down.weight                    dims=[4608, 64] type=0 off=2736697344
+blk.7.loop_k_ctrl_forget.weight                  dims=[64, 2304] type=0 off=2737876992
+blk.7.loop_k_ctrl_gain.weight                    dims=[64, 2304] type=0 off=2738466816
+blk.7.loop_ffn_ctrl_down.weight                  dims=[4608, 64] type=0 off=2739056640
+blk.7.loop_ffn_ctrl_forget.weight                dims=[64, 2304] type=0 off=2740236288
+blk.7.loop_ffn_ctrl_gain.weight                  dims=[64, 2304] type=0 off=2740826112
+blk.7.loop_v_ctrl_down.weight                    dims=[4608, 64] type=0 off=2741415936
+blk.7.loop_v_ctrl_forget.weight                  dims=[64, 2304] type=0 off=2742595584
+blk.7.loop_v_ctrl_gain.weight                    dims=[64, 2304] type=0 off=2743185408
+blk.8.attn_gate.weight                           dims=[2304, 3072] type=8 off=2743775232
+blk.8.attn_k.weight                              dims=[2304, 1024] type=8 off=2751295488
+blk.8.attn_k_conv.weight                         dims=[4, 1024] type=0 off=2753802240
+blk.8.attn_norm.weight                           dims=[2304] type=0 off=2753818624
+blk.8.attn_output.weight                         dims=[3072, 2304] type=8 off=2753827840
+blk.8.attn_post_conv.weight                      dims=[4, 2304] type=0 off=2761348096
+blk.8.attn_q.weight                              dims=[2304, 3072] type=8 off=2761384960
+blk.8.attn_q_clip.weight                         dims=[128, 24] type=0 off=2768905216
+blk.8.attn_rel.weight                            dims=[2304, 384] type=8 off=2768917504
+blk.8.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=2769857536
+blk.8.attn_rel_clip.weight                       dims=[16, 24] type=0 off=2769923072
+blk.8.attn_res_query.weight                      dims=[2304] type=0 off=2769924608
+blk.8.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=2769933824
+blk.8.attn_v.weight                              dims=[2304, 1024] type=8 off=2770044416
+blk.8.attn_v_conv.weight                         dims=[4, 1024] type=0 off=2772551168
+blk.8.exp_probs_b.bias                           dims=[128] type=0 off=2772567552
+blk.8.ffn_down_exps.scale                        dims=[128] type=0 off=2772568064
+blk.8.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=40 off=2772568576
+blk.8.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=2963671552
+blk.8.ffn_gate_up_exps.scale                     dims=[128] type=0 off=2964851200
+blk.8.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=16 off=2964851712
+blk.8.ffn_norm.weight                            dims=[2304] type=0 off=3140029440
+blk.8.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=3140038656
+blk.8.ffn_res_query.weight                       dims=[2304] type=0 off=3140075520
+blk.8.loop_q_ctrl_down.weight                    dims=[4608, 64] type=0 off=3140084736
+blk.8.loop_q_ctrl_forget.weight                  dims=[64, 2304] type=0 off=3141264384
+blk.8.loop_q_ctrl_gain.weight                    dims=[64, 2304] type=0 off=3141854208
+blk.8.loop_k_ctrl_down.weight                    dims=[4608, 64] type=0 off=3142444032
+blk.8.loop_k_ctrl_forget.weight                  dims=[64, 2304] type=0 off=3143623680
+blk.8.loop_k_ctrl_gain.weight                    dims=[64, 2304] type=0 off=3144213504
+blk.8.loop_ffn_ctrl_down.weight                  dims=[4608, 64] type=0 off=3144803328
+blk.8.loop_ffn_ctrl_forget.weight                dims=[64, 2304] type=0 off=3145982976
+blk.8.loop_ffn_ctrl_gain.weight                  dims=[64, 2304] type=0 off=3146572800
+blk.8.loop_v_ctrl_down.weight                    dims=[4608, 64] type=0 off=3147162624
+blk.8.loop_v_ctrl_forget.weight                  dims=[64, 2304] type=0 off=3148342272
+blk.8.loop_v_ctrl_gain.weight                    dims=[64, 2304] type=0 off=3148932096
+blk.9.attn_gate.weight                           dims=[2304, 3072] type=8 off=3149521920
+blk.9.attn_k.weight                              dims=[2304, 1024] type=8 off=3157042176
+blk.9.attn_k_conv.weight                         dims=[4, 1024] type=0 off=3159548928
+blk.9.attn_norm.weight                           dims=[2304] type=0 off=3159565312
+blk.9.attn_output.weight                         dims=[3072, 2304] type=8 off=3159574528
+blk.9.attn_post_conv.weight                      dims=[4, 2304] type=0 off=3167094784
+blk.9.attn_q.weight                              dims=[2304, 3072] type=8 off=3167131648
+blk.9.attn_q_clip.weight                         dims=[128, 24] type=0 off=3174651904
+blk.9.attn_rel.weight                            dims=[2304, 384] type=8 off=3174664192
+blk.9.attn_rel_bias.weight                       dims=[16, 1024] type=0 off=3175604224
+blk.9.attn_rel_clip.weight                       dims=[16, 24] type=0 off=3175669760
+blk.9.attn_res_query.weight                      dims=[2304] type=0 off=3175671296
+blk.9.attn_sink_proj.weight                      dims=[2304, 24] type=30 off=3175680512
+blk.9.attn_v.weight                              dims=[2304, 1024] type=8 off=3175791104
+blk.9.attn_v_conv.weight                         dims=[4, 1024] type=0 off=3178297856
+blk.9.exp_probs_b.bias                           dims=[128] type=0 off=3178314240
+blk.9.ffn_down_exps.scale                        dims=[128] type=0 off=3178314752
+blk.9.ffn_down_exps.weight                       dims=[1152, 2304, 128] type=40 off=3178315264
+blk.9.ffn_gate_inp.weight                        dims=[2304, 128] type=0 off=3369418240
+blk.9.ffn_gate_up_exps.scale                     dims=[128] type=0 off=3370597888
+blk.9.ffn_gate_up_exps.weight                    dims=[2304, 2304, 128] type=17 off=3370598400
+blk.9.ffn_norm.weight                            dims=[2304] type=0 off=3567009792
+blk.9.ffn_post_conv.weight                       dims=[4, 2304] type=0 off=3567019008
+blk.9.ffn_res_query.weight                       dims=[2304] type=0 off=3567055872
+blk.9.loop_q_ctrl_down.weight                    dims=[4608, 64] type=0 off=3567065088
+blk.9.loop_q_ctrl_forget.weight                  dims=[64, 2304] type=0 off=3568244736
+blk.9.loop_q_ctrl_gain.weight                    dims=[64, 2304] type=0 off=3568834560
+blk.9.loop_k_ctrl_down.weight                    dims=[4608, 64] type=0 off=3569424384
+blk.9.loop_k_ctrl_forget.weight                  dims=[64, 2304] type=0 off=3570604032
+blk.9.loop_k_ctrl_gain.weight                    dims=[64, 2304] type=0 off=3571193856
+blk.9.loop_ffn_ctrl_down.weight                  dims=[4608, 64] type=0 off=3571783680
+blk.9.loop_ffn_ctrl_forget.weight                dims=[64, 2304] type=0 off=3572963328
+blk.9.loop_ffn_ctrl_gain.weight                  dims=[64, 2304] type=0 off=3573553152
+blk.9.loop_v_ctrl_down.weight                    dims=[4608, 64] type=0 off=3574142976
+blk.9.loop_v_ctrl_forget.weight                  dims=[64, 2304] type=0 off=3575322624
+blk.9.loop_v_ctrl_gain.weight                    dims=[64, 2304] type=0 off=3575912448
+blk.10.attn_gate.weight                          dims=[2304, 3072] type=8 off=3576502272
+blk.10.attn_k.weight                             dims=[2304, 1024] type=8 off=3584022528
+blk.10.attn_k_conv.weight                        dims=[4, 1024] type=0 off=3586529280
+blk.10.attn_norm.weight                          dims=[2304] type=0 off=3586545664
+blk.10.attn_output.weight                        dims=[3072, 2304] type=8 off=3586554880
+blk.10.attn_post_conv.weight                     dims=[4, 2304] type=0 off=3594075136
+blk.10.attn_q.weight                             dims=[2304, 3072] type=8 off=3594112000
+blk.10.attn_q_clip.weight                        dims=[128, 24] type=0 off=3601632256
+blk.10.attn_rel.weight                           dims=[2304, 384] type=8 off=3601644544
+blk.10.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=3602584576
+blk.10.attn_rel_clip.weight                      dims=[16, 24] type=0 off=3602650112
+blk.10.attn_res_query.weight                     dims=[2304] type=0 off=3602651648
+blk.10.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=3602660864
+blk.10.attn_v.weight                             dims=[2304, 1024] type=8 off=3602771456
+blk.10.attn_v_conv.weight                        dims=[4, 1024] type=0 off=3605278208
+blk.10.exp_probs_b.bias                          dims=[128] type=0 off=3605294592
+blk.10.ffn_down_exps.scale                       dims=[128] type=0 off=3605295104
+blk.10.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=3605295616
+blk.10.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=3700847104
+blk.10.ffn_gate_up_exps.scale                    dims=[128] type=0 off=3702026752
+blk.10.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=17 off=3702027264
+blk.10.ffn_norm.weight                           dims=[2304] type=0 off=3898438656
+blk.10.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=3898447872
+blk.10.ffn_res_query.weight                      dims=[2304] type=0 off=3898484736
+blk.10.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=3898493952
+blk.10.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=3899673600
+blk.10.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=3900263424
+blk.10.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=3900853248
+blk.10.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=3902032896
+blk.10.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=3902622720
+blk.10.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=3903212544
+blk.10.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=3904392192
+blk.10.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=3904982016
+blk.10.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=3905571840
+blk.10.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=3906751488
+blk.10.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=3907341312
+blk.11.attn_gate.weight                          dims=[2304, 3072] type=8 off=3907931136
+blk.11.attn_k.weight                             dims=[2304, 1024] type=8 off=3915451392
+blk.11.attn_k_conv.weight                        dims=[4, 1024] type=0 off=3917958144
+blk.11.attn_k_conv_proj.weight                   dims=[2304, 32] type=30 off=3917974528
+blk.11.attn_k_inp_norm.weight                    dims=[2304] type=0 off=3918121984
+blk.11.attn_output.weight                        dims=[3072, 2304] type=8 off=3918131200
+blk.11.attn_post_conv.weight                     dims=[4, 2304] type=0 off=3925651456
+blk.11.attn_q.weight                             dims=[2304, 3072] type=8 off=3925688320
+blk.11.attn_q_clip.weight                        dims=[128, 24] type=0 off=3933208576
+blk.11.attn_q_inp_norm.weight                    dims=[2304] type=0 off=3933220864
+blk.11.attn_rel.weight                           dims=[2304, 384] type=8 off=3933230080
+blk.11.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=3934170112
+blk.11.attn_rel_clip.weight                      dims=[16, 24] type=0 off=3934235648
+blk.11.attn_res_query.weight                     dims=[2304, 3] type=0 off=3934237184
+blk.11.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=3934264832
+blk.11.attn_v.weight                             dims=[2304, 1024] type=8 off=3934375424
+blk.11.attn_v_conv.weight                        dims=[4, 1024] type=0 off=3936882176
+blk.11.attn_v_conv_proj.weight                   dims=[2304, 32] type=30 off=3936898560
+blk.11.attn_v_inp_norm.weight                    dims=[2304] type=0 off=3937046016
+blk.11.exp_probs_b.bias                          dims=[128] type=0 off=3937055232
+blk.11.ffn_down_exps.scale                       dims=[128] type=0 off=3937055744
+blk.11.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=40 off=3937056256
+blk.11.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=4128159232
+blk.11.ffn_gate_up_exps.scale                    dims=[128] type=0 off=4129338880
+blk.11.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=17 off=4129339392
+blk.11.ffn_norm.weight                           dims=[2304] type=0 off=4325750784
+blk.11.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=4325760000
+blk.11.ffn_res_query.weight                      dims=[2304] type=0 off=4325796864
+blk.11.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=4325806080
+blk.11.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4326985728
+blk.11.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4327575552
+blk.11.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=4328165376
+blk.11.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4329345024
+blk.11.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4329934848
+blk.11.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=4330524672
+blk.11.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=4331704320
+blk.11.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=4332294144
+blk.11.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=4332883968
+blk.11.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4334063616
+blk.11.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4334653440
+blk.12.attn_gate.weight                          dims=[2304, 3072] type=14 off=4335243264
+blk.12.attn_k.weight                             dims=[2304, 1024] type=8 off=4341049344
+blk.12.attn_k_conv.weight                        dims=[4, 1024] type=0 off=4343556096
+blk.12.attn_norm.weight                          dims=[2304] type=0 off=4343572480
+blk.12.attn_output.weight                        dims=[3072, 2304] type=8 off=4343581696
+blk.12.attn_post_conv.weight                     dims=[4, 2304] type=0 off=4351101952
+blk.12.attn_q.weight                             dims=[2304, 3072] type=8 off=4351138816
+blk.12.attn_q_clip.weight                        dims=[128, 24] type=0 off=4358659072
+blk.12.attn_rel.weight                           dims=[2304, 384] type=8 off=4358671360
+blk.12.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=4359611392
+blk.12.attn_rel_clip.weight                      dims=[16, 24] type=0 off=4359676928
+blk.12.attn_res_query.weight                     dims=[2304] type=0 off=4359678464
+blk.12.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=4359687680
+blk.12.attn_v.weight                             dims=[2304, 1024] type=8 off=4359798272
+blk.12.attn_v_conv.weight                        dims=[4, 1024] type=0 off=4362305024
+blk.12.exp_probs_b.bias                          dims=[128] type=0 off=4362321408
+blk.12.ffn_down_exps.scale                       dims=[128] type=0 off=4362321920
+blk.12.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=4362322432
+blk.12.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=4457873920
+blk.12.ffn_gate_up_exps.scale                    dims=[128] type=0 off=4459053568
+blk.12.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=16 off=4459054080
+blk.12.ffn_norm.weight                           dims=[2304] type=0 off=4634231808
+blk.12.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=4634241024
+blk.12.ffn_res_query.weight                      dims=[2304] type=0 off=4634277888
+blk.12.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=4634287104
+blk.12.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4635466752
+blk.12.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4636056576
+blk.12.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=4636646400
+blk.12.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4637826048
+blk.12.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4638415872
+blk.12.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=4639005696
+blk.12.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=4640185344
+blk.12.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=4640775168
+blk.12.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=4641364992
+blk.12.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4642544640
+blk.12.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4643134464
+blk.13.attn_gate.weight                          dims=[2304, 3072] type=8 off=4643724288
+blk.13.attn_k.weight                             dims=[2304, 1024] type=8 off=4651244544
+blk.13.attn_k_conv.weight                        dims=[4, 1024] type=0 off=4653751296
+blk.13.attn_norm.weight                          dims=[2304] type=0 off=4653767680
+blk.13.attn_output.weight                        dims=[3072, 2304] type=8 off=4653776896
+blk.13.attn_post_conv.weight                     dims=[4, 2304] type=0 off=4661297152
+blk.13.attn_q.weight                             dims=[2304, 3072] type=8 off=4661334016
+blk.13.attn_q_clip.weight                        dims=[128, 24] type=0 off=4668854272
+blk.13.attn_rel.weight                           dims=[2304, 384] type=14 off=4668866560
+blk.13.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=4669592320
+blk.13.attn_rel_clip.weight                      dims=[16, 24] type=0 off=4669657856
+blk.13.attn_res_query.weight                     dims=[2304] type=0 off=4669659392
+blk.13.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=4669668608
+blk.13.attn_v.weight                             dims=[2304, 1024] type=8 off=4669779200
+blk.13.attn_v_conv.weight                        dims=[4, 1024] type=0 off=4672285952
+blk.13.exp_probs_b.bias                          dims=[128] type=0 off=4672302336
+blk.13.ffn_down_exps.scale                       dims=[128] type=0 off=4672302848
+blk.13.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=4672303360
+blk.13.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=4767854848
+blk.13.ffn_gate_up_exps.scale                    dims=[128] type=0 off=4769034496
+blk.13.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=16 off=4769035008
+blk.13.ffn_norm.weight                           dims=[2304] type=0 off=4944212736
+blk.13.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=4944221952
+blk.13.ffn_res_query.weight                      dims=[2304] type=0 off=4944258816
+blk.13.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=4944268032
+blk.13.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4945447680
+blk.13.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4946037504
+blk.13.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=4946627328
+blk.13.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4947806976
+blk.13.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4948396800
+blk.13.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=4948986624
+blk.13.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=4950166272
+blk.13.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=4950756096
+blk.13.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=4951345920
+blk.13.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=4952525568
+blk.13.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=4953115392
+blk.14.attn_gate.weight                          dims=[2304, 3072] type=14 off=4953705216
+blk.14.attn_k.weight                             dims=[2304, 1024] type=8 off=4959511296
+blk.14.attn_k_conv.weight                        dims=[4, 1024] type=0 off=4962018048
+blk.14.attn_norm.weight                          dims=[2304] type=0 off=4962034432
+blk.14.attn_output.weight                        dims=[3072, 2304] type=8 off=4962043648
+blk.14.attn_post_conv.weight                     dims=[4, 2304] type=0 off=4969563904
+blk.14.attn_q.weight                             dims=[2304, 3072] type=14 off=4969600768
+blk.14.attn_q_clip.weight                        dims=[128, 24] type=0 off=4975406848
+blk.14.attn_rel.weight                           dims=[2304, 384] type=8 off=4975419136
+blk.14.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=4976359168
+blk.14.attn_rel_clip.weight                      dims=[16, 24] type=0 off=4976424704
+blk.14.attn_res_query.weight                     dims=[2304] type=0 off=4976426240
+blk.14.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=4976435456
+blk.14.attn_v.weight                             dims=[2304, 1024] type=8 off=4976546048
+blk.14.attn_v_conv.weight                        dims=[4, 1024] type=0 off=4979052800
+blk.14.exp_probs_b.bias                          dims=[128] type=0 off=4979069184
+blk.14.ffn_down_exps.scale                       dims=[128] type=0 off=4979069696
+blk.14.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=4979070208
+blk.14.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=5074621696
+blk.14.ffn_gate_up_exps.scale                    dims=[128] type=0 off=5075801344
+blk.14.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=16 off=5075801856
+blk.14.ffn_norm.weight                           dims=[2304] type=0 off=5250979584
+blk.14.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=5250988800
+blk.14.ffn_res_query.weight                      dims=[2304] type=0 off=5251025664
+blk.14.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=5251034880
+blk.14.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5252214528
+blk.14.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5252804352
+blk.14.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=5253394176
+blk.14.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5254573824
+blk.14.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5255163648
+blk.14.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=5255753472
+blk.14.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=5256933120
+blk.14.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=5257522944
+blk.14.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=5258112768
+blk.14.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5259292416
+blk.14.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5259882240
+blk.15.attn_gate.weight                          dims=[2304, 3072] type=14 off=5260472064
+blk.15.attn_k.weight                             dims=[2304, 1024] type=14 off=5266278144
+blk.15.attn_k_conv.weight                        dims=[4, 1024] type=0 off=5268213504
+blk.15.attn_norm.weight                          dims=[2304] type=0 off=5268229888
+blk.15.attn_output.weight                        dims=[3072, 2304] type=8 off=5268239104
+blk.15.attn_post_conv.weight                     dims=[4, 2304] type=0 off=5275759360
+blk.15.attn_q.weight                             dims=[2304, 3072] type=14 off=5275796224
+blk.15.attn_q_clip.weight                        dims=[128, 24] type=0 off=5281602304
+blk.15.attn_rel.weight                           dims=[2304, 384] type=8 off=5281614592
+blk.15.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=5282554624
+blk.15.attn_rel_clip.weight                      dims=[16, 24] type=0 off=5282620160
+blk.15.attn_res_query.weight                     dims=[2304] type=0 off=5282621696
+blk.15.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=5282630912
+blk.15.attn_v.weight                             dims=[2304, 1024] type=8 off=5282741504
+blk.15.attn_v_conv.weight                        dims=[4, 1024] type=0 off=5285248256
+blk.15.exp_probs_b.bias                          dims=[128] type=0 off=5285264640
+blk.15.ffn_down_exps.scale                       dims=[128] type=0 off=5285265152
+blk.15.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=5285265664
+blk.15.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=5380817152
+blk.15.ffn_gate_up_exps.scale                    dims=[128] type=0 off=5381996800
+blk.15.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=17 off=5381997312
+blk.15.ffn_norm.weight                           dims=[2304] type=0 off=5578408704
+blk.15.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=5578417920
+blk.15.ffn_res_query.weight                      dims=[2304] type=0 off=5578454784
+blk.15.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=5578464000
+blk.15.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5579643648
+blk.15.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5580233472
+blk.15.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=5580823296
+blk.15.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5582002944
+blk.15.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5582592768
+blk.15.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=5583182592
+blk.15.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=5584362240
+blk.15.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=5584952064
+blk.15.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=5585541888
+blk.15.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5586721536
+blk.15.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5587311360
+blk.16.attn_gate.weight                          dims=[2304, 3072] type=14 off=5587901184
+blk.16.attn_k.weight                             dims=[2304, 1024] type=14 off=5593707264
+blk.16.attn_k_conv.weight                        dims=[4, 1024] type=0 off=5595642624
+blk.16.attn_norm.weight                          dims=[2304] type=0 off=5595659008
+blk.16.attn_output.weight                        dims=[3072, 2304] type=8 off=5595668224
+blk.16.attn_post_conv.weight                     dims=[4, 2304] type=0 off=5603188480
+blk.16.attn_q.weight                             dims=[2304, 3072] type=13 off=5603225344
+blk.16.attn_q_clip.weight                        dims=[128, 24] type=0 off=5608091392
+blk.16.attn_rel.weight                           dims=[2304, 384] type=8 off=5608103680
+blk.16.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=5609043712
+blk.16.attn_rel_clip.weight                      dims=[16, 24] type=0 off=5609109248
+blk.16.attn_res_query.weight                     dims=[2304] type=0 off=5609110784
+blk.16.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=5609120000
+blk.16.attn_v.weight                             dims=[2304, 1024] type=8 off=5609230592
+blk.16.attn_v_conv.weight                        dims=[4, 1024] type=0 off=5611737344
+blk.16.exp_probs_b.bias                          dims=[128] type=0 off=5611753728
+blk.16.ffn_down_exps.scale                       dims=[128] type=0 off=5611754240
+blk.16.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=5611754752
+blk.16.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=5707306240
+blk.16.ffn_gate_up_exps.scale                    dims=[128] type=0 off=5708485888
+blk.16.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=22 off=5708486400
+blk.16.ffn_norm.weight                           dims=[2304] type=0 off=5926131456
+blk.16.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=5926140672
+blk.16.ffn_res_query.weight                      dims=[2304] type=0 off=5926177536
+blk.16.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=5926186752
+blk.16.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5927366400
+blk.16.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5927956224
+blk.16.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=5928546048
+blk.16.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5929725696
+blk.16.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5930315520
+blk.16.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=5930905344
+blk.16.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=5932084992
+blk.16.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=5932674816
+blk.16.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=5933264640
+blk.16.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=5934444288
+blk.16.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=5935034112
+blk.17.attn_gate.weight                          dims=[2304, 3072] type=14 off=5935623936
+blk.17.attn_k.weight                             dims=[2304, 1024] type=8 off=5941430016
+blk.17.attn_k_conv.weight                        dims=[4, 1024] type=0 off=5943936768
+blk.17.attn_k_conv_proj.weight                   dims=[2304, 32] type=30 off=5943953152
+blk.17.attn_k_inp_norm.weight                    dims=[2304] type=0 off=5944100608
+blk.17.attn_output.weight                        dims=[3072, 2304] type=8 off=5944109824
+blk.17.attn_post_conv.weight                     dims=[4, 2304] type=0 off=5951630080
+blk.17.attn_q.weight                             dims=[2304, 3072] type=14 off=5951666944
+blk.17.attn_q_clip.weight                        dims=[128, 24] type=0 off=5957473024
+blk.17.attn_q_inp_norm.weight                    dims=[2304] type=0 off=5957485312
+blk.17.attn_rel.weight                           dims=[2304, 384] type=8 off=5957494528
+blk.17.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=5958434560
+blk.17.attn_rel_clip.weight                      dims=[16, 24] type=0 off=5958500096
+blk.17.attn_res_query.weight                     dims=[2304, 3] type=0 off=5958501632
+blk.17.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=5958529280
+blk.17.attn_v.weight                             dims=[2304, 1024] type=8 off=5958639872
+blk.17.attn_v_conv.weight                        dims=[4, 1024] type=0 off=5961146624
+blk.17.attn_v_conv_proj.weight                   dims=[2304, 32] type=30 off=5961163008
+blk.17.attn_v_inp_norm.weight                    dims=[2304] type=0 off=5961310464
+blk.17.exp_probs_b.bias                          dims=[128] type=0 off=5961319680
+blk.17.ffn_down_exps.scale                       dims=[128] type=0 off=5961320192
+blk.17.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=40 off=5961320704
+blk.17.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=6152423680
+blk.17.ffn_gate_up_exps.scale                    dims=[128] type=0 off=6153603328
+blk.17.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=17 off=6153603840
+blk.17.ffn_norm.weight                           dims=[2304] type=0 off=6350015232
+blk.17.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=6350024448
+blk.17.ffn_res_query.weight                      dims=[2304] type=0 off=6350061312
+blk.17.loop_q_ctrl_down.weight                   dims=[4608, 64] type=0 off=6350070528
+blk.17.loop_q_ctrl_forget.weight                 dims=[64, 2304] type=0 off=6351250176
+blk.17.loop_q_ctrl_gain.weight                   dims=[64, 2304] type=0 off=6351840000
+blk.17.loop_k_ctrl_down.weight                   dims=[4608, 64] type=0 off=6352429824
+blk.17.loop_k_ctrl_forget.weight                 dims=[64, 2304] type=0 off=6353609472
+blk.17.loop_k_ctrl_gain.weight                   dims=[64, 2304] type=0 off=6354199296
+blk.17.loop_ffn_ctrl_down.weight                 dims=[4608, 64] type=0 off=6354789120
+blk.17.loop_ffn_ctrl_forget.weight               dims=[64, 2304] type=0 off=6355968768
+blk.17.loop_ffn_ctrl_gain.weight                 dims=[64, 2304] type=0 off=6356558592
+blk.17.loop_v_ctrl_down.weight                   dims=[4608, 64] type=0 off=6357148416
+blk.17.loop_v_ctrl_forget.weight                 dims=[64, 2304] type=0 off=6358328064
+blk.17.loop_v_ctrl_gain.weight                   dims=[64, 2304] type=0 off=6358917888
+blk.18.attn_gate.weight                          dims=[2304, 3072] type=13 off=6359507712
+blk.18.attn_k.weight                             dims=[2304, 1024] type=13 off=6364373760
+blk.18.attn_k_conv.weight                        dims=[4, 1024] type=0 off=6365995776
+blk.18.attn_norm.weight                          dims=[2304] type=0 off=6366012160
+blk.18.attn_output.weight                        dims=[3072, 2304] type=14 off=6366021376
+blk.18.attn_post_conv.weight                     dims=[4, 2304] type=0 off=6371827456
+blk.18.attn_q.weight                             dims=[2304, 3072] type=12 off=6371864320
+blk.18.attn_q_clip.weight                        dims=[128, 24] type=0 off=6375845632
+blk.18.attn_rel.weight                           dims=[2304, 384] type=14 off=6375857920
+blk.18.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=6376583680
+blk.18.attn_rel_clip.weight                      dims=[16, 24] type=0 off=6376649216
+blk.18.attn_res_query.weight                     dims=[2304] type=0 off=6376650752
+blk.18.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=6376659968
+blk.18.attn_v.weight                             dims=[2304, 1024] type=8 off=6376770560
+blk.18.attn_v_conv.weight                        dims=[4, 1024] type=0 off=6379277312
+blk.18.exp_probs_b.bias                          dims=[128] type=0 off=6379293696
+blk.18.ffn_down_exps.scale                       dims=[128] type=0 off=6379294208
+blk.18.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=40 off=6379294720
+blk.18.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=6570397696
+blk.18.ffn_gate_up_exps.scale                    dims=[128] type=0 off=6571577344
+blk.18.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=16 off=6571577856
+blk.18.ffn_norm.weight                           dims=[2304] type=0 off=6746755584
+blk.18.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=6746764800
+blk.18.ffn_res_query.weight                      dims=[2304] type=0 off=6746801664
+blk.19.attn_gate.weight                          dims=[2304, 3072] type=12 off=6746810880
+blk.19.attn_k.weight                             dims=[2304, 1024] type=13 off=6750792192
+blk.19.attn_k_conv.weight                        dims=[4, 1024] type=0 off=6752414208
+blk.19.attn_norm.weight                          dims=[2304] type=0 off=6752430592
+blk.19.attn_output.weight                        dims=[3072, 2304] type=13 off=6752439808
+blk.19.attn_post_conv.weight                     dims=[4, 2304] type=0 off=6757305856
+blk.19.attn_q.weight                             dims=[2304, 3072] type=12 off=6757342720
+blk.19.attn_q_clip.weight                        dims=[128, 24] type=0 off=6761324032
+blk.19.attn_rel.weight                           dims=[2304, 384] type=14 off=6761336320
+blk.19.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=6762062080
+blk.19.attn_rel_clip.weight                      dims=[16, 24] type=0 off=6762127616
+blk.19.attn_res_query.weight                     dims=[2304] type=0 off=6762129152
+blk.19.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=6762138368
+blk.19.attn_v.weight                             dims=[2304, 1024] type=14 off=6762248960
+blk.19.attn_v_conv.weight                        dims=[4, 1024] type=0 off=6764184320
+blk.19.exp_probs_b.bias                          dims=[128] type=0 off=6764200704
+blk.19.ffn_down_exps.scale                       dims=[128] type=0 off=6764201216
+blk.19.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=40 off=6764201728
+blk.19.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=6955304704
+blk.19.ffn_gate_up_exps.scale                    dims=[128] type=0 off=6956484352
+blk.19.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=22 off=6956484864
+blk.19.ffn_norm.weight                           dims=[2304] type=0 off=7174129920
+blk.19.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=7174139136
+blk.19.ffn_res_query.weight                      dims=[2304] type=0 off=7174176000
+blk.20.attn_gate.weight                          dims=[2304, 3072] type=12 off=7174185216
+blk.20.attn_k.weight                             dims=[2304, 1024] type=12 off=7178166528
+blk.20.attn_k_conv.weight                        dims=[4, 1024] type=0 off=7179493632
+blk.20.attn_norm.weight                          dims=[2304] type=0 off=7179510016
+blk.20.attn_output.weight                        dims=[3072, 2304] type=13 off=7179519232
+blk.20.attn_post_conv.weight                     dims=[4, 2304] type=0 off=7184385280
+blk.20.attn_q.weight                             dims=[2304, 3072] type=18 off=7184422144
+blk.20.attn_q_clip.weight                        dims=[128, 24] type=0 off=7187131648
+blk.20.attn_rel.weight                           dims=[2304, 384] type=13 off=7187143936
+blk.20.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=7187752192
+blk.20.attn_rel_clip.weight                      dims=[16, 24] type=0 off=7187817728
+blk.20.attn_res_query.weight                     dims=[2304] type=0 off=7187819264
+blk.20.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=7187828480
+blk.20.attn_v.weight                             dims=[2304, 1024] type=13 off=7187939072
+blk.20.attn_v_conv.weight                        dims=[4, 1024] type=0 off=7189561088
+blk.20.exp_probs_b.bias                          dims=[128] type=0 off=7189577472
+blk.20.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=7189577984
+blk.20.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=7285129472
+blk.20.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=22 off=7286309120
+blk.20.ffn_norm.weight                           dims=[2304] type=0 off=7503954176
+blk.20.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=7503963392
+blk.20.ffn_res_query.weight                      dims=[2304] type=0 off=7504000256
+blk.21.attn_gate.weight                          dims=[2304, 3072] type=12 off=7504009472
+blk.21.attn_k.weight                             dims=[2304, 1024] type=12 off=7507990784
+blk.21.attn_k_conv.weight                        dims=[4, 1024] type=0 off=7509317888
+blk.21.attn_norm.weight                          dims=[2304] type=0 off=7509334272
+blk.21.attn_output.weight                        dims=[3072, 2304] type=13 off=7509343488
+blk.21.attn_post_conv.weight                     dims=[4, 2304] type=0 off=7514209536
+blk.21.attn_q.weight                             dims=[2304, 3072] type=18 off=7514246400
+blk.21.attn_q_clip.weight                        dims=[128, 24] type=0 off=7516955904
+blk.21.attn_rel.weight                           dims=[2304, 384] type=12 off=7516968192
+blk.21.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=7517465856
+blk.21.attn_rel_clip.weight                      dims=[16, 24] type=0 off=7517531392
+blk.21.attn_res_query.weight                     dims=[2304] type=0 off=7517532928
+blk.21.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=7517542144
+blk.21.attn_v.weight                             dims=[2304, 1024] type=13 off=7517652736
+blk.21.attn_v_conv.weight                        dims=[4, 1024] type=0 off=7519274752
+blk.21.exp_probs_b.bias                          dims=[128] type=0 off=7519291136
+blk.21.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=7519291648
+blk.21.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=7614843136
+blk.21.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=22 off=7616022784
+blk.21.ffn_norm.weight                           dims=[2304] type=0 off=7833667840
+blk.21.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=7833677056
+blk.21.ffn_res_query.weight                      dims=[2304] type=0 off=7833713920
+blk.22.attn_gate.weight                          dims=[2304, 3072] type=12 off=7833723136
+blk.22.attn_k.weight                             dims=[2304, 1024] type=12 off=7837704448
+blk.22.attn_k_conv.weight                        dims=[4, 1024] type=0 off=7839031552
+blk.22.attn_norm.weight                          dims=[2304] type=0 off=7839047936
+blk.22.attn_output.weight                        dims=[3072, 2304] type=13 off=7839057152
+blk.22.attn_post_conv.weight                     dims=[4, 2304] type=0 off=7843923200
+blk.22.attn_q.weight                             dims=[2304, 3072] type=18 off=7843960064
+blk.22.attn_q_clip.weight                        dims=[128, 24] type=0 off=7846669568
+blk.22.attn_rel.weight                           dims=[2304, 384] type=12 off=7846681856
+blk.22.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=7847179520
+blk.22.attn_rel_clip.weight                      dims=[16, 24] type=0 off=7847245056
+blk.22.attn_res_query.weight                     dims=[2304] type=0 off=7847246592
+blk.22.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=7847255808
+blk.22.attn_v.weight                             dims=[2304, 1024] type=13 off=7847366400
+blk.22.attn_v_conv.weight                        dims=[4, 1024] type=0 off=7848988416
+blk.22.exp_probs_b.bias                          dims=[128] type=0 off=7849004800
+blk.22.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=7849005312
+blk.22.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=7944556800
+blk.22.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=17 off=7945736448
+blk.22.ffn_norm.weight                           dims=[2304] type=0 off=8142147840
+blk.22.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=8142157056
+blk.22.ffn_res_query.weight                      dims=[2304] type=0 off=8142193920
+blk.23.attn_gate.weight                          dims=[2304, 3072] type=12 off=8142203136
+blk.23.attn_k.weight                             dims=[2304, 1024] type=13 off=8146184448
+blk.23.attn_k_conv.weight                        dims=[4, 1024] type=0 off=8147806464
+blk.23.attn_k_conv_proj.weight                   dims=[2304, 32] type=30 off=8147822848
+blk.23.attn_k_inp_norm.weight                    dims=[2304] type=0 off=8147970304
+blk.23.attn_output.weight                        dims=[3072, 2304] type=13 off=8147979520
+blk.23.attn_post_conv.weight                     dims=[4, 2304] type=0 off=8152845568
+blk.23.attn_q.weight                             dims=[2304, 3072] type=12 off=8152882432
+blk.23.attn_q_clip.weight                        dims=[128, 24] type=0 off=8156863744
+blk.23.attn_q_inp_norm.weight                    dims=[2304] type=0 off=8156876032
+blk.23.attn_rel.weight                           dims=[2304, 384] type=12 off=8156885248
+blk.23.attn_rel_bias.weight                      dims=[16, 1024] type=0 off=8157382912
+blk.23.attn_rel_clip.weight                      dims=[16, 24] type=0 off=8157448448
+blk.23.attn_res_query.weight                     dims=[2304, 3] type=0 off=8157449984
+blk.23.attn_sink_proj.weight                     dims=[2304, 24] type=30 off=8157477632
+blk.23.attn_v.weight                             dims=[2304, 1024] type=13 off=8157588224
+blk.23.attn_v_conv.weight                        dims=[4, 1024] type=0 off=8159210240
+blk.23.attn_v_conv_proj.weight                   dims=[2304, 32] type=30 off=8159226624
+blk.23.attn_v_inp_norm.weight                    dims=[2304] type=0 off=8159374080
+blk.23.exp_probs_b.bias                          dims=[128] type=0 off=8159383296
+blk.23.ffn_down_exps.weight                      dims=[1152, 2304, 128] type=42 off=8159383808
+blk.23.ffn_gate_inp.weight                       dims=[2304, 128] type=0 off=8254935296
+blk.23.ffn_gate_up_exps.weight                   dims=[2304, 2304, 128] type=22 off=8256114944
+blk.23.ffn_norm.weight                           dims=[2304] type=0 off=8473760000
+blk.23.ffn_post_conv.weight                      dims=[4, 2304] type=0 off=8473769216
+blk.23.ffn_res_query.weight                      dims=[2304] type=0 off=8473806080
+blk.6.loop_msg_query.weight                      dims=[2304, 4] type=0 off=8473815296
+blk.7.loop_msg_query.weight                      dims=[2304, 4] type=0 off=8473852160
+blk.8.loop_msg_query.weight                      dims=[2304, 4] type=0 off=8473889024
+blk.9.loop_msg_query.weight                      dims=[2304, 4] type=0 off=8473925888
+blk.10.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8473962752
+blk.11.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8473999616
+blk.12.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474036480
+blk.13.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474073344
+blk.14.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474110208
+blk.15.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474147072
+blk.16.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474183936
+blk.17.loop_msg_query.weight                     dims=[2304, 4] type=0 off=8474220800
