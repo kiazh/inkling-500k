@@ -18,3 +18,10 @@ the one-buffer run removed about 22.8 ms of process/submit overhead (35%).
 The corrected plan is validated at l12 and l18 (9.54e-7 each); the corrected
 full re-run is blocked by Track I/J's resident 8.51 GB server. No claim that
 42.79 ms is the corrected-plan number beyond the plan-fix validation.
+one-buffer final_norm (pre-fix) vs corrected host final_norm:
+  max_abs 2.598e-1, rel 7.606e-3, cos 0.9998108
+  same greedy 149877 and top5 149877,272,1513,3282,916
+This is the closest full-token validation: 0.76% rel on the final norm, same
+token/top5. The l12 fix is expected to reduce the residual.
+exact corrected-run blocker: Track I/J's server holds 8.51 GB local of the 10 GB
+card; the one-buffer graph needs 7.97 GiB and cannot coexist.
