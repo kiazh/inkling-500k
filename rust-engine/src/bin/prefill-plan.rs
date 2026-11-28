@@ -682,7 +682,7 @@ fn run() -> Result<(), String> {
     let n14 = allocs[7];
     let n14_total = n14.dedicated_mib + n14.shared_mib;
     println!(
-        "best measured global path (ncmoe{}/ub{}): {:.1} MiB total = {:+.1} MiB vs card; {:+.1} MiB vs engine; {:.1} MiB in shared host memory.",
+        "smallest measured global allocation (ncmoe{}/ub{}): {:.1} MiB total = {:+.1} MiB vs card; {:+.1} MiB vs engine; {:.1} MiB in shared host memory.",
         best.ncmoe,
         best.ub,
         best_total,

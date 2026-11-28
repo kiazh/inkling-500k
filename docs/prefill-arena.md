@@ -54,7 +54,7 @@ device demand is 7,691.1 MiB, under the 9,431 MiB ceiling.
 - **Device total:** 7,691.1 MiB (7.51 GiB), **1,739.9 MiB under** the 9,431 MiB
   (9.21 GiB) engine ceiling, 75.2% of the 10,224 MiB card. Zero shortfall for
   500K.
-- **Old path:** the best measured llama.cpp global setting, ncmoe8/ub64, needs
+- **Old path:** the smallest measured llama.cpp global allocation, ncmoe8/ub64, needs
   **10,136.9 MiB**: 87.1 MiB under the raw card only because 1,038.6 MiB sits in
   shared host memory; it is **705.9 MiB over the 9,431 MiB engine ceiling**.
   Stock ncmoe14 needs **13,541 MiB**, **3,317 MiB over the card**. That is the
@@ -405,7 +405,7 @@ MiB is 710.9 MiB over the memory that was actually available.
 
 Exact shortfall, stated three ways:
 
-1. **Best measured global path (ncmoe8/ub64):** 10,136.9 MiB total. It is
+1. **Smallest measured global allocation (ncmoe8/ub64):** 10,136.9 MiB total. It is
    **87.1 MiB under the raw 10,224 MiB card**, but only because **1,038.6 MiB is
    in shared host memory**. Against the 9,426 MiB actually free at idle it is
    **710.9 MiB short**, and against the 9,431 MiB engine ceiling it is
