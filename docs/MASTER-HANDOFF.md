@@ -313,9 +313,17 @@ target. The cost is per-key q4 dequant plus clustered reduction; next tuning is 
 with 16-lane clusters or vectorized q4 loads. The layer runner is **not yet wired** to the
 fast kernel.
 
-Remaining edge: blk.5 global layer wiring (3-query mix, separate Q/K/V norms, dynamic conv,
-IQ2_XXS + NVFP4 FFN); 48-slot manager; batched 4K prefill; 24-layer output mix/48 visits;
-first end-to-end number. The 5-layer prefix still passes at 5.72e-6.
+M7 24-layer pass-0 (`08b1401`, `f9c83d8`, `8a58327`): all 24 physical layers run in
+order 0->23 for one token, top-8 matching at every layer. Worst error at layer 23 is
+**36.24e-6** (rel 1.34e-6); layers 0-5 are 1.43-5.72e-6. Per-layer GPU chain is 0.83-1.76
+ms; the 19 layers 5-23 sum to 23.33 ms across separate submits, roughly 30 ms for the
+full 24-layer pass-0 chain. Host/pipeline overhead across 24 processes dominates. This is
+**not** the model's 48-visit order.
+
+Remaining true-model edges: loop passes 1-2 with `mix(bank, bank_out, msg_query)` and
+per-input Q/K/V/FFN control integrated; 48 per-visit KV/conv slots (core 6-17 three each);
+output mix over `[x0, blk5, blk11, blk17, cur]`, output_norm, full head, softcap, sampler;
+postlude 18-23 after the last core pass.
 
 Commands:
 
@@ -347,9 +355,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M6 fast attention 0.252 ms/4K global (13-19x faster than correctness
-   kernel, still 2-2.5x above target, not wired). M7: blk.5 global, 48-slot manager,
-   minimal single-token 24-layer graph first, then batched 4K prefill and end-to-end.
+3. Engine Track E: M7 runs all 24 physical layers in pass-0 order (worst 36.24e-6,
+   top-8 exact, ~30 ms host-bound). M8: true 48-visit loop, control passes 1-2, 48 slots,
+   postlude order, output mix/head/sampler, one end-to-end token.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust

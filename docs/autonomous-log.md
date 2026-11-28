@@ -347,3 +347,15 @@ global, Q4_K/Q5_K/Q6_K/Q8_0/IQ3_XXS dense, IQ1_S/IQ2_XXS/IQ2_XS/IQ2_S experts,
 Q2_0/NVFP4 down, unit scales on 20-23. Not the model's 48-visit order: loop
 control passes 1-2, per-visit slots, and the output mix are still open. Per-layer
 GPU chain 0.83-1.76 ms; ~25 ms GPU for 24 layers across 24 submits.
+
+## 2026-11-27 late - Track E M7: 24-layer pass-0
+
+All 24 physical layers run in order 0->23 for one token, top-8 exact. Worst error layer 23
+36.24e-6 (rel 1.34e-6); layers 0-5 1.43-5.72e-6; mid layers 1.4-19.1e-6. Global layers
+5/11/17/23, all quant types, unit scales on 20-23 included. Per-layer GPU chain 0.83-1.76
+ms; 19 layers 5-23 sum 23.33 ms across separate submits, ~30 ms full pass-0, host-bound.
+This is NOT the 48-visit order.
+
+Remaining: loop passes 1-2 with mix/control integrated, 48 per-visit KV/conv slots,
+postlude after the last core pass, output mix/head/softcap/sampler, one end-to-end token.
+Commits 08b1401, 8a58327, f9c83d8.
