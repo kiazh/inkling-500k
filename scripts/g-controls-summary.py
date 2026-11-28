@@ -19,6 +19,7 @@ RUNS = [
     ("g32k-allgpu", 32768, "all-GPU (ncmoe 0)", "default", "-np 1"),
     ("g32k-base-ncmoe6", 32768, "ncmoe 6", "default", "-np 1"),
     ("g32k-cache0", 32768, "ncmoe 6", "--cache-ram 0", "-np 1"),
+    ("g32k-par1", 32768, "ncmoe 6", "default", "--parallel 1"),
     ("g32k-ot-outer", 32768, "ot outer experts CPU", "default", "-np 1"),
 ]
 

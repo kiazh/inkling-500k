@@ -66,13 +66,13 @@ llama-server or vk-bench overlapped). Full raw data:
 | all-GPU (`ncmoe 0`) | 38.39 | 31.86 | 8,564 / 9,394 MiB | 416 MiB |
 | `ncmoe 6` (baseline) | 28.12 | 26.09 | 7,319 / 8,148 MiB | 926 MiB |
 | baseline + `--cache-ram 0` | 27.89 | 26.07 | 7,319 / 8,148 MiB | same GPU; host noise |
-| baseline + `--parallel 1` | 28.24 | not rerun | same option | same GPU |
+| baseline + `--parallel 1` | 28.24 | 26.04 | 7,319 / 8,148 MiB | same GPU |
 | manual outer experts CPU (`-ot`) | 22.42 | 21.03 | 5,420 / 6,249 MiB | 2,468 MiB |
 
 Verdicts:
 
 - `--cache-ram 0`: neutral in speed and memory. See the correction above.
-- `--parallel 1`: same option as `-np 1`; +0.4% at 4K is noise.
+- `--parallel 1`: same option as `-np 1`; +0.4% at 4K and -0.2% at 32K are noise.
 - Manual core pinning: loses ~20% decode at both contexts despite freeing ~1.9 GiB.
 - All-GPU: fastest at 4K/32K but 32K is the last context where it fits. A 128K
   allocation probe projected 9,381 MiB vs 9,426 free and failed the 1,024 MiB fit

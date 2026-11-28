@@ -15,6 +15,7 @@ Each run is one cold request, cache_prompt=false, 128 generated tokens.
 | g32k-allgpu | 32768 | all-GPU (ncmoe 0) | default | -np 1 | 67.43 | 31.86 | +22.1% | 8162 | 9352 | 8564 | 9394 | 214 | 416 | +36 |
 | g32k-base-ncmoe6 | 32768 | ncmoe 6 | default | -np 1 | 63.96 | 26.09 | +0.0% | 8178 | 8110 | 7319 | 8148 | 214 | 926 | -21 |
 | g32k-cache0 | 32768 | ncmoe 6 | --cache-ram 0 | -np 1 | 64.15 | 26.07 | -0.1% | 8178 | 8101 | 7319 | 8148 | 214 | 2531 | -16 |
+| g32k-par1 | 32768 | ncmoe 6 | default | --parallel 1 | 64.22 | 26.04 | -0.2% | 8178 | 8101 | 7319 | 8148 | 214 | 1868 | -8 |
 | g32k-ot-outer | 32768 | ot outer experts CPU | default | -np 1 | 59.74 | 21.03 | -19.4% | 8185 | 6221 | 5420 | 6249 | 214 | 2468 | -16 |
 
 Notes:

@@ -136,6 +136,23 @@
     "contended": "False"
   },
   {
+    "run": "g32k-par1",
+    "ctx": 32768,
+    "placement": "ncmoe 6",
+    "cache_ram": "default",
+    "parallel": "--parallel 1",
+    "prefill_tok_s": 64.22,
+    "decode_tok_s": 26.04,
+    "working_set_mib_max": 8177.5,
+    "private_mib_max": 8101.2,
+    "gpu_process_dedicated_mib_max": 7319.4,
+    "gpu_adapter_dedicated_mib_max": 8148.3,
+    "gpu_adapter_shared_mib_max": 214.2,
+    "available_mib_min": 1867.8,
+    "pf_delta_mib": -8,
+    "contended": "False"
+  },
+  {
     "run": "g32k-ot-outer",
     "ctx": 32768,
     "placement": "ot outer experts CPU",

@@ -283,7 +283,7 @@ FA on, ub 256, 128 generated tokens, one cold request:
 | all-GPU (`ncmoe 0`) | 38.39 | 31.86 | 8,564 / 9,394 MiB | 416 MiB |
 | `ncmoe 6` baseline | 28.12 | 26.09 | 7,319 / 8,148 MiB | 926 MiB |
 | baseline + `--cache-ram 0` | 27.89 | 26.07 | 7,319 / 8,148 MiB | same GPU; host noise |
-| baseline + `--parallel 1` | 28.24 | alias of `-np 1` | same | same GPU |
+| baseline + `--parallel 1` | 28.24 | 26.04 | 7,319 / 8,148 MiB | same GPU |
 | manual outer experts CPU (`-ot`) | 22.42 | 21.03 | 5,420 / 6,249 MiB | 2,468 MiB |
 
 Verdicts:
@@ -292,7 +292,8 @@ Verdicts:
   page-file delta. The prompt cache starts at 0 prompts / 0 MiB and is only
   populated when the next task starts; a single cold run never uses it. It is
   **not** a 500K fix. The 500K device loss was capacity/shared memory.
-- `--parallel 1` is the same option as `-np 1`; +0.4% is noise. `n_slots=1` already.
+- `--parallel 1` is the same option as `-np 1`; +0.4% at 4K and -0.2% at 32K are
+  noise. `n_slots=1` already.
 - Manual core pinning loses ~20% decode at both 4K and 32K while freeing ~1.9 GiB.
   With `ncmoe6` the 3x core (6-17) is already on the GPU; `ncmoe` offloads the 1x
   prelude. Rejected.
