@@ -571,3 +571,10 @@ One command buffer: record 1.91 ms, GPU 40.89 ms, total 42.79 ms, 23.37 tok/s
 (pre-fix plan, token 149877). l12 duplicate fixed; l12/l18 single visits match
 corrected host at 9.54e-7. Corrected full re-run pending AMD idle (Track I/J
 holds 8.51 GB). No final tok/s claim yet.
+
+## Track E M12 (2026-11-28)
+
+Timestamp queries + stage markers in graph48. Fast head 28r/256t (40.2 vs
+35.5 GiB/s on AMD; 100+ not reached), fast IQ1_S/IQ2/Q2/NVFP4 kernels validated
+(l0 exact, l5 7.6e-6). Full rerun blocked by 500K server at 9.14 GB local; no
+new tok/s, 23.37 stands.

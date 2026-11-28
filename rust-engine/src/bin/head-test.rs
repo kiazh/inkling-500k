@@ -16,6 +16,8 @@ use gguf::Gguf;
 use gpu::{bytes_to_f32, f32_bytes, Gpu};
 
 const IQ4XS_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv.spv");
+const IQ4XS_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_fast.spv");
+const IQ4XS_FAST2_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_fast2.spv");
 const CHUNK: usize = 8192;
 const N_EMBD: usize = 2304;
 
@@ -148,7 +150,9 @@ fn main() -> Result<()> {
             states.len(), &mixed[..4], &x[..4]);
         x
     };
-    println!("== head-test: IQ4_XS output head rows={n_rows} vocab={unpadded} ==");
+    let fast = args.iter().any(|a| a == "--fast");
+    let fast2 = args.iter().any(|a| a == "--fast2");
+    println!("== head-test: IQ4_XS output head rows={n_rows} vocab={unpadded} fast={fast} fast2={fast2} ==");
 
     // CPU reference over all rows.
     let t_cpu = std::time::Instant::now();
@@ -174,8 +178,11 @@ fn main() -> Result<()> {
     let dw = mk((CHUNK * 1224) as u64)?;
     let dy = mk((CHUNK * 4) as u64)?;
     gpu.upload(&dx, &f32_bytes(&x))?;
-    let p = gpu.pipe(IQ4XS_SPV, 3, 8)?;
-    gpu.bind(&p, &[&dw, &dx, &dy]);
+    let dnl = mk(64)?;
+    let nl: [i32; 16] = [-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113];
+    gpu.upload(&dnl, bytemuck::cast_slice(&nl))?;
+    let p = if fast2 { gpu.pipe(IQ4XS_FAST2_SPV, 4, 8)? } else if fast { gpu.pipe(IQ4XS_FAST_SPV, 3, 8)? } else { gpu.pipe(IQ4XS_SPV, 3, 8)? };
+    if fast2 { gpu.bind(&p, &[&dw, &dx, &dy, &dnl]); } else { gpu.bind(&p, &[&dw, &dx, &dy]); }
 
     let t_gpu = std::time::Instant::now();
     let mut gpu_logits = vec![0.0f32; n_rows];
@@ -193,7 +200,7 @@ fn main() -> Result<()> {
         gpu.run(|cmd| {
             gpu.dispatch(cmd, &p,
                 bytemuck::bytes_of(&GemvPush { n_rows: cnt as u32, n_blocks: 9 }),
-                ((cnt as u32 + 6) / 7, 1, 1));
+                if fast2 { ((cnt as u32 + 55) / 56, 1, 1) } else if fast { ((cnt as u32 + 27) / 28, 1, 1) } else { ((cnt as u32 + 6) / 7, 1, 1) });
         })?;
         kernel_s += tk.elapsed().as_secs_f64();
         let out = bytes_to_f32(&gpu.download(&dy, (cnt * 4) as u64)?);

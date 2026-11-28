@@ -1,0 +1,73 @@
+#version 450
+
+// IQ4_XS GEMV, 512 threads / 56 rows per workgroup, shared x, table in a
+// storage buffer to avoid divergent constant-memory indexing.
+layout(local_size_x = 512) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer NL { int nl[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+shared float xs[2304];
+shared float red[512];
+
+const uint ROWS_PER_WG = 56u;
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 2304u; i += 512u) {
+        xs[i] = x[i];
+    }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row = wg * ROWS_PER_WG + local_row;
+    bool valid = local_row < ROWS_PER_WG && row < p.n_rows;
+    float acc = 0.0;
+    if (valid) {
+        uint base = (row * p.n_blocks + b) * 34u;
+        uint dsc = w[base];
+        float d = unpackHalf2x16(dsc).x;
+        uint sh = dsc >> 16u;
+        uint sl = w[base + 1u];
+        for (uint ib = 0u; ib < 8u; ++ib) {
+            uint slb = (sl >> (8u * (ib >> 1u))) & 0xFFu;
+            uint ls = ((slb >> (4u * (ib & 1u))) & 0xFu) | (((sh >> (2u * ib)) & 3u) << 4u);
+            float dl = d * (float(ls) - 32.0);
+            uint qb = base + 2u + ib * 4u;
+            uint xb = b * 256u + ib * 32u;
+            for (uint j = 0u; j < 4u; ++j) {
+                uint q = w[qb + j];
+                acc += dl * float(nl[q & 0xFu]) * xs[xb + j * 4u + 0u];
+                acc += dl * float(nl[(q >> 8u) & 0xFu]) * xs[xb + j * 4u + 1u];
+                acc += dl * float(nl[(q >> 16u) & 0xFu]) * xs[xb + j * 4u + 2u];
+                acc += dl * float(nl[(q >> 24u) & 0xFu]) * xs[xb + j * 4u + 3u];
+                acc += dl * float(nl[(q >> 4u) & 0xFu]) * xs[xb + 16u + j * 4u + 0u];
+                acc += dl * float(nl[(q >> 12u) & 0xFu]) * xs[xb + 16u + j * 4u + 1u];
+                acc += dl * float(nl[(q >> 20u) & 0xFu]) * xs[xb + 16u + j * 4u + 2u];
+                acc += dl * float(nl[q >> 28u]) * xs[xb + 16u + j * 4u + 3u];
+            }
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid < ROWS_PER_WG) {
+        uint r = wg * ROWS_PER_WG + tid;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = tid * p.n_blocks;
+            for (uint i = 0u; i < p.n_blocks; ++i) {
+                s += red[rb + i];
+            }
+            y[r] = s;
+        }
+    }
+}

@@ -702,3 +702,13 @@ used. Projected 500K KV: q4/q4 2256.75 MiB; k8v4/k4v8 2745.75; k5v4 2440.13; k5v
 the 500K server exits. No PPL result yet.
 
 500K run at ~82K/500K tokens, alive. No 40/50 claim.
+
+## 2026-11-28 - Track E M12: timestamps, fast kernels, GPU blocked
+
+Timestamp instrumentation added to graph48 (12 markers/visit). Fast kernels:
+IQ4_XS head 28r/256t shared-x (40.2 vs 35.5 GiB/s back-to-back on AMD), IQ1_S
+28r/256t, IQ2 112r/512t, Q2/NVFP4 14r/256t. Correctness: head 7.7e-7, l0 exact,
+l5 7.6e-6. Head 100+ GiB/s not reached; ~40 GiB/s is the measured ceiling.
+Full rerun blocked by the 500K server at 9.14 GB local; single-layer profiling
+also queued >10 min and was stopped. No new tok/s; 23.37 stands. Raw
+results/raw/m12/.

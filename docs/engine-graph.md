@@ -1081,3 +1081,40 @@ before the l12/l18 plan fix; those two plan fixes change only the depth-mix
 state count (no extra dispatches) and are validated at 9.54e-7 each against
 correctly-parameterized host layers. A full corrected-plan re-run is still
 blocked by Track I/J's 8.51 GB resident server.
+## M12: instrumentation and kernel occupancy
+
+Vulkan timestamp queries are wired into `graph48` (`--profile`): 12 timestamps
+per visit around depth/control, attention, FFN mix/control, gate/up+SiTU,
+down+weighted sum, FFN post+add, plus output mix/norm and head/softcap/argmax.
+
+Kernel changes (correctness validated against the host path):
+
+| kernel | change | correctness |
+|---|---|---|
+| IQ4_XS head | 28 rows / 256 threads, x in shared memory | max_abs 7.7e-7 |
+| IQ1_S gate/up | 28 rows / 256 threads, shared x | l0 exact |
+| IQ2_XXS/XS/S gate/up | 112 rows (56 pairs) / 512 threads, shared x | l5 7.6e-6 |
+| Q2_0 / NVFP4 down | 14 rows / 256 threads, shared x | l0 exact, l5 7.6e-6 |
+
+The old NVFP4 down kernel used one row per 64-thread workgroup with only 18
+active threads; the new one uses 14 rows per 256-thread workgroup.
+
+Measured head ceiling on AMD (back-to-back, same conditions):
+
+| kernel | GiB/s | ms/token |
+|---|---:|---:|
+| old 7-row/64-thread | 35.5 | 0.006 |
+| fast 28-row/256-thread | **40.2** | 0.006 |
+| fast2 56-row/512-thread + table | slower on Intel, rejected | — |
+
+100+ GiB/s was not reached. The head is instruction-bound on the nibble
+dequant, not bandwidth-bound; 40 GiB/s is the measured ceiling for this design.
+
+## Blocker for the rerun
+
+The 500K Track I server holds **9.14 GB local + 1.71 GB shared** of the 10 GB
+card. The one-buffer graph needs **7.97 GiB** and cannot coexist. A single-layer
+profile (one layer, ~0.3 GB) queued behind the server and returned no timestamp
+results after 10 minutes, so it was stopped rather than disturbing the 500K run.
+No new full-graph tok/s is measured; the M11 one-buffer number **23.37 tok/s**
+stands, and no 30+ claim is made.

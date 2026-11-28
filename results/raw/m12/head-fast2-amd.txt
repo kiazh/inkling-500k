@@ -1,0 +1,7 @@
+== head-test: IQ4_XS output head rows=201024 vocab=200058 fast=false fast2=true ==
+cpu head: 0.6 s
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+gpu head: kernel 1.796 s (0.1 GiB/s), wall 2.539 s with host I/O; max_abs=7.749e-7 rel=2.838e-7
+greedy=153973 top5=[153973, 76629, 91822, 101431, 182536] logits=[2.7223506, 2.5461297, 2.4575753, 2.4013755, 2.2959962]
+RESULT: PASS

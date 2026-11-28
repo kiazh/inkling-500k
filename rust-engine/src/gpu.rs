@@ -26,6 +26,8 @@ pub struct Gpu {
     pub cmd: vk::CommandBuffer,
     mem_props: vk::PhysicalDeviceMemoryProperties,
     pub name: String,
+    pub timestamp_period: f32,
+    query_pool: vk::QueryPool,
 }
 
 impl Gpu {
@@ -86,8 +88,18 @@ impl Gpu {
             )?[0]
         };
         let mem_props = unsafe { instance.get_physical_device_memory_properties(pdev) };
+        let props = unsafe { instance.get_physical_device_properties(pdev) };
+        let timestamp_period = props.limits.timestamp_period;
+        let query_pool = unsafe {
+            device.create_query_pool(
+                &vk::QueryPoolCreateInfo::default()
+                    .query_type(vk::QueryType::TIMESTAMP)
+                    .query_count(1024),
+                None,
+            )?
+        };
 
-        Ok(Self { _entry: entry, instance, device, queue, cmd, mem_props, name })
+        Ok(Self { _entry: entry, instance, device, queue, cmd, mem_props, name, timestamp_period, query_pool })
     }
 
     pub fn create_buffer(&self, size: u64, usage: vk::BufferUsageFlags, host: bool) -> Result<Buf> {
@@ -345,6 +357,38 @@ impl Gpu {
                 size,
             }]);
         }
+    }
+
+    pub fn ts_reset(&self, cmd: vk::CommandBuffer) {
+        unsafe { self.device.cmd_reset_query_pool(cmd, self.query_pool, 0, 1024); }
+    }
+
+    pub fn ts_write(&self, cmd: vk::CommandBuffer, idx: u32) {
+        unsafe {
+            self.device.cmd_write_timestamp(
+                cmd,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                self.query_pool,
+                idx,
+            );
+        }
+    }
+
+    pub fn ts_read(&self, count: u32) -> Result<Vec<u64>> {
+        let mut v = vec![0u64; count as usize];
+        unsafe {
+            self.device.get_query_pool_results(
+                self.query_pool,
+                0,
+                &mut v,
+                vk::QueryResultFlags::TYPE_64 | vk::QueryResultFlags::WAIT,
+            )?;
+        }
+        Ok(v)
+    }
+
+    pub fn ts_ms(&self, ticks: u64) -> f64 {
+        ticks as f64 * self.timestamp_period as f64 / 1e6
     }
 
     pub fn barrier(&self, cmd: vk::CommandBuffer) {

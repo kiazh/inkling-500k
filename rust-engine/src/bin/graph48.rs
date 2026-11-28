@@ -977,6 +977,13 @@ fn check(name: &str, got: &[f32], want: &[f64], tol_abs: f64, tol_rel: f64) -> b
 
 const SOFTCAP_SPV: &[u8] = include_bytes!("../../shaders/softcap.spv");
 const IQ4XS_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv.spv");
+const IQ4XS_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_fast.spv");
+const IQ1S_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn_fast.spv");
+const Q2_0_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_fast.spv");
+const NVFP4_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast.spv");
+const IQ2XXS_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
+const IQ2XS_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn_fast.spv");
+const IQ2S_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn_fast.spv");
 const ARGMAX_SPV: &[u8] = include_bytes!("../../shaders/argmax.spv");
 
 struct Cfg {
@@ -1478,10 +1485,10 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
         19 => {
             let g = mk((IQ1S_GRID.len() * 8) as u64)?;
             gpu.upload(&g, bytemuck::cast_slice(&IQ1S_GRID))?;
-            let p = gpu.pipe(IQ1S_DYN_SPV, 5, 16)?;
+            let p = gpu.pipe(IQ1S_DYN_FAST_SPV, 5, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => bail!("unsupported down kind {down_kind}"),
             };
             (p, d)
@@ -1490,11 +1497,11 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let g = mk((256 * 8) as u64)?; let sg = mk(128)?;
             gpu.upload(&g, bytemuck::cast_slice(&iq2_tables::IQ2XXS_GRID))?;
             gpu.upload(&sg, &iq2_tables::KSIGNS_IQ2XS)?;
-            let p = gpu.pipe(IQ2XXS_DYN_SPV, 6, 16)?;
+            let p = gpu.pipe(IQ2XXS_DYN_FAST_SPV, 6, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &sg, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
-                _ => { let q = gpu.pipe(NVFP4_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                _ => { let q = gpu.pipe(NVFP4_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
             (p, d)
         }
@@ -1502,11 +1509,11 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let g = mk((512 * 8) as u64)?; let sg = mk(128)?;
             gpu.upload(&g, bytemuck::cast_slice(&iq2_tables::IQ2XS_GRID))?;
             gpu.upload(&sg, &iq2_tables::KSIGNS_IQ2XS)?;
-            let p = gpu.pipe(IQ2XS_DYN_SPV, 6, 16)?;
+            let p = gpu.pipe(IQ2XS_DYN_FAST_SPV, 6, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &sg, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
-                _ => { let q = gpu.pipe(NVFP4_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                _ => { let q = gpu.pipe(NVFP4_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
             (p, d)
         }
@@ -1514,11 +1521,11 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let g = mk((1024 * 8) as u64)?; let sg = mk(128)?;
             gpu.upload(&g, bytemuck::cast_slice(&iq2_tables::IQ2S_GRID))?;
             gpu.upload(&sg, &iq2_tables::KSIGNS_IQ2XS)?;
-            let p = gpu.pipe(IQ2S_DYN_SPV, 6, 16)?;
+            let p = gpu.pipe(IQ2S_DYN_FAST_SPV, 6, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &sg, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
-                _ => { let q = gpu.pipe(NVFP4_DYN_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                _ => { let q = gpu.pipe(NVFP4_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
             (p, d)
         }
@@ -1598,7 +1605,7 @@ fn build_head(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act) -> Result<HeadW> {
     gpu.bind(&p_mix, &[&act.states, &resq, &outmix]);
     let p_norm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
     gpu.bind(&p_norm, &[&outmix, &norm, &finaln]);
-    let p_head = gpu.pipe(IQ4XS_SPV, 3, 8)?;
+    let p_head = gpu.pipe(IQ4XS_FAST_SPV, 3, 8)?;
     gpu.bind(&p_head, &[&head_w, &finaln, &logits]);
     let p_soft = gpu.pipe(SOFTCAP_SPV, 2, 8)?;
     gpu.bind(&p_soft, &[&logits, &capped]);
@@ -1611,6 +1618,14 @@ fn build_head(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act) -> Result<HeadW> {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct SoftPush { n: u32, cap: f32 }
 
+struct Prof { enabled: bool }
+
+impl Prof {
+    fn mark(&self, gpu: &Gpu, cmd: vk::CommandBuffer, idx: u32) {
+        if self.enabled { gpu.ts_write(cmd, idx); }
+    }
+}
+
 struct Visit {
     layer: usize,
     pass: u8,
@@ -1621,12 +1636,14 @@ struct Visit {
     reset_prev: Option<usize>,
 }
 
-fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &LayerW, v: &Visit, states: &[gpu::Buf]) {
+fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &LayerW, v: &Visit, states: &[gpu::Buf], prof: &Prof, vindex: u32) {
     let ne = cfg.n_embd;
     let nbytes = (ne * 4) as u64;
     let nqrow = cfg.n_head * cfg.hd;
     let kv = cfg.n_head_kv * cfg.hd;
     let inv5 = 1.0 / 5.0f32.sqrt();
+    let tb = vindex * 16;
+    prof.mark(gpu, cmd, tb);
     if let Some(src) = v.reset_prev {
         gpu.cmd_copy(cmd, &states[src], 0, &states[8], 0, nbytes);
         gpu.barrier(cmd);
@@ -1696,6 +1713,8 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
     gpu.barrier(cmd);
     gpu.dispatch(cmd, pv, bytemuck::bytes_of(&NormPush { n: ne as u32, eps: cfg.eps }), (1, 1, 1));
     gpu.barrier(cmd);
+    prof.mark(gpu, cmd, tb + 1);
+    prof.mark(gpu, cmd, tb + 2);
 
     gpu.dispatch(cmd, &lw.p_q, bytemuck::bytes_of(&GemvPush { n_rows: nqrow as u32, n_blocks: if lw.q_kind == 8 { 72 } else { 9 } }), (nqrow as u32, 1, 1));
     gpu.barrier(cmd);
@@ -1742,6 +1761,8 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
     gpu.barrier(cmd);
     gpu.dispatch(cmd, &lw.p_postconv, bytemuck::bytes_of(&ConvPush { n: ne as u32, inv_scale: inv5 }), ((ne as u32 + 63) / 64, 1, 1));
     gpu.barrier(cmd);
+    prof.mark(gpu, cmd, tb + 3);
+    prof.mark(gpu, cmd, tb + 4);
 
     let block_start = lw.layer % 6 == 0;
     if block_start {
@@ -1778,20 +1799,24 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
         gpu.dispatch(cmd, &lw.p_ffnnorm0, bytemuck::bytes_of(&NormPush { n: ne as u32, eps: cfg.eps }), (1, 1, 1));
     }
     gpu.barrier(cmd);
+    prof.mark(gpu, cmd, tb + 5);
+    prof.mark(gpu, cmd, tb + 6);
     gpu.dispatch(cmd, &lw.p_router, bytemuck::bytes_of(&GemvPush { n_rows: cfg.n_expert as u32, n_blocks: ne as u32 }), (cfg.n_expert as u32, 1, 1));
     gpu.barrier(cmd);
     gpu.dispatch(cmd, &lw.p_route, bytemuck::bytes_of(&RoutePush { n_expert: cfg.n_expert as u32, n_used: cfg.n_used as u32, w_scale: cfg.w_scale as f32 }), (1, 1, 1));
     gpu.barrier(cmd);
     let gu_rows = (2 * cfg.n_ff) as u32;
-    let gu_grid = if lw.gu_kind == 19 { (gu_rows + 6) / 7 } else { (gu_rows + 13) / 14 };
+    let gu_grid = if lw.gu_kind == 19 { (gu_rows + 27) / 28 } else { (gu_rows + 111) / 112 };
     gpu.dispatch(cmd, &lw.p_gu, bytemuck::bytes_of(&DynPush { n_rows: gu_rows, n_blocks: 9, rows_per_expert: gu_rows, x_stride: 0 }), (gu_grid, cfg.n_used as u32, 1));
     gpu.barrier(cmd);
     let n_total = (cfg.n_used * cfg.n_ff) as u32;
     gpu.dispatch(cmd, &act.p_situ, bytemuck::bytes_of(&SituPush { n_ff: cfg.n_ff as u32, n_total, n_experts: cfg.n_used as u32, beta: cfg.situ_beta as f32, lb: cfg.situ_lb as f32 }), ((n_total + 63) / 64, 1, 1));
     gpu.barrier(cmd);
-    let down_grid = if lw.down_kind == 42 { ((ne as u32 + 2) / 3, cfg.n_used as u32, 1) } else { (ne as u32, cfg.n_used as u32, 1) };
+    let down_grid = ((ne as u32 + 13) / 14, cfg.n_used as u32, 1);
     gpu.dispatch(cmd, &lw.p_down, bytemuck::bytes_of(&DynPush { n_rows: ne as u32, n_blocks: 18, rows_per_expert: ne as u32, x_stride: cfg.n_ff as u32 }), down_grid);
     gpu.barrier(cmd);
+    prof.mark(gpu, cmd, tb + 9);
+    prof.mark(gpu, cmd, tb + 10);
     gpu.dispatch(cmd, &act.p_wsum, bytemuck::bytes_of(&SumPush { n_experts: cfg.n_used as u32, n_embd: ne as u32 }), ((ne as u32 + 255) / 256, 1, 1));
     gpu.barrier(cmd);
     gpu.dispatch(cmd, &lw.p_ffnpost, bytemuck::bytes_of(&ConvPush { n: ne as u32, inv_scale: inv5 }), ((ne as u32 + 63) / 64, 1, 1));
@@ -1803,11 +1828,13 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
         gpu.cmd_copy(cmd, &act.layer, 0, &states[bo], 0, nbytes);
     }
     gpu.barrier(cmd);
+    prof.mark(gpu, cmd, tb + 11);
 }
 
-fn record_output(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, head: &HeadW, states: &[gpu::Buf]) {
+fn record_output(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, head: &HeadW, states: &[gpu::Buf], prof: &Prof) {
     let ne = cfg.n_embd;
     let nbytes = (ne * 4) as u64;
+    prof.mark(gpu, cmd, 768);
     for (i, s) in [0usize, 1, 6, 7, 8].iter().enumerate() {
         gpu.cmd_copy(cmd, &states[*s], 0, &act.states, (i * ne * 4) as u64, nbytes);
     }
@@ -1816,11 +1843,14 @@ fn record_output(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, head: 
     gpu.barrier(cmd);
     gpu.dispatch(cmd, &head.p_norm, bytemuck::bytes_of(&NormPush { n: ne as u32, eps: cfg.eps }), (1, 1, 1));
     gpu.barrier(cmd);
-    gpu.dispatch(cmd, &head.p_head, bytemuck::bytes_of(&GemvPush { n_rows: cfg.n_vocab as u32, n_blocks: 9 }), (((cfg.n_vocab as u32) + 6) / 7, 1, 1));
+    prof.mark(gpu, cmd, 769);
+    prof.mark(gpu, cmd, 770);
+    gpu.dispatch(cmd, &head.p_head, bytemuck::bytes_of(&GemvPush { n_rows: cfg.n_vocab as u32, n_blocks: 9 }), (((cfg.n_vocab as u32) + 27) / 28, 1, 1));
     gpu.barrier(cmd);
     gpu.dispatch(cmd, &head.p_soft, bytemuck::bytes_of(&SoftPush { n: cfg.n_unpadded as u32, cap: cfg.softcap }), (((cfg.n_unpadded as u32) + 255) / 256, 1, 1));
     gpu.barrier(cmd);
     gpu.dispatch(cmd, &head.p_arg, bytemuck::bytes_of(&StorePush { n: cfg.n_unpadded as u32 }), (1, 1, 1));
+    prof.mark(gpu, cmd, 771);
 }
 
 #[repr(C)]
@@ -1881,6 +1911,7 @@ fn main() -> Result<()> {
             (format!("{sd}/p1_l17/layer_out_gpu.bin"), 5),
             (format!("{sd}/p2_l11/layer_out_gpu.bin"), 6),
             (format!("{sd}/p2_l17/layer_out_gpu.bin"), 7),
+            (format!("{sd}/l4/layer_out_gpu.bin"), 8),
         ];
         let mut states = Vec::new();
         for _ in 0..9 { states.push(mk((cfg.n_embd * 4) as u64)?); }
@@ -1902,7 +1933,21 @@ fn main() -> Result<()> {
         };
         let rp = if layer == 12 { Some(if pass == 0 { 2 } else if pass == 1 { 4 } else { 6 }) } else if layer == 18 { Some(7) } else { None };
         let v = Visit { layer, pass, prev, extras, bank, block_out: bo, reset_prev: rp };
-        gpu.run(|cmd| record_visit(&gpu, cmd, &cfg, &act, &lw, &v, &states))?;
+        let profile = args.iter().any(|a| a == "--profile");
+        let (_, gpu_ms) = gpu.run_timed(|cmd| {
+            if profile { gpu.ts_reset(cmd); }
+            record_visit(&gpu, cmd, &cfg, &act, &lw, &v, &states, &Prof { enabled: profile }, 0);
+        })?;
+        if profile {
+            let ts = gpu.ts_read(12)?;
+            let names = ["depth/control", "attention", "ffn mix/control", "gate/up+situ", "down+wsum", "ffn post+add"];
+            for st in 0..6 {
+                let a = ts[2 * st];
+                let b = ts[2 * st + 1];
+                if b >= a { println!("single stage {st} {:<18} {:8.3} ms", names[st], gpu.ts_ms(b - a)); }
+            }
+            println!("single gpu {:.3} ms", gpu_ms);
+        }
         let out = bytes_to_f32(&gpu.download(&act.layer, (cfg.n_embd * 4) as u64)?);
         if let Some(dir) = &dump { std::fs::create_dir_all(dir)?; std::fs::write(format!("{dir}/single_{layer}_{pass}.bin"), f32_bytes(&out))?; }
         println!("single visit layer {layer} pass {pass} done");
@@ -1946,6 +1991,8 @@ fn main() -> Result<()> {
     let mut states = vec![x0_buf];
     for _ in 1..9 { states.push(mk((cfg.n_embd * 4) as u64)?); }
 
+    let profile = args.iter().any(|a| a == "--profile");
+    let prof = Prof { enabled: profile };
     let mut visits: Vec<Visit> = Vec::new();
     for l in 0..6 { visits.push(Visit { layer: l, pass: 0, prev: 8, extras: vec![], bank: None, block_out: if l == 5 { Some(1) } else { None }, reset_prev: None }); }
     for l in 6..=17 {
@@ -1965,13 +2012,37 @@ fn main() -> Result<()> {
     }
     println!("visits={} recording one command buffer", visits.len());
     let (rec_ms, gpu_ms) = gpu.run_timed(|cmd| {
-        for v in &visits {
-            record_visit(&gpu, cmd, &cfg, &act, &layers[v.layer], v, &states);
+        if profile { gpu.ts_reset(cmd); }
+        for (i, v) in visits.iter().enumerate() {
+            record_visit(&gpu, cmd, &cfg, &act, &layers[v.layer], v, &states, &prof, i as u32);
         }
-        record_output(&gpu, cmd, &cfg, &act, &head, &states);
+        record_output(&gpu, cmd, &cfg, &act, &head, &states, &prof);
     })?;
     let total_ms = rec_ms + gpu_ms;
     println!("record {:.2} ms  gpu {:.2} ms  total {:.2} ms  tok/s {:.3}", rec_ms, gpu_ms, total_ms, 1000.0 / total_ms);
+    if profile {
+        let ts = gpu.ts_read(772)?;
+        let names = ["depth/control", "attention", "ffn mix/control", "gate/up+situ", "down+wsum", "ffn post+add", "output mix/norm", "head+softcap+argmax"];
+        let mut sums = [0.0f64; 8];
+        for vi in 0..visits.len() {
+            for st in 0..6 {
+                let a = ts[vi * 16 + 2 * st];
+                let b = ts[vi * 16 + 2 * st + 1];
+                if b >= a { sums[st] += gpu.ts_ms(b - a); }
+            }
+        }
+        for st in 0..2 {
+            let a = ts[768 + 2 * st];
+            let b = ts[768 + 2 * st + 1];
+            if b >= a { sums[6 + st] += gpu.ts_ms(b - a); }
+        }
+        let mut tot = 0.0;
+        for i in 0..8 {
+            println!("stage {i} {:<20} {:8.3} ms", names[i], sums[i]);
+            tot += sums[i];
+        }
+        println!("stage sum {:.3} ms vs gpu {:.3} ms", tot, gpu_ms);
+    }
     let idxb = gpu.download(&head.idx, 4)?;
     let out_token = u32::from_le_bytes(idxb[..4].try_into().unwrap()) as usize;
     let logits = bytes_to_f32(&gpu.download(&head.capped, (cfg.n_unpadded * 4) as u64)?);
