@@ -1,0 +1,88 @@
+#version 450
+
+// Q6_K GEMV, repacked block = [ql:128][qh:64][scales:16][d:2][pad:2] = 212 B = 53 u32.
+// Row = n_blocks superblocks of 256 values. One workgroup per row, 64 threads.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer G { float g[]; };
+layout(binding = 4) readonly buffer PR { float prev[]; };
+layout(binding = 5) readonly buffer PC { float pc[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint block_start;
+    float inv_scale;
+} p;
+
+shared float xs[3072];
+shared float red[256];
+
+uint byte_at(uint word0, uint byte_index) {
+    uint word = w[word0 + (byte_index >> 2u)];
+    return (word >> (8u * (byte_index & 3u))) & 0xFFu;
+}
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+
+float sigmoid_safe(float v) {
+    return v >= 0.0 ? 1.0 / (1.0 + exp(-v)) : exp(v) / (1.0 + exp(v));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint nx = p.n_blocks * 256u;
+    for (uint i = tid; i < nx; i += 256u) { xs[i] = x[i] * sigmoid_safe(g[i]); }
+    barrier();
+    uint local_row = tid / p.n_blocks;
+    uint bfix = tid % p.n_blocks;
+    uint row = gl_WorkGroupID.x * 21u + local_row;
+    bool valid = local_row < 21u && row < p.n_rows;
+    float acc = 0.0;
+    if (valid) {
+        uint b = bfix;
+        uint base = (row * p.n_blocks + b) * 53u;
+        float d = unpackHalf2x16(w[base + 52u]).x;
+        float a = 0.0;
+        for (uint n = 0u; n < 2u; ++n) {
+            uint ql = base + n * 16u;
+            uint qh = base + 32u + n * 8u;
+            uint sc = base + 48u + n * 2u;
+            for (uint l = 0u; l < 32u; ++l) {
+                uint is = l >> 4u;
+                uint q1 = (byte_at(ql, l) & 0xFu) | ((byte_at(qh, l) & 3u) << 4u);
+                uint q2 = (byte_at(ql, l + 32u) & 0xFu) | (((byte_at(qh, l) >> 2u) & 3u) << 4u);
+                uint q3 = (byte_at(ql, l) >> 4u) | (((byte_at(qh, l) >> 4u) & 3u) << 4u);
+                uint q4 = (byte_at(ql, l + 32u) >> 4u) | (((byte_at(qh, l) >> 6u) & 3u) << 4u);
+                float s1 = float(s8(byte_at(sc, is + 0u)));
+                float s2 = float(s8(byte_at(sc, is + 2u)));
+                float s3 = float(s8(byte_at(sc, is + 4u)));
+                float s4 = float(s8(byte_at(sc, is + 6u)));
+                uint xo = b * 256u + n * 128u + l;
+                a += s1 * float(int(q1) - 32) * xs[xo];
+                a += s2 * float(int(q2) - 32) * xs[xo + 32u];
+                a += s3 * float(int(q3) - 32) * xs[xo + 64u];
+                a += s4 * float(int(q4) - 32) * xs[xo + 96u];
+            }
+        }
+        acc += d * a;
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid < 21u) {
+        uint r = gl_WorkGroupID.x * 21u + tid;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = tid * p.n_blocks;
+            for (uint i = 0u; i < p.n_blocks; ++i) { s += red[rb + i]; }
+            float post = (s + pc[3u + 4u * r] * s) * p.inv_scale;
+            y[r] = (p.block_start != 0u) ? post : prev[r] + post;
+        }
+    }
+}

@@ -1348,3 +1348,25 @@ approach; record it and pivot to the next representation. There is always anothe
 new KV synthesis, learned codecs, distillation, learned gates, different schedules,
 different hardware/constraints. Honesty still requires measured/projected/speculative
 labels.
+
+## 2026-11-28 - decode M14: 23.37 -> 35.0 tok/s on the validated graph
+
+Corrected-plan one-buffer graph, true 48 visits, same token 149877 and top5, final-norm
+cos 0.9999463 vs the M11 reference. Raw: results/raw/m14/fused2.txt. Commit: see below;
+docs/decode-opt.md.
+
+- Barrier regrouping alone: 35.19 -> 32.27 ms (26.05 -> 30.04 tok/s).
+- Warp head (one warp/row, 128 B coalesced, packed LUT): in-graph head ~6 -> 1-2 ms.
+- Fused O (attn*sigmoid(gate) + post-conv + residual) and fused wsum (post-conv + add):
+  -4 dispatches and -4 barriers per visit.
+- Parallel router top-8: the old selection was ONE thread doing 8x128 serial compares,
+  92 us of latency per visit = 4.4 ms/token. 92 -> 7.8 us, ids identical.
+- Full graph 28.58 ms = 34.995 tok/s.
+
+Honest gap: the graph's attention is the one-key token-0 kernel. Real 4K fast attention
+measures 0.266 ms/global visit and 0.186/SWA -> +9.57 ms/token, i.e. 27.0 tok/s
+projected. 30+ at a real 4K context is not met yet. Next: attn_fast3 (3 Q heads per KV
+head, one K/V load, 8 clusters x 16 lanes) needs <=0.12/0.08 ms to land 30+.
+Also: `--profile` never worked here, the AMD compute queue has timestampValidBits=0 and
+a timestamp wait hangs; gpu.rs now detects it. All numbers are isolated dispatches or
+ablations.

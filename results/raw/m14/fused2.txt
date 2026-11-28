@@ -1,0 +1,35 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+layer 0 weights 0.28 s
+layer 1 weights 0.41 s
+layer 2 weights 0.43 s
+layer 3 weights 0.41 s
+layer 4 weights 0.42 s
+layer 5 weights 0.56 s
+layer 6 weights 0.44 s
+layer 7 weights 0.49 s
+layer 8 weights 0.58 s
+layer 9 weights 0.61 s
+layer 10 weights 0.56 s
+layer 11 weights 0.67 s
+layer 12 weights 0.54 s
+layer 13 weights 0.49 s
+layer 14 weights 0.50 s
+layer 15 weights 0.51 s
+layer 16 weights 0.53 s
+layer 17 weights 0.45 s
+layer 18 weights 0.37 s
+layer 19 weights 0.42 s
+layer 20 weights 0.36 s
+layer 21 weights 0.36 s
+layer 22 weights 0.34 s
+layer 23 weights 0.38 s
+visits=48 recording one command buffer
+record 1.10 ms  gpu 27.48 ms  total 28.58 ms  tok/s 34.995
+token=149877 top5=[149877, 272, 1513, 3282, 916] logits=[19.603493, 19.504265, 19.288183, 19.211372, 19.069696]
