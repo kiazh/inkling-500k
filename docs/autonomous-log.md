@@ -1082,3 +1082,20 @@ Full 500K prefill budget: matmul 15.0-15.6 + global attention 113-114 + SWA 2.3 
 A device loss costs one chunk (~4 min). Commit 764d67a; docs/prefill-attn.md.
 
 Next: chunked prefill prototype using attn_prefill + prefill_gemm.
+
+## 2026-11-28 - Chunked prefill M1: 17,173 tok/s/layer, checkpoints work
+
+16,384 real tokens through real blk.5: **954.0 ms = 17,173 tok/s** (attention 728.4 ms,
+2.265 TFLOP/s; projections 156.6 ms). 8 global layers 2,147 tok/s; 24 layers 716 tok/s.
+Correctness 1.3-2.6e-6 vs f64; q4 KV 0/163,840 bytes differ.
+
+Checkpoint: one slot 21.02 MB, 4 shared global slots 84.09 MB; save 238.3 ms, reload
+208.3 ms; second 16K chunk runs directly on reloaded buffers (2,256.1 ms, 7,262 tok/s);
+32K attention first 8 queries 1.68e-5 relative. KV append-only.
+
+500K budget: attention 115.7 + matmul 15.3 + SWA 2.3 + KV 0.3 = **133.6 min** (1.02x the
+131-min). TDR: split attention into 64-block submits; stage R rows in 4KiB shared to avoid
+a 2.6x L1 stall at 500K. Remaining M2: per-layer types, depth mix, 48 slots. Commit
+b741e9b; docs/prefill-chunk.md.
+
+Next: multi-layer 16K chunk prefill.

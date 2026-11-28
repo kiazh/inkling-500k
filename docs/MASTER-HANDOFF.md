@@ -18,12 +18,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The live
   architecture path is **global cross-pass KV sharing**: +6.3% PPL and half the global KV,
-  a 32K quality-gated win. The llama.cpp 500K run still fails at **251,904/500,010
-  (50.4%)** with a flat-memory device hang after 9.68 h. But the custom prefill path now
-  projects **~131 min for 500K** (global attention 114 + matmul 15 + SWA/KV 2.6), with 16K
-  chunked prefill + append-only KV checkpoints to survive the hang. Early exit is rejected
-  (+72.8% PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x, and loop
-  reuse is illegal.
+  a 32K quality-gated win. The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with
+  a flat-memory device hang after 9.68 h. But the **chunked prefill prototype works**:
+  16K real tokens at 17,173 tok/s/layer, checkpoint save/reload verified, and 500K prefill
+  projects **133.6 min**. Early exit is rejected (+72.8% PPL), the novel KV codec failed
+  the 2% gate, llama.cpp spec is 0.136x, and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -206,6 +205,26 @@ path and the ~10 h device hang.
 Proposed plan: 16K-token chunked prefill, append-only KV checkpoints (84 MB/chunk with 4
 shared global slots), one pre-allocated ~4.4 GB arena, expert streaming, one command
 buffer per chunk, GPU router. A device loss costs one chunk (~4 min), not the run.
+
+**Chunked prefill prototype works.** 16,384 real tokens through real `blk.5` weights:
+**954.0 ms = 17,173 tok/s** for one global layer (attention 728.4 ms, 2.265 TFLOP/s;
+projections 156.6 ms). Eight global layers extrapolate to **2,147 tok/s**; 24 physical
+layers to **716 tok/s**. Correctness: every stage 1.3-2.6e-6 vs f64 CPU; q4 KV **0/163,840
+bytes differ**.
+
+Checkpoint: one slot 21.02 MB, four shared global slots **84.09 MB**; save 238.3 ms,
+reload 208.3 ms; the next 16K chunk runs directly on the reloaded buffers (2,256.1 ms =
+7,262 tok/s), first 8 queries vs f64 over the actual 32K cache 1.68e-5 relative. KV
+append-only.
+
+500K budget at the measured 1.77 TFLOP/s: global attention 115.7 + matmul 15.3 + SWA 2.3
++ KV 0.3 = **133.6 min (1.02x the 131-min budget)**. Per-query R/sink costs ~2.5%.
+
+Two edges found: (1) one attention dispatch covering all 256 query blocks at 32K keys
+(~4.9 TFLOP) causes a TDR; split into 64-block submits (~0.5 s each). (2) A dynamic global
+`rq` read in the key loop costs 2.6x at 500K; staging the workgroup's 64 R rows in 4 KiB
+shared restores 1.77 TFLOP/s. Remaining M2 work is host wiring: per-layer tensor types,
+attention-input depth mix, and 48 per-visit KV/conv slots.
 
 ## 1. Hardware and model
 
@@ -550,10 +569,11 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
-4. **Global cross-pass KV sharing: 32K win, 500K hangs at 50.4%.** ub128 reaches
-   251,904/500,010 in 9.68 h then device-hangs with flat memory. **Prefill attention PASS:**
-   8 global layers at 500K = 114 min at 1.795 TFLOP/s; full prefill budget ~131 min.
-   Next: 16K chunked prefill + append-only KV checkpoints so a device loss costs one chunk.
+4. **Global cross-pass KV sharing: 32K win, 500K hangs at 50.4%.** **Chunked prefill
+   prototype works:** 16K real tokens, one global layer, 17,173 tok/s; 8 global 2,147;
+   24 layers 716. Checkpoint 84 MB, save 238 ms, reload 208 ms; continuation verified.
+   500K prefill budget **133.6 min**. Next: multi-layer/48-slot host wiring, then the
+   full chunked 500K run.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -613,10 +633,10 @@ error, llama.cpp spec decodes at 0.136x, and cross-pass weight reuse is illegal.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
-(50.4%)** with a flat-memory device hang. But the custom prefill path now projects
-**~131 min for 500K** (attention 114, matmul 15, SWA/KV 2.6), and 16K chunked prefill with
-append-only KV checkpoints makes a device loss cost one chunk. The remaining build is the
-chunked prefill graph, not a bandwidth wall.
+(50.4%)** with a flat-memory device hang. But the **chunked prefill prototype works**:
+16K real tokens, one global layer, **17,173 tok/s**; 8 global 2,147; 24 layers 716.
+Checkpoint save 238 ms / reload 208 ms; continuation verified. 500K prefill projects
+**133.6 min**. Remaining M2 is the multi-layer/48-slot host wiring.
 
 The Rust engine runs the true 48 visits; the one-command-buffer graph measures **23.37
 tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.
