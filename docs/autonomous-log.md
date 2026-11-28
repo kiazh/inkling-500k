@@ -517,3 +517,19 @@ llama.cpp stop-pass comparison vs the Rust graph: prelude cos 0.99982, pass 0
 prelude is pass 1 (loop control). Final greedy Rust 149877 (" de") vs llama.cpp
 1513 ("tech"); top5 sets overlap but order differs. Clean 48-visit GPU-chain sum
 52.31 ms across 48 submits from m9r; m9r2 timing was contended. Not a tok/s.
+
+## 2026-11-28 - Track E M9: true 48 visits, host-routing wall
+
+True 48-visit order runs end-to-end for one token: prelude 0-5, core 6-17 pass 0/1/2,
+postlude 18-23, output mix, norm, 201024 head, softcap. All 48 checks pass, top-8 exact;
+worst layer 6.87e-5. Four bugs fixed: non-block-start residual join, block-start FFN mix,
+TRANSFER->COMPUTE barrier, global dynamic conv tap dyn[4*head].
+
+Clean GPU-chain sum 52.31 ms across 48 submits (avg 1.09, min 0.85, max 1.47); not a
+tok/s. Head gives greedy 149877 vs llama.cpp 1513; top5 overlaps. First drift pass 1
+(cos .99897 vs pass0 .99978), control/message path; expert margins 1e-4..1e-2 can flip
+the 8th expert.
+
+Blocker: 48 processes/submits + host MoE routing (download 128 logits, host top-8, upload
+experts). M10: GPU top-8 + dynamic expert-offset GEMV (mul_mat_id) + one command buffer.
+Commits 5c8370a, 0baf231, 016e15a, a775df2, c02fa05, 65c7abf.

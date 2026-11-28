@@ -360,12 +360,23 @@ M8 (`ce519e1`): pass-1 message mix `mix(bank=[blk5,blk11,blk17], bank_out=blk23,
 msg_query)` over 4 states x 4 queries is **2.50e-6** (rel 1.74e-7) on real weights. The
 control op remains 2.08e-6.
 
-**First failing edge:** the layer runner always computes one attention input and one FFN
-input; it has no path for controlled Q/K/V/FFN inputs, so it never reaches a pass-1 core
-layer. Remaining order: apply control to all three Q/K/V inputs and the FFN input, run
-blk.6 pass 1 vs CPU; 48 per-visit KV/conv slots; single-process prelude/pass0/1/2/postlude
-loop; output mix `[x0,blk5,blk11,blk17,cur]`, norm, head, softcap, sampler; then a
-process-local ms/token and tok/s.
+M9 (`5c8370a`, `0baf231`, `016e15a`, `a775df2`, `c02fa05`, `65c7abf`): the **true
+48-visit order runs end-to-end** for one token: prelude 0-5, core 6-17 pass 0/1/2,
+postlude 18-23, output mix `[x0,l5,p2_l11,p2_l17,post_l23]`, norm, head, softcap. All 48
+visits pass CPU-vs-GPU with top-8 exact; worst layer-out 6.87e-5. Four real bugs fixed:
+non-block-start residual join, block-start FFN mix, TRANSFER->COMPUTE barrier, and global
+dynamic conv tap `dyn[4*head]`.
+
+Clean GPU-chain sum is **52.31 ms across 48 submits** (avg 1.09 ms, min 0.85, max 1.47);
+that is GPU work, not a tok/s. The head on the corrected state gives greedy 149877
+(" de") vs llama.cpp 1513 ("tech"); top-5 overlaps. First drift is pass 1 (cos 0.99897
+vs pass 0 0.99978), the control/message path; expert-selection margins are 1e-4..1e-2, so
+small hidden-state differences can flip the 8th expert.
+
+**Blocker:** 48 processes/submits and host-side MoE routing. Every visit downloads 128
+router logits, picks top-8 on the host, and uploads eight expert matrices. A single command
+buffer needs GPU-side top-8 plus a dynamic expert-offset GEMV (llama.cpp `mul_mat_id`).
+The existing offset kernels take a fixed expert offset.
 
 Fast attention is ready but unwired: 0.252 ms at 4K global, 0.192 ms SWA. Head 40 GiB/s.
 
@@ -399,9 +410,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M8 pass-1 message mix 2.50e-6; first failing edge is the single-input
-   layer runner. M9: controlled Q/K/V/FFN inputs + blk.6 pass 1, 48 slots, single-process
-   48-visit loop, output mix/head/sampler, then a real ms/token.
+3. Engine Track E: M9 true 48 visits run, worst 6.87e-5, top-8 exact; GPU-chain sum
+   52.31 ms across 48 submits. M10: GPU-side top-8 routing + dynamic expert-offset GEMV
+   (`mul_mat_id`), one command buffer, process-local ms/token, then fix the pass-1 drift.
 4. Sparse KV: real 128K gate **done**. Per-head top 25% = 2.07% attention-output error
    (~15 ms/8); shared 25% q2 = **5.65% error** (~13.4 ms/8); <=8 ms not met. Next:
    global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/perplexity. If
