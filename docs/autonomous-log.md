@@ -862,3 +862,9 @@ grows). Active; no new job launched. No 40/50 claim.
 Clean ub128 run at 182,272 / 500,010 tokens (36.5%), 19,857.76 s, 9.18 tok/s. Passed
 143K and 122,880; pagefile 2,998 MiB, 2,212 MiB free. No failure. Prefill is slowing as
 context grows; remaining ~9-10 h at the current rate. Active; no new job. No 40/50 claim.
+
+## 2026-11-28 - ub128c 217K at 8.04 tok/s, no failure
+
+Clean ub128 run at 217,088 / 500,010 tokens (43.4%), 27,004.41 s, 8.04 tok/s. Passed
+182K; pagefile 2,991 MiB, 2,213 MiB free. No failure. Prefill continues to slow; remaining
+~10 h at the current rate. Active; no new job. No 40/50 claim.
