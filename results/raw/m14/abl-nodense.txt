@@ -1,0 +1,51 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+type 0: heap 1 10.72 GB DEVICE_LOCAL
+type 1: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT
+type 2: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT
+type 3: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED
+type 4: heap 1 10.72 GB DEVICE_LOCAL | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 5: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 6: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 7: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 8: heap 1 10.72 GB DEVICE_LOCAL
+type 9: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT
+type 10: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT
+type 11: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED
+type 12: heap 1 10.72 GB DEVICE_LOCAL | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 13: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 14: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 15: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+layer 0 weights 0.28 s
+layer 1 weights 0.29 s
+layer 2 weights 0.28 s
+layer 3 weights 0.28 s
+layer 4 weights 0.29 s
+layer 5 weights 0.37 s
+layer 6 weights 0.31 s
+layer 7 weights 0.35 s
+layer 8 weights 0.42 s
+layer 9 weights 0.41 s
+layer 10 weights 0.37 s
+layer 11 weights 0.42 s
+layer 12 weights 0.35 s
+layer 13 weights 0.35 s
+layer 14 weights 0.35 s
+layer 15 weights 0.37 s
+layer 16 weights 0.39 s
+layer 17 weights 0.41 s
+layer 18 weights 0.38 s
+layer 19 weights 0.45 s
+layer 20 weights 0.38 s
+layer 21 weights 0.36 s
+layer 22 weights 0.34 s
+layer 23 weights 0.44 s
+visits=48 recording one command buffer
+record 0.81 ms  gpu 24.58 ms  total 25.39 ms  tok/s 39.383
+token=105407 top5=[105407, 60878, 12, 109109, 114913] logits=[14.936463, 13.575653, 13.484961, 13.398899, 13.331632]

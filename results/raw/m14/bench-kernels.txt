@@ -1,0 +1,143 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+type 0: heap 1 10.72 GB DEVICE_LOCAL
+type 1: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT
+type 2: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT
+type 3: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED
+type 4: heap 1 10.72 GB DEVICE_LOCAL | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 5: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 6: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 7: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 8: heap 1 10.72 GB DEVICE_LOCAL
+type 9: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT
+type 10: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT
+type 11: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED
+type 12: heap 1 10.72 GB DEVICE_LOCAL | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 13: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 14: heap 1 10.72 GB DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+type 15: heap 0 8.51 GB HOST_VISIBLE | HOST_COHERENT | HOST_CACHED | DEVICE_COHERENT_AMD | DEVICE_UNCACHED_AMD
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.25 GB
+--- layer 0 visits=1 ctrl_visits=0 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+Q              0.0813     0.1646     71.4     0.0813      5806080
+K              0.3402     0.1963      0.0     0.3402            0
+V              0.2024     0.1546      0.0     0.2024            0
+R              0.2599     0.2143      0.0     0.2599            0
+sink           0.2630     0.2424      0.0     0.2630            0
+gate           0.3002     0.3295     19.3     0.3002      5806080
+O              0.2033     0.2839      0.0     0.2033            0
+norm_q         0.1364     0.3936      0.0     0.1364            0
+q4k            0.2314     0.1778      0.0     0.2314         4096
+relbias        0.2251     0.1744      0.0     0.2251            0
+attn           0.0950     0.2213      0.0     0.0950            0
+sigmul         0.2681     0.2018      0.0     0.2681            0
+postconv       0.1610     0.0016      0.0     0.1610            0
+router         0.0041     0.0017    290.8     0.0041      1179648
+route          0.0931     0.0029      0.0     0.0931            0
+gate/up        0.1087     0.1059     76.3     0.1087      8294400
+situ           0.0034     0.0015      0.0     0.0034            0
+down           0.0688     0.0628    405.2     0.0688     27869184
+wsum           0.0043     0.0015      0.0     0.0043            0
+ffnpost        0.0020     0.0011      0.0     0.0020            0
+add            0.0021     0.0014      0.0     0.0021            0
+--- layer 5 visits=1 ctrl_visits=0 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+Q              0.0919     0.0256     63.2     0.0919      5806080
+K              0.0185     0.0152      0.0     0.0185            0
+V              0.0187     0.0229      0.0     0.0187            0
+R              0.0125     0.2983     57.9     0.0125       725760
+sink           0.2145     0.2186      0.0     0.2145            0
+gate           0.1761     0.2770      0.0     0.1761            0
+O              0.5888     0.2798      0.0     0.5888            0
+norm_q         0.2342     0.1472      0.0     0.2342            0
+q4k            0.1610     0.3621      0.0     0.1610         4096
+relbias        0.0746     0.3827      0.0     0.0746            0
+attn           0.1945     0.3026      0.0     0.1945            0
+sigmul         0.1789     0.2493      0.0     0.1789            0
+postconv       0.2543     0.3213      0.0     0.2543            0
+router         0.1624     0.3534      7.3     0.1624      1179648
+route          0.1962     0.2315      0.0     0.1962            0
+gate/up        0.3643     0.3710     30.1     0.3643     10948608
+situ           0.0103     0.0015      0.0     0.0103            0
+down           0.1432     0.1379   1334.1     0.1432    191102976
+wsum           0.0044     0.0015      0.0     0.0044            0
+ffnpost        0.0022     0.0014      0.0     0.0022            0
+add            0.0021     0.0012      0.0     0.0021            0
+--- layer 11 visits=3 ctrl_visits=2 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+Q              0.1226     0.3026      0.0     0.3677            0
+K              0.1829     0.1892      0.0     0.5488            0
+V              0.0226     0.0150      0.0     0.0678            0
+R              0.0084     0.0064      0.0     0.0251            0
+sink           0.0087     0.0015      0.0     0.0261            0
+gate           0.0479     0.0430      0.0     0.1437            0
+O              0.0556     0.0540      0.0     0.1668            0
+norm_q         0.0057     0.0013      0.0     0.0170            0
+q4k            0.0025     0.0013      1.6     0.0076         4096
+relbias        0.0029     0.0014      0.0     0.0087            0
+attn           0.0030     0.0013      0.0     0.0089            0
+sigmul         0.0022     0.0014      0.0     0.0066            0
+postconv       0.0022     0.0014      0.0     0.0065            0
+router         0.0041     0.0018    286.3     0.0124      1179648
+route          0.0929     0.0023      0.0     0.2786            0
+gate/up        0.1068     0.0977    114.9     0.3205     12275712
+situ           0.0024     0.0015      0.0     0.0072            0
+down           0.1485     0.1360   1287.3     0.4454    191102976
+wsum           0.0056     0.0011      0.0     0.0167            0
+ffnpost        0.0019     0.0010      0.0     0.0058            0
+add            0.0019     0.0010      0.0     0.0056            0
+ctrl_rms       0.0044     0.0014      0.0     0.0088            0
+ctrl_down      0.0060     0.0017    197.0     0.0120      1179648
+ctrl_gain      0.0040     0.0027    146.9     0.0080       589824
+ctrl_apply     0.0022     0.0015      0.0     0.0044            0
+--- layer 18 visits=1 ctrl_visits=0 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+Q              0.0569     0.0326     70.0     0.0569      3981312
+K              0.0169     0.0092     95.7     0.0169      1622016
+V              0.0186     0.0173      0.0     0.0186            0
+R              0.0119     0.0041     60.8     0.0119       725760
+sink           0.0128     0.0009      0.0     0.0128            0
+gate           0.0363     0.0258    134.2     0.0363      4866048
+O              0.0478     0.0344    121.4     0.0478      5806080
+norm_q         0.0064     0.0012      0.0     0.0064            0
+q4k            0.0021     0.0009      1.9     0.0021         4096
+relbias        0.0025     0.0009      0.0     0.0025            0
+attn           0.0026     0.0009      0.0     0.0026            0
+sigmul         0.0017     0.0009      0.0     0.0017            0
+postconv       0.0015     0.0009      0.0     0.0015            0
+router         0.0038     0.0016    311.4     0.0038      1179648
+route          0.0931     0.0024      0.0     0.0931            0
+gate/up        0.0747     0.0653    146.6     0.0747     10948608
+situ           0.0020     0.0007      0.0     0.0020            0
+down           0.1491     0.1348   1281.5     0.1491    191102976
+wsum           0.0043     0.0007      0.0     0.0043            0
+ffnpost        0.0014     0.0007      0.0     0.0014            0
+add            0.0014     0.0006      0.0     0.0014            0
+--- layer 20 visits=1 ctrl_visits=0 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+Q              0.0560     0.0544      0.0     0.0560            0
+K              0.0245     0.0107     54.2     0.0245      1327104
+V              0.0169     0.0089     96.1     0.0169      1622016
+R              0.0115     0.0039     53.1     0.0115       608256
+sink           0.0083     0.0011      0.0     0.0083            0
+gate           0.0558     0.0327     71.4     0.0558      3981312
+O              0.0481     0.0325    101.1     0.0481      4866048
+norm_q         0.0053     0.0010      0.0     0.0053            0
+q4k            0.0022     0.0009      1.9     0.0022         4096
+relbias        0.0025     0.0010      0.0     0.0025            0
+attn           0.0027     0.0009      0.0     0.0027            0
+sigmul         0.0018     0.0009      0.0     0.0018            0
+postconv       0.0018     0.0007      0.0     0.0018            0
+router         0.0038     0.0013    307.0     0.0038      1179648
+route          0.0940     0.0019      0.0     0.0940            0
+gate/up        0.1148     0.1167    118.5     0.1148     13602816
+situ           0.0020     0.0010      0.0     0.0020            0
+down           0.0691     0.0622    403.1     0.0691     27869184
+wsum           0.0032     0.0010      0.0     0.0032            0
+ffnpost        0.0018     0.0008      0.0     0.0018            0
+add            0.0017     0.0007      0.0     0.0017            0

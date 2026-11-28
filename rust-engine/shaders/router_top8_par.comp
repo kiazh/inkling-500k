@@ -1,0 +1,80 @@
+#version 450
+
+// GPU MoE router: 128 logits -> top-8 ids + normalized weights.
+// Same math and tie-break (lowest index wins) as router_top8.comp, but the
+// 8x128 serial selection is replaced by a parallel tree reduction: the old
+// single-thread loop measured ~92 us of latency per visit (4.4 ms/token).
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer L { float logits[]; };
+layout(binding = 1) readonly buffer B { float bias[]; };
+layout(binding = 2) readonly buffer GS { float gu_scale[]; };
+layout(binding = 3) readonly buffer DS { float down_scale[]; };
+layout(binding = 4) buffer ID { uint ids[]; };
+layout(binding = 5) writeonly buffer EW { float eff_w[]; };
+layout(binding = 6) writeonly buffer GW { float gu_w[]; };
+
+layout(push_constant) uniform P {
+    uint n_expert;
+    uint n_used;
+    float w_scale;
+} p;
+
+shared float sel[128];
+shared float raw[128];
+shared uint used[128];
+shared float rv[128];
+shared uint ri[128];
+
+float sigmoid_safe(float x) {
+    if (x >= 0.0) { return 1.0 / (1.0 + exp(-x)); }
+    float e = exp(x);
+    return e / (1.0 + e);
+}
+
+void main() {
+    uint t = gl_LocalInvocationID.x;
+    if (t < p.n_expert) {
+        float l = logits[t];
+        sel[t] = sigmoid_safe(l) + bias[t];
+        raw[t] = sigmoid_safe(l);
+        used[t] = 0u;
+    }
+    barrier();
+
+    float sum = 0.0;
+    for (uint r = 0u; r < p.n_used; ++r) {
+        if (t < p.n_expert) {
+            rv[t] = used[t] == 0u ? sel[t] : -1e30;
+            ri[t] = t;
+        }
+        barrier();
+        for (uint s = 64u; s > 0u; s >>= 1u) {
+            if (t < s) {
+                float a = rv[t];
+                float b = rv[t + s];
+                uint ia = ri[t];
+                uint ib = ri[t + s];
+                if (b > a || (b == a && ib < ia)) { rv[t] = b; ri[t] = ib; }
+            }
+            barrier();
+        }
+        if (t == 0u) {
+            uint best = ri[0];
+            used[best] = 1u;
+            ids[r] = best;
+            sum += raw[best];
+        }
+        barrier();
+    }
+
+    if (t == 0u) {
+        float inv = sum > 0.0 ? 1.0 / sum : 0.0;
+        for (uint r = 0u; r < p.n_used; ++r) {
+            uint id = ids[r];
+            float w = raw[id] * inv * p.w_scale;
+            gu_w[r] = gu_scale[id];
+            eff_w[r] = w * down_scale[id];
+        }
+    }
+}

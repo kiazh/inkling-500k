@@ -1,0 +1,71 @@
+#version 450
+
+// Q8_0 GEMV, repacked block = [d:2][pad:2][qs:32] = 36 B = 9 u32.
+// Row = n_blocks blocks of 32 values. One workgroup per row, 64 threads.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer G { float g[]; };
+layout(binding = 4) readonly buffer PR { float prev[]; };
+layout(binding = 5) readonly buffer PC { float pc[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint block_start;
+    float inv_scale;
+} p;
+
+shared float xs[3072];
+shared float red[256];
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+
+float sigmoid_safe(float v) {
+    return v >= 0.0 ? 1.0 / (1.0 + exp(-v)) : exp(v) / (1.0 + exp(v));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint nx = p.n_blocks * 32u;
+    for (uint i = tid; i < nx; i += 256u) { xs[i] = x[i] * sigmoid_safe(g[i]); }
+    barrier();
+    uint local_row = tid / p.n_blocks;
+    uint bfix = tid % p.n_blocks;
+    uint row = gl_WorkGroupID.x * 2u + local_row;
+    bool valid = local_row < 2u && row < p.n_rows;
+    float acc = 0.0;
+    if (valid) {
+        uint b = bfix;
+        uint base = (row * p.n_blocks + b) * 9u;
+        float d = unpackHalf2x16(w[base]).x;
+        float a = 0.0;
+        uint xb = b * 32u;
+        for (uint j = 0u; j < 8u; ++j) {
+            uint q = w[base + 1u + j];
+            uint xo = xb + j * 4u;
+            a += float(s8(q)) * xs[xo];
+            a += float(s8(q >> 8u)) * xs[xo + 1u];
+            a += float(s8(q >> 16u)) * xs[xo + 2u];
+            a += float(s8(q >> 24u)) * xs[xo + 3u];
+        }
+        acc += d * a;
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid < 2u) {
+        uint r = gl_WorkGroupID.x * 2u + tid;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = tid * p.n_blocks;
+            for (uint i = 0u; i < p.n_blocks; ++i) { s += red[rb + i]; }
+            float post = (s + pc[3u + 4u * r] * s) * p.inv_scale;
+            y[r] = (p.block_start != 0u) ? post : prev[r] + post;
+        }
+    }
+}
