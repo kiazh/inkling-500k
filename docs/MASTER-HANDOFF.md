@@ -260,6 +260,34 @@ Attention-only was 1,576.5 ms; MoE adds ~2.0 s (55% of layer time). Checkpoint s
 those prefill GEMM variants are not ported. The 48-visit order also needs loop control and
 48 per-visit slots. No 500K projection from the 4-layer result.
 
+## 0h. 1M context budget
+
+KV at 1,048,576 tokens, 4 global slots (2 shared + 2 outer), 40 SWA:
+
+| Mode | Total KV | Verdict |
+|---|---:|---|
+| q4/q4 llama | 4,653 MiB | - |
+| q4/q4 engine-padded | **5,170 MiB** | fits |
+| q8/q8 shared only | **6,701 MiB** | fits |
+| q8/q8 uniform | 8,789 MiB | over |
+
+Engine 1M budget: KV 5,170 + dense 931.6 + embd 234.7 + staging 476.8 + workspace 286.1 =
+**7,099.2 MiB of 10,240**, leaving **2,628.8 MiB** expert cache after a 512 MiB reserve.
+q8-shared is 9,147.2 MiB, leaving only ~581 MiB cache; uniform q8 is 995 MiB over the card.
+
+Checkpoints: q4 80 MiB/chunk x 64 = 5.37 GB; q8-shared 112 MiB/chunk = 7.52 GB. A device
+loss costs one 16K chunk.
+
+llama.cpp at 1M is over by **1,265.8 MiB dedicated / 2,304.4 MiB GPU-visible** at best
+(ub64/ncmoe8); no ncmoe/ub placement closes it. All experts resident is 14,014.6 MiB,
+3,774.6 MiB over.
+
+Time: component budget 9.11 h, measured full path **40.3 h flat / ~68 h at the 500K late
+marginal**, over the 1,800-min ceiling; the 48-visit non-attention path is unmeasured. The
+500K device hang at 9.68 h is unresolved; checkpoints make it resumable, not fixed.
+
+**1M is capacity-feasible in the chunked engine, not time-feasible. 500K remains the target.**
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -613,8 +641,11 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    low-rank K/V is high-rank (rank-64 residual 35%); bias clamps for 128k/129k keys.
 7. Early exit **rejected** (+72.8% PPL); llama.cpp spec **parked** (0.136x); llama.cpp
    controls **done, neutral**. The 128K 19.76 tok/s baseline stands.
-8. End-to-end 500K/1M cold run only after global KV sharing or the engine graph works.
+8. End-to-end 500K/1M cold run only after the chunked prefill and 48-visit order work.
    No 40/50 claim before that.
+9. 1M context: **capacity-feasible in the chunked engine** (q4/q4 7,099 MiB, 2.63 GiB
+   expert cache; q8-shared 9,147 MiB/581 MiB cache), but **time-infeasible** (40-68 h vs
+   30 h) and llama.cpp is 1,266-2,304 MiB over. 500K remains the target.
 
 ## 8. Budget, constraints, do-not-claims
 
