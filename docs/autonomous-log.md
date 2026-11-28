@@ -1250,3 +1250,19 @@ Checkpoints q4 80 MiB/chunk x64 = 5.37 GB; q8-shared 7.52 GB. Time 9.11 h compon
 unresolved; checkpoints resumable. Commits 6895805, e85e422, 9c3efed; docs/1m-plan.md.
 
 1M: capacity-feasible only in chunked engine, not time-feasible. 500K remains target.
+
+## 2026-11-28 - chunked runner + quality harness ready
+
+Chunked runner (scripts/chunked-prefill.ps1, docs/chunked-runner.md, prefill-chunk
+--pos/--n-tokens/--load/--save/--json): 500K = 31 chunks (30x16384 + 8480); 84.10 MB per
+4 slots/chunk, 504.57 MB per 24 slots; totals 2.57 GB (4 slots) / 15.40 GB (24). 32K test
+168.19 MB/4 slots; 64K 2.02 GB/24. CPU mock injected device-lost on chunk 1, resumed from
+chunk 1 token 16384, completed with retries=1. GPU guard refuses if graph48/prefill-chain
+owns the GPU. Commit 65a49aa.
+
+Quality harness (scripts/quality_eval.py, docs/quality-eval.md): same patched binary,
+baseline vs global share, PPL 16,384 tokens, needle 4K/32K/128K, coherence-128, KV/decode/
+page-file; self-test 7/7, dry-run OK, guard correctly blocked while M4 held GPU. Commit
+708c39a, 20d75b1. No raw quality runs yet.
+
+No end-to-end 500K, no 40/50 claim.
