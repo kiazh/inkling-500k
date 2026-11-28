@@ -509,3 +509,11 @@ not a timing. Debugging the residual prelude divergence.
 
 Active: Track I xkv PPL, Track J attn-kvrep, Track E M9. llama-server 14060,
 attn-kvrep 16468. No new work launched by this checkpoint.
+
+## 2026-11-28 - Track E M9 reference bisection
+
+llama.cpp stop-pass comparison vs the Rust graph: prelude cos 0.99982, pass 0
+0.99978, pass 1 0.99897, final 0.99737. First measurable drift beyond the
+prelude is pass 1 (loop control). Final greedy Rust 149877 (" de") vs llama.cpp
+1513 ("tech"); top5 sets overlap but order differs. Clean 48-visit GPU-chain sum
+52.31 ms across 48 submits from m9r; m9r2 timing was contended. Not a tok/s.

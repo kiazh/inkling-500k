@@ -550,3 +550,10 @@ Global dynamic conv used dyn[head] instead of dyn[4*head]. Prelude cos vs
 llama.cpp 0.99778 -> 0.99982, final norm cos 0.99059 -> 0.99737. All 48 visits
 pass. Greedy 149877 vs llama.cpp 1513; top5 order still differs. The 305 ms
 chain sum in m9r2 was under GPU contention, not a timing.
+
+## Track E M9 bisection (2026-11-28)
+
+Reference cos vs llama.cpp: prelude 0.99982, pass0 0.99978, pass1 0.99897,
+final 0.99737. First drift beyond prelude is pass1 (control path). Greedy
+149877 vs llama.cpp 1513. Clean GPU-chain sum 52.31 ms / 48 submits (m9r);
+m9r2 timing contended. No single-process tok/s.

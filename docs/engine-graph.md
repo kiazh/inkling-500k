@@ -942,3 +942,41 @@ Raw: `results/raw/m9r2/` (48 visits), `results/raw/m9r2/head.txt`,
 `results/raw/m9r/ref-embedding.json` (llama.cpp reference). The m9r2 GPU-chain
 sum is 305 ms, measured while another track was using the GPU; it is not a
 valid timing.
+
+## M9 reference bisection (llama.cpp, same GGUF, token 1000)
+
+I added env-gated `INKLING_STOP_PASS` to the local llama.cpp loop graph and
+compared the output-norm at each stage against the Rust graph:
+
+| stage | states in the output mix | max_abs | cosine |
+|---|---|---:|---:|
+| prelude 0-5 | x0, l5 | 0.704 | 0.99982 |
+| pass 0 core | x0, l5, p0_l11, p0_l17 | 0.392 | 0.99978 |
+| pass 1 core | x0, l5, p1_l11, p1_l17 | 0.994 | 0.99897 |
+| final 48 visits | x0, l5, p2_l11, p2_l17, post_l23 | 1.14 | 0.99737 |
+
+The first measurable drift beyond the prelude is **pass 1** (the loop-control
+path); pass 0 is essentially the prelude error plus a little. The final top-1
+still differs:
+
+| | greedy | top5 |
+|---|---|---|
+| Rust | **149877** (" de") | 149877, 272, 1513, 257, 1287 |
+| llama.cpp | **1513** ("tech") | 1513, 149877, 272, 3282, 1287 |
+
+Rust logits 19.6454 / 19.5406 / 19.3579 / 18.9224 / 18.8814; llama.cpp
+logprobs -2.8397 / -2.8892 / -3.2017 / -3.4586 / -3.6252. The expert-selection
+margins on the prelude/core are 1e-4..1e-2, so a 0.1% hidden-state difference
+can flip the 8th expert and explain most of the remaining gap.
+
+## Timing
+
+The clean 48-visit GPU-chain sum from `results/raw/m9r` is **52.31 ms**
+(48 submits, avg 1.09 ms, min 0.85, max 1.47). The dynamic-tap fix changes one
+index only, so the kernel sequence cost is unchanged. The `m9r2` re-run was
+contended by Track G and its 171-305 ms sums are not timings.
+
+This is **not** a tok/s number: the visits are 48 processes and 48 submits.
+The single-process command-buffer runner is not landed; the exact edge is the
+one-layer-per-process layer runner, which needs the layer body extracted and
+per-visit buffers/pipelines kept alive. No 40/50 claim.
