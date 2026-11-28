@@ -980,3 +980,14 @@ This is **not** a tok/s number: the visits are 48 processes and 48 submits.
 The single-process command-buffer runner is not landed; the exact edge is the
 one-layer-per-process layer runner, which needs the layer body extracted and
 per-visit buffers/pipelines kept alive. No 40/50 claim.
+
+## Why the 48 visits are still 48 submits
+
+Each visit computes the router logits on the GPU, downloads 128 floats, selects
+the top-8 experts on the host, and uploads those 8 experts' gate/up and down
+rows before the FFN can run. That host round-trip and the per-visit weight
+upload are why the runner cannot record all 48 visits into one command buffer.
+The existing offset kernels (`nvfp4_gemv_off`, `q2_0_gemv_off`) take a fixed
+expert offset; a single-command-buffer graph needs GPU-side top-8 and a dynamic
+expert-offset GEMV (llama.cpp's `mul_mat_id` role). The measured 52.31 ms is
+therefore the sum of 48 submits, not a tok/s.
