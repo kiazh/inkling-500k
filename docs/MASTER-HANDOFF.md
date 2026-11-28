@@ -19,10 +19,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The live
   architecture path is **global cross-pass KV sharing**: +6.3% PPL and half the global KV,
   a 32K quality-gated win. The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with
-  a flat-memory device hang after 9.68 h. But the **chunked prefill prototype works**:
-  16K real tokens at 17,173 tok/s/layer, checkpoint save/reload verified, and 500K prefill
-  projects **133.6 min**. Early exit is rejected (+72.8% PPL), the novel KV codec failed
-  the 2% gate, llama.cpp spec is 0.136x, and loop reuse is illegal.
+  a flat-memory device hang after 9.68 h. But **chunked prefill works**: 24 pass-0 layers
+  at 16K = **1,389 tok/s** (4 layers 10,393), SWA fixed, checkpoints 504.57 MB, and the
+  500K prefill budget is **~134 min**. FFN/MoE and the 48-visit order remain. Early exit is
+  rejected (+72.8% PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x,
+  and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -226,26 +227,25 @@ Two edges found: (1) one attention dispatch covering all 256 query blocks at 32K
 shared restores 1.77 TFLOP/s. Remaining M2 work is host wiring: per-layer tensor types,
 attention-input depth mix, and 48 per-visit KV/conv slots.
 
-**Multi-layer prefill is blocked by the SWA window.** M2 wires 4 layers end to end (real
-types, depth mix, 48-slot KV/conv, checkpoint) and loads all 24 types; attention
-self-checks are 1.9-4.8e-6, and q4 is exact. 16K through 4 layers is **1,565 ms =
-10,469 tok/s**, but that is full-prefix SWA, not the model.
+**SWA fixed; multi-layer prefill is real.** The GPU window was correct. The failures were
+(1) a f64 reference bug that paired windowed scores with the wrong V indices, and (2) a
+batched window-copy path that started at the block-minimum window, ignored `q0` on chunk 1,
+and could underflow past `nkeys[b]`. All fixed in `attn_window.comp` / `window_copy.comp`.
 
-Exact bug: SWA 1024-window attention stops restricting at position 1024. Layer 0, 16K
-cache, GPU vs f64:
+Corrected 16K chunk results (attention sublayer only, pass-0, FFN/MoE excluded):
 
-| q0 | max_abs | cos |
-|---:|---:|---:|
-| 0 | 1.43e-6 | 1.0 |
-| 512 | 7.15e-6 | 1.0 |
-| **1024** | **8.170** | **0.7819** |
-| 8192 | 9.912 | 0.4755 |
-| 16376 | 11.09 | 0.4690 |
+| Chain | chunk 0 | chunk 1 (32K prefix) |
+|---|---:|---:|
+| 4 layers 0-3 | **1,576.5 ms = 10,393 tok/s** | 1,605.2 ms = 10,207 tok/s |
+| 24 pass-0 layers | **11,799.3 ms = 1,389 tok/s** | 17,196.1 ms = 953 tok/s |
 
-At q0=1024 the same output matches full-prefix attention at cos 0.999538. Both the batched
-and per-query kernels show it; a compile-time 1024 constant did not fix it. Largest correct
-chunk prefix is 512 queries. The global path is correct (window=0 at q0=16376: 6.9e-5,
-cos 1.0). No correct 16K 24-layer run until this is fixed.
+SWA layer-0 boundary vs f64: q0=0 1.43e-6; 512 1.00e-5; 1024 1.24e-5; 8192 9.54e-6;
+16376 7.15e-6; chunk 1 @16384 1.05e-5, all cos 1.0. Checkpoint: 4 slots 84.09 MB
+(624 ms write / 205 ms reload); 24 slots 504.57 MB (3.84 s / 1.24 s). All 24 layer types
+and depth mix run; attention self-checks 1.9-4.8e-6. Seven downstream stage diffs from
+1-2 q4 byte flips remain (worst 9.4e-2), quantization sensitivity, not wiring.
+
+Next: FFN/MoE and the 48-visit order; then the 500K chunked run.
 
 ## 1. Hardware and model
 
@@ -590,10 +590,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
-4. **Global cross-pass KV sharing: 32K win, 500K hangs at 50.4%.** **Chunked prefill
-   prototype works for one layer, but M2 is blocked:** SWA 1024-window does not restrict
-   at q0>=1024 (matches full-prefix at cos .999538); largest correct prefix 512. Global
-   path is correct. Fix the SWA window, then rerun 4/24-layer 16K and the 500K budget.
+4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
+   prefill 24-layer attention-only at 16K: 1,389 tok/s** (4 layers 10,393; chunk 1 953);
+   SWA fixed; checkpoints work (24 slots 504.57 MB). Next: FFN/MoE + 48 visits, then the
+   full chunked 500K run and decode.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -653,10 +653,9 @@ error, llama.cpp spec decodes at 0.136x, and cross-pass weight reuse is illegal.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
-(50.4%)** with a flat-memory device hang. But the **chunked prefill prototype works**:
-16K real tokens, one global layer, **17,173 tok/s**; 8 global 2,147; 24 layers 716.
-Checkpoint save 238 ms / reload 208 ms; continuation verified. 500K prefill projects
-**133.6 min**. Remaining M2 is the multi-layer/48-slot host wiring.
+(50.4%)** with a flat-memory device hang. But **chunked prefill works**: 24 pass-0 layers
+at 16K = **1,389 tok/s** (4 layers 10,393), SWA fixed, checkpoints 504.57 MB, 500K prefill
+budget ~134 min. FFN/MoE and the 48-visit order remain.
 
 The Rust engine runs the true 48 visits; the one-command-buffer graph measures **23.37
 tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.

@@ -1180,3 +1180,19 @@ Blocker: SWA 1024 window stops restricting at q0>=1024. q0 0/512 exact; q0=1024 
 8.170 cos .7819, and matches full-prefix at cos .999538; q0=16376 cos .4690. Both batched
 and per-query kernels; compile-time 1024 did not fix. Largest correct prefix 512. Global
 path exact (6.9e-5). Commit 5e50a89; docs/prefill-chain.md. No 40/50 claim.
+
+## 2026-11-28 - SWA fixed; 24-layer attention prefill 1,389 tok/s
+
+Root causes: (1) f64 reference filtered scores by window but decoded V by filtered-list
+index, pairing windowed scores with the first 1024 V; (2) batched window copy started at
+the block-minimum window, ignored q0 on chunk 1, and could underflow past nkeys[b]. Fixed
+in attn_window.comp/window_copy.comp.
+
+Corrected 16K (attention sublayer only, pass-0, no FFN/MoE): 4 layers 1,576.5 ms =
+10,393 tok/s (chunk1 10,207); 24 pass-0 11,799.3 ms = 1,389 tok/s (chunk1 953). SWA
+boundary q0 0/512/1024/8192/16376 = 1.43e-6/1.00e-5/1.24e-5/9.54e-6/7.15e-6, all cos 1.0.
+Checkpoints 4 slots 84.09 MB (624/205 ms); 24 slots 504.57 MB (3.84 s/1.24 s). All 24
+types/depth mix run; attention self-checks 1.9-4.8e-6; seven downstream diffs from 1-2 q4
+byte flips (worst 9.4e-2), quantization sensitivity. Commit 13942a3.
+
+Next: FFN/MoE + 48-visit order.
