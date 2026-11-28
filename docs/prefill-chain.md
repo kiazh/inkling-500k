@@ -1,4 +1,104 @@
-# Chunked prefill M2/M3: 4/24-layer chain, SWA fixed, 4-layer MoE
+# Chunked prefill M2/M3/M4: 4/24-layer chain, SWA fixed, full MoE
+
+## M4 addendum (2026-11-28): 24-layer full MoE at 449 tok/s
+
+### New expert GEMMs and the validation that found a real bug
+
+`prefill_gemm.comp` now has IQ2_XXS (16), IQ2_XS (17), IQ2_S (22) gate/up and
+NVFP4 (40) down, all selected by the existing per-expert `w_base` word offset.
+Packed blocks are the decode layouts: IQ2_XXS 68 B, IQ2_XS 76 B, IQ2_S 84 B,
+NVFP4 36 B. Three layout bugs were fixed before they reached the 24-layer run:
+
+- IQ2_XS/IQ2_S: scale bytes for groups 4-7 live in the next word
+  (`base + 17 + (gg>>2)`, `base + 19 + (gg>>2)`), not always `base + 17/19`.
+- NVFP4: the nibble half within a 16-value sub-block is `(p>>3)&1`, not `p>>4`.
+- IQ3_XXS (dense Q in layers 20-22): the pipeline was created with a 20-byte
+  push constant, truncating `w_base`; the kernel wrote exact zeros
+  (`cos=0.0`). Fixed to 24 bytes; standalone Q now matches f64 at
+  `max_abs=5.7e-6, cos=1.0`.
+
+Standalone expert checks (`--test-ffn`) on real GGUF rows: layers 4/11/19/20/22/23
+give gate/up **cos 1.0** (`max_abs` 8e-6..0.23, raw scale), SiTU `<=2e-5`, and
+down **cos 1.0** for both Q2_0 and NVFP4.
+
+### Memory: 24 layers stream, 4 stay resident
+
+24 layers of expert weights are **7.56 GB**, more than the 10 GB card can hold
+with the 4.6 GB of 16K activations. The host keeps full expert weights only for
+chains <=2 GB (the 4-layer path, 0.98 GB, unchanged at 4,495 tok/s). For 24
+layers, one layer's packed gate/up and down (max 223 MB + 191 MB) is uploaded
+into one shared buffer pair before that layer's FFN; one ExpGemm per expert type
+is bound to the shared buffers once. A persistent 256 MB staging buffer removes
+per-upload host allocations.
+
+Activation savings that made the 24-layer run fit: the SWA norm buffer aliases
+the Q norm buffer (-151 MB), and grouped-expert workspaces are sized to
+`m/8` rows (2,048 at 16K) with any larger expert tile split into several
+gather/GEMM/scatter batches (-396 MB). Peak measured use is **6.97 GB**; the
+observed allocation ceiling on this desktop is ~7.32 GB (DWM holds ~4 GB).
+
+Weight streaming costs **11.2 s per 16K chunk** (7.2 GB at ~0.65 GB/s), which is
+why wall time exceeds the GPU sum by that amount. This is the main M4 speed
+regression versus a resident 4-layer run.
+
+### 16-token validation, 24 layers
+
+- Router **top-8 ids: 0 mismatches on all 24 layers**; route-weight cos 1.0
+  (max_abs 4e-10 for layers 0-19, <=2.0e-5 for 20-23).
+- Attention self-check against f64 over the GPU's own q4 cache: <=2.4e-6 for
+  layers 18-23, <1e-5 across all 24.
+- Per-layer worst stage <=2e-3 on every layer except the known blk.3 cluster
+  (1e-2..3e-2) caused by the earlier 1-2 q4 byte flips; this is unchanged from
+  M3 and is not MoE wiring.
+
+### 16K result, 24 layers 0-23, full MoE
+
+| | chunk 0 | chunk 1 |
+|---|---:|---:|
+| wall | **36,476.8 ms = 449 tok/s** | 41,167.8 ms = 398 tok/s |
+| GPU sum | 25,225.4 ms | 30,660.9 ms |
+| attention-only M2 | 11,797 ms / 1,389 tok/s | 17,190 / 953 |
+| 4-layer full MoE M3 | 3,644.7 ms / 4,495 tok/s | 3,666.3 / 4,469 |
+
+MoE adds **13.4 s of GPU time** to the 24-layer 16K chunk (11.8 -> 25.2 s); the
+rest of the wall gap is expert-weight streaming. Chunk 1 is slower because the
+four global layers attend over 32K instead of 16K keys.
+
+Checkpoint: **21.05 MB/slot, 24 slots 505.23 MB**, write 3,710.6 ms, reload
+1,064.4 ms; append-only chunk-1 boundary **1.05e-5, cos 1.0**. Raw:
+`results/raw/prefill-chain/run33-moe24-small.txt`, `run34-moe24-16k.txt`.
+
+### 48-visit edge (not landed)
+
+The true order is prelude 0-5, core 6-17 pass 0/1/2, postlude 18-23, with
+controlled Q/K/V/FFN inputs, a 4-query message mix, and 48 per-visit KV/conv
+slots. None of that is in this host yet; only the pass-0 depth order is.
+
+The first hard number: 48 slots at the current 32K-key sizing is **2.01 GB** of
+KV versus 0.505 GB now (+1.50 GB), on top of the measured 6.97 GB peak. Even
+ring-buffering the 40 SWA slots to 1,088 keys (KV 392 MB) plus the two extra
+global-bank states and the 2n control buffer (+~0.6 GB) leaves under 0.4 GB
+headroom. No 48-visit tok/s is claimed.
+
+### 64K/128K/500K projection (24-layer pass-0 chain only)
+
+A single 64K/128K chunk cannot run: activations scale with m, so 64K needs
+~18 GB and 128K ~37 GB. The measured slope for successive 16K chunks is
+`wall_c = 31.786 + 4.691*(c+1)` seconds (global attention adds one 16K key
+block per chunk). This projects, for **24 layers, pass 0, full MoE**:
+
+| tokens | chunks | projected wall | tok/s |
+|---:|---:|---:|---:|
+| 64K | 4 | 174.1 s | 376 |
+| 128K | 8 | 423.2 s | 310 |
+| 500K | 31 | 3,312 s (55.2 min) | 151 |
+
+This is **not** the 48-visit model. Doubling the visits and the four global
+visits to eight, and re-streaming core experts three times, extrapolates to
+~6,620 s (110 min, ~76 tok/s) at 500K. That is a projection, not a run; no
+40/50 claim and no decode claim.
+
+---
 
 ## M3 addendum (2026-11-28): FFN/MoE for layers 0-3
 

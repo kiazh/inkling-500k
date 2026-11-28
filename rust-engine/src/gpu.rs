@@ -4,7 +4,11 @@
 use anyhow::{anyhow, Result};
 use ash::vk;
 use std::ffi::CStr;
+use std::sync::atomic::{AtomicU64, Ordering};
+pub static ALLOCATED: AtomicU64 = AtomicU64::new(0);
+pub static LIVE: AtomicU64 = AtomicU64::new(0);
 
+#[derive(Clone, Copy)]
 pub struct Buf {
     pub buffer: vk::Buffer,
     pub memory: vk::DeviceMemory,
@@ -27,7 +31,11 @@ pub struct Gpu {
     mem_props: vk::PhysicalDeviceMemoryProperties,
     pub name: String,
     pub timestamp_period: f32,
+    pub timestamps: bool,
+    pub no_barrier: bool,
+    pub barrier_lite: bool,
     query_pool: vk::QueryPool,
+    staging: Option<Buf>,
 }
 
 impl Gpu {
@@ -58,6 +66,11 @@ impl Gpu {
             }
         }
         let (pdev, name) = selected.ok_or_else(|| anyhow!("no discrete GPU found"))?;
+        let mem0 = unsafe { instance.get_physical_device_memory_properties(pdev) };
+        for i in 0..mem0.memory_heap_count as usize {
+            let h = mem0.memory_heaps[i];
+            println!("heap {i}: {:.2} GB flags={:?}", h.size as f64 / 1e9, h.flags);
+        }
 
         let qprops = unsafe { instance.get_physical_device_queue_family_properties(pdev) };
         let qfam = qprops
@@ -68,7 +81,16 @@ impl Gpu {
         let qinfo = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(qfam)
             .queue_priorities(&prio)];
-        let dev_info = vk::DeviceCreateInfo::default().queue_create_infos(&qinfo);
+        let exts = unsafe { instance.enumerate_device_extension_properties(pdev)? };
+        let mut want_exts: Vec<*const std::ffi::c_char> = Vec::new();
+        let mut have_budget = false;
+        for e in &exts {
+            let n = unsafe { CStr::from_ptr(e.extension_name.as_ptr()) }.to_string_lossy().into_owned();
+            if n == "VK_EXT_memory_budget" { want_exts.push(e.extension_name.as_ptr()); have_budget = true; }
+        }
+        let dev_info = vk::DeviceCreateInfo::default()
+            .queue_create_infos(&qinfo)
+            .enabled_extension_names(&want_exts);
         let device = unsafe { instance.create_device(pdev, &dev_info, None)? };
         let queue = unsafe { device.get_device_queue(qfam, 0) };
         let pool = unsafe {
@@ -88,8 +110,23 @@ impl Gpu {
             )?[0]
         };
         let mem_props = unsafe { instance.get_physical_device_memory_properties(pdev) };
+        let mut budget = vk::PhysicalDeviceMemoryBudgetPropertiesEXT::default();
+        let mut props2 = vk::PhysicalDeviceMemoryProperties2::default().push_next(&mut budget);
+        unsafe { instance.get_physical_device_memory_properties2(pdev, &mut props2) };
+        for i in 0..budget.heap_budget.len() {
+            if budget.heap_budget[i] > 0 {
+                println!("budget heap {i}: usage {:.2} GB budget {:.2} GB",
+                    budget.heap_usage[i] as f64 / 1e9, budget.heap_budget[i] as f64 / 1e9);
+            }
+        }
         let props = unsafe { instance.get_physical_device_properties(pdev) };
         let timestamp_period = props.limits.timestamp_period;
+        // The AMD Windows compute queue reports timestampValidBits=0; writing a
+        // timestamp then waiting on it hangs forever. Detect it instead of hanging.
+        let timestamps = qprops[qfam as usize].timestamp_valid_bits > 0;
+        if !timestamps {
+            println!("timestamps: unsupported on this compute queue (timestampValidBits=0); --profile disabled");
+        }
         let query_pool = unsafe {
             device.create_query_pool(
                 &vk::QueryPoolCreateInfo::default()
@@ -99,7 +136,9 @@ impl Gpu {
             )?
         };
 
-        Ok(Self { _entry: entry, instance, device, queue, cmd, mem_props, name, timestamp_period, query_pool })
+        let mut s = Self { _entry: entry, instance, device, queue, cmd, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None };
+        s.staging = Some(s.create_buffer(256 << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
+        Ok(s)
     }
 
     pub fn create_buffer(&self, size: u64, usage: vk::BufferUsageFlags, host: bool) -> Result<Buf> {
@@ -132,13 +171,19 @@ impl Gpu {
                     .allocation_size(req.size)
                     .memory_type_index(idx),
                 None,
-            )?
+            ).map_err(|e| anyhow!("allocate {} MiB on type {} (in use {:.2} GB, {} live) failed: {e}",
+                req.size / (1 << 20), idx,
+                ALLOCATED.load(Ordering::Relaxed) as f64 / 1e9, LIVE.load(Ordering::Relaxed)))?
         };
         unsafe { self.device.bind_buffer_memory(buffer, memory, 0)? };
+        ALLOCATED.fetch_add(req.size, Ordering::Relaxed);
+        LIVE.fetch_add(1, Ordering::Relaxed);
         Ok(Buf { buffer, memory, size })
     }
 
     pub fn destroy_buffer(&self, b: &Buf) {
+        ALLOCATED.fetch_sub(b.size, Ordering::Relaxed);
+        LIVE.fetch_sub(1, Ordering::Relaxed);
         unsafe {
             self.device.destroy_buffer(b.buffer, None);
             self.device.free_memory(b.memory, None);
@@ -197,11 +242,12 @@ impl Gpu {
 
     pub fn upload(&self, dst: &Buf, data: &[u8]) -> Result<()> {
         assert!(data.len() as u64 <= dst.size);
-        let staging = self.create_buffer(
-            data.len() as u64,
-            vk::BufferUsageFlags::TRANSFER_SRC,
-            true,
-        )?;
+        let reuse = data.len() as u64 <= (256 << 20);
+        let staging = if reuse {
+            self.staging.unwrap()
+        } else {
+            self.create_buffer(data.len() as u64, vk::BufferUsageFlags::TRANSFER_SRC, true)?
+        };
         unsafe {
             let ptr = self.device.map_memory(
                 staging.memory,
@@ -213,12 +259,17 @@ impl Gpu {
             self.device.unmap_memory(staging.memory);
         }
         self.copy_buffer(&staging, dst, data.len() as u64)?;
-        self.destroy_buffer(&staging);
+        if !reuse { self.destroy_buffer(&staging); }
         Ok(())
     }
 
     pub fn download_range(&self, src: &Buf, offset: u64, size: u64) -> Result<Vec<u8>> {
-        let staging = self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?;
+        let reuse = size <= (256 << 20);
+        let staging = if reuse {
+            self.staging.unwrap()
+        } else {
+            self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?
+        };
         self.run(|cmd| unsafe {
             self.device.cmd_copy_buffer(
                 cmd,
@@ -238,12 +289,17 @@ impl Gpu {
             std::ptr::copy_nonoverlapping(ptr as *const u8, out.as_mut_ptr(), size as usize);
             self.device.unmap_memory(staging.memory);
         }
-        self.destroy_buffer(&staging);
+        if !reuse { self.destroy_buffer(&staging); }
         Ok(out)
     }
 
     pub fn download(&self, src: &Buf, size: u64) -> Result<Vec<u8>> {
-        let staging = self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?;
+        let reuse = size <= (256 << 20);
+        let staging = if reuse {
+            self.staging.unwrap()
+        } else {
+            self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?
+        };
         self.copy_buffer(src, &staging, size)?;
         let mut out = vec![0u8; size as usize];
         unsafe {
@@ -256,7 +312,7 @@ impl Gpu {
             std::ptr::copy_nonoverlapping(ptr as *const u8, out.as_mut_ptr(), size as usize);
             self.device.unmap_memory(staging.memory);
         }
-        self.destroy_buffer(&staging);
+        if !reuse { self.destroy_buffer(&staging); }
         Ok(out)
     }
 
@@ -385,10 +441,12 @@ impl Gpu {
     }
 
     pub fn ts_reset(&self, cmd: vk::CommandBuffer) {
+        if !self.timestamps { return; }
         unsafe { self.device.cmd_reset_query_pool(cmd, self.query_pool, 0, 1024); }
     }
 
     pub fn ts_write(&self, cmd: vk::CommandBuffer, idx: u32) {
+        if !self.timestamps { return; }
         unsafe {
             self.device.cmd_write_timestamp(
                 cmd,
@@ -401,6 +459,7 @@ impl Gpu {
 
     pub fn ts_read(&self, count: u32) -> Result<Vec<u64>> {
         let mut v = vec![0u64; count as usize];
+        if !self.timestamps { return Ok(v); }
         unsafe {
             self.device.get_query_pool_results(
                 self.query_pool,
@@ -417,6 +476,26 @@ impl Gpu {
     }
 
     pub fn barrier(&self, cmd: vk::CommandBuffer) {
+        if self.no_barrier { return; }
+        if self.barrier_lite {
+            // Compute -> compute only. Cheaper than dragging TRANSFER stages in;
+            // copies on this engine's single queue are still ordered by submission.
+            let mb = vk::MemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                .dst_access_mask(vk::AccessFlags::SHADER_READ | vk::AccessFlags::SHADER_WRITE);
+            unsafe {
+                self.device.cmd_pipeline_barrier(
+                    cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[mb],
+                    &[],
+                    &[],
+                );
+            }
+            return;
+        }
         let mb = vk::MemoryBarrier::default()
             .src_access_mask(
                 vk::AccessFlags::SHADER_WRITE

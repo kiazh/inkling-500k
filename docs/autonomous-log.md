@@ -1,5 +1,39 @@
 # Autonomous log
 
+## 2026-11-28 M4: 24-layer full MoE at 449 tok/s; 48 visits still blocked
+
+Ported IQ2_XXS (16), IQ2_XS (17), IQ2_S (22) gate/up and NVFP4 (40) down into
+`prefill_gemm.comp` with the real per-expert `w_base`. Standalone checks on
+layers 4/11/19/20/22/23: gate/up cos 1.0, SiTU <=2e-5, down cos 1.0. Three
+layout bugs fixed: IQ2_XS/S group-4..7 scale words, NVFP4 nibble half
+`(p>>3)&1`, and the IQ3_XXS dense-Q pipeline push size (20 -> 24 bytes; the old
+20 truncated `w_base` and produced exact zeros, cos 0.0).
+
+Memory: 24 layers of expert weights are 7.56 GB, so 24 layers **stream** one
+layer at a time through a shared 223+191 MB buffer pair; the 4-layer path stays
+resident at 0.98 GB and its 4,495 tok/s is unchanged. Activation trims (SWA norm
+aliases Q norm; expert tiles capped at m/8 rows with splitting; 256 MB
+persistent staging) bring peak use to 6.97 GB. Streaming costs 11.2 s per 16K
+chunk.
+
+16-token validation: top-8 **0 mismatches on all 24 layers**, weight cos 1.0
+(<=2e-5), attention self-check <1e-5, per-layer worst stage <=2e-3 except the
+known blk.3 q4-flip cluster. 16K chunk: **chunk 0 36,476.8 ms = 449 tok/s**
+(GPU 25,225.4), chunk 1 41,167.8 ms = 398; attention-only was 1,389/953. MoE
+adds 13.4 s GPU. Checkpoint 505.23 MB for 24 slots, 1.06 s reload, boundary
+1.05e-5.
+
+48 visits did not land: controlled Q/K/V/FFN inputs, the 4-query message mix,
+and 48 per-visit slots are absent. First hard edge: 48 slots at 32K keys is
+2.01 GB KV vs 0.505 GB now (+1.50 GB) on a 6.97 GB peak; ring-buffered SWA slots
+(KV 392 MB) plus the control buffers still leave <0.4 GB. No 48-visit number.
+
+Projection for the 24-layer pass-0 chain from the measured chunk slope
+`31.786 + 4.691*(c+1)` s: 64K 174 s (376 tok/s), 128K 423 s (310), 500K 3,312 s
+(55 min, 151). A 48-visit extrapolation is ~6,620 s (110 min, ~76 tok/s). Not
+the model's 48-visit prefill; no 40/50 or decode claim. Raw:
+`run33-moe24-small.txt`, `run34-moe24-16k.txt`.
+
 ## 2026-11-28 M3: 4-layer MoE at 4,495 tok/s; 24-layer edge is IQ2/NVFP4
 
 Landed the real FFN/MoE for layers 0-3 on top of the attention chain: router
