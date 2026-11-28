@@ -178,16 +178,61 @@ but 523 MiB of dedicated headroom, less than ncmoe8.
 
 ## 500K cold run
 
+### Attempt 1: ncmoe8, ub256 (failed at 24.6%)
+
 Launched 2026-11-28 01:27 local as `xkv-cold-500k-global-ncmoe8` via
 `scripts/run-cold.ps1` with `-Server build/llama-b12810-xkv/build-vulkan/bin/
 llama-server.exe -KvShare global -Ncmoe 8 -Ctx 500512 -UBatch 256 -NPredict 256
--DeadlineMinutes 1800 -StallMinutes 15 -PagefileGrowthMiB 512`. Expected
-500,010 prompt tokens. Status is recorded in
-`results/raw/xkv-cold-500k-global-ncmoe8/` (`load.txt`, `heartbeat.txt`,
-`done.txt` or `failed.txt`, `watchdog.txt`).
+-DeadlineMinutes 1800 -StallMinutes 15 -PagefileGrowthMiB 512`.
 
-Do not claim 500K success or 40/50 tok/s from the allocation or the 32K run.
-The only accepted 500K claim is the end-to-end request result.
+It prefilled **122,880 / 500,010 tokens (24.6%)** in **10,765.06 s
+(2.99 h)** at **11.41 tok/s**, then failed:
+
+```
+184.17.107.629 E ggml_vulkan: device lost on Vulkan0
+184.17.110.821 E srv  update_slots: decode() failed: vk::Queue::submit: ErrorDeviceLost
+```
+
+Memory at failure (`counters.csv`, 04:31:51):
+
+| Metric | Value |
+|---|---:|
+| GPU adapter dedicated | 9,996.7 MB (9,533 MiB of 10,240) |
+| GPU adapter shared | 1,940.9 MB (1,851 MiB) |
+| Available RAM | 6,008 MB |
+| llama-server private bytes | 11,719 MB |
+| Page file | 3,076 MiB (before: 3,115; no growth) |
+
+This is **not** the baseline host-RAM failure. The stock ncmoe14 run failed at
+88,064 tokens (17.6%) with 4,120 MiB shared, 155 MiB available RAM, and
+53,171 hard faults/s. The global-share run reached **+34,816 tokens (+39.5%
+progress)**, was faster at the failure point (11.41 vs 10.36 tok/s), and had
+6.0 GB of host RAM free. It lost the Vulkan device with dedicated memory
+within ~700 MiB of the card limit. The failure is a GPU-side device loss, not
+a KV-allocation or host-swap failure.
+
+Attempt 1 is a **partial** result: 24.6% of the cold prompt, no completion, no
+decode measurement, no 40/50 claim.
+
+### Attempt 2: ncmoe8, ub128 (in progress)
+
+A smaller ubatch shrinks the compute buffer and buys dedicated headroom at the
+same KV. Allocation only, `-c 500512`:
+
+| Config | KV MiB | compute dev/host | adapter ded | adapter shared | avail RAM |
+|---|---:|---:|---:|---:|---:|
+| ub256 | 2,256.75 | 1,362.77 / 739.89 | 9,509.4 | 1,851.0 | 2,463.6 |
+| **ub128** | **2,256.75** | **944.70 / 369.94** | **9,091.0** | **1,412.5** | **2,040.7** |
+
+The 418 MiB smaller compute buffer moves dedicated from 9,509 to 9,091 MiB,
+leaving 1,149 MiB below the 10,240 MiB card. Retry tag
+`xkv-cold-500k-global-ncmoe8-ub128`, same 1,800-minute budget, launched
+2026-11-28 04:38 local. Results are in
+`results/raw/xkv-cold-500k-global-ncmoe8-ub128/`.
+
+Do not claim 500K success or 40/50 tok/s from the allocation, the 32K run, or
+the 24.6% partial. The only accepted 500K claim is the end-to-end request
+result.
 
 ## Reproduction
 

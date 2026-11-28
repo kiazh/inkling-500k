@@ -18,6 +18,348 @@
       "progress": 0.01,
       "seconds": 227.12,
       "tok_s": 27.05
+    },
+    {
+      "tokens": 8192,
+      "progress": 0.02,
+      "seconds": 310.14,
+      "tok_s": 26.41
+    },
+    {
+      "tokens": 10240,
+      "progress": 0.02,
+      "seconds": 395.19,
+      "tok_s": 25.91
+    },
+    {
+      "tokens": 12288,
+      "progress": 0.02,
+      "seconds": 481.29,
+      "tok_s": 25.53
+    },
+    {
+      "tokens": 14336,
+      "progress": 0.03,
+      "seconds": 570.21,
+      "tok_s": 25.14
+    },
+    {
+      "tokens": 16384,
+      "progress": 0.03,
+      "seconds": 661.65,
+      "tok_s": 24.76
+    },
+    {
+      "tokens": 18432,
+      "progress": 0.04,
+      "seconds": 755.05,
+      "tok_s": 24.41
+    },
+    {
+      "tokens": 20480,
+      "progress": 0.04,
+      "seconds": 851.05,
+      "tok_s": 24.06
+    },
+    {
+      "tokens": 22528,
+      "progress": 0.05,
+      "seconds": 949.31,
+      "tok_s": 23.73
+    },
+    {
+      "tokens": 24576,
+      "progress": 0.05,
+      "seconds": 1049.81,
+      "tok_s": 23.41
+    },
+    {
+      "tokens": 26624,
+      "progress": 0.05,
+      "seconds": 1152.72,
+      "tok_s": 23.1
+    },
+    {
+      "tokens": 28672,
+      "progress": 0.06,
+      "seconds": 1257.65,
+      "tok_s": 22.8
+    },
+    {
+      "tokens": 30720,
+      "progress": 0.06,
+      "seconds": 1364.67,
+      "tok_s": 22.51
+    },
+    {
+      "tokens": 32768,
+      "progress": 0.07,
+      "seconds": 1474.19,
+      "tok_s": 22.23
+    },
+    {
+      "tokens": 34816,
+      "progress": 0.07,
+      "seconds": 1586.45,
+      "tok_s": 21.95
+    },
+    {
+      "tokens": 36864,
+      "progress": 0.07,
+      "seconds": 1700.18,
+      "tok_s": 21.68
+    },
+    {
+      "tokens": 38912,
+      "progress": 0.08,
+      "seconds": 1817.35,
+      "tok_s": 21.41
+    },
+    {
+      "tokens": 40960,
+      "progress": 0.08,
+      "seconds": 1936.73,
+      "tok_s": 21.15
+    },
+    {
+      "tokens": 43008,
+      "progress": 0.09,
+      "seconds": 2058.0,
+      "tok_s": 20.9
+    },
+    {
+      "tokens": 45056,
+      "progress": 0.09,
+      "seconds": 2181.07,
+      "tok_s": 20.66
+    },
+    {
+      "tokens": 47104,
+      "progress": 0.09,
+      "seconds": 2307.3,
+      "tok_s": 20.42
+    },
+    {
+      "tokens": 49152,
+      "progress": 0.1,
+      "seconds": 2435.19,
+      "tok_s": 20.18
+    },
+    {
+      "tokens": 51200,
+      "progress": 0.1,
+      "seconds": 2565.06,
+      "tok_s": 19.96
+    },
+    {
+      "tokens": 53248,
+      "progress": 0.11,
+      "seconds": 2706.92,
+      "tok_s": 19.67
+    },
+    {
+      "tokens": 55296,
+      "progress": 0.11,
+      "seconds": 2901.31,
+      "tok_s": 19.06
+    },
+    {
+      "tokens": 57344,
+      "progress": 0.11,
+      "seconds": 3102.82,
+      "tok_s": 18.48
+    },
+    {
+      "tokens": 59392,
+      "progress": 0.12,
+      "seconds": 3306.51,
+      "tok_s": 17.96
+    },
+    {
+      "tokens": 61440,
+      "progress": 0.12,
+      "seconds": 3512.24,
+      "tok_s": 17.49
+    },
+    {
+      "tokens": 63488,
+      "progress": 0.13,
+      "seconds": 3719.85,
+      "tok_s": 17.07
+    },
+    {
+      "tokens": 65536,
+      "progress": 0.13,
+      "seconds": 3930.38,
+      "tok_s": 16.67
+    },
+    {
+      "tokens": 67584,
+      "progress": 0.14,
+      "seconds": 4143.47,
+      "tok_s": 16.31
+    },
+    {
+      "tokens": 69632,
+      "progress": 0.14,
+      "seconds": 4357.91,
+      "tok_s": 15.98
+    },
+    {
+      "tokens": 71680,
+      "progress": 0.14,
+      "seconds": 4574.68,
+      "tok_s": 15.67
+    },
+    {
+      "tokens": 73728,
+      "progress": 0.15,
+      "seconds": 4794.02,
+      "tok_s": 15.38
+    },
+    {
+      "tokens": 75776,
+      "progress": 0.15,
+      "seconds": 5016.3,
+      "tok_s": 15.11
+    },
+    {
+      "tokens": 77824,
+      "progress": 0.16,
+      "seconds": 5241.4,
+      "tok_s": 14.85
+    },
+    {
+      "tokens": 79872,
+      "progress": 0.16,
+      "seconds": 5467.82,
+      "tok_s": 14.61
+    },
+    {
+      "tokens": 81920,
+      "progress": 0.16,
+      "seconds": 5706.15,
+      "tok_s": 14.36
+    },
+    {
+      "tokens": 83968,
+      "progress": 0.17,
+      "seconds": 5945.24,
+      "tok_s": 14.12
+    },
+    {
+      "tokens": 86016,
+      "progress": 0.17,
+      "seconds": 6179.17,
+      "tok_s": 13.92
+    },
+    {
+      "tokens": 88064,
+      "progress": 0.18,
+      "seconds": 6415.34,
+      "tok_s": 13.73
+    },
+    {
+      "tokens": 90112,
+      "progress": 0.18,
+      "seconds": 6652.86,
+      "tok_s": 13.54
+    },
+    {
+      "tokens": 92160,
+      "progress": 0.18,
+      "seconds": 6891.14,
+      "tok_s": 13.37
+    },
+    {
+      "tokens": 94208,
+      "progress": 0.19,
+      "seconds": 7131.88,
+      "tok_s": 13.21
+    },
+    {
+      "tokens": 96256,
+      "progress": 0.19,
+      "seconds": 7376.35,
+      "tok_s": 13.05
+    },
+    {
+      "tokens": 98304,
+      "progress": 0.2,
+      "seconds": 7623.49,
+      "tok_s": 12.89
+    },
+    {
+      "tokens": 100352,
+      "progress": 0.2,
+      "seconds": 7875.11,
+      "tok_s": 12.74
+    },
+    {
+      "tokens": 102400,
+      "progress": 0.2,
+      "seconds": 8126.57,
+      "tok_s": 12.6
+    },
+    {
+      "tokens": 104448,
+      "progress": 0.21,
+      "seconds": 8379.54,
+      "tok_s": 12.46
+    },
+    {
+      "tokens": 106496,
+      "progress": 0.21,
+      "seconds": 8635.06,
+      "tok_s": 12.33
+    },
+    {
+      "tokens": 108544,
+      "progress": 0.22,
+      "seconds": 8893.16,
+      "tok_s": 12.21
+    },
+    {
+      "tokens": 110592,
+      "progress": 0.22,
+      "seconds": 9153.93,
+      "tok_s": 12.08
+    },
+    {
+      "tokens": 112640,
+      "progress": 0.23,
+      "seconds": 9417.08,
+      "tok_s": 11.96
+    },
+    {
+      "tokens": 114688,
+      "progress": 0.23,
+      "seconds": 9681.99,
+      "tok_s": 11.85
+    },
+    {
+      "tokens": 116736,
+      "progress": 0.23,
+      "seconds": 9948.87,
+      "tok_s": 11.73
+    },
+    {
+      "tokens": 118784,
+      "progress": 0.24,
+      "seconds": 10218.94,
+      "tok_s": 11.62
+    },
+    {
+      "tokens": 120832,
+      "progress": 0.24,
+      "seconds": 10490.76,
+      "tok_s": 11.52
+    },
+    {
+      "tokens": 122880,
+      "progress": 0.25,
+      "seconds": 10765.06,
+      "tok_s": 11.41
     }
   ]
 }

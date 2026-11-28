@@ -9,3 +9,4 @@ threads_batch=8
 ubatch=256
 ready=True load_s=13.55
 expected_tokens=500010
+pf_after_MiB=3071 request_s=11040.94

@@ -29,5 +29,11 @@ build/llama-b12810-xkv (mode none reproduces stock PPL exactly).
 
 ## 500K cold run
 
-Tag xkv-cold-500k-global-ncmoe8. Launched 2026-11-28 01:27 local.
+Attempt 1: tag xkv-cold-500k-global-ncmoe8, ub256. Failed at 122,880/500,010
+(24.6%) after 10,765 s at 11.41 tok/s, `vk::Queue::submit: ErrorDeviceLost`.
+Dedicated 9,996.7 MB, shared 1,940.9 MB, free RAM 6,008 MB, page file 3,076
+MiB (before 3,115). GPU-side device loss, not host RAM.
+
+Attempt 2: tag xkv-cold-500k-global-ncmoe8-ub128, ub128. Compute 944.70 MiB,
+adapter dedicated 9,091.0 MiB (1,149 MiB headroom). Launched 04:38 local.
 See load.txt, heartbeat.txt, done.txt/failed.txt.
