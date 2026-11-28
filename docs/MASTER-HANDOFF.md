@@ -250,10 +250,22 @@ Findings: per-expert `.scale` is required on layers 0-19 (ignoring it makes the 
 too large); the GGUF open was 41 s from per-string seeks and is now 4.6 ms; `packHalf2x16`
 truncates on this AMD driver, so the q4 scale needs explicit f16 RNE to be byte-exact.
 
-Still missing for a model: blk.1 attention-depth mix, general multi-key softmax with the
-bias table/zero sink, conv state; loop control; IQ2_XXS/XS/S + NVFP4 expert down inside
-the engine; Q4_K/Q5_K/IQ3_XXS dense GEMV; IQ4_XS output head; sampling; 24 layers x 3 core
-passes at 4K.
+M3 extends the engine to sequences and multiple layers:
+
+| M3 result | Measurement |
+|---|---|
+| blk.0 SWA, 8 tokens (growing q4 KV, conv state, bias, sink) | attention **1.39e-6**, attn out **7.15e-7**, q4 append 0 mismatches |
+| blk.5 global, 8 tokens (separate Q/K/V norms, dynamic conv) | attention **4.77e-6**, attn out **2.29e-5** (rel 3.4e-7) |
+| Forced window=4 | passes (1.24e-6), output changes, mask exercised |
+| blk.0 -> blk.1 chain (attention depth mix) | final **1.91e-6**, top-8 exact |
+| IQ4_XS output head / IQ2_XXS / IQ2_XS / IQ2_S rows | 3.18e-7 / 2.93e-3 / 7.81e-3 / 1.47e-3 (rel ~1e-7) |
+| Visit plan | 48 visits, 48 slots, 8 global / 40 SWA; q4 KV 240 MiB at 4K, 4.82 GiB at 500K |
+| Sampler stub | greedy, temp, top-k, top-p, seeded draw; self-test passes |
+
+Still missing for the 4K 24-layer graph: **NVFP4 down** (no kernel), **Q4_K/Q5_K** dense
+GEMV (no kernel), **IQ3_XXS** (no kernel/table), the 1024-key shared-score cap (needs
+chunked/online softmax), the full 201024-row output head, and sampler wiring. Those are
+the M4 blockers, not correctness failures.
 
 Commands:
 
@@ -285,8 +297,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: blk.1 attention-depth mix, multi-key softmax with bias table/zero sink,
-   conv state; then 24 layers x 3 core passes at 4K.
+3. Engine Track E: M3 done (8-token multi-key, blk.0->blk.1, type coverage, 48-visit plan,
+   sampler stub). M4 blockers: NVFP4 down, Q4_K/Q5_K, IQ3_XXS, chunked attention beyond
+   1024 keys, full 201024-row head, sampler wiring; then the 24-layer 4K run.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust

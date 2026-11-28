@@ -138,3 +138,11 @@ results/raw/visit-plan.txt.
 deterministic LCG draw; self-test passes on fixed logits (probs sum 1, greedy 1,
 top2 [1,2], top_p80 [1,2]). Not yet connected to the output head. Raw:
 results/raw/sample-stub.txt.
+
+## 2026-11-27 late - Track E M3 complete
+
+Commits `98542c6` (multi-key + blk.0->blk.1), `b0824a3` (IQ4_XS/IQ2 types),
+`7ce6038` (48-visit plan), `4c6e966` (sampler), `329e797` (next milestone).
+The 4K 24-layer run is intentionally blocked until M4: NVFP4 down, Q4_K/Q5_K,
+IQ3_XXS, a >1024-key chunked attention kernel, the full output head, and sampler
+wiring. No speed claim.
