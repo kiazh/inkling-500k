@@ -1288,3 +1288,13 @@ Recommended 3.5 GiB static + 448 MiB LRU + 64 MiB stage: replay 16.4 MB/token, 1
 All-core pinning costs 96.6 MB/7.6 ms; use value-density (897 core + 701 outer). Serial
 model 35.1 ms = 28.5 tok/s; 4 GiB/500K fit 10.50 GB vs 10.74. Commit 28fb02d;
 docs/expert-prefetch.md. This supports ~30 tok/s, not 40/50.
+
+## 2026-11-28 - 50 is at the edge after global KV sharing
+
+Corrected budget: dense KV 7.466 GB/token = 34.2 tok/s at 255; global cross-pass sharing
+cuts it to 5.1619 GB/token = 20.24 ms = **49.4 tok/s at 255 GB/s**. 40 is feasible if the
+engine approaches 255; 50 is a 1-2% efficiency margin, not a physics wall. The old levers
+still fail (early exit +72.8% PPL, sparse 5.65%, spec 0.136x, loop reuse illegal), but the
+shared-KV byte budget is the opening. Next invention: cross-layer KV sharing/synthesis
+(global layers 5/11/17/23) to cut the remaining 2.3 GB global KV, then kernel efficiency
+toward 255+. No 50 claim.
