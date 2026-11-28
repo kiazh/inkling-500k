@@ -182,6 +182,17 @@ expected to hang or time out.
 8.9027, k5v5 8.8991, k8v8 8.886 vs q4/q4 8.9100 and unshared 8.3848. The quality cost is
 the sharing approximation, not KV quantization. q8q8 also exceeds the 3.0 GB KV gate.
 
+**Prefill GEMM is solved, and it is not the wall.** `prefill_gemm.comp` (128 rows x 64
+tokens, dequant tile once, 4x8 micro-tile) reaches 4.1-4.9 TFLOP/s and is 7-27x faster
+than per-token GEMV at M=256: Q8_0 9.3x, Q6_K 27.1x, q4_0 7.0x, IQ1_S 8.1x. The full
+500K weight matmul projects to **898-939 s = 15.0-15.6 min**.
+
+But matmul is **1.3%** of the observed ub128 **138.3 ms/token**. The other ~136 ms is
+attention/KV/routing/launch/host. The ub128 cumulative projection is 1,152 min (fits the
+1,800-min budget), but the slowing tail projects 1,943 min (1.08x over); ub64 is ~37 h
+(1.23x over). The two remaining walls are **prefill attention/non-matmul** and the
+**flat-memory device hang at ~10 h**.
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -525,11 +536,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
-4. **Global cross-pass KV sharing: 32K win, 500K fails at 50.4%.** PPL +6.27/6.39%; 32K
-   decode 31.14. ub128 reaches 251,904/500,010 in 9.68 h then device-hangs with flat
-   memory. ub64 is 18% slower, projects 37 h > 30 h budget. KV precision variants do not
-   recover the +6% (k8v4 8.9048, k8v8 8.886 vs q4/q4 8.9100). The prefill wall is now the
-   blocker, not decode.
+4. **Global cross-pass KV sharing: 32K win, 500K fails at 50.4%.** ub128 reaches
+   251,904/500,010 in 9.68 h then device-hangs with flat memory; ub64 projects 37 h.
+   Prefill GEMM is solved (15 min for 500K matmul) but is 1.3% of 138 ms/token. The
+   remaining wall is prefill attention/non-matmul plus the ~10 h device hang.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;

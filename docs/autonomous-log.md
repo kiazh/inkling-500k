@@ -979,3 +979,15 @@ cannot close it.
 
 Docs: `docs/prefill-gemm.md`. Raw: `results/raw/prefill-gemm/run1.txt`, `run2.txt`
 (run 2 within 1%). No 40/50 claim and no end-to-end 500K claim.
+
+## 2026-11-28 - Prefill GEMM: 4.1-4.9 TFLOP/s, but 1.3% of prefill
+
+prefill_gemm.comp (128 rows x 64 tokens, dequant tile once, 4x8 micro-tile) at M=256:
+Q8_0 9.3x, Q6_K 27.1x, q4_0 7.0x, IQ1_S 8.1x over GEMV; 4.1-4.9 TFLOP/s; rel err
+1.5-3.3e-6. 500K matmul projects 898-939 s (15 min). But matmul is 1.3% of the observed
+ub128 138.3 ms/token; ~136 ms is attention/KV/routing/launch/host. Cumulative projection
+1,152 min fits 1,800, tail 1,943 min (1.08x over), ub64 ~37 h. Commit ab696d5;
+docs/prefill-gemm.md.
+
+Next: batched prefill attention (flash, q4 KV, causal, 500K, batch 64/128/256), target
+>=1 TFLOP/s (8 layers ~225 min). Device hang still needs checkpoint/resume.
