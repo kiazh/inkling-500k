@@ -284,6 +284,7 @@ fn main() -> Result<()> {
         (n_ctx * Q8_ENGINE.bytes_per_key) as f64 / MIB);
     println!("NOTE: llama.cpp allocates 1,280 SWA cells per layer, not 1,024; +25% on the");
     println!("      SWA row (q4 56.25 MiB). The 1M projection below uses the exact 1,024 ring.");
+    println!("Engine q8 rows are byte projections; the engine's implemented KV path is q4.");
 
     println!();
     println!("== KV totals by context (llama-packed q4/q8; engine padded in brackets) ==");

@@ -105,6 +105,12 @@ rounding), not 1,024; that is why the measured 500K q4 KV is 2,256.75 MiB
 (4,608 + 56.25). The exact 1,024 ring is used for the engine and for the table
 above.
 
+The engine's implemented KV path is q4 (`q4_append_rows.comp`, `attn_q4.comp`);
+the engine q8 rows are byte projections, not a kernel claim. q8 KV is implemented
+in the llama.cpp patch (`INKLING_KV_PREC`). A 1M engine run would also need the
+attention/append kernels exercised at a 1M stride; the measured prototypes stop
+at 32K and the 500K projections.
+
 **q8 semantics.** `q8/q8 shared` is the measured `INKLING_KV_PREC=k8v8` mode:
 only slots 11 and 17 are q8; slots 5 and 23 stay q4, and the 40 SWA slots stay
 q4. `q8/q8 all` is a uniform-q8 upper bound that the patch does not implement.

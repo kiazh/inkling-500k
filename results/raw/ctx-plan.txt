@@ -38,6 +38,7 @@ q8/q8 per global layer: 2176.000 MiB (2.282 GB); 4 slots 8704.000 MiB
 engine q4 per layer: 1280.000 MiB; engine q8 per layer: 2304.000 MiB
 NOTE: llama.cpp allocates 1,280 SWA cells per layer, not 1,024; +25% on the
       SWA row (q4 56.25 MiB). The 1M projection below uses the exact 1,024 ring.
+Engine q8 rows are byte projections; the engine's implemented KV path is q4.
 
 == KV totals by context (llama-packed q4/q8; engine padded in brackets) ==
 ctx         q4 global     q4 SWA     q4 total     q8s global      q8s total    q8all total
