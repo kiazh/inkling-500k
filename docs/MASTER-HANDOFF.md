@@ -634,9 +634,17 @@ detects it instead of hanging.
 
 Caveat: the graph's attention is still the one-key token-0 stub. Real 4K fast attention
 costs 0.266 ms/global visit + 0.186/SWA -> **+9.57 ms/token = 27.0 tok/s projected**, so
-the 34.995 is not a true 4K number. The next GPU batch (rel-bias table precompute,
-`attn_fast_b`, full `--ctx 4096` per-layer KV) is written and waiting for the GPU. No 30+
-at real 4K yet; no 50 claim.
+the 34.995 is not a true 4K number.
+
+Two measured rejections: precomputed relative-bias table is correct (1.25e-8) but **slower**
+(0.671 vs 0.440 ms at 4096 keys) - the 16-term dot is L1-resident, the table lookup is a worse
+access pattern; not wired. A compute-only barrier gave wrong results and was slower.
+
+New hypothesis/kernel: 4096 keys at 0.266 ms is ~770 ns/key/cluster, one DRAM round trip per
+key with zero memory-level parallelism. `attn_fast_smem.comp` stages 64-key K/V tiles (10 KB)
+in shared memory so 64 keys are in flight. The next GPU batch validates it and compares
+`attn_fast` vs `attn_fast_smem` at 4096/1024. To reach 30+ at true 4K it needs <=~0.12 ms
+global / ~0.08 ms SWA. No 30+ claim yet; no 50 claim.
 
 Commands:
 
