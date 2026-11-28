@@ -1,8 +1,9 @@
 # Engine graph: Inkling 2 Mini, one layer to full model
 
-Status: Milestone 1 complete (2026-11-27, Track E). A real blk.0 MoE path runs from
-the GGUF on the RX 6700 and matches a CPU reference built from the same bytes.
-This file is the per-op inventory and the exact gap list for Milestones 2-3.
+Status: Milestones 1-2 complete (2026-11-27, Track E). A real blk.0 MoE path and
+the full blk.0 attention sublayer (token 0) run from the GGUF on the RX 6700 and
+match CPU references built from the same bytes.
+This file is the per-op inventory and the exact gap list for Milestones 3+.
 
 ## What runs today
 
@@ -222,29 +223,20 @@ MISS (no kernel).
 | 43 | logit softcap | logits, 30 | logits | MISS (elementwise) |
 | 44 | sample | logits | token | MISS |
 
-Kernel gaps, priority order for Milestone 2:
+Kernel gaps, priority order. Items 1-4 were completed in Milestone 2; the M1
+snapshot status column above is kept for history.
 
-1. pointwise suite: per-head L2 clip with channel scale, per-head RMS, sigmoid,
-   residual add, softcap (one shader with modes is enough).
-2. conv4 (static and dynamic taps) with a small history state, token 0 uses tap 3.
-3. BF16 GEMV (sink + global conv projections).
-4. relative-bias table build ([16x1025] x [16x24]) and the bias/sink-aware
-   single-token attention; the q4 KV cache build can be deferred to the multi-token
-   path because token 0 has one key.
-5. depth mix (2-state for blk.0 FFN).
-6. IQ4_XS GEMV for the output head (and a row gather for embeddings).
+1. DONE: per-head L2 clip with channel scale, per-head RMS, sigmoid, BF16 GEMV.
+2. DONE for token 0: conv tap 3. The general 4-tap conv with history/dynamic taps
+   is still missing.
+3. DONE: relative-bias row 0, sink fold, one-key attention, q4_0 KV cache build.
+4. Remaining: general multi-key softmax/attention with the bias table, conv state,
+   depth mix (2-state for blk.0 FFN), ffn_post_conv + residual add.
+5. IQ4_XS GEMV for the output head (and a row gather for embeddings).
+6. Top-k on GPU, sampling.
 
 Milestone 3 additionally needs: Q4_K Q5_K IQ3_XXS GEMV, NVFP4 down, loop control,
 the two extra core passes, 24 layers, and the 4K attention path with q4 KV.
-
-## Next milestone
-
-M2: run the full blk.0 attention sublayer plus the FFN depth mix for one token,
-with the same CPU-vs-GPU discipline. Token 0 has exactly one KV entry, so RoPE is
-irrelevant (the model has none anyway), the convs reduce to a single tap, and the
-softmax has one real key plus a zero sink. This isolates the dense path, clip
-semantics, relative bias row 0, and the depth mix without needing the multi-token
-KV cache. Then duplicate the layer for 4K.
 
 ## Milestone 2: full blk.0 attention sublayer (token 0)
 
@@ -307,3 +299,13 @@ Caveats, all deliberate for token 0:
 
 New kernels: `head_norm` (clip/RMS per head), `conv_t0`, `q4_build`,
 `attn_t0_q4`, `rel_bias_t0`, `bf16_gemv`, `sigmoid_mul`.
+
+## Next milestone
+
+M3: connect the attention sublayer and the MoE into one complete blk.0 layer for
+token 0: ffn depth mix (2-state: norm(inpSA), norm(attn_out)) -> ffn_norm -> MoE
+(done) -> ffn_post_conv (tap 3) -> residual add. The router needs one host sync
+between the dense phase and the expert phase. Then the same layer for blk.1 to
+exercise the per-layer `attn_res_query` depth mix and the varying expert types,
+then 24 layers x 3 core passes at 4K with the general multi-key softmax and conv
+state.
