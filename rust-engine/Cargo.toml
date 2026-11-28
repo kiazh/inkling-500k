@@ -55,3 +55,11 @@ path = "src/bin/head-test.rs"
 [[bin]]
 name = "nvfp4-bench"
 path = "src/bin/nvfp4-bench.rs"
+
+[[bin]]
+name = "depth-test"
+path = "src/bin/depth-test.rs"
+
+[[bin]]
+name = "control-test"
+path = "src/bin/control-test.rs"

@@ -1,0 +1,35 @@
+#version 450
+
+// Row-wise RMS norm without weight. One workgroup per row, 256 threads.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    float eps;
+} p;
+
+shared float red[256];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint t = gl_LocalInvocationID.x;
+    uint base = row * p.n;
+    float s = 0.0;
+    for (uint i = t; i < p.n; i += 256u) {
+        float v = x[base + i];
+        s += v * v;
+    }
+    red[t] = s;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (t < st) { red[t] += red[t + st]; }
+        barrier();
+    }
+    float inv = 1.0 / sqrt(red[0] / float(p.n) + p.eps);
+    for (uint i = t; i < p.n; i += 256u) {
+        y[base + i] = x[base + i] * inv;
+    }
+}

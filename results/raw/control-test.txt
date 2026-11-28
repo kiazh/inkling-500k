@@ -1,0 +1,8 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+gate rms: max_abs=1.907e-6 rel=9.198e-8
+down: max_abs=4.207e-7 rel=1.503e-7
+gain raw: max_abs=1.681e-6 rel=2.054e-7
+forget raw: max_abs=7.275e-7 rel=1.118e-7
+control out: max_abs=2.077e-6 rel=2.316e-7
+RESULT: PASS

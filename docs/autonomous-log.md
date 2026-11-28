@@ -189,3 +189,10 @@ workgroup: 0.259 s -> 0.006 s (40.0 GiB/s); all 201024 logits still validate at
 7.75e-7. Re-validated type kernels after the dispatch change (Q4_K 4.50e-7,
 Q5_K 3.52e-7, IQ3 3.37e-7). Raw: results/raw/nvfp4-bench.txt,
 results/raw/head-test.txt, results/raw/type-test/all-types.txt.
+
+## 2026-11-27 late - Track E M5 increment 1
+
+General depth mix (5 states x 3 queries) 2.30e-6; loop control op with real blk.6
+weights: gate 1.91e-6, down 4.21e-7, gain 1.68e-6, forget 7.28e-7, output 2.08e-6.
+Two M5 blockers removed. Next: global layer 5 (3 norms, dynamic conv, 3-query
+mix), IQ2/NVFP4 expert wiring, 48-slot manager, 4K prefill.

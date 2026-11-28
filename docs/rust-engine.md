@@ -481,3 +481,9 @@ NVFP4 down GEMV measures 45.3 GB/s on 49,152 real rows. The IQ4_XS output-head
 kernel was reworked from one row per workgroup (9 active threads) to 7 rows x 9
 blocks (63 threads): 0.259 s -> 0.006 s (40.0 GiB/s), all 201024 logits still at
 7.75e-7. All type kernels revalidated after the dispatch change.
+
+## Track E M5 increment 1 (2026-11-27 late)
+
+General depth mix up to 8 states / 3 queries: 2.30e-6 on 5 real states and the
+real 3-query attn_res_query. Loop control with real blk.6 weights: 2.08e-6 output
+after rms -> ctrl_down -> gain/forget tanh. Both ops are CPU-vs-GPU validated.

@@ -616,3 +616,37 @@ states, 3 queries), the global-layer Q/K/V norm + dynamic conv + tau path, the
 loop-control op for core visits 2-3, and a 48-slot KV/conv manager with a batched
 4K prefill. The type kernels, 4K online attention, full head, and 4-layer prefix
 are ready.
+
+## M5 increment 1: general depth mix and loop control
+
+### General depth mix (`depth_mix.comp`)
+
+Up to 8 states and 3 queries: normalize each state, score against each query,
+softmax over states, weighted sum. Validated with 5 real normalized token
+embeddings and the real `blk.5.attn_res_query` (3 queries) and
+`blk.23.ffn_res_query` (1 query). Raw `results/raw/depth-test.txt`.
+
+| Case | max_abs | rel |
+|---|---:|---:|
+| 5 states x 3 queries | 2.30e-6 | 1.27e-7 |
+| 5 states x 1 query | 2.62e-6 | 1.47e-7 |
+
+### Loop control (`rms_rows.comp`, `control_apply.comp`)
+
+Real `blk.6.loop_q_ctrl_down/gain/forget` weights, cur/message = normalized token
+embeddings 1000/1001. Chain: rms_norm([cur;message]) -> ctrl_down [4608,64] ->
+ctrl_gain/forget [64,2304] -> `cur - tanh(forget)*cur + tanh(gain)*message`.
+Raw `results/raw/control-test.txt`.
+
+| Stage | max_abs | rel |
+|---|---:|---:|
+| gate RMS | 1.91e-6 | 9.20e-8 |
+| down | 4.21e-7 | 1.50e-7 |
+| gain raw | 1.68e-6 | 2.05e-7 |
+| forget raw | 7.28e-7 | 1.12e-7 |
+| control output | 2.08e-6 | 2.32e-7 |
+
+These remove two M5 graph blockers. Still open for M5: the global-layer branch
+(separate Q/K/V norms, dynamic conv, 3-query attention mix), IQ2/NVFP4 expert
+wiring in the layer runner, 48-slot state manager, batched 4K prefill, fast
+attention, and the 24-layer output mix.
