@@ -487,3 +487,25 @@ Fixed in shader + CPU ref. Prelude vs llama.cpp: max_abs 6.19 -> 0.704, cos
 All 48 visits still pass; output greedy 149877, llama.cpp greedy 1513, top5 set
 overlaps but order differs. m9r2 GPU-chain sum 305 ms was measured under GPU
 contention and is not a timing. Raw results/raw/m9r2/.
+
+## 2026-11-28 - architecture branch: first wins
+
+Track I (cross-pass KV sharing): global-layer sharing gives PPL **8.9100** vs the
+8.3848 3-pass baseline (+6.3%, inside the 10% gate). SWA sharing is 10.1929 (+21.6%,
+fail); pass1-only variant failed to decode. If this holds at 32K/500K, global KV goes
+from 8 visits to 4 (~4.6 -> 2.3 GB) and total traffic ~5.1 GB/token -> 50 tok/s at
+255 GB/s. This is the first architecture change that passes a quality gate.
+
+Track J (novel KV): bias-only and bias+sketch selection fail (Bias-256 mass 5.8%,
+mean err 0.64; PCA rank-64 K/V residual still 0.35/0.33). The hybrid exact+low-rank
+codec works: exact q4 K/V for a shared top-4096 set + rank-32 K sketch + rank-64 V
+tail = **68.57 B/key (2.1x compression)**, 94.7% mass, **1.45% mean / 6.8% max**
+attention-output error. Worst-head 6.8% needs work, but a 2x KV cut at <2% mean is real.
+
+Track E M9: true 48 visits run, all layer checks pass, top-8 exact. Dynamic conv tap fix
+improved prelude cos 0.99778 -> 0.99982 and final cos 0.99059 -> 0.99737. Greedy token
+still differs from llama.cpp (149877 vs 1513); 305 ms GPU-chain sum was under contention,
+not a timing. Debugging the residual prelude divergence.
+
+Active: Track I xkv PPL, Track J attn-kvrep, Track E M9. llama-server 14060,
+attn-kvrep 16468. No new work launched by this checkpoint.
