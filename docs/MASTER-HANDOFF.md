@@ -303,6 +303,25 @@ over the engine ceiling**; ncmoe14 is 3,317 MiB over the card. A single 4.4 GB p
 everything is 3,291.1 MiB short; splitting KV/states out is the design that has **zero
 shortfall**.
 
+## 0i. Expert cache and prefetch
+
+316 clean decode tokens, 30 host-layer visits/token (layers 0-13, core 6-13 three times):
+
+- Reuse distance p50 **245 MiB**, p90 **1,172 MiB**; 81.5% of repeats within 4 tokens,
+  36.5% within the same token.
+- Per-layer top-64 experts cover **95.4%** of requests (91.5-97.7%). A 4 GiB cache covers
+  ~58% of weights but **~96% of requests**.
+- Predictors are weak: prev-visit 53.9%, prev-token 47.1%, prev-layer 49.1%, union 60.1%;
+  exact set match <1%. On actual misses only 24-30% are predicted; full-set prefetch
+  raises PCIe bytes ~75% to cut the demand path ~25%.
+- Recommended 4 GiB layout: 3.5 GiB static pin (visit-weighted popularity) + 448 MiB LRU
+  + 64 MiB stage. Replay: **16.4 MB/token, 1.3 ms** at 12.7 GB/s; static 4 GiB 32 MB/2.5 ms;
+  LRU 22.6 MB/1.8 ms.
+- Do **not** pin all 3x core: all-core costs 96.6 MB/token / 7.6 ms; value-density gives
+  897 core + 701 outer entries at 3.5 GiB and 16-32 MB cold.
+- Serial estimate **35.1 ms = 28.5 tok/s** from the 33.8 ms floor + 1.3 ms PCIe. This is a
+  model, not a run. 4 GiB/500K fit is 10.50 GB against the 10.74 GB card.
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -663,6 +682,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    30 h) and llama.cpp is 1,266-2,304 MiB over. 500K remains the target.
 10. Arena: **16K/500K design fits** at 7,691.1 MiB (1,739.9 headroom); expert stream
     4,201.9 MiB/chunk at 346.9 ms (1.6% of GEMM), 14.2x margin. Zero shortfall.
+11. Expert cache: 4 GiB covers ~96% of requests but only 58% of weights; replay 16.4
+    MB/token / 1.3 ms; serial model **28.5 tok/s**. Predictors <60%, exact match <1%;
+    do not pin all 3x core. This supports a ~30 tok/s ceiling, not 40/50.
 
 ## 8. Budget, constraints, do-not-claims
 
