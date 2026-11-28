@@ -217,8 +217,13 @@ included; no end-to-end 500K run.
 C:\Users\kiash\inkling-500k\rust-engine
   Cargo.toml
   src/main.rs              GGUF parser / dump
+  src/gguf.rs              fast GGUF reader (4.6 ms open)
+  src/gpu.rs               shared Vulkan helpers
   src/bin/budget.rs        500K cache/overlap budget
   src/bin/vk-bench.rs      Vulkan kernel benchmarks
+  src/bin/layer-test.rs    real blk.0 MoE path vs CPU
+  src/bin/layer-attn.rs    real blk.0 attention + full layer
+  tools/dequant-ref.c      llama.cpp dequant reference harness
   shaders/q4_gemv.comp     q4 MoE GEMV (187 GB/s)
   shaders/iq1s_gemv.comp   IQ1_S dequant GEMV (57 GB/s)
   shaders/q2_0_gemv.comp   Q2_0 dequant GEMV (83 GB/s)
@@ -228,6 +233,27 @@ C:\Users\kiash\inkling-500k\rust-engine
   target/release/...
 ```
 
+## 6b. Engine graph status (Track E)
+
+The engine now runs real GGUF layers, not just kernels:
+
+| Milestone | Result |
+|---|---|
+| blk.0 MoE (embd, norms, router top-8, IQ1_S gate/up, per-expert scale, SiTU, Q2_0 down, route sum) | **2.0e-6** final vs f64 CPU |
+| blk.0 attention (Q6_K Q, Q8_0 K/V/O/R, BF16 sink, clips, V RMS, token-0 conv, rel-bias, q4 KV, one-key attention, gate, post-conv) | **2.86e-6** |
+| Complete blk.0 layer (attention + depth mix + MoE + post-conv + residual) | **1.43e-6**, top-8 exact, 1.06 ms GPU chain |
+| q4 KV cache build | **byte-identical** to llama.cpp `quantize_row_q4_0_ref` |
+| Q8_0 / Q6_K GEMV | 4.2e-7 / 8.6e-7 on all rows |
+
+Findings: per-expert `.scale` is required on layers 0-19 (ignoring it makes the MoE 1e4x
+too large); the GGUF open was 41 s from per-string seeks and is now 4.6 ms; `packHalf2x16`
+truncates on this AMD driver, so the q4 scale needs explicit f16 RNE to be byte-exact.
+
+Still missing for a model: blk.1 attention-depth mix, general multi-key softmax with the
+bias table/zero sink, conv state; loop control; IQ2_XXS/XS/S + NVFP4 expert down inside
+the engine; Q4_K/Q5_K/IQ3_XXS dense GEMV; IQ4_XS output head; sampling; 24 layers x 3 core
+passes at 4K.
+
 Commands:
 
 ```powershell
@@ -236,6 +262,8 @@ cargo run --release --bin gguf-dump -- ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
 cargo run --release --bin budget -- 20
 cargo build --release --bin vk-bench
 .\target\release\vk-bench.exe
+cargo run --release --bin layer-test
+cargo run --release --bin layer-attn -- --full
 ```
 
 Shader compile:
@@ -255,13 +283,15 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 ## 7. Next gates
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
-2. ~~Measure concurrent attention + expert execution~~ **DONE: negative, no overlap.**
-   Concurrent 27.07 ms vs serial 27.01 ms; interleave 25.97 ms (3.9%). Overlap is closed.
-3. Measure attention sparsity at 500K (top-k KV mass per global layer/head). If top 10% of
-   keys hold >90% of mass, a Quest-style sparse KV path is the only route below ~30 ms.
-4. Speculative decode for long context (OWL / suffix / token recycling); target ≥2 tokens
-   per weight pass. DSpark's 48% acceptance was not enough.
-5. Full 4K graph + all expert types + router + sampling; then 500K cold run. No 40 claim.
+2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
+3. Engine Track E: blk.1 attention-depth mix, multi-key softmax with bias table/zero sink,
+   conv state; then 24 layers x 3 core passes at 4K.
+4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
+5. Spec decode: 1.48-1.50 accepted/pass is a 1.5x multiplier, not standalone. Test the
+   500K rollback cost; if full KV is copied per draft, use a Rust multi-token verify kernel.
+6. llama.cpp controls: `--cache-ram 0`, manual core pinning 6-17, newer Vulkan build check.
+7. End-to-end 500K/1M cold run only after the engine graph and one of sparse/spec works.
+   No 40/50 claim before that.
 
 ## 8. Budget, constraints, do-not-claims
 

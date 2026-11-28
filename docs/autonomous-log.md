@@ -44,8 +44,15 @@ each expert matmul; layers 0-19 only); GGUF open was 41 s from per-tokenizer-str
 seeks, now 4.6 ms; loop.count=3 with 48 total visits (2x average byte multiplier
 still holds).
 
-Next: M2 full blk.0 attention sublayer for token 0 (q/k/v/o, clips, conv tap 3,
-rel-bias row 0, zero sink), then the FFN depth mix; gap list in docs/engine-graph.md.
+## 2026-11-27 late - Track E M2 + full blk.0
+
+Full attention sublayer: 2.86e-6. Complete blk.0 layer: **1.43e-6**, GPU top-8 exactly
+matches CPU, 1.06 ms GPU chain. q4 KV cache is byte-identical to llama.cpp's
+`quantize_row_q4_0_ref` (0/640 bytes). `packHalf2x16` truncates on this AMD driver; explicit
+f16 RNE fixed it. Commits `10c1e1c`, `c777b2f`.
+
+Next: blk.1 attention-depth mix, general multi-key softmax with bias table/zero sink, conv
+state; then 24 layers x 3 core passes at 4K.
 
 ## 2026-11-27 late - Track E Milestone 2
 
