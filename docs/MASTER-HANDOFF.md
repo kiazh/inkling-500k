@@ -17,11 +17,10 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The live
-  architecture path is **global cross-pass KV sharing**: +6.3% PPL, global KV 8 -> 4,
-  and **500K now fits at ncmoe8** (2,256.75 MiB KV, 9,509 MiB adapter, 2.46 GB RAM free).
-  A 500K cold run is in progress; decode is the remaining unknown. Early exit is rejected
-  (+72.8% PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x, and loop
-  reuse is illegal.
+  architecture path is **global cross-pass KV sharing**: +6.3% PPL and half the global KV,
+  a 32K quality-gated win. **500K still fails at 122,880/500,010 (24.6%) with a device
+  loss**; the ub128 retry is untested. Early exit is rejected (+72.8% PPL), the novel KV
+  codec failed the 2% gate, llama.cpp spec is 0.136x, and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -154,22 +153,28 @@ No kernel; the representation is not sufficient. The one architecture win is **c
 global KV sharing**: PPL **8.9100 vs 8.3848 (+6.3%)**, global KV 8 -> 4 visits, ~4.6 ->
 2.3 GB at 500K, total ~5.1 GB/token -> 50 tok/s at 255 GB/s if it holds at 32K/500K.
 
-## 0g. 500K now fits: global cross-pass KV sharing
+## 0g. Global cross-pass KV sharing: 32K win, 500K still fails
 
-The global-only patch is validated and committed. It shares the 4 global-attention layers
-across the three core passes, while SWA stays separate:
+The global-only patch is validated and committed. It shares the two global core layers (11,
+17) across pass 1/2, while SWA keeps all 40 visits:
 
-- Cache slots 48 -> 44; global cache layers 8 -> 4; SWA 40 unchanged.
+- Cache slots 48 -> 44; global cache layers 8 -> 4.
 - 32K KV: 380.25 -> 218.25 MiB (global 324 -> 162).
 - PPL: 8.3848 -> 8.9100 (**+6.27%**, 16,384 tokens); 8.5989 -> 9.1488 (**+6.39%**, 28,672).
 - 32K decode: 30.44 -> 31.14 tok/s (+2.3%); temp 1.0 29.46 -> 30.16; coherent.
 
-**500K allocation fits at `ncmoe 8`:** KV 2,256.75 MiB, adapter 9,509 MiB, 2.46 GB host
-RAM free. The cold run is in progress: 6,144/500,010 tokens at 27.05 tok/s, page file
-stable, ~0.8 GB free. ETA 8-15 hours. This is the first 500K-capable config; the previous
-llama.cpp baseline died at 88,064 tokens.
+**500K still does not complete.** The clean ub256 run failed at **122,880 / 500,010 tokens
+(24.6%)** after 11,041 s with `ErrorDeviceLost`; prefill had decayed to 11.41 tok/s, page
+file stable. That is +39.5% further than the old 88,064 wall, but not a pass.
 
-The quality cost is real (+6.3% PPL). Decode at 500K is the remaining unknown.
+The ub128 allocation is leaner: KV 2,200.50 + 56.25 MiB, compute 944.70 + 369.94, adapter
+9,091 MiB, shared 1,412.5, available min **2,040.7 MiB** (1,149 MiB headroom). A clean
+ub128 run is **untested**: three retries were killed by concurrent 1-chunk perplexity jobs,
+not by the model.
+
+**Asymmetric KV precision does not recover the +6.3%:** k8v4 8.9048, k4v8 8.8957, k5v4
+8.9027, k5v5 8.8991, k8v8 8.886 vs q4/q4 8.9100 and unshared 8.3848. The quality cost is
+the sharing approximation, not KV quantization. q8q8 also exceeds the 3.0 GB KV gate.
 
 ## 1. Hardware and model
 
@@ -514,9 +519,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M13 dense fast path fixed and validated (layer 0 1.67e-6, layer 18
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
-4. **Global cross-pass KV sharing: validated at 32K, 500K fits.** PPL +6.27/6.39%; 32K
-   decode 31.14; 500K KV 2,256.75 MiB, adapter 9,509 MiB, ncmoe8. The 500K cold run is in
-   progress (6,144/500,010 at 27.05 tok/s, ETA 8-15 h). Decode is the remaining unknown.
+4. **Global cross-pass KV sharing: 32K win, 500K fails.** PPL +6.27/6.39%; 32K decode
+   31.14; 500K ub256 dies at 122,880/500,010 (24.6%) with device loss. ub128 allocation
+   has 1,149 MiB headroom but is untested clean. KV precision variants do not recover the
+   +6% (k8v4 8.9048, k8v8 8.886 vs q4/q4 8.9100).
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -574,10 +580,10 @@ negative and the best interleave is 30.3.
 early exit costs +72.8% perplexity, shared 25% sparse KV costs 5.65% attention-output
 error, llama.cpp spec decodes at 0.136x, and cross-pass weight reuse is illegal.
 
-But the capacity wall is broken. **Global cross-pass KV sharing** cuts global KV 8 -> 4 at
-**+6.3% PPL**, and **500K now fits at ncmoe8** (KV 2,256.75 MiB, adapter 9,509 MiB, 2.46 GB
-RAM free). A 500K cold run is in progress; decode is the remaining unknown. This is the
-first real shot at 500K on this machine.
+**Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
+and raises 32K decode to 31.14 tok/s. The 500K allocation fits in the leaner ub128 profile,
+but the clean ub256 run still dies at **122,880/500,010 (24.6%)** with a GPU device loss.
+The ub128 retry is untested; the capacity wall is not fully broken.
 
-The Rust engine runs the true 48 visits with GPU routing; M11 is the one-command-buffer
-process-local tok/s. The verified result remains **128K at 19.76 tok/s**.
+The Rust engine runs the true 48 visits with GPU routing; the one-command-buffer graph
+measures **23.37 tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.

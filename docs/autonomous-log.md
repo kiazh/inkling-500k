@@ -779,3 +779,20 @@ active; no new job launched by this checkpoint.
 
 Track E M13 dense fix is validated, but the clean one-buffer rerun is blocked until the
 500K retry exits; 23.37 tok/s stands. No 40/50 claim.
+
+## 2026-11-28 - Track I final + Track K negative
+
+Track I: 32K global-share is a real win (PPL +6.27/6.39%, KV 380.25 -> 218.25 MiB, decode
+30.44 -> 31.14, coherent). 500K does not complete: clean ub256 run failed at
+122,880/500,010 (24.6%) after 11,041 s with ErrorDeviceLost; prefill 11.41 tok/s at
+failure, page file stable. The ub128 allocation is leaner (KV 2200.5+56.25, compute
+944.7+369.9, adapter 9091, shared 1412.5, available 2040.7, 1149 MiB headroom) but three
+ub128 retries were killed by concurrent 1-chunk perplexity jobs, so it is untested clean.
+
+Track K: asymmetric KV precision does not recover the +6.3%. k8v4 8.9048, k4v8 8.8957,
+k5v4 8.9027, k5v5 8.8991, k8v8 8.886 vs q4/q4 8.9100 and unshared 8.3848. q8q8 KV is
+3,234.75 MiB, over the 3.0 GB gate. The cost is the sharing approximation, not KV
+quantization. Closed.
+
+Next gate: one clean ub128 500K retry with no competing GPU jobs; if device loss recurs,
+capture token/shortfall and pivot to ub64 or ncmoe10.
