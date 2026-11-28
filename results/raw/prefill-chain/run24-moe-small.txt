@@ -1,0 +1,9 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 2.67 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+Error: The logical device has been lost. See <https://registry.khronos.org/vulkan/specs/1.3-extensions/html/vkspec.html#devsandqueues-lost-device>

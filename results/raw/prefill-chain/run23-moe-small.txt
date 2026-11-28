@@ -1,0 +1,9 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+Error: blk.0
+
+Caused by:
+    blk.0.ffn_gate_up_exps.weight: unsupported quant type 19

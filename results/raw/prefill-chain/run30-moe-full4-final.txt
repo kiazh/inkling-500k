@@ -1,0 +1,60 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 1.30 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 173.48 ms
+  blk.1 GPU 167.94 ms
+  blk.2 GPU 175.33 ms
+  blk.3 GPU 175.12 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0 MoE ids mismatches=0 weight_max=3.783e-10 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+  blk.1  attn self-check max_abs=4.530e-6 rel=5.186e-7 cos=1.000000000
+  blk.1 q4 bytes vs CPU pipeline mismatches=2
+  blk.1 MoE ids mismatches=0 weight_max=8.440e-9 cos=1.000000000
+  blk.1  worst attn   max_abs=1.226e-3
+  blk.2  attn self-check max_abs=2.146e-6 rel=2.536e-7 cos=1.000000000
+  blk.2 MoE ids mismatches=0 weight_max=3.129e-10 cos=1.000000000
+  blk.2  worst sink   max_abs=2.766e-5
+  blk.3 attn   n=49152  max_abs=1.687e-2 rel=2.299e-3 cos=0.999999878  FAIL
+  blk.3 gated  n=49152  max_abs=8.691e-3 rel=1.189e-3 cos=0.999999688  FAIL
+  blk.3 O      n=36864  max_abs=1.374e-3 rel=8.082e-4 cos=0.999999755  FAIL
+  blk.3 post   n=36864  max_abs=1.927e-2 rel=4.899e-4 cos=0.999999874  FAIL
+  blk.3 out    n=36864  max_abs=1.477e-2 rel=1.152e-4 cos=0.999999989  FAIL
+  blk.3 ffin   n=36864  max_abs=8.084e-3 rel=3.776e-4 cos=0.999999985  FAIL
+  blk.3 ffn_norm n=36864  max_abs=3.267e-3 rel=7.836e-4 cos=0.999999975  FAIL
+  blk.3 flogits n=2048   max_abs=2.363e-3 rel=3.692e-4 cos=0.999999998  FAIL
+  blk.3 fmoe   n=36864  max_abs=5.048e-3 rel=8.417e-4 cos=0.999999941  FAIL
+  blk.3 fmoe2  n=36864  max_abs=6.010e-3 rel=2.693e-4 cos=0.999999955  FAIL
+  blk.3  attn self-check max_abs=3.219e-6 rel=4.385e-7 cos=1.000000000
+  blk.3 q4 bytes vs CPU pipeline mismatches=2
+  blk.3 MoE ids mismatches=0 weight_max=5.693e-8 cos=0.999999992
+  blk.3  worst post   max_abs=1.927e-2
+WARNING: 10 chain stage(s) above the strict tolerance (see above)
+
+== chunk 0: 16384 tokens through 4 layer(s) ==
+  GPU sum 3599.6 ms, wall 3644.7 ms (4495 tok/s wall for this chain)
+  chunk0 blk.0 q0=0     max_abs=1.431e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=512   max_abs=1.001e-5 cos=1.000000000  PASS
+  chunk0 blk.0 q0=1024  max_abs=1.240e-5 cos=1.000000000  PASS
+  chunk0 blk.0 q0=8192  max_abs=9.537e-6 cos=1.000000000  PASS
+  chunk0 blk.0 q0=16376 max_abs=7.153e-6 cos=1.000000000  PASS
+
+== checkpoint: 4 KV slots ==
+  one layer slot 21.05 MB; 4 slots 84.21 MB written in 634.3 ms (0.13 GB/s)
+  4 slots reloaded in 221.9 ms
+
+== chunk 1: positions 16384..32768, continuing from the checkpoint ==
+  GPU sum 3620.7 ms, wall 3666.3 ms (4469 tok/s wall for the second chunk)
+  boundary blk.0 8 queries @ 16384: max_abs=1.049e-5 rel=1.216e-6 cos=1.000000000  PASS
+
+== projection ==
+  4 layers, 16K chunk: wall 3644.7 ms = 4495 tok/s (GPU sum 3599.6 ms)
+  checkpoint: one layer 21.05 MB; 4 slots 84.21 MB; reload 221.9 ms
+
+NOTE: attention-sublayer chain only. FFN/MoE, output mix/head and the 48-visit
+loop are excluded. No end-to-end or 40/50 claim.

@@ -65,6 +65,7 @@ struct GemmPush {
     n_tokens: u32,
     x_stride: u32,
     y_stride: u32,
+    w_base: u32,
 }
 
 #[repr(C)]
@@ -503,7 +504,7 @@ impl MatGpu {
             TYPE_F32 => GEMM_F32_SPV,
             _ => unreachable!(),
         };
-        let gemm = gpu.pipe(spv, 4, 20)?;
+        let gemm = gpu.pipe(spv, 4, 24)?;
         gpu.bind(&gemm, &[&w, x, &y, &dummy]);
         Ok(Self {
             w,
@@ -522,6 +523,7 @@ impl MatGpu {
             n_tokens: m as u32,
             x_stride: self.k,
             y_stride: self.n_rows,
+            w_base: 0,
         };
         let grid = ((self.n_rows + 127) / 128, ((m as u32) + 63) / 64, 1);
         gpu.dispatch(cmd, &self.gemm, bytemuck::bytes_of(&push), grid);

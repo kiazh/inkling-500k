@@ -1,0 +1,53 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 4 layer specs ...
+  weights+layer buffers ready in 1.40 s
+
+== validation: 16 tokens through 4 layer(s), GPU vs f64 CPU ==
+  dbg ffn pre blk.0
+  dbg ffn groups blk.0
+  dbg ffn experts blk.0
+  blk.0 GPU 173.90 ms
+  dbg ffn pre blk.1
+  dbg ffn groups blk.1
+  dbg ffn experts blk.1
+  blk.1 GPU 177.98 ms
+  dbg ffn pre blk.2
+  dbg ffn groups blk.2
+  dbg ffn experts blk.2
+  blk.2 GPU 176.42 ms
+  dbg ffn pre blk.3
+  dbg ffn groups blk.3
+  dbg ffn experts blk.3
+  blk.3 GPU 176.54 ms
+  blk.0 out    n=36864  max_abs=1.293e1 rel=8.732e-1 cos=0.371564101  FAIL
+  blk.0 fmoe   n=36864  max_abs=8.884e0 rel=9.811e-1 cos=-0.003855671  FAIL
+  blk.0 fmoe2  n=36864  max_abs=1.293e1 rel=1.093e0 cos=0.000995600  FAIL
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0 MoE ids mismatches=0 weight_max=3.873e0 cos=0.968180114
+  blk.0  worst out    max_abs=1.293e1
+  blk.1 out    n=36864  max_abs=1.981e1 rel=6.359e-1 cos=0.760998555  FAIL
+  blk.1 fmoe   n=36864  max_abs=8.095e0 rel=1.269e0 cos=0.008689484  FAIL
+  blk.1 fmoe2  n=36864  max_abs=1.981e1 rel=1.172e0 cos=0.001102560  FAIL
+  blk.1  attn self-check max_abs=2.220e-6 rel=2.907e-7 cos=1.000000000
+  blk.1 q4 bytes vs CPU pipeline mismatches=1
+  blk.1 MoE ids mismatches=0 weight_max=2.600e0 cos=0.963756194
+  blk.1  worst out    max_abs=1.981e1
+  blk.2 out    n=36864  max_abs=1.542e1 rel=3.195e-1 cos=0.877864218  FAIL
+  blk.2 fmoe   n=36864  max_abs=9.845e0 rel=1.345e0 cos=0.011947692  FAIL
+  blk.2 fmoe2  n=36864  max_abs=1.542e1 rel=9.170e-1 cos=0.024138960  FAIL
+  blk.2  attn self-check max_abs=2.205e-6 rel=3.515e-7 cos=1.000000000
+  blk.2 q4 bytes vs CPU pipeline mismatches=1
+  blk.2 MoE ids mismatches=0 weight_max=2.481e0 cos=0.950790456
+  blk.2  worst out    max_abs=1.542e1
+  blk.3 out    n=36864  max_abs=2.265e1 rel=2.621e-1 cos=0.906724811  FAIL
+  blk.3 fmoe   n=36864  max_abs=1.235e1 rel=2.002e0 cos=0.008494935  FAIL
+  blk.3 fmoe2  n=36864  max_abs=2.265e1 rel=1.181e0 cos=0.030531874  FAIL
+  blk.3  attn self-check max_abs=2.146e-6 rel=3.603e-7 cos=1.000000000
+  blk.3 MoE ids mismatches=0 weight_max=2.129e0 cos=0.971212271
+  blk.3  worst fmoe2  max_abs=2.265e1
+WARNING: 16 chain stage(s) above the strict tolerance (see above)
+
+--small: validation passed
