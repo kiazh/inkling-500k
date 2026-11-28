@@ -1118,3 +1118,18 @@ profile (one layer, ~0.3 GB) queued behind the server and returned no timestamp
 results after 10 minutes, so it was stopped rather than disturbing the 500K run.
 No new full-graph tok/s is measured; the M11 one-buffer number **23.37 tok/s**
 stands, and no 30+ claim is made.
+## M12 dense attempt and byte split
+
+The dense projections are the largest traffic: per token, dense 1302 MB,
+expert gate/up 544 MB, expert down 376 MB, head 246 MB (total 2468 MB, so dense
+is 53%). I built Q4_K/Q5_K/Q6_K fast kernels (28 rows / 256 threads, shared x)
+and Q8_0 variants (3 rows / 2 rows). They compiled but layer 0 came out
+max_abs 1.317 (11.2% rel) against the host; the old dense path is exact. The
+fast dense wiring was reverted. That is the first failing edge: dense fast
+mapping, not a measured bandwidth ceiling. The fast head and expert kernels
+remain in the graph and are validated.
+
+Measured head ceiling: 40.2 GiB/s (28 rows / 256 threads) vs 35.5 GiB/s old,
+back-to-back on AMD. 100+ GiB/s was not reached; the head is instruction-bound
+on the nibble dequant. fast2 (56 rows/512 threads, table in storage) was slower
+and rejected.

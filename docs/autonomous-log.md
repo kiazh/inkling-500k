@@ -712,3 +712,11 @@ l5 7.6e-6. Head 100+ GiB/s not reached; ~40 GiB/s is the measured ceiling.
 Full rerun blocked by the 500K server at 9.14 GB local; single-layer profiling
 also queued >10 min and was stopped. No new tok/s; 23.37 stands. Raw
 results/raw/m12/.
+
+## 2026-11-28 - Track E M12 dense attempt
+
+Dense is 53% of the per-token weight traffic (1302 MB of 2468 MB). Fast
+Q4_K/Q5_K/Q6_K (28r/256t) and Q8_0 (3r/2r) kernels compiled but layer 0 was
+11.2% off vs host; reverted. First failing edge is the dense fast mapping (not
+a bandwidth ceiling). Head ceiling 40.2 GiB/s; fast2 slower. Fast expert
+kernels remain. No new tok/s; 500K server still owns the GPU.
