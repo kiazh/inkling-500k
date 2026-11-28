@@ -200,6 +200,14 @@ All gate/up expert types now have kernels. NVFP4 down (7 layers) still has none.
 
 The 'overlapped GPU path max(8.2, 18.9)' line above is **not measured** and is not valid for bandwidth-bound kernels on one GPU. The bounded overlap budget is total bytes: (4.608 KV + 0.453 experts + 1.05 dense) / 255 GB/s = **24.0 ms = 41.7 tok/s**, conditional on expert work actually co-running with attention. That concurrency is the next gate.
 
+**Correction (2026-11-27 late): `inkling2_loop` runs `n_passes=2`, so every expert
+and dense per-token read in this document's one-pass sections is a 2x undercount.
+The corrected two-pass measurement and the two-queue concurrency result are in
+"Loop correction: n_passes=2 and measured overlap" at the end: experts 0.906 GB,
+dense ~1.7 GB, serial ~34 ms (~29.4 tok/s), and two-queue concurrency gives no
+overlap. The one-pass 26.4 ms / 37.9 tok/s and 24.0 ms / 41.7 tok/s numbers below
+are superseded.**
+
 ## IQ2_XXS / IQ2_XS / IQ2_S GPU kernels (measured)
 
 `shaders/iq2xxs_gemv.comp`, `shaders/iq2xs_gemv.comp`, `shaders/iq2s_gemv.comp`; host
@@ -268,3 +276,69 @@ What this changes:
 Caveats: the benchmark reads a contiguous synthetic weight buffer, not 8 scattered expert
 slabs; NVFP4 has no kernel; no end-to-end run. This is kernel work only, not a 40 tok/s
 claim.
+
+## Loop correction: n_passes=2 and measured overlap (2026-11-27 late)
+
+`inkling2_loop` has `n_passes=2` and `build_layer()` runs attention and the full FFN
+for both visits; `post_arch_tensors` aliases the second visit to the same weight
+tensors (`src/models/inkling2-loop.cpp`). Every one-pass expert and dense number
+above is therefore a 2x undercount per token.
+
+Corrected per token:
+
+- experts: 2 x 0.453 = **0.906 GB active**. The five implemented types are
+  2 x 0.373 = 0.739 GB; NVFP4 is 2 x 0.084 = 0.167 GB and still has no kernel.
+- dense: **~1.7 GB** (2 x attention/router + the output head once).
+- KV: 8 visits x 0.576 GB = **4.608 GB** (already eight visits, unchanged).
+
+### Measured concurrency
+
+`vk-bench overlap` (`bench_overlap` in `src/bin/vk-bench.rs`): two queues from
+compute family 0 (8 queues exposed), two command buffers, two fences. Attention is
+8 barriered attn_q4 + combine visits over 500K keys; experts are the five measured
+kernels at the real per-type active row counts, run twice (`n_passes=2`). Seven
+runs per configuration; raw: `results/raw/rust-vk-bench/overlap.txt`.
+
+| Config | ms (mean) |
+|---|---:|
+| attention alone (8 visits, barriered) | **17.54** |
+| experts alone, 5 kernels x 2 passes, barriered | **9.25** |
+| concurrent: queue0 attention, queue1 experts | **27.07** |
+| serial: one command buffer, barrier between | **27.01** |
+| interleaved one queue: scan, expert slice, barrier, combine | **25.97** |
+| one-pass upper bound, concurrent (invalid for n_passes=2) | 22.33 |
+| small-kernel pair: IQ1_S on q0, Q2_0 on q1 | 2.59 concurrent / 2.48 serial (105%) |
+
+- Two-queue overlap efficiency `(attn + exp - concurrent) / exp` = **-3.1%**: no
+  overlap. The concurrent time equals serial. Aggregate bandwidth falls from
+  **263 GB/s** (attention alone) to **199 GB/s** with both queues submitted.
+- The small-kernel pair is **105% of its serial control** (2.59 vs 2.48 ms), so the
+  queues serialize even for two independent expert kernels with disjoint buffers.
+  This is a queue/driver limit, not attention monopolizing the CUs.
+- The single-queue interleave is only **3.9%** faster than serial (25.97 vs 27.01);
+  the gain is the dispatch tail, not hidden expert work.
+- Outputs are bit-identical: attention and all five expert outputs have max
+  |serial - concurrent| = 0.0 and max |serial - interleaved| = 0.0, all finite.
+  The concurrency test does not corrupt data; it simply does not overlap.
+- The RX 6700 exposes 8 queues, but the two submissions are effectively serialized
+  (driver/hardware); no co-scheduling was observed. This is the blocker.
+
+### Corrected projection (n_passes=2, per token)
+
+- serial: attention 17.54 + experts 9.25 + NVFP4 1.39 est + dense 5.67 est =
+  **33.84 ms -> 29.6 tok/s**.
+- measured concurrent (5 kernels) + NVFP4 + dense = **34.13 ms -> 29.3 tok/s**.
+- best interleaved + NVFP4 + dense = **33.03 ms -> 30.3 tok/s**.
+- cold 0.19 GB at 12.5 GB/s = 15.2 ms is hidden under the ~34 ms GPU path; the GPU
+  is the limit.
+- The byte-overlap budget `(4.608 + 0.906 + 1.7) = 7.21 GB / 255 GB/s = 28.3 ms =
+  35.3 tok/s` is arithmetically right but **not achievable**: concurrency does not
+  happen. The one-pass upper bound of 28.00 ms -> 35.7 tok/s is invalid here.
+
+This supersedes the one-pass serial floor (26.4 ms / 37.9 tok/s) and the one-pass
+overlap budget (24.0 ms / 41.7 tok/s). The honest measured floor is **~34 ms /
+~29.3-30.3 tok/s**, and no 40 tok/s path is demonstrated. Caveats: the expert
+benchmark reads contiguous synthetic active slabs, not 8 scattered slabs per layer;
+NVFP4 is an estimate; dense is an estimate; this is kernel-level, not an end-to-end
+graph.
+

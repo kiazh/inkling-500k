@@ -1,0 +1,50 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+expert path (real per-type active rows, one pass):
+  IQ1_S     110592 rows     49.8 MB useful /    51.8 MB read  grid (15799, 1, 1)
+  Q2_0      313344 rows    101.5 MB useful /   112.8 MB read  grid (65535, 2, 1)
+  IQ2_XXS   129024 rows     76.6 MB useful /    79.0 MB read  grid (9216, 1, 1)
+  IQ2_XS    110592 rows     73.7 MB useful /    75.6 MB read  grid (7900, 1, 1)
+  IQ2_S      92160 rows     68.0 MB useful /    69.7 MB read  grid (6583, 1, 1)
+  one pass 369.6 MB useful / 388.8 MB read; NVFP4 (no kernel) +83.6 MB useful per pass
+  two passes 739.2 MB useful / 777.7 MB read; with NVFP4 ~0.906 GB active
+
+timings (7 runs each, mean [min..max] ms):
+  attention alone                        17.54  [ 17.36.. 17.83]
+  experts 1 pass, barriered               4.92  [  4.77..  5.06]
+  experts 2 passes, barriered             9.25  [  9.15..  9.46]
+  concurrent 1 pass (q0/q1)              22.33  [ 22.09.. 22.48]
+  concurrent 2 passes (q0/q1)            27.07  [ 27.03.. 27.10]
+  serial 2 passes, one cmd + barrier     27.01  [ 26.71.. 27.69]
+  interleaved 2 passes, one queue        25.97  [ 25.75.. 26.16]
+  expert 2-pass rate 84.1 GB/s read (padded, 2 x 388.8 MB)
+  queue-pair diagnostic (IQ1_S on q0, Q2_0 on q1, disjoint buffers): concurrent 2.59 [2.49..2.79] vs serial 2.48 [2.44..2.52] -> 105% of serial
+
+overlap efficiency (attn + experts - concurrent) / experts:
+  two passes (corrected):  -3.1%   (serial 27.01 ms, concurrent 27.07 ms)
+  one pass (upper bound):   2.5%   (serial 22.45 ms, concurrent 22.33 ms)
+  aggregate bandwidth: attention 262.7 GB/s, experts 84.1 GB/s, concurrent 199.0 GB/s
+
+output checks (serial vs concurrent / serial vs interleaved):
+  attention   max|diff| 0.00e0 / 0.00e0   finite=true
+  IQ1_S       max|diff| 0.00e0 / 0.00e0   finite=true
+  Q2_0        max|diff| 0.00e0 / 0.00e0   finite=true
+  IQ2_XXS     max|diff| 0.00e0 / 0.00e0   finite=true
+  IQ2_XS      max|diff| 0.00e0 / 0.00e0   finite=true
+  IQ2_S       max|diff| 0.00e0 / 0.00e0   finite=true
+
+projection (n_passes=2, per token):
+  NVFP4 (no kernel): 2 x 0.0836 GB at ~120 GB/s = 1.39 ms (estimate)
+  dense: 1.70 GB at ~300 GB/s = 5.67 ms (estimate)
+  serial: attention 17.54 + experts 9.25 + NVFP4 1.39 + dense 5.67 = 33.84 ms -> 29.55 tok/s
+  measured concurrent 5 kernels 27.07 + NVFP4 1.39 + dense 5.67 = 34.13 ms -> 29.30 tok/s
+  same without NVFP4: 32.73 ms -> 30.55 tok/s
+  best interleaved: 25.97 + NVFP4 1.39 + dense 5.67 = 33.03 ms -> 30.27 tok/s
+  cold 15.2 ms hidden under the GPU path: 29.30 tok/s
+  byte budget 7.21 GB @ 255 GB/s = 28.29 ms -> 35.35 tok/s (perfect-overlap bound, not achieved)
+  one-pass upper bound: concurrent 22.33 + dense 5.67 = 28.00 ms -> 35.71 tok/s (invalid for n_passes=2)
+
+VERDICT: no meaningful overlap. Two queues measure 27.07 ms vs 27.01 ms serial (-3.1%); the interleaved single queue is 25.97 ms; the small-kernel pair is 105% of its serial control. The two queue submissions are effectively serialized (driver/hardware); expert GEMV work is not hidden under attention.

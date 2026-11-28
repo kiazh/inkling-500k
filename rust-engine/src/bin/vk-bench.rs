@@ -33,7 +33,9 @@ struct Gpu {
     instance: ash::Instance,
     device: ash::Device,
     queue: vk::Queue,
+    queue1: vk::Queue,
     cmd: vk::CommandBuffer,
+    cmd1: vk::CommandBuffer,
     mem_props: vk::PhysicalDeviceMemoryProperties,
     name: String,
     pep: Option<ash::khr::pipeline_executable_properties::Device>,
@@ -68,11 +70,15 @@ impl Gpu {
             .iter()
             .position(|q| q.queue_flags.contains(vk::QueueFlags::COMPUTE))
             .ok_or_else(|| anyhow!("no compute queue"))? as u32;
+        let qcount = qprops[qfam as usize].queue_count;
         println!(
             "compute queue family {qfam}: {} queues, flags {:?}",
-            qprops[qfam as usize].queue_count, qprops[qfam as usize].queue_flags
+            qcount, qprops[qfam as usize].queue_flags
         );
-        let prio = [1.0f32];
+        if qcount < 2 {
+            return Err(anyhow!("compute family {qfam} has {qcount} queue(s), need 2 for overlap"));
+        }
+        let prio = [1.0f32, 1.0f32];
         let qinfo = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(qfam)
             .queue_priorities(&prio)];
@@ -96,6 +102,7 @@ impl Gpu {
             ash::khr::pipeline_executable_properties::Device::new(&instance, &device)
         });
         let queue = unsafe { device.get_device_queue(qfam, 0) };
+        let queue1 = unsafe { device.get_device_queue(qfam, 1) };
         let pool = unsafe {
             device.create_command_pool(
                 &vk::CommandPoolCreateInfo::default()
@@ -104,14 +111,16 @@ impl Gpu {
                 None,
             )?
         };
-        let cmd = unsafe {
+        let cmds = unsafe {
             device.allocate_command_buffers(
                 &vk::CommandBufferAllocateInfo::default()
                     .command_pool(pool)
                     .level(vk::CommandBufferLevel::PRIMARY)
-                    .command_buffer_count(1),
-            )?[0]
+                    .command_buffer_count(2),
+            )?
         };
+        let cmd = cmds[0];
+        let cmd1 = cmds[1];
         let mem_props = unsafe { instance.get_physical_device_memory_properties(pdev) };
 
         Ok(Self {
@@ -119,7 +128,9 @@ impl Gpu {
             instance,
             device,
             queue,
+            queue1,
             cmd,
+            cmd1,
             mem_props,
             name,
             pep,
@@ -594,6 +605,100 @@ impl Gpu {
             self.device
                 .queue_submit(self.queue, &[submit], vk::Fence::null())?;
             self.device.queue_wait_idle(self.queue)?;
+            Ok(start.elapsed().as_secs_f64())
+        }
+    }
+
+    /// Low-level recording helpers, used by the two-queue overlap benchmark.
+    fn cmd_begin(&self, cmd: vk::CommandBuffer) -> Result<()> {
+        unsafe {
+            self.device.begin_command_buffer(
+                cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+        }
+        Ok(())
+    }
+
+    fn cmd_end(&self, cmd: vk::CommandBuffer) -> Result<()> {
+        unsafe { self.device.end_command_buffer(cmd)? };
+        Ok(())
+    }
+
+    fn cmd_pipe(&self, cmd: vk::CommandBuffer, pipe: &Pipe, push: &[u8]) {
+        unsafe {
+            self.device
+                .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe.pipeline);
+            self.device.cmd_bind_descriptor_sets(
+                cmd,
+                vk::PipelineBindPoint::COMPUTE,
+                pipe.layout,
+                0,
+                &[pipe.set],
+                &[],
+            );
+            self.device.cmd_push_constants(
+                cmd,
+                pipe.layout,
+                vk::ShaderStageFlags::COMPUTE,
+                0,
+                push,
+            );
+        }
+    }
+
+    fn cmd_dispatch(&self, cmd: vk::CommandBuffer, groups: (u32, u32, u32)) {
+        unsafe {
+            self.device
+                .cmd_dispatch(cmd, groups.0, groups.1, groups.2);
+        }
+    }
+
+    fn cmd_barrier(&self, cmd: vk::CommandBuffer) {
+        let mb = vk::MemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+            .dst_access_mask(vk::AccessFlags::SHADER_READ | vk::AccessFlags::SHADER_WRITE);
+        unsafe {
+            self.device.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                vk::PipelineStageFlags::COMPUTE_SHADER,
+                vk::DependencyFlags::empty(),
+                &[mb],
+                &[],
+                &[],
+            );
+        }
+    }
+
+    fn submit_wait(&self, cmd: vk::CommandBuffer, fence: vk::Fence) -> Result<f64> {
+        let submit = vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&cmd));
+        unsafe {
+            let start = Instant::now();
+            self.device.queue_submit(self.queue, &[submit], fence)?;
+            self.device
+                .wait_for_fences(&[fence], true, u64::MAX)?;
+            Ok(start.elapsed().as_secs_f64())
+        }
+    }
+
+    /// Submit one command buffer to each queue back-to-back and wait for both.
+    fn submit_two(
+        &self,
+        cmd0: vk::CommandBuffer,
+        cmd1: vk::CommandBuffer,
+        fence0: vk::Fence,
+        fence1: vk::Fence,
+    ) -> Result<f64> {
+        let submit0 = vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&cmd0));
+        let submit1 = vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&cmd1));
+        unsafe {
+            let start = Instant::now();
+            self.device.queue_submit(self.queue, &[submit0], fence0)?;
+            self.device.queue_submit(self.queue1, &[submit1], fence1)?;
+            self.device
+                .wait_for_fences(&[fence0, fence1], true, u64::MAX)?;
             Ok(start.elapsed().as_secs_f64())
         }
     }
@@ -1493,6 +1598,665 @@ fn bench_attn(gpu: &Gpu) -> Result<f64> {
     Ok(layers_ms)
 }
 
+// ---------------------------------------------------------------------------
+// Two-queue attention + expert overlap (2026-11-27)
+//
+// `inkling2_loop` builds every physical layer twice (n_passes=2), so the
+// per-token expert read is 2 x the 0.453 GB active set and the dense read is
+// ~1.7 GB. The expert command buffer below runs the five measured kernels
+// twice; the one-pass numbers are kept only as a labeled upper bound.
+// ---------------------------------------------------------------------------
+
+const ATTN_KEYS: u32 = 500_000;
+const ATTN_HEADS: u32 = 8;
+const ATTN_CHUNK: u32 = 4096;
+const ATTN_KEY_BYTES: usize = 72;
+/// Full-attention visits per token (4 physical layers, 2 loop passes).
+const ATTN_LAYERS: u32 = 8;
+/// Expert kernels per pass.
+const EXPERT_KERNELS: usize = 5;
+
+#[allow(dead_code)]
+struct AttnCtx {
+    bk: Buf,
+    bv: Buf,
+    bq: Buf,
+    bpa: Buf,
+    bml: Buf,
+    by: Buf,
+    pa: Pipe,
+    pc: Pipe,
+    push: AttnPush,
+    push_c: CombinePush,
+    groups_a: (u32, u32, u32),
+    groups_c: (u32, u32, u32),
+}
+
+/// Mirrors bench_attn's setup; kept separate so the committed attention
+/// benchmark is untouched.
+fn attn_setup(gpu: &Gpu) -> Result<AttnCtx> {
+    let per_head = ATTN_KEYS as usize * ATTN_KEY_BYTES;
+    let total = per_head * ATTN_HEADS as usize;
+    let mut kdata = vec![0u8; total];
+    let mut vdata = vec![0u8; total];
+    let mut s: u32 = 0x9E37_79B9;
+    for buf in [&mut kdata, &mut vdata] {
+        for w in buf.chunks_mut(4) {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            w.copy_from_slice(&s.to_le_bytes());
+        }
+        for h in 0..ATTN_HEADS as usize {
+            for kk in 0..ATTN_KEYS as usize {
+                let base = (h * ATTN_KEYS as usize + kk) * ATTN_KEY_BYTES;
+                for b in 0..4 {
+                    let off = base + b * 18;
+                    buf[off..off + 2].copy_from_slice(&0x2C00u16.to_le_bytes());
+                }
+            }
+        }
+    }
+    let q: Vec<f32> = (0..ATTN_HEADS as usize * 128)
+        .map(|i| (((i * 37 + 11) % 401) as f32 - 200.0) / 100.0)
+        .collect();
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bk = gpu.create_buffer(total as u64, usage, false)?;
+    let bv = gpu.create_buffer(total as u64, usage, false)?;
+    let bq = gpu.create_buffer((q.len() * 4) as u64, usage, false)?;
+    let n_chunks = (ATTN_KEYS + ATTN_CHUNK - 1) / ATTN_CHUNK;
+    let bpa = gpu.create_buffer(
+        (n_chunks as usize * ATTN_HEADS as usize * 128 * 4) as u64,
+        usage,
+        false,
+    )?;
+    let bml = gpu.create_buffer(
+        (n_chunks as usize * ATTN_HEADS as usize * 2 * 4) as u64,
+        usage,
+        false,
+    )?;
+    let by = gpu.create_buffer((ATTN_HEADS as usize * 128 * 4) as u64, usage, false)?;
+    gpu.upload(&bk, &kdata)?;
+    gpu.upload(&bv, &vdata)?;
+    gpu.upload(&bq, bytemuck::cast_slice(&q))?;
+
+    let pa = gpu.pipe(ATTN_Q4_SPV, 5, 12)?;
+    let pc = gpu.pipe(ATTN_COMBINE_SPV, 3, 8)?;
+    gpu.bind(&pa, &[&bk, &bv, &bq, &bpa, &bml]);
+    gpu.bind(&pc, &[&bpa, &bml, &by]);
+
+    Ok(AttnCtx {
+        bk,
+        bv,
+        bq,
+        bpa,
+        bml,
+        by,
+        pa,
+        pc,
+        push: AttnPush { n_keys: ATTN_KEYS, stride: ATTN_KEYS, chunk_keys: ATTN_CHUNK },
+        push_c: CombinePush { n_chunks, n_heads: ATTN_HEADS },
+        groups_a: (n_chunks, ATTN_HEADS, 1),
+        groups_c: (ATTN_HEADS, 1, 1),
+    })
+}
+
+struct ExpertCtx {
+    pipes: Vec<Pipe>,
+    bufs: Vec<Buf>,
+    out_idx: Vec<usize>,
+    pushes: Vec<GemvPush>,
+    groups: Vec<(u32, u32, u32)>,
+    names: Vec<&'static str>,
+    rows: Vec<u32>,
+    useful: Vec<f64>,
+    padded: Vec<f64>,
+}
+
+fn wg_groups(rows: u32, rows_per_wg: u32) -> (u32, u32, u32) {
+    let wg_rows = (rows + rows_per_wg - 1) / rows_per_wg;
+    (wg_rows.min(65_535), (wg_rows + 65_534) / 65_535, 1)
+}
+
+/// Five measured expert kernels at the real per-type active row counts:
+/// layers_of_type x 8 active experts x 2304 rows.
+fn expert_setup(gpu: &Gpu) -> Result<ExpertCtx> {
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let mut ctx = ExpertCtx {
+        pipes: Vec::new(),
+        bufs: Vec::new(),
+        out_idx: Vec::new(),
+        pushes: Vec::new(),
+        groups: Vec::new(),
+        names: Vec::new(),
+        rows: Vec::new(),
+        useful: Vec::new(),
+        padded: Vec::new(),
+    };
+
+    // IQ1_S gate/up: 6 layers, 52 B padded / 50 B useful per block.
+    {
+        const ROWS: u32 = 6 * 8 * 2304;
+        const BLOCKS: u32 = 9;
+        let n_u32 = ROWS as usize * BLOCKS as usize * 13;
+        let mut w = vec![0u32; n_u32];
+        let mut s: u32 = 0x1234_5678;
+        for v in w.iter_mut() {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            *v = s;
+        }
+        for r in 0..ROWS as usize {
+            for b in 0..BLOCKS as usize {
+                w[(r * BLOCKS as usize + b) * 13] = 0x0000_3C00;
+            }
+        }
+        let mut grid = vec![0u32; 2048 * 2];
+        for v in grid.iter_mut() {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            *v = s;
+        }
+        let x = vec![1.0f32; BLOCKS as usize * 256];
+        let y = vec![0.0f32; ROWS as usize];
+        let bw = gpu.create_buffer((w.len() * 4) as u64, usage, false)?;
+        let bg = gpu.create_buffer((grid.len() * 4) as u64, usage, false)?;
+        let bx = gpu.create_buffer((x.len() * 4) as u64, usage, false)?;
+        let by = gpu.create_buffer((y.len() * 4) as u64, usage, false)?;
+        gpu.upload(&bw, bytemuck::cast_slice(&w))?;
+        gpu.upload(&bg, bytemuck::cast_slice(&grid))?;
+        gpu.upload(&bx, bytemuck::cast_slice(&x))?;
+        gpu.upload(&by, bytemuck::cast_slice(&y))?;
+        let pipe = gpu.pipe(IQ1S_GEMV_SPV, 4, 8)?;
+        gpu.bind(&pipe, &[&bw, &bg, &bx, &by]);
+        ctx.bufs.push(bw);
+        ctx.bufs.push(bg);
+        ctx.bufs.push(bx);
+        ctx.bufs.push(by);
+        ctx.out_idx.push(ctx.bufs.len() - 1);
+        ctx.pipes.push(pipe);
+        ctx.pushes.push(GemvPush { n_rows: ROWS, n_blocks: BLOCKS });
+        ctx.groups.push(wg_groups(ROWS, 7));
+        ctx.names.push("IQ1_S");
+        ctx.rows.push(ROWS);
+        ctx.useful.push(ROWS as f64 * 9.0 * 50.0);
+        ctx.padded.push(ROWS as f64 * 9.0 * 52.0);
+    }
+
+    // Q2_0 down: 17 layers, 18 blocks of 64 values, 20 B padded / 18 B useful.
+    {
+        const ROWS: u32 = 17 * 8 * 2304;
+        const BLOCKS: u32 = 18;
+        let n_u32 = ROWS as usize * BLOCKS as usize * 5;
+        let mut w = vec![0u32; n_u32];
+        let mut s: u32 = 0x51ED_2701;
+        for v in w.iter_mut() {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            *v = s;
+        }
+        for r in 0..ROWS as usize {
+            for b in 0..BLOCKS as usize {
+                let base = (r * BLOCKS as usize + b) * 5;
+                w[base] = (w[base] & 0xFFFF_0000) | 0x0000_3C00;
+            }
+        }
+        let x: Vec<f32> = (0..(BLOCKS * 64) as usize)
+            .map(|i| (((i * 13 + 7) % 19) as f32 - 9.0) * 0.1)
+            .collect();
+        let y = vec![0.0f32; ROWS as usize];
+        let bw = gpu.create_buffer((w.len() * 4) as u64, usage, false)?;
+        let bx = gpu.create_buffer((x.len() * 4) as u64, usage, false)?;
+        let by = gpu.create_buffer((y.len() * 4) as u64, usage, false)?;
+        gpu.upload(&bw, bytemuck::cast_slice(&w))?;
+        gpu.upload(&bx, bytemuck::cast_slice(&x))?;
+        gpu.upload(&by, bytemuck::cast_slice(&y))?;
+        let pipe = gpu.pipe(Q2_0_GEMV_SPV, 3, 8)?;
+        gpu.bind(&pipe, &[&bw, &bx, &by]);
+        ctx.bufs.push(bw);
+        ctx.bufs.push(bx);
+        ctx.bufs.push(by);
+        ctx.out_idx.push(ctx.bufs.len() - 1);
+        ctx.pipes.push(pipe);
+        ctx.pushes.push(GemvPush { n_rows: ROWS, n_blocks: BLOCKS });
+        ctx.groups.push(wg_groups(ROWS, 3));
+        ctx.names.push("Q2_0");
+        ctx.rows.push(ROWS);
+        ctx.useful.push(ROWS as f64 * 18.0 * 18.0);
+        ctx.padded.push(ROWS as f64 * 18.0 * 20.0);
+    }
+
+    // IQ2_XXS / IQ2_XS / IQ2_S gate/up, real layer counts.
+    for spec in &iq2_specs() {
+        const BLOCKS: u32 = 9;
+        let rows = spec.layers * 8 * 2304;
+        let w = iq2_weights(spec, rows);
+        let x = iq2_x();
+        let y = vec![0.0f32; rows as usize];
+        let grid_bytes: Vec<u8> = spec.grid.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let bw = gpu.create_buffer(w.len() as u64, usage, false)?;
+        let bg = gpu.create_buffer(grid_bytes.len() as u64, usage, false)?;
+        let bs = gpu.create_buffer(128, usage, false)?;
+        let bx = gpu.create_buffer((x.len() * 4) as u64, usage, false)?;
+        let by = gpu.create_buffer((y.len() * 4) as u64, usage, false)?;
+        gpu.upload(&bw, &w)?;
+        gpu.upload(&bg, &grid_bytes)?;
+        gpu.upload(&bs, &iq2_tables::KSIGNS_IQ2XS)?;
+        gpu.upload(&bx, bytemuck::cast_slice(&x))?;
+        gpu.upload(&by, bytemuck::cast_slice(&y))?;
+        let pipe = gpu.pipe(spec.spv, 5, 8)?;
+        gpu.bind(&pipe, &[&bw, &bg, &bs, &bx, &by]);
+        ctx.bufs.push(bw);
+        ctx.bufs.push(bg);
+        ctx.bufs.push(bs);
+        ctx.bufs.push(bx);
+        ctx.bufs.push(by);
+        ctx.out_idx.push(ctx.bufs.len() - 1);
+        ctx.pipes.push(pipe);
+        ctx.pushes.push(GemvPush { n_rows: rows, n_blocks: BLOCKS });
+        ctx.groups.push(wg_groups(rows, 14));
+        ctx.names.push(spec.name);
+        ctx.rows.push(rows);
+        ctx.useful.push(rows as f64 * 9.0 * spec.block_bytes as f64);
+        ctx.padded.push(rows as f64 * 9.0 * (spec.block_u32 * 4) as f64);
+    }
+
+    Ok(ctx)
+}
+
+fn rec_attn(gpu: &Gpu, cmd: vk::CommandBuffer, ctx: &AttnCtx) {
+    // Eight full-attention visits per token: 8 x 576 MB = 4.608 GB of KV.
+    for _ in 0..ATTN_LAYERS {
+        gpu.cmd_pipe(cmd, &ctx.pa, bytemuck::bytes_of(&ctx.push));
+        gpu.cmd_dispatch(cmd, ctx.groups_a);
+        gpu.cmd_barrier(cmd);
+        gpu.cmd_pipe(cmd, &ctx.pc, bytemuck::bytes_of(&ctx.push_c));
+        gpu.cmd_dispatch(cmd, ctx.groups_c);
+        gpu.cmd_barrier(cmd);
+    }
+}
+
+fn rec_experts(
+    gpu: &Gpu,
+    cmd: vk::CommandBuffer,
+    ctx: &ExpertCtx,
+    passes: u32,
+    barriered: bool,
+) {
+    for _ in 0..passes {
+        for i in 0..ctx.pipes.len() {
+            gpu.cmd_pipe(cmd, &ctx.pipes[i], bytemuck::bytes_of(&ctx.pushes[i]));
+            gpu.cmd_dispatch(cmd, ctx.groups[i]);
+            if barriered {
+                gpu.cmd_barrier(cmd);
+            }
+        }
+    }
+}
+
+fn rec_one_expert(gpu: &Gpu, cmd: vk::CommandBuffer, ctx: &ExpertCtx, i: usize) {
+    gpu.cmd_pipe(cmd, &ctx.pipes[i], bytemuck::bytes_of(&ctx.pushes[i]));
+    gpu.cmd_dispatch(cmd, ctx.groups[i]);
+    gpu.cmd_barrier(cmd);
+}
+
+fn download_f32(gpu: &Gpu, b: &Buf, n: usize) -> Result<Vec<f32>> {
+    let out = gpu.download(b, (n * 4) as u64)?;
+    Ok(out
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect())
+}
+
+fn max_abs_diff(a: &[f32], b: &[f32]) -> f32 {
+    a.iter()
+        .zip(b.iter())
+        .map(|(x, y)| (x - y).abs())
+        .fold(0.0f32, f32::max)
+}
+
+fn stats_ms(v: &[f64]) -> (f64, f64, f64) {
+    let mean = v.iter().sum::<f64>() / v.len() as f64 * 1e3;
+    let min = v.iter().cloned().fold(f64::MAX, f64::min) * 1e3;
+    let max = v.iter().cloned().fold(f64::MIN, f64::max) * 1e3;
+    (mean, min, max)
+}
+
+/// 0 attention alone, 1 experts 1 pass, 2 experts 2 passes, 3 concurrent 1
+/// pass, 4 concurrent 2 passes, 5 serial 2 passes in one buffer, 6 interleaved
+/// 2 passes in one buffer (attention scan, experts, barrier, combine).
+fn overlap_run(
+    gpu: &Gpu,
+    attn: &AttnCtx,
+    exp: &ExpertCtx,
+    cfg: u8,
+    fence0: vk::Fence,
+    fence1: vk::Fence,
+) -> Result<f64> {
+    let c0 = gpu.cmd;
+    let c1 = gpu.cmd1;
+    match cfg {
+        0 => {
+            gpu.cmd_begin(c0)?;
+            rec_attn(gpu, c0, attn);
+            gpu.cmd_end(c0)?;
+            unsafe { gpu.device.reset_fences(&[fence0])? };
+            gpu.submit_wait(c0, fence0)
+        }
+        1 | 2 => {
+            let passes = if cfg == 1 { 1 } else { 2 };
+            gpu.cmd_begin(c0)?;
+            rec_experts(gpu, c0, exp, passes, true);
+            gpu.cmd_end(c0)?;
+            unsafe { gpu.device.reset_fences(&[fence0])? };
+            gpu.submit_wait(c0, fence0)
+        }
+        3 | 4 => {
+            let passes = if cfg == 3 { 1 } else { 2 };
+            gpu.cmd_begin(c0)?;
+            rec_attn(gpu, c0, attn);
+            gpu.cmd_end(c0)?;
+            gpu.cmd_begin(c1)?;
+            rec_experts(gpu, c1, exp, passes, true);
+            gpu.cmd_end(c1)?;
+            unsafe { gpu.device.reset_fences(&[fence0, fence1])? };
+            gpu.submit_two(c0, c1, fence0, fence1)
+        }
+        5 => {
+            gpu.cmd_begin(c0)?;
+            rec_attn(gpu, c0, attn);
+            gpu.cmd_barrier(c0);
+            rec_experts(gpu, c0, exp, 2, true);
+            gpu.cmd_end(c0)?;
+            unsafe { gpu.device.reset_fences(&[fence0])? };
+            gpu.submit_wait(c0, fence0)
+        }
+        6 => {
+            gpu.cmd_begin(c0)?;
+            // One queue, no barriers between independent work: each layer's
+            // scan is followed by a slice of the 10 expert dispatches, then a
+            // barrier and the combine. If the GPU co-runs dispatches, the
+            // expert bytes fill the scan's spare bandwidth.
+            let mut e = 0usize;
+            for l in 0..ATTN_LAYERS {
+                gpu.cmd_pipe(c0, &attn.pa, bytemuck::bytes_of(&attn.push));
+                gpu.cmd_dispatch(c0, attn.groups_a);
+                let upto = ((l as usize + 1) * EXPERT_KERNELS * 2) / ATTN_LAYERS as usize;
+                while e < upto && e < EXPERT_KERNELS * 2 {
+                    let i = e % EXPERT_KERNELS;
+                    gpu.cmd_pipe(c0, &exp.pipes[i], bytemuck::bytes_of(&exp.pushes[i]));
+                    gpu.cmd_dispatch(c0, exp.groups[i]);
+                    e += 1;
+                }
+                gpu.cmd_barrier(c0);
+                gpu.cmd_pipe(c0, &attn.pc, bytemuck::bytes_of(&attn.push_c));
+                gpu.cmd_dispatch(c0, attn.groups_c);
+                gpu.cmd_barrier(c0);
+            }
+            while e < EXPERT_KERNELS * 2 {
+                let i = e % EXPERT_KERNELS;
+                gpu.cmd_pipe(c0, &exp.pipes[i], bytemuck::bytes_of(&exp.pushes[i]));
+                gpu.cmd_dispatch(c0, exp.groups[i]);
+                e += 1;
+            }
+            gpu.cmd_end(c0)?;
+            unsafe { gpu.device.reset_fences(&[fence0])? };
+            gpu.submit_wait(c0, fence0)
+        }
+        7 => {
+            // Two small independent expert kernels, disjoint buffers: q0 runs
+            // IQ1_S, q1 runs Q2_0. If this serializes too, the queue pair is
+            // the limit, not attention monopolizing the CUs.
+            gpu.cmd_begin(c0)?;
+            rec_one_expert(gpu, c0, exp, 0);
+            gpu.cmd_end(c0)?;
+            gpu.cmd_begin(c1)?;
+            rec_one_expert(gpu, c1, exp, 1);
+            gpu.cmd_end(c1)?;
+            unsafe { gpu.device.reset_fences(&[fence0, fence1])? };
+            gpu.submit_two(c0, c1, fence0, fence1)
+        }
+        8 => {
+            // Serial control for cfg 7.
+            gpu.cmd_begin(c0)?;
+            rec_one_expert(gpu, c0, exp, 0);
+            rec_one_expert(gpu, c0, exp, 1);
+            gpu.cmd_end(c0)?;
+            unsafe { gpu.device.reset_fences(&[fence0])? };
+            gpu.submit_wait(c0, fence0)
+        }
+        _ => unreachable!(),
+    }
+}
+
+fn bench_overlap(gpu: &Gpu) -> Result<()> {
+    const N: usize = 7;
+    let attn = attn_setup(gpu)?;
+    let exp = expert_setup(gpu)?;
+    let useful: f64 = exp.useful.iter().sum();
+    let padded: f64 = exp.padded.iter().sum();
+
+    println!("expert path (real per-type active rows, one pass):");
+    for i in 0..exp.pipes.len() {
+        println!(
+            "  {:<8} {:>7} rows  {:7.1} MB useful / {:7.1} MB read  grid {:?}",
+            exp.names[i],
+            exp.rows[i],
+            exp.useful[i] / 1e6,
+            exp.padded[i] / 1e6,
+            exp.groups[i]
+        );
+    }
+    println!(
+        "  one pass {:.1} MB useful / {:.1} MB read; NVFP4 (no kernel) +{:.1} MB useful per pass",
+        useful / 1e6,
+        padded / 1e6,
+        83.61
+    );
+    println!(
+        "  two passes {:.1} MB useful / {:.1} MB read; with NVFP4 ~0.906 GB active",
+        2.0 * useful / 1e6,
+        2.0 * padded / 1e6
+    );
+
+    let fence0 = unsafe { gpu.device.create_fence(&vk::FenceCreateInfo::default(), None)? };
+    let fence1 = unsafe { gpu.device.create_fence(&vk::FenceCreateInfo::default(), None)? };
+
+    // Warm every configuration once.
+    for cfg in 0..9u8 {
+        let _ = overlap_run(gpu, &attn, &exp, cfg, fence0, fence1)?;
+    }
+
+    let mut a = Vec::new();
+    let mut e1 = Vec::new();
+    let mut e2 = Vec::new();
+    let mut c1 = Vec::new();
+    let mut c2 = Vec::new();
+    let mut ser = Vec::new();
+    let mut inter = Vec::new();
+    let mut pair_c = Vec::new();
+    let mut pair_s = Vec::new();
+    for _ in 0..N {
+        a.push(overlap_run(gpu, &attn, &exp, 0, fence0, fence1)?);
+        e1.push(overlap_run(gpu, &attn, &exp, 1, fence0, fence1)?);
+        e2.push(overlap_run(gpu, &attn, &exp, 2, fence0, fence1)?);
+        c1.push(overlap_run(gpu, &attn, &exp, 3, fence0, fence1)?);
+        c2.push(overlap_run(gpu, &attn, &exp, 4, fence0, fence1)?);
+        ser.push(overlap_run(gpu, &attn, &exp, 5, fence0, fence1)?);
+        inter.push(overlap_run(gpu, &attn, &exp, 6, fence0, fence1)?);
+        pair_c.push(overlap_run(gpu, &attn, &exp, 7, fence0, fence1)?);
+        pair_s.push(overlap_run(gpu, &attn, &exp, 8, fence0, fence1)?);
+    }
+
+    let (a_m, a_lo, a_hi) = stats_ms(&a);
+    let (e1_m, e1_lo, e1_hi) = stats_ms(&e1);
+    let (e2_m, e2_lo, e2_hi) = stats_ms(&e2);
+    let (c1_m, c1_lo, c1_hi) = stats_ms(&c1);
+    let (c2_m, c2_lo, c2_hi) = stats_ms(&c2);
+    let (ser_m, ser_lo, ser_hi) = stats_ms(&ser);
+    let (int_m, int_lo, int_hi) = stats_ms(&inter);
+    let (pc_m, pc_lo, pc_hi) = stats_ms(&pair_c);
+    let (ps_m, ps_lo, ps_hi) = stats_ms(&pair_s);
+
+    println!();
+    println!("timings ({N} runs each, mean [min..max] ms):");
+    println!("  attention alone                       {a_m:6.2}  [{a_lo:6.2}..{a_hi:6.2}]");
+    println!("  experts 1 pass, barriered             {e1_m:6.2}  [{e1_lo:6.2}..{e1_hi:6.2}]");
+    println!("  experts 2 passes, barriered           {e2_m:6.2}  [{e2_lo:6.2}..{e2_hi:6.2}]");
+    println!("  concurrent 1 pass (q0/q1)             {c1_m:6.2}  [{c1_lo:6.2}..{c1_hi:6.2}]");
+    println!("  concurrent 2 passes (q0/q1)           {c2_m:6.2}  [{c2_lo:6.2}..{c2_hi:6.2}]");
+    println!("  serial 2 passes, one cmd + barrier    {ser_m:6.2}  [{ser_lo:6.2}..{ser_hi:6.2}]");
+    println!("  interleaved 2 passes, one queue       {int_m:6.2}  [{int_lo:6.2}..{int_hi:6.2}]");
+    println!(
+        "  expert 2-pass rate {:.1} GB/s read (padded, 2 x {:.1} MB)",
+        2.0 * padded / (e2_m / 1e3) / 1e9,
+        padded / 1e6
+    );
+    println!(
+        "  queue-pair diagnostic (IQ1_S on q0, Q2_0 on q1, disjoint buffers): concurrent {pc_m:.2} [{pc_lo:.2}..{pc_hi:.2}] vs serial {ps_m:.2} [{ps_lo:.2}..{ps_hi:.2}] -> {:.0}% of serial",
+        pc_m / ps_m * 100.0
+    );
+
+    let eff2 = (a_m + e2_m - c2_m) / e2_m * 100.0;
+    let eff1 = (a_m + e1_m - c1_m) / e1_m * 100.0;
+    println!();
+    println!("overlap efficiency (attn + experts - concurrent) / experts:");
+    println!("  two passes (corrected): {eff2:5.1}%   (serial {ser_m:.2} ms, concurrent {c2_m:.2} ms)");
+    println!("  one pass (upper bound): {eff1:5.1}%   (serial {:.2} ms, concurrent {c1_m:.2} ms)",
+             a_m + e1_m);
+    println!(
+        "  aggregate bandwidth: attention {:.1} GB/s, experts {:.1} GB/s, concurrent {:.1} GB/s",
+        4.608 / (a_m / 1e3),
+        2.0 * padded / 1e9 / (e2_m / 1e3),
+        (4.608 + 2.0 * padded / 1e9) / (c2_m / 1e3)
+    );
+
+    // Verify that co-running did not corrupt either output.
+    unsafe {
+        gpu.device.queue_wait_idle(gpu.queue)?;
+        gpu.device.queue_wait_idle(gpu.queue1)?;
+    }
+    let _ = overlap_run(gpu, &attn, &exp, 0, fence0, fence1)?;
+    let ya_serial = download_f32(gpu, &attn.by, ATTN_HEADS as usize * 128)?;
+    let _ = overlap_run(gpu, &attn, &exp, 2, fence0, fence1)?;
+    let mut ye_serial = Vec::new();
+    for i in 0..exp.pipes.len() {
+        ye_serial.push(download_f32(
+            gpu,
+            &exp.bufs[exp.out_idx[i]],
+            exp.rows[i] as usize,
+        )?);
+    }
+    let _ = overlap_run(gpu, &attn, &exp, 4, fence0, fence1)?;
+    let ya_conc = download_f32(gpu, &attn.by, ATTN_HEADS as usize * 128)?;
+    let mut ye_conc = Vec::new();
+    for i in 0..exp.pipes.len() {
+        ye_conc.push(download_f32(
+            gpu,
+            &exp.bufs[exp.out_idx[i]],
+            exp.rows[i] as usize,
+        )?);
+    }
+    let _ = overlap_run(gpu, &attn, &exp, 6, fence0, fence1)?;
+    let ya_int = download_f32(gpu, &attn.by, ATTN_HEADS as usize * 128)?;
+    let mut ye_int = Vec::new();
+    for i in 0..exp.pipes.len() {
+        ye_int.push(download_f32(
+            gpu,
+            &exp.bufs[exp.out_idx[i]],
+            exp.rows[i] as usize,
+        )?);
+    }
+
+    println!();
+    println!("output checks (serial vs concurrent / serial vs interleaved):");
+    println!(
+        "  attention   max|diff| {:.2e} / {:.2e}   finite={}",
+        max_abs_diff(&ya_serial, &ya_conc),
+        max_abs_diff(&ya_serial, &ya_int),
+        ya_conc.iter().chain(ya_int.iter()).all(|v| v.is_finite())
+    );
+    let mut checks_ok = true;
+    for i in 0..exp.pipes.len() {
+        let d1 = max_abs_diff(&ye_serial[i], &ye_conc[i]);
+        let d2 = max_abs_diff(&ye_serial[i], &ye_int[i]);
+        let finite = ye_conc[i]
+            .iter()
+            .chain(ye_int[i].iter())
+            .all(|v| v.is_finite());
+        checks_ok &= finite;
+        println!(
+            "  {:<8}    max|diff| {:.2e} / {:.2e}   finite={finite}",
+            exp.names[i], d1, d2
+        );
+    }
+    if !checks_ok {
+        return Err(anyhow!("concurrent expert output is not finite"));
+    }
+
+    // Projection. The loop builds every layer twice: 2 x 0.453 GB experts and
+    // ~1.7 GB dense per token. NVFP4 has no kernel; use its 2-pass estimate.
+    let nvfp4_2p_ms = 2.0 * 83.61e6 / 120.0 / 1e9 * 1000.0;
+    let dense_gb = 1.7;
+    let dense_ms = dense_gb / 300.0 * 1000.0;
+    let cold_ms = 0.19 / 12.5 * 1000.0;
+    let gpu_ms = c2_m + nvfp4_2p_ms + dense_ms;
+    let serial_all_ms = a_m + e2_m + nvfp4_2p_ms + dense_ms;
+    let byte_gb = 4.608 + 0.906 + dense_gb;
+    let byte_ms = byte_gb / 255.0 * 1000.0;
+
+    println!();
+    println!("projection (n_passes=2, per token):");
+    println!("  NVFP4 (no kernel): 2 x 0.0836 GB at ~120 GB/s = {nvfp4_2p_ms:.2} ms (estimate)");
+    println!("  dense: {dense_gb:.2} GB at ~300 GB/s = {dense_ms:.2} ms (estimate)");
+    println!(
+        "  serial: attention {a_m:.2} + experts {e2_m:.2} + NVFP4 {nvfp4_2p_ms:.2} + dense {dense_ms:.2} = {serial_all_ms:.2} ms -> {:.2} tok/s",
+        1000.0 / serial_all_ms
+    );
+    println!(
+        "  measured concurrent 5 kernels {c2_m:.2} + NVFP4 {nvfp4_2p_ms:.2} + dense {dense_ms:.2} = {gpu_ms:.2} ms -> {:.2} tok/s",
+        1000.0 / gpu_ms
+    );
+    println!(
+        "  same without NVFP4: {c:.2} ms -> {t:.2} tok/s",
+        c = c2_m + dense_ms,
+        t = 1000.0 / (c2_m + dense_ms)
+    );
+    println!(
+        "  best interleaved: {int_m:.2} + NVFP4 {nvfp4_2p_ms:.2} + dense {dense_ms:.2} = {:.2} ms -> {:.2} tok/s",
+        int_m + nvfp4_2p_ms + dense_ms,
+        1000.0 / (int_m + nvfp4_2p_ms + dense_ms)
+    );
+    println!(
+        "  cold {cold_ms:.1} ms hidden under the GPU path: {:.2} tok/s",
+        1000.0 / gpu_ms.max(cold_ms)
+    );
+    println!(
+        "  byte budget {byte_gb:.2} GB @ 255 GB/s = {byte_ms:.2} ms -> {:.2} tok/s (perfect-overlap bound, not achieved)",
+        1000.0 / byte_ms
+    );
+    println!(
+        "  one-pass upper bound: concurrent {c1_m:.2} + dense {dense_ms:.2} = {:.2} ms -> {:.2} tok/s (invalid for n_passes=2)",
+        c1_m + dense_ms,
+        1000.0 / (c1_m + dense_ms)
+    );
+    println!();
+    if eff2.abs() < 10.0 {
+        println!(
+            "VERDICT: no meaningful overlap. Two queues measure {c2_m:.2} ms vs {ser_m:.2} ms serial ({eff2:+.1}%); the interleaved single queue is {int_m:.2} ms; the small-kernel pair is {:.0}% of its serial control. The two queue submissions are effectively serialized (driver/hardware); expert GEMV work is not hidden under attention.",
+            pc_m / ps_m * 100.0
+        );
+    } else {
+        println!("VERDICT: partial overlap, efficiency {eff2:.1}%.");
+    }
+
+    unsafe {
+        gpu.device.destroy_fence(fence0, None);
+        gpu.device.destroy_fence(fence1, None);
+    }
+    Ok(())
+}
+
 fn bench_upload(gpu: &Gpu) -> Result<f64> {
     const SIZE: u64 = 512 * 1024 * 1024;
     const REPEATS: u32 = 5;
@@ -1531,6 +2295,10 @@ fn main() -> Result<()> {
     println!("GPU: {}\n", gpu.name);
     if std::env::args().nth(1).as_deref() == Some("attn") {
         bench_attn(&gpu)?;
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("overlap") {
+        bench_overlap(&gpu)?;
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some("iq1s") {
