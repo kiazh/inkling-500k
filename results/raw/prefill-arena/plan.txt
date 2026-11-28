@@ -125,7 +125,7 @@ ncmoe10 ub128          10      128     38    2256.8    2033.5    9316.7    1186.
 ncmoe12 default        12      256     50    2256.8    3469.5    9717.3    1575.9   11293.2   +1069.2
 ncmoe14 default        14      256     62       n/a    3246.0    9408.0    4133.0   13541.0   +3317.0
 card total 10224 MiB; engine device-local budget 9431 MiB (9.21 GiB); measured peaks are summed (upper bound).
-best measured global path (ncmoe8/ub64): 10136.9 MiB total = -87.1 MiB vs card; +705.9 MiB vs engine; 1038.6 MiB in shared host memory.
+smallest measured global allocation (ncmoe8/ub64): 10136.9 MiB total = -87.1 MiB vs card; +705.9 MiB vs engine; 1038.6 MiB in shared host memory.
 stock 500K ncmoe14: 13541 MiB total = +3317 MiB vs card; +4110 MiB vs engine.
 arena plan: 7691.1 MiB device = -1739.9 MiB vs engine (surplus), -2532.9 MiB vs card.
 
