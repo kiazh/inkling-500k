@@ -1,0 +1,4 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+msg mix 4 states x 4 queries: max_abs=2.500e-6 rel=1.736e-7
+RESULT: PASS

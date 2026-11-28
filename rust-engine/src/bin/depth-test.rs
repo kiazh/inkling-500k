@@ -109,6 +109,42 @@ fn main() -> Result<()> {
     let q1 = bytes_to_f32(&g.read_tensor(g.tensor_required("blk.23.ffn_res_query.weight")?)?);
     if q3.len() != 3 * N || q1.len() != N { bail!("query shape"); }
 
+    if std::env::args().any(|a| a == "--msg") {
+        let paths = [
+            "../results/raw/prefix6/l5/layer_out_cpu.bin",
+            "../results/raw/prefix18/l11/layer_out_cpu.bin",
+            "../results/raw/prefix18/l17/layer_out_cpu.bin",
+            "../results/raw/prefix18/l23/layer_out_cpu.bin",
+        ];
+        let mut st = Vec::new();
+        for p in paths { st.extend_from_slice(&bytes_to_f32(&std::fs::read(p)?)); }
+        let mq = bytes_to_f32(&g.read_tensor(g.tensor_required("blk.6.loop_msg_query.weight")?)?);
+        if mq.len() != 4*N { bail!("msg_query shape"); }
+        let gpu = Gpu::new()?;
+        let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER
+            | ash::vk::BufferUsageFlags::TRANSFER_DST
+            | ash::vk::BufferUsageFlags::TRANSFER_SRC;
+        let mk = |bytes: u64| gpu.create_buffer(bytes, usage, false);
+        let ds = mk((st.len()*4) as u64)?;
+        let dq = mk((mq.len()*4) as u64)?;
+        let do_ = mk((4*N*4) as u64)?;
+        gpu.upload(&ds, &f32_bytes(&st))?;
+        gpu.upload(&dq, &f32_bytes(&mq))?;
+        let p = gpu.pipe(DEPTH_SPV, 3, 20)?;
+        gpu.bind(&p, &[&ds, &dq, &do_]);
+        let push = Push { n: N as u32, n_states: 4, n_queries: 4, eps, scale: 1.0/(N as f32).sqrt() };
+        gpu.run(|cmd| { gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (4,1,1)); })?;
+        let got = bytes_to_f32(&gpu.download(&do_, (4*N*4) as u64)?);
+        let mut m = 0.0f64; let mut pk = 0.0f64;
+        for qi in 0..4 {
+            let want = cpu_mix(&st, 4, &mq[qi*N..(qi+1)*N], eps);
+            for i in 0..N { m = m.max((got[qi*N+i] as f64 - want[i]).abs()); pk = pk.max(want[i].abs()); }
+        }
+        println!("msg mix 4 states x 4 queries: max_abs={m:.3e} rel={:.3e}", m/pk.max(1e-12));
+        if m > 2e-5 { bail!("msg mix mismatch"); }
+        println!("RESULT: PASS");
+        return Ok(());
+    }
     let gpu = Gpu::new()?;
     let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER
         | ash::vk::BufferUsageFlags::TRANSFER_DST

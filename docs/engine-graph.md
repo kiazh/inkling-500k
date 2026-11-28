@@ -784,3 +784,29 @@ The true-model edges that remain:
 3. Output mix over `[x0, blk5, blk11, blk17, cur]`, output_norm, head, softcap,
    sampler. The depth mix/head kernels exist; the pass-0 hidden state is ready.
 4. The postlude layers 18-23 must run after the last core pass, not after pass 0.
+
+## M8 increment: pass-1 message mix
+
+`mix(bank, bank_out, msg_query)` with bank = [blk5, blk11, blk17] and
+bank_out = blk23 pass-0 output, 4 queries. CPU-vs-GPU on the real vectors and the
+real `blk.6.loop_msg_query`:
+
+**4 states x 4 queries: max_abs 2.50e-6, rel 1.74e-7.**
+Raw `results/raw/depth-msg-mix.txt`.
+
+The control op for one Q message is already validated at 2.08e-6
+(`results/raw/control-test.txt`). The remaining edge is not a kernel: the layer
+runner does not yet apply control to all three Q/K/V inputs and the FFN input,
+then run the 48 per-visit slots in the true pass order (prelude, pass0 core,
+pass1 core, pass2 core, postlude) in one process. The 24 physical layers pass 0
+at 36.24e-6, but that is not the model's 48-visit order.
+
+## What remains for the true 48-visit graph
+
+1. Per-input Q/K/V/FFN control in the layer runner (cur = depth-mixed input,
+   message = one of the 4 msg_query outputs; rms/concat -> ctrl_down ->
+   gain/forget -> `cur - tanh(f)cur + tanh(g)msg`).
+2. 48 per-visit KV/conv slots (core 6-17 three slots each), one sequence.
+3. Single-process 48-visit loop and output mix over
+   `[x0, blk5, blk11, blk17, cur]`, output_norm, full head, softcap, sampler.
+4. Then a real GPU chain ms/token and tok/s. No 40/50 claim yet.

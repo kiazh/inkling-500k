@@ -515,3 +515,10 @@ First edge: layer 18 dense type matrix (Q4_K/Q5_K/Q6_K variants).
 top-8 match, including all dense/expert type combinations and global layers
 5/11/17/23. This is a depth validation, not the 48-visit model order. Remaining:
 loop control passes 1-2, 48 per-visit slots, output mix/head, postlude order.
+
+## Track E M8 increment 1 (2026-11-27 late)
+
+Pass-1 message mix: bank [l5,l11,l17] + bank_out l23, 4 queries, real
+blk.6.loop_msg_query: 2.50e-6 (1.74e-7 rel). The control op is 2.08e-6. The true
+48-visit graph remains blocked on layer-runner control integration, 48 per-visit
+slots, and the single-process output mix/head.

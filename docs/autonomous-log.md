@@ -359,3 +359,11 @@ This is NOT the 48-visit order.
 Remaining: loop passes 1-2 with mix/control integrated, 48 per-visit KV/conv slots,
 postlude after the last core pass, output mix/head/softcap/sampler, one end-to-end token.
 Commits 08b1401, 8a58327, f9c83d8.
+
+## 2026-11-27 late - Track E M8 increment 1
+
+Pass-1 message mix over bank [l5,l11,l17] + bank_out l23, 4 queries with real
+blk.6.loop_msg_query: 2.50e-6 max abs (1.74e-7 rel). Control op already 2.08e-6.
+True 48-visit graph still blocked on per-input Q/K/V/FFN control integration, 48
+per-visit slots, and a single-process loop/output mix. Raw:
+results/raw/depth-msg-mix.txt.
