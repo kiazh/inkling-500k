@@ -1,0 +1,117 @@
+== Inkling 2 Mini context budget (CPU-only, no GPU) ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  file 8486237632 B (7.903 GiB)
+geometry: n_ctx=1048576 n_phys=24 visits=48 global_slots=4 shared_global=2 swa_visits=40 window=1024 kv_heads=8 q_heads=24 head_dim=128
+loop: start=6 end=18 passes=3 (6 prelude + 3x12 core + 6 postlude); checkpoint chunk=16384 tokens
+
+== exact tensor bytes (GGUF table, no alignment padding) ==
+component                                   bytes          MiB           GB
+----------------------------------------------------------------------------------------------------------------------
+attention weights (24 physical layers)      587467008       560.25        0.587
+ffn dense / router / exp scales          29650944        28.28        0.030
+loop control (12 core layers)           113688576       108.42        0.114
+output head                             246071808       234.67        0.246
+token embedding                         246062592       234.66        0.246
+experts + per-expert scales            7251316736      6915.39        7.251
+----------------------------------------------------------------------------------------------------------------------
+tensor sum                             8474257664      8081.68        8.474
+metadata + alignment                     11979968        11.42        0.012
+dense resident (attn+ffn+loop+head)      976878336       931.62        0.977
+dense + token embedding                1222940928      1166.29        1.223
+tensors=744 (model metadata says 744)
+
+== KV at 1M (1,048,576 tokens), global cross-pass sharing ==
+4 global slots = 2 shared (11,17) + 2 outer (5,23); 40 SWA visits x 1024 keys
+
+mode                        B/key shared MiB    outer MiB global MiB      SWA MiB    total MiB
+----------------------------------------------------------------------------------------------------------------------
+q4/q4 llama                  1152    1152.00      1152.00    4608.00        45.00      4653.00
+q8/q8 shared llama           2176    2176.00      1152.00    6656.00        45.00      6701.00
+q8/q8 all llama              2176    2176.00      2176.00    8704.00        85.00      8789.00
+k8v4 shared llama            1664    1664.00      1152.00    5632.00        45.00      5677.00
+q5_1/q4 shared llama         1344    1344.00      1152.00    4992.00        45.00      5037.00
+q4/q4 engine                 1280    1280.00      1280.00    5120.00        50.00      5170.00
+q8/q8 shared engine          2304    2304.00      1280.00    7168.00        50.00      7218.00
+q8/q8 all engine             2304    2304.00      2304.00    9216.00        90.00      9306.00
+
+q4/q4 per global layer: 1152.000 MiB (1.208 GB); 4 slots 4608.000 MiB
+q8/q8 per global layer: 2176.000 MiB (2.282 GB); 4 slots 8704.000 MiB
+engine q4 per layer: 1280.000 MiB; engine q8 per layer: 2304.000 MiB
+NOTE: llama.cpp allocates 1,280 SWA cells per layer, not 1,024; +25% on the
+      SWA row (q4 56.25 MiB). The 1M projection below uses the exact 1,024 ring.
+
+== KV totals by context (llama-packed q4/q8; engine padded in brackets) ==
+ctx         q4 global     q4 SWA     q4 total     q8s global      q8s total    q8all total
+----------------------------------------------------------------------------------------------------------------------
+128K           576.00      45.00       621.00         832.00         877.00        1173.00
+  engine       640.00      50.00       690.00         896.00         946.00        1242.00
+256K          1152.00      45.00      1197.00        1664.00        1709.00        2261.00
+  engine      1280.00      50.00      1330.00        1792.00        1842.00        2394.00
+500K          2197.27      45.00      2242.27        3173.83        3218.83        4235.39
+  engine      2441.41      50.00      2491.41        3417.97        3467.97        4484.53
+1M            4608.00      45.00      4653.00        6656.00        6701.00        8789.00
+  engine      5120.00      50.00      5170.00        7168.00        7218.00        9306.00
+q8s = q8 on the 2 shared core slots, q4 on the 2 outer global slots
+q8all = q8 on all 4 global slots (not the promoted patch mode)
+k8v4/q5 rows are shared-only too; SWA stays q4 in the measured patch.
+
+== 1M engine arena / fit on the 10 GiB card ==
+staging=500 MB, workspace=300 MB, card=10240 MiB, reserve=512 MiB
+mode                        KV MiB    dense     embd  staging+ws total MiB    headroom   cache-512      verdict
+----------------------------------------------------------------------------------------------------------------------
+q4/q4 engine               5170.00    931.6    234.7       762.9    7099.2     +3140.8     +2628.8          fit
+q8/q8 shared engine        7218.00    931.6    234.7       762.9    9147.2     +1092.8      +580.8          fit
+q8/q8 all engine           9306.00    931.6    234.7       762.9   11235.2      -995.2     -1507.2        SHORT
+headroom is below the 10,240 MiB adapter limit; cache-512 is VRAM left for
+a hot expert cache after a 512 MiB desktop/driver reserve. Negative = short.
+Checkpoint staging is host-side (one 16K slot set: 80/112/144 MiB q4/q8s/q8all);
+if double-buffered in VRAM instead, subtract 160/224/288 MiB from headroom.
+All weights resident + q4 KV + arena = 14014.6 MiB, 3774.6 MiB over the card;
+streaming the 7.251 GB expert set is mandatory at 1M.
+
+== llama.cpp 1M extrapolation from the measured 500K allocations ==
+1M q4 KV = 4,664.25 MiB (4,608 base + 56.25 SWA); measured 500K = 2,256.75 MiB
+config               500K ded     shared       1M ded     over ded   1M visible     over vis       status
+----------------------------------------------------------------------------------------------------------------------
+ub128/ncmoe8           9091.0     1412.5      11498.5      +1258.5      12911.0      +2671.0        SHORT
+ub64/ncmoe8            9098.3     1038.6      11505.8      +1265.8      12544.4      +2304.4        SHORT
+ub128/ncmoe10          9316.7     1186.6      11724.2      +1484.2      12910.8      +2670.8        SHORT
+No ncmoe/ub setting closes this: at 500K the total working set is conserved
+(~10.5 GiB) across placements; 1M adds 2,407.5 MiB of KV. The chunked engine
+streams experts and is the only path that fits (table above).
+Caveat: these hold the 500K compute arena; a context-scaled mask arena is worse.
+q8 shared 1M             ub64     ncmoe8      13553.8      +3313.8      14592.4      +4352.4        SHORT
+q8 all 1M                ub64     ncmoe8      15601.8      +5361.8      16640.4      +6400.4        SHORT
+
+== checkpoint budget at 1M (append-only, 16K chunks) ==
+chunks=64; per-chunk bytes are the newly appended 4 global slots + conv history
+mode                      chunk MiB    chunks    global GB    SWA MiB      disk GB      write s     reload s
+----------------------------------------------------------------------------------------------------------------------
+q4/q4 engine                  80.00        64        5.369       50.0        5.421          7.7         13.6
+q8/q8 shared engine          112.00        64        7.516       50.0        7.569         10.8         18.9
+q8/q8 all engine             144.00        64        9.664       90.0        9.758         13.9         24.4
+reload is the measured 0.40 GB/s compact/re-expand/upload path; the raw PCIe
+floor is 12.7 GB/s (0.43/0.60/0.77 s for the three totals).
+
+== prefill component budget (measured 500K anchors, scaled) ==
+500K: global attention 115.7 min, matmul 15.3, SWA 2.3, KV build 0.3 = 133.6
+ctx       global attn     matmul       SWA       KV    total min      hours
+----------------------------------------------------------------------------------------------------------------------
+128K              8.0        4.0       0.6      0.1         12.6       0.21
+256K             31.8        8.0       1.2      0.2         41.2       0.69
+500K            115.7       15.3       2.3      0.3        133.6       2.23
+1M              508.9       32.1       4.8      0.6        546.4       9.11
+Component budget only; it excludes the non-attention per-token path. The measured
+500K ub128 path was 138.3 ms/token, which is 40.3 h at 1M if it stayed flat.
+The 500K late marginal was 4.29 tok/s (233 ms/token), ~67.9 h at 1M.
+No end-to-end 1M run exists; the 500K device hang at 9.68 h makes resume mandatory.
+
+== verdict ==
+1M q4/q4: memory-fit in the chunked streamed-expert engine (7,100 MiB, ~2.6 GiB
+  expert cache after reserve). llama.cpp is short 1,258.5 MiB dedicated / 2,671 MiB
+  GPU-visible at ub128/ncmoe8; best ub64/ncmoe8 is 1,265.8 / 2,304.4 MiB short.
+1M q8 on the 2 shared slots: fit but tight (9,148 MiB, ~580 MiB cache after reserve).
+1M q8 on all 4 global slots: does NOT fit (11,236 MiB, 996 MiB over the card,
+  1,508 MiB over after the 512 MiB reserve).
+Time: component budget 9.11 h; the measured 500K path projects ~40 h. Checkpoints
+  (84 MB/chunk, 5.37 GB total q4) make a device loss cost one 16K chunk, not 9.7 h.
+No 40/50 tok/s claim. This is a byte/time budget, not a measured 1M run.
