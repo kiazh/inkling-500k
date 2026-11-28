@@ -1,0 +1,114 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+
+loading real weight tensors
+q8_0  blk.0.attn_output (real Q8_0): 2304 rows x 3072 K, packed 7.59 MiB, raw 7.17 MiB
+q6_K  blk.18.attn_output (real Q6_K): 2304 rows x 3072 K, packed 5.59 MiB, raw 5.54 MiB
+q4_0  requant of blk.0.attn_output (18 B block): 2304 rows x 3072 K, packed 4.22 MiB, raw 3.80 MiB
+IQ1_S blk.0.ffn_gate_up_exps expert 0 (real): 2304 rows x 2304 K, packed 1.03 MiB, raw 0.99 MiB
+
+==== q8_0  blk.0.attn_output (real Q8_0) ====
+  M    gemm ms      tok/s     w GB/s   w-traffic     TFLOP/s    gemv ms    gv GB/s    speedup     vs gemv
+  1      0.459     2180.8      17.36       17.36       0.031      0.099      80.76      0.22x     1.61e-6
+      CPU ref: max_abs 8.106e-6, rel 1.615e-6; GPU-vs-GEMV abs 8.106e-6, cos 1.000000000
+  8      0.470    17017.5      16.94       16.94       0.241      0.284     224.66      0.60x     1.73e-6
+      CPU ref: max_abs 9.537e-6, rel 1.728e-6; GPU-vs-GEMV abs 9.537e-6, cos 1.000000000
+ 16      0.476    33642.8      16.74       16.74       0.476      0.527     241.61      1.11x     1.78e-6
+      CPU ref: max_abs 1.001e-5, rel 1.778e-6; GPU-vs-GEMV abs 1.001e-5, cos 1.000000000
+ 32      0.500    63937.3      15.91       15.91       0.905      0.977     260.83      1.95x     1.99e-6
+ 64      0.573   111765.0      13.91       13.91       1.582      1.907     267.22      3.33x     2.17e-6
+128      0.586   218352.4      13.58       27.17       3.091      3.759     271.15      6.41x     2.08e-6
+256      0.797   321174.3       9.99       39.96       4.546      7.452     273.54      9.35x     2.28e-6
+
+==== q6_K  blk.18.attn_output (real Q6_K) ====
+  M    gemm ms      tok/s     w GB/s   w-traffic     TFLOP/s    gemv ms    gv GB/s    speedup     vs gemv
+  1      0.481     2078.2      12.18       12.18       0.029      0.137      42.82      0.28x     1.70e-6
+      CPU ref: max_abs 7.868e-6, rel 1.649e-6; GPU-vs-GEMV abs 8.106e-6, cos 1.000000000
+  8      0.485    16482.3      12.08       12.08       0.233      0.786      59.68      1.62x     1.87e-6
+      CPU ref: max_abs 1.073e-5, rel 1.960e-6; GPU-vs-GEMV abs 1.025e-5, cos 1.000000000
+ 16      0.496    32255.8      11.82       11.82       0.457      1.537      61.03      3.10x     2.09e-6
+      CPU ref: max_abs 1.287e-5, rel 2.352e-6; GPU-vs-GEMV abs 1.144e-5, cos 1.000000000
+ 32      0.527    60770.6      11.13       11.13       0.860      3.004      62.44      5.70x     2.57e-6
+ 64      0.599   106928.6       9.79        9.79       1.514      5.954      63.01      9.95x     3.29e-6
+128      0.611   209455.5       9.59       19.18       2.965     11.871      63.20     19.42x     3.29e-6
+256      0.880   290749.4       6.66       26.63       4.116     23.956      62.64     27.21x     3.29e-6
+
+==== q4_0  requant of blk.0.attn_output (18 B block) ====
+  M    gemm ms      tok/s     w GB/s   w-traffic     TFLOP/s    gemv ms    gv GB/s    speedup     vs gemv
+  1      0.451     2215.3       9.80        9.80       0.031      0.072      61.23      0.16x     1.51e-6
+      CPU ref: max_abs 7.987e-6, rel 1.560e-6; GPU-vs-GEMV abs 7.749e-6, cos 1.000000000
+  8      0.454    17625.8       9.75        9.75       0.250      0.216     163.76      0.48x     1.73e-6
+      CPU ref: max_abs 9.537e-6, rel 1.731e-6; GPU-vs-GEMV abs 9.537e-6, cos 1.000000000
+ 16      0.462    34629.0       9.57        9.57       0.490      0.392     180.35      0.85x     2.14e-6
+      CPU ref: max_abs 1.240e-5, rel 2.224e-6; GPU-vs-GEMV abs 1.192e-5, cos 1.000000000
+ 32      0.492    65032.7       8.99        8.99       0.921      0.726     195.04      1.48x     2.03e-6
+ 64      0.558   114657.3       7.93        7.93       1.623      1.389     203.88      2.49x     2.01e-6
+128      0.575   222631.3       7.69       15.39       3.152      2.704     209.38      4.70x     2.61e-6
+256      0.768   333163.4       5.76       23.03       4.716      5.327     212.58      6.93x     2.53e-6
+
+==== IQ1_S blk.0.ffn_gate_up_exps expert 0 (real) ====
+  M    gemm ms      tok/s     w GB/s   w-traffic     TFLOP/s    gemv ms    gv GB/s    speedup     vs gemv
+  1      0.285     3503.0       3.78        3.78       0.037      0.081      13.25      0.28x     2.06e-6
+      CPU ref: max_abs 2.500e-1, rel 2.057e-6; GPU-vs-GEMV abs 2.500e-1, cos 1.000000000
+  8      0.290    27546.3       3.71        3.71       0.292      0.215      40.17      0.74x     1.92e-6
+      CPU ref: max_abs 2.500e-1, rel 1.915e-6; GPU-vs-GEMV abs 2.500e-1, cos 1.000000000
+ 16      0.300    53297.8       3.59        3.59       0.566      0.330      52.25      1.10x     1.68e-6
+      CPU ref: max_abs 2.500e-1, rel 1.680e-6; GPU-vs-GEMV abs 2.500e-1, cos 1.000000000
+ 32      0.325    98513.1       3.32        3.32       1.046      0.594      58.09      1.83x     1.68e-6
+ 64      0.384   166586.4       2.81        2.81       1.769      1.163      59.35      3.03x     2.10e-6
+128      0.396   323341.2       2.72        5.45       3.433      2.262      61.02      5.71x     1.97e-6
+256      0.552   463537.2       1.95        7.81       4.921      4.485      61.55      8.12x     1.97e-6
+
+[Q8_0+Q6_K mean] GEMM-only prefill projection
+  dense 3.833 units x 3.28 us = 12.56 us/token; experts 12.00 units x 2.16 us = 25.89 us/token
+  x48 visits = 1.845 ms/token -> 541.9 tok/s (weight matmul only)
+    4096 tokens:      7.6 s =     0.1 min (FITS, 14287.4x budget margin)
+   32768 tokens:     60.5 s =     1.0 min (FITS, 1785.9x budget margin)
+  500000 tokens:    922.7 s =    15.4 min (FITS, 117.0x budget margin)
+  observed ub128 cumulative 138.3 ms/token; the matmul is 1.33% of it
+
+[q8_0  blk.0.attn_output (real Q8_0)] GEMM-only prefill projection
+  dense 3.833 units x 3.11 us = 11.94 us/token; experts 12.00 units x 2.16 us = 25.89 us/token
+  x48 visits = 1.816 ms/token -> 550.8 tok/s (weight matmul only)
+    4096 tokens:      7.4 s =     0.1 min (FITS, 14523.2x budget margin)
+   32768 tokens:     59.5 s =     1.0 min (FITS, 1815.4x budget margin)
+  500000 tokens:    907.8 s =    15.1 min (FITS, 119.0x budget margin)
+  observed ub128 cumulative 138.3 ms/token; the matmul is 1.31% of it
+
+[q6_K  blk.18.attn_output (real Q6_K)] GEMM-only prefill projection
+  dense 3.833 units x 3.44 us = 13.18 us/token; experts 12.00 units x 2.16 us = 25.89 us/token
+  x48 visits = 1.875 ms/token -> 533.2 tok/s (weight matmul only)
+    4096 tokens:      7.7 s =     0.1 min (FITS, 14059.0x budget margin)
+   32768 tokens:     61.5 s =     1.0 min (FITS, 1757.4x budget margin)
+  500000 tokens:    937.7 s =    15.6 min (FITS, 115.2x budget margin)
+  observed ub128 cumulative 138.3 ms/token; the matmul is 1.36% of it
+
+[q4_0 dense] GEMM-only prefill projection
+  dense 3.833 units x 3.00 us = 11.51 us/token; experts 12.00 units x 2.16 us = 25.89 us/token
+  x48 visits = 1.795 ms/token -> 557.1 tok/s (weight matmul only)
+    4096 tokens:      7.4 s =     0.1 min (FITS, 14690.1x budget margin)
+   32768 tokens:     58.8 s =     1.0 min (FITS, 1836.3x budget margin)
+  500000 tokens:    897.5 s =    15.0 min (FITS, 120.3x budget margin)
+  observed ub128 cumulative 138.3 ms/token; the matmul is 1.30% of it
+
+=== 500K budget sensitivity (matmul measured, attention estimated) ===
+  base weight matmul                   15.4 min
+  + loop control (+5% matmul)          16.1 min
+  + down experts 2x slower             19.6 min
+  + attention 12.5 PFLOP at 4.5 TFLOP/s =   46.4 min -> total    62.6 min
+  + attention 12.5 PFLOP at 2.0 TFLOP/s =  104.5 min -> total   120.6 min
+  + attention 12.5 PFLOP at 1.0 TFLOP/s =  209.0 min -> total   225.1 min
+  + attention 12.5 PFLOP at 0.5 TFLOP/s =  418.0 min -> total   434.1 min
+  + KV write 4.608 GB at 255 GB/s    0.018 s
+
+current end-to-end 500K projections (not this matmul path):
+  ub128 cumulative (138.3 ms/token)   1152.5 min -> FITS
+  ub128 tail rate (4.29 tok/s)        1942.5 min -> 1.08x over budget
+  ub64 projection (~37 h)             2220.0 min -> 1.23x over budget
+
+NOTE: the projection is weight-matmul time only. Attention is an
+estimate, not a kernel. Expert projection assumes 4096-token chunks so
+each expert sees ~256 rows. Down experts are assumed to run at the
+measured IQ1_S gate/up rate per MAC (Q2_0/NVFP4 not measured here).

@@ -939,3 +939,43 @@ A straight rerun is expected to hang or time out.
 
 Next gate: prefill acceleration (batched GEMM) and/or checkpointed prefill; decode is not
 the bottleneck. No 40/50 claim.
+
+## 2026-11-28 - Prefill GEMM prototype: weight matmul is not the wall
+
+Built `shaders/prefill_gemm.comp` (4 SPIR-V variants) and
+`src/bin/prefill-gemm.rs`. A 128-row x 64-token workgroup dequantizes one weight
+tile into shared memory, then 256 threads run a 4-row x 8-token micro-tile. Real
+GGUF weights: blk.0.attn_output Q8_0, blk.18.attn_output Q6_K, blk.0 expert 0
+IQ1_S; the q4_0 case is a requant of the real Q8_0 tensor (no q4_0 weights in
+this GGUF).
+
+Correctness: CPU f64 all rows at M=1/8/16 gives rel 1.5-2.4e-6 (cos 1.0); the
+full MxN output matches the existing GEMV at every M up to 256 within 1.5-3.3e-6
+relative. Dense abs 7.9e-6..1.3e-5; IQ1_S 0.25 abs on O(1e5) raw rows.
+
+M=256, one dense 2304x3072 tensor (GEMV run M times vs one GEMM):
+- Q8_0 0.800 ms, 320,107 tok/s, 4.53 TFLOP/s, GEMV 7.435 ms (274 GB/s) -> 9.30x
+- Q6_K 0.880 ms, 290,766 tok/s, 4.12 TFLOP/s, GEMV 23.995 ms (62.5 GB/s) -> 27.25x
+- q4_0 0.767 ms, 333,659 tok/s, 4.72 TFLOP/s, GEMV 5.347 ms (212 GB/s) -> 6.97x
+- IQ1_S expert 2304x2304 0.552 ms, 463,376 tok/s, 4.92 TFLOP/s, GEMV 4.479 ms
+  (61.6 GB/s) -> 8.11x
+M=64 is 2.4-10x; M=16 is break-even; M=1..8 the GEMM loses to GEMV. The GEMM is
+compute-bound (payload 10 GB/s at M=256 vs GEMV 273 GB/s).
+
+Full model: 27.13M dense MAC + 63.70M expert MAC per visit, 48 visits = 8.72
+GFLOP/token. At 4096-token chunks (256 tokens/expert) the weight matmul projects
+to 1.80-1.88 ms/token: 4K 7.6 s, 32K 60.5 s, 500K 923.4 s = 15.4 min. Fits the
+1,800-min budget with 117x margin; no GEMM speedup is required. Adding a 12.5
+PFLOP attention estimate at 4.5/2/1/0.5 TFLOP/s gives 63/121/225/434 min; all fit.
+Down experts at 2x the IQ1_S rate still fit (19.6 min).
+
+The decisive number is the share: 1.85 ms/token is 1.34% of the observed ub128
+138.3 ms/token. The other ~136 ms/token is attention, KV, routing, launch and host
+overhead. Q2_0/NVFP4 down GEMM, batched prefill attention, and the full graph are
+not measured. Current end-to-end projections: ub128 cumulative 1,152.5 min (fits),
+ub128 tail 1,942.5 min (1.08x over), ub64 ~37 h = 2,220 min (1.23x over). The
+1.23x end-to-end gap must come from the non-matmul path; making this kernel faster
+cannot close it.
+
+Docs: `docs/prefill-gemm.md`. Raw: `results/raw/prefill-gemm/run1.txt`, `run2.txt`
+(run 2 within 1%). No 40/50 claim and no end-to-end 500K claim.

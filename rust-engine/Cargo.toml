@@ -16,6 +16,10 @@ name = "vk-bench"
 path = "src/bin/vk-bench.rs"
 
 [[bin]]
+name = "prefill-gemm"
+path = "src/bin/prefill-gemm.rs"
+
+[[bin]]
 name = "layer-test"
 path = "src/bin/layer-test.rs"
 
