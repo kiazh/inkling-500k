@@ -1,5 +1,38 @@
 # Autonomous log
 
+## 2026-11-28 prefill attention is 113 min for 8 global layers; gate passes
+
+New kernel `attn_prefill.comp` (batched causal flash attention over the engine
+q4_0 KV cache: 16-lane clusters, 8 dims/lane, key tile 128, key-outer /
+query-inner so each key is dequantized once and reused, online softmax in
+registers). Production variant WG=256/QPT=4 (BQ=64); variants QPT=8 and
+WG=512/QPT=4 measured.
+
+Correctness: 4K keys M=8/16/64 all **1e-7 class** vs f64 CPU (worst 1.42e-7),
+8.6e-8 vs the `attn_fast` decode path; 500K single-query vs `attn_fast`
+**6.12e-8** and vs f64 CPU heads 0-2 **5.66e-8**. The M=64 case exercises all 16
+clusters.
+
+500K one-global-layer sweep, full-prefix batch: M=64 **0.95-0.97 TFLOP/s /
+211-216 min** for 8 layers; M=128 **1.542 / 132.8 min**; M=256 **1.79-1.81 /
+113.0-114.2 min**. Gate 225 min: PASS at every required M, ~2.0x inside at
+M=256. Clean runs span 1.2%.
+
+The kernel is compute-bound, not KV-bandwidth-bound: 8.8 GiB/s issued / 2.9
+GiB/s unique at M=256, vs the 255-311 GB/s stream ceiling. One global
+layer reads 2.5 TB of logical KV; the 8-layer pass reads ~20 TB over 113-114
+min = ~2.9 GB/s. BQ=128/QPT=8 regresses (0.676-1.196 TFLOP/s, VGPR/occupancy);
+BQ=64/QPT=4 is the variant.
+
+Full prefill component budget: matmul 15.0-15.6 + global attention 113-114 + SWA
+attention ~2.3 + KV build 0.3 = **~131 min, 7.3% of the 1,800-min budget**. The
+remaining ~1,669 min is the non-attention per-token path, and the ~10 h device
+hang is unchanged. Proposed: 16K-token chunked prefill with append-only KV
+checkpoints (84 MB/chunk shared, 168 MB unshared; <0.3 s/chunk at 1 GB/s) so a
+device loss costs one chunk, plus a single 4.4-7.0 GB pre-allocated arena with
+expert streaming and one command buffer per chunk (no graph reallocation).
+Raw `results/raw/prefill-attn/run6-9.txt`; doc `docs/prefill-attn.md`.
+
 ## 2026-11-27 Track B verdict: llama.cpp spec is parked
 
 Suffix/PLD oracle on the real 128K prose trace: **1.48-1.50 accepted tokens per

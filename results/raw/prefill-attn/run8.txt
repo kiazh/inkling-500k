@@ -1,0 +1,50 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+
+rel bias: real blk.5.attn_rel_bias.weight (16384 floats)
+
+== validation: 4096 keys, synthetic q4 KV in the engine layout ==
+  M=8   q0=4088  BQ=128  max_abs=8.568e-8 rel=3.583e-6 cos=1.000000000  PASS
+  M=16  q0=4080  BQ=128  max_abs=7.637e-8 rel=3.093e-6 cos=1.000000000  PASS
+  M=16  q0=1000  BQ=128  max_abs=8.568e-8 rel=1.720e-6 cos=1.000000000  PASS
+  M=16  q0=0     BQ=128  max_abs=1.416e-7 rel=1.672e-7 cos=1.000000000  PASS
+  M=8   q0=4088  BQ=64   max_abs=8.568e-8 rel=3.583e-6 cos=1.000000000  PASS
+  M=8   q0=4088  BQ=128w max_abs=8.568e-8 rel=3.583e-6 cos=1.000000000  PASS
+  M=64  q0=4032  BQ=64   max_abs=1.173e-7 rel=4.225e-6 cos=1.000000000  PASS
+  M=64  q0=4032  BQ=128  max_abs=1.173e-7 rel=4.225e-6 cos=1.000000000  PASS
+  M=8 q0=4088 vs attn_fast decode: worst max_abs=8.568e-8 min cos=1.000000000  PASS
+
+generating 500000 keys x 8 kv heads of q4 KV (0.60 GiB) ...
+  generated in 0.63 s
+  uploaded in 0.24 s
+
+== benchmark: one global layer, causal, prefix = n_keys = 500000 ==
+causal pairs are counted exactly; KV bytes count K+V at 160 B/key/kv-head
+   M    BQ    nblk        ms   TFLOP/s GiB/s iss GiB/s uniq   layer min 8 layers min
+  64    64       1   405.914     0.969       4.7       1.6      26.43m     211.43m
+ 128    64       2   509.678     1.543       7.5       2.5      16.59m     132.75m
+ 128   128       1   658.592     1.194       2.9       1.0      21.44m     171.53m
+ 128   128       1   550.492     1.428       3.5       1.2      17.92m     143.38m
+ 256    64       4   867.941     1.812       8.8       2.9      14.13m     113.04m
+ 256   128       2  2327.863     0.675       1.6       0.5      37.90m     303.19m
+ 256   128       2  2101.421     0.748       1.8       0.6      34.21m     273.69m
+ 512    64       8  2499.330     1.258       6.1       2.0      20.35m     162.80m
+ 128    64       2   249.614     1.576      15.4       5.1      16.25m     129.97m
+ 256    64       4   875.658     1.796       8.8       2.9      14.26m     114.05m
+
+projection:
+  best case             M=256 BQ=64 nblk=4 867.941 ms, 1.812 TFLOP/s
+  one global layer      14.13 min at the best measured rate (1.54 PFLOP)
+  8 global layers       113.04 min at the best measured rate
+  8 layers, M=256 BQ=64 113.04 min
+  8 layers, worst case  226.13 min (every batch at full prefix)
+  gate                  113.04 min vs 225 min -> PASS
+  attention-only share of the 1800-min budget: 6.3%
+
+500K single-query check vs attn_fast decode: max_abs=6.123e-8 rel=2.704e-5 cos=1.000000000  PASS
+500K CPU f64 check (heads 0-2): max_abs=5.658e-8 rel=3.752e-5 cos=1.000000000  PASS  [0.34 s]
+
+NOTE: synthetic q4 KV with the engine block layout; attention math only.
+No end-to-end prefill and no tok/s claim.

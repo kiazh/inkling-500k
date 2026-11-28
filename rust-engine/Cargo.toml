@@ -20,6 +20,10 @@ name = "prefill-gemm"
 path = "src/bin/prefill-gemm.rs"
 
 [[bin]]
+name = "prefill-attn"
+path = "src/bin/prefill-attn.rs"
+
+[[bin]]
 name = "layer-test"
 path = "src/bin/layer-test.rs"
 
