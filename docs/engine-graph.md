@@ -1,8 +1,8 @@
 # Engine graph: Inkling 2 Mini, one layer to full model
 
-Status: Milestones 1-2 complete (2026-11-27, Track E). A real blk.0 MoE path and
-the full blk.0 attention sublayer (token 0) run from the GGUF on the RX 6700 and
-match CPU references built from the same bytes.
+Status: Milestones 1-2 and a complete blk.0 layer (attention + MoE) run from the
+GGUF on the RX 6700 and match CPU references built from the same bytes
+(2026-11-27, Track E).
 This file is the per-op inventory and the exact gap list for Milestones 3+.
 
 ## What runs today
@@ -309,3 +309,45 @@ between the dense phase and the expert phase. Then the same layer for blk.1 to
 exercise the per-layer `attn_res_query` depth mix and the varying expert types,
 then 24 layers x 3 core passes at 4K with the general multi-key softmax and conv
 state.
+
+## Complete blk.0 layer (attention + MoE)
+
+Status: complete for token 0. `layer-attn --full` connects the attention sublayer
+to the FFN with the real depth mix:
+
+```
+attn_post_conv -> depth mix([norm(blk input), norm(attn out)], ffn_res_query)
+-> ffn_norm RMS -> router F32 -> top-8 -> IQ1_S/SiTU/Q2_0 -> route+scale sum
+-> ffn_post_conv (tap 3) -> add(ffn_inp = attn out) -> layer output
+```
+
+Raw: `results/raw/layer-test/full-run3.txt`.
+
+| Stage | n | max_abs | rel (vs peak) |
+|---|---:|---:|---:|
+| ffn depth mix (2 states) | 2304 | 1.91e-6 | 1.46e-7 |
+| ffn norm | 2304 | 3.58e-7 | 1.79e-7 |
+| router logits | 128 | 4.20e-7 | 8.21e-8 |
+| gate_up raw | 18432 | 1.12e-2 | 1.74e-7 |
+| SiTU | 9216 | 2.41e-6 | 4.08e-7 |
+| down raw | 18432 | 9.80e-3 | 4.61e-7 |
+| MoE sum | 2304 | 2.51e-6 | 2.77e-7 |
+| ffn_post_conv | 2304 | 1.43e-6 | 1.24e-7 |
+| **layer output** | 2304 | **1.43e-6** | **1.22e-7** |
+
+GPU top-8 from the FFN router logits matches the CPU selection exactly
+(ids 63, 24, 99, 22, 29, 93, 69, 37 for token 1000; the M1 ids were different
+because M1 fed `ffn_norm(x0)` instead of the real depth-mixed FFN input).
+
+Timing: 1.06 ms for the complete layer on the second run (one submit, barriered).
+The first run after pipeline creation was 230 ms, so this is shader JIT, not a
+steady-state number. No tok/s claim.
+
+Still missing before blk.1 and 24 layers:
+
+- `attn_res_query` depth mix on the attention input for layers 1+ (blk.0 has none).
+- General multi-key softmax with the relative-bias table and zero sink; token 0
+  used the one-key sigmoid reduction.
+- Conv state and the general 4-tap conv; token 0 used tap 3 with zero history.
+- Loop control (blk.6-17, visits 2-3), other expert types (IQ2_XXS/XS/S, NVFP4),
+  Q4_K/Q5_K/IQ3_XXS dense GEMV, IQ4_XS output head, sampling.

@@ -1,0 +1,67 @@
+#version 450
+
+// Depth mix over two states (blk.0 FFN): states are RMS-normalized without weight,
+// scored by a learned query, softmaxed over 2, and summed.
+// out = p0 * norm(s0) + p1 * norm(s1)
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer S0 { float s0[]; };
+layout(binding = 1) readonly buffer S1 { float s1[]; };
+layout(binding = 2) readonly buffer Q { float q[]; };
+layout(binding = 3) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    float eps;
+    float scale;
+} p;
+
+shared float r0[256];
+shared float r1[256];
+shared float d0[256];
+shared float d1[256];
+shared float prob[2];
+shared float inv[2];
+
+void main() {
+    uint t = gl_LocalInvocationID.x;
+    float a = 0.0, b = 0.0, x = 0.0, y = 0.0;
+    for (uint i = t; i < p.n; i += 256u) {
+        float v0 = s0[i];
+        float v1 = s1[i];
+        a += v0 * v0;
+        b += v1 * v1;
+        x += v0 * q[i];
+        y += v1 * q[i];
+    }
+    r0[t] = a;
+    r1[t] = b;
+    d0[t] = x;
+    d1[t] = y;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (t < st) {
+            r0[t] += r0[t + st];
+            r1[t] += r1[t + st];
+            d0[t] += d0[t + st];
+            d1[t] += d1[t + st];
+        }
+        barrier();
+    }
+    if (t == 0u) {
+        inv[0] = 1.0 / sqrt(r0[0] / float(p.n) + p.eps);
+        inv[1] = 1.0 / sqrt(r1[0] / float(p.n) + p.eps);
+        float sc0 = d0[0] * inv[0] * p.scale;
+        float sc1 = d1[0] * inv[1] * p.scale;
+        float m = max(sc0, sc1);
+        float e0 = exp(sc0 - m);
+        float e1 = exp(sc1 - m);
+        float z = e0 + e1;
+        prob[0] = e0 / z;
+        prob[1] = e1 / z;
+    }
+    barrier();
+    for (uint i = t; i < p.n; i += 256u) {
+        o[i] = s0[i] * inv[0] * prob[0] + s1[i] * inv[1] * prob[1];
+    }
+}

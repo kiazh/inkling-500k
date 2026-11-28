@@ -412,3 +412,16 @@ taps, and attention depth mix are the next milestone.
 
 Next: connect attention + FFN (ffn depth mix, MoE, ffn_post_conv, residual add) for
 a complete blk.0 layer, then duplicate to 24 layers x 2 passes at 4K.
+
+## Track E: complete blk.0 layer (2026-11-27 late)
+
+`layer-attn --full` connects attention and FFN: attention sublayer -> depth mix
+(norm(blk input), norm(attn out) with ffn_res_query) -> ffn_norm -> router ->
+IQ1_S/SiTU/Q2_0 -> route+per-expert scale -> ffn_post_conv -> residual add.
+Final layer output matches the f64 CPU reference at 1.43e-6 max abs; GPU top-8
+matches the CPU selection. GPU chain 1.06 ms on the second run (first-use shader
+JIT is 230 ms; not a speed claim). Raw: `results/raw/layer-test/full-run3.txt`.
+
+Still missing for blk.1+: attention-input depth mix (`attn_res_query`), general
+multi-key softmax with bias/sink, conv state/dynamic taps, loop control, the
+remaining expert types, Q4_K/Q5_K/IQ3_XXS, IQ4_XS output head, sampling.

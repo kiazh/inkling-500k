@@ -62,3 +62,15 @@ Token 0 caveats: one-key softmax is a sigmoid; conv is tap 3 only; no depth mix.
 Next: connect attention + FFN for a full blk.0 layer, then 24 layers.
 
 Commit: layer-attn + attention kernels + raw runs.
+
+## 2026-11-27 late - Track E complete blk.0 layer
+
+Result: `layer-attn --full` runs attention + FFN for token 1000 as one layer.
+Final layer output max_abs 1.43e-6 vs the f64 CPU reference; all sub-stages pass
+(depth mix 1.9e-6, ffn norm 3.6e-7, router 4.2e-7, MoE sum 2.5e-6). GPU top-8
+matches the CPU selection. GPU chain 1.06 ms on the second run (first run 230 ms
+is shader JIT; not a tok/s claim). Raw: results/raw/layer-test/full-run3.txt.
+
+Next: blk.1 (attention depth mix), general multi-key attention + conv state,
+then 24 layers x 3 core passes at 4K. Loop control and the remaining expert
+types are still missing.

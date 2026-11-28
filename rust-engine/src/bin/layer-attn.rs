@@ -22,8 +22,11 @@ use std::time::Instant;
 mod gguf;
 #[path = "../gpu.rs"]
 mod gpu;
+#[path = "iq1s_table.rs"]
+mod iq1s_table;
 use gguf::Gguf;
 use gpu::{bytes_to_f32, f32_bytes, Gpu};
+use iq1s_table::IQ1S_GRID;
 
 const RMSNORM_SPV: &[u8] = include_bytes!("../../shaders/rmsnorm_f32.spv");
 const Q6_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
@@ -35,6 +38,13 @@ const Q4_BUILD_SPV: &[u8] = include_bytes!("../../shaders/q4_build.spv");
 const ATTN_T0_SPV: &[u8] = include_bytes!("../../shaders/attn_t0_q4.spv");
 const REL_BIAS_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_t0.spv");
 const SIGMOID_MUL_SPV: &[u8] = include_bytes!("../../shaders/sigmoid_mul.spv");
+const F32_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
+const IQ1S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv.spv");
+const Q2_0_GEMV_OFF_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_off.spv");
+const SITU_SPV: &[u8] = include_bytes!("../../shaders/situ.spv");
+const WEIGHTED_SUM_SPV: &[u8] = include_bytes!("../../shaders/weighted_sum.spv");
+const DEPTH_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix2.spv");
+const ADD_SPV: &[u8] = include_bytes!("../../shaders/add.spv");
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -87,6 +97,186 @@ struct AttnPush {
 struct BiasPush {
     n_rel: u32,
     n_heads: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SituPush {
+    n_ff: u32,
+    n_total: u32,
+    n_experts: u32,
+    beta: f32,
+    lb: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SumPush {
+    n_experts: u32,
+    n_embd: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct DepthPush {
+    n: u32,
+    eps: f32,
+    scale: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct PushQ2 {
+    n_rows: u32,
+    n_blocks: u32,
+    w_row: u32,
+    y_row: u32,
+    x_off: u32,
+}
+
+struct FullRef {
+    ffn_norm_w: Vec<f32>,
+    resq: Vec<f32>,
+    router_w: Vec<f32>,
+    exp_bias: Vec<f32>,
+    ffn_post_w: Vec<f32>,
+    gu_scale: Vec<f32>,
+    eff_w: Vec<f32>,
+    gu_raw: Vec<u8>,
+    down_raw: Vec<u8>,
+    ids: Vec<usize>,
+    dfin: Vec<f32>,
+    dfn: Vec<f32>,
+    logits: Vec<f64>,
+    gateup: Vec<f64>,
+    act: Vec<f64>,
+    down: Vec<f64>,
+    moe: Vec<f64>,
+    moe2: Vec<f32>,
+    layer: Vec<f32>,
+}
+
+struct FullGpu {
+    dfin: gpu::Buf,
+    dfn: gpu::Buf,
+    dlogits: gpu::Buf,
+    dgu_y: gpu::Buf,
+    dact: gpu::Buf,
+    ddown_y: gpu::Buf,
+    dmoe: gpu::Buf,
+    dmoe2: gpu::Buf,
+    dlayer: gpu::Buf,
+    p_depth: gpu::Pipe,
+    p_ffnnorm: gpu::Pipe,
+    p_router: gpu::Pipe,
+    p_iq1s: gpu::Pipe,
+    p_situ: gpu::Pipe,
+    p_q2: gpu::Pipe,
+    p_wsum: gpu::Pipe,
+    p_ffnpost: gpu::Pipe,
+    p_add: gpu::Pipe,
+}
+
+fn dot_f64(a: &[f32], b: &[f32]) -> f64 {
+    assert_eq!(a.len(), b.len());
+    let mut s = 0.0f64;
+    for i in 0..a.len() {
+        s += a[i] as f64 * b[i] as f64;
+    }
+    s
+}
+
+fn iq1s_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    let nb = x.len() / 256;
+    assert_eq!(raw.len(), nb * 50);
+    let mut acc = 0.0f64;
+    for b in 0..nb {
+        let blk = &raw[b * 50..(b + 1) * 50];
+        let d = half_to_f32(u16::from_le_bytes([blk[0], blk[1]])) as f64;
+        let qs = &blk[2..34];
+        for ib in 0..8 {
+            let qh = u16::from_le_bytes([blk[34 + 2 * ib], blk[35 + 2 * ib]]);
+            let dl = d * (2.0 * ((qh >> 12) & 7) as f64 + 1.0);
+            let delta = if qh & 0x8000 != 0 { -0.125 } else { 0.125 };
+            let mut s = 0.0f64;
+            for l in 0..4 {
+                let idx = (qs[ib * 4 + l] as usize) | ((((qh >> (3 * l)) & 7) as usize) << 8);
+                let g = IQ1S_GRID[idx];
+                for j in 0..8 {
+                    let v = ((g >> (8 * j)) & 0xff) as u8 as i8;
+                    s += (v as f64 + delta) * x[b * 256 + ib * 32 + l * 8 + j] as f64;
+                }
+            }
+            acc += dl * s;
+        }
+    }
+    acc
+}
+
+fn q2_0_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    let nb = x.len() / 64;
+    assert_eq!(raw.len(), nb * 18);
+    let mut acc = 0.0f64;
+    for b in 0..nb {
+        let blk = &raw[b * 18..(b + 1) * 18];
+        let d = half_to_f32(u16::from_le_bytes([blk[0], blk[1]])) as f64;
+        for j in 0..64 {
+            let q = (blk[2 + j / 4] >> (2 * (j % 4))) & 3;
+            acc += ((q as i32 - 1) as f64) * d * x[b * 64 + j] as f64;
+        }
+    }
+    acc
+}
+
+fn repack_iq1s(raw: &[u8]) -> Vec<u8> {
+    let blocks = raw.len() / 50;
+    let mut out = vec![0u8; blocks * 52];
+    for b in 0..blocks {
+        let s = &raw[b * 50..(b + 1) * 50];
+        let d = &mut out[b * 52..(b + 1) * 52];
+        d[0..2].copy_from_slice(&s[0..2]);
+        d[4..36].copy_from_slice(&s[2..34]);
+        d[36..52].copy_from_slice(&s[34..50]);
+    }
+    out
+}
+
+fn repack_q2_0(raw: &[u8]) -> Vec<u8> {
+    let blocks = raw.len() / 18;
+    let mut out = vec![0u8; blocks * 20];
+    for b in 0..blocks {
+        let s = &raw[b * 18..(b + 1) * 18];
+        let d = &mut out[b * 20..(b + 1) * 20];
+        d[0..2].copy_from_slice(&s[0..2]);
+        d[2..18].copy_from_slice(&s[2..18]);
+    }
+    out
+}
+
+fn depth_mix2_cpu(s0: &[f32], s1: &[f32], q: &[f32], eps: f32, scale: f64) -> Vec<f32> {
+    let n = s0.len();
+    let mut r0 = 0.0f64;
+    let mut r1 = 0.0f64;
+    let mut d0 = 0.0f64;
+    let mut d1 = 0.0f64;
+    for i in 0..n {
+        r0 += (s0[i] as f64) * (s0[i] as f64);
+        r1 += (s1[i] as f64) * (s1[i] as f64);
+        d0 += (s0[i] as f64) * (q[i] as f64);
+        d1 += (s1[i] as f64) * (q[i] as f64);
+    }
+    let inv0 = 1.0 / ((r0 / n as f64) + eps as f64).sqrt();
+    let inv1 = 1.0 / ((r1 / n as f64) + eps as f64).sqrt();
+    let sc0 = d0 * inv0 * scale;
+    let sc1 = d1 * inv1 * scale;
+    let m = sc0.max(sc1);
+    let e0 = (sc0 - m).exp();
+    let e1 = (sc1 - m).exp();
+    let p0 = e0 / (e0 + e1);
+    let p1 = e1 / (e0 + e1);
+    (0..n)
+        .map(|i| (s0[i] as f64 * inv0 * p0 + s1[i] as f64 * inv1 * p1) as f32)
+        .collect()
 }
 
 fn half_to_f32(h: u16) -> f32 {
@@ -401,6 +591,7 @@ fn main() -> Result<()> {
         .position(|a| a == "--dump")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    let full = args.iter().any(|a| a == "--full");
 
     let start = Instant::now();
     let gguf = Gguf::open(&model)?;
@@ -426,8 +617,22 @@ fn main() -> Result<()> {
     let n_rel = gguf
         .meta_u32("inkling2_loop.attention.relative_length")
         .unwrap_or(16) as usize;
+    let n_ff = gguf
+        .meta_u32("inkling2_loop.expert_feed_forward_length")
+        .unwrap_or(1152) as usize;
+    let n_expert = gguf.meta_u32("inkling2_loop.expert_count").unwrap_or(128) as usize;
+    let n_used = gguf.meta_u32("inkling2_loop.expert_used_count").unwrap_or(8) as usize;
+    let situ_beta = gguf
+        .meta_f32("inkling2_loop.activation.situ_beta")
+        .unwrap_or(4.0) as f64;
+    let situ_lb = gguf
+        .meta_f32("inkling2_loop.activation.situ_linear_beta")
+        .unwrap_or(25.0) as f64;
+    let w_scale = gguf
+        .meta_f32("inkling2_loop.expert_weights_scale")
+        .unwrap_or(0.0) as f64;
     println!(
-        "n_embd={n_embd} heads={n_head}/{n_head_kv} hd={hd} eps={eps:.2e} caps=({cap_q:.4},{cap_r:.1}) n_rel={n_rel} token={token}"
+        "n_embd={n_embd} heads={n_head}/{n_head_kv} hd={hd} eps={eps:.2e} caps=({cap_q:.4},{cap_r:.1}) n_rel={n_rel} token={token} full={full}"
     );
 
     // ---- real layer input (same as layer-test) ----
@@ -594,6 +799,129 @@ fn main() -> Result<()> {
         &out_cpu[..4]
     );
 
+    // ---- full-layer connection (attention -> depth mix -> MoE -> post conv) ----
+    let full_ref = if full {
+        let inv5 = 1.0 / 5.0f32.sqrt();
+        let ffn_norm_w = read_f32(&gguf, "blk.0.ffn_norm.weight")?;
+        let resq = read_f32(&gguf, "blk.0.ffn_res_query.weight")?;
+        let router_w = read_f32(&gguf, "blk.0.ffn_gate_inp.weight")?;
+        let exp_bias = read_f32(&gguf, "blk.0.exp_probs_b.bias")?;
+        let gu_scale_all = read_f32(&gguf, "blk.0.ffn_gate_up_exps.scale")?;
+        let down_scale_all = read_f32(&gguf, "blk.0.ffn_down_exps.scale")?;
+        let ffn_post_w = read_f32(&gguf, "blk.0.ffn_post_conv.weight")?;
+        let t_gu = gguf.tensor_required("blk.0.ffn_gate_up_exps.weight")?;
+        let t_down = gguf.tensor_required("blk.0.ffn_down_exps.weight")?;
+        if t_gu.ggml_type != 19 || t_down.ggml_type != 42 {
+            bail!("unexpected expert types");
+        }
+        let gu_rows = 2 * n_ff;
+        let gu_row_bytes = n_embd / 256 * 50;
+        let down_row_bytes = n_ff / 64 * 18;
+        let dfin = depth_mix2_cpu(&x0, &out_cpu, &resq, 1e-6, 1.0 / (n_embd as f64).sqrt());
+        let dfn = rms_norm(&dfin, &ffn_norm_w, eps);
+        let logits: Vec<f64> = (0..n_expert)
+            .map(|r| dot_f64(&router_w[r * n_embd..(r + 1) * n_embd], &dfn))
+            .collect();
+        let sel: Vec<f64> = logits
+            .iter()
+            .zip(exp_bias.iter())
+            .map(|(&l, &b)| sigmoid(l) + b as f64)
+            .collect();
+        let mut order: Vec<usize> = (0..n_expert).collect();
+        order.sort_by(|&a, &b| {
+            sel[b].partial_cmp(&sel[a]).unwrap().then(a.cmp(&b))
+        });
+        let ids: Vec<usize> = order[..n_used].to_vec();
+        let margin = sel[order[n_used - 1]] - sel[order[n_used]];
+        let raw_w: Vec<f64> = ids.iter().map(|&i| sigmoid(logits[i])).collect();
+        let sum_w: f64 = raw_w.iter().sum();
+        let weights: Vec<f32> = raw_w
+            .iter()
+            .map(|v| (v / sum_w * w_scale as f64) as f32)
+            .collect();
+        let gu_scale: Vec<f32> = ids.iter().map(|&id| gu_scale_all[id]).collect();
+        let down_scale: Vec<f32> = ids.iter().map(|&id| down_scale_all[id]).collect();
+        let mut gu_raw = Vec::new();
+        let mut gateup = vec![0.0f64; n_used * gu_rows];
+        for (e, &id) in ids.iter().enumerate() {
+            let raw = gguf.read_rows(t_gu, id as u64 * gu_rows as u64, gu_rows as u64)?;
+            for r in 0..gu_rows {
+                gateup[e * gu_rows + r] =
+                    iq1s_row_dot(&raw[r * gu_row_bytes..(r + 1) * gu_row_bytes], &dfn);
+            }
+            gu_raw.extend_from_slice(&raw);
+        }
+        let mut act = vec![0.0f64; n_used * n_ff];
+        for e in 0..n_used {
+            let sc = gu_scale[e] as f64;
+            for j in 0..n_ff {
+                let g = gateup[e * gu_rows + j] * sc;
+                let u = gateup[e * gu_rows + n_ff + j] * sc;
+                let a = situ_beta * (g / situ_beta).tanh() * sigmoid(g);
+                act[e * n_ff + j] = a * (situ_lb * (u / situ_lb).tanh());
+            }
+        }
+        let mut down_raw = Vec::new();
+        let mut down = vec![0.0f64; n_used * n_embd];
+        for (e, &id) in ids.iter().enumerate() {
+            let raw = gguf.read_rows(t_down, id as u64 * n_embd as u64, n_embd as u64)?;
+            let xact: Vec<f32> = act[e * n_ff..(e + 1) * n_ff]
+                .iter()
+                .map(|v| *v as f32)
+                .collect();
+            for r in 0..n_embd {
+                down[e * n_embd + r] =
+                    q2_0_row_dot(&raw[r * down_row_bytes..(r + 1) * down_row_bytes], &xact);
+            }
+            down_raw.extend_from_slice(&raw);
+        }
+        let eff_w: Vec<f32> = weights
+            .iter()
+            .zip(down_scale.iter())
+            .map(|(&w, &s)| w * s)
+            .collect();
+        let mut moe = vec![0.0f64; n_embd];
+        for c in 0..n_embd {
+            for e in 0..n_used {
+                moe[c] += eff_w[e] as f64 * down[e * n_embd + c];
+            }
+        }
+        let moe32: Vec<f32> = moe.iter().map(|v| *v as f32).collect();
+        let moe2 = conv_t0(&moe32, &ffn_post_w, inv5);
+        let layer: Vec<f32> = out_cpu.iter().zip(moe2.iter()).map(|(&a, &b)| a + b).collect();
+        println!(
+            "full cpu ref: ids={:?} margin8-9={:.3e} weights={:?} layer[0..4]={:?} ({:.2} s)",
+            ids,
+            margin,
+            weights,
+            &layer[..4],
+            t_ref.elapsed().as_secs_f64()
+        );
+        Some(FullRef {
+            ffn_norm_w,
+            resq,
+            router_w,
+            exp_bias,
+            ffn_post_w,
+            gu_scale,
+            eff_w,
+            gu_raw,
+            down_raw,
+            ids,
+            dfin,
+            dfn,
+            logits,
+            gateup,
+            act,
+            down,
+            moe,
+            moe2,
+            layer,
+        })
+    } else {
+        None
+    };
+
     // ---- GPU ----
     let gpu = Gpu::new()?;
     let usage = vk::BufferUsageFlags::STORAGE_BUFFER
@@ -697,6 +1025,81 @@ fn main() -> Result<()> {
     gpu.bind(&p_relbias, &[&d_relbias, &drc, &dsink, &dbias]);
     gpu.bind(&p_attn, &[&dqc, &dkcache, &dvcache, &dbias, &dattn]);
     gpu.bind(&p_sigmul, &[&dattn, &dgate, &dgated]);
+
+    let full_gpu = if let Some(fr) = full_ref.as_ref() {
+        let dffn_w = mk(nwords(n_embd))?;
+        let dresq = mk(nwords(n_embd))?;
+        let drouter = mk(nwords(n_expert * n_embd))?;
+        let dgrid = mk((IQ1S_GRID.len() * 8) as u64)?;
+        let dgu_w = mk((to_words(repack_iq1s(&fr.gu_raw)).len() * 4) as u64)?;
+        let dgu_y = mk(nwords(n_used * 2 * n_ff))?;
+        let dact = mk(nwords(n_used * n_ff))?;
+        let ddown_w = mk((to_words(repack_q2_0(&fr.down_raw)).len() * 4) as u64)?;
+        let ddown_y = mk(nwords(n_used * n_embd))?;
+        let dweights = mk(nwords(n_used))?;
+        let dgu_scale = mk(nwords(n_used))?;
+        let dffn_post = mk(nwords(fr.ffn_post_w.len()))?;
+        let dfin = mk(nwords(n_embd))?;
+        let dfn = mk(nwords(n_embd))?;
+        let dlogits = mk(nwords(n_expert))?;
+        let dmoe = mk(nwords(n_embd))?;
+        let dmoe2 = mk(nwords(n_embd))?;
+        let dlayer = mk(nwords(n_embd))?;
+        let grid_bytes: Vec<u8> =
+            IQ1S_GRID.iter().flat_map(|v| v.to_le_bytes()).collect();
+        gpu.upload(&dffn_w, &f32_bytes(&fr.ffn_norm_w))?;
+        gpu.upload(&dresq, &f32_bytes(&fr.resq))?;
+        gpu.upload(&drouter, &f32_bytes(&fr.router_w))?;
+        gpu.upload(&dgrid, &grid_bytes)?;
+        gpu.upload(&dgu_w, bytemuck::cast_slice(&to_words(repack_iq1s(&fr.gu_raw))))?;
+        gpu.upload(&ddown_w, bytemuck::cast_slice(&to_words(repack_q2_0(&fr.down_raw))))?;
+        gpu.upload(&dweights, &f32_bytes(&fr.eff_w))?;
+        gpu.upload(&dgu_scale, &f32_bytes(&fr.gu_scale))?;
+        gpu.upload(&dffn_post, &f32_bytes(&fr.ffn_post_w))?;
+
+        let p_depth = gpu.pipe(DEPTH_MIX_SPV, 4, 12)?;
+        let p_ffnnorm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
+        let p_router = gpu.pipe(F32_GEMV_SPV, 3, 8)?;
+        let p_iq1s = gpu.pipe(IQ1S_GEMV_SPV, 4, 8)?;
+        let p_situ = gpu.pipe(SITU_SPV, 3, 20)?;
+        let p_q2 = gpu.pipe(Q2_0_GEMV_OFF_SPV, 3, 20)?;
+        let p_wsum = gpu.pipe(WEIGHTED_SUM_SPV, 3, 8)?;
+        let p_ffnpost = gpu.pipe(CONV_T0_SPV, 3, 8)?;
+        let p_add = gpu.pipe(ADD_SPV, 3, 4)?;
+
+        gpu.bind(&p_depth, &[&dx0, &dout, &dresq, &dfin]);
+        gpu.bind(&p_ffnnorm, &[&dfin, &dffn_w, &dfn]);
+        gpu.bind(&p_router, &[&drouter, &dfn, &dlogits]);
+        gpu.bind(&p_iq1s, &[&dgu_w, &dgrid, &dfn, &dgu_y]);
+        gpu.bind(&p_situ, &[&dgu_y, &dact, &dgu_scale]);
+        gpu.bind(&p_q2, &[&ddown_w, &dact, &ddown_y]);
+        gpu.bind(&p_wsum, &[&dweights, &ddown_y, &dmoe]);
+        gpu.bind(&p_ffnpost, &[&dmoe, &dffn_post, &dmoe2]);
+        gpu.bind(&p_add, &[&dout, &dmoe2, &dlayer]);
+
+        Some(FullGpu {
+            dfin,
+            dfn,
+            dlogits,
+            dgu_y,
+            dact,
+            ddown_y,
+            dmoe,
+            dmoe2,
+            dlayer,
+            p_depth,
+            p_ffnnorm,
+            p_router,
+            p_iq1s,
+            p_situ,
+            p_q2,
+            p_wsum,
+            p_ffnpost,
+            p_add,
+        })
+    } else {
+        None
+    };
     println!("pipelines: {:.1} ms", start.elapsed().as_secs_f64() * 1e3);
 
     let t_gpu = Instant::now();
@@ -846,6 +1249,99 @@ fn main() -> Result<()> {
             bytemuck::bytes_of(&ConvPush { n: n_embd as u32, inv_scale: inv5 }),
             ((n_embd as u32 + 63) / 64, 1, 1),
         );
+
+        if let Some(f) = &full_gpu {
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &f.p_depth,
+                bytemuck::bytes_of(&DepthPush {
+                    n: n_embd as u32,
+                    eps: 1e-6,
+                    scale: 1.0 / (n_embd as f32).sqrt(),
+                }),
+                one,
+            );
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &f.p_ffnnorm,
+                bytemuck::bytes_of(&NormPush { n: n_embd as u32, eps }),
+                one,
+            );
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &f.p_router,
+                bytemuck::bytes_of(&GemvPush {
+                    n_rows: n_expert as u32,
+                    n_blocks: n_embd as u32,
+                }),
+                (n_expert as u32, 1, 1),
+            );
+            gpu.barrier(cmd);
+            let gu_total = (n_used * 2 * n_ff) as u32;
+            gpu.dispatch(
+                cmd,
+                &f.p_iq1s,
+                bytemuck::bytes_of(&GemvPush { n_rows: gu_total, n_blocks: 9 }),
+                ((gu_total + 6) / 7, 1, 1),
+            );
+            gpu.barrier(cmd);
+            let act_total = (n_used * n_ff) as u32;
+            gpu.dispatch(
+                cmd,
+                &f.p_situ,
+                bytemuck::bytes_of(&SituPush {
+                    n_ff: n_ff as u32,
+                    n_total: act_total,
+                    n_experts: n_used as u32,
+                    beta: situ_beta as f32,
+                    lb: situ_lb as f32,
+                }),
+                ((act_total + 63) / 64, 1, 1),
+            );
+            gpu.barrier(cmd);
+            for e in 0..n_used {
+                let push = PushQ2 {
+                    n_rows: n_embd as u32,
+                    n_blocks: 18,
+                    w_row: (e * n_embd) as u32,
+                    y_row: (e * n_embd) as u32,
+                    x_off: (e * n_ff) as u32,
+                };
+                gpu.dispatch(
+                    cmd,
+                    &f.p_q2,
+                    bytemuck::bytes_of(&push),
+                    ((n_embd as u32 + 2) / 3, 1, 1),
+                );
+                gpu.barrier(cmd);
+            }
+            gpu.dispatch(
+                cmd,
+                &f.p_wsum,
+                bytemuck::bytes_of(&SumPush {
+                    n_experts: n_used as u32,
+                    n_embd: n_embd as u32,
+                }),
+                ((n_embd as u32 + 255) / 256, 1, 1),
+            );
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &f.p_ffnpost,
+                bytemuck::bytes_of(&ConvPush { n: n_embd as u32, inv_scale: inv5 }),
+                ((n_embd as u32 + 63) / 64, 1, 1),
+            );
+            gpu.barrier(cmd);
+            gpu.dispatch(
+                cmd,
+                &f.p_add,
+                bytemuck::bytes_of(&StorePush { n: n_embd as u32 }),
+                ((n_embd as u32 + 63) / 64, 1, 1),
+            );
+        }
     })?;
     let gpu_ms = t_gpu.elapsed().as_secs_f64() * 1e3;
 
@@ -918,6 +1414,44 @@ fn main() -> Result<()> {
     println!("q4 cache exact: {}", kdiff == 0 && vdiff == 0);
     if kdiff != 0 || vdiff != 0 {
         ok = false;
+    }
+
+    if let (Some(fr), Some(fg)) = (full_ref.as_ref(), full_gpu.as_ref()) {
+        let dfin_g = bytes_to_f32(&gpu.download(&fg.dfin, nwords(n_embd))?);
+        let dfn_g = bytes_to_f32(&gpu.download(&fg.dfn, nwords(n_embd))?);
+        let logits_g = bytes_to_f32(&gpu.download(&fg.dlogits, nwords(n_expert))?);
+        let gu_g = bytes_to_f32(&gpu.download(&fg.dgu_y, nwords(n_used * 2 * n_ff))?);
+        let act_g = bytes_to_f32(&gpu.download(&fg.dact, nwords(n_used * n_ff))?);
+        let down_g = bytes_to_f32(&gpu.download(&fg.ddown_y, nwords(n_used * n_embd))?);
+        let moe_g = bytes_to_f32(&gpu.download(&fg.dmoe, nwords(n_embd))?);
+        let moe2_g = bytes_to_f32(&gpu.download(&fg.dmoe2, nwords(n_embd))?);
+        let layer_g = bytes_to_f32(&gpu.download(&fg.dlayer, nwords(n_embd))?);
+
+        let selg: Vec<f64> = logits_g
+            .iter()
+            .zip(fr.exp_bias.iter())
+            .map(|(&l, &b)| sigmoid(l as f64) + b as f64)
+            .collect();
+        let mut orderg: Vec<usize> = (0..n_expert).collect();
+        orderg.sort_by(|&a, &b| {
+            selg[b].partial_cmp(&selg[a]).unwrap().then(a.cmp(&b))
+        });
+        let idsg: Vec<usize> = orderg[..n_used].to_vec();
+        println!("full: gpu top8 ids={:?} cpu ids={:?} match={}", idsg, fr.ids, idsg == fr.ids);
+        if idsg != fr.ids {
+            ok = false;
+        }
+        ok &= check("ffn depth mix", &dfin_g, &fr.dfin.iter().map(|v| *v as f64).collect::<Vec<_>>(), 5e-6, 5e-6);
+        ok &= check("ffn norm", &dfn_g, &fr.dfn.iter().map(|v| *v as f64).collect::<Vec<_>>(), 5e-6, 5e-6);
+        ok &= check("router logits (ffn)", &logits_g, &fr.logits, 2e-3, 1e-4);
+        ok &= check("gate_up raw (full)", &gu_g, &fr.gateup, 3e-2, 3e-4);
+        ok &= check("situ (full)", &act_g, &fr.act, 2e-2, 3e-4);
+        ok &= check("down raw (full)", &down_g, &fr.down, 5e-2, 3e-4);
+        ok &= check("moe sum (full)", &moe_g, &fr.moe, 2e-3, 3e-4);
+        ok &= check("ffn post conv (full)", &moe2_g, &fr.moe2.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 3e-4);
+        ok &= check("layer out (full)", &layer_g, &fr.layer.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 3e-4);
+        println!("layer out[0..8] gpu={:?}", &layer_g[..8]);
+        println!("layer out[0..8] cpu={:?}", &fr.layer[..8]);
     }
 
     let sum = |v: &[f32]| v.iter().map(|x| *x as f64).sum::<f64>();
