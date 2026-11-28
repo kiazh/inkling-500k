@@ -268,8 +268,9 @@ intrinsic verify cost at batch 1 on this Vulkan backend.
 
 **Intrinsic evidence.** The only fixed-graph 4-token verification measurement on
 this box is the 4K all-GPU DSpark run: 25.95 ms/token plain, 79.9 ms per 4-token
-pass (**3.08x**), mean len 2.44 -> 30.54 tok/s, **0.81x** vs plain. A suffix
-drafter with mean len 2.05 at the same 3.08x pass cost projects to
+pass (**3.08x**), mean len 2.44 -> 30.54 tok/s, **0.81x** vs plain. The drafter
+format affects acceptance, not the target's 4-token pass cost. A suffix drafter
+with mean len 2.05 at the same 3.08x pass cost projects to
 `2.05 / 3.08 = 0.67x`. Both the measured stock path (0.136x) and the best-case
 intrinsic projection (0.67-0.81x) are below the 1.15x park threshold at 4K.
 
