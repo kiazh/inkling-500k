@@ -8,6 +8,8 @@ spec decode, or loop reuse.
 
 Running:
 - Track A: sparse KV / Quest prototype.
+- Track B: long-context speculative decoding.
 - Track C: loop dependency analysis.
+- Track E: engine graph integration (single real layer first).
 
 Next gates: A sparsity measurement, C dependency proof, then B spec decode.

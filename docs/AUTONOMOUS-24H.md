@@ -66,7 +66,20 @@ toward:
 - If a Q4/Q5 GGUF exists, prototype a mixed-precision expert cache: hot experts at Q4/Q5,
   cold at 2-bit, measure quality/bytes.
 
-### E. Prefill (only if A-C finish)
+### E. Engine graph integration (the deliverable)
+
+The kernel lab is not an inference engine yet. Build the graph in `rust-engine`:
+- New `src/bin/engine.rs` / `layer-test.rs`; do not disturb `vk-bench.rs` (Track A uses it).
+- Milestone 1: load one real physical layer (`blk.0` or `blk.5`) from the GGUF, run one
+  token through attention + MoE with real weights, compare against a CPU reference.
+  Inventory every missing op: q8_0/q6_k GEMV, RMSNorm, RoPE/NoPE, short convs, router,
+  loop controls, sampling.
+- Milestone 2: 24 layers x 2 passes at 4K, logits vs llama.cpp.
+- Milestone 3: 128K, then 500K/1M with whichever sparse/spec levers survive.
+- Track E runs alongside A-C because most of it is loading/validation code, not GPU
+  benchmarking. One GPU job at a time.
+
+### F. Prefill (only if A-E finish)
 
 - 500K cold prefill is hours. Build chunked GEMM/flash prefill only after decode levers.
 
