@@ -1022,10 +1022,10 @@ The routed GPU-chain sum is **65.60 ms across 48 submits** — still not a tok/s
 ## Remaining M10 edge: one command buffer
 
 All 24 physical-layer weight sets must be resident to record 48 visits without
-a host round-trip. Repacked sizes: gate/up 4.42 GB, down 3.11 GB, dense 0.73 GB,
-output head 0.49 GB, about **8.75 GB** plus activations. The device-local heap
-budget is **9.21 GiB**, so residency is marginal but possible. The current
-runner still creates its buffers/pipelines per visit and submits once per layer;
-a one-command-buffer runner needs a persistent weight cache keyed by physical
-layer plus a reusable activation/barrier plan. That is the exact next edge, not
-a kernel failure.
+a host round-trip. Repacked sizes: gate/up 4.42 GB, down 3.14 GB, dense 0.75 GB,
+output head 0.25 GB, **7.97 GiB total**. The device-local heap budget is
+**9.21 GiB**, leaving about 1.2 GiB for activations, so residency fits. The
+current runner still creates its buffers/pipelines per visit and submits once
+per layer; a one-command-buffer runner needs a persistent weight cache keyed by
+physical layer plus a reusable activation/barrier plan. That is the exact next
+edge, not a memory or kernel failure.
