@@ -186,7 +186,8 @@ llama-server.exe -KvShare global -Ncmoe 8 -Ctx 500512 -UBatch 256 -NPredict 256
 -DeadlineMinutes 1800 -StallMinutes 15 -PagefileGrowthMiB 512`.
 
 It prefilled **122,880 / 500,010 tokens (24.6%)** in **10,765.06 s
-(2.99 h)** at **11.41 tok/s**, then failed:
+(2.99 h)** at **11.41 tok/s cumulative** (the last 2,048 tokens ran at
+7.47 tok/s), then failed:
 
 ```
 184.17.107.629 E ggml_vulkan: device lost on Vulkan0
