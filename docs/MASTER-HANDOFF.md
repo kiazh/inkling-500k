@@ -634,10 +634,11 @@ detects it instead of hanging.
 
 M14 update (`76f5deb`): the **real `--ctx 4096` timing graph is 30.24 / 29.81 tok/s**;
 the 1-key graph is 34.0-35.0 with exact token/top5. Precomputed bias table (correct, 1.5x
-slower) and 64-key shared-memory K/V tiles (correct, neutral) are rejected. Written and
-awaiting validation: control-chain interleaving (4 barriers instead of 12 per pass>0 visit)
-and warp-coalesced Q8_0 GEMV for K/V/R/gate/O. One `graph48` run validates both (token
-149877, logits within ~1e-6), then `--ctx 4096` for the new number.
+slower) and 64-key shared-memory K/V tiles (correct, neutral) are rejected. The
+warp-coalesced Q8_0 kernel is **validated and faster** on real rows: gate 160 -> **280
+GB/s**, O 130 -> **235**, K 127 -> **224**, V 139 -> **236**, Q 159 -> **269**; ~1.75x lower
+ms/call, correctness 2.4e-7 to 3.6e-7, zero bad rows. Control-chain interleaving remains
+12 -> 4 barriers on the 24 pass>0 visits. Full-graph token/timing validation is queued.
 
 The graph's attention is still the one-key token-0 stub for the 34-35 number; the 30.24 is
 the real 4K timing graph. No 50 claim.

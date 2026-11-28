@@ -1446,3 +1446,11 @@ Q8_0's 36 B stride fits L1 (unlike the 136 B head stride), and the warp mapping 
 load per data word, so the isolated bench may show neutral-to-slower; revert if so. Control
 interleave is solid: 12 -> 4 barriers on the 24 pass>0 visits, same dispatches/buffers.
 Waiting for a low-VRAM, no-prefill window. No new tok/s; 30.24 stands.
+
+## 2026-11-28 - Q8_0 warp kernel validated faster
+
+Real GGUF rows vs exact old kernel: blk.0 K 2.4e-7, O 2.4e-7, rel 3.6e-7; all 8 shapes
+pass, zero bad rows. Isolated layer 11: gate 160 -> 280 GB/s, O 130 -> 235, K 127 -> 224,
+V 139 -> 236, Q 159 -> 269; ~1.75x lower ms/call. Control ops unchanged in isolation; the
+barrier interleave (12 -> 4 on 24 pass>0 visits) is the control win. Full-graph 1-key/4K
+check queued behind the GPU hunter. No new tok/s yet; 30.24 stands. No 50 claim.
