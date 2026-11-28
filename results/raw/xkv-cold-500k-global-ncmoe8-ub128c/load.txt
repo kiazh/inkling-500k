@@ -1,4 +1,4 @@
-pf_before_MiB=3624
+pf_before_MiB=3478
 tag=xkv-cold-500k-global-ncmoe8-ub128c
 ctx=500512
 placement=ncmoe8
@@ -7,5 +7,6 @@ cache_ram0=False
 threads=8
 threads_batch=8
 ubatch=128
-ready=True load_s=12.95
+ready=True load_s=12.98
 expected_tokens=500010
+pf_after_MiB=2982 request_s=34846.01

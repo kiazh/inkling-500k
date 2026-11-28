@@ -1,4 +1,4 @@
-at=2026-11-28T04:52:37.5537884-05:00
-pf_mib=4325
-free_mib=108
-last=
+at=2026-11-28T14:39:43.3155559-05:00
+pf_mib=2983
+free_mib=2224
+last=580.28.679.016 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 251904, progress = 0.50, t = 34812.22 s / 7.24 tokens per second

@@ -874,3 +874,35 @@ Clean ub128 run at 217,088 / 500,010 tokens (43.4%), 27,004.41 s, 8.04 tok/s. Pa
 Clean ub128 run at 249,856 / 500,010 tokens (50.0%), 34,334.51 s, 7.28 tok/s. Pagefile
 2,983 MiB, 2,217 MiB free. No failure. Half of 500K is processed with stable memory;
 remaining ~10-11 h at the current rate. Active; no new job. No 40/50 claim.
+
+## 2026-11-28 - ub128c 500K clean run: device lost at 251,904 (50.4%)
+
+The clean ub128 run (no competing GPU jobs; only a 0.36 s q6_K metadata load rejection
+that allocated no weights) prefilled **251,904 / 500,010 (50.4%)** in **34,846 s
+(9.68 h)** at **7.24 tok/s cumulative**; the last 2,048 tokens ran at **4.29 tok/s**.
+Then:
+
+`device fault on Vulkan0: No fault detected` -> `device lost on Vulkan0` ->
+`vk::Queue::submit: ErrorDeviceLost` at 581.01 min, right after a routine graph
+reallocation.
+
+Memory was flat for the last 7 h (14:39:57 sample): adapter dedicated **9,174.0 MiB**
+(1,066 MiB below the 10,240 card), shared 1,412.4 MiB, available RAM 2,200.5 MiB,
+llama-server private 10,398.2 MiB, page file 2,983 MiB (18.21%; before 3,478; delta
+**-496 MiB**). No creep, no shared spike, no host pressure. This is a GPU driver/device
+hang, not an allocation failure. It is 2.05x the ub256 122,880-token progress and 2.86x
+the old 88,064 stock wall. No decode, no 40/50 claim.
+
+Prefill: 13.38 tok/s at 122,880 (9,186.63 s), 9.10 at 184,320, 7.24 at 251,904. The late
+linear marginal (~4.29 tok/s at 250K) projects 500K at **~30.6 h**, at/over the
+1,800-minute ceiling; the all-chunk quadratic fit gives 35-36 h. The hang, not the
+deadline, was the first wall.
+
+Pivot allocations (global, `-c 500512 -b 2048`): ub64/ncmoe8 9,098.3 dedicated / 1,038.6
+shared / 3,112.5 available, compute 755.92 + 184.97, 26 splits; ub128/ncmoe10 9,316.7
+dedicated / 1,186.6 shared / 3,569.4 available, compute 1,663.58 + 369.94, 38 splits.
+The old ncmoe10 6,214.5 / 5,078.7 / 1,144 row was stock, not global; global ncmoe10 has
+less dedicated headroom than ncmoe8. **ub64/ncmoe8** is chosen: same dedicated as the
+failed run, 374 MiB less shared, 1,072 MiB more available (total 10,137 vs 10,586 MiB).
+It is a device-stability test; the ub128 projection is already at/over the 30 h ceiling.
+No 40/50 claim.

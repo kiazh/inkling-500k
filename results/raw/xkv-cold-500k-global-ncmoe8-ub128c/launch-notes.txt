@@ -1,0 +1,43 @@
+tag=xkv-cold-500k-global-ncmoe8-ub128c
+server_pid=15056
+port=8133
+launched=2026-11-28T04:58:59-05:00
+argv=run-cold.ps1 -Fixture prompt-500k.txt -Ctx 500512 -Ncmoe 8 -Threads 8 -ThreadsBatch 8 -UBatch 128 -NPredict 256 -DeadlineMinutes 1800 -StallMinutes 15 -PagefileGrowthMiB 512 -Port 8133 -Server build/llama-b12810-xkv\build-vulkan\bin\llama-server.exe -KvShare global
+
+pre_run_state_2026-11-28T04:58:29:
+  llama/perplexity/vk-bench processes: none
+  GPU compute/3D util: 0% (video codec 9.29% only)
+  pagefile_used_MiB=3490 (allocated 16384, peak 9571)
+  free_RAM_MiB=11486
+
+prior_dir_archived:
+  results/raw/xkv-cold-500k-global-ncmoe8-ub128c -> ...-ub128c-contended
+  (04:52 contention failure preserved; not overwritten)
+
+post_summary_ppl:
+  kv-precision cache-geometry PPL pass (chunks=1, purpose = llama_kv_cache size lines)
+  ran 04:53:44-04:58:06 and was allowed to finish because it produced a new result
+  (KV geometry columns missing from summary.md), not killed as redundant.
+  summary.md itself completed 04:51:47.
+
+q6k-rejected overlap:
+  05:00:06-05:00:07, load-only test, failed in 0.26 s with
+  "inkling2_loop: q6_K needs 256-element blocks, head_dim is 128"
+  metadata dump only; no model weights / compute loaded. Not a GPU job.
+
+at_load:
+  ready_s=12.98
+  pagefile_before_MiB=3478
+  adapter_dedicated_MiB=9171.0
+  adapter_shared_MiB=1412.5
+  available_RAM_MiB=1687.5
+
+early_prefill:
+  t=459.58 s, n_tokens=12288, 26.74 tok/s cumulative
+  adapter_dedicated_MiB=9174.0
+  adapter_shared_MiB=1398.4
+  available_RAM_MiB=1543.2
+  pagefile_MiB=3417 (no growth)
+
+foreign_process_watcher:
+  pid=11984, logs any llama*/vk-bench* process other than 15056 to foreign-gpu.log every 30 s

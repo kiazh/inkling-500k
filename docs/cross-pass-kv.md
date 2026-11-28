@@ -30,6 +30,16 @@ against llama.cpp b12810 `ca123ba76`. Private tree:
    its decode run failed under Track E contention and it saves only 1,164
    MB/token (global 8 -> 6, SWA 40 -> 30), so its ceiling is ~40.5 tok/s.
    Global-only saves twice the KV at similar PPL and is the chosen path.
+6. **The clean ub128 500K run still does not complete.** It prefilled
+   **251,904 / 500,010 tokens (50.4%)** in **34,846 s (9.68 h)** at **7.24
+   tok/s**, then lost the Vulkan device with memory flat for the preceding
+   seven hours: 9,174.0 MiB adapter dedicated (1,066 MiB headroom), 1,412.4
+   MiB shared, 2,200.5 MiB available RAM, page file 2,983 MiB (before 3,478;
+   delta -496 MiB). No memory creep and no host-RAM pressure. The failure is
+   a GPU driver/device hang, not an allocation failure. The late-context
+   prefill projection is **~30.6 h to 500K**, at or over the 1,800-minute
+   watchdog ceiling, so even a hang-free run was not comfortably deadline-
+   safe. No completion, no decode measurement, no 40/50 claim.
 
 ## What was changed
 
@@ -215,7 +225,7 @@ a KV-allocation or host-swap failure.
 Attempt 1 is a **partial** result: 24.6% of the cold prompt, no completion, no
 decode measurement, no 40/50 claim.
 
-### Attempt 2: ncmoe8, ub128 (contention)
+### Attempts 2-4: ncmoe8, ub128 (contention, not results)
 
 A smaller ubatch shrinks the compute buffer and buys dedicated headroom at the
 same KV. Allocation only, `-c 500512`:
@@ -243,24 +253,92 @@ failure, also preserved and not counted.
 Attempt 4 (`xkv-cold-500k-global-ncmoe8-ub128c`) launched at 04:52 after the
 other track's precision series finished and its `done` marker was written, but
 a concurrent 1-chunk `llama-perplexity` started at 04:52:47 and closed the
-connection during load. Same contention failure, preserved.
+connection during load. Same contention failure, preserved. The directory was
+archived as `xkv-cold-500k-global-ncmoe8-ub128c-contended` before attempt 5.
+
+### Attempt 5: ncmoe8, ub128, clean (failed at 50.4%)
+
+Launched 2026-11-28 04:58:59 as `xkv-cold-500k-global-ncmoe8-ub128c`
+(port 8133, PID 15056) after the other track's PPL series and its
+cache-geometry follow-up had finished. The GPU was idle before launch. The only
+overlap was a 0.36 s q6_K metadata load rejection at 05:00:06 that failed
+hyperparameter validation before allocating weights, so it was not a
+competing GPU job.
+
+It prefilled **251,904 / 500,010 tokens (50.4%)** in **34,846 s (9.68 h)**
+at **7.24 tok/s cumulative** (the last 2,048 tokens ran at **4.29 tok/s**),
+then failed:
+
+```
+580.29.152.821 I sched_graph_realloc: graph reallocation: nodes = 10847 (changed = 0), splits = 26, n_same = 984, n_diff = 0
+581.01.204.412 E ggml_vulkan: device fault on Vulkan0: No fault detected
+581.01.204.419 E ggml_vulkan: device lost on Vulkan0
+581.01.206.629 E srv  update_slots: decode() failed: vk::Queue::submit: ErrorDeviceLost
+```
+
+Memory was flat for the last seven hours (`counters.csv`, 07:24 -> 14:39;
+14:39:57 sample shown):
+
+| Metric | At failure |
+|---|---:|
+| GPU adapter dedicated | **9,174.0 MiB** (flat from 07:24; 1,066 MiB below card) |
+| GPU adapter shared | 1,412.4 MiB |
+| Available RAM | 2,200.5 MiB |
+| llama-server private bytes | 10,398.2 MiB |
+| Page file | 2,983 MiB (18.21%; before 3,478; delta **-496 MiB**) |
+
+There was no memory creep, no shared-memory spike, no page-file growth, and no
+host-RAM pressure. The device was lost after a routine graph reallocation with
+1,066 MiB of dedicated headroom and 2.2 GiB of RAM free. This is a GPU
+driver/device hang, not an allocation failure. It reached **+129,024 tokens
+(+25.8 points, 2.05x the ub256 progress)** beyond the ub256 failure and
+**2.86x the old 88,064 stock wall**.
+
+Prefill decayed from 13.38 tok/s at 122,880 tokens (9,186.63 s) to 9.10 at
+184,320 and 7.24 at 251,904. The last 63 chunks fit a late linear marginal of
+about 4.29 tok/s at 250K and project **500K at ~30.6 h**, at or just over the
+1,800-minute (30 h) watchdog ceiling; a full quadratic fit over all chunks
+gives 35-36 h. Either way, a hang-free run was not comfortably deadline-safe.
+
+### Pivot allocation: ub64/ncmoe8 vs ub128/ncmoe10
+
+Measured at `-c 500512 -b 2048`, q4_0 K/V, global share, same private build:
+
+| Config | KV MiB | compute dev/host | splits | adapter ded | adapter shared | avail min | ded headroom |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ub128/ncmoe8 (attempt 5) | 2,256.75 | 944.70 / 369.94 | 26 | 9,091.0 | 1,412.5 | 2,040.7 | 1,149.0 |
+| **ub64/ncmoe8** | **2,256.75** | **755.92 / 184.97** | **26** | **9,098.3** | **1,038.6** | **3,112.5** | **1,125.7** |
+| ub128/ncmoe10 | 2,256.75 | 1,663.58 / 369.94 | 38 | 9,316.7 | 1,186.6 | 3,569.4 | 907.3 |
+
+The old ncmoe10 row in the 500K allocation table (6,214.5 dedicated, 5,078.7
+shared, 1,144 available) was the **stock** matrix, not global share. With
+global KV the 10-layer CPU placement builds a 1,663.58 MiB compute buffer and
+38 splits, so dedicated rises to 9,316.7 MiB and the stock spill disappears.
+ncmoe10 therefore has **less** dedicated headroom than ncmoe8, not more.
+
+ub64/ncmoe8 keeps dedicated essentially unchanged (9,098.3 vs 9,091.0 MiB)
+but removes 374 MiB of shared GPU memory and frees 1,072 MiB more RAM than the
+failed run; total GPU-visible memory is 10,137 vs 10,586 MiB. It is the pivot
+with the most effective headroom. Its 64-token ubatch doubles the submit count
+and halves attention KV reuse, so it is expected to be slower and cannot turn
+the ~30.6 h ub128 projection into a deadline-safe completion; it is a
+device-stability test.
 
 ### Final 500K status
 
-**No end-to-end 500K completion.** The only clean attempt is attempt 1:
-**122,880 / 500,010 tokens (24.6%)** in 10,765 s at 11.41 tok/s, then
-`vk::Queue::submit: ErrorDeviceLost`. The shortfall is **377,130 tokens
-(75.4%)**. The failure is GPU-side: dedicated memory was 9,533 MiB of 10,240
-and host RAM had 6.0 GB free, unlike the stock host-RAM failure at 88,064
-tokens. The ub128 configuration reduces dedicated to 9,091 MiB (1,149 MiB
-headroom) and is the next test, but it could not be validated end-to-end
-because concurrent PPL jobs from another track killed all three ub128 launches
-at startup. That is an environment contention limit, not a measured model
-failure. The honest quality/speed result remains the 32K pair above.
+**No end-to-end 500K completion.** The cleanest attempt is attempt 5:
+**251,904 / 500,010 tokens (50.4%)** in 34,846 s at 7.24 tok/s, then
+`vk::Queue::submit: ErrorDeviceLost` with flat memory. The shortfall is
+**248,106 tokens (49.6%)**. The failure is GPU-side and time-based, not a
+KV-allocation or host-swap failure: dedicated was 9,174 MiB of 10,240, shared
+1,412 MiB, available RAM 2.2 GiB, and page file shrank by 496 MiB over the
+run. The ub64 pivot is the next test; no memory pivot adds meaningful
+dedicated headroom, and the prefill curve alone is at/over the 1,800-minute
+ceiling.
 
-Do not claim 500K success or 40/50 tok/s from the allocation, the 32K run, or
-the 24.6% partial. The only accepted 500K claim is the end-to-end request
-result.
+Do not claim 500K success or 40/50 tok/s from the allocation, the 32K run, the
+ub256 24.6% partial, or the ub128 50.4% partial. The only accepted 500K claim
+is the end-to-end request result.
 
 ## Reproduction
 

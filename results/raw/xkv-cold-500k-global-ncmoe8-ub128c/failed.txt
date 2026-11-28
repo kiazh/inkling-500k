@@ -1,3 +1,3 @@
 status=failed
-error=Exception calling "ReadLine" with "0" argument(s): "Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host.."
-at=2026-11-28T04:52:40.8947464-05:00
+error=completion did not finish: decode() failed: vk::Queue::submit: ErrorDeviceLost
+at=2026-11-28T14:40:00.5592236-05:00

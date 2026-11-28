@@ -1,0 +1,10 @@
+tag=xkv-alloc-500k-global-ncmoe8-ub64
+n_cpu_moe=8
+ready=True
+load_s=19.45
+kv_mib=2200.50,56.25
+compute_mib=755.92,184.97
+splits=26
+adapter_dedicated_max_mib=9098.3
+adapter_shared_max_mib=1038.6
+available_min_mib=3112.5
