@@ -304,9 +304,11 @@ device loss costs one chunk of compute (~4.4 min at the rates below), not the ru
 
 Prefill is not decode caching. At 16K tokens and top-8, each of the 128 experts
 sees ~1,024 tokens, so every expert in a visited layer is read. The decode
-expert-cache hit rates (separate track) do not transfer: a 4 GiB LRU cache would
-still need the prelude/postlude set streamed once per chunk. The visit-count
-pinning above is the only reuse that survives at prefill shapes.
+expert-cache hit rates (separate track) do not transfer: the working set of a
+visited layer is the whole 128-expert tensor, not 8 experts, and a separate 4 GiB
+cache cannot coexist with the 4.4 GB arena + 2.5 GiB KV + 0.8 GiB states inside
+the 9.4 GiB ceiling. The visit-count pinning above is the only reuse that
+survives at prefill shapes.
 
 ### Per-layer stream and compute
 
