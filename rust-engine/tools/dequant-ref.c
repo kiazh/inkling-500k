@@ -98,6 +98,43 @@ int main(int argc, char ** argv) {
     dot("q2_0 e0r0", y, act0, 1152);
     }
 
+    if (exists(PATH("x.bin"))) {
+        float * x = rdf(PATH("x.bin"), 2304);
+        float * yy = (float *) malloc(2304 * sizeof(float));
+        if (exists(PATH("nvfp4_r0.bin"))) {
+            dequantize_row_nvfp4((const block_nvfp4 *) rd(PATH("nvfp4_r0.bin"), 648), yy, 1152);
+            dot("nvfp4 r0", yy, x, 1152);
+        }
+        if (exists(PATH("Q4_K_attn_q_r0.bin"))) {
+            dequantize_row_q4_K((const block_q4_K *) rd(PATH("Q4_K_attn_q_r0.bin"), 1296), yy, 2304);
+            dot("Q4_K r0", yy, x, 2304);
+        }
+        if (exists(PATH("Q5_K_attn_k_r0.bin"))) {
+            dequantize_row_q5_K((const block_q5_K *) rd(PATH("Q5_K_attn_k_r0.bin"), 1584), yy, 2304);
+            dot("Q5_K r0", yy, x, 2304);
+        }
+        if (exists(PATH("IQ3_XXS_r0.bin"))) {
+            dequantize_row_iq3_xxs((const block_iq3_xxs *) rd(PATH("IQ3_XXS_r0.bin"), 882), yy, 2304);
+            dot("IQ3_XXS r0", yy, x, 2304);
+        }
+        if (exists(PATH("IQ4_XS_r0.bin"))) {
+            dequantize_row_iq4_xs((const block_iq4_xs *) rd(PATH("IQ4_XS_r0.bin"), 1224), yy, 2304);
+            dot("IQ4_XS r0", yy, x, 2304);
+        }
+        if (exists(PATH("IQ2_XXS_r0.bin"))) {
+            dequantize_row_iq2_xxs((const block_iq2_xxs *) rd(PATH("IQ2_XXS_r0.bin"), 594), yy, 2304);
+            dot("IQ2_XXS r0", yy, x, 2304);
+        }
+        if (exists(PATH("IQ2_XS_r0.bin"))) {
+            dequantize_row_iq2_xs((const block_iq2_xs *) rd(PATH("IQ2_XS_r0.bin"), 666), yy, 2304);
+            dot("IQ2_XS r0", yy, x, 2304);
+        }
+        if (exists(PATH("IQ2_S_r0.bin"))) {
+            dequantize_row_iq2_s((const block_iq2_s *) rd(PATH("IQ2_S_r0.bin"), 738), yy, 2304);
+            dot("IQ2_S r0", yy, x, 2304);
+        }
+    }
+
     if (exists(PATH("kc.bin"))) {
         char kx[1024], kv[1024], vx[1024], vv[1024];
         snprintf(kx, sizeof kx, "%s/kc.bin", dir);

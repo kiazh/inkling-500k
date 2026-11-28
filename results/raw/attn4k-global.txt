@@ -1,0 +1,6 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+== attn4k: keys=4096 window=0 heads=24 ==
+cpu-vs-gpu max_abs=7.747e-8 rel_peak=2.118e-6
+gpu 3.665 ms (best of 5), KV 5.00 MiB, 1.4 GB/s
+RESULT: PASS

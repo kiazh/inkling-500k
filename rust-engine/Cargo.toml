@@ -43,3 +43,11 @@ path = "src/bin/visit-plan.rs"
 [[bin]]
 name = "sample-stub"
 path = "src/bin/sample-stub.rs"
+
+[[bin]]
+name = "attn4k-test"
+path = "src/bin/attn4k-test.rs"
+
+[[bin]]
+name = "head-test"
+path = "src/bin/head-test.rs"

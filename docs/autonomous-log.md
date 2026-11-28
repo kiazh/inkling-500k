@@ -146,3 +146,14 @@ Commits `98542c6` (multi-key + blk.0->blk.1), `b0824a3` (IQ4_XS/IQ2 types),
 The 4K 24-layer run is intentionally blocked until M4: NVFP4 down, Q4_K/Q5_K,
 IQ3_XXS, a >1024-key chunked attention kernel, the full output head, and sampler
 wiring. No speed claim.
+
+## 2026-11-27 late - Track E M4 type kernels, 4K attention, head, 4-layer prefix
+
+NVFP4 2.66e-3, Q4_K 4.50e-7, Q5_K 3.52e-7, IQ3_XXS 3.37e-7 on 256 real GGUF
+rows; CPU refs match llama.cpp dequant exactly. Online-softmax attention at 4096
+keys: 7.75e-8 global (3.665 ms), 1.07e-7 SWA-1024 (2.434 ms); 8-key online matches
+the shared kernel. Full 201024-row IQ4_XS head: 7.75e-7 max abs; kernel 0.259 s
+(0.9 GiB/s, unoptimized), sampler greedy 153973. 4-layer prefix (0-3) final
+3.82e-6, top8 match at every layer; Q5_K/Q6_K rel included. Remaining 24-layer
+blockers: general depth mix, global layer path, loop control, 48-slot state,
+4K prefill.

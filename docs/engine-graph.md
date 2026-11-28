@@ -535,3 +535,85 @@ the head kernel exists (IQ4_XS) but only 256 rows have been validated.
    state) and measure the GPU chain separately from host/sync overhead.
 5. A multi-token full blk.1 run with conv state is still open; the state kernel is
    validated on blk.0 (static) and blk.5 (dynamic) in `layer-seq`.
+
+## M4: missing types, 4K attention, full head, 4-layer prefix
+
+### Type kernels (real GGUF rows, 256 rows each)
+
+Raw `results/raw/type-test/all-types.txt`; CPU row0 references match llama.cpp
+`dequantize_row_*` exactly (`results/raw/type-test/llama-dequant-ref.txt`).
+
+| Type | Tensor | max_abs | rel peak | Kernel |
+|---|---|---:|---:|---|
+| NVFP4 | blk.5 down expert 0 | 2.66e-3 | 1.31e-7 | new `nvfp4_gemv` |
+| Q4_K | blk.23 attn_q | 4.50e-7 | 2.29e-7 | new `q4k_gemv` |
+| Q5_K | blk.23 attn_k | 3.52e-7 | 1.99e-7 | new `q5k_gemv` |
+| IQ3_XXS | blk.20 attn_q | 3.37e-7 | 1.87e-7 | new `iq3xxs_gemv` |
+| IQ4_XS | output head rows 0-255 | 3.18e-7 | 1.67e-7 | existing |
+| IQ2_XXS/XS/S | expert gate/up | 2.93e-3 / 7.81e-3 / 1.47e-3 | 1.3-2.2e-7 | existing |
+
+NVFP4 block = 4 UE4M3 scales + 32 E2M1 nibbles (36 B, 64 values). Q4_K/Q5_K use
+the 6-bit scale/min layout; IQ3_XXS uses the 256-entry `iq3xxs_grid` and the
+128-byte sign table. `gguf::type_layout` was corrected for types 40 (64/36) and
+18 (256/98).
+
+### 4K attention: online softmax
+
+`attn_online` removes the 1024-score shared array. One workgroup per query head,
+128 lanes, one barrier-reduction per key, online max/denominator, bias computed on
+the fly, sink as an extra logit. Raw `results/raw/attn4k-global.txt`,
+`results/raw/attn4k-swa.txt`.
+
+| Case | max_abs | rel | GPU best of 5 |
+|---|---:|---:|---:|
+| 4096 keys, global | 7.75e-8 | 2.12e-6 | 3.665 ms (5.00 MiB KV) |
+| 4096 keys, SWA window 1024 | 1.07e-7 | 1.24e-6 | 2.434 ms |
+| 8 tokens, blk.0, online vs CPU | 1.35e-6 | 1.47e-7 | matches the shared kernel |
+
+This is a correctness-grade kernel, not the optimized path: per-key barriers put
+it at ~1-2 GB/s vs the 255 GB/s `attn_q4` benchmark. A 48-visit 4K decode needs
+roughly 8x3.7 + 40x2.4 = ~125 ms of attention, acceptable for a correctness run,
+not for a speed claim.
+
+### Full output head and sampler
+
+`head-test` runs all 201024 rows in 8192-row chunks (no 246 MB resident buffer),
+then applies the final logit softcap and samples. Raw `results/raw/head-test.txt`.
+
+- All logits GPU vs CPU: max_abs 7.75e-7, rel 2.84e-7.
+- Kernel 0.259 s (0.9 GiB/s); wall 0.987 s including disk/upload/download.
+- Greedy 153973; top5 [153973, 76629, 91822, 101431, 182536].
+- The input vector is deterministic, so the token id is not a model prediction;
+  the head and sampler path are validated. The head kernel is one 64-thread
+  workgroup per row with 9 active threads; 0.9 GiB/s is an optimization gap.
+
+### 4-layer prefix (layers 0-3), full graph
+
+`layer-attn` now supports Q5_K (+Q8) for Q, Q6_K rel, and layers 2-3 (SWA, static
+conv, 2-state attention-input depth mix). Chained through dumped GPU/CPU layer
+outputs. Raw `results/raw/prefix4/layer2.txt`, `layer3.txt`.
+
+| Layer | final max_abs | rel peak | top8 |
+|---|---:|---:|---|
+| 0 | 1.43e-6 | 1.22e-7 | match |
+| 1 | 1.91e-6 | 7.19e-8 | match |
+| 2 | 3.82e-6 | 1.06e-7 | match |
+| 3 | 3.82e-6 | 6.70e-8 | match |
+
+Layer 3 uses Q5_K for Q; layers 2-3 use Q6_K for the relative-bias projection.
+Each layer's GPU chain is 0.96 ms in its own submit; the 4-layer prefix is four
+submits with host dumps between them (not yet one graph).
+
+### Remaining 24-layer blockers (exact)
+
+1. General depth mix over 3-5 states and 3 queries for layers 6+; current mix is
+   2 states, 1 query.
+2. Global layers 5/11/17/23: separate Q/K/V input norms, dynamic conv taps, tau
+   (tau=1 below 8192), 3-query attention mix. Only SWA layers are wired.
+3. Loop control for core visits 2-3: `msg_query`, `ctrl_down [4608,64]`,
+   `ctrl_gain/forget [64,2304]`, concat/RMS/tanh gating. Not implemented.
+4. 48-slot KV/conv state manager and a 4K prefill path. `layer-seq` is per-token
+   decode; 4096 token loops per visit are not a practical prefill.
+5. 24-layer output mix over all block states.
+
+The type coverage, 4K attention kernel, output head, and 4-layer prefix are done.

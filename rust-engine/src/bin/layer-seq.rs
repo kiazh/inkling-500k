@@ -34,6 +34,7 @@ const HEAD_NORM_SPV: &[u8] = include_bytes!("../../shaders/head_norm.spv");
 const CONV_STATE_SPV: &[u8] = include_bytes!("../../shaders/conv_state.spv");
 const Q4_APPEND_SPV: &[u8] = include_bytes!("../../shaders/q4_append.spv");
 const ATTN_SPV: &[u8] = include_bytes!("../../shaders/attn_multikey.spv");
+const ATTN_ONLINE_SPV: &[u8] = include_bytes!("../../shaders/attn_online.spv");
 const SIGMOID_MUL_SPV: &[u8] = include_bytes!("../../shaders/sigmoid_mul.spv");
 
 #[repr(C)]
@@ -458,8 +459,9 @@ fn main() -> Result<()> {
         .and_then(|i| args.get(i + 1))
         .and_then(|s| s.parse().ok());
 
-    if n_tok == 0 || n_tok > 1024 {
-        bail!("n_tok must be in 1..=1024: attn_multikey keeps scores in 1024 shared floats (4K needs a chunked/online softmax kernel)");
+    let use_online = args.iter().any(|a| a == "--online");
+    if n_tok == 0 || (!use_online && n_tok > 1024) || n_tok > 8192 {
+        bail!("n_tok must be 1..=1024 for attn_multikey (use --online for up to 8192)");
     }
     let start = Instant::now();
     let gguf = Gguf::open(&model)?;
@@ -500,8 +502,9 @@ fn main() -> Result<()> {
         .meta_f32("inkling2_loop.attention.log_scale_alpha")
         .unwrap_or(0.1) as f64;
     println!(
-        "== layer-seq: layer {layer} {} window={window} tokens={n_tok} ==",
-        if is_swa { "SWA" } else { "global" }
+        "== layer-seq: layer {layer} {} window={window} tokens={n_tok} attn={} ==",
+        if is_swa { "SWA" } else { "global" },
+        if use_online { "online" } else { "shared" }
     );
     if !is_swa && window_override.is_some() {
         println!("note: window override on a global layer is a test-only mode");
@@ -952,7 +955,7 @@ fn main() -> Result<()> {
     println!("pipe q4v");
     let p_q4v = gpu.pipe(Q4_APPEND_SPV, 2, 12)?;
     println!("pipe attn");
-    let p_attn = gpu.pipe(ATTN_SPV, 7, 40)?;
+    let p_attn = gpu.pipe(if use_online { ATTN_ONLINE_SPV } else { ATTN_SPV }, 7, 40)?;
     println!("pipe sigmul");
     let p_sigmul = gpu.pipe(SIGMOID_MUL_SPV, 3, 4)?;
 

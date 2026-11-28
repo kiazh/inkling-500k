@@ -1,0 +1,9 @@
+== type-test: real GGUF rows, 256 rows/type ==
+cpu row0 nvfp4 = 2.399200237e3
+cpu row0 Q4_K_attn_q = -8.217572252e-2
+cpu row0 Q5_K_attn_k = 5.426395272e-1
+cpu row0 IQ3_XXS = -6.475194181e-1
+cpu row0 IQ4_XS = -2.297093831e-1
+cpu row0 IQ2_XXS = -2.997801758e3
+cpu row0 IQ2_XS = 2.557305078e4
+cpu row0 IQ2_S = 1.866833984e3

@@ -1,0 +1,73 @@
+#version 450
+
+// IQ3_XXS GEMV. Repacked block = [d:4][qs:64][scales_and_signs:32] = 100 B = 25 u32.
+// Row = n_blocks superblocks of 256 values. One thread per block, one group per row.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uint g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { float x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+shared float red[64];
+
+uint sbyte(uint base, uint j) {
+    uint word = s[j >> 2u];
+    return (word >> (8u * (j & 3u))) & 0xFFu;
+}
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    float acc = 0.0;
+    for (uint b = tid; b < p.n_blocks; b += 64u) {
+        uint base = (row * p.n_blocks + b) * 25u;
+        float d = unpackHalf2x16(w[base]).x;
+        uint qs_base = base + 1u;
+        uint sc_base = base + 17u;
+        float a = 0.0;
+        for (uint ib = 0u; ib < 8u; ++ib) {
+            uint aux = w[sc_base + ib];
+            float db = d * (0.5 + float(aux >> 28u)) * 0.5;
+            uint xb = b * 256u + ib * 32u;
+            for (uint l = 0u; l < 4u; ++l) {
+                uint qw = w[qs_base + ib * 2u + (l >> 1u)];
+                uint shift = (l & 1u) * 16u;
+                uint q0 = (qw >> shift) & 0xFFu;
+                uint q1 = (qw >> (shift + 8u)) & 0xFFu;
+                uint signs = sbyte(0u, (aux >> (7u * l)) & 127u);
+                uint g0 = g[q0];
+                uint g1 = g[q1];
+                for (uint j = 0u; j < 4u; ++j) {
+                    float v0 = float((g0 >> (8u * j)) & 0xFFu);
+                    float v1 = float((g1 >> (8u * j)) & 0xFFu);
+                    float s0 = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                    float s1 = ((signs >> (j + 4u)) & 1u) != 0u ? -1.0 : 1.0;
+                    a += db * v0 * s0 * x[xb + l * 8u + j];
+                    a += db * v1 * s1 * x[xb + l * 8u + 4u + j];
+                }
+            }
+        }
+        acc += a;
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            red[tid] += red[tid + st];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red[0];
+    }
+}

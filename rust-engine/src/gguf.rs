@@ -249,11 +249,12 @@ pub fn type_layout(ggml_type: u32) -> Option<(u64, u64)> {
         14 => (256, 210), // Q6_K
         16 => (256, 66),  // IQ2_XXS
         17 => (256, 74),  // IQ2_XS
+        18 => (256, 98),  // IQ3_XXS
         19 => (256, 50),  // IQ1_S
         22 => (256, 82),  // IQ2_S
         23 => (256, 136), // IQ4_XS
         30 => (1, 2),     // BF16
-        40 => (32, 20),   // NVFP4 (block 32, 4-byte e + 16 packed)
+        40 => (64, 36),   // NVFP4 (4 x UE4M3 scales + 32 packed E2M1)
         42 => (64, 18),   // Q2_0
         _ => return None,
     })

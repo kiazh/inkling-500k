@@ -463,3 +463,14 @@ output head.
 `sample-stub` covers greedy, temperature softmax, top-k, top-p, and a seeded LCG
 draw; the fixed-logit self-test passes. It is CPU-only and not yet wired to the
 IQ4_XS output head.
+
+## Track E M4 (2026-11-27 late)
+
+Missing types are in: NVFP4 (2.66e-3), Q4_K (4.50e-7), Q5_K (3.52e-7),
+IQ3_XXS (3.37e-7), all on real GGUF rows with CPU refs matching llama.cpp.
+`attn_online` does 4096-key online-softmax attention (7.75e-8 global, 3.665 ms;
+1.07e-7 SWA-1024); 8-key online matches the reference kernel. `head-test` runs the
+full 201024-row IQ4_XS head (7.75e-7) and the sampler. The 4-layer prefix (0-3)
+runs end-to-end at 3.82e-6 with Q5_K and Q6_K rel. Still missing for 24 layers:
+general depth mix, global-layer Q/K/V norms + dynamic conv, loop control, the
+48-slot state manager, and a 4K prefill path.

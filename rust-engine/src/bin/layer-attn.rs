@@ -31,6 +31,7 @@ use iq1s_table::IQ1S_GRID;
 const RMSNORM_SPV: &[u8] = include_bytes!("../../shaders/rmsnorm_f32.spv");
 const Q6_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
 const Q8_0_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
+const Q5_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
 const BF16_GEMV_SPV: &[u8] = include_bytes!("../../shaders/bf16_gemv.spv");
 const HEAD_NORM_SPV: &[u8] = include_bytes!("../../shaders/head_norm.spv");
 const CONV_T0_SPV: &[u8] = include_bytes!("../../shaders/conv_t0.spv");
@@ -366,6 +367,46 @@ fn q8_0_row_dot(raw: &[u8], x: &[f32]) -> f64 {
     acc
 }
 
+fn q5k_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    let nb = x.len() / 256;
+    assert_eq!(raw.len(), nb * 176);
+    fn smin(q: &[u8], j: usize) -> (u32, u32) {
+        if j < 4 {
+            ((q[j] & 63) as u32, (q[j + 4] & 63) as u32)
+        } else {
+            (((q[j + 4] & 0xf) as u32) | (((q[j - 4] >> 6) as u32) << 4),
+             ((q[j + 4] >> 4) as u32) | (((q[j] >> 6) as u32) << 4))
+        }
+    }
+    let mut acc = 0.0f64;
+    for b in 0..nb {
+        let blk = &raw[b * 176..(b + 1) * 176];
+        let d = half_to_f32(u16::from_le_bytes([blk[0], blk[1]])) as f64;
+        let dmin = half_to_f32(u16::from_le_bytes([blk[2], blk[3]])) as f64;
+        let scales = &blk[4..16];
+        let qh = &blk[16..48];
+        let ql = &blk[48..176];
+        for j in 0..4usize {
+            let (sc0, m0) = smin(scales, 2 * j);
+            let (sc1, m1) = smin(scales, 2 * j + 1);
+            let d1 = d * sc0 as f64;
+            let mm1 = dmin * m0 as f64;
+            let d2 = d * sc1 as f64;
+            let mm2 = dmin * m1 as f64;
+            let u1 = 1u8 << (2 * j);
+            let u2 = 2u8 << (2 * j);
+            for l in 0..32usize {
+                let q = ql[j * 32 + l];
+                let lo = (q & 0xf) as u32 + if qh[l] & u1 != 0 { 16 } else { 0 };
+                let hi = (q >> 4) as u32 + if qh[l] & u2 != 0 { 16 } else { 0 };
+                acc += (d1 * lo as f64 - mm1) * x[b * 256 + j * 64 + l] as f64;
+                acc += (d2 * hi as f64 - mm2) * x[b * 256 + j * 64 + 32 + l] as f64;
+            }
+        }
+    }
+    acc
+}
+
 fn q6k_row_dot(raw: &[u8], x: &[f32]) -> f64 {
     let nb = x.len() / 256;
     assert_eq!(raw.len(), nb * 210);
@@ -608,8 +649,8 @@ fn main() -> Result<()> {
         .position(|a| a == "--prev-cpu")
         .and_then(|i| args.get(i + 1))
         .cloned();
-    if layer > 1 {
-        bail!("layer-attn currently supports blk.0 and blk.1");
+    if layer >= 6 {
+        bail!("layer-attn prefix mode supports the SWA prelude layers 0-5 only");
     }
     let tn = |s: &str| format!("blk.{layer}.{s}");
 
@@ -725,14 +766,19 @@ fn main() -> Result<()> {
     let t_gate = gguf.tensor_required(&tn("attn_gate.weight"))?;
     let t_rel = gguf.tensor_required(&tn("attn_rel.weight"))?;
     let t_sink = gguf.tensor_required(&tn("attn_sink_proj.weight"))?;
-    if t_q.ggml_type != 14 {
-        bail!("attn_q must be Q6_K in this bin");
+    let q_kind = t_q.ggml_type;
+    if q_kind != 14 && q_kind != 13 && q_kind != 8 {
+        bail!("unsupported attn_q type {q_kind}");
     }
     if t_gate.ggml_type != 14 && t_gate.ggml_type != 8 {
         bail!("attn_gate must be Q6_K or Q8_0");
     }
-    if t_k.ggml_type != 8 || t_v.ggml_type != 8 || t_o.ggml_type != 8 || t_rel.ggml_type != 8 {
-        bail!("attn_k/v/o/rel must be Q8_0");
+    if t_k.ggml_type != 8 || t_v.ggml_type != 8 || t_o.ggml_type != 8 {
+        bail!("attn_k/v/o must be Q8_0");
+    }
+    let rel_kind = t_rel.ggml_type;
+    if rel_kind != 14 && rel_kind != 8 {
+        bail!("unsupported attn_rel type {rel_kind}");
     }
     if t_sink.ggml_type != 30 {
         bail!("attn_sink_proj must be BF16");
@@ -766,9 +812,24 @@ fn main() -> Result<()> {
     let t_ref = Instant::now();
     let xin = rms_norm(&attn_in_cpu, &attn_norm, eps);
     let q_rows = 3072usize;
-    let qrow_bytes = n_embd / 256 * 210;
+    let qrow_bytes = if q_kind == 14 {
+        n_embd / 256 * 210
+    } else if q_kind == 13 {
+        n_embd / 256 * 176
+    } else {
+        n_embd / 32 * 34
+    };
     let qraw_dot: Vec<f64> = (0..q_rows)
-        .map(|r| q6k_row_dot(&q_raw[r * qrow_bytes..(r + 1) * qrow_bytes], &xin))
+        .map(|r| {
+            let row = &q_raw[r * qrow_bytes..(r + 1) * qrow_bytes];
+            if q_kind == 14 {
+                q6k_row_dot(row, &xin)
+            } else if q_kind == 13 {
+                q5k_row_dot(row, &xin)
+            } else {
+                q8_0_row_dot(row, &xin)
+            }
+        })
         .collect();
     let qraw32: Vec<f32> = qraw_dot.iter().map(|v| *v as f32).collect();
     let qc = head_clip(&qraw32, Some(&q_clip_w), n_head, hd, cap_q);
@@ -789,9 +850,12 @@ fn main() -> Result<()> {
     let vr = rms_head(&vconv, n_head_kv, hd, eps);
 
     let rel_rows = 384usize;
-    let q8row_rel = n_embd / 32 * 34;
+    let rel_row_bytes = if rel_kind == 14 { n_embd / 256 * 210 } else { n_embd / 32 * 34 };
     let rraw64: Vec<f64> = (0..rel_rows)
-        .map(|r| q8_0_row_dot(&rel_raw[r * q8row_rel..(r + 1) * q8row_rel], &xin))
+        .map(|r| {
+            let row = &rel_raw[r * rel_row_bytes..(r + 1) * rel_row_bytes];
+            if rel_kind == 14 { q6k_row_dot(row, &xin) } else { q8_0_row_dot(row, &xin) }
+        })
         .collect();
     let rraw32: Vec<f32> = rraw64.iter().map(|v| *v as f32).collect();
     let rc = head_clip(&rraw32, Some(&rel_clip_w), n_head, n_rel, cap_r);
@@ -999,12 +1063,24 @@ fn main() -> Result<()> {
     let d_attn_resq = mk(nwords(n_embd))?;
     let d_normw = mk(nwords(n_embd))?;
     let dxin = mk(nwords(n_embd))?;
-    let dq_w = mk((to_words(repack_q6k(&q_raw)).len() * 4) as u64)?;
+    let q_words: Vec<u32> = if q_kind == 14 {
+        to_words(repack_q6k(&q_raw))
+    } else if q_kind == 13 {
+        q_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
+    } else {
+        to_words(repack_q8_0(&q_raw))
+    };
+    let dq_w = mk((q_words.len() * 4) as u64)?;
     let dk_w = mk((to_words(repack_q8_0(&k_raw)).len() * 4) as u64)?;
     let dv_w = mk((to_words(repack_q8_0(&v_raw)).len() * 4) as u64)?;
     let gate_packed = if gate_q6 { repack_q6k(&gate_raw) } else { repack_q8_0(&gate_raw) };
     let dgate_w = mk((to_words(gate_packed.clone()).len() * 4) as u64)?;
-    let drel_w = mk((to_words(repack_q8_0(&rel_raw)).len() * 4) as u64)?;
+    let rel_words: Vec<u32> = if rel_kind == 14 {
+        to_words(repack_q6k(&rel_raw))
+    } else {
+        to_words(repack_q8_0(&rel_raw))
+    };
+    let drel_w = mk((rel_words.len() * 4) as u64)?;
     let do_w = mk((to_words(repack_q8_0(&o_raw)).len() * 4) as u64)?;
     let dsink_w = mk((sink_raw.len()) as u64)?;
     let d_qclip = mk(nwords(q_clip_w.len()))?;
@@ -1038,11 +1114,11 @@ fn main() -> Result<()> {
     if let Some(p) = &prev_gpu { gpu.upload(&d_prev, &f32_bytes(p))?; }
     if let Some(rq) = &attn_resq { gpu.upload(&d_attn_resq, &f32_bytes(rq))?; }
     gpu.upload(&d_normw, &f32_bytes(&attn_norm))?;
-    gpu.upload(&dq_w, bytemuck::cast_slice(&to_words(repack_q6k(&q_raw))))?;
+    gpu.upload(&dq_w, bytemuck::cast_slice(&q_words))?;
     gpu.upload(&dk_w, bytemuck::cast_slice(&to_words(repack_q8_0(&k_raw))))?;
     gpu.upload(&dv_w, bytemuck::cast_slice(&to_words(repack_q8_0(&v_raw))))?;
     gpu.upload(&dgate_w, bytemuck::cast_slice(&to_words(gate_packed)))?;
-    gpu.upload(&drel_w, bytemuck::cast_slice(&to_words(repack_q8_0(&rel_raw))))?;
+    gpu.upload(&drel_w, bytemuck::cast_slice(&rel_words))?;
     gpu.upload(&do_w, bytemuck::cast_slice(&to_words(repack_q8_0(&o_raw))))?;
     gpu.upload(&dsink_w, &sink_raw)?;
     gpu.upload(&d_qclip, &f32_bytes(&q_clip_w))?;
@@ -1055,10 +1131,10 @@ fn main() -> Result<()> {
 
     let p_attn_mix = gpu.pipe(DEPTH_MIX_SPV, 4, 12)?;
     let p_norm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
-    let p_q6q = gpu.pipe(Q6_K_GEMV_SPV, 3, 8)?;
+    let p_q = gpu.pipe(if q_kind == 14 { Q6_K_GEMV_SPV } else if q_kind == 13 { Q5_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_k = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
     let p_v = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
-    let p_r = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
+    let p_r = gpu.pipe(if rel_kind == 14 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_o = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
     let p_gate = gpu.pipe(if gate_q6 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_bf16 = gpu.pipe(BF16_GEMV_SPV, 3, 8)?;
@@ -1081,7 +1157,7 @@ fn main() -> Result<()> {
     } else {
         gpu.bind(&p_norm, &[&dx0, &d_normw, &dxin]);
     }
-    gpu.bind(&p_q6q, &[&dq_w, &dxin, &dq]);
+    gpu.bind(&p_q, &[&dq_w, &dxin, &dq]);
     gpu.bind(&p_k, &[&dk_w, &dxin, &dk]);
     gpu.bind(&p_v, &[&dv_w, &dxin, &dv]);
     gpu.bind(&p_r, &[&drel_w, &dxin, &dr]);
@@ -1198,16 +1274,20 @@ fn main() -> Result<()> {
         gpu.barrier(cmd);
         gpu.dispatch(
             cmd,
-            &p_q6q,
-            bytemuck::bytes_of(&GemvPush { n_rows: q_rows as u32, n_blocks: 9 }),
+            &p_q,
+            bytemuck::bytes_of(&GemvPush { n_rows: q_rows as u32, n_blocks: if q_kind == 8 { 72 } else { 9 } }),
             (q_rows as u32, 1, 1),
         );
         gpu.barrier(cmd);
-        for (p, rows) in [(&p_k, 1024u32), (&p_v, 1024u32), (&p_r, 384u32)] {
+        for (p, rows, blocks) in [
+            (&p_k, 1024u32, 72u32),
+            (&p_v, 1024u32, 72u32),
+            (&p_r, 384u32, if rel_kind == 14 { 9 } else { 72 }),
+        ] {
             gpu.dispatch(
                 cmd,
                 p,
-                bytemuck::bytes_of(&GemvPush { n_rows: rows, n_blocks: 72 }),
+                bytemuck::bytes_of(&GemvPush { n_rows: rows, n_blocks: blocks }),
                 (rows, 1, 1),
             );
             gpu.barrier(cmd);
@@ -1487,6 +1567,7 @@ fn main() -> Result<()> {
     ok &= check("K clip", &kcg, &kc.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
     ok &= check("V raw Q8_0", &vg, &vraw64, 5e-4, 1e-5);
     ok &= check("V rms head", &vrg, &vr.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-5);
+    ok &= check("R raw", &rg, &rraw64, 2e-3, 1e-5);
     ok &= check("R clip", &rcg, &rc.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
     ok &= check("sink BF16", &sinkg, &sink64, 2e-3, 1e-5);
     ok &= check("rel bias row0 - sink", &biasg, &bias, 2e-3, 1e-4);

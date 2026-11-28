@@ -1,0 +1,133 @@
+#version 450
+
+// Online-softmax multi-key attention for one decode query. No per-key score
+// array, so it is not limited to 1024 keys. One workgroup per query head,
+// 128 lanes cover the head dim, one barrier-reduction per key.
+//
+// Cache layout: [kv_head][max_keys][4 blocks][5 u32]. Bias on the fly:
+//   table(d,h) = sum_j rel_bias[j,d] * R[h,j], d = min(query_pos-s, extent).
+// Real logit = tau * (dot(q,k)*scale + table). The sink is an extra logit:
+//   state starts at m = sink, l = 1, acc = 0; online updates follow.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer R { float r[]; };
+layout(binding = 4) readonly buffer RB { float rb[]; };
+layout(binding = 5) readonly buffer S { float sink[]; };
+layout(binding = 6) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint window;
+    uint extent;
+    float scale;
+    uint query_pos;
+    float tau;
+} p;
+
+shared float red[128];
+shared float sh[4]; // score, m, l, corr
+
+uint kbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (k[base] >> 16u) : k[base + 1u + (j - 2u) / 4u];
+    uint shf = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> shf) & 0xFFu;
+}
+
+uint vbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (v[base] >> 16u) : v[base + 1u + (j - 2u) / 4u];
+    uint shf = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> shf) & 0xFFu;
+}
+
+int knib(uint base, uint i) {
+    uint j = i & 31u;
+    uint b = kbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+int vnib(uint base, uint i) {
+    uint j = i & 31u;
+    uint b = vbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint c = gl_LocalInvocationID.x;
+    if (h >= p.n_heads || c >= p.hd) {
+        return;
+    }
+    uint n_keys = min(p.n_keys, p.max_keys);
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = h / n_rep;
+    float qv = q[h * p.hd + c];
+    float acc = 0.0;
+
+    if (c == 0u) {
+        sh[1] = sink[h];
+        sh[2] = 1.0;
+    }
+    barrier();
+
+    for (uint s = 0u; s < n_keys; ++s) {
+        uint d = p.query_pos - s;
+        bool visible = (p.window == 0u) || (d < p.window);
+        float partial = 0.0;
+        if (visible) {
+            uint base = ((kv * p.max_keys + s) * 4u + c / 32u) * 5u;
+            float kd = unpackHalf2x16(k[base]).x;
+            partial = qv * kd * float(knib(base, c));
+        }
+        red[c] = partial;
+        barrier();
+        for (uint st = 64u; st > 0u; st >>= 1u) {
+            if (c < st) {
+                red[c] += red[c + st];
+            }
+            barrier();
+        }
+        if (c == 0u) {
+            if (!visible) {
+                sh[0] = -1.0e30;
+                sh[3] = 1.0;
+            } else {
+                float sc = red[0] * p.scale;
+                uint dd = min(d, p.extent);
+                float bias = 0.0;
+                if (dd < p.extent) {
+                    for (uint j = 0u; j < 16u; ++j) {
+                        bias += rb[j + 16u * dd] * r[h * 16u + j];
+                    }
+                }
+                float score = (sc + bias) * p.tau;
+                sh[0] = score;
+                if (score > sh[1]) {
+                    sh[3] = exp(sh[1] - score);
+                    sh[1] = score;
+                    sh[2] = sh[2] * sh[3] + 1.0;
+                } else {
+                    sh[3] = 1.0;
+                    sh[2] += exp(score - sh[1]);
+                }
+            }
+        }
+        barrier();
+        if (visible) {
+            uint base = ((kv * p.max_keys + s) * 4u + c / 32u) * 5u;
+            float vd = unpackHalf2x16(v[base]).x;
+            float p_s = exp(sh[0] - sh[1]);
+            acc = acc * sh[3] + p_s * vd * float(vnib(base, c));
+        }
+        barrier();
+    }
+    o[h * p.hd + c] = acc / sh[2];
+}
