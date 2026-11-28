@@ -1,0 +1,25 @@
+nt=128 nkv_t=129280 valid=129152 mode=o scale=0.088388346 free_start_elapsed=248.2619ms
+dequantized + q2 in 585.8326ms
+bases in 2.4222518s
+coefficients in 5.3791725s
+# pca_recon kv=0 rank=8 K_resid=0.6711 V_resid=0.6191
+# pca_recon kv=0 rank=16 K_resid=0.6089 V_resid=0.5600
+# pca_recon kv=0 rank=32 K_resid=0.5084 V_resid=0.4727
+# pca_recon kv=0 rank=64 K_resid=0.3492 V_resid=0.3349
+analysis done in 26.9999322s; pairs=3072
+# novel KV representation, real 128K dump dir=.\results\raw\sparse-128k-final\dump mode=o basis=pca
+# nt=128 nmax=129152 scale=0.088388346 pairs=3072 threads=6
+# bias: 1025-tap learned relative position; at 128K 128001/129025 keys clamp to tap 1024 (t=0)
+# bytes/key baseline = q4 K + q4 V = 144 B; gate is <=2% pair relerr at <=72 B/key
+# ---- Output-aware V basis: PCA of the dense attention output, fit on even t, held out odd t ----
+# group rank bytes_v mean p90 p99 max worst_t worst_h
+kv 8 8 0.16961 0.31016 0.53215 0.82830 49 10
+kv 16 16 0.13039 0.24040 0.45358 0.70881 49 10
+kv 32 32 0.09192 0.17215 0.34638 0.53898 49 10
+kv 64 64 0.05534 0.10812 0.22562 0.33486 49 10
+head 8 8 0.15046 0.27708 0.53184 0.74044 49 10
+head 16 16 0.11544 0.22076 0.41700 0.68860 49 10
+head 32 32 0.08410 0.16444 0.32978 0.52593 49 10
+# bytes_v = rank 8-bit coefficients per key (shared basis per group); this is the V ceiling only.
+# fit uses 64 even-t queries; held uses 64 odd-t queries. A per-head basis is not GQA-byte-feasible.
+total 31.474418s

@@ -533,3 +533,39 @@ the 8th expert.
 Blocker: 48 processes/submits + host MoE routing (download 128 logits, host top-8, upload
 experts). M10: GPU top-8 + dynamic expert-offset GEMV (mul_mat_id) + one command buffer.
 Commits 5c8370a, 0baf231, 016e15a, a775df2, c02fa05, 65c7abf.
+
+## 2026-11-28 - Track I novel KV: bias-first and low-rank both fail
+
+Offline on the real 128K dump (layer 5, 129,152 keys, 3,072 query-head pairs), gate
+<=2% attention-output relerr at <=72 B/key (2x fewer than q4 K+V 144 B/key).
+
+A (bias + K sketch, shared top-B): top-256 is hopeless (best 41.0% mean error at
+72 B/key; bias-only 64.3%). At 25% (32,768 keys) sketch r32/8b is 68.5 B/key,
+74.7% mass, 7.27% mean / 49.5% worst; exact shared is 90.3 B/key, 81.0% mass,
+4.83% / 45.7%; q2 shared is 72.5 B/key, 75.0% mass, 5.58% / 37.0%. Per-head
+exact 25% is 2.03% mean but 16.9% worst and ~83.5 B/key at the measured 58% union
+(1.72x, not 2x). Reason: at 128K the learned bias clamps at tap 1024 for 128,001 of
+129,025 keys; it cannot rank the tail.
+
+B (PCA K/V): no rank <=64 within 2% or 5%. Separate r64/8b is 18.0% mean, 92.6%
+worst at 132.5 B/key; r64/4b is 18.7% / 99.5% at 68.5 B/key. V-only rank 32 with
+exact scores is 15.7% / 68.7%; K-only rank 32 is 24.9% / 126.5%. PCA residuals
+(rank 64) are 34.9% K and 33.5% V. Random projections are worse (r32: 37.2% /
+105%). Joint total rank is identical to separate rank r/2, no gain.
+
+Output-aware check: PCA of the dense outputs (fit even t, held odd t) leaves 9.19%
+mean / 53.9% worst at rank 32 and 5.53% / 33.5% at rank 64 even with a per-KV-head
+basis. The 128-dim output is not low-rank; low-rank V cannot reach the gate.
+
+Hybrid (exact top-25% + K16/V16 tail, held out): 2.90% mean / 22.7% worst at
+68.5 B/key. V-tail ceiling with exact weights is 1.07% / 13.1% at rank 16 and
+0.45% / 5.5% at rank 64; the blocker is the tail partition function (K sketch
+overestimates tail mass by 7-15%; a per-head log-normalizer only helps 0.15
+points). Not a pass.
+
+C not tested: A/B failed and the dump is prelude-only layer 5 (one visit), so
+there is no pass-1/2 K/V to fold. No 40/50 claim. No GPU kernel built. Docs
+docs/novel-kv.md; raw results/raw/novel-kv/; tool
+rust-engine/src/bin/attn-kvrep.rs. Next representation: attention-output-aware
+codec with a query-conditioned tail normalizer and a fixed hot set, gated on the
+same worst-case 3,072 pairs before any kernel.
