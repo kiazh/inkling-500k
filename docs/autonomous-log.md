@@ -235,3 +235,22 @@ Commits e783b84, 42b8440.
 M6 edges: blk.5 global wiring (3 norms, dynamic conv, IQ2/NVFP4 FFN), 48-slot manager,
 batched 4K prefill, fast attention with bias/sink (attn_online is 3.665 ms/global, 1-2
 GB/s), 24-layer output mix/48 visits, head >100 GiB/s. No full-graph speed number yet.
+
+## 2026-11-27 late - sparse 500K SoA: first real win, quality gate open
+
+500K sparse attention, per-head 64 blocks x 32 -> 256 keys/head (SoA):
+q2 search build 1.698 ms (prefill-only), search 1.134 ms (144 MB, 127 GB/s), rerank
+0.171 ms, exact sparse 0.032 ms; chain 1.332 ms/layer, **8 visits 10.66 ms** vs dense
+18.43 ms. Finite; CPU check over the selected keys 5.66e-7. Selected fraction 0.00051
+per head.
+
+Quality is not proven. At 128K, shared-page q2 search gives mass 0.4934, err 0.1149,
+cos 0.99036, worst-head err 0.5084. That is not good enough. The 500K CPU check only
+validates attention over the selected keys, not that the search selected the right keys.
+Next gate: per-head search quality and dense-vs-sparse output error on real 128K/500K Q/K.
+
+Net kernel arithmetic: sparse saves ~6.9 ms vs dense attention, floor ~26.9 ms / 37 tok/s.
+50 still needs the head (6 -> 1.5 ms), expert/graph work, and a passing quality gate.
+
+Track G 32K ot-outer: prompt 59.74 tok/s, decode 21.03 tok/s; no gain vs baseline.
+32K all-GPU control is running. M6 is on blk.5/global/fast attention.
