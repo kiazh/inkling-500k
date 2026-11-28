@@ -445,6 +445,15 @@ and read them with `ggml_backend_tensor_get` after `graph_compute`. Run CPU-only
 8-16 tokens. Gate: if `||Y2-Y1||/||Y1|| > 0.05`, drop the early-exit idea; if < 0.01,
 run a 128K quality check before claiming it.
 
+Prior art, for context only (none of it is measured on this checkpoint): recurrent-depth
+models are trained to converge, and convergence-based halting is a standard knob
+(Fixed-Point Reasoners, arXiv:2606.18206; Looped Reasoning Finishes Earlier Than You
+Think, arXiv:2610.18174; Geiping et al., arXiv:2502.05171). LoopFold
+(arXiv:2610.35556) parallelizes loops by predicting later-loop inputs and correcting
+them, which is the trained version of the "predict `bank_out`" idea rejected in section
+6; it requires training the predictor and corrector, so it does not apply to a frozen
+2-bit GGUF. The probe above is the gate for this model.
+
 ### 5.6 What not to build
 
 - A wavefront scheduler. Section 2 proves it cannot start any pass-1 work early.
