@@ -1,0 +1,28 @@
+#version 450
+
+// One row of the relative-position bias table, then fold in the sink logit:
+//   bias[h] = sum_j rel_bias[j, 0] * Rclip[j, h] - sink[h]
+// Rclip is [n_rel, n_heads]; rel_bias row 0 is n_rel floats.
+layout(local_size_x = 32) in;
+
+layout(binding = 0) readonly buffer RB { float rb[]; };
+layout(binding = 1) readonly buffer R { float r[]; };
+layout(binding = 2) readonly buffer S { float sink[]; };
+layout(binding = 3) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_rel;
+    uint n_heads;
+} p;
+
+void main() {
+    uint h = gl_GlobalInvocationID.x;
+    if (h >= p.n_heads) {
+        return;
+    }
+    float s = 0.0;
+    for (uint j = 0u; j < p.n_rel; ++j) {
+        s += rb[j] * r[j + p.n_rel * h];
+    }
+    o[h] = s - sink[h];
+}

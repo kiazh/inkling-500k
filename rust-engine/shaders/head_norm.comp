@@ -1,0 +1,58 @@
+#version 450
+
+// Per-head normalization.
+// mode 0: clip(x * scale) = x*scale * min(1, cap/max(||x*scale||, cap))
+//         (matches ggml_scale(ggml_l2_norm(x, cap), cap))
+// mode 1: RMS norm per head, no weight: x / sqrt(mean(x^2) + eps)
+// One workgroup per head, up to 128 lanes.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer S { float s[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint hd;
+    float cap;
+    float eps;
+    uint mode;
+} p;
+
+shared float red[128];
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint t = gl_LocalInvocationID.x;
+    if (h >= p.n_heads) {
+        return;
+    }
+    uint base = h * p.hd;
+    float v = 0.0;
+    if (t < p.hd) {
+        v = x[base + t];
+        if (p.mode == 0u) {
+            v *= s[base + t];
+        }
+    }
+    red[t] = v * v;
+    barrier();
+    for (uint st = 64u; st > 0u; st >>= 1u) {
+        if (t < st) {
+            red[t] += red[t + st];
+        }
+        barrier();
+    }
+    if (t < p.hd) {
+        float outv;
+        if (p.mode == 0u) {
+            float norm = sqrt(red[0]);
+            float f = min(1.0, p.cap / max(norm, p.cap));
+            outv = v * f;
+        } else {
+            float inv = 1.0 / sqrt(red[0] / float(p.hd) + p.eps);
+            outv = x[base + t] * inv;
+        }
+        y[base + t] = outv;
+    }
+}

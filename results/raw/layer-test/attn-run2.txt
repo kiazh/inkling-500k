@@ -1,0 +1,43 @@
+== layer-attn: blk.0 attention sublayer, one token ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 5.4 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000
+tensors: q 5806080 B, k 2506752 B, v 2506752 B, o 7520256 B, gate 5806080 B, rel 940032 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.04 s  qrange=[-3.473,3.303] krange=[-2.548,2.652] out[0..4]=[-0.012140147, 0.02143858, 0.0013426248, 0.04254001]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 279.7 ms
+gpu chain: 1.17 ms (one submit, barriered)
+q4 cache: K differing bytes 19/640, V 17/640
+  K byte 40 (block 2, d) gpu=0x60 cpu=0x61
+  K byte 80 (block 4, d) gpu=0x5b cpu=0x5c
+  K byte 140 (block 7, d) gpu=0x25 cpu=0x26
+  K byte 160 (block 8, d) gpu=0x36 cpu=0x37
+  V byte 0 (block 0, d) gpu=0xbd cpu=0xbe
+  V byte 40 (block 2, d) gpu=0x2c cpu=0x2d
+  V byte 60 (block 3, d) gpu=0x09 cpu=0x0a
+  V byte 100 (block 5, d) gpu=0xaf cpu=0xb0
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=1.907e-6 rel_peak=1.177e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=2.857e-6 rel_peak=7.232e-7  PASS
+Q clip                           n=3072  max_abs=1.192e-6 rel_peak=3.433e-7  PASS
+K raw Q8_0                       n=1024  max_abs=6.336e-7 rel_peak=1.199e-7  PASS
+K conv tap3                      n=1024  max_abs=4.768e-7 rel_peak=1.798e-7  PASS
+V conv tap3                      n=1024  max_abs=1.907e-6 rel_peak=9.446e-8  PASS
+K clip                           n=1024  max_abs=7.153e-7 rel_peak=2.697e-7  PASS
+V raw Q8_0                       n=1024  max_abs=8.445e-7 rel_peak=1.058e-7  PASS
+V rms head                       n=1024  max_abs=9.537e-7 rel_peak=1.338e-7  PASS
+R clip                           n=384   max_abs=9.537e-7 rel_peak=1.201e-7  PASS
+sink BF16                        n=24    max_abs=1.311e-6 rel_peak=1.504e-7  PASS
+rel bias row0 - sink             n=24    max_abs=1.273e-6 rel_peak=9.877e-8  PASS
+attention (one key)              n=3072  max_abs=1.591e-7 rel_peak=2.322e-8  PASS
+gate Q6_K                        n=3072  max_abs=3.085e-6 rel_peak=3.090e-7  PASS
+gated attention                  n=3072  max_abs=9.033e-4 rel_peak=6.831e-4  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=3.444e-4 rel_peak=5.262e-4  PASS
+attn_post_conv tap3              n=2304  max_abs=1.378e-3 rel_peak=4.538e-4  PASS
+q4 cache exact: false
+checksums: xin=-84.831140 Q=3.471762 K=22.991148 V=86.250875 R=-11.011108 attn=9.822897 gated=7.060190 O=-2.382797 out=-6.237389
+attn out[0..8] gpu=[-0.012129102, 0.021422373, 0.0013415846, 0.042517837, -0.003316432, -0.27573052, 0.0013437017, 0.039915573]
+attn out[0..8] cpu=[-0.012140147, 0.02143858, 0.0013426248, 0.04254001, -0.0033136946, -0.27583405, 0.0013405324, 0.039933905]
+elapsed 0.29 s
+Error: one or more attention checks failed

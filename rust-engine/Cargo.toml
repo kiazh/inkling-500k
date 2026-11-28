@@ -19,6 +19,10 @@ path = "src/bin/vk-bench.rs"
 name = "layer-test"
 path = "src/bin/layer-test.rs"
 
+[[bin]]
+name = "layer-attn"
+path = "src/bin/layer-attn.rs"
+
 [dependencies]
 ash = { version = "0.38", features = ["loaded"] }
 anyhow = "1"

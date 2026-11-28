@@ -1,0 +1,4 @@
+K block0: x=[-0.331553 0.633988 -0.928990 -0.067307] d=0.148681641 qs=46 8c 82 38 | gpu d=c230 qs=46 8c 82 38
+K q4_0 cache: 0 differing d bytes, 0 differing qs bytes (of 640)
+V block0: x=[0.160420 0.204465 1.296548 -1.129128] d=0.421386719 qs=58 08 8b 65 | gpu d=be36 qs=58 08 8b 65
+V q4_0 cache: 0 differing d bytes, 0 differing qs bytes (of 640)

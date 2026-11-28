@@ -1,0 +1,42 @@
+#version 450
+
+// BF16 GEMV: y[row] = dot(W[row, :], x). W is a u32 buffer holding bf16 pairs.
+// One workgroup per row, 64 threads.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_cols;
+} p;
+
+shared float red[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    uint nw = p.n_cols / 2u;
+    float acc = 0.0;
+    for (uint c = tid; c < p.n_cols; c += 64u) {
+        uint word = w[row * nw + (c >> 1u)];
+        uint bits = ((c & 1u) == 0u) ? ((word & 0xFFFFu) << 16u) : (word & 0xFFFF0000u);
+        acc += uintBitsToFloat(bits) * x[c];
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            red[tid] += red[tid + st];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red[0];
+    }
+}

@@ -389,3 +389,26 @@ All block layouts (IQ1_S, Q2_0, Q8_0, Q6_K, IQ4_XS) match b12810's own
 M1 does not run attention or the depth mix. Next: full blk.0 attention sublayer for
 token 0 (one key, one conv tap, relative-bias row 0, zero sink), then the 2-state
 FFN depth mix. Gap list and kernel priorities are in `docs/engine-graph.md`.
+
+## Track E Milestone 2: full blk.0 attention sublayer (2026-11-27 late)
+
+`rust-engine/src/bin/layer-attn.rs` runs attention for token 0 with real weights:
+attn_norm -> Q6_K Q, Q8_0 K/V, Q8_0 R, BF16 sink -> Q/K/R clips, V RMS, K/V
+token-0 conv (tap 3) -> relative bias row 0 minus sink -> q4_0 KV cache -> one-key
+attention -> gate sigmoid mul -> Q8_0 O (3072-wide) -> attn_post_conv.
+
+Every stage matches the CPU reference at 1e-6 or better; the worst is Q raw at
+2.86e-6 and attn_norm at 1.91e-6. Raw: `results/raw/layer-test/attn-run5.txt`.
+
+The q4_0 KV cache is byte-identical to llama.cpp's `quantize_row_q4_0_ref`
+(0/640 differing bytes, K and V). One engine-level finding: this AMD driver's
+`packHalf2x16` did not round d to nearest even (0x3360 vs RNE 0x3361), so
+`q4_build.comp` now does the f16 RNE conversion explicitly. Without that, about
+half the block scales were 1 ULP low vs llama.cpp.
+
+Token 0 reduces softmax to a sigmoid (one real key + zero sink) and the 4-tap conv
+to tap 3 (zero history). The general multi-key softmax, conv state, dynamic conv
+taps, and attention depth mix are the next milestone.
+
+Next: connect attention + FFN (ffn depth mix, MoE, ffn_post_conv, residual add) for
+a complete blk.0 layer, then duplicate to 24 layers x 2 passes at 4K.

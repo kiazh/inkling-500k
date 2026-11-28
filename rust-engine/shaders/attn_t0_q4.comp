@@ -1,0 +1,83 @@
+#version 450
+
+// Token-0 attention over a one-key q4_0 K/V cache, with relative bias and zero sink.
+// q4 block = [d:f16][qs:16][pad:2] = 5 u32. Cache layout: [kv_head][4 blocks][5 words].
+// With one real key and a zero sink logit, softmax reduces to
+//   p = exp(s)/(exp(0)+exp(s)) = sigmoid(s), s = dot(q,k)*scale + bias[h].
+// Output is p * v (dequantized from the same q4 cache).
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer B { float b[]; };
+layout(binding = 4) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint hd;
+    float scale;
+    uint n_rep;
+} p;
+
+shared float red[128];
+shared float prob;
+
+uint kqs_byte(uint base, uint j) {
+    uint word = (j < 2u) ? (k[base] >> 16u) : k[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+
+uint vqs_byte(uint base, uint j) {
+    uint word = (j < 2u) ? (v[base] >> 16u) : v[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+
+int k_nibble(uint base, uint c) {
+    uint j = c & 31u;
+    uint byte = kqs_byte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (byte & 0xFu) : (byte >> 4u);
+    return int(nib) - 8;
+}
+
+int v_nibble(uint base, uint c) {
+    uint j = c & 31u;
+    uint byte = vqs_byte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (byte & 0xFu) : (byte >> 4u);
+    return int(nib) - 8;
+}
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint c = gl_LocalInvocationID.x;
+    if (h >= p.n_heads || c >= p.hd) {
+        return;
+    }
+    uint kv = h / p.n_rep;
+    uint nblk = p.hd / 32u;
+    uint blk = c / 32u;
+    uint kb = (kv * nblk + blk) * 5u;
+    float kd = unpackHalf2x16(k[kb]).x;
+    float kval = kd * float(k_nibble(kb, c));
+
+    red[c] = q[h * p.hd + c] * kval;
+    barrier();
+    for (uint st = 64u; st > 0u; st >>= 1u) {
+        if (c < st) {
+            red[c] += red[c + st];
+        }
+        barrier();
+    }
+    if (c == 0u) {
+        float s = red[0] * p.scale + b[h];
+        prob = 1.0 / (1.0 + exp(-s));
+    }
+    barrier();
+
+    uint vb = (kv * nblk + blk) * 5u;
+    float vd = unpackHalf2x16(v[vb]).x;
+    float vval = vd * float(v_nibble(vb, c));
+    o[h * p.hd + c] = prob * vval;
+}

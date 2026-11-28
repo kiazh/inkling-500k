@@ -40,15 +40,45 @@ static void dot(const char * name, const float * y, const float * x, int n) {
     printf("%s dot=%.9e sum=%.9e\n", name, d, s);
 }
 
+static int exists(const char * path) {
+    FILE * f = fopen(path, "rb");
+    if (f) { fclose(f); return 1; }
+    return 0;
+}
+
+static void q4_cache_check(const char * name, const char * xfile, const char * cachefile) {
+    float * x = rdf(xfile, 1024);
+    unsigned char * gpu = (unsigned char *) rd(cachefile, 640);
+    block_q4_0 * q = (block_q4_0 *) malloc(1024 / 32 * sizeof(block_q4_0));
+    quantize_row_q4_0_ref(x, q, 1024);
+    int dd = 0, dq = 0;
+    for (int b = 0; b < 32; ++b) {
+        const unsigned char * d = (const unsigned char *) &q[b].d;
+        if (d[0] != gpu[b * 20 + 0] || d[1] != gpu[b * 20 + 1]) {
+            dd++;
+        }
+        for (int j = 0; j < 16; ++j) {
+            if (q[b].qs[j] != gpu[b * 20 + 2 + j]) {
+                dq++;
+            }
+        }
+    }
+    printf("%s block0: x=[%.6f %.6f %.6f %.6f] d=%.9g qs=%02x %02x %02x %02x | gpu d=%02x%02x qs=%02x %02x %02x %02x\n",
+        name, x[0], x[1], x[2], x[3], ggml_fp16_to_fp32(q[0].d), q[0].qs[0], q[0].qs[1], q[0].qs[2], q[0].qs[3],
+        gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5]);
+    printf("%s q4_0 cache: %d differing d bytes, %d differing qs bytes (of 640)\n", name, dd, dq);
+}
+
 int main(int argc, char ** argv) {
     if (argc != 2) { fprintf(stderr, "usage: dequant-ref <dumpdir>\n"); return 1; }
     const char * dir = argv[1];
     char p[1024];
     #define PATH(f) (snprintf(p, sizeof p, "%s/%s", dir, f), p)
 
+    float * y    = (float *) malloc(2304 * sizeof(float));
+    if (exists(PATH("xn_cpu.bin"))) {
     float * xn   = rdf(PATH("xn_cpu.bin"), 2304);
     float * act0 = rdf(PATH("act0.bin"), 1152);
-    float * y    = (float *) malloc(2304 * sizeof(float));
 
     dequantize_row_iq1_s((const block_iq1_s *) rd(PATH("iq1s_e0r0.bin"), 450), y, 2304);
     dot("iq1_s e0r0", y, xn, 2304);
@@ -66,5 +96,16 @@ int main(int argc, char ** argv) {
 
     dequantize_row_q2_0((const block_q2_0 *) rd(PATH("q2_0_e0r0.bin"), 324), y, 1152);
     dot("q2_0 e0r0", y, act0, 1152);
+    }
+
+    if (exists(PATH("kc.bin"))) {
+        char kx[1024], kv[1024], vx[1024], vv[1024];
+        snprintf(kx, sizeof kx, "%s/kc.bin", dir);
+        snprintf(kv, sizeof kv, "%s/kcache.bin", dir);
+        snprintf(vx, sizeof vx, "%s/vr.bin", dir);
+        snprintf(vv, sizeof vv, "%s/vcache.bin", dir);
+        q4_cache_check("K", kx, kv);
+        q4_cache_check("V", vx, vv);
+    }
     return 0;
 }

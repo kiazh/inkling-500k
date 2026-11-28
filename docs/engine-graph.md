@@ -245,3 +245,65 @@ irrelevant (the model has none anyway), the convs reduce to a single tap, and th
 softmax has one real key plus a zero sink. This isolates the dense path, clip
 semantics, relative bias row 0, and the depth mix without needing the multi-token
 KV cache. Then duplicate the layer for 4K.
+
+## Milestone 2: full blk.0 attention sublayer (token 0)
+
+Status: complete (2026-11-27 late). `layer-attn` runs the whole attention sublayer
+from real GGUF weights and compares every stage to a CPU reference.
+
+```
+rust-engine/target/release/layer-attn.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --token 1000
+```
+
+Chain:
+
+```
+tok_norm(embd) -> attn_norm RMS -> Q6_K Q, Q8_0 K/V, Q8_0 R, BF16 sink
+-> Q clip (channel scale + L2 cap 22.627), K clip, V RMS, R clip (cap 8)
+-> K/V conv (token 0: tap 3 only), relative bias row 0 - sink
+-> q4_0 KV cache (one key) -> attention (one key + zero sink = sigmoid)
+-> attn gate sigmoid mul -> Q8_0 O (3072-wide) -> attn_post_conv (tap 3)
+```
+
+Raw: `results/raw/layer-test/attn-run5.txt`.
+
+| Stage | n | max_abs | rel (vs peak) |
+|---|---:|---:|---:|
+| attn_norm RMS | 2304 | 1.91e-6 | 1.18e-7 |
+| Q raw Q6_K | 3072 | 2.86e-6 | 7.23e-7 |
+| Q clip | 3072 | 1.19e-6 | 3.43e-7 |
+| K raw Q8_0 | 1024 | 6.34e-7 | 1.20e-7 |
+| K conv tap 3 | 1024 | 4.77e-7 | 1.80e-7 |
+| K clip | 1024 | 7.15e-7 | 2.70e-7 |
+| V raw Q8_0 | 1024 | 8.45e-7 | 1.06e-7 |
+| V conv tap 3 | 1024 | 1.91e-6 | 9.45e-8 |
+| V RMS per head | 1024 | 9.54e-7 | 1.34e-7 |
+| R clip | 384 | 9.54e-7 | 1.20e-7 |
+| sink BF16 | 24 | 1.31e-6 | 1.50e-7 |
+| rel bias row 0 - sink | 24 | 1.27e-6 | 9.88e-8 |
+| attention (one key) | 3072 | 4.25e-7 | 6.19e-8 |
+| gate Q6_K | 3072 | 3.09e-6 | 3.09e-7 |
+| gated attention | 3072 | 4.13e-7 | 3.13e-7 |
+| O projection Q8_0 (3072-wide) | 2304 | 1.04e-7 | 1.58e-7 |
+| attn_post_conv tap 3 | 2304 | 4.77e-7 | 1.57e-7 |
+
+q4 KV cache: GPU bytes vs a CPU q4_0 build from the downloaded pre-cache K/V are
+**identical (0/640 differing bytes for K and V)**. The same bytes also match
+llama.cpp's `quantize_row_q4_0_ref` exactly (0 differing d bytes, 0 differing qs
+bytes; `results/raw/layer-test/llama-q4-ref.txt`, tool `tools/dequant-ref.c`).
+
+Caveats, all deliberate for token 0:
+
+- One real key plus the zero sink makes softmax a sigmoid. The general softmax
+  over many keys is not written yet; the existing `attn_q4` benchmark kernel is
+  the starting point for M3.
+- The 4-tap conv reduces to tap 3 because history is zero at token 0
+  (`ggml_ssm_conv` window = [past 3, current]). No conv state or dynamic taps yet.
+- No attention depth mix for blk.0 (layer 0 has no `attn_res_query`). Layers 1+
+  need it.
+- Q head h uses KV head h/3 (24/8). Verified by the one-key attention match.
+- The layer output here stops after `attn_post_conv`; the FFN depth mix, MoE,
+  `ffn_post_conv`, and residual add are the next connection step.
+
+New kernels: `head_norm` (clip/RMS per head), `conv_t0`, `q4_build`,
+`attn_t0_q4`, `rel_bias_t0`, `bf16_gemv`, `sigmoid_mul`.

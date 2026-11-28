@@ -46,3 +46,19 @@ still holds).
 
 Next: M2 full blk.0 attention sublayer for token 0 (q/k/v/o, clips, conv tap 3,
 rel-bias row 0, zero sink), then the FFN depth mix; gap list in docs/engine-graph.md.
+
+## 2026-11-27 late - Track E Milestone 2
+
+Result: `layer-attn` runs the full blk.0 attention sublayer for token 0 from the
+GGUF. Worst GPU-vs-CPU error 2.86e-6 (Q raw); attention, gated output, O and
+attn_post_conv are 1e-7..5e-7. q4_0 KV cache byte-identical to llama.cpp's
+quantize_row_q4_0_ref (0/640 bytes, K and V). New kernels: head_norm, conv_t0,
+q4_build, attn_t0_q4, rel_bias_t0, bf16_gemv, sigmoid_mul.
+
+Finding: `packHalf2x16` on this AMD driver truncates instead of RNE for the q4
+block scale; explicit f16 RNE in q4_build makes the cache match the reference.
+
+Token 0 caveats: one-key softmax is a sigmoid; conv is tap 3 only; no depth mix.
+Next: connect attention + FFN for a full blk.0 layer, then 24 layers.
+
+Commit: layer-attn + attention kernels + raw runs.
