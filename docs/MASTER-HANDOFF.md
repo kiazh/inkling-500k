@@ -12,11 +12,12 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   loss after a shared-memory spill.
 - 500K cold with Strata RDNA2: fits and answers, but only **8-10 tok/s**.
 - 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
-  at **17.5-18.1 ms**; the corrected expert set is **0.453 GB per pass / 7.25 GB total**,
-  and the loop runs **two passes**, so **0.906 GB active/token**. Two-queue expert/attention
-  overlap was measured and is **negative** (concurrent = serial). Measured kernel floor is
-  **~33.8 ms = ~29.6 tok/s** (best interleave 30.3). **40 is not supported by the current
-  measurements.** 50 needs sparse KV, speculative decode, or loop-aware weight reuse.
+  at **17.5-18.1 ms**; the corrected expert set is **0.453 GB per visit / 7.25 GB total**,
+  and the loop is **6 prelude + 3x12 core + 6 postlude**, so **0.920 GB experts/token**.
+  Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
+  ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
+  is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the current measurements.** 50
+  needs sparse KV, speculative decode, or early exit.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -50,39 +51,49 @@ Consequences:
   A 4.2 GB cache covers 58%, cold ~0.19 GB.
 - Fit with a 4.2 GB cache: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 workspace = 10.36 GB,
   inside 10 GiB (10.74 GB). Cold 0.19 GB = ~15 ms over PCIe.
-- Naive serial floor: 18.1 KV + ~4.8 experts + ~3.5 dense = ~26.4 ms = ~37.9 tok/s.
-  **40 is not reachable serially.** It requires expert bytes to co-run with attention
-  (6.11 GB total at 255 GB/s = 24.0 ms = 41.7 tok/s) and the cold path to hide.
-- No 40 claim until that overlap is measured end-to-end.
+- Exact per-token traffic is **7.466 GB** (0c), not 6.11 or 7.21; at 255 GB/s that is
+  **29.3 ms = 34.2 tok/s ceiling**. The measured kernel floor is **33.8 ms = 29.6 tok/s**.
+  **40 is not reachable serially.** It needs sparse KV, speculative decode, or early exit.
+- No 40 claim until one of those is measured end-to-end.
 
-## 0c. Visit multiplier: every physical layer runs twice
+## 0c. Loop shape: 6 prelude + 3x12 core + 6 postlude (not 2x24)
 
-`src/models/inkling2-loop.cpp` (b12810) has `n_passes = 2`; `post_arch_tensors` aliases
-the second-pass cache slots to the same physical weights, and `build_layer()` is called
-for every pass. The weights are shared, but the FFN and attention execute twice, so the
-bytes are read twice per token.
+The GGUF metadata is `loop.start=6`, `loop.end=18`, `loop.count=3`. Cache slots =
+24 + 2*12 = 48. The core layers 6-17 run **three times**; prelude 0-5 and postlude 18-23
+run **once**. The 48-visit total is why the earlier notes read it as 2x24.
 
-Apply the 2x to sections 0b and 5:
+Exact per-token traffic (`results/raw/loop-bytes.txt`, `scripts/loop_bytes.py`):
 
-- Active experts: 0.453 GB per pass -> **0.906 GB/token**
-- Dense attention/router/loop: ~2x -> **~1.7 GB/token** (output head once)
-- Total VRAM traffic: 4.608 KV + 0.906 experts + 1.7 dense = **7.21 GB/token**
-- Serial: 18.1 KV + ~9.6 experts + ~8 dense = **~35.7 ms = ~28 tok/s**
-- Byte-overlap ceiling at the measured 255 GB/s: **28.3 ms = 35.3 tok/s**
-- At the 312 GB/s stream ceiling: 23.1 ms = 43.3 tok/s, but attention itself only reaches
-  255 GB/s. 40 needs **288 GB/s aggregate**, above the measured 272 GB/s q4-key pattern
-  ceiling. So 40 at 500K is **not supported by the current measurements**.
-- Cold experts also double: with a 4.0 GB cache, cold = 0.906 x (1 - 4.0/7.25) = **0.406
-  GB**, which is 32.5 ms over PCIe - above the 28 ms GPU path, so PCIe cannot hide it.
-  Cold experts must run on the CPU (~10-12 ms at 40 GB/s) to keep the path near 30 ms.
-  Fit: 4.608 KV + 1.7 dense + 4.0 cache + 0.2 workspace = 10.5 GB, just inside 10.74.
-- Honest projected range with a CPU cold path: **~30-33 tok/s at 500K**. The 35.3 tok/s
-  byte ceiling assumes no cold traffic and perfect overlap. No end-to-end run exists.
-- **Two-queue overlap measured and it does not work on this driver.** Attention 17.54 ms,
-  experts 9.25 ms, concurrent 27.07 ms vs serial 27.01 ms (-3.1% efficiency). Even two
-  small independent expert kernels serialize. Single-queue interleave is 25.97 ms (3.9%
-  faster, tail effect). Measured floor: **33.8 ms = 29.6 tok/s**; 40 is not supported.
-  Raw: `results/raw/rust-vk-bench/overlap.txt`; commit `824e299`.
+| Component | MB/token |
+|---|---:|
+| Attention weights (3x core + 1x outer) | 1,246.1 |
+| Experts, 8/128 active | 920.4 |
+| FFN dense / router | 57.1 |
+| Loop control (F32) | 341.1 |
+| Output head | 246.1 |
+| **Weights total** | **2,810.7** |
+| KV q4 at 500K (8 global + SWA) | 4,655.2 |
+| **Total** | **7,465.9** |
+
+At the measured 255 GB/s attention rate: **29.28 ms = 34.16 tok/s ceiling**.
+
+No cross-pass weight reuse is legal. For pass p>0, `bank` is the input to layer 12 and
+`bank_out` is the output of layer 17; `mix` gates every Q/K/V/FFN input of every layer in
+pass p+1. `Y_p` is a cut vertex: pass 1 layer 6 cannot start before pass 0 layer 17
+finishes. A per-layer wavefront is impossible. Weight-only reuse of one core pass would
+save 690 MB/token but is illegal. Cache reuse is also impossible: reuse distance is 11
+core visits and 1.2-1.8 GB of traffic vs an 80 MB Infinity Cache.
+
+Legal loop-aware win: **visit-aware expert placement**. Pin the 3x-read core experts
+(3.74 GB) and stream only the 1x-read prelude/postlude experts. Cold traffic drops from
+~0.39-0.41 GB/token to **0.17-0.19 GB/token** at the same VRAM budget.
+
+Other levers: F16 loop-control tensors save 170 MB/token (precision tradeoff, not
+automatic); early exit after pass 1 removes 1.84 GB/token including its KV slots, but is
+quality-gated and unmeasured.
+
+Measured floor: **33.8 ms = 29.6 tok/s** (attention 17.54 + experts 9.25 + dense ~7).
+40 is not supported. 50 needs sparse KV, speculative decode, or early exit.
 
 ## 1. Hardware and model
 
