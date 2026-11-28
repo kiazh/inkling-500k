@@ -524,18 +524,6 @@ Self-test on logits [1, 3, 2, 0.5, -1]: probs sum 1, greedy=1, top-2=[1,2],
 top-p80=[1,2], draw=1. This is CPU-only and not yet connected to the output head;
 the head kernel exists (IQ4_XS) but only 256 rows have been validated.
 
-## Next milestone (after M3 steps 1-3)
-
-1. Implement the missing types: NVFP4 down, Q4_K/Q5_K, IQ3_XXS. These block
-   layers 18-23 and 7 NVFP4 down layers; blk.0/1 do not need them.
-2. Replace `attn_multikey`'s 1024-key shared-score cap with a chunked or online
-   softmax so the 4K attention path can run. The 8-key kernel is correct.
-3. Run the full 201024-row IQ4_XS output head (246 MB) and connect `sample-stub`.
-4. Assemble the 48-visit 4K graph from `visit-plan` (48 slots, per-slot KV/conv
-   state) and measure the GPU chain separately from host/sync overhead.
-5. A multi-token full blk.1 run with conv state is still open; the state kernel is
-   validated on blk.0 (static) and blk.5 (dynamic) in `layer-seq`.
-
 ## M4: missing types, 4K attention, full head, 4-layer prefix
 
 ### Type kernels (real GGUF rows, 256 rows each)
@@ -617,3 +605,11 @@ submits with host dumps between them (not yet one graph).
 5. 24-layer output mix over all block states.
 
 The type coverage, 4K attention kernel, output head, and 4-layer prefix are done.
+
+## Next after M4
+
+The shortest path to a 24-layer 4K run: implement the general depth mix (up to 5
+states, 3 queries), the global-layer Q/K/V norm + dynamic conv + tau path, the
+loop-control op for core visits 2-3, and a 48-slot KV/conv manager with a batched
+4K prefill. The type kernels, 4K online attention, full head, and 4-layer prefix
+are ready.
