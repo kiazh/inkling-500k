@@ -13,9 +13,10 @@ what is measured, what was rejected, the current Rust engine, and the exact next
 - 500K cold with Strata RDNA2: fits and answers, but only **8-10 tok/s**.
 - 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
   at **18.1 ms**; the corrected expert set is **0.453 GB active / 7.25 GB total**, not
-  0.34/5.48. Serial floor is ~28.6 ms (~35 tok/s). The 40 path is **overlap**: 6.11 GB
-  total VRAM traffic at 255 GB/s = 24.0 ms (41.7 tok/s), conditional on concurrent
-  expert/attention execution. No overlap has been measured yet.
+  0.34/5.48. The five implemented expert types run at 57-125 GB/s, ~4.8 ms total. Serial
+  floor is **26.4 ms (~37.9 tok/s)**. The 40 path is **overlap**: 6.11 GB total VRAM
+  traffic at 255 GB/s = 24.0 ms (41.7 tok/s), conditional on concurrent expert/attention
+  execution. No overlap has been measured yet.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -40,13 +41,16 @@ not a full read.
 
 Consequences:
 
-- Only the IQ1_S (6 layers) and Q2_0 (17 layers) kernels exist. The IQ2_XXS, IQ2_XS,
-  IQ2_S and NVFP4 kernels do not exist yet.
+- Only the IQ1_S (6 layers), Q2_0 (17 layers), IQ2_XXS (7), IQ2_XS (6) and IQ2_S (5)
+  kernels exist. NVFP4 (7 down layers) has no kernel yet.
+- Measured expert kernels: IQ1_S 57.1 GB/s, Q2_0 83.9, IQ2_XXS 125.0, IQ2_XS 117.7,
+  IQ2_S 88.8. The five measured types cover 0.373 GB active and take ~4.1 ms;
+  NVFP4 adds ~0.08 GB (~0.7 ms estimate). Full expert path ~4.8 ms.
 - A 3 GB expert cache covers 3/7.25 = 41%, not 55%; cold experts are ~0.27 GB, not 0.154.
   A 4.2 GB cache covers 58%, cold ~0.19 GB.
 - Fit with a 4.2 GB cache: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 workspace = 10.36 GB,
   inside 10 GiB (10.74 GB). Cold 0.19 GB = ~15 ms over PCIe.
-- Naive serial floor: 18.1 KV + ~7 experts + ~3.5 dense = ~28.6 ms = ~35 tok/s.
+- Naive serial floor: 18.1 KV + ~4.8 experts + ~3.5 dense = ~26.4 ms = ~37.9 tok/s.
   **40 is not reachable serially.** It requires expert bytes to co-run with attention
   (6.11 GB total at 255 GB/s = 24.0 ms = 41.7 tok/s) and the cold path to hide.
 - No 40 claim until that overlap is measured end-to-end.
@@ -131,21 +135,25 @@ Measured GPU kernels (Rust + Vulkan, `ash` 0.38, glslc):
 | Kernel | Effective bandwidth | 500K cost |
 |---|---:|---:|
 | q4 GEMV (simple) | **187 GB/s** | reference |
-| IQ1_S dequant GEMV (v2, 63 blocks/wg) | **57.0 GB/s** | type-19 active 0.050 GB = **0.9 ms** |
-| Q2_0 dequant GEMV (3 rows/wg) | **83.5 GB/s** | type-42 active 0.102 GB = **1.2 ms** |
+| IQ1_S dequant GEMV (v2) | **57.1 GB/s** | type-19 active 0.050 GB = **0.9 ms** |
+| IQ2_XXS dequant GEMV | **125.0 GB/s** | type-16 active 0.077 GB = **0.61 ms** |
+| IQ2_XS dequant GEMV | **117.7 GB/s** | type-17 active 0.074 GB = **0.63 ms** |
+| IQ2_S dequant GEMV | **88.8 GB/s** | type-22 active 0.068 GB = **0.77 ms** |
+| Q2_0 dequant GEMV | **83.9 GB/s** | type-42 active 0.102 GB = **1.2 ms** |
+| NVFP4 dequant GEMV | not implemented | type-40 active 0.084 GB = ~0.7 ms |
 | q4 KV **attention** (softmax, 500K) | **255 GB/s** | 4.608 GB = **18.1 ms** |
 | q4 KV sequential stream | **311.5 GB/s** | reference ceiling |
 | Pinned PCIe upload | **12.7 GB/s** | 0.19 GB cold = **15 ms** |
 
 The attention kernel passes: CPU-vs-GPU max error 1.03e-6 on 1K keys, 2.04e-4 on the
 full 500K head, 10 barriered repeats. The 18.1 ms is real attention, not the stream proxy.
+The IQ2 kernels pass a CPU reference at 1.8-2.4e-4 and were checked against llama.cpp's
+own dequantize_row_iq2_* on real GGUF row-0 bytes.
 
-Measured kernels cover only part of the experts: IQ1_S 6 layers and Q2_0 17 layers.
-IQ2_XXS (7), IQ2_XS (6), IQ2_S (5) and NVFP4 (7) have no kernel yet. If they run at
-~50-60 GB/s, the full expert path is ~7 ms. The dense ~1.05 GB/token at ~300 GB/s is
-~3.5 ms.
+Measured expert bytes cover 0.373 GB and take ~4.1 ms; NVFP4 adds ~0.08 GB. Full expert
+path ~4.8 ms. The dense ~1.05 GB/token at ~300 GB/s is ~3.5 ms (estimate; not measured).
 
-Serial floor: 18.1 + ~7 + 3.5 = ~28.6 ms = **~35 tok/s**. This cannot reach 40.
+Serial floor: 18.1 + 4.8 + 3.5 = **26.4 ms = ~37.9 tok/s**. This cannot reach 40.
 
 The only 40 path is overlap: total VRAM bytes per token = 4.608 KV + 0.453 experts +
 1.05 dense = 6.11 GB. At the measured 255 GB/s attention rate that is **24.0 ms = 41.7
@@ -202,8 +210,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 ## 7. Next gates
 
-1. IQ2_XXS, IQ2_XS, IQ2_S and NVFP4 GPU dequant GEMV kernels; measure each.
-2. Measure concurrent attention + expert execution (or CPU expert path) at 500K.
+1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
+2. Measure concurrent attention + expert execution at 500K on two queues; gate the 24.0 ms
+   overlap budget.
 3. Full 4K graph: attention + all expert types + router + sampling; gate **>40 tok/s**.
 4. 4.2 GB hot cache + cold pipeline at 500K; fit 10.36 GB; gate **>40 tok/s**.
 5. End-to-end 500K cold run; only then claim 40.
@@ -241,11 +250,13 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The expert
 path is not what the earlier notes said: the model mixes six expert types, **7.25 GB
-total, 0.453 GB active per token**, and four of those types have no kernel yet. The
-serial floor is **~28.6 ms (~35 tok/s)**, so 40 is not reachable by adding up kernels.
+total, 0.453 GB active per token**. Five types now have kernels (IQ1_S 57, Q2_0 84,
+IQ2_XXS 125, IQ2_XS 118, IQ2_S 89 GB/s) and take ~4.1 ms; NVFP4 is missing (~0.7 ms
+estimate). The serial floor is **26.4 ms (~37.9 tok/s)**, so 40 is not reachable by
+adding up kernels.
 
 The remaining 40 path is explicit overlap: **6.11 GB/token at 255 GB/s = 24.0 ms**, with
 0.19 GB of cold experts on PCIe (15 ms) hidden underneath, and a 4.2 GB hot cache that
 fits at **10.36 GB**. That path is physically plausible but unmeasured. The next work is
-the missing expert kernels, then a measured concurrent attention+expert run, then the
-end-to-end 500K run. The verified result on this machine remains **128K at 19.76 tok/s**.
+NVFP4, then a measured concurrent attention+expert run, then the end-to-end 500K run.
+The verified result on this machine remains **128K at 19.76 tok/s**.
