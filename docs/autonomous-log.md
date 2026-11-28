@@ -1411,3 +1411,11 @@ token/top5. Bias table (correct, 1.5x slower) and 64-key smem K/V (correct, neut
 rejected. Pending: control-chain interleaving (4 barriers vs 12 per pass>0) and
 warp-coalesced Q8_0 GEMV for K/V/R/gate/O; one graph48 validates token 149877/logits ~1e-6,
 then ctx4096. Commit 76f5deb; docs/decode-opt.md. No 50 claim; progress.
+
+## 2026-11-28 - M14 validation ready; staging experiment reverted
+
+Validation script with OOM retries is ready, waiting on the GPU watcher. Next window: graph48
+1-key (token 149877/top5), then --ctx 4096. If the token moves, bisect Q8 sum order vs
+control reordering. The 64 MB staging experiment was reverted (dbb807b): it exhausted the
+host-visible heap at 4.07 GB because large uploads stopped reusing the staging buffer;
+256 MB staging is required. No new tok/s; 30.24 real 4K stands. Progress, not a wall.
