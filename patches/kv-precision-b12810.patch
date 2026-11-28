@@ -1,0 +1,321 @@
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index c744431..f2d85f2 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -80,7 +80,8 @@ llama_kv_cache::llama_kv_cache(
+     const  layer_reuse_cb & reuse,
+     const  layer_share_cb & share,
+                const char * name_tag,
+-                     bool   is_indexer) :
++                     bool   is_indexer,
++    const layer_type_cb & type_cb) :
+     model(model), hparams(hparams), v_trans(v_trans),
+     n_seq_max(n_seq_max), n_stream(unified ? 1 : n_seq_max), n_swa(n_swa), is_indexer(is_indexer),
+     attn_rot_bufs(no_alloc), swa_type(swa_type), ctxs_bufs(no_alloc),
+@@ -162,6 +163,8 @@ llama_kv_cache::llama_kv_cache(
+ 
+     const bool is_mla = hparams.is_mla();
+ 
++    bool is_mixed = false;
++
+     for (uint32_t il = 0; il < n_layer; il++) {
+         if (!hparams.has_kv(il)) {
+             LLAMA_LOG_DEBUG("%s: layer %3d: does not have KV cache\n", __func__, il);
+@@ -230,8 +233,20 @@ llama_kv_cache::llama_kv_cache(
+         const bool has_k = true;
+         const bool has_v = !is_mla;
+ 
+-        ggml_tensor * k = has_k ? ggml_new_tensor_3d(ctx, type_k, n_embd_k_gqa, kv_size, n_stream) : nullptr;
+-        ggml_tensor * v = has_v ? ggml_new_tensor_3d(ctx, type_v, n_embd_v_gqa, kv_size, n_stream) : nullptr;
++        ggml_type type_k_il = type_k;
++        ggml_type type_v_il = type_v;
++        if (type_cb) {
++            type_cb((int32_t) il, type_k_il, type_v_il);
++        }
++
++        if (type_k_il != type_k || type_v_il != type_v) {
++            LLAMA_LOG_INFO("%s: layer %3d: K (%s), V (%s)\n", __func__, il,
++                    ggml_type_name(type_k_il), ggml_type_name(type_v_il));
++            is_mixed = true;
++        }
++
++        ggml_tensor * k = has_k ? ggml_new_tensor_3d(ctx, type_k_il, n_embd_k_gqa, kv_size, n_stream) : nullptr;
++        ggml_tensor * v = has_v ? ggml_new_tensor_3d(ctx, type_v_il, n_embd_v_gqa, kv_size, n_stream) : nullptr;
+ 
+         has_k && ggml_format_name(k, "cache_%sk_l%d", name_tag, il);
+         has_v && ggml_format_name(v, "cache_%sv_l%d", name_tag, il);
+@@ -286,8 +301,8 @@ llama_kv_cache::llama_kv_cache(
+ 
+         LLAMA_LOG_INFO("%s: size = %7.2f MiB (%6u cells, %3d layers, %2u/%u seqs), K (%s): %7.2f MiB, V (%s): %7.2f MiB\n", __func__,
+                 (float)(memory_size_k + memory_size_v) / (1024.0f * 1024.0f), kv_size, (int) layers.size(), n_seq_max, n_stream,
+-                ggml_type_name(type_k), (float)memory_size_k / (1024.0f * 1024.0f),
+-                ggml_type_name(type_v), (float)memory_size_v / (1024.0f * 1024.0f));
++                is_mixed ? "mixed" : ggml_type_name(type_k), (float)memory_size_k / (1024.0f * 1024.0f),
++                is_mixed ? "mixed" : ggml_type_name(type_v), (float)memory_size_v / (1024.0f * 1024.0f));
+     }
+ 
+     // TODO: refactor [TAG_KV_CACHE_SHARE_CELLS]
+diff --git a/src/llama-kv-cache.h b/src/llama-kv-cache.h
+index acff46e..4cf49cd 100644
+--- a/src/llama-kv-cache.h
++++ b/src/llama-kv-cache.h
+@@ -116,7 +116,9 @@ public:
+         // a model can hold more than one cache, so the tensor names have to stay unique
+                  const char *   name_tag = "",
+         // lightning indexer keys are rotated with the indexer RoPE parameters
+-                       bool   is_indexer = false);
++                       bool   is_indexer = false,
++        // optional per-layer K/V types, applied on top of type_k/type_v above
++        const layer_type_cb & type_cb = nullptr);
+ 
+     ~llama_kv_cache() = default;
+ 
+diff --git a/src/llama-kv-cache-iswa.cpp b/src/llama-kv-cache-iswa.cpp
+index 8ce8e01..5461da4 100644
+--- a/src/llama-kv-cache-iswa.cpp
++++ b/src/llama-kv-cache-iswa.cpp
+@@ -26,9 +26,10 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+            llama_memory_t   mem_other,
+     const layer_filter_cb & filter,
+     const  layer_reuse_cb & reuse,
+-    const  layer_share_cb & share) :
++    const  layer_share_cb & share,
++    const  layer_type_cb & type_cb) :
+     llama_kv_cache_iswa(model, no_alloc, model.hparams, type_k, type_v, v_trans, offload, swa_full, unified,
+-            kv_size, n_seq_max, n_ubatch, mem_other, filter, reuse, share) {
++            kv_size, n_seq_max, n_ubatch, mem_other, filter, reuse, share, type_cb) {
+ }
+ 
+ llama_kv_cache_iswa::llama_kv_cache_iswa(
+@@ -47,7 +48,8 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+            llama_memory_t   mem_other,
+     const layer_filter_cb & filter,
+     const  layer_reuse_cb & reuse,
+-    const  layer_share_cb & share) : unified(unified) {
++    const  layer_share_cb & share,
++    const  layer_type_cb & type_cb) : unified(unified) {
+ 
+     // chain filters
+     const layer_filter_cb filter_base = [&](int32_t il) {
+@@ -95,14 +97,14 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+     kv_base = std::make_unique<llama_kv_cache>(
+             model, no_alloc, hparams, type_k, type_v,
+             v_trans, offload, unified, size_base, n_seq_max,
+-            0, LLAMA_SWA_TYPE_NONE, mem_other_base, filter_base, reuse, share);
++            0, LLAMA_SWA_TYPE_NONE, mem_other_base, filter_base, reuse, share, "", false, type_cb);
+ 
+     LLAMA_LOG_INFO("%s: creating     SWA KV cache, size = %u cells\n", __func__, size_swa);
+ 
+     kv_swa = std::make_unique<llama_kv_cache>(
+             model, no_alloc, hparams, type_k, type_v,
+             v_trans, offload, unified, size_swa, n_seq_max,
+-            hparams.n_swa, hparams.swa_type, mem_other_swa, filter_swa, reuse, share);
++            hparams.n_swa, hparams.swa_type, mem_other_swa, filter_swa, reuse, share, "", false, type_cb);
+ }
+ 
+ void llama_kv_cache_iswa::clear(bool data) {
+diff --git a/src/llama-kv-cache-iswa.h b/src/llama-kv-cache-iswa.h
+index 65aba2a..166308d 100644
+--- a/src/llama-kv-cache-iswa.h
++++ b/src/llama-kv-cache-iswa.h
+@@ -28,7 +28,8 @@ public:
+                llama_memory_t   mem_other,
+         const layer_filter_cb & filter,
+         const  layer_reuse_cb & reuse,
+-        const  layer_share_cb & share);
++        const  layer_share_cb & share,
++        const  layer_type_cb & type_cb = nullptr);
+ 
+     llama_kv_cache_iswa(
+             const llama_model & model,
+@@ -46,7 +47,8 @@ public:
+                llama_memory_t   mem_other,
+         const layer_filter_cb & filter,
+         const  layer_reuse_cb & reuse,
+-        const  layer_share_cb & share);
++        const  layer_share_cb & share,
++        const  layer_type_cb & type_cb = nullptr);
+ 
+     ~llama_kv_cache_iswa() = default;
+ 
+diff --git a/src/llama-memory-hybrid-iswa.cpp b/src/llama-memory-hybrid-iswa.cpp
+index 569a09e..3b3900a 100644
+--- a/src/llama-memory-hybrid-iswa.cpp
++++ b/src/llama-memory-hybrid-iswa.cpp
+@@ -29,7 +29,8 @@ llama_memory_hybrid_iswa::llama_memory_hybrid_iswa(
+                      bool   unified,
+                             /* layer filters */
+     const layer_filter_cb & filter_attn,
+-    const layer_filter_cb & filter_recr) :
++    const layer_filter_cb & filter_recr,
++    const  layer_type_cb & type_cb) :
+     hparams(model.hparams),
+     mem_attn(new llama_kv_cache_iswa(
+         model,
+@@ -48,7 +49,8 @@ llama_memory_hybrid_iswa::llama_memory_hybrid_iswa(
+             [&](int32_t il) { return !hparams.is_recr(il); }
+             : filter_attn,
+         nullptr,
+-        nullptr
++        nullptr,
++        type_cb
+     )),
+     mem_recr(new llama_memory_recurrent(
+         model,
+diff --git a/src/llama-memory-hybrid-iswa.h b/src/llama-memory-hybrid-iswa.h
+index 52c885a..10373e2 100644
+--- a/src/llama-memory-hybrid-iswa.h
++++ b/src/llama-memory-hybrid-iswa.h
+@@ -39,7 +39,8 @@ public:
+                      bool   unified,
+                             /* layer filters */
+     const layer_filter_cb & filter_attn = nullptr,
+-    const layer_filter_cb & filter_recr = nullptr);
++    const layer_filter_cb & filter_recr = nullptr,
++    const  layer_type_cb & type_cb     = nullptr);
+ 
+     ~llama_memory_hybrid_iswa() = default;
+ 
+diff --git a/src/llama-memory.h b/src/llama-memory.h
+index 37d01ed..52a3d5d 100644
+--- a/src/llama-memory.h
++++ b/src/llama-memory.h
+@@ -111,6 +111,9 @@ struct llama_memory_i {
+ 
+     using layer_share_cb = std::function<int32_t(int32_t il)>;
+ 
++    // this callback can change the K/V types of a layer before the cache tensors are created
++    using layer_type_cb = std::function<void(int32_t il, ggml_type & type_k, ggml_type & type_v)>;
++
+     virtual ~llama_memory_i() = default;
+ 
+     // split the input batch into a set of ubatches and verify that they can fit into the cache
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index b836366..14cfbdc 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3563,6 +3563,12 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+                     }
+ 
+                     if (hparams.swa_type != LLAMA_SWA_TYPE_NONE) {
++                        // per-layer K/V types: models that share cache slots across passes can raise the precision of a slot
++                        llama_memory_i::layer_type_cb type_cb =
++                            [this](int32_t il, ggml_type & type_k, ggml_type & type_v) {
++                                kv_slot_type((uint32_t) il, type_k, type_v);
++                            };
++
+                         // Use hybrid-iswa for hybrid models with SWA
+                         res = new llama_memory_hybrid_iswa(
+                             /* model             */ *this,
+@@ -3581,7 +3587,8 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+                             /* offload           */ cparams.offload_kqv,
+                             /* unified           */ cparams.kv_unified,
+                             /* filter_attn       */ std::move(filter_attn),
+-                            /* filter_recr       */ std::move(filter_recr));
++                            /* filter_recr       */ std::move(filter_recr),
++                            /* type_cb           */ std::move(type_cb));
+                     } else if (needs_mem_idx) {
+                         // sparse attention over a per-token indexer cache, in its own memory type
+                         res = new llama_memory_hybrid_idx(
+diff --git a/src/llama-model.h b/src/llama-model.h
+index 62fbda6..f4d7192 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -1100,6 +1100,12 @@ struct llama_model {
+     // apply Hadamard transform to the lightning indexer keys
+     virtual bool lid_k_hdmd() const { return false; }
+ 
++    // cross-pass KV sharing: a shared slot is written by pass 0 and read by later passes
++    virtual bool kv_slot_shared(uint32_t /*il*/) const { return false; }
++
++    // per-layer KV precision: a model may raise the cache types above the defaults
++    virtual void kv_slot_type(uint32_t /*il*/, ggml_type & /*type_k*/, ggml_type & /*type_v*/) const {}
++
+     ggml_cgraph * build_graph(const llm_graph_params & params) const;
+ 
+     virtual void load_stats  (llama_model_loader & ml) = 0;
+diff --git a/src/models/models.h b/src/models/models.h
+index fcf41ee..b96d6e9 100644
+--- a/src/models/models.h
++++ b/src/models/models.h
+@@ -2717,6 +2717,10 @@ struct llama_model_inkling2_loop : public llama_model_inkling2 {
+     bool conv_store_last(int pass, int ip) const;
+     int  n_visits() const { return (int) (n_phys + (n_passes - 1)*(core_end - core_start)); }
+ 
++    // per-layer K/V precision of a shared global slot
++    bool kv_slot_shared(uint32_t il) const override;
++    void kv_slot_type(uint32_t il, ggml_type & type_k, ggml_type & type_v) const override;
++
+     int      n_phys     = 0;
+     uint32_t core_start = 0;
+     uint32_t core_end   = 0;
+@@ -2727,6 +2731,10 @@ struct llama_model_inkling2_loop : public llama_model_inkling2 {
+     // 0 = none, 1 = all core, 2 = SWA core, 3 = global core, 4 = pass 1 only
+     int share_mode = 0;
+ 
++    // K/V types of the shared global slots; GGML_TYPE_COUNT keeps the cache defaults
++    ggml_type prec_k = GGML_TYPE_COUNT;
++    ggml_type prec_v = GGML_TYPE_COUNT;
++
+     // indexed by cache slot: the physical layer it runs
+     std::vector<int> slot_phys;
+     // indexed by [pass][physical layer - core_start]
+diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
+index 23086df..4834c20 100644
+--- a/src/models/inkling2-loop.cpp
++++ b/src/models/inkling2-loop.cpp
+@@ -19,6 +19,29 @@ bool llama_model_inkling2_loop::conv_store_last(int pass, int ip) const {
+     return true;
+ }
+ 
++bool llama_model_inkling2_loop::kv_slot_shared(uint32_t il) const {
++    if ((int) il >= n_phys || il < core_start || il >= core_end || hparams.is_swa(il)) {
++        return false;
++    }
++
++    for (uint32_t pass = 1; pass < n_passes; ++pass) {
++        if (slot(pass, (int) il) == (int) il) {
++            return true;
++        }
++    }
++
++    return false;
++}
++
++void llama_model_inkling2_loop::kv_slot_type(uint32_t il, ggml_type & type_k, ggml_type & type_v) const {
++    if (prec_k == GGML_TYPE_COUNT || !kv_slot_shared(il)) {
++        return;
++    }
++
++    type_k = prec_k;
++    type_v = prec_v;
++}
++
+ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+     llama_model_inkling2::load_arch_hparams(ml);
+ 
+@@ -41,6 +64,24 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+         }
+     }
+ 
++    // per-layer K/V precision: raise only the shared global slots, the ones whose
++    // K/V a later pass reads instead of writing its own
++    const char * prec = getenv("INKLING_KV_PREC");
++    if (prec && strcmp(prec, "base") != 0) {
++        if      (strcmp(prec, "k8v4") == 0) { prec_k = GGML_TYPE_Q8_0; prec_v = GGML_TYPE_Q4_0; }
++        else if (strcmp(prec, "k4v8") == 0) { prec_k = GGML_TYPE_Q4_0; prec_v = GGML_TYPE_Q8_0; }
++        else if (strcmp(prec, "k5v4") == 0) { prec_k = GGML_TYPE_Q5_1; prec_v = GGML_TYPE_Q4_0; }
++        else if (strcmp(prec, "k5v5") == 0) { prec_k = GGML_TYPE_Q5_1; prec_v = GGML_TYPE_Q5_1; }
++        else if (strcmp(prec, "k8v8") == 0) { prec_k = GGML_TYPE_Q8_0; prec_v = GGML_TYPE_Q8_0; }
++        else if (strcmp(prec, "k6v4") == 0 || strcmp(prec, "k6v6") == 0) {
++            // q6_K has 256-element blocks, the 128-element head does not fit
++            throw std::runtime_error("inkling2_loop: q6_K needs 256-element blocks, head_dim is 128; use k5v4 or k5v5 (q5_1)");
++        }
++        else {
++            throw std::runtime_error(format("inkling2_loop: unknown INKLING_KV_PREC=%s", prec));
++        }
++    }
++
+     n_phys = hparams.n_layer();
+     const uint32_t block = hparams.attn_res_block_size;
+     // a fixed loop needs at least 2 passes, a variable loop at least 1

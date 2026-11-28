@@ -1,0 +1,79 @@
+0.00.149.074 I cmn  common_fit_a: fitting params to device memory ...
+0.00.149.081 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.149.187 I common_params_fit_impl: getting device memory data for initial parameters:
+0.00.264.944 E llama_model_load: error loading model: error loading model hyperparameters: inkling2_loop: q6_K needs 256-element blocks, head_dim is 128; use k5v4 or k5v5 (q5_1)
+0.00.264.951 E llama_model_load_from_file_impl: failed to load model
+0.00.265.584 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+0.00.265.601 I common_fit_params: fitting params to free memory took 0.12 seconds
+0.00.363.635 I llama_model_loader: loaded meta data with 63 key-value pairs and 744 tensors from models\Inkling-2-Mini-UD-IQ2_XXS.gguf (version GGUF V3 (latest))
+0.00.363.674 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.363.676 I llama_model_loader: - kv   0:                       general.architecture str              = inkling2_loop
+0.00.363.678 I llama_model_loader: - kv   1:                               general.type str              = model
+0.00.363.678 I llama_model_loader: - kv   2:                               general.name str              = Inkling-2-Mini
+0.00.363.679 I llama_model_loader: - kv   3:                         general.size_label str              = 128x1.8B
+0.00.363.681 I llama_model_loader: - kv   4:                  inkling2_loop.block_count u32              = 24
+0.00.363.682 I llama_model_loader: - kv   5:               inkling2_loop.context_length u32              = 1048576
+0.00.363.683 I llama_model_loader: - kv   6:             inkling2_loop.embedding_length u32              = 2304
+0.00.363.683 I llama_model_loader: - kv   7:          inkling2_loop.feed_forward_length u32              = 1152
+0.00.363.688 I llama_model_loader: - kv   8:         inkling2_loop.attention.head_count arr[i32,24]      = [24, 24, 24, 24, 24, 24, 24, 24, 24, ...
+0.00.363.691 I llama_model_loader: - kv   9:      inkling2_loop.attention.head_count_kv arr[i32,24]      = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, ...
+0.00.363.694 I llama_model_loader: - kv  10: inkling2_loop.attention.layer_norm_rms_epsilon f32              = 0.000001
+0.00.363.695 I llama_model_loader: - kv  11:                 inkling2_loop.expert_count u32              = 128
+0.00.363.696 I llama_model_loader: - kv  12:            inkling2_loop.expert_used_count u32              = 8
+0.00.363.697 I llama_model_loader: - kv  13:         inkling2_loop.attention.key_length u32              = 128
+0.00.363.698 I llama_model_loader: - kv  14:       inkling2_loop.attention.value_length u32              = 128
+0.00.363.698 I llama_model_loader: - kv  15:                   inkling2_loop.loop.count u32              = 3
+0.00.363.699 I llama_model_loader: - kv  16:                   inkling2_loop.loop.start u32              = 6
+0.00.363.700 I llama_model_loader: - kv  17:                     inkling2_loop.loop.end u32              = 18
+0.00.363.700 I llama_model_loader: - kv  18:               inkling2_loop.loop.gate_rank u32              = 64
+0.00.363.701 I llama_model_loader: - kv  19:                   inkling2_loop.vocab_size u32              = 201024
+0.00.363.702 I llama_model_loader: - kv  20:          inkling2_loop.vocab_size_unpadded u32              = 200058
+0.00.363.702 I llama_model_loader: - kv  21:   inkling2_loop.expert_feed_forward_length u32              = 1152
+0.00.363.703 I llama_model_loader: - kv  22:     inkling2_loop.attention.key_length_swa u32              = 128
+0.00.363.704 I llama_model_loader: - kv  23:   inkling2_loop.attention.value_length_swa u32              = 128
+0.00.363.704 I llama_model_loader: - kv  24:         inkling2_loop.rope.dimension_count u32              = 0
+0.00.363.705 I llama_model_loader: - kv  25:     inkling2_loop.attention.sliding_window u32              = 1024
+0.00.363.708 I llama_model_loader: - kv  26: inkling2_loop.attention.sliding_window_pattern arr[bool,24]     = [true, true, true, true, true, false,...
+0.00.363.709 I llama_model_loader: - kv  27:            inkling2_loop.shortconv.l_cache u32              = 4
+0.00.363.710 I llama_model_loader: - kv  28:         inkling2_loop.expert_weights_scale f32              = 8.000000
+0.00.363.711 I llama_model_loader: - kv  29:         inkling2_loop.activation.situ_beta f32              = 4.000000
+0.00.363.712 I llama_model_loader: - kv  30:  inkling2_loop.activation.situ_linear_beta f32              = 25.000000
+0.00.363.713 I llama_model_loader: - kv  31:          inkling2_loop.attn_res.block_size u32              = 6
+0.00.363.714 I llama_model_loader: - kv  32:      inkling2_loop.final_logit_softcapping f32              = 30.000000
+0.00.363.715 I llama_model_loader: - kv  33:    inkling2_loop.attention.relative_length u32              = 16
+0.00.363.715 I llama_model_loader: - kv  34:    inkling2_loop.attention.relative_extent u32              = 1024
+0.00.363.716 I llama_model_loader: - kv  35:            inkling2_loop.attention.qk_clip f32              = 22.627417
+0.00.363.717 I llama_model_loader: - kv  36:      inkling2_loop.attention.relative_clip f32              = 8.000000
+0.00.363.718 I llama_model_loader: - kv  37:    inkling2_loop.attention.log_scale_floor u32              = 8192
+0.00.363.719 I llama_model_loader: - kv  38:    inkling2_loop.attention.log_scale_alpha f32              = 0.100000
+0.00.363.720 I llama_model_loader: - kv  39:                       tokenizer.ggml.model str              = gpt2
+0.00.363.720 I llama_model_loader: - kv  40:                         tokenizer.ggml.pre str              = inkling2
+0.00.363.723 I llama_model_loader: - kv  41:                      tokenizer.ggml.tokens arr[str,200058]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+0.00.363.726 I llama_model_loader: - kv  42:                  tokenizer.ggml.token_type arr[i32,200058]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+0.00.363.729 I llama_model_loader: - kv  43:                      tokenizer.ggml.merges arr[str,424413]  = ["i n", "e r", "t h", "a n", "o n", "...
+0.00.363.729 I llama_model_loader: - kv  44:                tokenizer.ggml.eos_token_id u32              = 200006
+0.00.363.730 I llama_model_loader: - kv  45:                tokenizer.ggml.eot_token_id u32              = 200006
+0.00.363.731 I llama_model_loader: - kv  46:               tokenizer.ggml.add_bos_token bool             = false
+0.00.363.732 I llama_model_loader: - kv  47:               tokenizer.ggml.add_eos_token bool             = false
+0.00.363.732 I llama_model_loader: - kv  48:                tokenizer.ggml.clean_spaces bool             = false
+0.00.363.733 I llama_model_loader: - kv  49:               general.quantization_version u32              = 2
+0.00.363.734 I llama_model_loader: - kv  50:                          general.file_type u32              = 19
+0.00.363.735 I llama_model_loader: - kv  51:                      quantize.imatrix.file str              = imatrix_clean.gguf
+0.00.363.736 I llama_model_loader: - kv  52:                   quantize.imatrix.dataset str              = imx_s0.conv.jsonl
+0.00.363.736 I llama_model_loader: - kv  53:             quantize.imatrix.entries_count u32              = 392
+0.00.363.737 I llama_model_loader: - kv  54:              quantize.imatrix.chunks_count u32              = 8238
+0.00.363.741 I llama_model_loader: - kv  55:                    tokenizer.chat_template str              = {%- set effort_map = {"none": 0.0, "m...
+0.00.363.742 I llama_model_loader: - kv  56:            tokenizer.ggml.padding_token_id u32              = 199999
+0.00.363.743 I llama_model_loader: - kv  57:                      general.sampling.temp f32              = 1.000000
+0.00.363.744 I llama_model_loader: - kv  58:                     general.sampling.top_k i32              = 0
+0.00.363.744 I llama_model_loader: - kv  59:                     general.sampling.top_p f32              = 1.000000
+0.00.363.745 I llama_model_loader: - kv  60:                     general.sampling.min_p f32              = 0.000000
+0.00.363.746 I llama_model_loader: - kv  61:                           general.basename str              = Inkling-2-Mini
+0.00.363.747 I llama_model_loader: - kv  62:                 inkling2_loop.loop.varying bool             = false
+0.00.363.747 I llama_model_loader: - type  f32:  518 tensors
+0.00.363.748 I llama_model_loader: - type q8_0:   85 tensors
+0.00.363.749 I llama_model_loader: - type q4_K:   14 tensors
+0.00.363.749 I llama_model_loader: - type q5_K:   16 tensors
+0.00.363.749 I llama_model_loader: - type q6_K:   26 tensors
+0.00.363.750 I llama_model_loader: - type iq2_xxs:    7 tensors
+0.00.363.751 I llama_model_loader: - type iq2_xs:    6 tensors

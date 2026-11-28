@@ -796,3 +796,24 @@ quantization. Closed.
 
 Next gate: one clean ub128 500K retry with no competing GPU jobs; if device loss recurs,
 capture token/shortfall and pivot to ub64 or ncmoe10.
+
+## 2026-11-28 - Track K result: KV precision does not recover the sharing loss
+
+The 500K cold run failed on its own at ~124,928 prompt tokens (122,880 cached, 04:32,
+`vk::Queue::submit: ErrorDeviceLost`, before decode). The 4K suite then ran
+alone on the idle GPU.
+
+PPL, 4K context, 16,384 tokens: unshared 8.3848; shared q4/q4 8.9100 (+6.26%);
+q8K/q4V **8.9048 (+6.20%)**; q4K/q8V 8.8957 (+6.09%); q5_1K/q4V 8.9027
+(+6.18%); q5_1/q5_1 8.8991 (+6.13%); q8/q8 8.8860 (+5.98%). q8K/q4V recovers
+1.0% of the 0.5252 gap for +489 MiB of 500K KV. Every variant is inside the
++/-0.23 stderr. The +3% gate fails; precision is not the lever. The loss is
+the pass-0 K/V content, not quantization. q6_K is unusable with 128-element
+heads (256-element blocks); q5_1 is the 6.0 bpw stand-in.
+
+4K KV (base + SWA): q4/q4 74.25 MiB; k8v4 78.25; k4v8 78.25; k5v4 75.75;
+k5v5 77.25; k8v8 82.25. 500K projection: 2,256.75 / 2,745.75 / 2,745.75 /
+2,440.13 / 2,623.50 / 3,234.75 MiB. q8K/q4V passes the 3.0 GB byte gate but
+not the quality gate. Global sharing stays at q4/q4, 2,256.75 MiB. Patch
+`patches/kv-precision-b12810.patch`; docs `docs/kv-precision.md`. No 40/50
+claim.

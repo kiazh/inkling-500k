@@ -1,0 +1,94 @@
+2026-11-28T03:06:21.1534863-05:00 waiting: 1 gpu job(s); last=95.23.708.204 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  81920, progress = 0.16, t = 5706.15 s / 14.36 tokens per second
+2026-11-28T03:07:21.1783990-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:08:21.2121485-05:00 waiting: 1 gpu job(s); last=99.22.800.496 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  83968, progress = 0.17, t = 5945.24 s / 14.12 tokens per second
+2026-11-28T03:09:21.2246480-05:00 waiting: 1 gpu job(s); last=99.22.800.496 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  83968, progress = 0.17, t = 5945.24 s / 14.12 tokens per second
+2026-11-28T03:10:21.2401995-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:11:21.2602784-05:00 waiting: 1 gpu job(s); last=103.16.731.544 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  86016, progress = 0.17, t = 6179.17 s / 13.92 tokens per second
+2026-11-28T03:12:21.2723099-05:00 waiting: 1 gpu job(s); last=103.16.731.544 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  86016, progress = 0.17, t = 6179.17 s / 13.92 tokens per second
+2026-11-28T03:13:21.2802328-05:00 waiting: 1 gpu job(s); last=103.16.731.544 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  86016, progress = 0.17, t = 6179.17 s / 13.92 tokens per second
+2026-11-28T03:14:21.2976665-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:15:21.3108062-05:00 waiting: 1 gpu job(s); last=107.12.903.366 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  88064, progress = 0.18, t = 6415.34 s / 13.73 tokens per second
+2026-11-28T03:16:21.3263910-05:00 waiting: 1 gpu job(s); last=107.12.903.366 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  88064, progress = 0.18, t = 6415.34 s / 13.73 tokens per second
+2026-11-28T03:17:21.3495698-05:00 waiting: 1 gpu job(s); last=107.12.903.366 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  88064, progress = 0.18, t = 6415.34 s / 13.73 tokens per second
+2026-11-28T03:18:21.3676830-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:19:21.3908117-05:00 waiting: 1 gpu job(s); last=111.10.419.088 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  90112, progress = 0.18, t = 6652.86 s / 13.54 tokens per second
+2026-11-28T03:20:21.4044789-05:00 waiting: 1 gpu job(s); last=111.10.419.088 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  90112, progress = 0.18, t = 6652.86 s / 13.54 tokens per second
+2026-11-28T03:21:21.4174955-05:00 waiting: 1 gpu job(s); last=111.10.419.088 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  90112, progress = 0.18, t = 6652.86 s / 13.54 tokens per second
+2026-11-28T03:22:21.4390789-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:23:21.4571253-05:00 waiting: 1 gpu job(s); last=115.08.700.386 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  92160, progress = 0.18, t = 6891.14 s / 13.37 tokens per second
+2026-11-28T03:24:21.4723030-05:00 waiting: 1 gpu job(s); last=115.08.700.386 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  92160, progress = 0.18, t = 6891.14 s / 13.37 tokens per second
+2026-11-28T03:25:21.4934593-05:00 waiting: 1 gpu job(s); last=115.08.700.386 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  92160, progress = 0.18, t = 6891.14 s / 13.37 tokens per second
+2026-11-28T03:26:21.5162588-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:27:21.5316967-05:00 waiting: 1 gpu job(s); last=119.09.443.414 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  94208, progress = 0.19, t = 7131.88 s / 13.21 tokens per second
+2026-11-28T03:28:21.5428461-05:00 waiting: 1 gpu job(s); last=119.09.443.414 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  94208, progress = 0.19, t = 7131.88 s / 13.21 tokens per second
+2026-11-28T03:29:21.5659314-05:00 waiting: 1 gpu job(s); last=119.09.443.414 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  94208, progress = 0.19, t = 7131.88 s / 13.21 tokens per second
+2026-11-28T03:30:21.5902885-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:31:21.6115410-05:00 waiting: 1 gpu job(s); last=123.13.909.662 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  96256, progress = 0.19, t = 7376.35 s / 13.05 tokens per second
+2026-11-28T03:32:21.6256563-05:00 waiting: 1 gpu job(s); last=123.13.909.662 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  96256, progress = 0.19, t = 7376.35 s / 13.05 tokens per second
+2026-11-28T03:33:21.6409803-05:00 waiting: 1 gpu job(s); last=123.13.909.662 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  96256, progress = 0.19, t = 7376.35 s / 13.05 tokens per second
+2026-11-28T03:34:21.6590138-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:35:21.6715164-05:00 waiting: 1 gpu job(s); last=127.21.050.456 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  98304, progress = 0.20, t = 7623.49 s / 12.89 tokens per second
+2026-11-28T03:36:21.6953675-05:00 waiting: 1 gpu job(s); last=127.21.050.456 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  98304, progress = 0.20, t = 7623.49 s / 12.89 tokens per second
+2026-11-28T03:37:21.7084029-05:00 waiting: 1 gpu job(s); last=127.21.050.456 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  98304, progress = 0.20, t = 7623.49 s / 12.89 tokens per second
+2026-11-28T03:38:21.7323573-05:00 waiting: 1 gpu job(s); last=127.21.050.456 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  98304, progress = 0.20, t = 7623.49 s / 12.89 tokens per second
+2026-11-28T03:39:21.7561264-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:40:21.7691650-05:00 waiting: 1 gpu job(s); last=131.32.673.150 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 100352, progress = 0.20, t = 7875.11 s / 12.74 tokens per second
+2026-11-28T03:41:21.7820866-05:00 waiting: 1 gpu job(s); last=131.32.673.150 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 100352, progress = 0.20, t = 7875.11 s / 12.74 tokens per second
+2026-11-28T03:42:21.7915062-05:00 waiting: 1 gpu job(s); last=131.32.673.150 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 100352, progress = 0.20, t = 7875.11 s / 12.74 tokens per second
+2026-11-28T03:43:21.8145469-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:44:21.8277522-05:00 waiting: 1 gpu job(s); last=135.44.126.305 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 102400, progress = 0.20, t = 8126.57 s / 12.60 tokens per second
+2026-11-28T03:45:21.8413208-05:00 waiting: 1 gpu job(s); last=135.44.126.305 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 102400, progress = 0.20, t = 8126.57 s / 12.60 tokens per second
+2026-11-28T03:46:21.8539843-05:00 waiting: 1 gpu job(s); last=135.44.126.305 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 102400, progress = 0.20, t = 8126.57 s / 12.60 tokens per second
+2026-11-28T03:47:21.8774283-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:48:21.8937778-05:00 waiting: 1 gpu job(s); last=139.57.103.920 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 104448, progress = 0.21, t = 8379.54 s / 12.46 tokens per second
+2026-11-28T03:49:21.9052802-05:00 waiting: 1 gpu job(s); last=139.57.103.920 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 104448, progress = 0.21, t = 8379.54 s / 12.46 tokens per second
+2026-11-28T03:50:21.9238488-05:00 waiting: 1 gpu job(s); last=139.57.103.920 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 104448, progress = 0.21, t = 8379.54 s / 12.46 tokens per second
+2026-11-28T03:51:21.9362798-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:52:21.9546676-05:00 waiting: 1 gpu job(s); last=144.12.620.284 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 106496, progress = 0.21, t = 8635.06 s / 12.33 tokens per second
+2026-11-28T03:53:21.9734106-05:00 waiting: 1 gpu job(s); last=144.12.620.284 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 106496, progress = 0.21, t = 8635.06 s / 12.33 tokens per second
+2026-11-28T03:54:21.9958711-05:00 waiting: 1 gpu job(s); last=144.12.620.284 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 106496, progress = 0.21, t = 8635.06 s / 12.33 tokens per second
+2026-11-28T03:55:22.0077672-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:56:22.0193342-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T03:57:22.0432394-05:00 waiting: 1 gpu job(s); last=148.30.719.080 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 108544, progress = 0.22, t = 8893.16 s / 12.21 tokens per second
+2026-11-28T03:58:22.0587207-05:00 waiting: 1 gpu job(s); last=148.30.719.080 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 108544, progress = 0.22, t = 8893.16 s / 12.21 tokens per second
+2026-11-28T03:59:22.0780890-05:00 waiting: 1 gpu job(s); last=148.30.719.080 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 108544, progress = 0.22, t = 8893.16 s / 12.21 tokens per second
+2026-11-28T04:00:22.0929503-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:01:22.1111824-05:00 waiting: 1 gpu job(s); last=152.51.489.928 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 110592, progress = 0.22, t = 9153.93 s / 12.08 tokens per second
+2026-11-28T04:02:22.1242043-05:00 waiting: 1 gpu job(s); last=152.51.489.928 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 110592, progress = 0.22, t = 9153.93 s / 12.08 tokens per second
+2026-11-28T04:03:22.1437881-05:00 waiting: 1 gpu job(s); last=152.51.489.928 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 110592, progress = 0.22, t = 9153.93 s / 12.08 tokens per second
+2026-11-28T04:04:22.1649336-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:05:22.1739575-05:00 waiting: 1 gpu job(s); last=157.14.642.980 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 112640, progress = 0.23, t = 9417.08 s / 11.96 tokens per second
+2026-11-28T04:06:22.1946019-05:00 waiting: 1 gpu job(s); last=157.14.642.980 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 112640, progress = 0.23, t = 9417.08 s / 11.96 tokens per second
+2026-11-28T04:07:22.2145431-05:00 waiting: 1 gpu job(s); last=157.14.642.980 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 112640, progress = 0.23, t = 9417.08 s / 11.96 tokens per second
+2026-11-28T04:08:22.2335924-05:00 waiting: 1 gpu job(s); last=157.14.642.980 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 112640, progress = 0.23, t = 9417.08 s / 11.96 tokens per second
+2026-11-28T04:09:22.2552913-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:10:22.2725276-05:00 waiting: 1 gpu job(s); last=161.39.552.506 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 114688, progress = 0.23, t = 9681.99 s / 11.85 tokens per second
+2026-11-28T04:11:22.2824068-05:00 waiting: 1 gpu job(s); last=161.39.552.506 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 114688, progress = 0.23, t = 9681.99 s / 11.85 tokens per second
+2026-11-28T04:12:22.2918423-05:00 waiting: 1 gpu job(s); last=161.39.552.506 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 114688, progress = 0.23, t = 9681.99 s / 11.85 tokens per second
+2026-11-28T04:13:22.3095328-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:14:22.3312035-05:00 waiting: 1 gpu job(s); last=166.06.430.653 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 116736, progress = 0.23, t = 9948.87 s / 11.73 tokens per second
+2026-11-28T04:15:22.3455842-05:00 waiting: 1 gpu job(s); last=166.06.430.653 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 116736, progress = 0.23, t = 9948.87 s / 11.73 tokens per second
+2026-11-28T04:16:22.3640666-05:00 waiting: 1 gpu job(s); last=166.06.430.653 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 116736, progress = 0.23, t = 9948.87 s / 11.73 tokens per second
+2026-11-28T04:17:22.3802829-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:18:22.3927414-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:19:22.4061746-05:00 waiting: 1 gpu job(s); last=170.36.503.581 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 118784, progress = 0.24, t = 10218.94 s / 11.62 tokens per second
+2026-11-28T04:20:22.4173179-05:00 waiting: 1 gpu job(s); last=170.36.503.581 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 118784, progress = 0.24, t = 10218.94 s / 11.62 tokens per second
+2026-11-28T04:21:22.4287698-05:00 waiting: 1 gpu job(s); last=170.36.503.581 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 118784, progress = 0.24, t = 10218.94 s / 11.62 tokens per second
+2026-11-28T04:22:22.4461095-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:23:22.4561985-05:00 waiting: 1 gpu job(s); last=175.08.315.293 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 120832, progress = 0.24, t = 10490.76 s / 11.52 tokens per second
+2026-11-28T04:24:22.4680050-05:00 waiting: 1 gpu job(s); last=175.08.315.293 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 120832, progress = 0.24, t = 10490.76 s / 11.52 tokens per second
+2026-11-28T04:25:22.4784884-05:00 waiting: 1 gpu job(s); last=175.08.315.293 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 120832, progress = 0.24, t = 10490.76 s / 11.52 tokens per second
+2026-11-28T04:26:22.4941163-05:00 waiting: 1 gpu job(s); last=175.08.315.293 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 120832, progress = 0.24, t = 10490.76 s / 11.52 tokens per second
+2026-11-28T04:27:22.5108221-05:00 waiting: 1 gpu job(s); last=
+2026-11-28T04:28:22.5294574-05:00 waiting: 1 gpu job(s); last=179.42.620.779 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 122880, progress = 0.25, t = 10765.06 s / 11.41 tokens per second
+2026-11-28T04:29:22.5385409-05:00 waiting: 1 gpu job(s); last=179.42.620.779 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 122880, progress = 0.25, t = 10765.06 s / 11.41 tokens per second
+2026-11-28T04:30:22.5475333-05:00 waiting: 1 gpu job(s); last=179.42.620.779 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 122880, progress = 0.25, t = 10765.06 s / 11.41 tokens per second
+2026-11-28T04:31:22.5713646-05:00 waiting: 1 gpu job(s); last=179.42.620.779 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens = 122880, progress = 0.25, t = 10765.06 s / 11.41 tokens per second
+2026-11-28T04:34:22.6024807-05:00 run kvp-none share=none prec=
+2026-11-28T04:36:57.7003963-05:00 run kvp-global-q4q4 share=global prec=base
+2026-11-28T04:40:51.0288831-05:00 run kvp-global-k8v4 share=global prec=k8v4
+2026-11-28T04:43:03.0740586-05:00 run kvp-global-k4v8 share=global prec=k4v8
+2026-11-28T04:45:13.1225067-05:00 run kvp-global-k5v4 share=global prec=k5v4
+2026-11-28T04:47:23.6528144-05:00 run kvp-global-k5v5 share=global prec=k5v5
+2026-11-28T04:49:34.5246196-05:00 run kvp-global-k8v8 share=global prec=k8v8
+2026-11-28T04:51:47.3930466-05:00 done
