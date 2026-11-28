@@ -1,0 +1,4 @@
+# q2 select+weights at 128K: nt=128 valid=129152 frac=0.25
+# mass 0.8628 sel_err 0.0287 sel_cos 0.99936 q2_err 0.3290 q2_cos 0.92176 full_q2_err 0.3236 full_q2_cos 0.92219
+# worst q2_err: 2.3823 2.2168 2.1941
+# q2_cos p10 0.75328 median 0.98490 min 0.00350

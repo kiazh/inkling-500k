@@ -1,0 +1,5 @@
+# shared pages at 128K: nt=128 valid=129152 page=64 frac=0.25
+# exact(per-head keys) mass 0.7131 err 0.0656 cos 0.99757
+# shared exact pages    mass 0.5721 err 0.0967 cos 0.99369
+# shared q2 pages       mass 0.4934 err 0.1149 cos 0.99036
+# worst shared q2 err 0.5084 0.4313 0.3967

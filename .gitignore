@@ -8,3 +8,4 @@ __pycache__/
 .venv/
 results/raw/**/request.json
 
+results/raw/**/dump/*.bin

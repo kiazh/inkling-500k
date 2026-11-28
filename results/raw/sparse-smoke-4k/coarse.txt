@@ -1,0 +1,15 @@
+# method=q2 bytes/key=34 cand=2048 recall_top256=0.9960 recall_cand_exact=0.8353 mass256=0.99980 relerr256=0.000114 cos256=1.000000
+#   worst mass 0.9931 relerr 0.0023 cos 1.0000 | p10 mass 0.9996
+#   mean bytes/key incl scale: 34.0
+# method=q3 bytes/key=50 cand=2048 recall_top256=1.0000 recall_cand_exact=0.9199 mass256=0.99980 relerr256=0.000112 cos256=1.000000
+#   worst mass 0.9931 relerr 0.0023 cos 1.0000 | p10 mass 0.9996
+#   mean bytes/key incl scale: 50.0
+# method=rp32i4 bytes/key=18 cand=2048 recall_top256=0.8505 recall_cand_exact=0.6790 mass256=0.94492 relerr256=0.049214 cos256=0.984334
+#   worst mass 0.0887 relerr 0.7253 cos 0.6996 | p10 mass 0.9418
+#   mean bytes/key incl scale: 18.0
+# method=rp64i4 bytes/key=34 cand=2048 recall_top256=0.9254 recall_cand_exact=0.7332 mass256=0.99333 relerr256=0.007144 cos256=0.999367
+#   worst mass 0.6806 relerr 0.3191 cos 0.9591 | p10 mass 0.9948
+#   mean bytes/key incl scale: 34.0
+# method=rp32i8 bytes/key=34 cand=2048 recall_top256=0.8525 recall_cand_exact=0.6801 mass256=0.95038 relerr256=0.043685 cos256=0.983980
+#   worst mass 0.0003 relerr 0.8144 cos 0.6149 | p10 mass 0.9791
+#   mean bytes/key incl scale: 34.0

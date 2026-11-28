@@ -508,3 +508,10 @@ blk.5 global full passes at 5.72e-6 (3-query mix, separate q/k/v norms, dynamic
 conv, IQ2_XXS gate/up, NVFP4 down). Layers 6-17 pass-0 pass with 2-4 state depth
 mixes; layer17 final 1.91e-5, top-8 matches. 18-layer pass-0 chain runnable.
 First edge: layer 18 dense type matrix (Q4_K/Q5_K/Q6_K variants).
+
+## Track E M6 increment 3 (2026-11-27 late)
+
+24 physical layers pass-0: all layers 0-23 validate one token, final 36.24e-6,
+top-8 match, including all dense/expert type combinations and global layers
+5/11/17/23. This is a depth validation, not the 48-visit model order. Remaining:
+loop control passes 1-2, 48 per-visit slots, output mix/head, postlude order.

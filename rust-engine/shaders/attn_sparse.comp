@@ -1,0 +1,121 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+
+// Exact q4 attention over the n_sel keys chosen by attn_search + attn_rerank.
+// One workgroup per query head; 8 32-lane clusters, each owning 4 dims per lane.
+// K/V are read only for the selected keys, so this pass is negligible next to the
+// 2-bit search scan.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer K { uint k[]; };      // [kv][key][18]
+layout(binding = 1) readonly buffer V { uint v[]; };
+layout(binding = 2) readonly buffer Q { float q[]; };     // [head][128]
+layout(binding = 3) readonly buffer SEL { uint sel[]; };  // [head][n_sel]
+layout(binding = 4) readonly buffer IDXB { int idxb[]; };
+layout(binding = 5) readonly buffer BTAB { float btab[]; }; // [head][1025]
+layout(binding = 6) writeonly buffer Y { float y[]; };    // [head][128]
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint n_sel;
+    uint has_bias;
+    float scale;
+} p;
+
+const uint KEY_WORDS = 18u;
+
+shared float q_s[128];
+shared float wm[8];
+shared float wl[8];
+shared float vacc[8 * 128];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint lane = gl_SubgroupInvocationID;
+    uint wave = gl_SubgroupID;
+    uint cluster = lane >> 5;
+    uint cl = lane & 31u;
+    uint state = wave * 2u + cluster;
+    uint head = gl_WorkGroupID.x;
+    uint kv = head / 3u;
+
+    if (tid < 128u) {
+        q_s[tid] = q[head * 128u + tid];
+    }
+    barrier();
+
+    uint blk = cl >> 3;
+    uint j = cl & 7u;
+    uint qbyte = 18u * blk + 2u + 2u * j;
+    uint qw = qbyte >> 2;
+    uint qsh = (qbyte & 3u) * 8u;
+    uint dbyte = 18u * blk;
+    uint dw = dbyte >> 2;
+    bool dhi = (dbyte & 2u) != 0u;
+    uint dim = 32u * blk + 4u * j;
+
+    float q0 = q_s[dim];
+    float q1 = q_s[dim + 1u];
+    float q2 = q_s[dim + 2u];
+    float q3 = q_s[dim + 3u];
+
+    float m = -3.4e38;
+    float l = 0.0;
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+
+    for (uint c = state; c < p.n_sel; c += 8u) {
+        uint key = sel[head * p.n_sel + c];
+        uint base = (kv * p.n_keys + key) * KEY_WORDS;
+        uint kw = k[base + qw];
+        float dk = dhi ? unpackHalf2x16(k[base + dw]).y : unpackHalf2x16(k[base + dw]).x;
+        float dot = float(int((kw >> qsh) & 0xFu) - 8) * q0
+                  + float(int((kw >> (qsh + 4u)) & 0xFu) - 8) * q1
+                  + float(int((kw >> (qsh + 8u)) & 0xFu) - 8) * q2
+                  + float(int((kw >> (qsh + 12u)) & 0xFu) - 8) * q3;
+        float s = subgroupClusteredAdd(dk * dot, 32u) * p.scale;
+        if (p.has_bias != 0u) {
+            s += btab[head * 1025u + uint(idxb[key])];
+        }
+        uint vw = v[base + qw];
+        float dv = dhi ? unpackHalf2x16(v[base + dw]).y : unpackHalf2x16(v[base + dw]).x;
+        float v0 = dv * float(int((vw >> qsh) & 0xFu) - 8);
+        float v1 = dv * float(int((vw >> (qsh + 4u)) & 0xFu) - 8);
+        float v2 = dv * float(int((vw >> (qsh + 8u)) & 0xFu) - 8);
+        float v3 = dv * float(int((vw >> (qsh + 12u)) & 0xFu) - 8);
+        float g = max(m, s);
+        float alpha = exp(m - g);
+        float pv = exp(s - g);
+        l = l * alpha + pv;
+        a0 = a0 * alpha + pv * v0;
+        a1 = a1 * alpha + pv * v1;
+        a2 = a2 * alpha + pv * v2;
+        a3 = a3 * alpha + pv * v3;
+        m = g;
+    }
+
+    if (cl == 0u) {
+        wm[state] = m;
+        wl[state] = l;
+    }
+    uint vi = state * 128u + dim;
+    vacc[vi] = a0;
+    vacc[vi + 1u] = a1;
+    vacc[vi + 2u] = a2;
+    vacc[vi + 3u] = a3;
+    barrier();
+
+    float mg = max(max(max(wm[0], wm[1]), max(wm[2], wm[3])),
+                   max(max(wm[4], wm[5]), max(wm[6], wm[7])));
+    if (tid < 128u) {
+        float acc = 0.0;
+        float lt = 0.0;
+        for (uint w = 0u; w < 8u; ++w) {
+            float sc = exp(wm[w] - mg);
+            acc += sc * vacc[w * 128u + tid];
+            lt += sc * wl[w];
+        }
+        y[head * 128u + tid] = acc / max(lt, 1e-30);
+    }
+}

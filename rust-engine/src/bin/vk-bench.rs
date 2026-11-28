@@ -15,6 +15,10 @@ const IQ2S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv.spv");
 const STREAM_SPV: &[u8] = include_bytes!("../../shaders/stream.spv");
 const ATTN_Q4_SPV: &[u8] = include_bytes!("../../shaders/attn_q4.spv");
 const ATTN_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_combine.spv");
+const KV_Q2_BUILD_SPV: &[u8] = include_bytes!("../../shaders/kv_q2_build.spv");
+const ATTN_SEARCH_SPV: &[u8] = include_bytes!("../../shaders/attn_search.spv");
+const ATTN_RERANK_SPV: &[u8] = include_bytes!("../../shaders/attn_rerank.spv");
+const ATTN_SPARSE_SPV: &[u8] = include_bytes!("../../shaders/attn_sparse.spv");
 
 struct Buf {
     buffer: vk::Buffer,
@@ -731,6 +735,41 @@ struct AttnPush {
 struct CombinePush {
     n_chunks: u32,
     n_heads: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Q2BuildPush {
+    n_keys: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SearchPush {
+    n_keys: u32,
+    block_keys: u32,
+    n_blocks: u32,
+    has_bias: u32,
+    scale: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct RerankPush {
+    n_keys: u32,
+    n_blocks: u32,
+    n_sel: u32,
+    has_bias: u32,
+    scale: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SparsePush {
+    n_keys: u32,
+    n_sel: u32,
+    has_bias: u32,
+    scale: f32,
 }
 
 fn bench_gemv(gpu: &Gpu) -> Result<f64> {
@@ -2257,6 +2296,525 @@ fn bench_overlap(gpu: &Gpu) -> Result<()> {
     Ok(())
 }
 
+fn cpu_dot_q4(key: &[u8], q: &[f32]) -> f32 {
+    let mut s = 0.0f32;
+    for b in 0..4 {
+        let mut blk = [0.0f32; 32];
+        dequant_q4(&key[b * 18..], &mut blk);
+        for j in 0..32 {
+            s += blk[j] * q[b * 32 + j];
+        }
+    }
+    s
+}
+
+fn cpu_q2_score(key: &[u8], q: &[f32]) -> f32 {
+    let mut vals = [0.0f32; 128];
+    for b in 0..4 {
+        let mut blk = [0.0f32; 32];
+        dequant_q4(&key[b * 18..], &mut blk);
+        vals[b * 32..(b + 1) * 32].copy_from_slice(&blk);
+    }
+    let mut amax = 0.0f32;
+    for v in vals.iter() { amax = amax.max(v.abs()); }
+    let step = if amax > 0.0 { amax / 1.5 } else { 1.0 };
+    let mut s = 0.0f32;
+    for i in 0..128 {
+        let qv = ((vals[i] / step + 1.5).round()).clamp(0.0, 3.0);
+        s += (qv - 1.5) * step * q[i];
+    }
+    s
+}
+
+/// Dense CPU reference over the same q4 bytes: k/v are [kv][key][72].
+fn cpu_attn_bias(
+    k: &[u8],
+    v: &[u8],
+    q: &[f32],
+    btab: &[f32],
+    idxrow: &[i32],
+    n_keys: usize,
+) -> Vec<f32> {
+    let nh = 24usize;
+        let mut out = vec![0.0f32; nh * 128];
+    for h in 0..nh {
+        let kv = h / 3;
+        let mut scores = vec![0.0f32; n_keys];
+        let mut m = f32::NEG_INFINITY;
+        for j in 0..n_keys {
+            let kb = (kv * n_keys + j) * 72;
+            let mut s = cpu_dot_q4(&k[kb..kb + 72], &q[h * 128..h * 128 + 128]);
+            if !btab.is_empty() {
+                s += btab[h * 1025 + idxrow[j] as usize];
+            }
+            scores[j] = s;
+            m = m.max(s);
+        }
+        let mut l = 0.0f32;
+        let mut acc = vec![0.0f32; 128];
+        let mut blk = [0.0f32; 32];
+        for j in 0..n_keys {
+            let w = (scores[j] - m).exp();
+            l += w;
+            let vb = (kv * n_keys + j) * 72;
+            for b in 0..4 {
+                dequant_q4(&v[vb + b * 18..], &mut blk);
+                for d in 0..32 {
+                    acc[b * 32 + d] += w * blk[d];
+                }
+            }
+        }
+        for d in 0..128 {
+            out[h * 128 + d] = acc[d] / l;
+        }
+    }
+    out
+}
+
+fn timed_chain(
+    gpu: &Gpu,
+    stages: &[(&Pipe, &[u8], (u32, u32, u32))],
+    repeats: u32,
+) -> Result<f64> {
+    unsafe {
+        gpu.device.begin_command_buffer(
+            gpu.cmd,
+            &vk::CommandBufferBeginInfo::default()
+                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+        )?;
+        for _ in 0..repeats {
+            for (i, (p, push, groups)) in stages.iter().enumerate() {
+                gpu.device
+                    .cmd_bind_pipeline(gpu.cmd, vk::PipelineBindPoint::COMPUTE, p.pipeline);
+                gpu.device.cmd_bind_descriptor_sets(
+                    gpu.cmd,
+                    vk::PipelineBindPoint::COMPUTE,
+                    p.layout,
+                    0,
+                    &[p.set],
+                    &[],
+                );
+                gpu.device.cmd_push_constants(
+                    gpu.cmd,
+                    p.layout,
+                    vk::ShaderStageFlags::COMPUTE,
+                    0,
+                    push,
+                );
+                gpu.device.cmd_dispatch(gpu.cmd, groups.0, groups.1, groups.2);
+                if i + 1 < stages.len() {
+                    let mb = vk::MemoryBarrier::default()
+                        .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                        .dst_access_mask(vk::AccessFlags::SHADER_READ);
+                    gpu.device.cmd_pipeline_barrier(
+                        gpu.cmd,
+                        vk::PipelineStageFlags::COMPUTE_SHADER,
+                        vk::PipelineStageFlags::COMPUTE_SHADER,
+                        vk::DependencyFlags::empty(),
+                        &[mb],
+                        &[],
+                        &[],
+                    );
+                }
+            }
+        }
+        gpu.device.end_command_buffer(gpu.cmd)?;
+        let submit = vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&gpu.cmd));
+        let start = Instant::now();
+        gpu.device.queue_submit(gpu.queue, &[submit], vk::Fence::null())?;
+        gpu.device.queue_wait_idle(gpu.queue)?;
+        Ok(start.elapsed().as_secs_f64())
+    }
+}
+
+fn bench_sparse_real(gpu: &Gpu, dir: &str) -> Result<()> {
+    const NKV: u32 = 8;
+    const NH: u32 = 24;
+    const NBLOCKS: u32 = 64;
+    const NSEL: u32 = 256;
+
+    let qf = read_f32_bin(&format!("{dir}/q.bin"))?;
+    let bf = read_f32_bin(&format!("{dir}/bias.bin"))?;
+    let ib = read_i32_bin(&format!("{dir}/index.bin"))?;
+    let mb = read_f16_bin(&format!("{dir}/mask.bin"))?;
+    let meta = std::fs::read_to_string(format!("{dir}/meta.txt"))?;
+    let mut scale = 0.0f32;
+    for line in meta.lines() {
+        if let Some(v) = line.strip_prefix("kq_scale=") {
+            scale = v.parse()?;
+        }
+    }
+    let nt = qf.len() / (128 * 24);
+    let nkv_t = ib.len() / nt;
+    let t = nt - 1;
+    let mut n_valid = 0usize;
+    for j in 0..nkv_t {
+        if mb[j + t * nkv_t].is_finite() {
+            n_valid += 1;
+        }
+    }
+    let n_keys = n_valid as u32;
+
+    let kb = std::fs::read(format!("{dir}/k.bin"))?;
+    let vb = std::fs::read(format!("{dir}/v.bin"))?;
+    let mut k_t = vec![0u8; n_valid * NKV as usize * 72];
+    let mut v_t = vec![0u8; n_valid * NKV as usize * 72];
+    for key in 0..n_valid {
+        for kv in 0..NKV as usize {
+            let src = (key * NKV as usize + kv) * 72;
+            let dst = (kv * n_valid + key) * 72;
+            k_t[dst..dst + 72].copy_from_slice(&kb[src..src + 72]);
+            v_t[dst..dst + 72].copy_from_slice(&vb[src..src + 72]);
+        }
+    }
+
+    // last query's q, bias row and index row
+    let mut q = vec![0.0f32; 24 * 128];
+    for h in 0..24 {
+        for d in 0..128 {
+            q[h * 128 + d] = qf[d + 128 * h + 128 * 24 * t];
+        }
+    }
+    let mut btab_host = vec![0.0f32; 24 * 1025];
+    for h in 0..24 {
+        for e in 0..1025 {
+            btab_host[h * 1025 + e] = bf[e + 1025 * h + 1025 * 24 * t];
+        }
+    }
+    let idxrow: Vec<i32> = (0..n_valid).map(|j| ib[j + nkv_t * t]).collect();
+
+    println!("real dump: il from meta, nt={nt}, n_kv_tensor={nkv_t}, valid={n_valid}, scale={scale:.8}");
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bk = gpu.create_buffer((n_valid * NKV as usize * 72) as u64, usage, false)?;
+    let bv = gpu.create_buffer((n_valid * NKV as usize * 72) as u64, usage, false)?;
+    let bq = gpu.create_buffer((q.len() * 4) as u64, usage, false)?;
+    let bidx = gpu.create_buffer((idxrow.len() * 4) as u64, usage, false)?;
+    let btab = gpu.create_buffer((btab_host.len() * 4) as u64, usage, false)?;
+    let bq2 = gpu.create_buffer((n_valid * NKV as usize * 32) as u64, usage, false)?;
+    let bsc = gpu.create_buffer((n_valid * NKV as usize * 4) as u64, usage, false)?;
+    let bcand = (NH * NBLOCKS * 32) as u64;
+    let bcs = gpu.create_buffer(bcand * 4, usage, false)?;
+    let bci = gpu.create_buffer(bcand * 4, usage, false)?;
+    let bsel = gpu.create_buffer((NH * NSEL) as u64 * 4, usage, false)?;
+    let by = gpu.create_buffer((NH * 128) as u64 * 4, usage, false)?;
+    gpu.upload(&bk, &k_t)?;
+    gpu.upload(&bv, &v_t)?;
+    gpu.upload(&bq, bytemuck::cast_slice(&q))?;
+    gpu.upload(&bidx, bytemuck::cast_slice(&idxrow))?;
+    gpu.upload(&btab, bytemuck::cast_slice(&btab_host))?;
+
+    let p_build = gpu.pipe(KV_Q2_BUILD_SPV, 3, 4)?;
+    let p_search = gpu.pipe(ATTN_SEARCH_SPV, 7, 20)?;
+    let p_rerank = gpu.pipe(ATTN_RERANK_SPV, 7, 20)?;
+    let p_sparse = gpu.pipe(ATTN_SPARSE_SPV, 7, 16)?;
+    gpu.bind(&p_build, &[&bk, &bq2, &bsc]);
+    gpu.bind(&p_search, &[&bq2, &bsc, &bq, &bidx, &btab, &bcs, &bci]);
+    gpu.bind(&p_rerank, &[&bcs, &bci, &bk, &bq, &bidx, &btab, &bsel]);
+    gpu.bind(&p_sparse, &[&bk, &bv, &bq, &bsel, &bidx, &btab, &by]);
+
+    let block_keys = (n_keys + NBLOCKS - 1) / NBLOCKS;
+    let push_build = Q2BuildPush { n_keys };
+    let push_search = SearchPush { n_keys, block_keys, n_blocks: NBLOCKS, has_bias: 1, scale };
+    let push_rerank = RerankPush { n_keys, n_blocks: NBLOCKS, n_sel: NSEL, has_bias: 1, scale };
+    let push_sparse = SparsePush { n_keys, n_sel: NSEL, has_bias: 1, scale };
+
+    let t_build = gpu.dispatch_barrier_repeat(&p_build, bytemuck::bytes_of(&push_build),
+        ((n_keys + 255) / 256, NKV, 1), 3)? / 3.0;
+    let t_search = gpu.dispatch_barrier_repeat(&p_search, bytemuck::bytes_of(&push_search),
+        (NBLOCKS, NKV, 1), 10)? / 10.0;
+    let t_rerank = gpu.dispatch_barrier_repeat(&p_rerank, bytemuck::bytes_of(&push_rerank),
+        (NH, 1, 1), 10)? / 10.0;
+    let t_sparse = gpu.dispatch_barrier_repeat(&p_sparse, bytemuck::bytes_of(&push_sparse),
+        (NH, 1, 1), 10)? / 10.0;
+    let t_chain = timed_chain(gpu, &[
+        (&p_search, bytemuck::bytes_of(&push_search), (NBLOCKS, NKV, 1)),
+        (&p_rerank, bytemuck::bytes_of(&push_rerank), (NH, 1, 1)),
+        (&p_sparse, bytemuck::bytes_of(&push_sparse), (NH, 1, 1)),
+    ], 10)? / 10.0;
+
+    // run once and check against the dense CPU reference
+    timed_chain(gpu, &[
+        (&p_search, bytemuck::bytes_of(&push_search), (NBLOCKS, NKV, 1)),
+        (&p_rerank, bytemuck::bytes_of(&push_rerank), (NH, 1, 1)),
+        (&p_sparse, bytemuck::bytes_of(&push_sparse), (NH, 1, 1)),
+    ], 1)?;
+    let yb = gpu.download(&by, (NH * 128) as u64 * 4)?;
+    let y: Vec<f32> = yb.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+    let selb = gpu.download(&bsel, (NH * NSEL) as u64 * 4)?;
+    let sel: Vec<u32> = selb.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+
+    println!("timings (1 visit, {n_keys} keys): build {:.3} ms, search {:.3} ms ({:.1} GB/s), rerank {:.3} ms, sparse {:.3} ms, chain {:.3} ms",
+        t_build * 1e3, t_search * 1e3,
+        (n_keys as f64 * 8.0 * 36.0) / t_search / 1e9,
+        t_rerank * 1e3, t_sparse * 1e3, t_chain * 1e3);
+    println!("  q2 bytes/visit {:.1} MB, 8 visits chain = {:.2} ms", n_keys as f64 * 8.0 * 36.0 / 1e6, t_chain * 1e3 * 8.0);
+    println!("  selected {NSEL}/{n_keys} keys per head (fraction {:.5})", NSEL as f64 / n_keys as f64);
+
+    // CPU reference: dense over all keys with bias
+    println!("cpu dense reference over {n_keys} keys...");
+    let t0 = Instant::now();
+    let refy = cpu_attn_bias(&k_t, &v_t, &q, &btab_host, &idxrow, n_valid);
+    println!("  cpu {:.1} s", t0.elapsed().as_secs_f64());
+    let max_err = y.iter().zip(refy.iter()).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+    let mut num = 0.0f64;
+    let mut den = 0.0f64;
+    for (a, b) in y.iter().zip(refy.iter()) {
+        num += ((a - b) as f64).powi(2);
+        den += (*b as f64).powi(2);
+    }
+    println!("gpu sparse vs cpu dense: max|diff|={max_err:.3e} rel_l2={:.3e}", (num / den).sqrt());
+
+    // exact top-256 recall of the GPU selection
+    let mut scores = vec![0.0f32; n_valid];
+    // recompute from the same bytes for head 0 only to keep the check cheap
+    let mut exact = vec![(0.0f32, 0u32); n_valid];
+    let mut checked = 0.0f64;
+    for h in 0..NH as usize {
+        let kv = h / 3;
+        for j in 0..n_valid {
+            let mut s = cpu_dot_q4(&k_t[(kv * n_valid + j) * 72..][..72], &q[h * 128..h * 128 + 128]) * scale;
+            s += btab_host[h * 1025 + idxrow[j] as usize];
+            exact[j] = (s, j as u32);
+        }
+        exact.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        let top: std::collections::HashSet<u32> = exact.iter().take(NSEL as usize).map(|x| x.1).collect();
+        let hit = sel[h * NSEL as usize..(h + 1) * NSEL as usize].iter().filter(|k| top.contains(k)).count();
+        checked += hit as f64 / NSEL as f64;
+        if h == 0 {
+            let rank: std::collections::HashMap<u32, usize> =
+                exact.iter().enumerate().map(|(i, x)| (x.1, i)).collect();
+            let ranks: Vec<usize> = sel[0..8].iter().map(|k| *rank.get(k).unwrap_or(&999999)).collect();
+            let j0 = exact[0].1 as usize;
+            let q2top = cpu_q2_score(&k_t[(kv * n_valid + j0) * 72..][..72], &q[0..128]) * scale
+                + btab_host[idxrow[j0] as usize];
+            println!("  head0 exact top key {j0} score {:.4} q2score {q2top:.4}", exact[0].0);
+            for (i, &k) in sel[0..8].iter().enumerate() {
+                let j = k as usize;
+                let q2s = cpu_q2_score(&k_t[(kv * n_valid + j) * 72..][..72], &q[0..128]) * scale
+                    + btab_host[idxrow[j] as usize];
+                let exs = exact[rank.get(&k).copied().unwrap_or(0)].0;
+                println!("   sel{i} key {j} rank {} exact {exs:.4} q2score {q2s:.4}", ranks[i]);
+            }
+        }
+    }
+    println!("  selection recall vs exact top-{NSEL}: {:.4}", checked / NH as f64);
+    let _ = scores;
+    Ok(())
+}
+
+fn read_f32_bin(path: &str) -> Result<Vec<f32>> {
+    let b = std::fs::read(path)?;
+    Ok(b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect())
+}
+fn read_i32_bin(path: &str) -> Result<Vec<i32>> {
+    let b = std::fs::read(path)?;
+    Ok(b.chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect())
+}
+fn read_f16_bin(path: &str) -> Result<Vec<f32>> {
+    let b = std::fs::read(path)?;
+    Ok(b.chunks_exact(2).map(|c| half_to_f32(u16::from_le_bytes([c[0], c[1]]))).collect())
+}
+
+fn bench_sparse(gpu: &Gpu) -> Result<()> {
+    const NKV: u32 = 8;
+    const NH: u32 = 24;
+    const NBLOCKS: u32 = 64;
+    const NSEL: u32 = 256;
+    const KEY_BYTES: usize = 72;
+
+    let n_keys: u32 = std::env::var("SPARSE_KEYS").ok().and_then(|s| s.parse().ok()).unwrap_or(500_000);
+    let nsel_override: Option<u32> = std::env::var("SPARSE_NSEL").ok().and_then(|s| s.parse().ok());
+    let per_head = n_keys as usize * KEY_BYTES;
+    let total = per_head * NKV as usize;
+    let mut kdata = vec![0u8; total];
+    let mut vdata = vec![0u8; total];
+    let mut s: u32 = 0x9E37_79B9;
+    for buf in [&mut kdata, &mut vdata] {
+        for w in buf.chunks_mut(4) {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            w.copy_from_slice(&s.to_le_bytes());
+        }
+        for h in 0..NKV as usize {
+            for kk in 0..n_keys as usize {
+                let base = (h * n_keys as usize + kk) * KEY_BYTES;
+                for b in 0..4 {
+                    let off = base + b * 18;
+                    buf[off..off + 2].copy_from_slice(&0x2C00u16.to_le_bytes());
+                }
+            }
+        }
+    }
+    let q: Vec<f32> = (0..NH as usize * 128)
+        .map(|i| (((i * 37 + 11) % 401) as f32 - 200.0) / 100.0)
+        .collect();
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bk = gpu.create_buffer(total as u64, usage, false)?;
+    let bv = gpu.create_buffer(total as u64, usage, false)?;
+    let bq = gpu.create_buffer((q.len() * 4) as u64, usage, false)?;
+    let bdummy = gpu.create_buffer(4, usage, false)?;
+    let bq2 = gpu.create_buffer((n_keys as usize * NKV as usize * 32) as u64, usage, false)?;
+    let bsc = gpu.create_buffer((n_keys as usize * NKV as usize * 4) as u64, usage, false)?;
+    let bcand = (NH * NBLOCKS * 32) as u64;
+    let bcs = gpu.create_buffer(bcand * 4, usage, false)?;
+    let bci = gpu.create_buffer(bcand * 4, usage, false)?;
+    let bsel = gpu.create_buffer((NH * nsel_override.unwrap_or(NSEL)) as u64 * 4, usage, false)?;
+    let by = gpu.create_buffer((NH * 128) as u64 * 4, usage, false)?;
+    gpu.upload(&bk, &kdata)?;
+    gpu.upload(&bv, &vdata)?;
+    gpu.upload(&bq, bytemuck::cast_slice(&q))?;
+
+    let p_build = gpu.pipe(KV_Q2_BUILD_SPV, 3, 4)?;
+    let p_search = gpu.pipe(ATTN_SEARCH_SPV, 7, 20)?;
+    let p_rerank = gpu.pipe(ATTN_RERANK_SPV, 7, 20)?;
+    let p_sparse = gpu.pipe(ATTN_SPARSE_SPV, 7, 16)?;
+    gpu.bind(&p_build, &[&bk, &bq2, &bsc]);
+    gpu.bind(&p_search, &[&bq2, &bsc, &bq, &bdummy, &bdummy, &bcs, &bci]);
+    gpu.bind(&p_rerank, &[&bcs, &bci, &bk, &bq, &bdummy, &bdummy, &bsel]);
+    gpu.bind(&p_sparse, &[&bk, &bv, &bq, &bsel, &bdummy, &bdummy, &by]);
+
+    if let Some(nsel) = nsel_override {
+        let spread = std::env::var("SPARSE_NSEL_STRIDE").ok().as_deref() != Some("0");
+        let mut selhost = vec![0u32; NH as usize * nsel as usize];
+        for h in 0..NH as usize {
+            for c in 0..nsel as usize {
+                let base = c as u64 * n_keys as u64 / nsel as u64;
+                let key = if spread {
+                    (base + (h as u64 * 17) % (n_keys as u64 / nsel as u64).max(1)) % n_keys as u64
+                } else {
+                    base
+                };
+                selhost[h * nsel as usize + c] = key as u32;
+            }
+        }
+        gpu.upload(&bsel, bytemuck::cast_slice(&selhost))?;
+        let push = SparsePush { n_keys, n_sel: nsel, has_bias: 0, scale: 1.0 };
+        let t = gpu.dispatch_barrier_repeat(&p_sparse, bytemuck::bytes_of(&push), (NH, 1, 1), 5)? / 5.0;
+        let bytes = NH as f64 * nsel as f64 * 144.0;
+        println!("selected-budget timing: {nsel} keys/head (fraction {:.4}), spread={spread}", nsel as f64 / n_keys as f64);
+        println!("  sparse attention {:.3} ms/layer, {:.1} MB/layer, {:.1} GB/s", t * 1e3, bytes / 1e6, bytes / t / 1e9);
+        println!("  8 visits {:.2} ms", t * 8.0 * 1e3);
+        return Ok(());
+    }
+
+    let block_keys = (n_keys + NBLOCKS - 1) / NBLOCKS;
+    let push_build = Q2BuildPush { n_keys };
+    let push_search = SearchPush { n_keys, block_keys, n_blocks: NBLOCKS, has_bias: 0, scale: 1.0 };
+    let push_rerank = RerankPush { n_keys, n_blocks: NBLOCKS, n_sel: NSEL, has_bias: 0, scale: 1.0 };
+    let push_sparse = SparsePush { n_keys, n_sel: NSEL, has_bias: 0, scale: 1.0 };
+
+    let t_build = gpu.dispatch_barrier_repeat(&p_build, bytemuck::bytes_of(&push_build),
+        ((n_keys + 255) / 256, NKV, 1), 3)? / 3.0;
+    let t_search = gpu.dispatch_barrier_repeat(&p_search, bytemuck::bytes_of(&push_search),
+        (NBLOCKS, NKV, 1), 10)? / 10.0;
+    let t_rerank = gpu.dispatch_barrier_repeat(&p_rerank, bytemuck::bytes_of(&push_rerank),
+        (NH, 1, 1), 10)? / 10.0;
+    let t_sparse = gpu.dispatch_barrier_repeat(&p_sparse, bytemuck::bytes_of(&push_sparse),
+        (NH, 1, 1), 10)? / 10.0;
+    let t_chain = timed_chain(gpu, &[
+        (&p_search, bytemuck::bytes_of(&push_search), (NBLOCKS, NKV, 1)),
+        (&p_rerank, bytemuck::bytes_of(&push_rerank), (NH, 1, 1)),
+        (&p_sparse, bytemuck::bytes_of(&push_sparse), (NH, 1, 1)),
+    ], 10)? / 10.0;
+
+    timed_chain(gpu, &[
+        (&p_search, bytemuck::bytes_of(&push_search), (NBLOCKS, NKV, 1)),
+        (&p_rerank, bytemuck::bytes_of(&push_rerank), (NH, 1, 1)),
+        (&p_sparse, bytemuck::bytes_of(&push_sparse), (NH, 1, 1)),
+    ], 1)?;
+    let yb = gpu.download(&by, (NH * 128) as u64 * 4)?;
+    let y: Vec<f32> = yb.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+    let selb = gpu.download(&bsel, (NH * NSEL) as u64 * 4)?;
+    let sel: Vec<u32> = selb.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+    let finite = y.iter().all(|x| x.is_finite());
+    let cib = gpu.download(&bci, bcand * 4)?;
+    let cidx: Vec<u32> = cib.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+    let csb = gpu.download(&bcs, bcand * 4)?;
+    let csc: Vec<f32> = csb.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+    println!("  cands head0 block0 {:?}", &cidx[0..8]);
+    println!("  cands head0 block1 {:?}", &cidx[32..40]);
+    println!("  cands head0 block63 {:?}", &cidx[63*32..63*32+8]);
+    println!("  cand scores b0 {:?}", &csc[0..4]);
+    println!("  cand scores b1 {:?}", &csc[32..36]);
+
+    let q2_bytes = n_keys as f64 * 8.0 * 36.0;
+    println!("sparse attention, {n_keys} keys/layer, {NBLOCKS} blocks x 32 -> {NSEL} selected/head");
+    println!("  q2 build (prefill-only) {:.3} ms, {:.1} MB", t_build * 1e3, q2_bytes / 1e6);
+    println!("  search {:.3} ms, {:.1} MB, {:.1} GB/s", t_search * 1e3, q2_bytes / 1e6, q2_bytes / t_search / 1e9);
+    println!("  rerank {:.3} ms, sparse {:.3} ms, chain {:.3} ms", t_rerank * 1e3, t_sparse * 1e3, t_chain * 1e3);
+    println!("  8 visits: {:.2} ms (chain), dense reference 576 B/key = {:.2} GB",
+        t_chain * 1e3 * 8.0, 8.0 * n_keys as f64 * 8.0 * 576.0 / 1e9);
+    println!("  selected fraction {:.5} per head, finite={finite}, y[0..4]={:?}", NSEL as f64 / n_keys as f64, &y[..4]);
+
+    // correctness: exact attention over the selected keys (CPU) vs GPU
+    let mut refy = vec![0.0f32; NH as usize * 128];
+    for h in 0..NH as usize {
+        let kv = h / 3;
+        let mut m = f32::NEG_INFINITY;
+        let mut sc = vec![0.0f32; NSEL as usize];
+        for c in 0..NSEL as usize {
+            let key = sel[h * NSEL as usize + c] as usize;
+            sc[c] = cpu_dot_q4(&kdata[(kv * n_keys as usize + key) * 72..][..72], &q[h * 128..h * 128 + 128]);
+            m = m.max(sc[c]);
+        }
+        let mut l = 0.0f32;
+        let mut acc = vec![0.0f32; 128];
+        let mut blk = [0.0f32; 32];
+        for c in 0..NSEL as usize {
+            let key = sel[h * NSEL as usize + c] as usize;
+            let w = (sc[c] - m).exp();
+            l += w;
+            let vb = (kv * n_keys as usize + key) * 72;
+            for b in 0..4 {
+                dequant_q4(&vdata[vb + b * 18..], &mut blk);
+                for d in 0..32 {
+                    acc[b * 32 + d] += w * blk[d];
+                }
+            }
+        }
+        for d in 0..128 {
+            refy[h * 128 + d] = acc[d] / l;
+        }
+    }
+    let max_err = y.iter().zip(refy.iter()).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+    println!("  cpu selected-key check: max|gpu-cpu|={max_err:.3e}");
+
+    // selection recall vs exact top-k (small contexts only)
+    if n_keys <= 8192 {
+        let mut recall = 0.0f64;
+        for h in 0..NH as usize {
+            let kv = h / 3;
+            let mut all = vec![(0.0f32, 0u32); n_keys as usize];
+            for j in 0..n_keys as usize {
+                all[j] = (cpu_dot_q4(&kdata[(kv * n_keys as usize + j) * 72..][..72], &q[h * 128..h * 128 + 128]), j as u32);
+            }
+            all.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+            let top: std::collections::HashSet<u32> = all.iter().take(NSEL as usize).map(|x| x.1).collect();
+            let hit = sel[h * NSEL as usize..(h + 1) * NSEL as usize].iter().filter(|k| top.contains(k)).count();
+            recall += hit as f64 / NSEL as f64;
+            if h == 0 {
+                let rank: std::collections::HashMap<u32, usize> =
+                    all.iter().enumerate().map(|(i, x)| (x.1, i)).collect();
+                let ranks: Vec<usize> = sel[0..8.min(NSEL as usize)]
+                    .iter().map(|k| *rank.get(k).unwrap_or(&999999)).collect();
+                let s0 = all[0].0;
+                let s255 = all[(NSEL as usize - 1).min(all.len() - 1)].0;
+                let sel_s: Vec<f32> = sel[0..8.min(NSEL as usize)]
+                    .iter().map(|k| all[*rank.get(k).unwrap_or(&0)].0).collect();
+                println!("  head0 selected ranks {:?}", ranks);
+                println!("  head0 score top={s0:.4} rank255={s255:.4} selected_scores={:?}", sel_s);
+            }
+        }
+        println!("  selection recall vs exact top-{NSEL}: {:.4}", recall / NH as f64);
+    }
+    Ok(())
+}
+
 fn bench_upload(gpu: &Gpu) -> Result<f64> {
     const SIZE: u64 = 512 * 1024 * 1024;
     const REPEATS: u32 = 5;
@@ -2295,6 +2853,17 @@ fn main() -> Result<()> {
     println!("GPU: {}\n", gpu.name);
     if std::env::args().nth(1).as_deref() == Some("attn") {
         bench_attn(&gpu)?;
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("sparse") {
+        bench_sparse(&gpu)?;
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("sparse-real") {
+        let dir = std::env::args().nth(2).unwrap_or_else(|| {
+            "..\\results\\raw\\sparse-128k-dump\\dump".to_string()
+        });
+        bench_sparse_real(&gpu, &dir)?;
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some("overlap") {

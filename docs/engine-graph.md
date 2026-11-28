@@ -748,3 +748,39 @@ IQ3_XXS Q for 20-22).
 
 Still open: per-slot KV/conv manager, loop control integration, output mix, and
 the final 24-layer/48-visit number.
+
+## M6 increment 3: 24-layer pass-0 depth graph
+
+All 24 physical layers now run end-to-end for one token, in order 0..23, chained
+through dumped layer outputs. This is a **depth validation**, not the model's
+48-visit order: the true graph runs the core layers 6-17 three times with loop
+control, then the postlude 18-23 after the last core pass.
+
+| Layer range | Result |
+|---|---|
+| 0-4 | 1.43 / 1.91 / 3.82 / 3.82 / 5.72e-6 |
+| 5 global | 5.72e-6 |
+| 6-9 | 8.58 / 2.86 / 15.26 / 18.12e-6 |
+| 10-13 | 13.83 / 19.07 / 1.43 / 1.91e-6 |
+| 14-17 | 1.55 / 5.72 / 13.83 / 19.07e-6 |
+| 18-19 | 2.86 / 2.56e-6 |
+| 20-23 | 5.13 / 10.01 / 13.71 / **36.24e-6** |
+
+Top-8 matches at every layer. Per-layer GPU chain 0.83-1.76 ms; 24 layers ~25 ms
+GPU across 24 separate submits, host/pipeline overhead ~10 s across 24 processes.
+Raw: `results/raw/prefix18/layer{6..23}.txt`, `results/raw/prefix6/layer5.txt`.
+
+This run includes all dense/expert type combinations in layers 0-23: Q4_K/Q5_K/
+Q6_K/Q8_0/IQ3_XXS projections, IQ1_S/IQ2_XXS/IQ2_XS/IQ2_S gate/up, Q2_0/NVFP4
+down, and global layers 5/11/17/23 with 3-query mixes and dynamic conv. Layers
+20-23 correctly use unit expert scales (no `.scale` tensors).
+
+The true-model edges that remain:
+
+1. Loop control for core passes 1-2: `mix(bank, bank_out, msg_query)` and the
+   per-visit control of Q/K/V/FFN inputs. The control op itself validates at
+   2.08e-6, but is not wired into the 3-pass loop.
+2. Per-visit KV/conv slots (48 slots; core layers 6-17 have 3 slots each).
+3. Output mix over `[x0, blk5, blk11, blk17, cur]`, output_norm, head, softcap,
+   sampler. The depth mix/head kernels exist; the pass-0 hidden state is ready.
+4. The postlude layers 18-23 must run after the last core pass, not after pass 0.

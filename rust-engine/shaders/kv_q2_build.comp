@@ -1,0 +1,57 @@
+#version 450
+
+// Build a 2-bit-per-dim search copy of the q4_0 K cache.
+// One thread per (kv head, key). Output: 8 u32 (128 dims x 2 bits) + f32 scale.
+// The q4 (exact) copy stays the source of truth for the attention values.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer K { uint k[]; };    // [kv][key][18 u32], 72 B/key
+layout(binding = 1) writeonly buffer Q2 { uint q2[]; }; // [kv][key][8 u32]
+layout(binding = 2) writeonly buffer SC { float sc[]; }; // [kv][key]
+
+layout(push_constant) uniform P {
+    uint n_keys;
+} p;
+
+const uint KEY_WORDS = 18u;
+
+void main() {
+    uint key = gl_GlobalInvocationID.x;
+    uint kv  = gl_GlobalInvocationID.y;
+    if (key >= p.n_keys) {
+        return;
+    }
+    uint base = (kv * p.n_keys + key) * KEY_WORDS;
+
+    float vals[128];
+    float amax = 0.0;
+    for (uint i = 0; i < 128u; ++i) {
+        uint b = i >> 5;
+        uint j = (i & 31u) >> 1;
+        uint qbyte = 18u * b + 2u + 2u * j;
+        uint word = k[base + (qbyte >> 2)];
+        uint byte = (word >> ((qbyte & 3u) * 8u)) & 0xFFu;
+        uint code = (i & 1u) != 0u ? (byte >> 4) : (byte & 0xFu);
+        uint dbyte = 18u * b;
+        uint dw = dbyte >> 2;
+        bool dhi = (dbyte & 2u) != 0u;
+        float d = dhi ? unpackHalf2x16(k[base + dw]).y : unpackHalf2x16(k[base + dw]).x;
+        float v = (float(code) - 8.0) * d;
+        vals[i] = v;
+        amax = max(amax, abs(v));
+    }
+
+    float step = amax > 0.0 ? amax / 1.5 : 1.0;
+    uint obase = (kv * p.n_keys + key) * 8u;
+    for (uint w = 0; w < 8u; ++w) {
+        uint word = 0u;
+        for (uint c = 0; c < 16u; ++c) {
+            uint i = w * 16u + c;
+            float q = clamp(floor(vals[i] / step + 1.5 + 0.5), 0.0, 3.0);
+            word |= uint(q) << (2u * c);
+        }
+        q2[(kv * 8u + w) * p.n_keys + key] = word;
+    }
+    sc[kv * p.n_keys + key] = step;
+}

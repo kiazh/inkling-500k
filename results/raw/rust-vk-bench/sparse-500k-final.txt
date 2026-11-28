@@ -1,0 +1,17 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+  cands head0 block0 [6429, 5629, 5742, 2148, 3044, 5996, 6620, 1508]
+  cands head0 block1 [8572, 11446, 8828, 14789, 11318, 12309, 7861, 10269]
+  cands head0 block63 [492982, 498318, 498702, 494692, 495030, 499556, 493284, 495670]
+  cand scores b0 [16.166662, 15.3166685, 14.176666, 13.846667]
+  cand scores b1 [15.436668, 14.036665, 13.969997, 13.153332]
+sparse attention, 500000 keys/layer, 64 blocks x 32 -> 256 selected/head
+  q2 build (prefill-only) 1.667 ms, 144.0 MB
+  search 1.131 ms, 144.0 MB, 127.4 GB/s
+  rerank 0.165 ms, sparse 0.031 ms, chain 1.393 ms
+  8 visits: 11.14 ms (chain), dense reference 576 B/key = 18.43 GB
+  selected fraction 0.00051 per head, finite=true, y[0..4]=[0.057053022, -0.2875566, 0.13417079, -0.05305371]
+  cpu selected-key check: max|gpu-cpu|=1.058e-6

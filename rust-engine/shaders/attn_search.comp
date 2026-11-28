@@ -1,0 +1,129 @@
+#version 450
+
+// Stage 1 of two-stage KV retrieval: scan a 2-bit-per-dim K copy and keep the
+// top-32 keys per (query head, key block).  One workgroup per (kv head, block).
+// Each thread keeps its top-2 keys for each of the 3 GQA query heads, then the
+// workgroup bitonic-sorts 512 candidates per head and writes the top 32.
+//
+// Scores include the exact per-key relative bias when HAS_BIAS is set.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer KQ2 { uint q2[]; };     // [kv][key][8]
+layout(binding = 1) readonly buffer SC { float sc[]; };     // [kv][key]
+layout(binding = 2) readonly buffer Q { float q[]; };       // [head][128]
+layout(binding = 3) readonly buffer IDXB { int idxb[]; };   // [key]
+layout(binding = 4) readonly buffer BTAB { float btab[]; }; // [head][1025]
+layout(binding = 5) writeonly buffer CS { float cs[]; };    // [head][block][32]
+layout(binding = 6) writeonly buffer CI { uint ci[]; };
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint block_keys;
+    uint n_blocks;
+    uint has_bias;
+    float scale;
+} p;
+
+const uint NBLK = 512u;
+
+shared float q_s[3][128];
+shared float ss[3][NBLK];
+shared uint  si[3][NBLK];
+
+void ins2(inout float a0, inout float a1, inout uint i0, inout uint i1, float v, uint id) {
+    if (v > a0) {
+        a1 = a0; i1 = i0;
+        a0 = v;  i0 = id;
+    } else if (v > a1) {
+        a1 = v;  i1 = id;
+    }
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint kv  = gl_WorkGroupID.y;
+    uint blk = gl_WorkGroupID.x;
+
+    for (uint i = tid; i < 384u; i += 256u) {
+        q_s[i / 128u][i % 128u] = q[(kv * 3u + i / 128u) * 128u + (i % 128u)] * p.scale;
+    }
+    barrier();
+
+    uint key0 = blk * p.block_keys;
+    uint key1 = min(key0 + p.block_keys, p.n_keys);
+
+    float a0[3];
+    float a1[3];
+    uint  i0[3];
+    uint  i1[3];
+    for (int h = 0; h < 3; ++h) {
+        a0[h] = -3.4e38; a1[h] = -3.4e38; i0[h] = 0u; i1[h] = 0u;
+    }
+
+    for (uint key = key0 + tid; key < key1; key += 256u) {
+        uint kb = kv * 8u * p.n_keys + key;
+        float d = sc[kv * p.n_keys + key];
+        float b0 = 0.0, b1 = 0.0, b2 = 0.0;
+        if (p.has_bias != 0u) {
+            int bi = idxb[key];
+            b0 = btab[(kv * 3u + 0u) * 1025u + uint(bi)];
+            b1 = btab[(kv * 3u + 1u) * 1025u + uint(bi)];
+            b2 = btab[(kv * 3u + 2u) * 1025u + uint(bi)];
+        }
+        float s0 = 0.0, s1 = 0.0, s2 = 0.0;
+        for (uint w = 0; w < 8u; ++w) {
+            uint u = q2[kb + w * p.n_keys];
+            for (uint c = 0; c < 16u; ++c) {
+                float dq = (float((u >> (2u * c)) & 3u) - 1.5) * d;
+                uint dim = w * 16u + c;
+                s0 += dq * q_s[0][dim];
+                s1 += dq * q_s[1][dim];
+                s2 += dq * q_s[2][dim];
+            }
+        }
+        s0 += b0; s1 += b1; s2 += b2;
+        ins2(a0[0], a1[0], i0[0], i1[0], s0, key);
+        ins2(a0[1], a1[1], i0[1], i1[1], s1, key);
+        ins2(a0[2], a1[2], i0[2], i1[2], s2, key);
+    }
+
+    ss[0][2u * tid + 0u] = a0[0]; si[0][2u * tid + 0u] = i0[0];
+    ss[0][2u * tid + 1u] = a1[0]; si[0][2u * tid + 1u] = i1[0];
+    ss[1][2u * tid + 0u] = a0[1]; si[1][2u * tid + 0u] = i0[1];
+    ss[1][2u * tid + 1u] = a1[1]; si[1][2u * tid + 1u] = i1[1];
+    ss[2][2u * tid + 0u] = a0[2]; si[2][2u * tid + 0u] = i0[2];
+    ss[2][2u * tid + 1u] = a1[2]; si[2][2u * tid + 1u] = i1[2];
+    barrier();
+
+    for (int h = 0; h < 3; ++h) {
+        for (uint k = 2u; k <= NBLK; k <<= 1) {
+            for (uint j = k >> 1; j > 0u; j >>= 1) {
+                for (uint i = tid; i < NBLK; i += 256u) {
+                    uint ixj = i ^ j;
+                    if (ixj > i) {
+                        bool dir = (i & k) == 0u;
+                        float a = ss[h][i];
+                        float b = ss[h][ixj];
+                        bool sw = dir ? (a < b) : (a > b);
+                        if (sw) {
+                            uint ia = si[h][i];
+                            uint ib = si[h][ixj];
+                            ss[h][i] = b; si[h][i] = ib;
+                            ss[h][ixj] = a; si[h][ixj] = ia;
+                        }
+                    }
+                }
+                barrier();
+            }
+        }
+    }
+
+    if (tid < 32u) {
+        for (int h = 0; h < 3; ++h) {
+            uint o = ((kv * 3u + uint(h)) * p.n_blocks + blk) * 32u + tid;
+            cs[o] = ss[h][tid];
+            ci[o] = si[h][tid];
+        }
+    }
+}

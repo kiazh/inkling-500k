@@ -1,0 +1,110 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+
+// Stage 2: exact q4 rerank of the stage-1 candidates, one workgroup per query head.
+// Reads the q2 candidates, scores them with the exact q4 key plus relative bias,
+// bitonic-sorts, and writes the top-n_sel key indices for the sparse attention kernel.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer CS { float cs[]; };    // [head][block][32]
+layout(binding = 1) readonly buffer CI { uint ci[]; };
+layout(binding = 2) readonly buffer K { uint k[]; };       // [kv][key][18]
+layout(binding = 3) readonly buffer Q { float q[]; };      // [head][128]
+layout(binding = 4) readonly buffer IDXB { int idxb[]; };
+layout(binding = 5) readonly buffer BTAB { float btab[]; }; // [head][1025]
+layout(binding = 6) writeonly buffer RES { uint res[]; };  // [head][n_sel]
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint n_blocks;
+    uint n_sel;
+    uint has_bias;
+    float scale;
+} p;
+
+const uint NCAND = 2048u; // n_blocks * 32
+const uint KEY_WORDS = 18u;
+
+shared float ss[NCAND];
+shared uint  si[NCAND];
+shared float q_s[128];
+
+float dot_q4(uint base, uint lane) {
+    uint dim_blk = lane >> 3;
+    uint j = lane & 7u;
+    uint qbyte = 18u * dim_blk + 2u + 2u * j;
+    uint qw = qbyte >> 2;
+    uint qsh = (qbyte & 3u) * 8u;
+    uint dbyte = 18u * dim_blk;
+    uint dw = dbyte >> 2;
+    bool dhi = (dbyte & 2u) != 0u;
+    uint w = k[base + qw];
+    float dk = dhi ? unpackHalf2x16(k[base + dw]).y : unpackHalf2x16(k[base + dw]).x;
+    float d0 = float(int((w >> qsh) & 0xFu) - 8);
+    float d1 = float(int((w >> (qsh + 4u)) & 0xFu) - 8);
+    float d2 = float(int((w >> (qsh + 8u)) & 0xFu) - 8);
+    float d3 = float(int((w >> (qsh + 12u)) & 0xFu) - 8);
+    uint dim = 32u * dim_blk + 4u * j;
+    return dk * (d0 * q_s[dim] + d1 * q_s[dim + 1u] + d2 * q_s[dim + 2u] + d3 * q_s[dim + 3u]);
+}
+
+void main() {
+    uint tid  = gl_LocalInvocationID.x;
+    uint cluster = tid >> 5;
+    uint lane = tid & 31u;
+    uint head = gl_WorkGroupID.x;
+    uint kv   = head / 3u;
+    uint ncand = min(p.n_blocks * 32u, NCAND);
+
+    for (uint i = tid; i < 128u; i += 256u) {
+        q_s[i] = q[head * 128u + i];
+    }
+    for (uint i = tid; i < NCAND; i += 256u) {
+        ss[i] = -3.4e38;
+        si[i] = 0u;
+    }
+    barrier();
+
+    for (uint c = cluster; c < ncand; c += 8u) {
+        uint key = ci[(head * p.n_blocks + c / 32u) * 32u + (c % 32u)];
+        uint base = (kv * p.n_keys + key) * KEY_WORDS;
+        float part = dot_q4(base, lane);
+        float total = subgroupClusteredAdd(part, 32u);
+        if (lane == 0u) {
+            float bias = 0.0;
+            if (p.has_bias != 0u) {
+                bias = btab[head * 1025u + uint(idxb[key])];
+            }
+            ss[c] = total * p.scale + bias;
+            si[c] = key;
+        }
+    }
+    barrier();
+
+    for (uint k = 2u; k <= NCAND; k <<= 1) {
+        for (uint j = k >> 1; j > 0u; j >>= 1) {
+            for (uint i = tid; i < NCAND; i += 256u) {
+                uint ixj = i ^ j;
+                if (ixj > i) {
+                    bool dir = (i & k) == 0u;
+                    float a = ss[i];
+                    float b = ss[ixj];
+                    bool sw = dir ? (a < b) : (a > b);
+                    if (sw) {
+                        uint ia = si[i];
+                        uint ib = si[ixj];
+                        ss[i] = b; si[i] = ib;
+                        ss[ixj] = a; si[ixj] = ia;
+                    }
+                }
+            }
+            barrier();
+        }
+    }
+
+    if (tid < p.n_sel) {
+        res[head * p.n_sel + tid] = si[tid];
+    }
+}

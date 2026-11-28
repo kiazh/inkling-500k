@@ -1,0 +1,2 @@
+nt=128 nkv_t=129280 valid=129152 fracs=[0.1, 0.187, 0.25, 0.5] scale=0.088388346
+dequantized

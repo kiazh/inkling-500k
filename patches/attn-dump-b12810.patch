@@ -1,0 +1,220 @@
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index aa0b930..884650f 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -20,6 +20,9 @@
+ #include <cstring>
+ #include <limits>
+ #include <stdexcept>
++
++extern bool llama_graph_attn_dump_pending(void);
++extern void llama_graph_attn_dump_now(void);
+ #include <string>
+ #include <unordered_map>
+ 
+@@ -3131,6 +3134,11 @@ ggml_status llama_context::graph_compute(
+         LLAMA_LOG_ERROR("%s: ggml_backend_sched_graph_compute_async failed with error %d\n", __func__, status);
+     }
+ 
++    if (llama_graph_attn_dump_pending()) {
++        ggml_backend_sched_synchronize(sched.get());
++        llama_graph_attn_dump_now();
++    }
++
+     // stop polling while the other backends wrap up
+     if (tp != nullptr && pause_fn != nullptr && ggml_backend_sched_get_n_splits(sched.get()) > 1) {
+         pause_fn(tp);
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index a96577f..7e23d7f 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -7,6 +7,8 @@
+ #include "llama-cparams.h"
+ #include "llama-sampler.h"
+ 
++#include "ggml-backend.h"
++
+ #include "llama-kv-cache.h"
+ #include "llama-kv-cache-iswa.h"
+ #include "llama-kv-cache-dsa.h"
+@@ -21,12 +23,82 @@
+ #include <cmath>
+ #include <algorithm>
+ #include <array>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <numeric>
+ #include <random>
+ #include <sstream>
+ #include <string>
+ #include <unordered_set>
++#include <vector>
++
++// debug: dump the inputs of one full-attention layer at a long-context decode step
++struct llm_graph_attn_dump {
++    const ggml_tensor * q = nullptr;
++    const ggml_tensor * k = nullptr;
++    const ggml_tensor * v = nullptr;
++    const ggml_tensor * bias_table = nullptr;
++    const ggml_tensor * bias_indices = nullptr;
++    const ggml_tensor * mask = nullptr;
++    int     il       = -1;
++    int64_t n_kv     = 0;
++    float   kq_scale = 0.0f;
++    bool    pending  = false;
++    bool    done     = false;
++    std::string dir;
++};
++
++static llm_graph_attn_dump g_attn_dump;
++
++static void llama_graph_dump_tensor(const char * name, const ggml_tensor * t) {
++    char path[4096];
++    snprintf(path, sizeof(path), "%s\\%s.bin", g_attn_dump.dir.c_str(), name);
++    const size_t n = ggml_nbytes(t);
++    FILE * f = fopen(path, "wb");
++    if (!f) {
++        fprintf(stderr, "DBG attn dump: cannot open %s\n", path);
++        return;
++    }
++    std::vector<uint8_t> buf(n);
++    ggml_backend_tensor_get(t, buf.data(), 0, n);
++    fwrite(buf.data(), 1, n, f);
++    fclose(f);
++    fprintf(stderr, "DBG attn dump: %s n=%zu type=%d ne=[%lld,%lld,%lld,%lld] nb=[%zu,%zu,%zu,%zu]\n",
++            path, n, (int) t->type,
++            (long long) t->ne[0], (long long) t->ne[1], (long long) t->ne[2], (long long) t->ne[3],
++            (size_t) t->nb[0], (size_t) t->nb[1], (size_t) t->nb[2], (size_t) t->nb[3]);
++}
++
++bool llama_graph_attn_dump_pending(void) {
++    return g_attn_dump.pending;
++}
++
++void llama_graph_attn_dump_now(void) {
++    if (!g_attn_dump.pending) {
++        return;
++    }
++    g_attn_dump.pending = false;
++    g_attn_dump.done    = true;
++
++    llama_graph_dump_tensor("q",     g_attn_dump.q);
++    llama_graph_dump_tensor("k",     g_attn_dump.k);
++    llama_graph_dump_tensor("v",     g_attn_dump.v);
++    llama_graph_dump_tensor("bias",  g_attn_dump.bias_table);
++    llama_graph_dump_tensor("index", g_attn_dump.bias_indices);
++    llama_graph_dump_tensor("mask",  g_attn_dump.mask);
++
++    char path[4096];
++    snprintf(path, sizeof(path), "%s\\meta.txt", g_attn_dump.dir.c_str());
++    FILE * f = fopen(path, "w");
++    if (f) {
++        fprintf(f, "il=%d\nn_kv=%lld\nkq_scale=%.9g\n",
++                g_attn_dump.il, (long long) g_attn_dump.n_kv, g_attn_dump.kq_scale);
++        fclose(f);
++    }
++    fprintf(stderr, "DBG attn dump: done il=%d n_kv=%lld scale=%.6f\n",
++            g_attn_dump.il, (long long) g_attn_dump.n_kv, g_attn_dump.kq_scale);
++}
+ 
+ // dedup helpers
+ 
+@@ -3151,6 +3223,43 @@ ggml_tensor * llm_graph_context::build_attn_mha(
+                  int   il,
+          ggml_tensor * bias_table,
+          ggml_tensor * bias_indices) const {
++    const char * dump_dir = getenv("INKLING_ATTN_DUMP");
++    static const int64_t dump_min_kv = getenv("INKLING_ATTN_DUMP_MIN_KV") ?
++        atoll(getenv("INKLING_ATTN_DUMP_MIN_KV")) : 65536;
++    // only a real prefill near the requested depth: the reserve and warmup graphs
++    // have position 0, and the last prefill ubatch is the only partial one
++    const bool dump_pos_ok = ubatch.n_tokens > 1 && ubatch.pos != nullptr &&
++        ubatch.pos[ubatch.n_tokens - 1] > dump_min_kv;
++    if (dump_dir && bias_table && !g_attn_dump.pending && !g_attn_dump.done &&
++            dump_pos_ok && q->ne[2] > 1 && q->ne[2] < 256) {
++        static int dump_layer = -2;
++        if (dump_layer == -2) {
++            const char * s = getenv("INKLING_ATTN_DUMP_LAYER");
++            dump_layer = s ? atoi(s) : 5;
++        }
++        if (il == dump_layer) {
++            // keep the dumped intermediates alive: the graph allocator reuses
++            // buffers after the last consumer, which corrupted the bias table
++            ggml_set_output(q);
++            ggml_set_output(bias_table);
++            ggml_set_output(bias_indices);
++            ggml_set_output(kq_mask);
++            g_attn_dump.q            = q;
++            g_attn_dump.k            = k;
++            g_attn_dump.v            = v;
++            g_attn_dump.bias_table   = bias_table;
++            g_attn_dump.bias_indices = bias_indices;
++            g_attn_dump.mask         = kq_mask;
++            g_attn_dump.il           = il;
++            g_attn_dump.n_kv         = k->ne[2];
++            g_attn_dump.kq_scale     = kq_scale;
++            g_attn_dump.pending      = true;
++            g_attn_dump.dir          = dump_dir;
++            fprintf(stderr, "DBG attn dump: armed il=%d n_kv=%lld q_type=%d k_type=%d\n",
++                    il, (long long) k->ne[2], (int) q->type, (int) k->type);
++        }
++    }
++
+     const bool v_trans = v->nb[1] > v->nb[2];
+ 
+     // split the batch into streams if needed
+@@ -3218,7 +3327,18 @@ ggml_tensor * llm_graph_context::build_attn_mha(
+         if (bias_table) {
+             ggml_flash_attn_ext_add_indexed_bias(cur, bias_table, bias_indices);
+             auto * dev = model.dev_layer(il);
+-            if ((!cparams.offload_kqv && ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_CPU) || !ggml_backend_dev_supports_op(dev, cur)) {
++            if (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
++                // Partial MoE offload: the layer's FFN experts are on the CPU but the
++                // attention op still runs on the output/GPU device. Check that device
++                // so the compact indexed bias is not rejected for CPU-expert layers.
++                dev = model.dev_output();
++            }
++            const bool dbg_supports = ggml_backend_dev_supports_op(dev, cur);
++            fprintf(stderr, "DBG bias il=%d dev=%s type=%d offload_kqv=%d supports=%d idx_n=%lld tab_n=%lld\n",
++                    il, ggml_backend_dev_name(dev), (int) ggml_backend_dev_type(dev),
++                    (int) cparams.offload_kqv, (int) dbg_supports,
++                    (long long) ggml_nelements(bias_indices), (long long) ggml_nelements(bias_table));
++            if ((!cparams.offload_kqv && ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_CPU) || !dbg_supports) {
+                 // Keep ordinary flash attention on the layer device.
+                 ggml_flash_attn_ext_add_indexed_bias(cur, nullptr, nullptr);
+                 cur->src[3] = dense_bias_mask();
+diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
+index 1b9455b..71d1db4 100644
+--- a/src/models/inkling2-loop.cpp
++++ b/src/models/inkling2-loop.cpp
+@@ -1,5 +1,7 @@
+ #include "models.h"
+ 
++#include <cstdlib>
++
+ int llama_model_inkling2_loop::layer_phys(int il) const {
+     return il < n_phys ? il : core_start + (il - n_phys) % (core_end - core_start);
+ }
+@@ -92,6 +94,9 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+     // every pass starts from the prelude output
+     auto * prelude = cur;
+     const auto prelude_blocks = blocks;
++    // debug: build only the prelude, for a fast long-context attention-input dump
++    const bool prelude_only = getenv("INKLING_PRELUDE_ONLY") != nullptr;
++    if (!prelude_only) {
+     for (uint32_t pass = 0; pass < m.n_passes; ++pass) {
+         // the bank of the previous pass: its blocks after the first core block, and its output
+         std::vector<ggml_tensor *> bank;
+@@ -118,6 +123,11 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+         res->t_layer_inp[visit++] = cur;
+         cur = build_layer(il, il, cur, blocks);
+     }
++    } else {
++        while (visit < n_layer) {
++            res->t_layer_inp[visit++] = cur;
++        }
++    }
+     GGML_ASSERT(visit == n_layer);
+     build_output(cur, blocks);
+ }

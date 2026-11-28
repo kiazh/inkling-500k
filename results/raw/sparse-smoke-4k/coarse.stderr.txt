@@ -1,0 +1,7 @@
+il=5 nt=3 nkv_t=4096 valid=3843 cand=2048
+pass 1: exact top-2048 per query-head
+building q2 (34 B/key)
+building q3 (50 B/key)
+building rp32i4 (18 B/key)
+building rp64i4 (34 B/key)
+building rp32i8 (34 B/key)

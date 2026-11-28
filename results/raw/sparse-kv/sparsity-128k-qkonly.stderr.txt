@@ -1,0 +1,3 @@
+dump: il=5 nt=128 n_kv_tensor=129280 valid_max=129152 page=64 scale=0.088388346
+dequantized K/V: 529.0 MB each
+page metadata: 2018 pages/head, 16.5 MB

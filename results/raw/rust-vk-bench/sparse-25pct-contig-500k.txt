@@ -1,0 +1,8 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+selected-budget timing: 125000 keys/head (fraction 0.2500), spread=false
+  sparse attention 12.625 ms/layer, 432.0 MB/layer, 34.2 GB/s
+  8 visits 101.00 ms

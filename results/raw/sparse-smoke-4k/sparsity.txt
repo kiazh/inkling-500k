@@ -1,0 +1,21 @@
+# attn sparsity: il=5 nt=3 valid_max=3843 page=64 scale=0.08838835
+# 72 query-head pairs. mass = captured fraction of total key mass (sink excluded).
+# coarse selection: score = scale * dot(q[0..D], K[0..D]) + exact relative bias; exact q4 K/V used after selection.
+keys90_mean 5.4
+# K exact_mass c32_mass c64_mass c32_recall10 c64_recall10 c32_recallK c64_recallK c32_relerr c64_relerr oracle_relerr c32_cos c64_cos
+8 0.95236 0.31919 0.52324 0.7250 0.8833 0.3706 0.4884 0.714963 0.505795 0.028375 0.689646 0.787763
+16 0.97741 0.43437 0.64341 0.7250 0.8833 0.3706 0.4884 0.597890 0.362725 0.012238 0.745851 0.856600
+32 0.99003 0.57554 0.72926 0.7250 0.8833 0.3706 0.4884 0.434606 0.262520 0.004923 0.835726 0.897019
+64 0.99625 0.63803 0.81005 0.7250 0.8833 0.3706 0.4884 0.335365 0.189778 0.001747 0.877075 0.928873
+128 0.99887 0.76786 0.85765 0.7250 0.8833 0.3706 0.4884 0.204616 0.143495 0.000522 0.934345 0.943648
+256 0.99980 0.82234 0.92664 0.7250 0.8833 0.3706 0.4884 0.158848 0.064829 0.000112 0.947968 0.978768
+# K=256 worst-case over query-head pairs
+#  t=  1 h=15 c64_mass=0.0097 c64_relerr=1.21826 cos=0.26482 c32_mass=0.9125 c32_relerr=0.07776
+#  t=  1 h=13 c64_mass=0.1165 c64_relerr=0.76624 cos=0.65788 c32_mass=0.1001 c32_relerr=0.76605
+#  t=  2 h=11 c64_mass=0.0117 c64_relerr=0.62285 cos=0.78296 c32_mass=0.9847 c32_relerr=0.01145
+#  t=  0 h=21 c64_mass=0.5917 c64_relerr=0.47885 cos=0.90738 c32_mass=0.9938 c32_relerr=0.00334
+#  t=  1 h= 6 c64_mass=0.5697 c64_relerr=0.37002 cos=0.92919 c32_mass=0.2311 c32_relerr=0.94469
+# Quest page bound at 25% pages: captured_mass quest_nobias oracle recall
+quest25_mean 0.6523 nobias 0.5058 oracle 0.9955
+# worst quest25: 0.0000 0.0000 0.0008 0.0011 0.0011
+# best  quest25: 1.0000 1.0000 1.0000

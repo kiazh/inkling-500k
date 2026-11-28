@@ -338,3 +338,12 @@ blk.5 full (global attention, 3-query mix, dynamic conv, IQ2_XXS+NVFP4 FFN) at
 layer11 1.91e-5, layer17 1.91e-5; top-8 matches. 18-layer pass-0 chain is now
 runnable at ~1 ms GPU/layer. First failing edge: layer 18 dense matrix
 (Q4_K Q, Q5_K K, Q6_K O, Q5_K gate). Raw: results/raw/prefix18/.
+
+## 2026-11-27 late - Track E M6 increment 3
+
+All 24 physical layers run one token end-to-end in 0..23 order (pass-0 depth
+validation), final layer 36.24e-6, top-8 matches every layer. Layers 5/11/17/23
+global, Q4_K/Q5_K/Q6_K/Q8_0/IQ3_XXS dense, IQ1_S/IQ2_XXS/IQ2_XS/IQ2_S experts,
+Q2_0/NVFP4 down, unit scales on 20-23. Not the model's 48-visit order: loop
+control passes 1-2, per-visit slots, and the output mix are still open. Per-layer
+GPU chain 0.83-1.76 ms; ~25 ms GPU for 24 layers across 24 submits.

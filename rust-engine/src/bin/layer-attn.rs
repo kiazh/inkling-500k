@@ -26,6 +26,8 @@ mod gpu;
 mod iq1s_table;
 #[path = "iq2_tables.rs"]
 mod iq2_tables;
+#[path = "iq3_table.rs"]
+mod iq3_table;
 use gguf::{Gguf, MetaValue};
 use gpu::{bytes_to_f32, f32_bytes, Gpu};
 use iq1s_table::IQ1S_GRID;
@@ -34,6 +36,8 @@ const RMSNORM_SPV: &[u8] = include_bytes!("../../shaders/rmsnorm_f32.spv");
 const Q6_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
 const Q8_0_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
 const Q5_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
+const Q4_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv.spv");
+const IQ3XXS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq3xxs_gemv.spv");
 const IQ2XXS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv.spv");
 const IQ2XS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv.spv");
 const IQ2S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv.spv");
@@ -363,6 +367,46 @@ fn repack_iq2(raw: &[u8], bb: usize, bu: usize) -> Vec<u32> {
     out.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
 }
 
+fn iq3_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    let nb = x.len()/256;
+    let mut acc = 0.0f64;
+    for b in 0..nb {
+        let blk = &raw[b*98..(b+1)*98];
+        let d = half_to_f32(u16::from_le_bytes([blk[0],blk[1]])) as f64;
+        let qs = &blk[2..66]; let ss=&blk[66..98];
+        for ib in 0..8usize {
+            let aux = u32::from_le_bytes([ss[4*ib],ss[4*ib+1],ss[4*ib+2],ss[4*ib+3]]);
+            let db = d*(0.5 + (aux>>28) as f64)*0.5;
+            for l in 0..4usize {
+                let signs = iq2_tables::KSIGNS_IQ2XS[((aux>>(7*l))&127) as usize];
+                let g0 = iq3_table::IQ3XXS_GRID[qs[ib*8+2*l] as usize];
+                let g1 = iq3_table::IQ3XXS_GRID[qs[ib*8+2*l+1] as usize];
+                for j in 0..4usize {
+                    let v0 = ((g0>>(8*j))&0xff) as f64;
+                    let v1 = ((g1>>(8*j))&0xff) as f64;
+                    let s0 = if signs&(1<<j)!=0 {-1.0} else {1.0};
+                    let s1 = if signs&(1<<(j+4))!=0 {-1.0} else {1.0};
+                    acc += db*v0*s0*x[b*256+ib*32+l*8+j] as f64;
+                    acc += db*v1*s1*x[b*256+ib*32+l*8+4+j] as f64;
+                }
+            }
+        }
+    }
+    acc
+}
+
+fn repack_iq3(raw: &[u8]) -> Vec<u32> {
+    let blocks = raw.len()/98;
+    let mut out = vec![0u8; blocks*100];
+    for b in 0..blocks {
+        let s=&raw[b*98..(b+1)*98]; let d=&mut out[b*100..(b+1)*100];
+        d[0..2].copy_from_slice(&s[0..2]);
+        d[4..68].copy_from_slice(&s[2..66]);
+        d[68..100].copy_from_slice(&s[66..98]);
+    }
+    out.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
+}
+
 fn iq1s_row_dot(raw: &[u8], x: &[f32]) -> f64 {
     let nb = x.len() / 256;
     assert_eq!(raw.len(), nb * 50);
@@ -562,6 +606,36 @@ fn q8_0_row_dot(raw: &[u8], x: &[f32]) -> f64 {
         let d = half_to_f32(u16::from_le_bytes([blk[0], blk[1]])) as f64;
         for j in 0..32 {
             acc += d * (blk[2 + j] as i8 as f64) * x[b * 32 + j] as f64;
+        }
+    }
+    acc
+}
+
+fn q4k_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    fn smin(q: &[u8], j: usize) -> (u32, u32) {
+        if j < 4 { ((q[j] & 63) as u32, (q[j+4] & 63) as u32) }
+        else { (((q[j+4] & 0xf) as u32) | (((q[j-4] >> 6) as u32) << 4),
+              ((q[j+4] >> 4) as u32) | (((q[j] >> 6) as u32) << 4)) }
+    }
+    let nb = x.len()/256;
+    assert_eq!(raw.len(), nb*144);
+    let mut acc = 0.0f64;
+    for b in 0..nb {
+        let blk = &raw[b*144..(b+1)*144];
+        let d = half_to_f32(u16::from_le_bytes([blk[0],blk[1]])) as f64;
+        let dmin = half_to_f32(u16::from_le_bytes([blk[2],blk[3]])) as f64;
+        let scales = &blk[4..16];
+        let qs = &blk[16..144];
+        for j in 0..4usize {
+            let (sc0,m0) = smin(scales, 2*j);
+            let (sc1,m1) = smin(scales, 2*j+1);
+            let d1 = d*sc0 as f64; let mm1 = dmin*m0 as f64;
+            let d2 = d*sc1 as f64; let mm2 = dmin*m1 as f64;
+            for l in 0..32usize {
+                let q = qs[j*32+l];
+                acc += (d1*(q & 0xf) as f64 - mm1)*x[b*256+j*64+l] as f64;
+                acc += (d2*(q >> 4) as f64 - mm2)*x[b*256+j*64+32+l] as f64;
+            }
         }
     }
     acc
@@ -849,8 +923,8 @@ fn main() -> Result<()> {
         .position(|a| a == "--prev-cpu")
         .and_then(|i| args.get(i + 1))
         .cloned();
-    if layer >= 18 {
-        bail!("layers 18+ need Q4_K/Q5_K/K/V/O type variants; this runner supports layers 0-17");
+    if layer >= 24 {
+        bail!("layer index must be < 24");
     }
     let tn = |s: &str| format!("blk.{layer}.{s}");
 
@@ -986,30 +1060,30 @@ fn main() -> Result<()> {
     let t_rel = gguf.tensor_required(&tn("attn_rel.weight"))?;
     let t_sink = gguf.tensor_required(&tn("attn_sink_proj.weight"))?;
     let q_kind = t_q.ggml_type;
-    if q_kind != 14 && q_kind != 13 && q_kind != 8 {
+    if !matches!(q_kind, 18 | 14 | 13 | 12 | 8) {
         bail!("unsupported attn_q type {q_kind}");
     }
-    if t_gate.ggml_type != 14 && t_gate.ggml_type != 8 {
-        bail!("attn_gate must be Q6_K or Q8_0");
+    let gate_kind = t_gate.ggml_type;
+    if !matches!(gate_kind, 14 | 13 | 12 | 8) {
+        bail!("unsupported attn_gate type {gate_kind}");
     }
-    if t_v.ggml_type != 8 || t_o.ggml_type != 8 {
-        bail!("attn_v/o must be Q8_0");
+    let v_kind = t_v.ggml_type;
+    let o_kind = t_o.ggml_type;
+    if !matches!(v_kind, 14 | 13 | 12 | 8) || !matches!(o_kind, 14 | 13 | 12 | 8) {
+        bail!("unsupported attn_v/o types {v_kind}/{o_kind}");
     }
     let k_kind = t_k.ggml_type;
-    if k_kind != 14 && k_kind != 8 {
+    if !matches!(k_kind, 14 | 13 | 12 | 8) {
         bail!("unsupported attn_k type {k_kind}");
     }
     let rel_kind = t_rel.ggml_type;
-    if rel_kind != 14 && rel_kind != 8 {
+    if !matches!(rel_kind, 14 | 13 | 12 | 8) {
         bail!("unsupported attn_rel type {rel_kind}");
     }
     if t_sink.ggml_type != 30 {
         bail!("attn_sink_proj must be BF16");
     }
-    let gate_q6 = t_gate.ggml_type == 14;
-    if !gate_q6 && t_gate.ggml_type != 8 {
-        bail!("unsupported attn_gate type {}", t_gate.ggml_type);
-    }
+    let gate_q6 = gate_kind == 14;
     let q_raw = gguf.read_tensor(t_q)?;
     let k_raw = gguf.read_tensor(t_k)?;
     let v_raw = gguf.read_tensor(t_v)?;
@@ -1041,23 +1115,15 @@ fn main() -> Result<()> {
     let xk = if is_swa { xq.clone() } else { rms_norm(&attn_inputs_cpu[1], &norm_k, eps) };
     let xv = if is_swa { xq.clone() } else { rms_norm(&attn_inputs_cpu[2], &norm_v, eps) };
     let q_rows = 3072usize;
-    let qrow_bytes = if q_kind == 14 {
-        n_embd / 256 * 210
-    } else if q_kind == 13 {
-        n_embd / 256 * 176
-    } else {
-        n_embd / 32 * 34
-    };
+    let qrow_bytes = if q_kind==18 { n_embd/256*98 } else if q_kind == 14 { n_embd/256*210 } else if q_kind == 13 { n_embd/256*176 } else if q_kind == 12 { n_embd/256*144 } else { n_embd/32*34 };
     let qraw_dot: Vec<f64> = (0..q_rows)
         .map(|r| {
             let row = &q_raw[r * qrow_bytes..(r + 1) * qrow_bytes];
-            if q_kind == 14 {
-                q6k_row_dot(row, &xq)
-            } else if q_kind == 13 {
-                q5k_row_dot(row, &xq)
-            } else {
-                q8_0_row_dot(row, &xq)
-            }
+            if q_kind == 18 { iq3_row_dot(row, &xq) }
+            else if q_kind == 14 { q6k_row_dot(row, &xq) }
+            else if q_kind == 13 { q5k_row_dot(row, &xq) }
+            else if q_kind == 12 { q4k_row_dot(row, &xq) }
+            else { q8_0_row_dot(row, &xq) }
         })
         .collect();
     let qraw32: Vec<f32> = qraw_dot.iter().map(|v| *v as f32).collect();
@@ -1065,15 +1131,20 @@ fn main() -> Result<()> {
 
     let kv_rows = 1024usize;
     let q8row_kv = n_embd / 32 * 34;
-    let krow_bytes = if k_kind == 14 { n_embd / 256 * 210 } else { q8row_kv };
+    let krow_bytes = if k_kind == 14 { n_embd/256*210 } else if k_kind == 13 { n_embd/256*176 } else if k_kind == 12 { n_embd/256*144 } else { q8row_kv };
     let kraw64: Vec<f64> = (0..kv_rows)
         .map(|r| {
             let row = &k_raw[r * krow_bytes..(r + 1) * krow_bytes];
-            if k_kind == 14 { q6k_row_dot(row, &xk) } else { q8_0_row_dot(row, &xk) }
+            if k_kind == 14 { q6k_row_dot(row, &xk) }
+            else if k_kind == 13 { q5k_row_dot(row, &xk) }
+            else if k_kind == 12 { q4k_row_dot(row, &xk) }
+            else { q8_0_row_dot(row, &xk) }
         })
         .collect();
+    let vrow_bytes = if v_kind == 14 { n_embd/256*210 } else if v_kind == 13 { n_embd/256*176 } else if v_kind == 12 { n_embd/256*144 } else { q8row_kv };
     let vraw64: Vec<f64> = (0..kv_rows)
-        .map(|r| q8_0_row_dot(&v_raw[r * q8row_kv..(r + 1) * q8row_kv], &xv))
+        .map(|r| { let row=&v_raw[r*vrow_bytes..(r+1)*vrow_bytes];
+            if v_kind==14 { q6k_row_dot(row,&xv) } else if v_kind==13 { q5k_row_dot(row,&xv) } else if v_kind==12 { q4k_row_dot(row,&xv) } else { q8_0_row_dot(row,&xv) } })
         .collect();
     let kraw32: Vec<f32> = kraw64.iter().map(|v| *v as f32).collect();
     let vraw32: Vec<f32> = vraw64.iter().map(|v| *v as f32).collect();
@@ -1096,11 +1167,11 @@ fn main() -> Result<()> {
     let vr = rms_head(&vconv, n_head_kv, hd, eps);
 
     let rel_rows = 384usize;
-    let rel_row_bytes = if rel_kind == 14 { n_embd / 256 * 210 } else { n_embd / 32 * 34 };
+    let rel_row_bytes = if rel_kind==14 { n_embd/256*210 } else if rel_kind==13 { n_embd/256*176 } else if rel_kind==12 { n_embd/256*144 } else { n_embd/32*34 };
     let rraw64: Vec<f64> = (0..rel_rows)
         .map(|r| {
             let row = &rel_raw[r * rel_row_bytes..(r + 1) * rel_row_bytes];
-            if rel_kind == 14 { q6k_row_dot(row, &xq) } else { q8_0_row_dot(row, &xq) }
+            if rel_kind==14 { q6k_row_dot(row,&xq) } else if rel_kind==13 { q5k_row_dot(row,&xq) } else if rel_kind==12 { q4k_row_dot(row,&xq) } else { q8_0_row_dot(row,&xq) }
         })
         .collect();
     let rraw32: Vec<f32> = rraw64.iter().map(|v| *v as f32).collect();
@@ -1140,15 +1211,10 @@ fn main() -> Result<()> {
         }
     }
     let q8row = n_embd / 32 * 34;
-    let gate_row_bytes = if gate_q6 { n_embd / 256 * 210 } else { q8row };
+    let gate_row_bytes = if gate_kind==14 { n_embd/256*210 } else if gate_kind==13 { n_embd/256*176 } else if gate_kind==12 { n_embd/256*144 } else { q8row };
     let gate64: Vec<f64> = (0..q_rows)
-        .map(|r| {
-            if gate_q6 {
-                q6k_row_dot(&gate_raw[r * gate_row_bytes..(r + 1) * gate_row_bytes], &xq)
-            } else {
-                q8_0_row_dot(&gate_raw[r * q8row..(r + 1) * q8row], &xq)
-            }
-        })
+        .map(|r| { let row=&gate_raw[r*gate_row_bytes..(r+1)*gate_row_bytes];
+            if gate_kind==14 { q6k_row_dot(row,&xq) } else if gate_kind==13 { q5k_row_dot(row,&xq) } else if gate_kind==12 { q4k_row_dot(row,&xq) } else { q8_0_row_dot(row,&xq) } })
         .collect();
     let gated_cpu: Vec<f64> = attn_cpu
         .iter()
@@ -1157,9 +1223,11 @@ fn main() -> Result<()> {
         .collect();
     let o_rows = n_embd;
     let q8row_o = 3072 / 32 * 34;
+    let orow_bytes = if o_kind == 14 { 3072/256*210 } else if o_kind == 13 { 3072/256*176 } else if o_kind == 12 { 3072/256*144 } else { q8row_o };
     let gated32: Vec<f32> = gated_cpu.iter().map(|v| *v as f32).collect();
     let o64: Vec<f64> = (0..o_rows)
-        .map(|r| q8_0_row_dot(&o_raw[r * q8row_o..(r + 1) * q8row_o], &gated32))
+        .map(|r| { let row=&o_raw[r*orow_bytes..(r+1)*orow_bytes];
+            if o_kind==14 { q6k_row_dot(row,&gated32) } else if o_kind==13 { q5k_row_dot(row,&gated32) } else if o_kind==12 { q4k_row_dot(row,&gated32) } else { q8_0_row_dot(row,&gated32) } })
         .collect();
     let o32: Vec<f32> = o64.iter().map(|v| *v as f32).collect();
     let out_cpu = conv_t0(&o32, &post_conv_w, 1.0 / 5.0f32.sqrt());
@@ -1180,8 +1248,12 @@ fn main() -> Result<()> {
         let resq = read_f32(&gguf, &tn("ffn_res_query.weight"))?;
         let router_w = read_f32(&gguf, &tn("ffn_gate_inp.weight"))?;
         let exp_bias = read_f32(&gguf, &tn("exp_probs_b.bias"))?;
-        let gu_scale_all = read_f32(&gguf, &tn("ffn_gate_up_exps.scale"))?;
-        let down_scale_all = read_f32(&gguf, &tn("ffn_down_exps.scale"))?;
+        let gu_scale_all = if gguf.tensor(&tn("ffn_gate_up_exps.scale")).is_some() {
+            read_f32(&gguf, &tn("ffn_gate_up_exps.scale"))?
+        } else { vec![1.0f32; n_expert] };
+        let down_scale_all = if gguf.tensor(&tn("ffn_down_exps.scale")).is_some() {
+            read_f32(&gguf, &tn("ffn_down_exps.scale"))?
+        } else { vec![1.0f32; n_expert] };
         let ffn_post_w = read_f32(&gguf, &tn("ffn_post_conv.weight"))?;
         let t_gu = gguf.tensor_required(&tn("ffn_gate_up_exps.weight"))?;
         let t_down = gguf.tensor_required(&tn("ffn_down_exps.weight"))?;
@@ -1332,9 +1404,11 @@ fn main() -> Result<()> {
     let dqin = mk(nwords(n_embd))?;
     let dkin = mk(nwords(n_embd))?;
     let dvin = mk(nwords(n_embd))?;
-    let q_words: Vec<u32> = if q_kind == 14 {
+    let q_words: Vec<u32> = if q_kind == 18 {
+        repack_iq3(&q_raw)
+    } else if q_kind == 14 {
         to_words(repack_q6k(&q_raw))
-    } else if q_kind == 13 {
+    } else if q_kind == 13 || q_kind == 12 {
         q_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
     } else {
         to_words(repack_q8_0(&q_raw))
@@ -1342,20 +1416,20 @@ fn main() -> Result<()> {
     let dq_w = mk((q_words.len() * 4) as u64)?;
     let k_words: Vec<u32> = if k_kind == 14 {
         to_words(repack_q6k(&k_raw))
+    } else if k_kind == 13 || k_kind == 12 {
+        k_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
     } else {
         to_words(repack_q8_0(&k_raw))
     };
     let dk_w = mk((k_words.len() * 4) as u64)?;
-    let dv_w = mk((to_words(repack_q8_0(&v_raw)).len() * 4) as u64)?;
-    let gate_packed = if gate_q6 { repack_q6k(&gate_raw) } else { repack_q8_0(&gate_raw) };
-    let dgate_w = mk((to_words(gate_packed.clone()).len() * 4) as u64)?;
-    let rel_words: Vec<u32> = if rel_kind == 14 {
-        to_words(repack_q6k(&rel_raw))
-    } else {
-        to_words(repack_q8_0(&rel_raw))
-    };
+    let v_words: Vec<u32> = if v_kind == 14 { to_words(repack_q6k(&v_raw)) } else if v_kind == 13 || v_kind == 12 { v_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect() } else { to_words(repack_q8_0(&v_raw)) };
+    let dv_w = mk((v_words.len() * 4) as u64)?;
+    let gate_words: Vec<u32> = if gate_kind==14 { to_words(repack_q6k(&gate_raw)) } else if gate_kind==13 || gate_kind==12 { gate_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect() } else { to_words(repack_q8_0(&gate_raw)) };
+    let dgate_w = mk((gate_words.len() * 4) as u64)?;
+    let rel_words: Vec<u32> = if rel_kind==14 { to_words(repack_q6k(&rel_raw)) } else if rel_kind==13 || rel_kind==12 { rel_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect() } else { to_words(repack_q8_0(&rel_raw)) };
     let drel_w = mk((rel_words.len() * 4) as u64)?;
-    let do_w = mk((to_words(repack_q8_0(&o_raw)).len() * 4) as u64)?;
+    let o_words: Vec<u32> = if o_kind == 14 { to_words(repack_q6k(&o_raw)) } else if o_kind == 13 || o_kind == 12 { o_raw.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect() } else { to_words(repack_q8_0(&o_raw)) };
+    let do_w = mk((o_words.len() * 4) as u64)?;
     let dsink_w = mk((sink_raw.len()) as u64)?;
     let d_qclip = mk(nwords(q_clip_w.len()))?;
     let d_ones = mk(nwords(kv_rows))?;
@@ -1402,10 +1476,10 @@ fn main() -> Result<()> {
     gpu.upload(&d_normw_v, &f32_bytes(&norm_v))?;
     gpu.upload(&dq_w, bytemuck::cast_slice(&q_words))?;
     gpu.upload(&dk_w, bytemuck::cast_slice(&k_words))?;
-    gpu.upload(&dv_w, bytemuck::cast_slice(&to_words(repack_q8_0(&v_raw))))?;
-    gpu.upload(&dgate_w, bytemuck::cast_slice(&to_words(gate_packed)))?;
+    gpu.upload(&dv_w, bytemuck::cast_slice(&v_words))?;
+    gpu.upload(&dgate_w, bytemuck::cast_slice(&gate_words))?;
     gpu.upload(&drel_w, bytemuck::cast_slice(&rel_words))?;
-    gpu.upload(&do_w, bytemuck::cast_slice(&to_words(repack_q8_0(&o_raw))))?;
+    gpu.upload(&do_w, bytemuck::cast_slice(&o_words))?;
     gpu.upload(&dsink_w, &sink_raw)?;
     gpu.upload(&d_qclip, &f32_bytes(&q_clip_w))?;
     gpu.upload(&d_ones, &f32_bytes(&vec![1.0f32; kv_rows]))?;
@@ -1422,12 +1496,16 @@ fn main() -> Result<()> {
     let p_norm_q = gpu.pipe(RMSNORM_SPV, 3, 8)?;
     let p_norm_k = gpu.pipe(RMSNORM_SPV, 3, 8)?;
     let p_norm_v = gpu.pipe(RMSNORM_SPV, 3, 8)?;
-    let p_q = gpu.pipe(if q_kind == 14 { Q6_K_GEMV_SPV } else if q_kind == 13 { Q5_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
-    let p_k = gpu.pipe(if k_kind == 14 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
-    let p_v = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
-    let p_r = gpu.pipe(if rel_kind == 14 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
-    let p_o = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
-    let p_gate = gpu.pipe(if gate_q6 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
+    let p_q = gpu.pipe(if q_kind == 18 { IQ3XXS_GEMV_SPV } else if q_kind == 14 { Q6_K_GEMV_SPV } else if q_kind == 13 { Q5_K_GEMV_SPV } else if q_kind == 12 { Q4_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, if q_kind == 18 { 5 } else { 3 }, 8)?;
+    let dgrid_iq3 = mk((256*4) as u64)?;
+    let dsigns_iq3 = mk(128)?;
+    gpu.upload(&dgrid_iq3, bytemuck::cast_slice(&iq3_table::IQ3XXS_GRID))?;
+    gpu.upload(&dsigns_iq3, &iq2_tables::KSIGNS_IQ2XS)?;
+    let p_k = gpu.pipe(if k_kind == 14 { Q6_K_GEMV_SPV } else if k_kind == 13 { Q5_K_GEMV_SPV } else if k_kind == 12 { Q4_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
+    let p_v = gpu.pipe(if v_kind == 14 { Q6_K_GEMV_SPV } else if v_kind == 13 { Q5_K_GEMV_SPV } else if v_kind == 12 { Q4_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
+    let p_r = gpu.pipe(if rel_kind==14 { Q6_K_GEMV_SPV } else if rel_kind==13 { Q5_K_GEMV_SPV } else if rel_kind==12 { Q4_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
+    let p_o = gpu.pipe(if o_kind == 14 { Q6_K_GEMV_SPV } else if o_kind == 13 { Q5_K_GEMV_SPV } else if o_kind == 12 { Q4_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
+    let p_gate = gpu.pipe(if gate_kind==14 { Q6_K_GEMV_SPV } else if gate_kind==13 { Q5_K_GEMV_SPV } else if gate_kind==12 { Q4_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_bf16 = gpu.pipe(BF16_GEMV_SPV, 3, 8)?;
     let p_qclip = gpu.pipe(HEAD_NORM_SPV, 3, 20)?;
     let p_kclip = gpu.pipe(HEAD_NORM_SPV, 3, 20)?;
@@ -1462,7 +1540,8 @@ fn main() -> Result<()> {
         gpu.bind(&p_norm_k, &[&d_k_in, &d_normw_k, &dkin]);
         gpu.bind(&p_norm_v, &[&d_v_in, &d_normw_v, &dvin]);
     }
-    gpu.bind(&p_q, &[&dq_w, &dqin, &dq]);
+    if q_kind == 18 { gpu.bind(&p_q, &[&dq_w, &dgrid_iq3, &dsigns_iq3, &dqin, &dq]); }
+    else { gpu.bind(&p_q, &[&dq_w, &dqin, &dq]); }
     gpu.bind(&p_k, &[&dk_w, &dkin, &dk]);
     gpu.bind(&p_v, &[&dv_w, &dvin, &dv]);
     gpu.bind(&p_r, &[&drel_w, &dqin, &dr]);
@@ -1643,9 +1722,9 @@ fn main() -> Result<()> {
         );
         gpu.barrier(cmd);
         for (p, rows, blocks) in [
-            (&p_k, 1024u32, if k_kind == 14 { 9 } else { 72 }),
-            (&p_v, 1024u32, 72u32),
-            (&p_r, 384u32, if rel_kind == 14 { 9 } else { 72 }),
+            (&p_k, 1024u32, if k_kind == 8 { 72 } else { 9 }),
+            (&p_v, 1024u32, if v_kind == 8 { 72 } else { 9 }),
+            (&p_r, 384u32, if rel_kind == 8 { 72 } else { 9 }),
         ] {
             gpu.dispatch(
                 cmd,
@@ -1781,7 +1860,7 @@ fn main() -> Result<()> {
         gpu.dispatch(
             cmd,
             &p_gate,
-            bytemuck::bytes_of(&GemvPush { n_rows: q_rows as u32, n_blocks: if gate_q6 { 9 } else { 72 } }),
+            bytemuck::bytes_of(&GemvPush { n_rows: q_rows as u32, n_blocks: if gate_kind == 8 { 72 } else { 9 } }),
             (q_rows as u32, 1, 1),
         );
         gpu.barrier(cmd);
@@ -1795,7 +1874,7 @@ fn main() -> Result<()> {
         gpu.dispatch(
             cmd,
             &p_o,
-            bytemuck::bytes_of(&GemvPush { n_rows: n_embd as u32, n_blocks: 96 }),
+            bytemuck::bytes_of(&GemvPush { n_rows: n_embd as u32, n_blocks: if o_kind == 8 { 96 } else { 12 } }),
             (n_embd as u32, 1, 1),
         );
         gpu.barrier(cmd);

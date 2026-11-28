@@ -1,0 +1,51 @@
+== layer-attn: blk.22 full layer, one token ==
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf  open 8.6 ms  tensors=744
+n_embd=2304 heads=24/8 hd=128 eps=1.00e-6 caps=(22.6274,8.0) n_rel=16 token=1000 full=true
+tensors: q 2709504 B, k 1327104 B, v 1622016 B, o 4866048 B, gate 3981312 B, rel 497664 B, sink 110592 B, rel_bias 16384 floats
+cpu reference: 0.05 s  qrange=[-4.971,15.406] krange=[-9.278,10.934] out[0..4]=[-0.25657582, 0.41165933, -0.138759, -0.13114513]
+full cpu ref: ids=[75, 109, 90, 26, 112, 50, 88, 118] margin8-9=1.279e-3 weights=[1.2508813, 1.2044057, 1.0203308, 1.0095154, 0.9028677, 0.8928888, 0.8763711, 0.84273934] layer[0..4]=[-0.5756939, -0.003258288, -0.16341753, -0.4582461] (0.23 s)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipelines: 511.1 ms
+gpu chain: 1.23 ms (one submit, barriered)
+q4 cache: K differing bytes 0/640, V 0/640
+
+-- checks --
+attn_norm RMS                    n=2304  max_abs=5.722e-6 rel_peak=2.250e-7  PASS
+Q raw Q6_K                       n=3072  max_abs=4.393e-6 rel_peak=7.766e-7  PASS
+Q clip                           n=3072  max_abs=1.812e-5 rel_peak=1.176e-6  PASS
+K raw Q8_0                       n=1024  max_abs=3.245e-6 rel_peak=9.787e-7  PASS
+K conv tap3                      n=1024  max_abs=8.583e-6 rel_peak=7.850e-7  PASS
+V conv tap3                      n=1024  max_abs=6.676e-6 rel_peak=9.369e-7  PASS
+K clip                           n=1024  max_abs=9.060e-6 rel_peak=8.286e-7  PASS
+V raw Q8_0                       n=1024  max_abs=3.652e-6 rel_peak=8.131e-7  PASS
+V rms head                       n=1024  max_abs=6.676e-6 rel_peak=1.004e-6  PASS
+R raw                            n=384   max_abs=3.427e-6 rel_peak=6.745e-7  PASS
+R clip                           n=384   max_abs=5.722e-6 rel_peak=9.362e-7  PASS
+sink BF16                        n=24    max_abs=2.723e-6 rel_peak=3.648e-7  PASS
+rel bias row0 - sink             n=24    max_abs=6.992e-6 rel_peak=6.601e-7  PASS
+attention (one key)              n=3072  max_abs=5.052e-7 rel_peak=1.259e-7  PASS
+gate Q8_0                        n=3072  max_abs=4.778e-6 rel_peak=7.067e-7  PASS
+gated attention                  n=3072  max_abs=2.382e-6 rel_peak=2.177e-6  PASS
+O proj Q8_0 (3072)               n=2304  max_abs=7.913e-7 rel_peak=1.305e-6  PASS
+attn_post_conv tap3              n=2304  max_abs=8.583e-6 rel_peak=1.732e-6  PASS
+q4 cache exact: true
+full: gpu top8 ids=[75, 109, 90, 26, 112, 50, 88, 118] cpu ids=[75, 109, 90, 26, 112, 50, 88, 118] match=true
+ffn depth mix                    n=2304  max_abs=2.265e-5 rel_peak=1.677e-6  PASS
+ffn norm                         n=2304  max_abs=1.013e-5 rel_peak=3.665e-6  PASS
+router logits (ffn)              n=128   max_abs=2.180e-6 rel_peak=8.718e-7  PASS
+gate_up raw (full)               n=18432 max_abs=4.825e-6 rel_peak=1.413e-6  PASS
+situ (full)                      n=9216  max_abs=4.715e-6 rel_peak=1.951e-6  PASS
+down raw (full)                  n=18432 max_abs=1.973e-6 rel_peak=2.425e-6  PASS
+moe sum (full)                   n=2304  max_abs=4.330e-6 rel_peak=2.038e-6  PASS
+ffn post conv (full)             n=2304  max_abs=1.121e-5 rel_peak=1.794e-6  PASS
+layer out (full)                 n=2304  max_abs=1.371e-5 rel_peak=2.525e-6  PASS
+layer out[0..8] gpu=[-0.57569414, -0.0032590032, -0.16341773, -0.45824468, -0.32951057, 0.5312467, -0.4828799, 0.894947]
+layer out[0..8] cpu=[-0.5756939, -0.003258288, -0.16341753, -0.4582461, -0.3295109, 0.53124547, -0.48287928, 0.8949459]
+dumped layer_out_gpu.bin / layer_out_cpu.bin to ..\results\raw\prefix18\l22
+checksums: xin=-53.704321 Q=34.813853 K=44.125816 V=48.633771 R=-10.090955 attn=65.038679 gated=11.647908 O=-7.557491 out=-24.370486
+attn out[0..8] gpu=[-0.25657573, 0.41165882, -0.13875991, -0.13114463, -0.25007537, 0.08854689, 0.054780576, 0.14001946]
+attn out[0..8] cpu=[-0.25657582, 0.41165933, -0.138759, -0.13114513, -0.2500755, 0.088546984, 0.05478049, 0.14001961]
+dumped attention vectors and q4 caches to ..\results\raw\prefix18\l22
+elapsed 0.54 s
+RESULT: PASS

@@ -1,0 +1,22 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+real dump: il from meta, nt=128, n_kv_tensor=129280, valid=129152, scale=0.08838835
+timings (1 visit, 129152 keys): build 0.758 ms, search 0.408 ms (91.1 GB/s), rerank 0.210 ms, sparse 0.042 ms, chain 0.602 ms
+  q2 bytes/visit 37.2 MB, 8 visits chain = 4.82 ms
+  selected 256/129152 keys per head (fraction 0.00198)
+cpu dense reference over 129152 keys...
+  cpu 1.9 s
+gpu sparse vs cpu dense: max|diff|=2.759e0 rel_l2=8.187e-1
+  head0 exact top key 129151 score -0.4814 q2score 0.2657
+   sel0 key 129151 rank 0 exact -0.4814 q2score 0.2657
+   sel1 key 129150 rank 1 exact -0.7866 q2score -0.1039
+   sel2 key 129149 rank 2 exact -2.2806 q2score -0.7809
+   sel3 key 129148 rank 3 exact -3.4242 q2score -3.0453
+   sel4 key 129110 rank 4 exact -4.3769 q2score -3.5314
+   sel5 key 129147 rank 5 exact -4.3984 q2score -2.6783
+   sel6 key 129143 rank 7 exact -4.7064 q2score -4.2797
+   sel7 key 129145 rank 21 exact -5.4691 q2score -5.0580
+  selection recall vs exact top-256: 0.0361

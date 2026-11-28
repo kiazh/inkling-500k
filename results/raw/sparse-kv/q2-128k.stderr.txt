@@ -1,0 +1,2 @@
+nt=128 nkv_t=129280 valid=129152 frac=0.25
+dequantized + q2
