@@ -66,3 +66,18 @@ These are kernel microbenchmarks, not the full model:
 - it assumes active experts are device-resident, so the 3-4 GiB hot cache and CPU miss overlap still have to work.
 
 The result changes the feasibility: the GPU side is fast enough. The next gate is the real IQ2 MoE + q4 attention graph, then the cache/overlap. No end-to-end 40 claim yet.
+
+## PCIe cold-expert gate (final)
+
+Pinned host-to-device upload, 512 MiB x 5, measured **12.5 GB/s** on this machine. The i7-8700 platform is PCIe 3.0; the RX 6700 trains down to it.
+
+The 500K working set cannot hold all experts: 4.78 GB KV + 2.1 GB non-expert + 8.5 GB experts = 15.4 GB against 10 GB. A 3.4-4 GiB hot cache still leaves ~0.5 GB of cold active experts per token.
+
+| Path | 0.5 GB cold cost | Overlap with KV (15.3 ms) |
+|---|---:|---:|
+| PCIe 3.0 upload | 40.0 ms | **25.0 tok/s** |
+| CPU IQ1_S dequant (~7-14 GB/s) | 36-71 ms | 14-25 tok/s |
+
+The 40 tok/s target needs the cold stream under 25 ms, i.e. at least 20 GB/s on the expert path. This platform has 12.5 GB/s PCIe and a CPU dequant path below that. The GPU kernels (187/311 GB/s) are not the limit; the link and the 10 GB capacity are.
+
+**Conclusion:** 40 tok/s at 500K is not reachable on this RX 6700 10 GB + i7-8700 PCIe 3.0 machine with the IQ1_S/Q2_0 Inkling 2 Mini. A 24 GB GPU that holds all experts resident would remove the cold stream entirely; that is the hardware requirement. On this box, the verified best remains 128K at 19.76 tok/s (llama.cpp) and 500K at 8-10 tok/s (Strata).

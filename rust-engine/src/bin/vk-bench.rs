@@ -301,6 +301,32 @@ impl Gpu {
         unsafe { self.device.update_descriptor_sets(&writes, &[]) };
     }
 
+    fn copy_repeat(&self, src: &Buf, dst: &Buf, size: u64, repeats: u32) -> Result<f64> {
+        unsafe {
+            self.device.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            for _ in 0..repeats {
+                self.device.cmd_copy_buffer(
+                    self.cmd,
+                    src.buffer,
+                    dst.buffer,
+                    &[vk::BufferCopy::default().size(size)],
+                );
+            }
+            self.device.end_command_buffer(self.cmd)?;
+            let submit =
+                vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&self.cmd));
+            let start = Instant::now();
+            self.device
+                .queue_submit(self.queue, &[submit], vk::Fence::null())?;
+            self.device.queue_wait_idle(self.queue)?;
+            Ok(start.elapsed().as_secs_f64())
+        }
+    }
+
     fn dispatch_repeat(
         &self,
         pipe: &Pipe,
@@ -448,6 +474,39 @@ fn bench_stream(gpu: &Gpu) -> Result<f64> {
     Ok(gbs)
 }
 
+fn bench_upload(gpu: &Gpu) -> Result<f64> {
+    const SIZE: u64 = 512 * 1024 * 1024;
+    const REPEATS: u32 = 5;
+    let host = gpu.create_buffer(SIZE, vk::BufferUsageFlags::TRANSFER_SRC, true)?;
+    unsafe {
+        let ptr = gpu.device.map_memory(
+            host.memory,
+            0,
+            SIZE,
+            vk::MemoryMapFlags::empty(),
+        )?;
+        std::ptr::write_bytes(ptr as *mut u8, 0xAB, SIZE as usize);
+        gpu.device.unmap_memory(host.memory);
+    }
+    let dev = gpu.create_buffer(
+        SIZE,
+        vk::BufferUsageFlags::TRANSFER_DST | vk::BufferUsageFlags::STORAGE_BUFFER,
+        false,
+    )?;
+    gpu.copy_repeat(&host, &dev, SIZE, 1)?;
+    let secs = gpu.copy_repeat(&host, &dev, SIZE, REPEATS)?;
+    let gbs = REPEATS as f64 * SIZE as f64 / secs / 1e9;
+    println!(
+        "pinned PCIe upload: {} MiB x {}, {:.1} ms, {:.1} GB/s",
+        SIZE / (1 << 20),
+        REPEATS,
+        secs * 1e3,
+        gbs
+    );
+    println!("  projected 0.5 GB cold-expert stream: {:.1} ms", 0.5 / gbs * 1000.0);
+    Ok(gbs)
+}
+
 fn main() -> Result<()> {
     let gpu = Gpu::new()?;
     println!("GPU: {}\n", gpu.name);
@@ -457,9 +516,15 @@ fn main() -> Result<()> {
     println!();
     let moe_ms = 1.2 / moe_gbs * 1000.0;
     let kv_ms = 4.78 / stream_gbs * 1000.0;
-    println!("projection at 500K:");
+    println!("projection at 500K (all active experts device-resident):");
     println!("  serial:  {:.1} tok/s", 1000.0 / (moe_ms + kv_ms));
     println!("  overlap: {:.1} tok/s", 1000.0 / moe_ms.max(kv_ms));
-    println!("  target 40 tok/s needs the two reads under 25 ms total");
+    println!();
+    let upload_gbs = bench_upload(&gpu)?;
+    let cold_ms = 0.5 / upload_gbs * 1000.0;
+    println!("GPU-dequant cold-expert path:");
+    println!("  cold stream 0.5 GB: {cold_ms:.1} ms; GPU KV {kv_ms:.1} ms; overlap {:.1} tok/s",
+             1000.0 / cold_ms.max(kv_ms));
+    println!("  target 40 tok/s needs the cold stream and KV under 25 ms");
     Ok(())
 }
