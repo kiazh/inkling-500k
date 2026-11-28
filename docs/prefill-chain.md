@@ -1,3 +1,47 @@
+# Chunked prefill M2/M3: 4/24-layer chain, SWA fixed, 4-layer MoE
+
+## M3 addendum (2026-11-28): FFN/MoE for layers 0-3
+
+Added the real FFN for layers 0-3: router top-8 (`ffn_gate_inp` + `exp_probs_b`,
+bias selection, unbiased sigmoid weights x8), IQ1_S gate/up expert GEMM, SiTU,
+Q2_0 down expert GEMM, per-expert gate/up/down scales, weighted scatter sum,
+FFN depth mix (`ffn_res_query`), FFN post-conv. Experts are **grouped by expert**
+on the host after the GPU router: each expert's `n_e ~ 1024` tokens are gathered
+into a contiguous tile, one prefill GEMM runs over the tile, and the result is
+scattered/weighted back. The expert weight slice is selected by a `w_base`
+push-constant word offset, so all 128 experts share one descriptor set and one
+command buffer.
+
+New kernels: `router_top8_rows`, `gather_rows`, `scatter_add_rows`, `situ_rows`,
+`fill_zero`; `prefill_gemm.comp` gained a `w_base` push and a Q2_0 variant.
+
+16-token validation (same-input per layer):
+- MoE top-8 **ids exact** on all 4 layers; `eff_w` max_abs 4e-10.
+- Standalone expert checks: IQ1_S gate/up **cos 1.0**, SiTU **1.7e-6**, Q2_0
+  down **cos 1.0**.
+- blk.0-2 all stages strict; blk.3 has 10 stage diffs of 1e-2..3e-2 from the
+  earlier 1-2 q4 byte flips, not MoE wiring. Attention self-checks 2e-6.
+
+16K chunk, 4 layers 0-3, grouped MoE:
+
+| | chunk 0 | chunk 1 |
+|---|---:|---:|
+| wall | **3,644.7 ms = 4,495 tok/s** | 3,666.3 ms = 4,469 tok/s |
+| GPU sum | 3,599.6 ms | 3,620.7 ms |
+| attention-only M2 | 1,576.5 ms / 10,393 tok/s | 1,605.2 ms / 10,207 |
+
+MoE adds ~2.0 s per 4-layer 16K chunk (about 55% of the full layer time).
+Checkpoint slots grow to **21.05 MB** (FFN conv history included): 84.21 MB for
+4 layers, 634.3 ms write, 221.9 ms reload. Chunk-1 boundary **1.05e-5**.
+
+**24-layer MoE edge (exact):** layer 4's FFN uses `ffn_gate_up_exps` type **16
+(IQ2_XXS)** and `ffn_down_exps` type **40 (NVFP4)**. Those GEMM variants are not
+ported; `load_ffn` returns None for them. The 24-layer path is therefore kept
+attention-only (1,389 tok/s, M2). The 48-visit order additionally needs loop
+control and 48 slots. No 500K projection is updated from the 4-layer MoE result.
+
+---
+
 # Chunked prefill M2: 4/24-layer chain, SWA window fixed
 
 Status: measured on the idle RX 6700, 2026-11-28. This is a **prefill

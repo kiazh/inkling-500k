@@ -1,0 +1,68 @@
+#version 450
+
+// Batched MoE router: one workgroup per token, 128 experts.
+// Selection = sigmoid(logit)+bias (lowest index wins ties); weights = unbiased
+// sigmoid normalized over top-k * w_scale; also emits gu_scale and
+// eff_w = weight * down_scale for the selected experts.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer L { float logits[]; };
+layout(binding = 1) readonly buffer B { float bias[]; };
+layout(binding = 2) readonly buffer GS { float gu_scale[]; };
+layout(binding = 3) readonly buffer DS { float down_scale[]; };
+layout(binding = 4) buffer ID { uint ids[]; };
+layout(binding = 5) writeonly buffer EW { float eff_w[]; };
+layout(binding = 6) writeonly buffer GW { float gu_w[]; };
+
+layout(push_constant) uniform P {
+    uint n_expert;
+    uint n_used;
+    float w_scale;
+} p;
+
+shared float sel[128];
+shared float raw[128];
+shared uint used[128];
+
+float sigmoid_safe(float x) {
+    if (x >= 0.0) { return 1.0 / (1.0 + exp(-x)); }
+    float e = exp(x);
+    return e / (1.0 + e);
+}
+
+void main() {
+    uint tok = gl_WorkGroupID.x;
+    uint t = gl_LocalInvocationID.x;
+    uint lb = tok * p.n_expert;
+    if (t < p.n_expert) {
+        float l = logits[lb + t];
+        sel[t] = sigmoid_safe(l) + bias[t];
+        raw[t] = sigmoid_safe(l);
+        used[t] = 0u;
+    }
+    barrier();
+    uint ob = tok * p.n_used;
+    if (t == 0u) {
+        float sum = 0.0;
+        for (uint r = 0u; r < p.n_used; ++r) {
+            uint best = 0u;
+            float bs = -1e30;
+            for (uint i = 0u; i < p.n_expert; ++i) {
+                if (used[i] == 0u && (sel[i] > bs || (sel[i] == bs && i < best))) {
+                    bs = sel[i];
+                    best = i;
+                }
+            }
+            used[best] = 1u;
+            ids[ob + r] = best;
+            sum += raw[best];
+        }
+        float inv = sum > 0.0 ? 1.0 / sum : 0.0;
+        for (uint r = 0u; r < p.n_used; ++r) {
+            uint id = ids[ob + r];
+            float w = raw[id] * inv * p.w_scale;
+            gu_w[ob + r] = gu_scale[id];
+            eff_w[ob + r] = w * down_scale[id];
+        }
+    }
+}

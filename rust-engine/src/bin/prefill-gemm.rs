@@ -58,6 +58,7 @@ struct GemmPush {
     n_tokens: u32,
     x_stride: u32,
     y_stride: u32,
+    w_base: u32,
 }
 
 #[repr(C)]
@@ -587,7 +588,7 @@ impl MatGpu {
         let x = gpu.create_buffer(xsz, usage, false)?;
         let y = gpu.create_buffer(ysz, usage, false)?;
 
-        let gemm = gpu.pipe(mat.gemm_spv(), 4, 20)?;
+        let gemm = gpu.pipe(mat.gemm_spv(), 4, 24)?;
         if let Some(g) = &grid {
             gpu.bind(&gemm, &[&w, &x, &y, g]);
         } else {
@@ -668,6 +669,7 @@ fn run_case(
         n_tokens: m as u32,
         x_stride: mat.k,
         y_stride: mat.n_rows,
+        w_base: 0,
     };
     let groups = (
         (mat.n_rows + 127) / 128,

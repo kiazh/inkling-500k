@@ -37,6 +37,7 @@ layout(push_constant) uniform P {
     uint n_tokens;  // M
     uint x_stride;  // K
     uint y_stride;  // N
+    uint w_base;    // word offset of this expert/weight slice
 } p;
 
 const uint RT = 128u;   // rows per workgroup
@@ -90,7 +91,10 @@ void main() {
     bool rv = row < p.n_rows;
     uint dst = dr * RSTRIDE + dh * 16u;
 
-#if defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS)
+#if defined(TYPE_Q2_0)
+    const uint GPB = 2u;  // 32-value groups per 64-value Q2_0 block
+    uint wb_count = p.n_groups >> 1u;
+#elif defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS)
     const uint GPB = 8u;  // 32-value groups per 256-value weight block
     uint wb_count = p.n_groups >> 3u;
 #else
@@ -107,7 +111,7 @@ void main() {
 
         if (rv) {
 #if defined(TYPE_Q4)
-            uint base = (row * wb_count + wb) * 5u;
+            uint base = p.w_base + (row * wb_count + wb) * 5u;
             float d = unpackHalf2x16(w[base]).x;
             for (uint i = 0u; i < 16u; ++i) {
                 uint j = dh * 16u + i;
@@ -116,7 +120,7 @@ void main() {
                 ws[dst + i] = d * float(int(q) - 8);
             }
 #elif defined(TYPE_Q8)
-            uint base = (row * wb_count + wb) * 9u;
+            uint base = p.w_base + (row * wb_count + wb) * 9u;
             float d = unpackHalf2x16(w[base]).x;
             for (uint i = 0u; i < 16u; ++i) {
                 uint j = dh * 16u + i;
@@ -125,7 +129,7 @@ void main() {
                 ws[dst + i] = d * float(s8(q));
             }
 #elif defined(TYPE_Q6K)
-            uint base = (row * wb_count + wb) * 53u;
+            uint base = p.w_base + (row * wb_count + wb) * 53u;
             float d = unpackHalf2x16(w[base + 52u]).x;
             uint n = gg >> 2u;
             uint q = gg & 3u;
@@ -153,7 +157,7 @@ void main() {
             const uint WB = 36u;
             const uint QSB = 4u;
 #endif
-            uint base = (row * wb_count + wb) * WB;
+            uint base = p.w_base + (row * wb_count + wb) * WB;
             float d = unpackHalf2x16(w[base]).x;
             float dmin = unpackHalf2x16(w[base]).y;
             uint j = gg >> 1u;
@@ -176,7 +180,7 @@ void main() {
                 ws[dst + i] = dl * float(q) - ml;
             }
 #elif defined(TYPE_IQ3XXS)
-            uint base = (row * wb_count + wb) * 25u;
+            uint base = p.w_base + (row * wb_count + wb) * 25u;
             float d = unpackHalf2x16(w[base]).x;
             uint aux = w[base + 17u + gg];
             float db = d * (0.5 + float(aux >> 28u)) * 0.5;
@@ -191,13 +195,24 @@ void main() {
                 ws[dst + i] = db * float(v) * s;
             }
 #elif defined(TYPE_F32)
-            uint base = (row * wb_count + wb) * 32u;
+            uint base = p.w_base + (row * wb_count + wb) * 32u;
             for (uint i = 0u; i < 16u; ++i) {
                 uint j = dh * 16u + i;
                 ws[dst + i] = uintBitsToFloat(w[base + j]);
             }
+#elif defined(TYPE_Q2_0)
+            uint base = p.w_base + (row * wb_count + wb) * 5u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint gg = k32 & 1u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint l = dh * 16u + i;
+                uint v = gg * 32u + l;
+                uint byte = byte_at(base + 1u, v >> 2u);
+                uint q = (byte >> (2u * (v & 3u))) & 3u;
+                ws[dst + i] = d * (float(q) - 1.0);
+            }
 #elif defined(TYPE_IQ1S)
-            uint base = (row * wb_count + wb) * 13u;
+            uint base = p.w_base + (row * wb_count + wb) * 13u;
             float d = unpackHalf2x16(w[base]).x;
             uint qsw = w[base + 1u + gg];
             uint qhw = w[base + 9u + (gg >> 1u)];

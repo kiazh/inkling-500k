@@ -1,0 +1,25 @@
+#version 450
+
+// out[idx[base+i]][j] += w[base+i] * y[i][j]. One writer per output row in one
+// expert batch, so no atomics are needed; experts are dispatched sequentially.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Y { float y[]; };
+layout(binding = 1) readonly buffer IDX { uint idx[]; };
+layout(binding = 2) readonly buffer W { float w[]; };
+layout(binding = 3) buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    uint count;
+    uint base;
+} p;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= p.count * p.n) { return; }
+    uint r = i / p.n;
+    uint c = i % p.n;
+    uint dst = idx[p.base + r];
+    o[dst * p.n + c] += w[p.base + r] * y[i];
+}

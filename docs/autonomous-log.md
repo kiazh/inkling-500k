@@ -1,5 +1,34 @@
 # Autonomous log
 
+## 2026-11-28 M3: 4-layer MoE at 4,495 tok/s; 24-layer edge is IQ2/NVFP4
+
+Landed the real FFN/MoE for layers 0-3 on top of the attention chain: router
+top-8 (real gate_inp + bias), IQ1_S gate/up expert GEMM, SiTU, Q2_0 down,
+per-expert scales, weighted scatter sum, FFN depth mix and post-conv. Experts
+are grouped by expert (~1024 tokens each at 16K), gathered into contiguous
+tiles, and selected with a `w_base` push word offset so one descriptor set and
+one command buffer covers all 128 experts. New kernels: `router_top8_rows`,
+`gather_rows`, `scatter_add_rows`, `situ_rows`, `fill_zero`; `prefill_gemm`
+gained Q2_0 and `w_base`.
+
+Validation (16 tokens, same input): MoE top-8 **ids exact** on all 4 layers,
+eff_w max 4e-10; standalone IQ1_S gate/up cos 1.0, SiTU 1.7e-6, Q2_0 down
+cos 1.0; blk.0-2 strict, blk.3 1e-2..3e-2 from earlier q4 byte flips. Attention
+self-checks 2e-6.
+
+16K chunk, 4 layers: **wall 3,644.7 ms = 4,495 tok/s** (GPU sum 3,599.6);
+chunk 1 3,666.3 ms = 4,469. Attention-only was 10,393, so MoE adds ~2.0 s/chunk
+(55%). Checkpoint 21.05 MB/slot with FFN conv history: 84.21 MB, 634 ms write,
+222 ms reload; chunk-1 boundary 1.05e-5.
+
+**First 24-layer edge:** layer 4 gate/up is IQ2_XXS (type 16) and down is
+NVFP4 (type 40); those GEMM variants are not ported. The 24-layer path remains
+attention-only at 1,389 tok/s. The 48-visit order still needs loop control and
+48 slots. No 500K projection update from the 4-layer MoE result.
+
+Doc `docs/prefill-chain.md`; raw `run30-moe-full4-final.txt`,
+`run28-moe-small.txt`.
+
 ## 2026-11-28 M2 SWA fix: 24-layer 16K at 1,389 tok/s
 
 The "SWA window not restricting" result was a **reference bug**. `cpu_attention_rows`
