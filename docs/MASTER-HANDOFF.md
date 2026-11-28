@@ -17,9 +17,10 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the current measurements.** 50
-  needs early exit or a better sparse search; the real sparse 25% shared gate is 5.65%
-  attention-output error and ~13.4 ms/8 visits, not the 8 ms target. llama.cpp spec is
-  parked (0.136x at 4K).
+  is **not supported by any measured lever**: early exit is rejected (+72.8% perplexity),
+  sparse shared 25% costs 5.65% attention-output error for ~4-5 ms, llama.cpp spec is
+  0.136x, and loop reuse is illegal. The honest range is ~29-40 tok/s depending on how much
+  quality/sparse/head optimization is accepted.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -119,6 +120,17 @@ full top-256 chain 1.393 ms/layer = 11.14 ms/8. 128K real top-256 0.602 ms/layer
 4.81 ms/8. **<=8 ms at 500K is not met.** Shared 25% is ~13.4 ms/8 at measured rates;
 per-head 25% ~15 ms; 50% shared ~17 ms with 2.5% error. The per-block 32-candidate cap
 gives top-256 recall 0.036 on real data; a global-threshold selector is required.
+
+## 0e. Early exit rejected on quality
+
+`--override-kv inkling2_loop.loop.count=int:2` works: 36 visits, KV drops 25%, decode
+**+34%** (4K 33.41 -> 44.82 tok/s; 32K 30.41 -> 40.76; prompt 67.63 -> 90.63). But quality
+fails hard: 4K perplexity **8.3848 -> 14.4907 (+72.8%)**; 1K 3.3329 -> 7.4916 (+124.8%);
+generation degenerates into repetition. A count=4 control is also bad (14.0961, +68.1%),
+so 3 passes is the trained fixed point, not a convergence curve. Closed.
+
+Even if quality had held, count=2 is 5,609 MB/token = 45.5 tok/s at the 255 GB/s ceiling,
+or ~39-40 scaled from the 33.8 ms floor. Early exit alone was never 50.
 
 ## 1. Hardware and model
 
@@ -394,8 +406,8 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    (~15 ms/8); shared 25% q2 = **5.65% error** (~13.4 ms/8); <=8 ms not met. Next:
    global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/perplexity. If
    it cannot get under ~5% and ~13 ms, sparse alone cannot carry 50.
-5. Early exit: test `loop.count=2` vs 3 at 4K/32K. Removing one core pass saves ~0.69 GB
-   weights + ~1.16 GB KV -> ~5.6 GB/token, ~22 ms, ~45 tok/s at 255 GB/s. Quality gate.
+5. Early exit: **DONE, rejected.** count=2 is +34% speed but +72.8% perplexity and
+   degenerate output; count=4 is also +68%. Three passes is a trained fixed point.
 6. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy; only a native Rust
    multi-token verify kernel could revive it, after sparse KV.
@@ -443,19 +455,18 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 ## 10. Bottom line
 
-The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The expert
-path is not what the earlier notes said: the model mixes six expert types, **7.25 GB
-total, 0.453 GB active per pass**, and the loop runs **two passes**, so **0.906 GB
-active/token**. Five types now have kernels (IQ1_S 57, Q2_0 84, IQ2_XXS 125, IQ2_XS 118,
-IQ2_S 89 GB/s) and take ~8-9.6 ms over two passes; NVFP4 is missing (~1.4 ms estimate).
-Dense is ~1.7 GB/token. The serial floor is **~35.7 ms (~28 tok/s)**.
+The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The loop is
+**6 prelude + 3x12 core + 6 postlude**; exact traffic is **7.466 GB/token** (experts
+920 MB, dense/loop 1.89 GB, KV 4.655 GB). At 255 GB/s that is **29.3 ms = 34.2 tok/s
+ceiling**. The measured kernel floor is **33.8 ms = 29.6 tok/s**; two-queue overlap is
+negative and the best interleave is 30.3.
 
-The byte-overlap ceiling is **7.21 GB/token at 255 GB/s = 28.3 ms (35.3 tok/s)**. Hitting
-40 needs 288 GB/s aggregate, above the measured 272 GB/s q4-key pattern ceiling. Two-queue
-concurrency was measured and is **negative**: attention 17.54 + experts 9.25 = 27.07 ms
-concurrent vs 27.01 ms serial. The measured kernel floor is **33.8 ms (29.6 tok/s)**; best
-interleave 33.0 ms (30.3). **40 at 500K is not supported by the measurements on this card.**
-A 4.0 GB hot cache fits only by cutting workspace, and the 0.4 GB cold path needs a CPU
-expert path, not PCIe. 50 needs sparse KV or early exit; llama.cpp spec is parked, and a
-native Rust verify kernel is optional after sparse KV.
-The verified result remains **128K at 19.76 tok/s**.
+**40 at 500K is not supported by the measurements.** **50 is not supported by any measured
+lever either**: early exit costs +72.8% perplexity, shared 25% sparse KV costs 5.65%
+attention-output error for ~4-5 ms, llama.cpp spec decodes at 0.136x, and cross-pass weight
+reuse is illegal. The honest achievable range is **~29-40 tok/s** depending on how much
+quality/sparse/head tradeoff is accepted.
+
+The verified result on this machine remains **128K at 19.76 tok/s**. The Rust engine now
+runs all 24 physical layers in pass-0 order (36.24e-6 worst) and is completing the true
+48-visit graph; that is the remaining path to a measured, honest number — not 50 at 500K.

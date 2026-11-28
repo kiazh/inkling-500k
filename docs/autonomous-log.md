@@ -456,3 +456,14 @@ not 50. The 500K 29-30 tok/s floor is unchanged; sparse KV and engine work are
 the remaining levers. No 40/50 claim. Docs `docs/early-exit.md`; raw
 `results/raw/early-exit/` including summary.md and all logs; runner
 `scripts/early-exit-run.ps1`.
+
+## 2026-11-28 - Track H: early exit rejected
+
+loop.count=2 is accepted, 36 visits, KV -25%, decode +34% (4K 33.41 -> 44.82; 32K 30.41
+-> 40.76; prompt 67.63 -> 90.63). Quality fails: 4K PPL 8.3848 -> 14.4907 (+72.8%); 1K
+3.3329 -> 7.4916 (+124.8%); generation repeats. count=4 also bad (14.0961, +68.1%), so
+3 passes is a trained fixed point. Closed. Even if quality held, 5,609 MB/token = 45.5
+tok/s at 255 GB/s, ~39-40 scaled; not 50. Commit 7751dba; docs/early-exit.md.
+
+Verdict on 50 at 500K: not supported by any measured lever. Honest range ~29-40 tok/s
+depending on quality/sparse/head tradeoffs. Verified 128K 19.76 tok/s stands.
