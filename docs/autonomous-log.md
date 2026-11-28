@@ -627,10 +627,16 @@ greedy and temp-1.0 outputs.
 6,214.5 / 9,717.3 MiB, shared 1,851.7 / 1,851.0 / 5,078.7 / 1,575.9 MiB.
 ncmoe8 chosen (731 MiB dedicated headroom, 2.46 GB RAM free). Byte model
 5,161.9 MB/token = 20.24 ms = 49.4 tok/s at 255 GB/s; measured-rate estimate
-~40 tok/s. 500K cold run `xkv-cold-500k-global-ncmoe8` launched 01:27,
-500,010 tokens, 1,800 min budget. No 50 claim. 32K-context PPL is not
-measurable: llama-perplexity aborts `std::bad_alloc` above 4K context on stock
-and patched b12810. Docs `docs/cross-pass-kv.md`.
+~40 tok/s. 500K cold run `xkv-cold-500k-global-ncmoe8` (ub256) failed at
+122,880/500,010 (24.6%) after 10,765 s at 11.41 tok/s with
+`vk::Queue::submit: ErrorDeviceLost`; dedicated 9,996.7 MB, shared 1,940.9 MB,
+free RAM 6,008 MB, page file stable. This is a GPU-side device loss, not the
+baseline host-RAM failure (which stopped at 88,064 tokens / 17.6%). Retry
+`xkv-cold-500k-global-ncmoe8-ub128` reduces compute 1,362.77 -> 944.70 MiB and
+dedicated 9,509.4 -> 9,091.0 MiB (1,149 MiB headroom), launched 04:38. No 50
+claim. 32K-context PPL is not measurable: llama-perplexity aborts
+`std::bad_alloc` above 4K context on stock and patched b12810. Docs
+`docs/cross-pass-kv.md`.
 
 ## 2026-11-28 - 500K fits: global cross-pass KV sharing validated
 
@@ -753,3 +759,21 @@ dense gain within noise. One-buffer graph cannot allocate (500K server at 98,304
 8.51 GB local; graph 7.97 GiB). 23.37 tok/s stands. Commits 55a26ab, 6022117.
 
 Next: clean profile/rerun after 500K exits; then Track K PPL variants.
+
+## 2026-11-28 - 500K global-share ub256 failed at 122,880; ub128 retry running
+
+xkv-cold-500k-global-ncmoe8 (ub256) failed at **122,880 / 500,010 tokens (24.6%)** after
+11,040.94 s with k::Queue::submit: ErrorDeviceLost; prefill had decayed to 11.41 tok/s,
+page file stable (pf 3,115 -> 3,071 MiB). Better than the old 88,064 baseline but not a
+pass.
+
+New allocation at ub128/ncmoe8: KV 2,200.50 + 56.25 MiB, compute 944.70 + 369.94, 26
+splits, adapter dedicated max 9,091 MiB, shared 1,412.5, available min 2,040.7. This is
+the retry path with more headroom.
+
+At 04:33:42 the ub128 retry xkv-cold-500k-global-ncmoe8-ub128 was launched (port 8131,
+ctx 500512, ncmoe8, ub128, 1,800 min). A kv-precision waiter is queued behind it. Work is
+active; no new job launched by this checkpoint.
+
+Track E M13 dense fix is validated, but the clean one-buffer rerun is blocked until the
+500K retry exits; 23.37 tok/s stands. No 40/50 claim.
