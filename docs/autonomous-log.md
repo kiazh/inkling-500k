@@ -842,3 +842,10 @@ xkv-cold-500k-global-ncmoe8-ub128c (PID 15056, port 8133) ready 12.98 s. Load: a
 prefill 12,288 tokens at 26.74 tok/s (459.6 s), 14,336 at 26.31 (545 s); adapter 9,174 /
 1,398, available 1,543, pagefile 3,417 (stable). A watcher logs any foreign GPU process;
 none. No decode yet. No 40/50 claim.
+
+## 2026-11-28 - ub128c 500K progress: 94K, 16.74 tok/s
+
+Clean ub128 run at 94,208 / 500,010 tokens, 5,626 s, 16.74 tok/s; pagefile 3,122 MiB,
+2,434 MiB free. It has passed the old 88,064 wall and is approaching the 122,880 ub256
+failure point with much more headroom (2.4 GB free vs ~0.9 GB). No failure. At the current
+rate, remaining ~6.7 h. Active; no new job launched by this checkpoint. No 40/50 claim.
