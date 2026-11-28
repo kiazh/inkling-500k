@@ -26,6 +26,10 @@
 //   glslc --target-env=vulkan1.3 -O -DWG=256 -DQPT=4 shaders\attn_prefill.comp -o shaders\attn_prefill_64.spv
 //   glslc --target-env=vulkan1.3 -O -DWG=256 -DQPT=8 shaders\attn_prefill.comp -o shaders\attn_prefill_128.spv
 
+#ifndef WINDOW
+#define WINDOW 0
+#endif
+
 #ifndef WG
 #define WG 256
 #endif
@@ -50,6 +54,7 @@ layout(push_constant) uniform PC {
     uint n_kv_heads;
     uint hd;
     uint extent;
+    uint window;        // 0 = global, else SWA width
     uint q0;
     uint n_q;
     float scale;
@@ -181,7 +186,14 @@ void main() {
 
     uint kvbase = (kv * p.max_keys) * KW;
 
-    for (uint kt = 0u; kt <= qlast; kt += BK) {
+    // SWA: no query in this workgroup can see a key older than qbase+1-window.
+    uint kstart = 0u;
+    if (WINDOW != 0u) {
+        uint lo = (qbase + 1u > WINDOW) ? (qbase + 1u - WINDOW) : 0u;
+        kstart = 0u;
+    }
+
+    for (uint kt = kstart; kt <= qlast; kt += BK) {
         uint kend = min(kt + BK, p.n_keys);
         uint nw = (kend - kt) * KW;
         uint gbase = kvbase + kt * KW;
@@ -201,12 +213,17 @@ void main() {
             deqv8(sb, lane, vvv);
 
             bool before = kk < qbase;
+#if WINDOW == 0
             [[unroll]]
+#else
+            [[dont_unroll]]
+#endif
             for (int t = 0; t < QPT; ++t) {
                 uint qi = qbase + cl * uint(QPT) + uint(t);
                 if (!before && kk > qi) {
                     continue;
                 }
+                bool in_window = (WINDOW == 0u) || (kk + WINDOW > qi);
                 float dot = qreg[t][0] * kvv[0] + qreg[t][1] * kvv[1]
                           + qreg[t][2] * kvv[2] + qreg[t][3] * kvv[3]
                           + qreg[t][4] * kvv[4] + qreg[t][5] * kvv[5]
@@ -223,7 +240,14 @@ void main() {
                     }
                 }
                 float s = subgroupClusteredAdd(dot + bias, 16u);
-                float score = s * p.scale * tauv[t];
+                // Out-of-window keys get -inf; they fall through the online
+                // softmax with pnew = 0. Assign the default separately: this
+                // driver dropped the false arm of the ternary in the unrolled
+                // loop and reused the previous key's score.
+                float score = -1e30;
+                if (in_window) {
+                    score = s * p.scale * tauv[t];
+                }
 
                 float m = mx[t];
                 float pnew;

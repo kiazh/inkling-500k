@@ -72,6 +72,7 @@ struct GemmPush {
 struct RmsPush {
     n: u32,
     eps: f32,
+    row0: u32,
 }
 
 #[repr(C)]
@@ -118,6 +119,7 @@ struct AttnPush {
     n_kv_heads: u32,
     hd: u32,
     extent: u32,
+    window: u32,
     q0: u32,
     n_q: u32,
     scale: f32,
@@ -263,10 +265,11 @@ fn conv_step(
             + (w[0 + 4 * c] as f64) * h2;
         if let Some(dt) = dyn_taps {
             let head = c / (n_ch / n_heads);
-            s += (dt[head] as f64) * cur;
-            s += (dt[n_heads + head] as f64) * h0;
-            s += (dt[2 * n_heads + head] as f64) * h1;
-            s += (dt[3 * n_heads + head] as f64) * h2;
+            // true model layout [lag][head]: dynamic = reshape(4, n_heads, tokens)
+            s += (dt[head * 4] as f64) * cur;
+            s += (dt[head * 4 + 1] as f64) * h0;
+            s += (dt[head * 4 + 2] as f64) * h1;
+            s += (dt[head * 4 + 3] as f64) * h2;
         }
         out[c] = (s * inv_scale as f64) as f32;
     }
@@ -639,11 +642,11 @@ impl Layer {
         let gate = MatGpu::new(gpu, &mats.gate, &dnq, m)?;
         let o = MatGpu::new(gpu, &mats.o, &dgated, m)?;
 
-        let p_norm_q = gpu.pipe(RMS_W_SPV, 3, 8)?;
+        let p_norm_q = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_q, &[&dx, &mats.q_inp_norm_buf, &dnq]);
-        let p_norm_k = gpu.pipe(RMS_W_SPV, 3, 8)?;
+        let p_norm_k = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_k, &[&dx, &mats.k_inp_norm_buf, &dnk]);
-        let p_norm_v = gpu.pipe(RMS_W_SPV, 3, 8)?;
+        let p_norm_v = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_v, &[&dx, &mats.v_inp_norm_buf, &dnv]);
 
         let p_head_q = gpu.pipe(HEAD_ROWS_SPV, 3, 20)?;
@@ -667,7 +670,7 @@ impl Layer {
         let p_append_v = gpu.pipe(Q4_ROWS_SPV, 2, 16)?;
         gpu.bind(&p_append_v, &[&dvr, &dvcache]);
 
-        let p_attn = gpu.pipe(ATTN64_SPV, 7, 56)?;
+        let p_attn = gpu.pipe(ATTN64_SPV, 7, 60)?;
         gpu.bind(&p_attn, &[&dqc, &dkcache, &dvcache, &drc, &rel_bias_b, &sink.y, &dattn]);
 
         let p_sigmul = gpu.pipe(SIGMUL_SPV, 3, 4)?;
@@ -691,7 +694,7 @@ impl Layer {
             gpu.ts_reset(cmd);
             gpu.ts_write(cmd, 0);
         }
-        let rp = RmsPush { n: 2304, eps: self.eps };
+        let rp = RmsPush { n: 2304, eps: self.eps, row0: 0 };
         gpu.dispatch(cmd, &self.p_norm_q, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
         gpu.dispatch(cmd, &self.p_norm_k, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
         gpu.dispatch(cmd, &self.p_norm_v, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
@@ -757,6 +760,7 @@ impl Layer {
             n_kv_heads: NKV as u32,
             hd: HD as u32,
             extent: EXTENT,
+            window: 0,
             q0: q0 as u32,
             n_q: m as u32,
             scale: 1.0 / (HD as f32).sqrt(),

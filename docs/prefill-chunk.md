@@ -6,6 +6,19 @@ Only one real global layer (`blk.5`) runs, and only its attention sublayer:
 FFN/MoE, depth mix, loop control, the output head and sampling are not included.
 40/50 tok/s is not claimed.
 
+M2 continuation: `docs/prefill-chain.md` chains real layers 0-3 and the 24
+pass-0 layers with the depth mix. Its first failing edge is the SWA 1024 window
+at 16K (`q0=1024`, cos 0.7819 vs f64), not a type or depth-mix issue.
+
+**2026-11-28 correction (dynamic conv order).** `conv_rows.comp` and the f64
+reference now use the true model layout `dyn[head*4 + lag]` from
+`inkling2.cpp` (the M9 fix), not the earlier lag-major order. `run15-full-dynfix.txt`
+revalidates the M1 chain: attention 1.764e-5, post conv 1.068e-4, q4 KV 0
+mismatches, 954.3 ms / 17,169 tok/s, checkpoint 84.09 MB in 114.6 ms, reload
+210.2 ms. The earlier `layer-seq --cpu-only` cross-check (run13) used the old
+lag-major taps and is superseded for `blk.5`'s dynamic conv; the other stages
+still match at 1e-5.
+
 ## TL;DR
 
 - A 16K-token chunk through real `blk.5` weights takes **954.0 ms = 17,173
@@ -114,10 +127,11 @@ The q4 check has two independent comparisons: GPU bytes vs q4 of the GPU
 pre-cache vectors (quantizer), and GPU bytes vs the CPU pipeline's q4 bytes
 (end-to-end); both are 0 differences.
 
-External check: our CPU reference's post-conv output for t=0..7 matches
+Pre-fix external check: our CPU reference's post-conv output for t=0..7 matched
 `layer-seq --layer 5 --n 8 --cpu-only` to ~1e-5 on the 2,304-value sum
-(`run13-layer-seq-cpu.txt`); e.g. t=0 `2.035174767e2` vs `2.035174660e2`,
-t=7 `-9.456544017e1` vs `-9.456542119e1`. That is the existing decode/CPU path.
+(`run13-layer-seq-cpu.txt`), e.g. t=0 `2.035174767e2` vs `2.035174660e2`.
+After the dynamic-conv order correction both sides use different tap orders for
+`blk.5`; the corrected GPU/CPU pair is the reference now (`run15-full-dynfix.txt`).
 
 ## 3. 16K chunk timing
 

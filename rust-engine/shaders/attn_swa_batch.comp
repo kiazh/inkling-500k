@@ -1,0 +1,127 @@
+#version 450
+
+// Batched SWA attention: one workgroup per (head, query), 128 lanes cover the
+// head dim. Reads the last <=1024 keys directly from the engine q4 cache.
+// Math contract is the same as attn_prefill / attn_multikey:
+//   score = (dot(q,k)/sqrt(128) + rel_bias[16*dd+j] . r) * tau
+//   sink is an extra logit; causal; window = 1024.
+// Grid: (n_heads, n_q, 1). Q/R/sink are per query, output is per query.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer R { float r[]; };
+layout(binding = 4) readonly buffer RB { float rb[]; };
+layout(binding = 5) readonly buffer S { float sink[]; };
+layout(binding = 6) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint window;
+    uint extent;
+    float scale;
+    uint q0;
+    uint n_q;
+    float tau_alpha;
+    uint tau_floor;
+} p;
+
+shared float red[128];
+shared float probs[1024];
+
+uint kbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (k[base] >> 16u) : k[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+
+uint vbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (v[base] >> 16u) : v[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+
+int knib(uint base, uint i) {
+    uint j = i & 31u;
+    uint b = kbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+int vnib(uint base, uint i) {
+    uint j = i & 31u;
+    uint b = vbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+void main() {
+    uint head = gl_WorkGroupID.x;
+    uint row = gl_WorkGroupID.y;
+    uint lane = gl_LocalInvocationID.x;
+    if (head >= p.n_heads || row >= p.n_q) {
+        return;
+    }
+    uint qi = p.q0 + row;
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = head / n_rep;
+
+    uint qb = (row * p.n_heads + head) * p.hd;
+    float qv = q[qb + lane];
+    uint rbase = (row * p.n_heads + head) * 16u;
+    float sink0 = sink[row * p.n_heads + head];
+
+    uint start = (qi + 1u > 1024u) ? (qi + 1u - 1024u) : 0u;
+    uint n = qi - start + 1u;
+    if (n > 1024u) { n = 1024u; }
+
+    float tau = 1.0;
+    float posp1 = float(qi + 1u);
+    if (posp1 > float(p.tau_floor)) {
+        tau = 1.0 + p.tau_alpha * log(posp1 / float(p.tau_floor));
+    }
+
+    for (uint s = start; s <= qi; ++s) {
+        uint base = ((kv * p.max_keys + s) * 4u + lane / 32u) * 5u;
+        float kd = unpackHalf2x16(k[base]).x;
+        float dot = qv * kd * float(knib(base, lane));
+        red[lane] = dot;
+        barrier();
+        for (uint st = 64u; st > 0u; st >>= 1u) {
+            if (lane < st) { red[lane] += red[lane + st]; }
+            barrier();
+        }
+        if (lane == 0u) {
+            uint dd = qi - s;
+            float bias = 0.0;
+            if (dd < p.extent) {
+                for (uint j = 0u; j < 16u; ++j) {
+                    bias += rb[16u * dd + j] * r[rbase + j];
+                }
+            }
+            probs[s - start] = (red[0] * p.scale + bias) * tau;
+        }
+        barrier();
+    }
+    if (lane == 0u) {
+        float m = sink0;
+        for (uint i = 0u; i < n; ++i) { m = max(m, probs[i]); }
+        float den = exp(sink0 - m);
+        for (uint i = 0u; i < n; ++i) { den += exp(probs[i] - m); }
+        float inv = den > 0.0 ? 1.0 / den : 0.0;
+        for (uint i = 0u; i < n; ++i) { probs[i] = exp(probs[i] - m) * inv; }
+    }
+    barrier();
+    float acc = 0.0;
+    for (uint s = start; s <= qi; ++s) {
+        uint base = ((kv * p.max_keys + s) * 4u + lane / 32u) * 5u;
+        float vd = unpackHalf2x16(v[base]).x;
+        acc += probs[s - start] * vd * float(vnib(base, lane));
+    }
+    o[qb + lane] = acc;
+}

@@ -55,6 +55,7 @@ struct Push {
     n_kv_heads: u32,
     hd: u32,
     extent: u32,
+    window: u32,
     q0: u32,
     n_q: u32,
     scale: f32,
@@ -382,6 +383,7 @@ fn push_for(n_keys: usize, q0: usize, n_q: usize) -> Push {
         n_kv_heads: NKV as u32,
         hd: HD as u32,
         extent: EXTENT,
+        window: 0,
         q0: q0 as u32,
         n_q: n_q as u32,
         scale: 1.0 / (HD as f32).sqrt(),
@@ -493,11 +495,11 @@ fn main() -> Result<()> {
     gpu.upload(&dsk, &sk)?;
     gpu.upload(&dsv, &sv)?;
 
-    let p128 = gpu.pipe(ATTN128_SPV, 7, 56)?;
+    let p128 = gpu.pipe(ATTN128_SPV, 7, 60)?;
     gpu.bind(&p128, &[&sset.q, &dsk, &dsv, &sset.r, &sset.rb, &sset.sink, &sset.out]);
-    let p64 = gpu.pipe(ATTN64_SPV, 7, 56)?;
+    let p64 = gpu.pipe(ATTN64_SPV, 7, 60)?;
     gpu.bind(&p64, &[&sset.q, &dsk, &dsv, &sset.r, &sset.rb, &sset.sink, &sset.out]);
-    let p128w = gpu.pipe(ATTN128W_SPV, 7, 56)?;
+    let p128w = gpu.pipe(ATTN128W_SPV, 7, 60)?;
     gpu.bind(&p128w, &[&sset.q, &dsk, &dsv, &sset.r, &sset.rb, &sset.sink, &sset.out]);
 
     // attn_fast path for the cross-check.
@@ -622,11 +624,11 @@ fn main() -> Result<()> {
     gpu.upload(&dbv, &bv)?;
     println!("  uploaded in {:.2} s", t_up.elapsed().as_secs_f64());
 
-    let b128 = gpu.pipe(ATTN128_SPV, 7, 56)?;
+    let b128 = gpu.pipe(ATTN128_SPV, 7, 60)?;
     gpu.bind(&b128, &[&bset.q, &dbk, &dbv, &bset.r, &bset.rb, &bset.sink, &bset.out]);
-    let b64 = gpu.pipe(ATTN64_SPV, 7, 56)?;
+    let b64 = gpu.pipe(ATTN64_SPV, 7, 60)?;
     gpu.bind(&b64, &[&bset.q, &dbk, &dbv, &bset.r, &bset.rb, &bset.sink, &bset.out]);
-    let b128w = gpu.pipe(ATTN128W_SPV, 7, 56)?;
+    let b128w = gpu.pipe(ATTN128W_SPV, 7, 60)?;
     gpu.bind(&b128w, &[&bset.q, &dbk, &dbv, &bset.r, &bset.rb, &bset.sink, &bset.out]);
 
     println!("\n== benchmark: one global layer, causal, prefix = n_keys = {} ==", n_keys);

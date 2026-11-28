@@ -1,5 +1,36 @@
 # Autonomous log
 
+## 2026-11-28 M2 chain: 4 layers + 24 types, SWA window is the edge
+
+`prefill-chain` chains real physical layers with the attention-input depth mix,
+residual/block-start state, real per-layer KV/conv slots and append-only
+checkpoints. New batched kernels: `depth_mix_rows`, `attn_swa_batch`, Q5_K/Q4_K/
+IQ3_XXS prefill GEMM variants. The global 3-query depth mix exposed a real bug
+in `rms_rows_w` (input and output shared one row offset, writing K/V norm planes
+out of bounds); fixed.
+
+Correctness, 16 tokens, same-input per layer: 4 layers worst stage **6.3e-5**,
+attention self-check **1.4-2.9e-6**, q4 quantizer exact. 24 pass-0 layers:
+all Q8/Q6_K/Q5_K/Q4_K/IQ3_XXS types and the 3-query global depth mix run;
+attention self-checks 1.9-4.8e-6 on all 24. A few layers differ downstream by
+1e-3..2e-1 after 1-2 q4 byte flips versus the CPU pre-cache vectors (f32 vs f64
+rounding), not a wiring error.
+
+16K: 4 layers 0-3, **10,764 ms = 1,522 tok/s** with the per-query SWA fallback;
+**1,565 ms = 10,469 tok/s** with the fast batched SWA (run7). 4 real KV slots
+**21.02 MB each = 84.09 MB**, write 625.7 ms, reload 207.1 ms; chunk 1 continues
+at 10,961 ms.
+
+**First failing edge:** SWA window at positions >=1024. q0=0/512 pass
+(1.4e-6/7.2e-6); **q0=1024 max_abs 8.17, cos 0.7819** vs the f64 1024-window,
+while the same output matches full-prefix at cos 0.9995. The window is not
+restricting at 16K; both SWA kernels show it. Largest correct chunk prefix is
+512 queries. The global path is correct (window=0 at q0=16376: 6.9e-5). FFN/MoE,
+output mix/head and the 48-visit loop remain out. No 40/50 claim.
+
+Doc `docs/prefill-chain.md`; raw `results/raw/prefill-chain/run14-full4.txt`,
+`run13-24-small.txt`, `run7-full4.txt`.
+
 ## 2026-11-28 Chunked prefill lands: 16K blk.5 layer, 84 MB KV checkpoint
 
 `prefill-chunk` runs a real 16K-token chunk through one global layer (`blk.5`,

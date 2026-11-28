@@ -24,7 +24,12 @@ layout(local_size_x = 256) in;
 layout(binding = 0) readonly buffer W { uint w[]; };
 layout(binding = 1) readonly buffer X { float x[]; };
 layout(binding = 2) writeonly buffer Y { float y[]; };
+#if defined(TYPE_IQ3XXS)
+layout(binding = 3) readonly buffer G { uint g[]; };
+layout(binding = 4) readonly buffer SG { uint sg[]; };
+#else
 layout(binding = 3) readonly buffer G { uvec2 g[]; };
+#endif
 
 layout(push_constant) uniform P {
     uint n_rows;    // N
@@ -57,6 +62,22 @@ int grid8(uvec2 gv, uint e) {
     return s8(v & 0xFFu);
 }
 
+// Q4_K / Q5_K 6-bit scale/min packing (same smin as layer-attn's CPU ref).
+void qk_smin(uint sw, uint j, out uint sc, out uint mn) {
+    uint b0 = (w[sw + (j >> 2u)] >> (8u * (j & 3u))) & 0xFFu;
+    if (j < 4u) {
+        uint b1 = (w[sw + ((j + 4u) >> 2u)] >> (8u * ((j + 4u) & 3u))) & 0xFFu;
+        sc = b0 & 63u;
+        mn = b1 & 63u;
+    } else {
+        uint b1 = (w[sw + ((j + 4u) >> 2u)] >> (8u * ((j + 4u) & 3u))) & 0xFFu;
+        uint bm = (w[sw + ((j - 4u) >> 2u)] >> (8u * ((j - 4u) & 3u))) & 0xFFu;
+        uint bp = (w[sw + (j >> 2u)] >> (8u * (j & 3u))) & 0xFFu;
+        sc = (b1 & 0xFu) | ((bm >> 6u) << 4u);
+        mn = (b1 >> 4u) | ((bp >> 6u) << 4u);
+    }
+}
+
 void main() {
     uint tid = gl_LocalInvocationID.x;
     uint row0 = gl_WorkGroupID.x * RT;
@@ -69,7 +90,7 @@ void main() {
     bool rv = row < p.n_rows;
     uint dst = dr * RSTRIDE + dh * 16u;
 
-#if defined(TYPE_Q6K) || defined(TYPE_IQ1S)
+#if defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS)
     const uint GPB = 8u;  // 32-value groups per 256-value weight block
     uint wb_count = p.n_groups >> 3u;
 #else
@@ -121,6 +142,53 @@ void main() {
                 uint quant = (nib & 0xFu) | (hv << 4u);
                 float s = float(s8(byte_at(sc, dh + 2u * q)));
                 ws[dst + i] = d * s * float(int(quant) - 32);
+            }
+#elif defined(TYPE_Q4K) || defined(TYPE_Q5K)
+#if defined(TYPE_Q5K)
+            const uint Q5 = 1u;
+            const uint WB = 44u;
+            const uint QSB = 12u;
+#else
+            const uint Q5 = 0u;
+            const uint WB = 36u;
+            const uint QSB = 4u;
+#endif
+            uint base = (row * wb_count + wb) * WB;
+            float d = unpackHalf2x16(w[base]).x;
+            float dmin = unpackHalf2x16(w[base]).y;
+            uint j = gg >> 1u;
+            uint hbit = gg & 1u;
+            uint sc, mn;
+            qk_smin(base + 1u, 2u * j + hbit, sc, mn);
+            float dl = d * float(sc);
+            float ml = dmin * float(mn);
+            uint qsbase = base + QSB;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint l = dh * 16u + i;
+                uint byte = byte_at(qsbase, j * 32u + l);
+                uint q = (hbit == 0u) ? (byte & 0xFu) : (byte >> 4u);
+                if (Q5 != 0u) {
+                    uint qh = byte_at(base + 4u, l);
+                    if ((qh & (1u << (2u * j + hbit))) != 0u) {
+                        q += 16u;
+                    }
+                }
+                ws[dst + i] = dl * float(q) - ml;
+            }
+#elif defined(TYPE_IQ3XXS)
+            uint base = (row * wb_count + wb) * 25u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint aux = w[base + 17u + gg];
+            float db = d * (0.5 + float(aux >> 28u)) * 0.5;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint jj = p & 7u;
+                uint qs = byte_at(base + 1u, gg * 8u + 2u * l + (jj >> 2u));
+                uint gv = g[qs];
+                uint v = (gv >> (8u * (jj & 3u))) & 0xFFu;
+                float s = ((sg[(aux >> (7u * l)) & 127u] >> jj) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = db * float(v) * s;
             }
 #elif defined(TYPE_F32)
             uint base = (row * wb_count + wb) * 32u;
