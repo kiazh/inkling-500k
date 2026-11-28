@@ -10,3 +10,12 @@ path = "src/main.rs"
 [[bin]]
 name = "budget"
 path = "src/bin/budget.rs"
+
+[[bin]]
+name = "vk-bench"
+path = "src/bin/vk-bench.rs"
+
+[dependencies]
+ash = { version = "0.38", features = ["loaded"] }
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive"] }

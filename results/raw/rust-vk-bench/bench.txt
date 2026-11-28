@@ -1,0 +1,14 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+
+q4 GEMV: 180.0 MiB/dispatch, 20 dispatches, 20.1 ms, 187.5 GB/s, y[0]=-4608.0
+  projected MoE read (1.2 GB/token): 6.4 ms
+
+stream: 256 MiB x 16, 13.8 ms, 311.8 GB/s
+  projected 500K q4 KV read (4.78 GB/token): 15.3 ms
+
+projection at 500K:
+  serial:  46.0 tok/s
+  overlap: 65.2 tok/s
+  target 40 tok/s needs the two reads under 25 ms total

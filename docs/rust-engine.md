@@ -47,3 +47,22 @@ rust-engine/
 ```
 
 No external crates yet, so the parser builds on stable Rust with no network.
+
+## Measured microbenchmarks (2026-11-27, RX 6700)
+
+Rust + Vulkan, RX 6700, ash 0.38, glslc:
+
+| Kernel | Effective bandwidth | Projected 500K cost |
+|---|---:|---:|
+| q4 MoE GEMV (180 MiB/dispatch x20) | **187.2 GB/s** | 1.2 GB active = 6.4 ms |
+| q4 KV stream (256 MiB x16) | **311.5 GB/s** | 4.78 GB KV = 15.3 ms |
+
+Serial projection: **46.0 tok/s**. Overlapped: **65.2 tok/s**. The target 40 tok/s needs the two reads under 25 ms; the measured serial total is 21.7 ms.
+
+These are kernel microbenchmarks, not the full model:
+
+- the GEMV uses q4 blocks, not the IQ2/IQ1 expert gather;
+- the KV kernel is a streaming read, not softmax attention;
+- it assumes active experts are device-resident, so the 3-4 GiB hot cache and CPU miss overlap still have to work.
+
+The result changes the feasibility: the GPU side is fast enough. The next gate is the real IQ2 MoE + q4 attention graph, then the cache/overlap. No end-to-end 40 claim yet.

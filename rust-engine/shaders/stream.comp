@@ -1,0 +1,37 @@
+#version 450
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer D { uint d[]; };
+layout(binding = 1) writeonly buffer O { uint o[]; };
+
+layout(push_constant) uniform P {
+    uint n_words;
+    uint per_wg;
+} p;
+
+shared uint red[256];
+
+void main() {
+    uint wg = gl_WorkGroupID.x;
+    uint base = wg * p.per_wg;
+    uint tid = gl_LocalInvocationID.x;
+    uint acc = 0u;
+    for (uint i = tid; i < p.per_wg; i += 256u) {
+        uint idx = base + i;
+        if (idx < p.n_words) {
+            acc += d[idx];
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint s = 128u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            red[tid] += red[tid + s];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        o[wg] = red[0];
+    }
+}

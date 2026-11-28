@@ -1,0 +1,49 @@
+#version 450
+
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+shared float red[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x + gl_WorkGroupID.y * 65535u;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    float acc = 0.0;
+    uint row_base = row * p.n_blocks * 5u;
+    for (uint b = tid; b < p.n_blocks; b += 64u) {
+        uint base = row_base + b * 5u;
+        float d = unpackHalf2x16(w[base]).x;
+        float a = 0.0;
+        uint xb = b * 32u;
+        for (uint j = 0u; j < 4u; ++j) {
+            uint q = w[base + 1u + j];
+            for (uint k = 0u; k < 8u; ++k) {
+                int v = int((q >> (4u * k)) & 0xFu) - 8;
+                a += float(v) * x[xb + j * 8u + k];
+            }
+        }
+        acc += d * a;
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            red[tid] += red[tid + s];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red[0];
+    }
+}
