@@ -262,15 +262,25 @@ M3 extends the engine to sequences and multiple layers:
 | Visit plan | 48 visits, 48 slots, 8 global / 40 SWA; q4 KV 240 MiB at 4K, 4.82 GiB at 500K |
 | Sampler stub | greedy, temp, top-k, top-p, seeded draw; self-test passes |
 
-M4 progress (commits `7528314`, `46315a3`): NVFP4 / Q4_K / Q5_K / IQ3_XXS kernels are
-validated on real GGUF rows (2.66e-3, 4.50e-7, 3.52e-7, 3.37e-7). 4K online-softmax
-attention: 7.75e-8 global (**3.665 ms**, to be clarified as prefill vs decode), 1.07e-7
-SWA-1024. Full 201024-row IQ4_XS head: 7.75e-7; sampler greedy 153973. A 4-layer prefix
-0-3 runs at **3.82e-6** final, top-8 exact, including Q5_K and Q6_K.
+M4 complete (`7528314`, `46315a3`, `a6de1ec`):
 
-Still missing for 24 layers: general depth mix, the global-layer path, loop control,
-the 48-slot state manager, and batched 4K prefill. Those are graph work, not kernel
-correctness.
+| M4 item | Result |
+|---|---|
+| NVFP4 down, real rows | **2.66e-3**, 45.3 GB/s (0.084 GB active = **1.85 ms**) |
+| Q4_K attn_q / Q5_K attn_k | 4.50e-7 / 3.52e-7 |
+| IQ3_XXS q (layers 20-22) | 3.37e-7 |
+| 4K online-softmax attention | correctness-grade only: 3.665 ms global, 2.434 ms SWA, 1-2 GB/s |
+| Full 201024-row IQ4_XS head | 7.75e-7, **40 GiB/s** (0.006 s kernel; ~6 ms/token resident) |
+| 4-layer prefix 0-3 | **3.82e-6**, top-8 exact, Q5_K/Q6_K included |
+
+The online 4K attention kernel is for correctness, not speed. The 24-layer 4K run must use
+the fast q4 attention kernel for decode, or the 4K graph will be dominated by 3.6 ms per
+global layer. The head kernel at 40 GiB/s is also a target (q4 GEMV reaches 187 GB/s).
+
+Remaining 24-layer blockers: general depth mix over 3-5 states and 3 queries; global
+layers 5/11/17/23 with separate Q/K/V norms, dynamic conv taps, tau and 3-query mix; loop
+control for core visits 2-3 (`msg_query`, `ctrl_down [4608,64]`, gain/forget); 48-slot
+KV/conv state manager; batched 4K prefill; 24-layer output mix.
 
 Commands:
 
@@ -302,9 +312,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M4 kernels done (NVFP4/Q4_K/Q5_K/IQ3_XXS, full head, sampler);
-   4-layer prefix 3.82e-6. Remaining graph work: general depth mix, global-layer path,
-   loop control, 48-slot state manager, batched 4K prefill; then the 24-layer 4K run.
+3. Engine Track E: M4 done (all type kernels, full head, 4-layer prefix 3.82e-6). M5:
+   general depth mix, global-layer path, loop control, 48-slot state manager, batched 4K
+   prefill, fast 4K attention (the online kernel is correctness-only), head kernel >100
+   GiB/s, then the 24-layer 4K end-to-end run.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust

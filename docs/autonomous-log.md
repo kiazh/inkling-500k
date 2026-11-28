@@ -159,6 +159,17 @@ Remaining for 24 layers: general depth mix, global-layer path, loop control, 48-
 state manager, batched 4K prefill. GPU is held by Track A's 128K sparse dump (PID 17864,
 92% 3D, ~7.3 GB WS); NVFP4 GB/s and head revalidation wait for an idle window.
 
+## 2026-11-27 late - Track E M4 complete
+
+NVFP4 down **2.66e-3**, **45.3 GB/s** (0.084 GB active = 1.85 ms). Q4_K/Q5_K/IQ3_XXS
+validated (4.50e-7/3.52e-7/3.37e-7). 4K online attention is correctness-only: 3.665 ms
+global, 2.434 ms SWA, 1-2 GB/s; the fast q4 kernel must be wired for 4K decode. Full
+201024-row IQ4_XS head 7.75e-7, **40 GiB/s** (6 ms/token resident); optimize. 4-layer
+prefix 0-3 **3.82e-6**, top-8 exact. Commits `7528314`, `46315a3`, `a6de1ec`.
+
+Remaining 24-layer blockers: general depth mix (3-5 states, 3 queries), global layers
+5/11/17/23, loop control, 48-slot state manager, batched 4K prefill, head speed.
+
 ## 2026-11-27 late - Track E M4 type kernels, 4K attention, head, 4-layer prefix
 
 NVFP4 2.66e-3, Q4_K 4.50e-7, Q5_K 3.52e-7, IQ3_XXS 3.37e-7 on 256 real GGUF
