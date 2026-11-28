@@ -1,0 +1,8 @@
+# attn4k fast vs smem sweep, 2026-11-28 ~18:31, captured from the console
+# command: attn4k-test.exe <model> --keys 4096 --chunk 512 (--fast [--smem]) x3 each
+4096 --fast #1  gpu 0.297 ms (best of 5) 17.7 GB/s  PASS
+4096 --fast #2  gpu 0.248 ms (best of 5) 21.1 GB/s  PASS
+4096 --fast #3  gpu 0.271 ms (best of 5) 19.3 GB/s  PASS
+4096 --fast --smem #1  gpu 0.227 ms (best of 5) 23.1 GB/s  PASS
+4096 --fast --smem #2  gpu 0.304 ms (best of 5) 17.2 GB/s  PASS
+4096 --fast --smem #3  gpu 0.267 ms (best of 5) 19.7 GB/s  PASS

@@ -1364,12 +1364,21 @@ docs/decode-opt.md.
 - Full graph 28.58 ms = 34.995 tok/s.
 
 Honest gap: the graph's attention is the one-key token-0 kernel. Real 4K fast attention
-measures 0.266 ms/global visit and 0.186/SWA -> +9.57 ms/token, i.e. 27.0 tok/s
+measures 0.266 ms/global visit and 0.186/SWA isolated -> +9.57 ms/token, i.e. 27.0 tok/s
 projected. 30+ at a real 4K context is not met yet. Next: attn_fast3 (3 Q heads per KV
 head, one K/V load, 8 clusters x 16 lanes) needs <=0.12/0.08 ms to land 30+.
 Also: `--profile` never worked here, the AMD compute queue has timestampValidBits=0 and
 a timestamp wait hangs; gpu.rs now detects it. All numbers are isolated dispatches or
 ablations.
+
+Update (same day, after an idle window): the real `--ctx 4096` graph measures **30.24
+and 29.81 tok/s** (32.24 / 32.53 ms), because in-graph warm attention costs ~77 us per
+visit, not the isolated 0.27 ms (submit/teardown dominates the isolated harness). The
+KV is zero-filled, so this is a timing result, not a validated 4K token. The 1-key
+validated graph is 34.0-35.0 tok/s. Rejected after measurement: a precomputed bias
+table (correct, 1.5x slower) and 64-key shared-memory K/V tiles (correct, neutral).
+Remaining: control fusion (3.3 ms, 22 barriers on 24 visits) and the 3-Q-heads-per-KV
+attention kernel. Raw in results/raw/m14/final-ctx4096-*.txt.
 
 ## 2026-11-28 - decode M14: 34.995 tok/s on the attention stub
 

@@ -17,6 +17,9 @@ use gpu::{bytes_to_f32, f32_bytes, Gpu};
 const ATTN_ONLINE_SPV: &[u8] = include_bytes!("../../shaders/attn_online.spv");
 const ATTN_FAST_SPV: &[u8] = include_bytes!("../../shaders/attn_fast.spv");
 const ATTN_FAST_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_combine.spv");
+const ATTN_FAST_B_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_b.spv");
+const ATTN_FAST_SMEM_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_smem.spv");
+const REL_BIAS_TABLE_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_table.spv");
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -42,6 +45,13 @@ struct CombinePush {
     n_chunks: u32,
     n_heads: u32,
     hd: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct BiasTablePush {
+    n_heads: u32,
+    extent: u32,
 }
 
 #[repr(C)]
@@ -185,6 +195,8 @@ fn main() -> Result<()> {
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     let fast = std::env::args().any(|a| a == "--fast");
+    let bias_table = std::env::args().any(|a| a == "--bias-table");
+    let smem = std::env::args().any(|a| a == "--smem");
     let chunk_keys: usize = std::env::args()
         .position(|a| a == "--chunk")
         .and_then(|i| std::env::args().nth(i + 1))
@@ -287,6 +299,13 @@ fn main() -> Result<()> {
     let p_comb = gpu.pipe(ATTN_FAST_COMBINE_SPV, 3, 12)?;
     gpu.bind(&p_fast, &[&dq, &dk, &dv, &dr, &drb, &dpart]);
     gpu.bind(&p_comb, &[&dpart, &dsink, &dout]);
+    let dbt = mk((n_heads * (extent + 1) * 4) as u64)?;
+    let p_bt = gpu.pipe(REL_BIAS_TABLE_SPV, 3, 8)?;
+    gpu.bind(&p_bt, &[&drb, &dr, &dbt]);
+    let p_fast_b = gpu.pipe(ATTN_FAST_B_SPV, 6, 52)?;
+    gpu.bind(&p_fast_b, &[&dq, &dk, &dv, &dr, &dbt, &dpart]);
+    let p_fast_smem = gpu.pipe(ATTN_FAST_SMEM_SPV, 6, 52)?;
+    gpu.bind(&p_fast_smem, &[&dq, &dk, &dv, &dr, &drb, &dpart]);
     let fpush = FastPush {
         n_keys: n_keys as u32,
         max_keys: n_keys as u32,
@@ -322,7 +341,16 @@ fn main() -> Result<()> {
         let t0 = std::time::Instant::now();
         if fast {
             gpu.run(|cmd| {
-                gpu.dispatch(cmd, &p_fast, bytemuck::bytes_of(&fpush), ((n_heads * n_chunks) as u32, 1, 1));
+                if bias_table {
+                    gpu.dispatch(cmd, &p_bt, bytemuck::bytes_of(&BiasTablePush { n_heads: n_heads as u32, extent: extent as u32 }),
+                        (((n_heads * (extent + 1) + 63) / 64) as u32, 1, 1));
+                    gpu.barrier(cmd);
+                    gpu.dispatch(cmd, &p_fast_b, bytemuck::bytes_of(&fpush), ((n_heads * n_chunks) as u32, 1, 1));
+                } else if smem {
+                    gpu.dispatch(cmd, &p_fast_smem, bytemuck::bytes_of(&fpush), ((n_heads * n_chunks) as u32, 1, 1));
+                } else {
+                    gpu.dispatch(cmd, &p_fast, bytemuck::bytes_of(&fpush), ((n_heads * n_chunks) as u32, 1, 1));
+                }
                 gpu.barrier(cmd);
                 gpu.dispatch(cmd, &p_comb, bytemuck::bytes_of(&cpush), (n_heads as u32, 1, 1));
             })?;

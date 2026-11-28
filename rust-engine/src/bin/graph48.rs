@@ -48,6 +48,10 @@ const CONV_T0_SPV: &[u8] = include_bytes!("../../shaders/conv_t0.spv");
 const CONV_T0_DYN_SPV: &[u8] = include_bytes!("../../shaders/conv_t0_dyn.spv");
 const Q4_BUILD_SPV: &[u8] = include_bytes!("../../shaders/q4_build.spv");
 const ATTN_T0_SPV: &[u8] = include_bytes!("../../shaders/attn_t0_q4.spv");
+const ATTN_FAST_B_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_b.spv");
+const ATTN_FAST_SPV: &[u8] = include_bytes!("../../shaders/attn_fast.spv");
+const ATTN_FAST_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_combine.spv");
+const REL_BIAS_TABLE_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_table.spv");
 const REL_BIAS_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_t0.spv");
 const SIGMOID_MUL_SPV: &[u8] = include_bytes!("../../shaders/sigmoid_mul.spv");
 const F32_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
@@ -138,6 +142,39 @@ struct AttnPush {
 struct BiasPush {
     n_rel: u32,
     n_heads: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct FastPush {
+    n_keys: u32,
+    max_keys: u32,
+    n_heads: u32,
+    n_kv_heads: u32,
+    hd: u32,
+    window: u32,
+    extent: u32,
+    scale: f32,
+    query_pos: u32,
+    tau: f32,
+    chunk_start: u32,
+    chunk_keys: u32,
+    n_chunks: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CombinePush {
+    n_chunks: u32,
+    n_heads: u32,
+    hd: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct BiasTablePush {
+    n_heads: u32,
+    extent: u32,
 }
 
 #[repr(C)]
@@ -1038,6 +1075,8 @@ struct Cfg {
     n_vocab: usize,
     n_unpadded: usize,
     softcap: f32,
+    ctx: usize,
+    rel_extent: usize,
 }
 
 struct LayerW {
@@ -1119,6 +1158,9 @@ struct LayerW {
     p_wsum: gpu::Pipe,
     p_msgmix: Option<gpu::Pipe>,
     p_ctrl: Option<Vec<CtrlPipes>>,
+    p_attn_b: Option<gpu::Pipe>,
+    p_bt: Option<gpu::Pipe>,
+    kcache_full: Option<(gpu::Buf, gpu::Buf)>,
 }
 
 struct Act {
@@ -1147,6 +1189,8 @@ struct Act {
     rc: gpu::Buf,
     kcache: gpu::Buf,
     vcache: gpu::Buf,
+    attn_part: gpu::Buf,
+    bias_tab: gpu::Buf,
     attn: gpu::Buf,
     gate: gpu::Buf,
     gated: gpu::Buf,
@@ -1185,6 +1229,7 @@ struct Act {
     p_wsum: gpu::Pipe,
     p_add: gpu::Pipe,
     p_ffnadd: gpu::Pipe,
+    p_comb: gpu::Pipe,
 }
 
 struct HeadW {
@@ -1258,6 +1303,9 @@ fn build_act(gpu: &Gpu, cfg: &Cfg) -> Result<Act> {
     let rc = mk(n(384))?;
     let kcache = mk(640)?;
     let vcache = mk(640)?;
+    let n_chunks_max = if cfg.ctx > 1 { (cfg.ctx + 127) / 128 } else { 1 };
+    let attn_part = mk((cfg.n_head * n_chunks_max * 4 * 130 * 4) as u64)?;
+    let bias_tab = mk(((cfg.n_head * (cfg.rel_extent + 1)) * 4) as u64)?;
     let attn = mk(n(nq))?;
     let gate = mk(n(nq))?;
     let gated = mk(n(nq))?;
@@ -1301,15 +1349,17 @@ fn build_act(gpu: &Gpu, cfg: &Cfg) -> Result<Act> {
     gpu.bind(&p_add, &[&ffn_in, &moe2, &layer]);
     let p_ffnadd = gpu.pipe(ADD_SPV, 3, 4)?;
     gpu.bind(&p_ffnadd, &[&prev, &out, &ffn_in]);
+    let p_comb = gpu.pipe(ATTN_FAST_COMBINE_SPV, 3, 12)?;
+    gpu.bind(&p_comb, &[&attn_part, &sink, &attn]);
 
     Ok(Act {
         attn_in, k_in, v_in, prev, states, mix3, qin, kin, vin,
         q, k, v, r, sink, bias, qc, kconv, vconv, dynk, dynv, kc, vr, rc,
-        kcache, vcache, attn, gate, gated, o, out, ffn_in, fin, fnn,
+        kcache, vcache, attn_part, bias_tab, attn, gate, gated, o, out, ffn_in, fin, fnn,
         logits, ids, eff_w, gu_w_sel, gu_y, actv, down_y, moe, moe2, layer, ones,
         cat, ctrl_gate, ctrl_down, ctrl_gain, ctrl_forget, ctrl_out,
         msg_states, msg, msg_rows,
-        p_q4k, p_q4v, p_attn, p_sigmul, p_kclip, p_vrms, p_situ, p_wsum, p_add, p_ffnadd,
+        p_q4k, p_q4v, p_attn, p_sigmul, p_kclip, p_vrms, p_situ, p_wsum, p_add, p_ffnadd, p_comb,
     })
 }
 
@@ -1387,7 +1437,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     let norm_q = mk(nwords(ne))?; let norm_k = mk(nwords(ne))?; let norm_v = mk(nwords(ne))?;
     let q_clip = mk(nwords(q_clip_v.len()))?; let rel_clip = mk(nwords(rel_clip_v.len()))?;
     let k_conv = mk(nwords(k_conv_v.len()))?; let v_conv = mk(nwords(v_conv_v.len()))?;
-    let post_conv = mk(nwords(post_conv_v.len()))?; let rel_bias = mk(nwords(cfg.n_rel))?;
+    let post_conv = mk(nwords(post_conv_v.len()))?; let rel_bias = mk(nwords(rel_bias_v.len()))?;
     let ffn_norm = mk(nwords(ne))?; let ffn_resq = mk(nwords(ne))?; let ffn_post = mk(nwords(ffn_post_v.len()))?;
     let router = mk(nwords(cfg.n_expert * ne))?;
     let exp_bias = mk(nwords(cfg.n_expert))?;
@@ -1401,7 +1451,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     gpu.upload(&k_conv, &f32_bytes(&k_conv_v))?;
     gpu.upload(&v_conv, &f32_bytes(&v_conv_v))?;
     gpu.upload(&post_conv, &f32_bytes(&post_conv_v))?;
-    gpu.upload(&rel_bias, &f32_bytes(&rel_bias_v[..cfg.n_rel]))?;
+    gpu.upload(&rel_bias, &f32_bytes(&rel_bias_v))?;
     gpu.upload(&ffn_norm, &f32_bytes(&ffn_norm_v))?;
     gpu.upload(&ffn_resq, &f32_bytes(&ffn_resq_v))?;
     gpu.upload(&ffn_post, &f32_bytes(&ffn_post_v))?;
@@ -1568,6 +1618,26 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     gpu.bind(&p_ffnpost, &[&act.moe, &ffn_post, &act.moe2]);
     let p_wsum = gpu.pipe(WEIGHTED_SUM_POST_SPV, 5, 12)?;
     gpu.bind(&p_wsum, &[&act.eff_w, &act.down_y, &act.layer, &act.ffn_in, &ffn_post]);
+    // Full-context decode attention (timing graph): per-layer q4 KV caches and a
+    // precomputed bias table. The caches are zero-filled; this path measures the
+    // real 4K attention cost, it is not a quality-validated token.
+    let (kcache_full, p_attn_b, p_bt) = if cfg.ctx > 1 {
+        let max_keys = if is_swa { 1024 } else { cfg.ctx };
+        let cache_bytes = (cfg.n_head_kv * max_keys * 4 * 5 * 4) as u64;
+        let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+            | vk::BufferUsageFlags::TRANSFER_DST
+            | vk::BufferUsageFlags::TRANSFER_SRC;
+        let kb = gpu.create_buffer(cache_bytes, usage, false)?;
+        let vb = gpu.create_buffer(cache_bytes, usage, false)?;
+        let zeros = vec![0u8; cache_bytes as usize];
+        gpu.upload(&kb, &zeros)?;
+        gpu.upload(&vb, &zeros)?;
+        // attn_fast with the full relative-bias table (the precomputed bias-table
+        // variant was measured slower: 0.671 vs 0.440 ms at 4096, so it is not used).
+        let p = gpu.pipe(ATTN_FAST_SPV, 6, 52)?;
+        gpu.bind(&p, &[&act.qc, &kb, &vb, &act.rc, &rel_bias, &act.attn_part]);
+        (Some((kb, vb)), Some(p), None)
+    } else { (None, None, None) };
     let p_ffnnorm_ctrl = if (6..=17).contains(&layer) {
         let p = gpu.pipe(RMSNORM_SPV, 3, 8)?;
         gpu.bind(&p, &[&act.ctrl_out[3], &ffn_norm, &act.fnn]);
@@ -1610,6 +1680,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
         p_dynk, p_dynv, p_kconvg, p_vconvg, p_postconv, p_relbias,
         p_attn_mix, p_ffnmix, p_ffnnorm0, p_ffnnorm_ctrl, p_router, p_route, p_gu, p_down,
         p_ffnpost, p_wsum, p_msgmix, p_ctrl,
+        p_attn_b, p_bt, kcache_full,
     })
 
 }
@@ -1802,12 +1873,34 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
         gpu.dispatch(cmd, &act.p_kclip, bytemuck::bytes_of(&HeadPush { n_heads: cfg.n_head_kv as u32, hd: cfg.hd as u32, cap: cfg.cap_q, eps: cfg.eps, mode: 0 }), (cfg.n_head_kv as u32, 1, 1));
         gpu.dispatch(cmd, &act.p_vrms, bytemuck::bytes_of(&HeadPush { n_heads: cfg.n_head_kv as u32, hd: cfg.hd as u32, cap: 0.0, eps: cfg.eps, mode: 1 }), (cfg.n_head_kv as u32, 1, 1));
         gpu.barrier(cmd);
-        gpu.dispatch(cmd, &act.p_q4k, bytemuck::bytes_of(&Q4Push { n_blocks: (kv / 32) as u32 }), (((kv / 32) as u32 + 63) / 64, 1, 1));
-        gpu.dispatch(cmd, &act.p_q4v, bytemuck::bytes_of(&Q4Push { n_blocks: (kv / 32) as u32 }), (((kv / 32) as u32 + 63) / 64, 1, 1));
-        gpu.dispatch(cmd, &lw.p_relbias, bytemuck::bytes_of(&BiasPush { n_rel: cfg.n_rel as u32, n_heads: cfg.n_head as u32 }), (1, 1, 1));
-        gpu.barrier(cmd);
-        gpu.dispatch(cmd, &act.p_attn, bytemuck::bytes_of(&AttnPush { n_heads: cfg.n_head as u32, hd: cfg.hd as u32, scale: 1.0 / (cfg.hd as f32).sqrt(), n_rep: (cfg.n_head / cfg.n_head_kv) as u32 }), (cfg.n_head as u32, 1, 1));
-        gpu.barrier(cmd);
+        if let Some(pb) = &lw.p_attn_b {
+            let ext = cfg.rel_extent as u32;
+            let (n_keys, max_keys, window, qpos) = if lw.is_swa {
+                (1024usize, 1024usize, 1024u32, 1023u32)
+            } else {
+                (cfg.ctx, cfg.ctx, 0u32, (cfg.ctx - 1) as u32)
+            };
+            let chunk = if lw.is_swa { 128usize } else { 512usize };
+            let n_chunks = (n_keys + chunk - 1) / chunk;
+            gpu.dispatch(cmd, pb, bytemuck::bytes_of(&FastPush {
+                n_keys: n_keys as u32, max_keys: max_keys as u32,
+                n_heads: cfg.n_head as u32, n_kv_heads: cfg.n_head_kv as u32, hd: cfg.hd as u32,
+                window, extent: ext, scale: 1.0 / (cfg.hd as f32).sqrt(), query_pos: qpos, tau: 1.0,
+                chunk_start: 0, chunk_keys: chunk as u32, n_chunks: n_chunks as u32,
+            }), ((cfg.n_head * n_chunks) as u32, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &act.p_comb, bytemuck::bytes_of(&CombinePush {
+                n_chunks: n_chunks as u32, n_heads: cfg.n_head as u32, hd: cfg.hd as u32,
+            }), (cfg.n_head as u32, 1, 1));
+            gpu.barrier(cmd);
+        } else {
+            gpu.dispatch(cmd, &act.p_q4k, bytemuck::bytes_of(&Q4Push { n_blocks: (kv / 32) as u32 }), (((kv / 32) as u32 + 63) / 64, 1, 1));
+            gpu.dispatch(cmd, &act.p_q4v, bytemuck::bytes_of(&Q4Push { n_blocks: (kv / 32) as u32 }), (((kv / 32) as u32 + 63) / 64, 1, 1));
+            gpu.dispatch(cmd, &lw.p_relbias, bytemuck::bytes_of(&BiasPush { n_rel: cfg.n_rel as u32, n_heads: cfg.n_head as u32 }), (1, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &act.p_attn, bytemuck::bytes_of(&AttnPush { n_heads: cfg.n_head as u32, hd: cfg.hd as u32, scale: 1.0 / (cfg.hd as f32).sqrt(), n_rep: (cfg.n_head / cfg.n_head_kv) as u32 }), (cfg.n_head as u32, 1, 1));
+            gpu.barrier(cmd);
+        }
         gpu.dispatch(cmd, &lw.p_gate, bytemuck::bytes_of(&GemvPush { n_rows: nqrow as u32, n_blocks: if lw.gate_kind == 8 { 72 } else { 9 } }), (gemv_grid(lw.gate_kind, nqrow as u32), 1, 1));
         gpu.barrier(cmd);
     }
@@ -1999,6 +2092,9 @@ fn main() -> Result<()> {
         Some(MetaValue::Array { values, .. }) => values.iter().map(|v| v.as_bool().unwrap_or(true)).collect(),
         _ => (0..n_phys).map(|l| l % 6 != 5).collect(),
     };
+    let ctx: usize = args.iter().position(|a| a == "--ctx").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let rel_extent = gguf.tensor_required("blk.0.attn_rel_bias.weight")?.n_elements() as usize
+        / gguf.meta_u32("inkling2_loop.attention.relative_length").unwrap_or(16) as usize;
     let cfg = Cfg {
         n_embd: gguf.meta_u32("inkling2_loop.embedding_length").unwrap_or(2304) as usize,
         n_head: gguf.meta_u32("inkling2_loop.attention.head_count").unwrap_or(24) as usize,
@@ -2018,8 +2114,14 @@ fn main() -> Result<()> {
         n_vocab: gguf.meta_u32("inkling2_loop.vocab_size").unwrap_or(201024) as usize,
         n_unpadded: gguf.meta_u32("inkling2_loop.vocab_size_unpadded").unwrap_or(200058) as usize,
         softcap: gguf.meta_f32("inkling2_loop.final_logit_softcapping").unwrap_or(30.0),
+        ctx,
+        rel_extent,
     };
     println!("== graph48: one token, one command buffer ==");
+    if cfg.ctx > 1 {
+        println!("NOTE: --ctx {} is a TIMING graph: per-layer q4 KV caches are zero-filled,", cfg.ctx);
+        println!("      so the token/top5 are not a quality result. Attention cost is real.");
+    }
     println!("n_embd={} heads={}/{} n_ff={} experts={}x{} swa={:?}", cfg.n_embd, cfg.n_head, cfg.n_head_kv, cfg.n_ff, cfg.n_expert, cfg.n_used, cfg.swa);
     let skip: u32 = args.iter().position(|a| a == "--skip").and_then(|i| args.get(i + 1)).map(|s| {
         s.split(',').fold(0u32, |acc, x| acc | match x.trim() {
