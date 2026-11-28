@@ -378,3 +378,10 @@ input; there is no controlled Q/K/V/FFN input path, so it never reaches a pass-1
 layer. Remaining: controlled inputs -> blk.6 pass 1 vs CPU; 48 per-visit slots; single-
 process prelude/pass0/1/2/postlude; output mix/head/softcap/sampler; process-local
 ms/token. Fast attention unwired (0.252 ms 4K global); head 40 GiB/s.
+
+## 2026-11-27 late - Track E M9 gate not reached
+
+blk.6 pass-1 controlled-input integration not implemented. Message mix 2.50e-6,
+control op 2.08e-6, deepest pass-0 layer23 36.24e-6. No pass-1 layer number
+because the runner bails before a controlled layer. First failing edge is the
+per-input Q/K/V/FFN control path; the ops themselves pass. No tok/s claim.

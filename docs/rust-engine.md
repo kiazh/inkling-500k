@@ -522,3 +522,8 @@ Pass-1 message mix: bank [l5,l11,l17] + bank_out l23, 4 queries, real
 blk.6.loop_msg_query: 2.50e-6 (1.74e-7 rel). The control op is 2.08e-6. The true
 48-visit graph remains blocked on layer-runner control integration, 48 per-visit
 slots, and the single-process output mix/head.
+
+## Track E M9 status (2026-11-27 late)
+
+Gate not reached: layer runner has no per-input control. Message mix 2.50e-6,
+control op 2.08e-6, pass-0 layer23 36.24e-6. No controlled pass-1 layer number.

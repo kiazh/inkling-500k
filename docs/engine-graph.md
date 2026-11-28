@@ -810,3 +810,30 @@ at 36.24e-6, but that is not the model's 48-visit order.
 3. Single-process 48-visit loop and output mix over
    `[x0, blk5, blk11, blk17, cur]`, output_norm, full head, softcap, sampler.
 4. Then a real GPU chain ms/token and tok/s. No 40/50 claim yet.
+
+## M9 status: blk.6 pass 1 gate not reached
+
+The layer runner still has one attention input (or three from a single depth mix)
+and one FFN input. It cannot apply the control op separately to Q, K, V and FFN,
+which is required for pass 1 core layers.
+
+Validated pieces:
+- Pass-1 message mix (`bank=[l5,l11,l17]`, `bank_out=l23`, `msg_query`):
+  **2.50e-6** max abs, 1.74e-7 rel. Raw `results/raw/depth-msg-mix.txt`.
+- Control op with real blk.6 weights: **2.08e-6** output.
+  Raw `results/raw/control-test.txt`.
+- Deepest full-depth number remains pass-0 layer 23: **36.24e-6**
+  (rel 1.34e-6), top-8 match. This is not the 48-visit order.
+
+There is no blk.6 pass-1 layer number because the runner bails before executing a
+controlled layer. The first failing edge is the per-input control path, not a
+kernel: the message mix and control op both pass individually.
+
+Still required for the true graph:
+1. Apply control to Q, K, V and FFN inputs in the layer runner; validate blk.6
+   pass 1 against CPU.
+2. Extend to core 6-17 pass 1 and pass 2 with per-visit KV/conv slots.
+3. Single-process order: prelude 0-5, pass 0/1/2 core, postlude 18-23.
+4. Output mix/head/softcap/sampler, then a process-local tok/s.
+
+No 40/50 claim and no 48-visit tok/s.
