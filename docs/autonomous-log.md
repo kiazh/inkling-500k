@@ -1225,3 +1225,14 @@ types/depth mix run; attention self-checks 1.9-4.8e-6; seven downstream diffs fr
 byte flips (worst 9.4e-2), quantization sensitivity. Commit 13942a3.
 
 Next: FFN/MoE + 48-visit order.
+
+## 2026-11-28 - 4-layer full FFN/MoE: 4,495 tok/s
+
+GPU router top-8, grouped experts (~1024 tokens/expert at 16K), gather -> prefill GEMM
+w_base -> SiTU -> Q2_0 down -> scatter eff_w. Top-8 ids exact, eff_w 4e-10, IQ1_S cos 1.0,
+SiTU 1.67e-6, Q2_0 cos 1.0. 4-layer full MoE 16K: 3,644.7 ms = 4,495 tok/s (chunk1 4,469;
+GPU sum 3,599.6). Attention-only 1,576.5 ms; MoE adds ~2.0 s (55%). Checkpoint slots
+21.05 MB; 4 slots 84.21 MB, 634 ms/222 ms.
+
+24-layer edge: layer 4 FFN is IQ2_XXS gate/up (16) + NVFP4 down (40); prefill GEMM variants
+not ported. 48 visits also need loop control/slots. Commit 2729b50. No 40/50 claim.

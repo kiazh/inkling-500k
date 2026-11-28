@@ -19,9 +19,9 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the old levers.** The live
   architecture path is **global cross-pass KV sharing**: +6.3% PPL and half the global KV,
   a 32K quality-gated win. The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with
-  a flat-memory device hang after 9.68 h. But **chunked prefill works**: 24 pass-0 layers
-  at 16K = **1,389 tok/s** (4 layers 10,393), SWA fixed, checkpoints 504.57 MB, and the
-  500K prefill budget is **~134 min**. FFN/MoE and the 48-visit order remain. Early exit is
+  a flat-memory device hang after 9.68 h. But **chunked prefill works**: 4-layer full
+  FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389; the
+  24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4, then 48 visits. Early exit is
   rejected (+72.8% PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x,
   and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
@@ -246,6 +246,19 @@ and depth mix run; attention self-checks 1.9-4.8e-6. Seven downstream stage diff
 1-2 q4 byte flips remain (worst 9.4e-2), quantization sensitivity, not wiring.
 
 Next: FFN/MoE and the 48-visit order; then the 500K chunked run.
+
+**FFN/MoE works for 4 layers.** GPU router top-8 (selection sigmoid+bias, unbiased weights,
+per-expert scales), grouped experts (~1024 tokens/expert at 16K), gather -> prefill GEMM
+with `w_base` offset -> SiTU -> Q2_0 down -> scatter with `eff_w`. Validation: top-8 ids
+exact, eff_w 4e-10, IQ1_S cos 1.0, SiTU 1.67e-6, Q2_0 cos 1.0.
+
+4-layer full MoE, 16K: **3,644.7 ms = 4,495 tok/s** (chunk 1 4,469; GPU sum 3,599.6).
+Attention-only was 1,576.5 ms; MoE adds ~2.0 s (55% of layer time). Checkpoint slots
+21.05 MB (FFN conv history included), 4 slots 84.21 MB, 634 ms write / 222 ms reload.
+
+**Exact 24-layer edge:** layer 4's FFN is IQ2_XXS gate/up (type 16) + NVFP4 down (type 40);
+those prefill GEMM variants are not ported. The 48-visit order also needs loop control and
+48 per-visit slots. No 500K projection from the 4-layer result.
 
 ## 1. Hardware and model
 
@@ -591,9 +604,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    1.91e-6); clean speed blocked by the 500K server. M14: clean timestamp profile and
    one-buffer re-run after 500K exits; target 30+ at 4K.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
-   prefill 24-layer attention-only at 16K: 1,389 tok/s** (4 layers 10,393; chunk 1 953);
-   SWA fixed; checkpoints work (24 slots 504.57 MB). Next: FFN/MoE + 48 visits, then the
-   full chunked 500K run and decode.
+   prefill:** 4-layer full MoE 16K = 4,495 tok/s; 24-layer attention-only 1,389. The
+   24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
+   Full chunked 500K still pending.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -653,9 +666,9 @@ error, llama.cpp spec decodes at 0.136x, and cross-pass weight reuse is illegal.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
-(50.4%)** with a flat-memory device hang. But **chunked prefill works**: 24 pass-0 layers
-at 16K = **1,389 tok/s** (4 layers 10,393), SWA fixed, checkpoints 504.57 MB, 500K prefill
-budget ~134 min. FFN/MoE and the 48-visit order remain.
+(50.4%)** with a flat-memory device hang. But **chunked prefill works**: 4-layer full
+FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389. The 24-layer
+MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
 
 The Rust engine runs the true 48 visits; the one-command-buffer graph measures **23.37
 tok/s** at 4K. The verified result remains **128K at 19.76 tok/s**.
