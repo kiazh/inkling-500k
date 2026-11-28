@@ -385,3 +385,20 @@ blk.6 pass-1 controlled-input integration not implemented. Message mix 2.50e-6,
 control op 2.08e-6, deepest pass-0 layer23 36.24e-6. No pass-1 layer number
 because the runner bails before a controlled layer. First failing edge is the
 per-input Q/K/V/FFN control path; the ops themselves pass. No tok/s claim.
+
+## 2026-11-27 late - Track A sparse KV: real 128K dump and gate
+
+Real layer-5 Q/K/V at 129,152 positions dumped via the patched b12810 prelude
+(19 min). Gate: per-head exact top-25% keys = 91.4% mass, attention-output
+relerr 2.07%, cos 0.9996. GQA-shared 25% keys (the byte-feasible form) with q2
+selection = 74.7% mass, relerr 5.65%; 1-bit = 70.0%, 6.72%. Quest page bounds
+fail (page 64: 49.3% mass, 11.5% error; page 16: 58.9%, 8.8%). Bias-only top
+25% = 32% mass. Last-1024 window = 10% mass, so no streaming-head split.
+
+Speed: 500K q2 search 1.131 ms/layer (144 MB, 127 GB/s) = 9.05 ms for 8 visits;
+top-256 chain 1.393 ms/layer = 11.14 ms. 128K top-256 chain 0.602 ms/layer =
+4.81 ms. 25% one-workgroup attention kernel is latency-bound (12.6 ms/layer);
+a chunked kernel is required. <=8 ms at 500K is NOT met and no 40/50 claim.
+Raw: results/raw/sparse-kv/, results/raw/rust-vk-bench/sparse*.txt; docs/sparse-kv.md.
+Next: global-threshold shared selection, chunked sparse kernel, 1-bit scan,
+then a 128K needle test. Commits 73ca48d (and sparse files in 08b1401).
