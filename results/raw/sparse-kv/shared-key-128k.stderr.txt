@@ -1,0 +1,10 @@
+nt=128 valid=129152 page=1 frac=0.1
+dequantized + q2
+nt=128 valid=129152 page=1 frac=0.187
+dequantized + q2
+nt=128 valid=129152 page=1 frac=0.25
+dequantized + q2
+nt=128 valid=129152 page=1 frac=0.35
+dequantized + q2
+nt=128 valid=129152 page=1 frac=0.5
+dequantized + q2

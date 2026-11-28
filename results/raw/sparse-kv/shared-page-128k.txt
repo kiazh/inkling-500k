@@ -1,0 +1,24 @@
+# shared pages at 128K: nt=128 valid=129152 page=16 frac=0.25
+# exact(per-head keys) mass 0.8014 err 0.0448 cos 0.99866
+# shared exact pages    mass 0.6599 err 0.0755 cos 0.99604
+# shared q2 pages       mass 0.5893 err 0.0878 cos 0.99483
+# shared q1 pages       mass 0.5154 err 0.1097 cos 0.99123
+# worst shared q2 err 0.2883 0.2792 0.2728
+# shared pages at 128K: nt=128 valid=129152 page=32 frac=0.25
+# exact(per-head keys) mass 0.7581 err 0.0549 cos 0.99817
+# shared exact pages    mass 0.6150 err 0.0859 cos 0.99505
+# shared q2 pages       mass 0.5392 err 0.1013 cos 0.99252
+# shared q1 pages       mass 0.4655 err 0.1228 cos 0.98875
+# worst shared q2 err 0.4876 0.4235 0.3883
+# shared pages at 128K: nt=128 valid=129152 page=64 frac=0.25
+# exact(per-head keys) mass 0.7131 err 0.0656 cos 0.99757
+# shared exact pages    mass 0.5721 err 0.0967 cos 0.99369
+# shared q2 pages       mass 0.4934 err 0.1149 cos 0.99036
+# shared q1 pages       mass 0.4243 err 0.1358 cos 0.98630
+# worst shared q2 err 0.5084 0.4313 0.3967
+# shared pages at 128K: nt=128 valid=129152 page=128 frac=0.25
+# exact(per-head keys) mass 0.6691 err 0.0769 cos 0.99681
+# shared exact pages    mass 0.5339 err 0.1057 cos 0.99272
+# shared q2 pages       mass 0.4523 err 0.1272 cos 0.98800
+# shared q1 pages       mass 0.3887 err 0.1474 cos 0.98406
+# worst shared q2 err 0.5190 0.4448 0.4424

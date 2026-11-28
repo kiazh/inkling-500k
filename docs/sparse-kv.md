@@ -187,7 +187,8 @@ yet. The 1-bit sketch is the best byte/ALU lever; its quality cost is measured
 - `results/raw/sparse-128k-final/`: dump meta/shapes/stderr, run log.
 - `results/raw/sparse-smoke-4k/`: 4K dump, `sparsity.txt`, `coarse.txt`.
 - `results/raw/sparse-kv/`: `sparsity-128k.txt`, `sparsity-128k-qkonly.txt`,
-  `bias-128k.txt`, `q2-128k.txt`, `shared-128k.txt`, stderr.
+  `bias-128k.txt`, `q2-128k.txt`, `shared-key-128k.txt` (key granularity,
+  page=1), `shared-page-128k.txt` (pages 16/32/64/128), stderr.
 - `results/raw/rust-vk-bench/`: `sparse-500k-final.txt`,
   `sparse-real-128k.txt`, `sparse-25pct-contig-500k.txt`, `sparse-500k-soa.txt`.
 - `patches/attn-dump-b12810.patch`, `scripts/sparse-dump-run.ps1`.
