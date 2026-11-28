@@ -1,0 +1,282 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+#extension GL_EXT_control_flow_attributes : require
+
+// Batched causal flash-attention prefill over the engine's q4_0 KV cache.
+//
+// One workgroup owns one query head and BQ = (WG/16)*QPT consecutive queries.
+// A 16-lane cluster owns QPT queries; each lane holds 8 head dims. Keys are
+// staged q4 into shared memory (BK keys at a time) and read once per workgroup.
+// The key loop is outer and the query loop inner, so K/V are dequantized once
+// per key per cluster and reused across its QPT queries. Online softmax keeps
+// m, l and 8 output accumulators per query in registers.
+//
+// Dim mapping per lane (matches the 20-byte block [d:f16][qs:16][pad:2]):
+//   blk = lane/4, g = lane%4. The 4 qs bytes 4g..4g+3 hold the low-nibble dims
+//   32*blk + 4g + j and the high-nibble dims 32*blk + 16 + 4g + j.
+//
+// Correctness contract (same as attn_fast / layer-seq):
+//   score = (dot(q,k)/sqrt(128) + rel_bias[16*(pos-key)+j] . r) * tau
+//   tau   = 1 + 0.1*ln(max(1,(pos+1)/8192)) for a global layer
+//   sink  = an extra logit in the softmax denominator
+//   causal: key <= query position (causal), window is 0 (global layer).
+//
+// Compile:
+//   glslc --target-env=vulkan1.3 -O -DWG=256 -DQPT=4 shaders\attn_prefill.comp -o shaders\attn_prefill_64.spv
+//   glslc --target-env=vulkan1.3 -O -DWG=256 -DQPT=8 shaders\attn_prefill.comp -o shaders\attn_prefill_128.spv
+
+#ifndef WINDOW
+#define WINDOW 0
+#endif
+
+#ifndef WG
+#define WG 256
+#endif
+#ifndef QPT
+#define QPT 8
+#endif
+
+layout(local_size_x = WG) in;
+
+layout(binding = 0) readonly buffer QBuf { float qv[]; };
+layout(binding = 1) readonly buffer KBuf { uint kc[]; };
+layout(binding = 2) readonly buffer VBuf { uint vc[]; };
+layout(binding = 3) readonly buffer RBuf { float rq[]; };
+layout(binding = 4) readonly buffer RBBuf { float rbt[]; };
+layout(binding = 5) readonly buffer SBuf { float sinkv[]; };
+layout(binding = 6) writeonly buffer OBuf { float ov[]; };
+layout(binding = 7) readonly buffer NKBuf { uint nkeys[]; };
+layout(binding = 8) readonly buffer KBBuf { uint kbase[]; };
+
+layout(push_constant) uniform PC {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint extent;
+    uint window;        // 0 = global, else SWA width
+    uint q0;
+    uint n_q;
+    float scale;
+    float tau_alpha;
+    uint tau_floor;
+    uint r_stride;      // 0: one R per head; else per query, qi*r_stride
+    uint sink_stride;   // 0: one sink per head; else per query, qi*sink_stride
+    uint qblk0;         // first query block of this dispatch (multi-submit chunks)
+    uint cache_stride;  // per-block K/V plane stride in keys (SWA compact cache)
+} p;
+
+const uint BK = 128u;
+const uint KW = 20u;              // 4 blocks x 5 u32 per key
+const uint NCL = WG / 16u;        // 16-lane clusters
+const uint BQ = NCL * QPT;
+
+shared uint sk[BK * KW];
+shared uint sv[BK * KW];
+// Per-query R rows for this workgroup. A per-query global lookup inside the key
+// loop misses L1 (64 queries x 16 floats, 1.5 KiB apart) and stalls lane 0,
+// which serializes the clustered reduction; stage it once instead.
+shared float sr[BQ * 16u];
+
+// Dequantize the 8 dims owned by this lane from one q4 key.
+void deq8(uint sb, uint lane, out float v[8]) {
+    uint blk = lane >> 2u;
+    uint g = lane & 3u;
+    uint w = sb + 5u * blk;
+    float d = unpackHalf2x16(sk[w]).x;
+    uint wlo = sk[w + g];
+    uint whi = sk[w + g + 1u];
+    uint b4 = (wlo >> 16u) | (whi << 16u);
+    v[0] = d * float(int(b4 & 0xFu) - 8);
+    v[1] = d * float(int((b4 >> 4u) & 0xFu) - 8);
+    v[2] = d * float(int((b4 >> 8u) & 0xFu) - 8);
+    v[3] = d * float(int((b4 >> 12u) & 0xFu) - 8);
+    v[4] = d * float(int((b4 >> 16u) & 0xFu) - 8);
+    v[5] = d * float(int((b4 >> 20u) & 0xFu) - 8);
+    v[6] = d * float(int((b4 >> 24u) & 0xFu) - 8);
+    v[7] = d * float(int((b4 >> 28u) & 0xFu) - 8);
+}
+
+void deqv8(uint sb, uint lane, out float v[8]) {
+    uint blk = lane >> 2u;
+    uint g = lane & 3u;
+    uint w = sb + 5u * blk;
+    float d = unpackHalf2x16(sv[w]).x;
+    uint wlo = sv[w + g];
+    uint whi = sv[w + g + 1u];
+    uint b4 = (wlo >> 16u) | (whi << 16u);
+    v[0] = d * float(int(b4 & 0xFu) - 8);
+    v[1] = d * float(int((b4 >> 4u) & 0xFu) - 8);
+    v[2] = d * float(int((b4 >> 8u) & 0xFu) - 8);
+    v[3] = d * float(int((b4 >> 12u) & 0xFu) - 8);
+    v[4] = d * float(int((b4 >> 16u) & 0xFu) - 8);
+    v[5] = d * float(int((b4 >> 20u) & 0xFu) - 8);
+    v[6] = d * float(int((b4 >> 24u) & 0xFu) - 8);
+    v[7] = d * float(int((b4 >> 28u) & 0xFu) - 8);
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint lane = tid & 15u;
+    uint cl = tid >> 4u;
+    uint head = gl_WorkGroupID.x;
+    uint qblk = gl_WorkGroupID.y + p.qblk0;
+
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = head / n_rep;
+    uint qbase = p.q0 + qblk * BQ;
+    uint qend = min(p.q0 + p.n_q, qbase + BQ);
+    if (qbase >= qend) {
+        return;
+    }
+    uint qlast = qend - 1u;
+    uint qkbase = kbase[qblk];
+    uint qklast = qlast - qkbase;   // last compact key index seen by this block
+    uint nk = nkeys[qblk];
+
+    uint blk = lane >> 2u;
+    uint g = lane & 3u;
+    uint dim_lo = 32u * blk + 4u * g;
+    uint dim_hi = dim_lo + 16u;
+    uint hd = p.hd;
+
+    float qreg[QPT][8];
+    float acc[QPT][8];
+    float mx[QPT];
+    float lx[QPT];
+    float tauv[QPT];
+
+    [[unroll]]
+    for (int t = 0; t < QPT; ++t) {
+        uint qi = qbase + cl * uint(QPT) + uint(t);
+        mx[t] = (p.sink_stride == 0u) ? sinkv[head]
+                                      : sinkv[(qi - p.q0) * p.sink_stride + head];
+        lx[t] = 1.0;
+        tauv[t] = 1.0;
+        [[unroll]]
+        for (int j = 0; j < 8; ++j) {
+            acc[t][j] = 0.0;
+            qreg[t][j] = 0.0;
+        }
+        if (qi < qend) {
+            uint qr = ((qi - p.q0) * p.n_heads + head) * hd;
+            qreg[t][0] = qv[qr + dim_lo + 0u];
+            qreg[t][1] = qv[qr + dim_hi + 0u];
+            qreg[t][2] = qv[qr + dim_lo + 1u];
+            qreg[t][3] = qv[qr + dim_hi + 1u];
+            qreg[t][4] = qv[qr + dim_lo + 2u];
+            qreg[t][5] = qv[qr + dim_hi + 2u];
+            qreg[t][6] = qv[qr + dim_lo + 3u];
+            qreg[t][7] = qv[qr + dim_hi + 3u];
+            float posp1 = float(qi + 1u);
+            if (posp1 > float(p.tau_floor)) {
+                tauv[t] = 1.0 + p.tau_alpha * log(posp1 / float(p.tau_floor));
+            }
+        }
+    }
+
+    for (uint i = tid; i < BQ * 16u; i += WG) {
+        uint qq = i / 16u;
+        uint j = i % 16u;
+        uint qi = qbase + qq;
+        float v = 0.0;
+        if (qi < qend) {
+            uint rb = (p.r_stride == 0u) ? 0u : (qi - p.q0) * p.r_stride;
+            v = rq[rb + head * 16u + j];
+        }
+        sr[i] = v;
+    }
+    barrier();
+
+    uint kvbase = (qblk * p.cache_stride + kv * p.max_keys) * KW;
+
+    for (uint kt = 0u; kt <= qklast && kt < nk; kt += BK) {
+        uint kend = min(kt + BK, nk);
+        uint nw = (kend - kt) * KW;
+        uint gbase = kvbase + kt * KW;
+        for (uint i = tid; i < nw; i += WG) {
+            sk[i] = kc[gbase + i];
+            sv[i] = vc[gbase + i];
+        }
+        barrier();
+
+        uint klim = min(kend, qklast + 1u);
+        for (uint kk = kt; kk < klim; ++kk) {
+            uint lk = kk - kt;
+            uint sb = lk * KW;
+            float kvv[8];
+            float vvv[8];
+            deq8(sb, lane, kvv);
+            deqv8(sb, lane, vvv);
+
+            [[unroll]]
+            for (int t = 0; t < QPT; ++t) {
+                uint qi = qbase + cl * uint(QPT) + uint(t);
+                uint qkey = qi - qkbase;
+                if (kk > qkey) {
+                    continue;
+                }
+                if (qkey - kk >= 1024u) {
+                    continue;
+                }
+                float dot = qreg[t][0] * kvv[0] + qreg[t][1] * kvv[1]
+                          + qreg[t][2] * kvv[2] + qreg[t][3] * kvv[3]
+                          + qreg[t][4] * kvv[4] + qreg[t][5] * kvv[5]
+                          + qreg[t][6] * kvv[6] + qreg[t][7] * kvv[7];
+                float bias = 0.0;
+                if (lane == 0u) {
+                    uint dd = qkey - kk;
+                    if (dd < p.extent) {
+                        float bs = 0.0;
+                        for (uint j = 0u; j < 16u; ++j) {
+                            bs += rbt[16u * dd + j] * sr[(cl * uint(QPT) + uint(t)) * 16u + j];
+                        }
+                        bias = bs / p.scale;
+                    }
+                }
+                float s = subgroupClusteredAdd(dot + bias, 16u);
+                float score = s * p.scale * tauv[t];
+
+                float m = mx[t];
+                float pnew;
+                if (score > m) {
+                    float corr = exp(m - score);
+                    lx[t] = lx[t] * corr + 1.0;
+                    [[unroll]]
+                    for (int j = 0; j < 8; ++j) {
+                        acc[t][j] *= corr;
+                    }
+                    mx[t] = score;
+                    pnew = 1.0;
+                } else {
+                    pnew = exp(score - m);
+                    lx[t] += pnew;
+                }
+                [[unroll]]
+                for (int j = 0; j < 8; ++j) {
+                    acc[t][j] += pnew * vvv[j];
+                }
+            }
+        }
+        barrier();
+    }
+
+    [[unroll]]
+    for (int t = 0; t < QPT; ++t) {
+        uint qi = qbase + cl * uint(QPT) + uint(t);
+        if (qi < qend) {
+            float inv = 1.0 / lx[t];
+            uint orow = ((qi - p.q0) * p.n_heads + head) * hd;
+            ov[orow + dim_lo + 0u] = acc[t][0] * inv;
+            ov[orow + dim_hi + 0u] = acc[t][1] * inv;
+            ov[orow + dim_lo + 1u] = acc[t][2] * inv;
+            ov[orow + dim_hi + 1u] = acc[t][3] * inv;
+            ov[orow + dim_lo + 2u] = acc[t][4] * inv;
+            ov[orow + dim_hi + 2u] = acc[t][5] * inv;
+            ov[orow + dim_lo + 3u] = acc[t][6] * inv;
+            ov[orow + dim_hi + 3u] = acc[t][7] * inv;
+        }
+    }
+}

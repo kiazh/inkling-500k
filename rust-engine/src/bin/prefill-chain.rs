@@ -36,7 +36,9 @@ use gguf::Gguf;
 use gpu::{bytes_to_f32, f32_bytes, Buf, Gpu, Pipe};
 
 const ATTN64_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_64.spv");
-const ATTN_SWA_SPV: &[u8] = include_bytes!("../../shaders/attn_swa_batch.spv");
+const ATTN_WINDOW_SPV: &[u8] = include_bytes!("../../shaders/attn_window.spv");
+const WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy.spv");
+const WINDOW_CAP: usize = 1088;
 const GEMM_Q8_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q8.spv");
 const GEMM_Q6K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q6k.spv");
 const GEMM_Q5K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q5k.spv");
@@ -146,19 +148,33 @@ struct AttnPush {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SwaPush {
+struct WindowPush {
     n_keys: u32,
     max_keys: u32,
     n_heads: u32,
     n_kv_heads: u32,
     hd: u32,
-    window: u32,
     extent: u32,
-    scale: f32,
+    window: u32,
     q0: u32,
     n_q: u32,
+    scale: f32,
     tau_alpha: f32,
     tau_floor: u32,
+    r_stride: u32,
+    sink_stride: u32,
+    qblk0: u32,
+    cache_stride: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct WCopyPush {
+    n_q: u32,
+    n_kv_heads: u32,
+    window_cap: u32,
+    max_keys: u32,
+    q0: u32,
 }
 
 #[repr(C)]
@@ -738,6 +754,11 @@ struct Acts {
     ddynk: Buf,
     ddynv: Buf,
     blocks: [Buf; 3],
+    wck: Buf,
+    wcv: Buf,
+    wnk: Buf,
+    wkb: Buf,
+    wblocks: u32,
     dummy: Buf,
 }
 
@@ -772,6 +793,11 @@ impl Acts {
             ddynk: buf(gpu, (m * 4 * NKV * 4) as u64)?,
             ddynv: buf(gpu, (m * 4 * NKV * 4) as u64)?,
             blocks: [buf(gpu, n)?, buf(gpu, n)?, buf(gpu, n)?],
+            wck: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * 80) as u64)?,
+            wcv: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * 80) as u64)?,
+            wnk: buf(gpu, ((m + BQ - 1) / BQ * 4) as u64)?,
+            wkb: buf(gpu, ((m + BQ - 1) / BQ * 4) as u64)?,
+            wblocks: ((m + BQ - 1) / BQ) as u32,
             dummy: buf(gpu, 256)?,
         })
     }
@@ -806,6 +832,7 @@ struct LayerGpu {
     p_append_k: Pipe,
     p_append_v: Pipe,
     p_attn: Pipe,
+    p_wcopy: Option<Pipe>,
     p_sigmul: Pipe,
     p_mix: Option<Pipe>,
     kcache: Buf,
@@ -901,13 +928,17 @@ impl LayerGpu {
         let p_append_v = gpu.pipe(Q4_ROWS_SPV, 2, 16)?;
         gpu.bind(&p_append_v, &[&acts.dvr, &vcache]);
 
-        let p_attn = if spec.is_swa {
-            gpu.pipe(ATTN_SWA_SPV, 7, 48)?
+        let (p_attn, p_wcopy) = if spec.is_swa {
+            let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
+            gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
+            let pc = gpu.pipe(WCOPY_SPV, 6, 20)?;
+            gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
+            (pw, Some(pc))
         } else {
-            gpu.pipe(ATTN64_SPV, 7, 60)?
+            let p = gpu.pipe(ATTN64_SPV, 7, 60)?;
+            gpu.bind(&p, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
+            (p, None)
         };
-
-        gpu.bind(&p_attn, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
         let p_sigmul = gpu.pipe(SIGMUL_SPV, 3, 4)?;
         gpu.bind(&p_sigmul, &[&acts.dattn, &acts.dgate, &acts.dgated]);
 
@@ -932,7 +963,7 @@ impl LayerGpu {
             p_norm_q, p_norm_k, p_norm_v, p_norm_swa,
             p_head_q, p_head_r, p_head_k, p_head_v,
             p_conv_k, p_conv_v, p_conv_post,
-            p_append_k, p_append_v, p_attn, p_sigmul, p_mix,
+            p_append_k, p_append_v, p_attn, p_wcopy, p_sigmul, p_mix,
             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
             cap_q, cap_r, eps, nq: spec.nq,
         })
@@ -941,7 +972,12 @@ impl LayerGpu {
     fn rebind_kv(&self, gpu: &Gpu, acts: &Acts, kc: &Buf, vc: &Buf) {
         gpu.bind(&self.p_append_k, &[&acts.dkc, kc]);
         gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
-        gpu.bind(&self.p_attn, &[&acts.dqc, kc, vc, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn]);
+        if let Some(pc) = &self.p_wcopy {
+            gpu.bind(pc, &[kc, vc, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
+            gpu.bind(&self.p_attn, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
+        } else {
+            gpu.bind(&self.p_attn, &[&acts.dqc, kc, vc, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn]);
+        }
     }
 }
 
@@ -1011,6 +1047,13 @@ impl LayerGpu {
         gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
         gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
         gpu.barrier(cmd);
+        if let Some(pc) = &self.p_wcopy {
+            let wp = WCopyPush { n_q: m as u32, n_kv_heads: NKV as u32, window_cap: WINDOW_CAP as u32, max_keys: (self.kcache.size / (NKV as u64 * 80)) as u32, q0: q0 as u32 };
+            let nblocks = ((m + BQ - 1) / BQ) as u32;
+            let z = ((WINDOW_CAP * 20) as u32 + 255) / 256;
+            gpu.dispatch(cmd, pc, bytemuck::bytes_of(&wp), (nblocks, NKV as u32, z));
+            gpu.barrier(cmd);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1019,21 +1062,26 @@ impl LayerGpu {
         n_keys: usize, qblk0: usize, nblk: usize, last: bool,
     ) {
         if self.is_swa {
-            let at = SwaPush {
+            let at = WindowPush {
                 n_keys: n_keys as u32,
-                max_keys: (self.kcache.size / (NKV as u64 * 80)) as u32,
+                max_keys: WINDOW_CAP as u32,
                 n_heads: NH as u32,
                 n_kv_heads: NKV as u32,
                 hd: HD as u32,
-                window: SWA,
                 extent: EXTENT,
-                scale: 1.0 / (HD as f32).sqrt(),
+                window: 0,
                 q0: q0 as u32,
                 n_q: m as u32,
+                scale: 1.0 / (HD as f32).sqrt(),
                 tau_alpha: 0.0,
                 tau_floor: TAU_FLOOR,
+                r_stride: (NH * NREL) as u32,
+                sink_stride: NH as u32,
+                qblk0: 0,
+                cache_stride: (NKV * WINDOW_CAP) as u32,
             };
-            gpu.dispatch(cmd, &self.p_attn, bytemuck::bytes_of(&at), (NH as u32, m as u32, 1));
+            let nblocks = ((m + BQ - 1) / BQ) as u32;
+            gpu.dispatch(cmd, &self.p_attn, bytemuck::bytes_of(&at), (NH as u32, nblocks, 1));
         } else {
             let at = AttnPush {
                 n_keys: n_keys as u32,
@@ -1595,6 +1643,7 @@ fn cpu_attention_rows(
         for h in 0..NH {
             let kvh = h / (NH / NKV);
             let mut scores = Vec::new();
+            let mut keys = Vec::new();
             for s in 0..=pos {
                 if window > 0 && pos - s >= window as usize { continue; }
                 let kvec = decode_key(kcache, kvh, max_keys, s);
@@ -1606,13 +1655,17 @@ fn cpu_attention_rows(
                     for j in 0..NREL { sc += rel_bias[j + NREL * dd] as f64 * r[(qi * NH + h) * NREL + j] as f64; }
                 }
                 scores.push(sc * tau);
+                keys.push(s);
+            }
+            if window == 1024 && q0 == 1024 && nq == 1 && qi == 0 && h == 0 {
+                println!("  cpu window keys for pos {}: {}", pos, scores.len());
             }
             let m = scores.iter().fold(sink[qi * NH + h] as f64, |a, b| a.max(*b));
             let mut den = (sink[qi * NH + h] as f64 - m).exp();
             for s in &scores { den += (s - m).exp(); }
-            for (s, sc) in scores.iter().enumerate() {
+            for (i, sc) in scores.iter().enumerate() {
                 let p = (sc - m).exp() / den;
-                let vvec = decode_key(vcache, kvh, max_keys, s);
+                let vvec = decode_key(vcache, kvh, max_keys, keys[i]);
                 for c in 0..HD { out[(qi * NH + h) * HD + c] += (p * vvec[c] as f64) as f32; }
             }
         }
@@ -1719,8 +1772,7 @@ fn main() -> Result<()> {
             println!("  chunk0 blk.0 q0={:<5} max_abs={:.3e} cos={:.9}  {}", q0, ba, bcos, if ok { "PASS" } else { "FAIL" });
             if q0 == 16376 { last_ok = ok; }
         }
-        if !last_ok { println!("WARNING: chunk-0 SWA boundary above tolerance (see q0=1024/16376 numbers)"); }
-        let _ = last_ok;
+        if !last_ok { bail!("chunk-0 SWA boundary failed"); }
     }
 
     // ------------------------------------------------------------ checkpoint
@@ -1828,7 +1880,7 @@ fn main() -> Result<()> {
     let (ba, brel, bcos) = diff(&a8, &w64);
     println!("  boundary blk.0 8 queries @ {chunk}: max_abs={:.3e} rel={:.3e} cos={:.9}  {}",
         ba, brel, bcos, if ba < 2e-3 && bcos > 0.9999 { "PASS" } else { "FAIL" });
-    if ba >= 2e-3 || bcos <= 0.9999 { println!("WARNING: chunk-1 SWA boundary above tolerance"); }
+    if ba >= 2e-3 || bcos <= 0.9999 { bail!("chunk-1 boundary failed"); }
 
     println!("\n== projection ==");
     println!("  {n_layers} layers, 16K chunk: {:.1} ms = {:.0} tok/s", chunk_ms, chunk as f64 / (chunk_ms / 1e3));
