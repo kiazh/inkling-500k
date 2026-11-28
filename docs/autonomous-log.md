@@ -668,3 +668,37 @@ l12 (duplicate p0l11) found and fixed; l12 single-visit 9.54e-7 vs corrected
 host. Old host chain had the mirror l18 duplicate; corrected l18 9.54e-7 and
 same token/top5. The 42.79 ms is pre-fix; corrected re-run pending idle AMD
 (Track I/J holds 8.51 GB). Raw results/raw/m11/.
+
+## 2026-11-28 - Track K: per-layer KV precision for shared global slots
+
+Patch `patches/kv-precision-b12810.patch` on top of the cross-pass patch; private
+tree `build/llama-b12810-xkvp`, binary
+`build/llama-b12810-xkvp/build-vulkan/bin/llama-perplexity.exe`. The KV cache now
+takes an optional per-layer type callback; the Inkling 2 loop model raises only
+the K/V types of slots 11 and 17, the two global slots reused by later passes.
+SWA stays q4_0/q4_0. `INKLING_KV_PREC` selects k8v4, k4v8, k5v4, k5v5 or k8v8.
+q6_K is rejected: 256-element blocks, head_dim 128; q5_1 is the 6.0 bpw
+alternative with 32-element blocks.
+
+Projected 500K KV: shared q4/q4 2,256.75 MiB; k8v4 2,745.75; k5v4 2,440.13;
+k5v5 2,623.50; k8v8 3,234.75 (over the 3.0 GB gate). The 4K PPL suite
+(`scripts/kv-precision-run.ps1`) is queued and waits for the 500K global-share
+cold run to release the GPU. No PPL result yet; no 40/50 claim. Docs
+`docs/kv-precision.md`.
+
+## 2026-11-28 - Track E M11: one buffer, 23.37 tok/s; Track K ready
+
+M11: one process/one command buffer, 7.97 GiB weights cached, reusable activations.
+record 1.91 ms, GPU 40.89 ms, total 42.79 ms = **23.37 tok/s**. Token 149877, top5
+[149877,272,1513,3282,916]. 48-submit routed chain was 65.60 ms layer-only; ~22.8 ms
+(35%) host/submit overhead removed. One-buffer vs corrected host: max_abs 0.260, rel
+0.76%, cos 0.999811, same token/top5. l12/l18 duplicate fixes at 9.54e-7. Corrected
+re-run blocked by the 500K server memory. Commits 51e991b, 22e4002, ed5a65f.
+
+Track K prepared per-layer KV types: only shared global slots 11/17 upgraded, SWA q4/q4.
+Variants k8v4, k4v8, k5v4, k5v5, k8v8; q6_K unusable (256 blocks vs 128 heads), q5_1
+used. Projected 500K KV: q4/q4 2256.75 MiB; k8v4/k4v8 2745.75; k5v4 2440.13; k5v5
+2623.50; k8v8 3234.75 (only k8v8 misses the 3.0 GB gate). Waiter runs 7 PPL evals after
+the 500K server exits. No PPL result yet.
+
+500K run at ~82K/500K tokens, alive. No 40/50 claim.

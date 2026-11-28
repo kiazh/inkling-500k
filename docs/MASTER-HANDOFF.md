@@ -428,10 +428,23 @@ GPU-chain sum is **65.60 ms across 48 submits** (avg 1.37, min 1.05, max 2.04), 
 a tok/s. Residency fits: gate/up 4.42 GB + down 3.14 + dense 0.75 + head 0.25 = **7.97 GiB**
 against a 9.21 GiB device-local budget, leaving ~1.2 GiB for activations.
 
-**Remaining edge:** a one-command-buffer runner with a persistent weight cache keyed by
-physical layer, a reusable activation set, and a 48-visit barrier/state plan. That is code,
-not memory or a missing kernel. Reference mismatch is unchanged: Rust greedy 149877 vs
-llama.cpp 1513.
+M11 (`51e991b`, `22e4002`, `ed5a65f`): one process, one command buffer, one reusable
+activation set, all 24 physical layers cached (7.97 GiB). Full order recorded once:
+prelude 0-5, core pass 0/1/2, postlude 18-23, output mix, norm, 201024 head, softcap.
+
+Process-local: record 1.91 ms, GPU submit+wait **40.89 ms**, total **42.79 ms =
+23.37 tok/s**. Token 149877, top5 `[149877,272,1513,3282,916]`. The 48-submit routed
+chain was 65.60 ms for the layers alone, so ~22.8 ms (35%) of process/submit overhead is
+gone. One-buffer final norm vs corrected host: max_abs 0.260, rel 0.76%, cosine
+**0.999811**, same greedy token and top5.
+
+Two plan bugs fixed: l12 had `p0l11` as both attention extra and FFN block push; l18 had
+the mirror duplicate. Each corrected layer matches the host at 9.54e-7. A full corrected
+re-run is blocked only by Track I's 500K server (8.51 GB local + 1.71 GB shared) not
+coexisting with the 7.97 GiB graph.
+
+**Next edge:** per-stage timing and kernel optimization (head 40 GiB/s, expert IQ1 57 GB/s,
+dense Q4_K/Q5_K), then the corrected re-run when the 500K server releases the GPU.
 
 Commands:
 
@@ -463,9 +476,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M10 GPU routing + dynamic expert offsets, 48/48, final matches host
-   at 2.29e-5, 65.60 ms across 48 submits. M11: one command buffer, persistent weight
-   cache, reusable activations, 48-visit barrier/state; process-local ms/token and tok/s.
+3. Engine Track E: M11 one process/one command buffer: **23.37 tok/s** at 4K (42.79 ms
+   total, 40.89 GPU, 1.91 record), cosine .999811, same token/top5. M12: per-stage timing,
+   head/expert/dense kernel optimization, corrected re-run after the 500K server frees GPU.
 4. **Global cross-pass KV sharing: validated at 32K, 500K fits.** PPL +6.27/6.39%; 32K
    decode 31.14; 500K KV 2,256.75 MiB, adapter 9,509 MiB, ncmoe8. The 500K cold run is in
    progress (6,144/500,010 at 27.05 tok/s, ETA 8-15 h). Decode is the remaining unknown.
