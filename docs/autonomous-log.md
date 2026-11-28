@@ -1024,3 +1024,18 @@ docs/prefill-gemm.md.
 
 Next: batched prefill attention (flash, q4 KV, causal, 500K, batch 64/128/256), target
 >=1 TFLOP/s (8 layers ~225 min). Device hang still needs checkpoint/resume.
+
+## 2026-11-28 - Prefill attention PASS: 500K prefill ~131 min
+
+Batched causal flash attention over q4 KV, 500K prefix: M=64 413.9 ms (0.950 TFLOP/s,
+8 layers 216 min); M=128 510.0 ms (1.542, 133 min); M=256 876.2 ms (**1.795 TFLOP/s,
+8 layers 114 min**). Clean 1.793-1.815 TFLOP/s, 113.0-114.2 min. Correctness 8.6e-8 to
+1.42e-7 vs CPU/decode, cos 1.0; 500K single query vs attn_fast 6.12e-8. Attention is
+compute-bound, not KV-bandwidth-bound (8.8 GiB/s issued, 2.9 unique).
+
+Full 500K prefill budget: matmul 15.0-15.6 + global attention 113-114 + SWA 2.3 + KV 0.3
+= **~131 min (7.3% of 1,800)**. Plan: 16K chunked prefill, append-only KV checkpoints
+(84 MB/chunk), 4.4GB arena, expert streaming, one command buffer per chunk, GPU router.
+A device loss costs one chunk (~4 min). Commit 764d67a; docs/prefill-attn.md.
+
+Next: chunked prefill prototype using attn_prefill + prefill_gemm.
