@@ -262,10 +262,15 @@ M3 extends the engine to sequences and multiple layers:
 | Visit plan | 48 visits, 48 slots, 8 global / 40 SWA; q4 KV 240 MiB at 4K, 4.82 GiB at 500K |
 | Sampler stub | greedy, temp, top-k, top-p, seeded draw; self-test passes |
 
-Still missing for the 4K 24-layer graph: **NVFP4 down** (no kernel), **Q4_K/Q5_K** dense
-GEMV (no kernel), **IQ3_XXS** (no kernel/table), the 1024-key shared-score cap (needs
-chunked/online softmax), the full 201024-row output head, and sampler wiring. Those are
-the M4 blockers, not correctness failures.
+M4 progress (commits `7528314`, `46315a3`): NVFP4 / Q4_K / Q5_K / IQ3_XXS kernels are
+validated on real GGUF rows (2.66e-3, 4.50e-7, 3.52e-7, 3.37e-7). 4K online-softmax
+attention: 7.75e-8 global (**3.665 ms**, to be clarified as prefill vs decode), 1.07e-7
+SWA-1024. Full 201024-row IQ4_XS head: 7.75e-7; sampler greedy 153973. A 4-layer prefix
+0-3 runs at **3.82e-6** final, top-8 exact, including Q5_K and Q6_K.
+
+Still missing for 24 layers: general depth mix, the global-layer path, loop control,
+the 48-slot state manager, and batched 4K prefill. Those are graph work, not kernel
+correctness.
 
 Commands:
 
@@ -297,9 +302,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M3 done (8-token multi-key, blk.0->blk.1, type coverage, 48-visit plan,
-   sampler stub). M4 blockers: NVFP4 down, Q4_K/Q5_K, IQ3_XXS, chunked attention beyond
-   1024 keys, full 201024-row head, sampler wiring; then the 24-layer 4K run.
+3. Engine Track E: M4 kernels done (NVFP4/Q4_K/Q5_K/IQ3_XXS, full head, sampler);
+   4-layer prefix 3.82e-6. Remaining graph work: general depth mix, global-layer path,
+   loop control, 48-slot state manager, batched 4K prefill; then the 24-layer 4K run.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust

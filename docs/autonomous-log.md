@@ -147,6 +147,18 @@ The 4K 24-layer run is intentionally blocked until M4: NVFP4 down, Q4_K/Q5_K,
 IQ3_XXS, a >1024-key chunked attention kernel, the full output head, and sampler
 wiring. No speed claim.
 
+## 2026-11-27 late - Track E M4 (kernels done, graph blocked)
+
+NVFP4 / Q4_K / Q5_K / IQ3_XXS validated on real GGUF rows (2.66e-3, 4.50e-7, 3.52e-7,
+3.37e-7). 4K online-softmax attention 7.75e-8 global (3.665 ms; prefill/decode label to
+clarify), 1.07e-7 SWA-1024. Full 201024-row IQ4_XS head 7.75e-7; sampler greedy 153973.
+4-layer prefix 0-3: 3.82e-6 final, top-8 exact, Q5_K/Q6_K included. Commits `7528314`,
+`46315a3`.
+
+Remaining for 24 layers: general depth mix, global-layer path, loop control, 48-slot
+state manager, batched 4K prefill. GPU is held by Track A's 128K sparse dump (PID 17864,
+92% 3D, ~7.3 GB WS); NVFP4 GB/s and head revalidation wait for an idle window.
+
 ## 2026-11-27 late - Track E M4 type kernels, 4K attention, head, 4-layer prefix
 
 NVFP4 2.66e-3, Q4_K 4.50e-7, Q5_K 3.52e-7, IQ3_XXS 3.37e-7 on 256 real GGUF
