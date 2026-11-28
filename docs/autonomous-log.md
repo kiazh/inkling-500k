@@ -263,3 +263,14 @@ correctness kernel, still above the 0.1 ms target. Design: 4 clusters/WG,
 32 lanes/key, 4 dims/lane, subgroupClusteredAdd, 128-key chunk split + combine,
 bias folded into lane 0. Not yet wired into the layer runner. Raw:
 results/raw/attn4k-fast-*.txt.
+
+## 2026-11-27 late - Track E M6: fast 4K attention
+
+attn_fast: 4096 global 1.53e-8, **0.252 ms** (20.8 GB/s); 4096 SWA 1.87e-8, **0.192 ms**;
+1024 global 0.164 ms; 8 global 0.095 ms. 13-19x faster than the 3.665 ms correctness
+kernel, still 2-2.5x above the 0.1 ms target; per-key q4 dequant + clustered reduction.
+Layer runner is not wired to it. 5-layer prefix still 5.72e-6. Head 40 GiB/s. Commit
+3acf375.
+
+M7 narrow goal: blk.5 global + 48-slot manager + minimal single-token 24-layer graph;
+batched 4K prefill after the graph runs.

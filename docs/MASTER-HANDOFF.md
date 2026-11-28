@@ -282,18 +282,25 @@ M5 increments (`e783b84`, `42b8440`): general depth mix over 5 states x 3 querie
 4.21e-7, gain 1.68e-6, forget 7.28e-7). Q6_K K projections added; layers 0-4 now run
 end-to-end at **1.43 / 1.91 / 3.82 / 3.82 / 5.72e-6**.
 
-Remaining edges to the 24-layer 4K graph:
+M6 fast attention (`3acf375`): `attn_fast.comp` + combine, 4 clusters of 32 lanes,
+4 keys in flight, bias folded into lane 0, sink in combine, 128-key chunks, q4 cache,
+causal/SWA/tau.
 
-1. blk.5 global layer wiring: separate Q/K/V input norms, dynamic K/V conv taps, global
-   window, and the blk.5 FFN (IQ2_XXS gate/up + NVFP4 down).
-2. 48-slot KV/conv state manager with per-visit lifetimes (8 global / 40 SWA).
-3. Batched 4K prefill; the current paths are per-token decode.
-4. Fast attention with bias/sink support; `attn_online` is correctness-only (3.665 ms
-   per 4K global head set, 1-2 GB/s), and `attn_q4` still needs bias/sink.
-5. 24-layer output mix and the 48-visit loop; then the end-to-end 4K run and a
-   llama.cpp logit/ppl comparison.
+| Case | max_abs | Time |
+|---|---:|---:|
+| 4096 global | 1.53e-8 | **0.252 ms** |
+| 4096 SWA-1024 | 1.87e-8 | **0.192 ms** |
+| 1024 global | 2.30e-8 | 0.164 ms |
+| 8 global | 1.83e-7 | 0.095 ms |
 
-The head remains 40 GiB/s (0.006 s for 201k rows). No full-graph speed number yet.
+13-19x faster than the 3.665 ms correctness kernel, but still 2-2.5x above the 0.1 ms
+target. The cost is per-key q4 dequant plus clustered reduction; next tuning is 8 dims/lane
+with 16-lane clusters or vectorized q4 loads. The layer runner is **not yet wired** to the
+fast kernel.
+
+Remaining edge: blk.5 global layer wiring (3-query mix, separate Q/K/V norms, dynamic conv,
+IQ2_XXS + NVFP4 FFN); 48-slot manager; batched 4K prefill; 24-layer output mix/48 visits;
+first end-to-end number. The 5-layer prefix still passes at 5.72e-6.
 
 Commands:
 
@@ -325,9 +332,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M5 done (depth mix 2.30e-6, loop control 2.08e-6, 5-layer prefix
-   5.72e-6). M6 edges: blk.5 global wiring, 48-slot manager, batched 4K prefill, fast
-   attention with bias/sink, 24-layer output mix/48 visits, then the end-to-end 4K run.
+3. Engine Track E: M6 fast attention 0.252 ms/4K global (13-19x faster than correctness
+   kernel, still 2-2.5x above target, not wired). M7: blk.5 global, 48-slot manager,
+   minimal single-token 24-layer graph first, then batched 4K prefill and end-to-end.
 4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
 5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
    best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust
