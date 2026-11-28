@@ -1099,3 +1099,12 @@ a 2.6x L1 stall at 500K. Remaining M2: per-layer types, depth mix, 48 slots. Com
 b741e9b; docs/prefill-chunk.md.
 
 Next: multi-layer 16K chunk prefill.
+
+## 2026-11-28 - multi-layer prefill: speed good, 16K boundary fails
+
+M2 active. 4-layer 16K chunk runs 1,566.4 ms = 10,460 tok/s; 16-token GPU-vs-f64
+validation passes (attn self-check 2.9e-6, worst post 6.5e-5). But the chunk-0 boundary
+check at position 16,376 fails: SWA max_abs 1.109e1 cos 0.46897, global max_abs 5.437
+cos 0.81688. Chunk-1 continuation also fails (cos 0.60758). This is a long-context/position
+or KV/bias bug, not a speed wall; correctness is not trustworthy until fixed. The M2
+subagent is diagnosing. No new job launched. No 40/50 claim.
