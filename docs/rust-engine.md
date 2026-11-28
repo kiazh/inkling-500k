@@ -449,3 +449,11 @@ chunked/online-softmax kernel. The 48-slot scheduler is next.
 vk-bench kernels) 2.93e-3 / 7.81e-3 / 1.47e-3, relative 1.3-2.2e-7. blk.1 is
 fully covered by the existing types. Remaining: NVFP4 down, Q4_K/Q5_K, IQ3_XXS,
 the full 201024-row head, sampling.
+
+## Track E visit plan (2026-11-27 late)
+
+`visit-plan` mirrors the loop loader and validates 48 visits / 48 unique slots /
+8 global / 40 SWA, with core layers 6-17 visited 3 times. Padded q4 KV budget is
+240 MiB at 4K and 4.82 GiB at 500K. The 4K 24-layer run is not attempted; it is
+blocked by NVFP4, Q4_K/Q5_K, IQ3_XXS, the 1024-key attention cap, and the full
+output head.

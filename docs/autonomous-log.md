@@ -122,3 +122,12 @@ IQ2_S 1.47e-3 (1.26e-7) using the ported vk-bench kernels. blk.1 needs none of
 the missing types. Remaining: NVFP4 down (no kernel), Q4_K/Q5_K (no kernel),
 IQ3_XXS (no kernel/table), full 246 MB output head, sampling. Raw:
 results/raw/type-test/iq4xs-iq2.txt.
+
+## 2026-11-27 late - Track E visit plan (48 visits)
+
+CPU-only `visit-plan` validates the b12810 slot mapping: 48 visits, 48 unique
+slots, 8 global / 40 SWA, core layers 6-17 visited 3x, all others once. Padded
+q4 KV: 240 MiB at 4K, 4.82 GiB at 500K (20-byte aligned blocks vs 18-byte compact
+in the handoff). The 4K 24-layer run remains blocked on NVFP4, Q4_K/Q5_K,
+IQ3_XXS, a 1024+ key attention kernel, and the full output head. Raw:
+results/raw/visit-plan.txt.

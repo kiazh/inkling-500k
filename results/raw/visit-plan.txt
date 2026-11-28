@@ -1,0 +1,82 @@
+== inkling2_loop visit plan ==
+n_phys=24 core=[6,18) passes=3 slots=48 swa_window=1024
+visits=48 global=8 swa=40
+q4 KV padded: 4K total 240.0 MiB, 500K total 4.82 GiB (1280 B/key)
+
+idx slot phys pass kind       mode   window keys4k keys500k
+  0    0    0    0 prelude    SWA      1024   4096     1024
+  1    1    1    0 prelude    SWA      1024   4096     1024
+  2    2    2    0 prelude    SWA      1024   4096     1024
+  3    3    3    0 prelude    SWA      1024   4096     1024
+  4    4    4    0 prelude    SWA      1024   4096     1024
+  5    5    5    0 prelude    global      0   4096   500000
+  6    6    6    0 core-p0    SWA      1024   4096     1024
+  7    7    7    0 core-p0    SWA      1024   4096     1024
+  8    8    8    0 core-p0    SWA      1024   4096     1024
+  9    9    9    0 core-p0    SWA      1024   4096     1024
+ 10   10   10    0 core-p0    SWA      1024   4096     1024
+ 11   11   11    0 core-p0    global      0   4096   500000
+ 12   12   12    0 core-p0    SWA      1024   4096     1024
+ 13   13   13    0 core-p0    SWA      1024   4096     1024
+ 14   14   14    0 core-p0    SWA      1024   4096     1024
+ 15   15   15    0 core-p0    SWA      1024   4096     1024
+ 16   16   16    0 core-p0    SWA      1024   4096     1024
+ 17   17   17    0 core-p0    global      0   4096   500000
+ 18   24    6    1 core-extra SWA      1024   4096     1024
+ 19   25    7    1 core-extra SWA      1024   4096     1024
+ 20   26    8    1 core-extra SWA      1024   4096     1024
+ 21   27    9    1 core-extra SWA      1024   4096     1024
+ 22   28   10    1 core-extra SWA      1024   4096     1024
+ 23   29   11    1 core-extra global      0   4096   500000
+ 24   30   12    1 core-extra SWA      1024   4096     1024
+ 25   31   13    1 core-extra SWA      1024   4096     1024
+ 26   32   14    1 core-extra SWA      1024   4096     1024
+ 27   33   15    1 core-extra SWA      1024   4096     1024
+ 28   34   16    1 core-extra SWA      1024   4096     1024
+ 29   35   17    1 core-extra global      0   4096   500000
+ 30   36    6    2 core-extra SWA      1024   4096     1024
+ 31   37    7    2 core-extra SWA      1024   4096     1024
+ 32   38    8    2 core-extra SWA      1024   4096     1024
+ 33   39    9    2 core-extra SWA      1024   4096     1024
+ 34   40   10    2 core-extra SWA      1024   4096     1024
+ 35   41   11    2 core-extra global      0   4096   500000
+ 36   42   12    2 core-extra SWA      1024   4096     1024
+ 37   43   13    2 core-extra SWA      1024   4096     1024
+ 38   44   14    2 core-extra SWA      1024   4096     1024
+ 39   45   15    2 core-extra SWA      1024   4096     1024
+ 40   46   16    2 core-extra SWA      1024   4096     1024
+ 41   47   17    2 core-extra global      0   4096   500000
+ 42   18   18    0 postlude   SWA      1024   4096     1024
+ 43   19   19    0 postlude   SWA      1024   4096     1024
+ 44   20   20    0 postlude   SWA      1024   4096     1024
+ 45   21   21    0 postlude   SWA      1024   4096     1024
+ 46   22   22    0 postlude   SWA      1024   4096     1024
+ 47   23   23    0 postlude   global      0   4096   500000
+
+physical layer visit counts:
+  blk.00: 1
+  blk.01: 1
+  blk.02: 1
+  blk.03: 1
+  blk.04: 1
+  blk.05: 1
+  blk.06: 3
+  blk.07: 3
+  blk.08: 3
+  blk.09: 3
+  blk.10: 3
+  blk.11: 3
+  blk.12: 3
+  blk.13: 3
+  blk.14: 3
+  blk.15: 3
+  blk.16: 3
+  blk.17: 3
+  blk.18: 1
+  blk.19: 1
+  blk.20: 1
+  blk.21: 1
+  blk.22: 1
+  blk.23: 1
+
+RESULT: PASS (48 visits, 8 global, 40 SWA, 48 unique slots)

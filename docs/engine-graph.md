@@ -494,3 +494,33 @@ Q6_K, Q8_0, BF16, and F32. Remaining gaps for a 24-layer 4K graph:
 
 These are exact gaps, not measured failures. The 4K 24-layer graph cannot run
 until at least NVFP4 and Q4_K/Q5_K are implemented.
+
+## 48-visit schedule (validated, not yet run)
+
+`visit-plan` mirrors the b12810 `build_arch_graph` slot mapping and validates the
+counts without touching the GPU. Raw: `results/raw/visit-plan.txt`.
+
+```
+prelude 0..5          slots 0..5          1 visit each
+pass 0 core 6..17     slots 6..17         1 visit each
+pass 1 core 6..17     slots 24..35        1 visit each
+pass 2 core 6..17     slots 36..47        1 visit each
+postlude 18..23       slots 18..23        1 visit each
+```
+
+Result: **48 visits, 48 unique slots, 8 global, 40 SWA**. Physical layer visit
+counts: every core layer 6..17 is visited 3 times; every other layer once.
+Weights are shared; each slot owns its KV and conv state, as in
+`post_arch_tensors`.
+
+Padded q4 KV budget (engine block = 20 B, K and V):
+- 4K: 240.0 MiB across all 48 slots (1280 B/key).
+- 500K: 4.82 GiB (8 global slots at 500K keys, 40 SWA slots at 1024 keys).
+  The handoff's 4.608 GB uses compact 18-byte blocks; the engine's aligned
+  20-byte blocks are 4.82 GiB, about 5% more. At 4K this is irrelevant.
+
+The 4K 24-layer run is **not** attempted. Blockers, all documented above:
+NVFP4 down (7 layers), Q4_K/Q5_K (layers 18-23 dense), IQ3_XXS (3 q tensors),
+`attn_multikey` scores capped at 1024 keys (4K needs a chunked/online-softmax
+kernel), and the full 246 MB output head. The schedule and slot budget are ready;
+the graph cannot be correct across all 48 visits until those kernels exist.

@@ -35,3 +35,7 @@ path = "src/bin/layer-seq.rs"
 [[bin]]
 name = "type-test"
 path = "src/bin/type-test.rs"
+
+[[bin]]
+name = "visit-plan"
+path = "src/bin/visit-plan.rs"
