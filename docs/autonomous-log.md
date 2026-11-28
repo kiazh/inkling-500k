@@ -81,3 +81,19 @@ is shader JIT; not a tok/s claim). Raw: results/raw/layer-test/full-run3.txt.
 Next: blk.1 (attention depth mix), general multi-key attention + conv state,
 then 24 layers x 3 core passes at 4K. Loop control and the remaining expert
 types are still missing.
+
+## 2026-11-27 late - Track E M3 steps 1-2
+
+Step 1: `layer-seq` runs 8 tokens through blk.0 (SWA) and blk.5 (global) with a
+recurrent conv state, a growing q4_0 KV cache, softmax with rel bias and sink.
+SWA attention 1.39e-6, global attention 4.77e-6, attn out 7.15e-7 / 2.29e-5
+(rel 1.9e-7 / 3.4e-7). Forced window=4 also passes and changes the output.
+q4 append byte-exact (0 block mismatches); CPU conv state matches a direct
+4-token window at 0.0. Cap: 1024 shared scores; 4K needs chunked softmax.
+
+Step 2: blk.0 -> blk.1 full layer for token 0. blk.1 adds the attention-input
+depth mix; final layer output 1.91e-6 max abs vs CPU over both layers, top-8
+matches. Raw: results/raw/layer-seq/.
+
+Next: 48-slot scheduler, 4K chunked attention, then type coverage (IQ2/NVFP4/
+Q4_K/Q5_K/IQ3_XXS/IQ4_XS) and the 24-layer graph.

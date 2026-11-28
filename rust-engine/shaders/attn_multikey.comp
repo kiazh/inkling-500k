@@ -1,0 +1,141 @@
+#version 450
+
+// Causal multi-key attention for one decode query over a q4_0 KV cache, with
+// relative-position bias and a per-head sink logit.
+//
+// One workgroup per query head. 128 lanes cover the head dim.
+// Cache layout: [kv_head][max_keys][4 blocks][5 u32], block = [d:f16][qs:16][pad:2].
+// Bias: table[d,h] = sum_j rel_bias[j,d] * R[h,j], d = min(query_pos-s, extent).
+// Score: tau * (dot(q,k)*scale + table). The sink is a separate logit:
+//   p_s = exp(score_s - m) / (exp(sink - m) + sum_j exp(score_j - m)).
+// Q, R, sink and the output are for the current query only (index 0).
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer R { float r[]; };
+layout(binding = 4) readonly buffer RB { float rb[]; };
+layout(binding = 5) readonly buffer S { float sink[]; };
+layout(binding = 6) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint window;    // 0 = global
+    uint extent;    // 1024
+    float scale;
+    uint query_pos;
+    float tau;
+} p;
+
+shared float red[128];
+shared float probs[1024];
+shared float sm[2];
+
+uint kbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (k[base] >> 16u) : k[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+
+uint vbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (v[base] >> 16u) : v[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+
+int knib(uint base, uint i) {
+    uint j = i & 31u;
+    uint b = kbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+int vnib(uint base, uint i) {
+    uint j = i & 31u;
+    uint b = vbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint c = gl_LocalInvocationID.x;
+    if (h >= p.n_heads || c >= p.hd) {
+        return;
+    }
+    uint n_keys = min(p.n_keys, p.max_keys);
+    if (n_keys > 1024u) {
+        return;
+    }
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = h / n_rep;
+    float qv = q[h * p.hd + c];
+
+    for (uint s = 0u; s < n_keys; ++s) {
+        uint d = p.query_pos - s;
+        bool visible = (p.window == 0u) || (d < p.window);
+        float partial = 0.0;
+        if (visible) {
+            uint base = ((kv * p.max_keys + s) * 4u + c / 32u) * 5u;
+            float kd = unpackHalf2x16(k[base]).x;
+            partial = qv * kd * float(knib(base, c));
+        }
+        red[c] = partial;
+        barrier();
+        for (uint st = 64u; st > 0u; st >>= 1u) {
+            if (c < st) {
+                red[c] += red[c + st];
+            }
+            barrier();
+        }
+        if (c == 0u) {
+            if (!visible) {
+                probs[s] = -3.0e38;
+            } else {
+                float sc = red[0] * p.scale;
+                uint dd = min(d, p.extent);
+                float bias = 0.0;
+                if (dd < p.extent) {
+                    for (uint j = 0u; j < 16u; ++j) {
+                        bias += rb[j + 16u * dd] * r[h * 16u + j];
+                    }
+                }
+                probs[s] = (sc + bias) * p.tau;
+            }
+        }
+        barrier();
+    }
+
+    if (c == 0u) {
+        float m = sink[h];
+        for (uint s = 0u; s < n_keys; ++s) {
+            m = max(m, probs[s]);
+        }
+        float den = exp(sink[h] - m);
+        for (uint s = 0u; s < n_keys; ++s) {
+            den += exp(probs[s] - m);
+        }
+        sm[0] = m;
+        sm[1] = den;
+    }
+    barrier();
+
+    float acc = 0.0;
+    for (uint s = 0u; s < n_keys; ++s) {
+        uint d = p.query_pos - s;
+        bool visible = (p.window == 0u) || (d < p.window);
+        if (!visible) {
+            continue;
+        }
+        float p_s = exp(probs[s] - sm[0]) / sm[1];
+        uint base = ((kv * p.max_keys + s) * 4u + c / 32u) * 5u;
+        float vd = unpackHalf2x16(v[base]).x;
+        acc += p_s * vd * float(vnib(base, c));
+    }
+    o[h * p.hd + c] = acc;
+}

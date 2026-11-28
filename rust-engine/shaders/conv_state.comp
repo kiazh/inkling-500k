@@ -1,0 +1,46 @@
+#version 450
+
+// Causal 4-tap short convolution with recurrent history.
+// hist layout: [0]=x[t-1], [1]=x[t-2], [2]=x[t-3], each n_ch floats.
+// out[t,c] = (x[t,c] + sum_k w[k,c]*x[t-3+k,c] + dynamic terms) * inv_scale
+// Static taps: k=3 current, k=2 t-1, k=1 t-2, k=0 t-3.
+// Dynamic taps: lag 0 current, 1 t-1, 2 t-2, 3 t-3, one tap per head per lag.
+// The history buffer is updated in place after the output is formed.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer W { float w[]; };
+layout(binding = 2) readonly buffer D { float dyn[]; };
+layout(binding = 3) buffer H { float hist[]; };
+layout(binding = 4) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_ch;
+    uint n_heads;
+    float inv_scale;
+    uint has_dyn;
+} p;
+
+void main() {
+    uint c = gl_GlobalInvocationID.x;
+    if (c >= p.n_ch) {
+        return;
+    }
+    float cur = x[c];
+    float h0 = hist[c];
+    float h1 = hist[p.n_ch + c];
+    float h2 = hist[2u * p.n_ch + c];
+    float s = cur + w[3u + 4u * c] * cur + w[2u + 4u * c] * h0
+            + w[1u + 4u * c] * h1 + w[0u + 4u * c] * h2;
+    if (p.has_dyn != 0u) {
+        uint head = c / (p.n_ch / p.n_heads);
+        s += dyn[0u * p.n_heads + head] * cur;
+        s += dyn[1u * p.n_heads + head] * h0;
+        s += dyn[2u * p.n_heads + head] * h1;
+        s += dyn[3u * p.n_heads + head] * h2;
+    }
+    o[c] = s * p.inv_scale;
+    hist[2u * p.n_ch + c] = h1;
+    hist[p.n_ch + c] = h0;
+    hist[c] = cur;
+}

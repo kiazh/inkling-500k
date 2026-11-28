@@ -1,0 +1,87 @@
+#version 450
+
+// Append one token's K or V vector to the q4_0 KV cache.
+// Cache layout: [kv_head][max_keys][4 blocks][5 u32], block = [d:f16][qs:16][pad:2].
+// One thread per (kv_head, block of 32 values).
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer C { uint c[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint max_keys;
+    uint key;
+} p;
+
+// Same explicit round-to-nearest-even f16 as q4_build.comp: packHalf2x16
+// truncates on this AMD driver and would differ from GGML_FP32_TO_FP16.
+uint f16_rne(float v) {
+    uint bits = floatBitsToUint(v);
+    uint sign = (bits >> 16) & 0x8000u;
+    int exp = int((bits >> 23) & 0xFFu);
+    uint man = bits & 0x7FFFFFu;
+    if (exp == 255) {
+        return sign | 0x7C00u | (man != 0u ? 0x200u : 0u);
+    }
+    int e = exp - 127 + 15;
+    if (e >= 31) {
+        return sign | 0x7C00u;
+    }
+    if (e <= 0) {
+        if (e < -10) {
+            return sign;
+        }
+        uint m = (man | 0x800000u) >> uint(1 - e);
+        uint h = m >> 13u;
+        uint rem = m & 0x1FFFu;
+        if (rem > 0x1000u || (rem == 0x1000u && (h & 1u) == 1u)) {
+            h += 1u;
+        }
+        return sign | h;
+    }
+    uint h = (uint(e) << 10u) | (man >> 13u);
+    uint rem = man & 0x1FFFu;
+    if (rem > 0x1000u || (rem == 0x1000u && (h & 1u) == 1u)) {
+        h += 1u;
+    }
+    return sign | h;
+}
+
+void main() {
+    uint b = gl_GlobalInvocationID.x;
+    uint n_blocks = p.n_heads * 4u;
+    if (b >= n_blocks) {
+        return;
+    }
+    uint head = b / 4u;
+    uint blk = b % 4u;
+    uint xb = head * 128u + blk * 32u;
+
+    float amax = 0.0;
+    float mx = 0.0;
+    for (uint j = 0u; j < 32u; ++j) {
+        float v = x[xb + j];
+        float a = abs(v);
+        if (amax < a) {
+            amax = a;
+            mx = v;
+        }
+    }
+    float d = mx / -8.0;
+    float id = d != 0.0 ? 1.0 / d : 0.0;
+
+    uint qs[16];
+    for (uint j = 0u; j < 16u; ++j) {
+        int q0 = int(clamp(x[xb + j] * id + 8.5, 0.0, 15.0));
+        int q1 = int(clamp(x[xb + j + 16u] * id + 8.5, 0.0, 15.0));
+        qs[j] = uint(q0) | (uint(q1) << 4);
+    }
+
+    uint ob = ((head * p.max_keys + p.key) * 4u + blk) * 5u;
+    c[ob + 0u] = f16_rne(d) | (qs[0] << 16u) | (qs[1] << 24u);
+    c[ob + 1u] = qs[2] | (qs[3] << 8u) | (qs[4] << 16u) | (qs[5] << 24u);
+    c[ob + 2u] = qs[6] | (qs[7] << 8u) | (qs[8] << 16u) | (qs[9] << 24u);
+    c[ob + 3u] = qs[10] | (qs[11] << 8u) | (qs[12] << 16u) | (qs[13] << 24u);
+    c[ob + 4u] = qs[14] | (qs[15] << 8u);
+}

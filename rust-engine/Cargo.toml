@@ -27,3 +27,7 @@ path = "src/bin/layer-attn.rs"
 ash = { version = "0.38", features = ["loaded"] }
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }
+
+[[bin]]
+name = "layer-seq"
+path = "src/bin/layer-seq.rs"

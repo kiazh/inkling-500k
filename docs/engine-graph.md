@@ -351,3 +351,107 @@ Still missing before blk.1 and 24 layers:
 - Conv state and the general 4-tap conv; token 0 used tap 3 with zero history.
 - Loop control (blk.6-17, visits 2-3), other expert types (IQ2_XXS/XS/S, NVFP4),
   Q4_K/Q5_K/IQ3_XXS dense GEMV, IQ4_XS output head, sampling.
+
+## M3 step 1: multi-key attention, 8 keys, SWA and global
+
+`layer-seq` runs one real layer token by token with a recurrent conv state and a
+growing q4_0 KV cache. For each token: norms -> Q/K/V/R/sink/gate -> clips ->
+K/V conv with history -> V RMS -> append K/V to the q4 cache -> attention over
+keys 0..t with causal mask, SWA window (or global), relative bias, and sink.
+
+```
+rust-engine/target/release/layer-seq.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layer 0 --n 8
+rust-engine/target/release/layer-seq.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layer 5 --n 8
+rust-engine/target/release/layer-seq.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layer 0 --n 8 --window 4
+```
+
+blk.0 (SWA, window 1024, 8 tokens), raw
+`results/raw/layer-seq/swa-blk0-n8.txt`:
+
+| Stage | n | max_abs | rel peak |
+|---|---:|---:|---:|
+| attn_norm | 18432 | 1.91e-6 | 9.2e-8 |
+| Q raw / K raw / V raw | 24576 / 8192 / 8192 | 2.86e-6 / 1.10e-6 / 9.24e-7 | 4.8e-7 / 1.8e-7 / 1.0e-7 |
+| R raw / sink | 3072 / 192 | 1.48e-6 / 1.31e-6 | 1.6e-7 / 1.5e-7 |
+| Q clip / R clip | 24576 / 3072 | 1.19e-6 / 1.43e-6 | 2.3e-7 / 1.8e-7 |
+| K conv / K clip / V conv / V rms | 8192 each | 7.15e-7 / 9.54e-7 / 3.82e-6 / 1.43e-6 | <=1.5e-7 |
+| **attention (8 keys, bias+sink)** | 24576 | **1.39e-6** | **1.5e-7** |
+| gate / gated / O | 24576 / 24576 / 18432 | 4.68e-6 / 6.87e-7 / 1.93e-7 | <=4.4e-7 |
+| attn out (post conv) | 18432 | 7.15e-7 | 1.9e-7 |
+
+blk.5 (global, window 0, 8 tokens), raw
+`results/raw/layer-seq/global-blk5-n8.txt`:
+
+| Stage | n | max_abs | rel peak |
+|---|---:|---:|---:|
+| q/k/v input norms | 18432 each | 3.82e-6 / 1.91e-6 / 9.54e-7 | <=6.1e-8 |
+| Q raw / R raw | 24576 / 3072 | 7.72e-6 / 3.49e-6 | 5.9e-7 / 3.8e-7 |
+| dynamic K / V taps | 256 each | 1.24e-6 / 4.13e-7 | 2.0e-7 / 1.4e-7 |
+| **attention (8 keys, global)** | 24576 | **4.77e-6** | **5.1e-7** |
+| attn out (post conv) | 18432 | 2.29e-5 | 3.4e-7 |
+
+The global layer's larger absolute errors follow its larger activations; relative
+to peak they are the same 1e-7..5e-7 class.
+
+Forced-window test (`--window 4`, test only) also passes: attention 1.24e-6, attn
+out 7.15e-7, and the output differs from the 1024 window (sum -10.28 vs -12.76),
+so the SWA mask is exercised, not just the no-mask path.
+Raw: `results/raw/layer-seq/swa-blk0-n8-window4.txt`.
+
+The q4 cache append is byte-exact: every current-key block matches a CPU q4_0
+build from the downloaded pre-cache K/V (0 block mismatches, K and V, all 8
+tokens). The CPU conv state also matches a direct 4-token window at 0.0 max error
+over all 8 tokens, for both the static SWA conv and the dynamic global conv.
+
+Known cap: `attn_multikey` stores per-key scores in 1024 shared floats. A 4096
+entry array made this driver fail pipeline creation (`ERROR_UNKNOWN`), so the 4K
+graph needs a chunked or online-softmax kernel. 8-key/1024-key correctness is
+unaffected.
+
+## M3 step 2: blk.0 -> blk.1 full layer
+
+blk.1 adds the attention-input depth mix. `layer-attn` now accepts `--layer 1`,
+`--prev-gpu`, and `--prev-cpu`; the layer output is dumped for chaining.
+
+```
+layer-attn ... --full --dump results/raw/layer-seq/pair0
+layer-attn ... --full --layer 1 \
+  --prev-gpu results/raw/layer-seq/pair0/layer_out_gpu.bin \
+  --prev-cpu results/raw/layer-seq/pair0/layer_out_cpu.bin \
+  --dump results/raw/layer-seq/pair1
+```
+
+Chain per token: blk.0 full layer -> blk.1 attention input mix
+`mix([x0, blk0_out], attn_res_query)` -> blk.1 attention -> blk.1 FFN depth mix
+`mix([x0, attn_out], ffn_res_query)` -> MoE -> post conv -> residual.
+
+Raw: `results/raw/layer-seq/pair0-layer0.txt`, `pair1-layer1.txt`.
+
+| Stage (blk.1) | n | max_abs | rel peak |
+|---|---:|---:|---:|
+| attention (one key) | 3072 | 4.24e-7 | 4.9e-8 |
+| gated / O / attn_post_conv | 3072 / 2304 / 2304 | 6.22e-7 / 2.47e-7 / 1.43e-6 | <=1.4e-7 |
+| ffn depth mix / ffn norm | 2304 each | 1.19e-6 / 7.15e-7 | <=1.3e-7 |
+| router logits | 128 | 8.48e-7 | 1.6e-7 |
+| gate_up / SiTU / down / MoE | 18432 / 9216 / 18432 / 2304 | 1.42e-2 / 2.17e-6 / 8.96e-3 / 1.77e-6 | raw rel <=4.8e-7 |
+| ffn post conv | 2304 | 1.19e-6 | 7.2e-8 |
+| **blk.1 layer output** | 2304 | **1.91e-6** | **7.2e-8** |
+
+GPU top-8 for blk.1 matches the CPU selection (111, 92, 45, 93, 47, 59, 115, 37).
+The blk.0 layer output used as the GPU input is the committed 1.43e-6 run, so the
+final number includes blk.0 error propagation. Conv history is zero at token 0;
+the stateful path is the layer-seq test above.
+
+## Visit accounting: 8 global and 40 SWA
+
+Physical global layers are 5, 11, 17, 23. With visits 0-5 once, core 6-17 three
+times, and 18-23 once:
+
+- global: 5 (1) + 11 (3) + 17 (3) + 23 (1) = **8**
+- SWA: 48 - 8 = **40**
+
+Each visit has its own KV and conv state slot (48 slots); the weight tensors are
+shared. The scheduler must set window=0 for the 8 global visits and window=1024
+for the 40 SWA visits, and use the per-visit cache slot. `layer-seq --layer 0` and
+`--layer 5` validate the two attention modes; the 48-slot scheduler is the next
+step.

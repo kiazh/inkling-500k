@@ -1,0 +1,64 @@
+== layer-seq: layer 5 global window=0 tokens=8 ==
+types: q=14 gate=8 rel=14 k/v/o=8 sink=30 | tensors 5806080 2506752 2506752 7520256
+cpu reference for 8 tokens: 0.26 s  conv-state direct-window max_abs=0.000e0
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+pipe norm_q
+pipe norm_k
+pipe norm_v
+pipe q
+pipe k
+pipe v
+pipe r
+pipe gate
+pipe o
+pipe sink
+pipe dynk
+pipe dynv
+pipe qclip
+pipe rclip
+pipe kclip
+pipe vrms
+pipe kconv
+pipe vconv
+pipe post
+pipe q4k
+pipe q4v
+pipe attn
+pipe sigmul
+pipelines: 491.6 ms
+t=0 keys=1 attn_out_sum=203.517446 gpu=0.54 ms
+t=1 keys=2 attn_out_sum=186.305541 gpu=0.30 ms
+t=2 keys=3 attn_out_sum=94.577222 gpu=0.32 ms
+t=3 keys=4 attn_out_sum=195.233167 gpu=0.32 ms
+t=4 keys=5 attn_out_sum=-15.802337 gpu=0.32 ms
+t=5 keys=6 attn_out_sum=-64.036189 gpu=0.30 ms
+t=6 keys=7 attn_out_sum=9.309895 gpu=0.32 ms
+t=7 keys=8 attn_out_sum=-94.565449 gpu=0.32 ms
+
+-- checks across 8 tokens --
+q inp norm           n=18432   max_abs=3.815e-6 rel_peak=6.048e-8 PASS
+k inp norm           n=18432   max_abs=1.907e-6 rel_peak=5.855e-8 PASS
+v inp norm           n=18432   max_abs=9.537e-7 rel_peak=5.818e-8 PASS
+Q raw                n=24576   max_abs=7.721e-6 rel_peak=5.915e-7 PASS
+K raw                n=8192    max_abs=9.534e-7 rel_peak=1.491e-7 PASS
+V raw                n=8192    max_abs=1.477e-6 rel_peak=1.651e-7 PASS
+R raw                n=3072    max_abs=3.486e-6 rel_peak=3.772e-7 PASS
+sink                 n=192     max_abs=2.320e-6 rel_peak=1.758e-7 PASS
+Q clip               n=24576   max_abs=5.722e-6 rel_peak=2.951e-7 PASS
+R clip               n=3072    max_abs=4.530e-6 rel_peak=5.732e-7 PASS
+K conv               n=8192    max_abs=5.722e-6 rel_peak=1.728e-7 PASS
+K clip               n=8192    max_abs=2.384e-6 rel_peak=1.411e-7 PASS
+V conv               n=8192    max_abs=3.815e-6 rel_peak=1.580e-7 PASS
+V rms                n=8192    max_abs=1.431e-6 rel_peak=1.524e-7 PASS
+dyn K                n=256     max_abs=1.235e-6 rel_peak=1.955e-7 PASS
+dyn V                n=256     max_abs=4.125e-7 rel_peak=1.381e-7 PASS
+attention kernel     n=24576   max_abs=4.770e-6 rel_peak=5.079e-7 PASS
+gate                 n=24576   max_abs=1.682e-6 rel_peak=1.774e-7 PASS
+gated                n=24576   max_abs=3.592e-6 rel_peak=4.078e-7 PASS
+O                    n=18432   max_abs=6.819e-7 rel_peak=2.916e-7 PASS
+attn out             n=18432   max_abs=2.289e-5 rel_peak=3.422e-7 PASS
+q4 current-key byte mismatches: K 0, V 0
+last token out[0..8]=[0.18448296, -0.16563988, 2.5357955, -2.3576338, -0.055916138, -0.2979366, 1.4578428, -0.035644718]
+elapsed 0.58 s
+RESULT: PASS

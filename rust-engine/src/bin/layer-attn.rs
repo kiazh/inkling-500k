@@ -592,10 +592,30 @@ fn main() -> Result<()> {
         .and_then(|i| args.get(i + 1))
         .cloned();
     let full = args.iter().any(|a| a == "--full");
+    let layer: usize = args
+        .iter()
+        .position(|a| a == "--layer")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let prev_gpu_path = args
+        .iter()
+        .position(|a| a == "--prev-gpu")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    let prev_cpu_path = args
+        .iter()
+        .position(|a| a == "--prev-cpu")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    if layer > 1 {
+        bail!("layer-attn currently supports blk.0 and blk.1");
+    }
+    let tn = |s: &str| format!("blk.{layer}.{s}");
 
     let start = Instant::now();
     let gguf = Gguf::open(&model)?;
-    println!("== layer-attn: blk.0 attention sublayer, one token ==");
+    println!("== layer-attn: blk.{layer} full layer, one token ==");
     println!(
         "model: {model}  open {:.1} ms  tensors={}",
         start.elapsed().as_secs_f64() * 1e3,
@@ -667,23 +687,59 @@ fn main() -> Result<()> {
     };
     let tok_norm = read_f32(&gguf, "token_embd_norm.weight")?;
     let x0 = rms_norm(&emb, &tok_norm, eps);
+    let attn_resq = if layer > 0 {
+        Some(read_f32(&gguf, &tn("attn_res_query.weight"))?)
+    } else {
+        None
+    };
+    let prev_gpu = match &prev_gpu_path {
+        Some(p) => {
+            let b = std::fs::read(p)?;
+            if b.len() != n_embd * 4 { bail!("prev-gpu must be {n_embd} f32"); }
+            Some(bytes_to_f32(&b))
+        }
+        None => None,
+    };
+    let prev_cpu = match &prev_cpu_path {
+        Some(p) => {
+            let b = std::fs::read(p)?;
+            if b.len() != n_embd * 4 { bail!("prev-cpu must be {n_embd} f32"); }
+            Some(bytes_to_f32(&b))
+        }
+        None => None,
+    };
+    if layer > 0 && (prev_gpu.is_none() || prev_cpu.is_none()) {
+        bail!("blk.1 needs --prev-gpu and --prev-cpu (blk.0 layer output)");
+    }
+    let attn_in_cpu = if let (Some(p), Some(rq)) = (&prev_cpu, &attn_resq) {
+        depth_mix2_cpu(&x0, p, rq, 1e-6, 1.0 / (n_embd as f64).sqrt())
+    } else {
+        x0.clone()
+    };
 
     // ---- tensor load / type checks ----
-    let t_q = gguf.tensor_required("blk.0.attn_q.weight")?;
-    let t_k = gguf.tensor_required("blk.0.attn_k.weight")?;
-    let t_v = gguf.tensor_required("blk.0.attn_v.weight")?;
-    let t_o = gguf.tensor_required("blk.0.attn_output.weight")?;
-    let t_gate = gguf.tensor_required("blk.0.attn_gate.weight")?;
-    let t_rel = gguf.tensor_required("blk.0.attn_rel.weight")?;
-    let t_sink = gguf.tensor_required("blk.0.attn_sink_proj.weight")?;
-    if t_q.ggml_type != 14 || t_gate.ggml_type != 14 {
-        bail!("attn_q/gate must be Q6_K");
+    let t_q = gguf.tensor_required(&tn("attn_q.weight"))?;
+    let t_k = gguf.tensor_required(&tn("attn_k.weight"))?;
+    let t_v = gguf.tensor_required(&tn("attn_v.weight"))?;
+    let t_o = gguf.tensor_required(&tn("attn_output.weight"))?;
+    let t_gate = gguf.tensor_required(&tn("attn_gate.weight"))?;
+    let t_rel = gguf.tensor_required(&tn("attn_rel.weight"))?;
+    let t_sink = gguf.tensor_required(&tn("attn_sink_proj.weight"))?;
+    if t_q.ggml_type != 14 {
+        bail!("attn_q must be Q6_K in this bin");
+    }
+    if t_gate.ggml_type != 14 && t_gate.ggml_type != 8 {
+        bail!("attn_gate must be Q6_K or Q8_0");
     }
     if t_k.ggml_type != 8 || t_v.ggml_type != 8 || t_o.ggml_type != 8 || t_rel.ggml_type != 8 {
         bail!("attn_k/v/o/rel must be Q8_0");
     }
     if t_sink.ggml_type != 30 {
         bail!("attn_sink_proj must be BF16");
+    }
+    let gate_q6 = t_gate.ggml_type == 14;
+    if !gate_q6 && t_gate.ggml_type != 8 {
+        bail!("unsupported attn_gate type {}", t_gate.ggml_type);
     }
     let q_raw = gguf.read_tensor(t_q)?;
     let k_raw = gguf.read_tensor(t_k)?;
@@ -692,13 +748,13 @@ fn main() -> Result<()> {
     let gate_raw = gguf.read_tensor(t_gate)?;
     let rel_raw = gguf.read_tensor(t_rel)?;
     let sink_raw = gguf.read_tensor(t_sink)?;
-    let attn_norm = read_f32(&gguf, "blk.0.attn_norm.weight")?;
-    let q_clip_w = read_f32(&gguf, "blk.0.attn_q_clip.weight")?;
-    let rel_clip_w = read_f32(&gguf, "blk.0.attn_rel_clip.weight")?;
-    let k_conv_w = read_f32(&gguf, "blk.0.attn_k_conv.weight")?;
-    let v_conv_w = read_f32(&gguf, "blk.0.attn_v_conv.weight")?;
-    let post_conv_w = read_f32(&gguf, "blk.0.attn_post_conv.weight")?;
-    let rel_bias = read_f32(&gguf, "blk.0.attn_rel_bias.weight")?;
+    let attn_norm = read_f32(&gguf, &tn("attn_norm.weight"))?;
+    let q_clip_w = read_f32(&gguf, &tn("attn_q_clip.weight"))?;
+    let rel_clip_w = read_f32(&gguf, &tn("attn_rel_clip.weight"))?;
+    let k_conv_w = read_f32(&gguf, &tn("attn_k_conv.weight"))?;
+    let v_conv_w = read_f32(&gguf, &tn("attn_v_conv.weight"))?;
+    let post_conv_w = read_f32(&gguf, &tn("attn_post_conv.weight"))?;
+    let rel_bias = read_f32(&gguf, &tn("attn_rel_bias.weight"))?;
     assert_eq!(rel_bias.len(), n_rel * 1024);
     println!(
         "tensors: q {} B, k {} B, v {} B, o {} B, gate {} B, rel {} B, sink {} B, rel_bias {} floats",
@@ -708,7 +764,7 @@ fn main() -> Result<()> {
 
     // ---- CPU reference ----
     let t_ref = Instant::now();
-    let xin = rms_norm(&x0, &attn_norm, eps);
+    let xin = rms_norm(&attn_in_cpu, &attn_norm, eps);
     let q_rows = 3072usize;
     let qrow_bytes = n_embd / 256 * 210;
     let qraw_dot: Vec<f64> = (0..q_rows)
@@ -773,8 +829,15 @@ fn main() -> Result<()> {
             attn_cpu[h * hd + c] = p * vdq[kv * hd + c] as f64;
         }
     }
+    let q8row = n_embd / 32 * 34;
     let gate64: Vec<f64> = (0..q_rows)
-        .map(|r| q6k_row_dot(&gate_raw[r * qrow_bytes..(r + 1) * qrow_bytes], &xin))
+        .map(|r| {
+            if gate_q6 {
+                q6k_row_dot(&gate_raw[r * qrow_bytes..(r + 1) * qrow_bytes], &xin)
+            } else {
+                q8_0_row_dot(&gate_raw[r * q8row..(r + 1) * q8row], &xin)
+            }
+        })
         .collect();
     let gated_cpu: Vec<f64> = attn_cpu
         .iter()
@@ -802,15 +865,15 @@ fn main() -> Result<()> {
     // ---- full-layer connection (attention -> depth mix -> MoE -> post conv) ----
     let full_ref = if full {
         let inv5 = 1.0 / 5.0f32.sqrt();
-        let ffn_norm_w = read_f32(&gguf, "blk.0.ffn_norm.weight")?;
-        let resq = read_f32(&gguf, "blk.0.ffn_res_query.weight")?;
-        let router_w = read_f32(&gguf, "blk.0.ffn_gate_inp.weight")?;
-        let exp_bias = read_f32(&gguf, "blk.0.exp_probs_b.bias")?;
-        let gu_scale_all = read_f32(&gguf, "blk.0.ffn_gate_up_exps.scale")?;
-        let down_scale_all = read_f32(&gguf, "blk.0.ffn_down_exps.scale")?;
-        let ffn_post_w = read_f32(&gguf, "blk.0.ffn_post_conv.weight")?;
-        let t_gu = gguf.tensor_required("blk.0.ffn_gate_up_exps.weight")?;
-        let t_down = gguf.tensor_required("blk.0.ffn_down_exps.weight")?;
+        let ffn_norm_w = read_f32(&gguf, &tn("ffn_norm.weight"))?;
+        let resq = read_f32(&gguf, &tn("ffn_res_query.weight"))?;
+        let router_w = read_f32(&gguf, &tn("ffn_gate_inp.weight"))?;
+        let exp_bias = read_f32(&gguf, &tn("exp_probs_b.bias"))?;
+        let gu_scale_all = read_f32(&gguf, &tn("ffn_gate_up_exps.scale"))?;
+        let down_scale_all = read_f32(&gguf, &tn("ffn_down_exps.scale"))?;
+        let ffn_post_w = read_f32(&gguf, &tn("ffn_post_conv.weight"))?;
+        let t_gu = gguf.tensor_required(&tn("ffn_gate_up_exps.weight"))?;
+        let t_down = gguf.tensor_required(&tn("ffn_down_exps.weight"))?;
         if t_gu.ggml_type != 19 || t_down.ggml_type != 42 {
             bail!("unexpected expert types");
         }
@@ -931,12 +994,16 @@ fn main() -> Result<()> {
     let nwords = |n: usize| (n * 4) as u64;
 
     let dx0 = mk(nwords(n_embd))?;
+    let d_attn_in = mk(nwords(n_embd))?;
+    let d_prev = mk(nwords(n_embd))?;
+    let d_attn_resq = mk(nwords(n_embd))?;
     let d_normw = mk(nwords(n_embd))?;
     let dxin = mk(nwords(n_embd))?;
     let dq_w = mk((to_words(repack_q6k(&q_raw)).len() * 4) as u64)?;
     let dk_w = mk((to_words(repack_q8_0(&k_raw)).len() * 4) as u64)?;
     let dv_w = mk((to_words(repack_q8_0(&v_raw)).len() * 4) as u64)?;
-    let dgate_w = mk((to_words(repack_q6k(&gate_raw)).len() * 4) as u64)?;
+    let gate_packed = if gate_q6 { repack_q6k(&gate_raw) } else { repack_q8_0(&gate_raw) };
+    let dgate_w = mk((to_words(gate_packed.clone()).len() * 4) as u64)?;
     let drel_w = mk((to_words(repack_q8_0(&rel_raw)).len() * 4) as u64)?;
     let do_w = mk((to_words(repack_q8_0(&o_raw)).len() * 4) as u64)?;
     let dsink_w = mk((sink_raw.len()) as u64)?;
@@ -968,11 +1035,13 @@ fn main() -> Result<()> {
     let dout = mk(nwords(n_embd))?;
 
     gpu.upload(&dx0, &f32_bytes(&x0))?;
+    if let Some(p) = &prev_gpu { gpu.upload(&d_prev, &f32_bytes(p))?; }
+    if let Some(rq) = &attn_resq { gpu.upload(&d_attn_resq, &f32_bytes(rq))?; }
     gpu.upload(&d_normw, &f32_bytes(&attn_norm))?;
     gpu.upload(&dq_w, bytemuck::cast_slice(&to_words(repack_q6k(&q_raw))))?;
     gpu.upload(&dk_w, bytemuck::cast_slice(&to_words(repack_q8_0(&k_raw))))?;
     gpu.upload(&dv_w, bytemuck::cast_slice(&to_words(repack_q8_0(&v_raw))))?;
-    gpu.upload(&dgate_w, bytemuck::cast_slice(&to_words(repack_q6k(&gate_raw))))?;
+    gpu.upload(&dgate_w, bytemuck::cast_slice(&to_words(gate_packed)))?;
     gpu.upload(&drel_w, bytemuck::cast_slice(&to_words(repack_q8_0(&rel_raw))))?;
     gpu.upload(&do_w, bytemuck::cast_slice(&to_words(repack_q8_0(&o_raw))))?;
     gpu.upload(&dsink_w, &sink_raw)?;
@@ -984,13 +1053,14 @@ fn main() -> Result<()> {
     gpu.upload(&d_post_w, &f32_bytes(&post_conv_w))?;
     gpu.upload(&d_relbias, &f32_bytes(&rel_bias[..n_rel]))?;
 
+    let p_attn_mix = gpu.pipe(DEPTH_MIX_SPV, 4, 12)?;
     let p_norm = gpu.pipe(RMSNORM_SPV, 3, 8)?;
     let p_q6q = gpu.pipe(Q6_K_GEMV_SPV, 3, 8)?;
     let p_k = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
     let p_v = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
     let p_r = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
     let p_o = gpu.pipe(Q8_0_GEMV_SPV, 3, 8)?;
-    let p_gate = gpu.pipe(Q6_K_GEMV_SPV, 3, 8)?;
+    let p_gate = gpu.pipe(if gate_q6 { Q6_K_GEMV_SPV } else { Q8_0_GEMV_SPV }, 3, 8)?;
     let p_bf16 = gpu.pipe(BF16_GEMV_SPV, 3, 8)?;
     let p_qclip = gpu.pipe(HEAD_NORM_SPV, 3, 20)?;
     let p_kclip = gpu.pipe(HEAD_NORM_SPV, 3, 20)?;
@@ -1005,7 +1075,12 @@ fn main() -> Result<()> {
     let p_attn = gpu.pipe(ATTN_T0_SPV, 5, 16)?;
     let p_sigmul = gpu.pipe(SIGMOID_MUL_SPV, 3, 4)?;
 
-    gpu.bind(&p_norm, &[&dx0, &d_normw, &dxin]);
+    if layer > 0 {
+        gpu.bind(&p_attn_mix, &[&dx0, &d_prev, &d_attn_resq, &d_attn_in]);
+        gpu.bind(&p_norm, &[&d_attn_in, &d_normw, &dxin]);
+    } else {
+        gpu.bind(&p_norm, &[&dx0, &d_normw, &dxin]);
+    }
     gpu.bind(&p_q6q, &[&dq_w, &dxin, &dq]);
     gpu.bind(&p_k, &[&dk_w, &dxin, &dk]);
     gpu.bind(&p_v, &[&dv_w, &dxin, &dv]);
@@ -1105,6 +1180,15 @@ fn main() -> Result<()> {
     let t_gpu = Instant::now();
     gpu.run(|cmd| {
         let one = (1, 1, 1);
+        if layer > 0 {
+            gpu.dispatch(
+                cmd,
+                &p_attn_mix,
+                bytemuck::bytes_of(&DepthPush { n: n_embd as u32, eps: 1e-6, scale: 1.0 / (n_embd as f32).sqrt() }),
+                one,
+            );
+            gpu.barrier(cmd);
+        }
         gpu.dispatch(
             cmd,
             &p_norm,
@@ -1225,7 +1309,7 @@ fn main() -> Result<()> {
         gpu.dispatch(
             cmd,
             &p_gate,
-            bytemuck::bytes_of(&GemvPush { n_rows: q_rows as u32, n_blocks: 9 }),
+            bytemuck::bytes_of(&GemvPush { n_rows: q_rows as u32, n_blocks: if gate_q6 { 9 } else { 72 } }),
             (q_rows as u32, 1, 1),
         );
         gpu.barrier(cmd);
@@ -1407,7 +1491,7 @@ fn main() -> Result<()> {
     ok &= check("sink BF16", &sinkg, &sink64, 2e-3, 1e-5);
     ok &= check("rel bias row0 - sink", &biasg, &bias, 2e-3, 1e-4);
     ok &= check("attention (one key)", &attng, &attn_ref, 2e-3, 1e-4);
-    ok &= check("gate Q6_K", &gateg, &gate64, 2e-3, 1e-5);
+    ok &= check(if gate_q6 { "gate Q6_K" } else { "gate Q8_0" }, &gateg, &gate64, 2e-3, 1e-5);
     ok &= check("gated attention", &gatedg, &gated_cpu, 2e-3, 1e-4);
     ok &= check("O proj Q8_0 (3072)", &og, &o64, 2e-3, 1e-5);
     ok &= check("attn_post_conv tap3", &outg, &out_cpu.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 1e-4);
@@ -1452,6 +1536,11 @@ fn main() -> Result<()> {
         ok &= check("layer out (full)", &layer_g, &fr.layer.iter().map(|v| *v as f64).collect::<Vec<_>>(), 2e-3, 3e-4);
         println!("layer out[0..8] gpu={:?}", &layer_g[..8]);
         println!("layer out[0..8] cpu={:?}", &fr.layer[..8]);
+        if let Some(dir) = &dump {
+            std::fs::write(format!("{dir}/layer_out_gpu.bin"), f32_bytes(&layer_g))?;
+            std::fs::write(format!("{dir}/layer_out_cpu.bin"), f32_bytes(&fr.layer))?;
+            println!("dumped layer_out_gpu.bin / layer_out_cpu.bin to {dir}");
+        }
     }
 
     let sum = |v: &[f32]| v.iter().map(|x| *x as f64).sum::<f64>();

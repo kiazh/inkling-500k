@@ -425,3 +425,19 @@ JIT is 230 ms; not a speed claim). Raw: `results/raw/layer-test/full-run3.txt`.
 Still missing for blk.1+: attention-input depth mix (`attn_res_query`), general
 multi-key softmax with bias/sink, conv state/dynamic taps, loop control, the
 remaining expert types, Q4_K/Q5_K/IQ3_XXS, IQ4_XS output head, sampling.
+
+## Track E M3: multi-key attention and blk.0 -> blk.1 (2026-11-27 late)
+
+`layer-seq` adds the decode path: per-token conv state, a growing q4_0 KV cache,
+causal multi-key attention with the relative-bias table and per-head sink, and a
+forced-window SWA test. Validated for 8 tokens on blk.0 (SWA) and blk.5 (global,
+dynamic conv taps): attention 1.39e-6 / 4.77e-6, attn out 7.15e-7 / 2.29e-5
+(relative <=3.4e-7). The q4 append is byte-exact and the conv state matches a
+direct 4-token window at 0.0.
+
+`layer-attn --layer 1 --prev-gpu/--prev-cpu` chains blk.0 -> blk.1 for one token,
+including the attention-input depth mix. Final layer output 1.91e-6 max abs over
+both layers; GPU top-8 matches CPU. Raw: `results/raw/layer-seq/`.
+
+Cap: `attn_multikey` keeps scores in 1024 shared floats; the 4K graph needs a
+chunked/online-softmax kernel. The 48-slot scheduler is next.
