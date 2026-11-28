@@ -12,11 +12,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   loss after a shared-memory spill.
 - 500K cold with Strata RDNA2: fits and answers, but only **8-10 tok/s**.
 - 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
-  at **18.1 ms**; the corrected expert set is **0.453 GB active / 7.25 GB total**, not
-  0.34/5.48. The five implemented expert types run at 57-125 GB/s, ~4.8 ms total. Serial
-  floor is **26.4 ms (~37.9 tok/s)**. The 40 path is **overlap**: 6.11 GB total VRAM
-  traffic at 255 GB/s = 24.0 ms (41.7 tok/s), conditional on concurrent expert/attention
-  execution. No overlap has been measured yet.
+  at **18.1 ms**; the corrected expert set is **0.453 GB per pass / 7.25 GB total**, and
+  the loop runs **two passes**, so **0.906 GB active/token**. Serial floor is **~35.7 ms
+  (~28 tok/s)**; the byte-overlap ceiling is **~28.3 ms (~35 tok/s)**. 40 needs 288 GB/s
+  aggregate, above the measured 272 GB/s q4-key pattern ceiling. **40 is not supported by
+  the current measurements.**
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -54,6 +54,30 @@ Consequences:
   **40 is not reachable serially.** It requires expert bytes to co-run with attention
   (6.11 GB total at 255 GB/s = 24.0 ms = 41.7 tok/s) and the cold path to hide.
 - No 40 claim until that overlap is measured end-to-end.
+
+## 0c. Visit multiplier: every physical layer runs twice
+
+`src/models/inkling2-loop.cpp` (b12810) has `n_passes = 2`; `post_arch_tensors` aliases
+the second-pass cache slots to the same physical weights, and `build_layer()` is called
+for every pass. The weights are shared, but the FFN and attention execute twice, so the
+bytes are read twice per token.
+
+Apply the 2x to sections 0b and 5:
+
+- Active experts: 0.453 GB per pass -> **0.906 GB/token**
+- Dense attention/router/loop: ~2x -> **~1.7 GB/token** (output head once)
+- Total VRAM traffic: 4.608 KV + 0.906 experts + 1.7 dense = **7.21 GB/token**
+- Serial: 18.1 KV + ~9.6 experts + ~8 dense = **~35.7 ms = ~28 tok/s**
+- Byte-overlap ceiling at the measured 255 GB/s: **28.3 ms = 35.3 tok/s**
+- At the 312 GB/s stream ceiling: 23.1 ms = 43.3 tok/s, but attention itself only reaches
+  255 GB/s. 40 needs **288 GB/s aggregate**, above the measured 272 GB/s q4-key pattern
+  ceiling. So 40 at 500K is **not supported by the current measurements**.
+- Cold experts also double: with a 4.0 GB cache, cold = 0.906 x (1 - 4.0/7.25) = **0.406
+  GB**, which is 32.5 ms over PCIe - above the 28 ms GPU path, so PCIe cannot hide it.
+  Cold experts must run on the CPU (~10-12 ms at 40 GB/s) to keep the path near 30 ms.
+  Fit: 4.608 KV + 1.7 dense + 4.0 cache + 0.2 workspace = 10.5 GB, just inside 10.74.
+- Honest projected range with a CPU cold path: **~30-33 tok/s at 500K**. The 35.3 tok/s
+  byte ceiling assumes no cold traffic and perfect overlap. No end-to-end run exists.
 
 ## 1. Hardware and model
 
@@ -150,15 +174,17 @@ full 500K head, 10 barriered repeats. The 18.1 ms is real attention, not the str
 The IQ2 kernels pass a CPU reference at 1.8-2.4e-4 and were checked against llama.cpp's
 own dequantize_row_iq2_* on real GGUF row-0 bytes.
 
-Measured expert bytes cover 0.373 GB and take ~4.1 ms; NVFP4 adds ~0.08 GB. Full expert
-path ~4.8 ms. The dense ~1.05 GB/token at ~300 GB/s is ~3.5 ms (estimate; not measured).
+Measured expert bytes cover 0.373 GB per pass and take ~4.1 ms; NVFP4 adds ~0.08 GB per
+pass. With the two-pass visit (0c) the expert path is ~0.906 GB and ~8-9.6 ms. The dense
+~1.7 GB/token at 187-300 GB/s is ~8 ms (estimate; not measured).
 
-Serial floor: 18.1 + 4.8 + 3.5 = **26.4 ms = ~37.9 tok/s**. This cannot reach 40.
+Serial floor: 18.1 + 9.6 + 8 = **~35.7 ms = ~28 tok/s**. This cannot reach 40.
 
-The only 40 path is overlap: total VRAM bytes per token = 4.608 KV + 0.453 experts +
-1.05 dense = 6.11 GB. At the measured 255 GB/s attention rate that is **24.0 ms = 41.7
-tok/s**, with the cold 0.19 GB on PCIe hidden underneath. That requires concurrent
-expert/attention execution (or a CPU expert path), which is not measured yet.
+The byte-overlap ceiling is total VRAM bytes: 4.608 KV + 0.906 experts + 1.7 dense =
+7.21 GB. At the measured 255 GB/s attention rate that is **28.3 ms = 35.3 tok/s**. At the
+312 GB/s stream ceiling it is 23.1 ms = 43.3 tok/s, but 40 needs 288 GB/s aggregate,
+above the measured 272 GB/s q4-key pattern ceiling. Concurrency is unmeasured and cannot
+create bandwidth.
 
 Fit with a 4.2 GB hot expert cache: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 workspace =
 **10.36 GB**, inside the 10 GiB (10.74 GB) card. Cold experts 0.453 x (1 - 4.2/7.25) =
@@ -250,13 +276,14 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The expert
 path is not what the earlier notes said: the model mixes six expert types, **7.25 GB
-total, 0.453 GB active per token**. Five types now have kernels (IQ1_S 57, Q2_0 84,
-IQ2_XXS 125, IQ2_XS 118, IQ2_S 89 GB/s) and take ~4.1 ms; NVFP4 is missing (~0.7 ms
-estimate). The serial floor is **26.4 ms (~37.9 tok/s)**, so 40 is not reachable by
-adding up kernels.
+total, 0.453 GB active per pass**, and the loop runs **two passes**, so **0.906 GB
+active/token**. Five types now have kernels (IQ1_S 57, Q2_0 84, IQ2_XXS 125, IQ2_XS 118,
+IQ2_S 89 GB/s) and take ~8-9.6 ms over two passes; NVFP4 is missing (~1.4 ms estimate).
+Dense is ~1.7 GB/token. The serial floor is **~35.7 ms (~28 tok/s)**.
 
-The remaining 40 path is explicit overlap: **6.11 GB/token at 255 GB/s = 24.0 ms**, with
-0.19 GB of cold experts on PCIe (15 ms) hidden underneath, and a 4.2 GB hot cache that
-fits at **10.36 GB**. That path is physically plausible but unmeasured. The next work is
-NVFP4, then a measured concurrent attention+expert run, then the end-to-end 500K run.
-The verified result on this machine remains **128K at 19.76 tok/s**.
+The byte-overlap ceiling is **7.21 GB/token at 255 GB/s = 28.3 ms (35.3 tok/s)**. Hitting
+40 needs 288 GB/s aggregate, above the measured 272 GB/s q4-key pattern ceiling. **40 at
+500K is not supported by the measurements on this card.** A 4.2 GB hot cache still fits
+(KV 4.608 + dense 1.7 + cache 4.2 + workspace 0.5 = ~11.0 GB, tight), and the cold 0.19 GB
+can hide, but cache does not reduce hot-weight VRAM reads. The verified result remains
+**128K at 19.76 tok/s**.
