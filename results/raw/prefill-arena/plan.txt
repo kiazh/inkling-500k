@@ -1,0 +1,138 @@
+Inkling 2 Mini chunked-prefill arena plan (CPU-only; no GPU job)
+model: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+shape: layers=24 embd=2304 heads=24/8 experts=128 top=8 ffn=1152
+budget: chunk=16384 ctx=500010 arena=4400 MiB pcie=12.7 GB/s tflops=4.5 engine=9431 MiB card=10224 MiB
+gguf tensors: 744 raw 8081.682 MiB (7.892 GiB) packed 8401.527 MiB (8.205 GiB); globals raw 469.336 MiB / packed 469.336 MiB
+
+== 1. weight bytes per physical layer (engine-packed) ==
+blk  visits      attn       ffn      loop   experts     total
+  0       1    25.147     1.178     0.000   232.876   259.201
+  1       1    27.160     1.178     0.000   232.876   261.214
+  2       1    26.909     1.178     0.000   232.876   260.963
+  3       1    25.960     1.178     0.000   232.876   260.014
+  4       1    26.492     1.178     0.000   232.876   260.546
+  5       1    27.507     1.178     0.000   354.376   383.061
+  6       3    29.164     1.178     9.035   232.876   272.253
+  7       3    28.913     1.178     9.035   273.376   312.502
+  8       3    29.164     1.178     9.035   354.376   393.753
+  9       3    29.164     1.178     9.035   374.626   414.003
+ 10       3    29.164     1.178     9.035   293.626   333.003
+ 11       3    29.761     1.178     9.035   374.626   414.601
+ 12       3    27.160     1.178     9.035   273.376   310.749
+ 13       3    28.913     1.178     9.035   273.376   312.502
+ 14       3    25.156     1.178     9.035   273.376   308.745
+ 15       3    24.488     1.178     9.035   293.626   328.327
+ 16       3    23.539     1.178     9.035   313.876   347.628
+ 17       3    25.753     1.178     9.035   374.626   410.593
+ 18       1    19.175     1.178     0.000   354.376   374.729
+ 19       1    16.714     1.178     0.000   394.876   412.768
+ 20       1    14.837     1.178     0.000   313.875   329.891
+ 21       1    14.732     1.178     0.000   313.875   329.785
+ 22       1    14.732     1.178     0.000   293.625   309.535
+ 23       1    16.771     1.178     0.000   313.875   331.824
+sums: dense 723.171 MiB (attn 586.472 + ffn 28.277 + loop 108.422); experts 7209.020 MiB; head 234.655 MiB; embd 234.655 MiB
+repack overhead: dense +3.76% (730806528 -> 758300160 B); core experts +3.98% (3737137152 -> 3885772800 B); all experts +4.25% (7251316736 -> 7559204864 B)
+
+== 2. 4.4 GB (4,400 MiB) prefill arena ==
+item                                        bytes        MiB   % cap
+dense attention (24 layers)             614960640    586.472  13.33%
+dense FFN/router (24 layers)             29650944     28.277   0.64%
+loop control (12 core layers)           113688576    108.422   2.46%
+core experts 7-17 (pin)                3641584640   3472.886  78.93%
+resident weights subtotal              4399884800   4196.057  95.36%
+stream ring 2 x 8 experts                51761152     49.363   1.12%
+checkpoint ring                          67108864     64.000   1.45%
+head tile ring (one 29.3 MiB tile)       33554432     32.000   0.73%
+alignment / reserve                       8388608      8.000   0.18%
+arena used                             4560697856   4349.420  98.85%
+arena cap                              4613734400   4400.000 100.00%
+arena slack                              53036544     50.580
+resident weights are 4.400 GB decimal / 4.098 GiB; max streamed expert 3.085 MiB; max 8-expert group 24.682 MiB
+
+== 3. KV at 500K: 48 visits -> 44 cache slots (4 shared global + 40 SWA) ==
+slot group                        slots          bytes        MiB
+global shared @ ctx                   4     2560051200   2441.455
+SWA @ 1024 keys                      40       52428800     50.000
+KV subtotal                          44     2612480000   2491.455
+conv state (4 tensors x 3 rows)       48        3833856      3.656
+KV + conv                            48     2616313856   2495.111
+per key: 1280 B (K+V); per global slot 610.364 MiB; per SWA slot 1.250 MiB; per conv slot 79872 B
+without sharing (8 global slots) KV would be 4932.910 MiB; sharing saves 2441.455 MiB
+
+== 4. activations, checkpoint, workspace, device total ==
+item                                        bytes        MiB
+weight arena (cap)                     4613734400   4400.000
+KV slots (4 global + 40 SWA)           2612480000   2491.455
+conv state (48 visit slots)               3833856      3.656
+chunk states (5 x chunk x 2304 f32)      754974720    720.000
+tile scratch (M=256)                     67108864     64.000
+SWA window staging                        8388608      8.000
+command/query workspace                   4194304      4.000
+device total                           8064714752   7691.111
+engine budget (9.21 GiB)               9889120256   9431.000
+headroom                               1824405504   1739.889
+device total is 7.511 GiB; uses 81.55% of the engine budget and 75.23% of the 10224 MiB card
+tile scratch: norms 9.000 + dmix 6.750 + Q/gate 15.000 + KV 4.000 + R 0.750 + O/post 4.500 + FFN 19.125 + small 0.086 MiB; + 4 MiB pad -> 64.000 MiB
+
+== 5. expert streaming schedule ==
+blk visits   experts residency stream/chunk    PCIe ms  expert ms     dense ms
+  0      1   232.876 stream x1      232.876      19.23      463.9        197.6
+  1      1   232.876 stream x1      232.876      19.23      463.9        197.6
+  2      1   232.876 stream x1      232.876      19.23      463.9        197.6
+  3      1   232.876 stream x1      232.876      19.23      463.9        197.6
+  4      1   232.876 stream x1      232.876      19.23      463.9        197.6
+  5      1   354.376 stream x1      354.376      29.26      463.9        197.6
+  6      3   232.876 stream x3      698.628      57.68     1391.6        592.7
+  7      3   273.376      pin        0.000       0.00     1391.6        592.7
+  8      3   354.376      pin        0.000       0.00     1391.6        592.7
+  9      3   374.626      pin        0.000       0.00     1391.6        592.7
+ 10      3   293.626      pin        0.000       0.00     1391.6        592.7
+ 11      3   374.626      pin        0.000       0.00     1391.6        592.7
+ 12      3   273.376      pin        0.000       0.00     1391.6        592.7
+ 13      3   273.376      pin        0.000       0.00     1391.6        592.7
+ 14      3   273.376      pin        0.000       0.00     1391.6        592.7
+ 15      3   293.626      pin        0.000       0.00     1391.6        592.7
+ 16      3   313.876      pin        0.000       0.00     1391.6        592.7
+ 17      3   374.626      pin        0.000       0.00     1391.6        592.7
+ 18      1   354.376 stream x1      354.376      29.26      463.9        197.6
+ 19      1   394.876 stream x1      394.876      32.60      463.9        197.6
+ 20      1   313.875 stream x1      313.875      25.92      463.9        197.6
+ 21      1   313.875 stream x1      313.875      25.92      463.9        197.6
+ 22      1   293.625 stream x1      293.625      24.24      463.9        197.6
+ 23      1   313.875 stream x1      313.875      25.92      463.9        197.6
+streamed per chunk 4201.886 MiB = 4.406 GB; PCIe 346.93 ms at 12.7 GB/s; expert GEMM 22.27 s; stream is 1.56% of expert GEMM
+streamed per 500K run: 31 chunks, 136.59 GB, 10.75 s at 12.7 GB/s
+2-deep ring: max group 24.682 MiB, transfer 2.04 ms, expert GEMM 28.99 ms, required 0.893 GB/s, margin 14.2x
+expert GEMM: 463.9 ms per 16K visit at 4.5 TFLOP/s; 22.27 s per chunk (48 visits); dense GEMM 197.6 ms/visit
+
+== 6. checkpoint ==
+item                                            bytes        MiB
+one global slot payload                     640092672    610.440
+one SWA slot payload                          1390592      1.326
+full host shadow (44 cache slots)          2615994368   2494.807
+append per 16K chunk                        139829248    133.352
+write per chunk 199.8-1075.6 ms at 0.70-0.13 GB/s; full reload 10.46 s at 0.25 GB/s
+host shadow is 2.436 GiB; it can live on disk with a 64.0 MiB write-back ring, so host RAM stays near the 7.89 GiB GGUF
+
+== 7. ncmoe/ub memory ceiling and 500K shortfall ==
+setting             ncmoe       ub splits        KV   compute dedicated    shared     total over card
+ncmoe6  default         6      256     14    2256.8    1935.6    9757.5    1851.7   11609.2   +1385.2
+ncmoe8  default         8      256     26    2256.8    2102.7    9509.4    1851.0   11360.4   +1136.4
+ncmoe8  ub128           8      128     26    2256.8    1314.6    9091.0    1412.5   10503.5    +279.5
+ncmoe8  ub64            8       64     26    2256.8     940.9    9098.3    1038.6   10136.9     -87.1
+ncmoe10 default        10      256     38    2256.8    2821.5    6214.5    5078.7   11293.2   +1069.2
+ncmoe10 ub128          10      128     38    2256.8    2033.5    9316.7    1186.6   10503.3    +279.3
+ncmoe12 default        12      256     50    2256.8    3469.5    9717.3    1575.9   11293.2   +1069.2
+ncmoe14 default        14      256     62       n/a    3246.0    9408.0    4133.0   13541.0   +3317.0
+card total 10224 MiB; engine device-local budget 9431 MiB (9.21 GiB); measured peaks are summed (upper bound).
+best measured global path (ncmoe8/ub64): 10136.9 MiB total = -87.1 MiB vs card; +705.9 MiB vs engine; 1038.6 MiB in shared host memory.
+stock 500K ncmoe14: 13541 MiB total = +3317 MiB vs card; +4110 MiB vs engine.
+arena plan: 7691.1 MiB device = -1739.9 MiB vs engine (surplus), -2532.9 MiB vs card.
+
+== 8. assertions ==
+[ok] 48 visits = 8 global + 40 SWA; 44 KV slots = 4 shared global + 40 SWA
+[ok] arena used 4349.4 MiB <= cap 4400 MiB (50.6 MiB slack)
+[ok] device total 7691.1 MiB <= engine budget 9431 MiB (1739.9 MiB headroom)
+[ok] resident weights 4196.1 MiB; streamed 4201.9 MiB/chunk
+[ok] layer 6 is the only streamed core layer (x3); every other core expert set is pinned
+[note] arithmetic only; no GPU run, no end-to-end 500K run, no 40/50 tok/s claim
