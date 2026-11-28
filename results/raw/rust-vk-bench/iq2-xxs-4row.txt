@@ -1,0 +1,24 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+IQ2_XXS: 7 layers, 66 B useful / 68 B stride, active 129024 rows = 76.64 MB useful (78.96 MB padded)
+  row-0 check: gpu=711.549927 cpu=711.549988 diff=6.10e-5; rows 0..6 max=2.44e-4 finite=true
+IQ2_XXS GEMV: 250.6 MiB useful/dispatch x 20, 45.3 ms, 116.0 GB/s useful barriered (unbarriered 120.4), padded 119.5 GB/s
+  active set 129024 rows = 0.077 GB useful -> 0.66 ms
+  exact active-size dispatch: 127.7 GB/s, 0.60 ms (small set may sit in cache; not used for the projection)
+
+IQ2_XS: 6 layers, 74 B useful / 76 B stride, active 110592 rows = 73.65 MB useful (75.64 MB padded)
+  row-0 check: gpu=611.150208 cpu=611.150024 diff=1.83e-4; rows 0..6 max=2.44e-4 finite=true
+IQ2_XS GEMV: 281.0 MiB useful/dispatch x 20, 49.9 ms, 118.1 GB/s useful barriered (unbarriered 121.4), padded 121.3 GB/s
+  active set 110592 rows = 0.074 GB useful -> 0.62 ms
+  exact active-size dispatch: 122.8 GB/s, 0.60 ms (small set may sit in cache; not used for the projection)
+
+IQ2_S: 5 layers, 82 B useful / 84 B stride, active 92160 rows = 68.01 MB useful (69.67 MB padded)
+  row-0 check: gpu=-853.137512 cpu=-853.137329 diff=1.83e-4; rows 0..6 max=1.83e-4 finite=true
+IQ2_S GEMV: 311.3 MiB useful/dispatch x 20, 73.5 ms, 88.8 GB/s useful barriered (unbarriered 92.4), padded 91.0 GB/s
+  active set 92160 rows = 0.068 GB useful -> 0.77 ms
+  exact active-size dispatch: 99.2 GB/s, 0.69 ms (small set may sit in cache; not used for the projection)
+
+IQ2 three-type total: 0.218 GB useful (0.224 GB padded), 2.05 ms -> 106.5 GB/s useful

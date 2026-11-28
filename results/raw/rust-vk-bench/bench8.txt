@@ -1,0 +1,67 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+compute queue family 0: 8 queues, flags GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING
+GPU: AMD Radeon RX 6700
+
+q4 GEMV: 180.0 MiB/dispatch, 20 dispatches, 20.1 ms, 187.4 GB/s, y[0]=-4608.0
+  projected MoE read (1.2 GB/token): 6.4 ms
+
+IQ1_S GEMV: 102.8 MiB/dispatch, 20 dispatches, 37.7 ms, 57.2 GB/s barriered (unbarriered 57.3), y[0]=15399.0
+  gate/up 0.207 GB padded -> 3.6 ms (0.199 GB useful)
+
+Q2_0 row-0 check: gpu=-4.600001 cpu=-4.599996 diff=5.25e-6
+Q2_0 GEMV: 136.7 MiB useful/dispatch, 20 dispatches, 34.3 ms, 83.6 GB/s useful barriered (unbarriered 84.0), padded 92.9 GB/s
+  down 0.143 GB useful -> 1.7 ms
+
+IQ2_XXS: 7 layers, 66 B useful / 68 B stride, active 129024 rows = 76.64 MB useful (78.96 MB padded)
+  row-0 check: gpu=711.549927 cpu=711.549988 diff=6.10e-5; rows 0..6 max=2.44e-4 finite=true
+IQ2_XXS GEMV: 250.6 MiB useful/dispatch x 20, 42.2 ms, 124.5 GB/s useful barriered (unbarriered 126.6), padded 128.3 GB/s
+  active set 129024 rows = 0.077 GB useful -> 0.62 ms
+  exact active-size dispatch: 127.9 GB/s, 0.60 ms (small set may sit in cache; not used for the projection)
+
+IQ2_XS: 6 layers, 74 B useful / 76 B stride, active 110592 rows = 73.65 MB useful (75.64 MB padded)
+  row-0 check: gpu=611.150208 cpu=611.150024 diff=1.83e-4; rows 0..6 max=2.44e-4 finite=true
+IQ2_XS GEMV: 281.0 MiB useful/dispatch x 20, 50.3 ms, 117.1 GB/s useful barriered (unbarriered 121.4), padded 120.3 GB/s
+  active set 110592 rows = 0.074 GB useful -> 0.63 ms
+  exact active-size dispatch: 122.3 GB/s, 0.60 ms (small set may sit in cache; not used for the projection)
+
+IQ2_S: 5 layers, 82 B useful / 84 B stride, active 92160 rows = 68.01 MB useful (69.67 MB padded)
+  row-0 check: gpu=-853.137512 cpu=-853.137329 diff=1.83e-4; rows 0..6 max=1.83e-4 finite=true
+IQ2_S GEMV: 311.3 MiB useful/dispatch x 20, 74.6 ms, 87.5 GB/s useful barriered (unbarriered 90.8), padded 89.7 GB/s
+  active set 92160 rows = 0.068 GB useful -> 0.78 ms
+  exact active-size dispatch: 93.3 GB/s, 0.73 ms (small set may sit in cache; not used for the projection)
+
+IQ2 three-type total: 0.218 GB useful (0.224 GB padded), 2.02 ms -> 108.0 GB/s useful
+
+stream: 256 MiB x 16, 13.8 ms, 311.6 GB/s
+  projected 500K q4 KV read (4.78 GB/token): 15.3 ms
+
+gpu_y[0..8] = [-0.30986732, 0.24802281, 0.31660488, -0.30695656, -0.16236797, -0.4347854, 0.11869607, -0.09756612]
+attn check (1024 keys x 8 heads): max |gpu-cpu| = 1.028e-6, max|y| = 0.4534, finite = true
+  KV scan 2.21 ms (260.5 GB/s); serial with combine 2.27 ms (253.7 GB/s)
+q4 KV attention: 549.3 MiB K+V x 10, 2.27 ms/layer, 253.7 GB/s, max|y|=0.397 finite=true
+  per-layer 0.576 GB; 8 full-attn layers = 4.608 GB -> 18.2 ms
+  projected 500K q4 KV (4.78 GB): 18.8 ms (target <19 ms: PASS)
+  (stream reference: 14.8 ms)
+
+q4 reference: all-resident active experts 1.2 GB = 6.4 ms
+hot experts per token (real mixed types, 0.453 GB active):
+  IQ1_S gate/up 0.052 GB @ 57.2 GB/s = 0.9 ms (measured)
+  Q2_0  down    0.102 GB @ 83.6 GB/s = 1.2 ms (measured)
+  IQ2_XXS/XS/S  0.218 GB @ 108.0 GB/s = 2.0 ms (measured)
+  NVFP4         0.084 GB -> 0.7 ms (estimate, no kernel)
+  experts total ~4.8 ms
+
+500K, actual 8-attention-visit KV:
+  KV 18.2 ms + experts ~4.8 ms + dense ~3.5 ms
+  serial 26.5 ms -> 37.7 tok/s
+  byte-overlap budget 6.11 GB @ 255 GB/s = 24.0 ms -> 41.7 tok/s
+
+pinned PCIe upload: 512 MiB x 5, 213.8 ms, 12.6 GB/s
+  projected 0.5 GB cold-expert stream: 39.8 ms
+500K with a 4.2 GB hot cache:
+  cold 0.190 GB = 15.1 ms over PCIe
+  serial (GPU then cold)  24.0 tok/s
+  cold hidden under GPU   37.7 tok/s
+  fit: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 ws = 10.36 GB
+  serial GPU path over 25 ms: 40 needs the expert bytes to co-run with attention

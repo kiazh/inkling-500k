@@ -193,9 +193,78 @@ Measured kernels:
 |---|---:|
 | IQ1_S v2 (7 rows/wg, 63 blocks, vec4 x, uvec2 grid) | **57.1 GB/s**, type-19 active 0.052 GB = **0.9 ms** |
 | Q2_0 (3 rows/wg, 4 accumulators) | **83.9 GB/s**, type-42 active 0.102 GB = **1.2 ms** |
+| IQ2_XXS/XS/S (2 rows/thread, 14 rows/wg) | **125.0 / 117.7 / 88.8 GB/s**, type active 0.218 GB = **2.0 ms** |
 | q4 KV attention | **18.1 ms** for 4.608 GB (255 GB/s) |
 
-Only 6/24 gate/up layers and 17/24 down layers have kernels. IQ2_XXS/XS/S and NVFP4 are not implemented. Dense weights are ~1.05 GB/token. Serial floor is ~28.8 ms = **34.8 tok/s**; 40 is not reachable serially.
+All gate/up expert types now have kernels. NVFP4 down (7 layers) still has none. Dense weights are ~1.05 GB/token. Expert active total is 0.9 + 1.2 + 2.0 + ~0.7 NVFP4 estimate = **~4.8 ms**. Serial floor is 18.1 + 4.8 + 3.5 = **~26.4 ms = 37.9 tok/s**; 40 is still not reachable serially.
 
 The 'overlapped GPU path max(8.2, 18.9)' line above is **not measured** and is not valid for bandwidth-bound kernels on one GPU. The bounded overlap budget is total bytes: (4.608 KV + 0.453 experts + 1.05 dense) / 255 GB/s = **24.0 ms = 41.7 tok/s**, conditional on expert work actually co-running with attention. That concurrency is the next gate.
 
+## IQ2_XXS / IQ2_XS / IQ2_S GPU kernels (measured)
+
+`shaders/iq2xxs_gemv.comp`, `shaders/iq2xs_gemv.comp`, `shaders/iq2s_gemv.comp`; host
+`bench_iq2` in `src/bin/vk-bench.rs` (`vk-bench iq2`); grid/sign tables in
+`src/bin/iq2_tables.rs`, generated from llama.cpp `ggml-common.h`.
+
+Block layout read from `ggml-common.h`, repacked only by padding the fp16 scale to 4 B
+(the same convention as the 52-byte IQ1_S block). All other fields keep GGUF order:
+
+| Type | GGUF block | Useful | Repacked | Row (9 blocks) useful / packed |
+|---|---|---:|---:|---:|
+| IQ2_XXS (16) | d + qs[32] u16 | 66 B | 68 B | 594 / 612 B |
+| IQ2_XS (17) | d + qs[32] u16 + scales[8] | 74 B | 76 B | 666 / 684 B |
+| IQ2_S (22) | d + qs[64] + qh[8] + scales[8] | 82 B | 84 B | 738 / 756 B |
+
+The super-block scale slot is `[d:2][pad:2]`; the grid index, sign index and per-32 scale
+packing are taken directly from `dequantize_row_iq2_xxs`, `_xs` and `_s`. A row is 2304
+values = 9 blocks of QK_K=256.
+
+Kernel: one thread per 256-value block, 9 blocks per row. Each thread owns the same block
+index for **two consecutive rows**; a 64-thread workgroup has 7 row pairs (63 active
+threads) and produces 14 rows. The 2304-float x vector is loaded once per pair, so the
+x re-read per weight byte is halved. Grid tables are 2/4/8 KiB and the 128-byte
+`ksigns_iq2xs` table stays in L1; x is read as `vec4` and the 8 grid values are applied
+with a sign-bit XOR.
+
+Measured (RX 6700, 20 barriered dispatches, full 24-layer active row count 442,368 rows
+per type so the buffer is DRAM-resident; raw: `results/raw/rust-vk-bench/iq2.txt`):
+
+| Type | Useful/dispatch | Useful GB/s | Padded GB/s | Active bytes | ms | Active-size GB/s |
+|---|---:|---:|---:|---:|---:|---:|
+| IQ2_XXS | 250.6 MiB | **125.0** | 128.8 | 76.64 MB | **0.61** | 127.0 |
+| IQ2_XS | 281.0 MiB | **117.7** | 120.9 | 73.65 MB | **0.63** | 122.5 |
+| IQ2_S | 311.3 MiB | **88.8** | 91.0 | 68.01 MB | **0.77** | 99.2 |
+| **total** | | **108.9** | 111.9 | **218.3 MB** | **2.01** | |
+
+The active-size column is a separate dispatch over exactly the type's 8/128 active rows
+(76.6/73.7/68.0 MB). It is close to the full-buffer number, so the projection uses the
+DRAM-resident one. Repeat runs, including the full suite, span 124.5-125.0 / 117.1-118.1 /
+87.5-88.8 GB/s and 2.00-2.02 ms total.
+
+Correctness:
+
+- GPU vs the CPU dequant reference, rows 0..6 of each type: max |diff| = 2.44e-4
+  (XXS), 2.44e-4 (XS), 1.83e-4 (S); gate is 1e-3.
+- The CPU reference was checked against llama.cpp's own `dequantize_row_iq2_*` on real
+  GGUF row-0 bytes from `blk.5` (XXS), `blk.9` (XS), `blk.16` (S):
+  -2997.80176 vs -2997.80182, 25573.0508 vs 25573.0540, 1866.8340 vs 1866.8343.
+  The largest difference is 3.3e-3 absolute (1.3e-7 relative on XS), from f32
+  accumulation order. Raw bytes and output:
+  `results/raw/rust-vk-bench/gguf-row0-{16,17,22}.bin`, `iq2-gguf-ref.txt`.
+
+Design result: a one-row/thread version measured 81.7 / 85.2 / 67.2 GB/s. Sharing x
+across two rows raised that to 125.0 / 117.7 / 88.8 GB/s. Four rows per thread regressed
+to 116.0 GB/s on XXS (register pressure/occupancy). The 1-row to 2-row gain with unchanged
+weight bytes points to x-load/L1 pressure rather than DRAM: useful 125 GB/s against a
+320 GB/s card.
+
+What this changes:
+
+- IQ2 expert cost is **2.0 ms**, not the 5.1 ms estimate for these three types.
+- Expert total: IQ1_S 0.9 + Q2_0 1.2 + IQ2 2.0 + NVFP4 ~0.7 (still an estimate) =
+  **~4.8 ms**. Serial floor 18.1 KV + 4.8 + 3.5 dense = **26.4 ms = 37.9 tok/s**.
+- The overlap byte budget is unchanged: 6.11 GB / 255 GB/s = **24.0 ms = 41.7 tok/s**.
+
+Caveats: the benchmark reads a contiguous synthetic weight buffer, not 8 scattered expert
+slabs; NVFP4 has no kernel; no end-to-end run. This is kernel work only, not a 40 tok/s
+claim.

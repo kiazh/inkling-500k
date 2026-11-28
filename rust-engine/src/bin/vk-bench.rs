@@ -3,9 +3,15 @@ use ash::vk;
 use std::ffi::CStr;
 use std::time::Instant;
 
+#[path = "iq2_tables.rs"]
+mod iq2_tables;
+
 const Q4_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4_gemv.spv");
 const IQ1S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv.spv");
 const Q2_0_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv.spv");
+const IQ2XXS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv.spv");
+const IQ2XS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv.spv");
+const IQ2S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv.spv");
 const STREAM_SPV: &[u8] = include_bytes!("../../shaders/stream.spv");
 const ATTN_Q4_SPV: &[u8] = include_bytes!("../../shaders/attn_q4.spv");
 const ATTN_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_combine.spv");
@@ -844,6 +850,368 @@ fn bench_q2(gpu: &Gpu) -> Result<f64> {
     Ok(gbs)
 }
 
+#[derive(Clone, Copy)]
+struct Iq2Spec {
+    name: &'static str,
+    spv: &'static [u8],
+    layers: u32,
+    ggml_type: u32,
+    block_bytes: u32,
+    block_u32: u32,
+    rows_per_wg: u32,
+    grid: &'static [u64],
+}
+
+// Repacked blocks keep the GGUF field order and only pad the fp16 scale to 4 B:
+//   IQ2_XXS [d:4][qs:64]                 68 B (66 useful)
+//   IQ2_XS  [d:4][qs:64][scales:8]       76 B (74 useful)
+//   IQ2_S   [d:4][qs:64][qh:8][scales:8] 84 B (82 useful)
+fn iq2_specs() -> [Iq2Spec; 3] {
+    [
+        Iq2Spec {
+            name: "IQ2_XXS",
+            spv: IQ2XXS_GEMV_SPV,
+            layers: 7,
+            ggml_type: 16,
+            block_bytes: 66,
+            block_u32: 17,
+            rows_per_wg: 14,
+            grid: &iq2_tables::IQ2XXS_GRID,
+        },
+        Iq2Spec {
+            name: "IQ2_XS",
+            spv: IQ2XS_GEMV_SPV,
+            layers: 6,
+            ggml_type: 17,
+            block_bytes: 74,
+            block_u32: 19,
+            rows_per_wg: 14,
+            grid: &iq2_tables::IQ2XS_GRID,
+        },
+        Iq2Spec {
+            name: "IQ2_S",
+            spv: IQ2S_GEMV_SPV,
+            layers: 5,
+            ggml_type: 22,
+            block_bytes: 82,
+            block_u32: 21,
+            rows_per_wg: 14,
+            grid: &iq2_tables::IQ2S_GRID,
+        },
+    ]
+}
+
+fn rd_u16(b: &[u8], off: usize) -> u16 {
+    u16::from_le_bytes([b[off], b[off + 1]])
+}
+
+fn rd_u32(b: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]])
+}
+
+fn iq2xxs_row_ref(w: &[u8], row: u32, x: &[f32]) -> f32 {
+    const STRIDE: usize = 68;
+    let mut acc = 0.0f32;
+    for b in 0..9u32 {
+        let base = (row * 9 + b) as usize * STRIDE;
+        let d = half_to_f32(rd_u16(w, base));
+        let mut accb = 0.0f32;
+        for ib in 0..8u32 {
+            let q0 = rd_u32(w, base + 4 + 8 * ib as usize);
+            let q1 = rd_u32(w, base + 8 + 8 * ib as usize);
+            let db = d * (0.5 + (q1 >> 28) as f32) * 0.25;
+            let mut a = 0.0f32;
+            for l in 0..4u32 {
+                let idx = ((q0 >> (8 * l)) & 0xFF) as usize;
+                let signs = iq2_tables::KSIGNS_IQ2XS[((q1 >> (7 * l)) & 127) as usize];
+                let gv = iq2_tables::IQ2XXS_GRID[idx];
+                let mut v = 0.0f32;
+                for j in 0..8u32 {
+                    let g = ((gv >> (8 * j)) & 0xFF) as f32;
+                    let s = if signs & (1 << j) != 0 { -1.0 } else { 1.0 };
+                    v += g * s * x[(b * 256 + ib * 32 + l * 8 + j) as usize];
+                }
+                a += v;
+            }
+            accb += db * a;
+        }
+        acc += accb;
+    }
+    acc
+}
+
+fn iq2xs_row_ref(w: &[u8], row: u32, x: &[f32]) -> f32 {
+    const STRIDE: usize = 76;
+    let mut acc = 0.0f32;
+    for b in 0..9u32 {
+        let base = (row * 9 + b) as usize * STRIDE;
+        let d = half_to_f32(rd_u16(w, base));
+        let mut accb = 0.0f32;
+        for ib in 0..8u32 {
+            let sc = w[base + 68 + ib as usize];
+            let db0 = d * (0.5 + (sc & 0xF) as f32) * 0.25;
+            let db1 = d * (0.5 + (sc >> 4) as f32) * 0.25;
+            let mut a0 = 0.0f32;
+            let mut a1 = 0.0f32;
+            for l in 0..4u32 {
+                let q = rd_u16(w, base + 4 + 8 * ib as usize + 2 * l as usize);
+                let idx = (q & 511) as usize;
+                let signs = iq2_tables::KSIGNS_IQ2XS[(q >> 9) as usize];
+                let gv = iq2_tables::IQ2XS_GRID[idx];
+                let mut v = 0.0f32;
+                for j in 0..8u32 {
+                    let g = ((gv >> (8 * j)) & 0xFF) as f32;
+                    let s = if signs & (1 << j) != 0 { -1.0 } else { 1.0 };
+                    v += g * s * x[(b * 256 + ib * 32 + l * 8 + j) as usize];
+                }
+                if l < 2 {
+                    a0 += v;
+                } else {
+                    a1 += v;
+                }
+            }
+            accb += db0 * a0 + db1 * a1;
+        }
+        acc += accb;
+    }
+    acc
+}
+
+fn iq2s_row_ref(w: &[u8], row: u32, x: &[f32]) -> f32 {
+    const STRIDE: usize = 84;
+    let mut acc = 0.0f32;
+    for b in 0..9u32 {
+        let base = (row * 9 + b) as usize * STRIDE;
+        let d = half_to_f32(rd_u16(w, base));
+        let mut accb = 0.0f32;
+        for ib in 0..8u32 {
+            let sc = w[base + 76 + ib as usize];
+            let db0 = d * (0.5 + (sc & 0xF) as f32) * 0.25;
+            let db1 = d * (0.5 + (sc >> 4) as f32) * 0.25;
+            let qh = w[base + 68 + ib as usize] as u32;
+            let mut a0 = 0.0f32;
+            let mut a1 = 0.0f32;
+            for l in 0..4u32 {
+                let idx = (w[base + 4 + 4 * ib as usize + l as usize] as u32
+                    | ((qh << (8 - 2 * l)) & 0x300)) as usize;
+                let signs = w[base + 36 + 4 * ib as usize + l as usize];
+                let gv = iq2_tables::IQ2S_GRID[idx];
+                let mut v = 0.0f32;
+                for j in 0..8u32 {
+                    let g = ((gv >> (8 * j)) & 0xFF) as f32;
+                    let s = if signs & (1 << j) != 0 { -1.0 } else { 1.0 };
+                    v += g * s * x[(b * 256 + ib * 32 + l * 8 + j) as usize];
+                }
+                if l < 2 {
+                    a0 += v;
+                } else {
+                    a1 += v;
+                }
+            }
+            accb += db0 * a0 + db1 * a1;
+        }
+        acc += accb;
+    }
+    acc
+}
+
+fn iq2_row_ref(spec: &Iq2Spec, w: &[u8], row: u32, x: &[f32]) -> f32 {
+    match spec.block_bytes {
+        66 => iq2xxs_row_ref(w, row, x),
+        74 => iq2xs_row_ref(w, row, x),
+        _ => iq2s_row_ref(w, row, x),
+    }
+}
+
+fn iq2_x() -> Vec<f32> {
+    (0..(9 * 256) as usize)
+        .map(|i| (((i * 13 + 7) % 19) as f32 - 9.0) * 0.1)
+        .collect()
+}
+
+fn iq2_weights(spec: &Iq2Spec, rows: u32) -> Vec<u8> {
+    let stride = (spec.block_u32 * 4) as usize;
+    let mut w = vec![0u8; rows as usize * 9 * stride];
+    let mut s: u32 = 0x9E37_79B9u32.wrapping_add(spec.layers.wrapping_mul(0x0101_0101));
+    for v in w.chunks_exact_mut(4) {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        v.copy_from_slice(&s.to_le_bytes());
+    }
+    for r in 0..rows as usize {
+        for b in 0..9usize {
+            let off = (r * 9 + b) * stride;
+            w[off] = 0x00;
+            w[off + 1] = 0x3C; // fp16 1.0, high half of the 4-byte scale slot is zero
+            w[off + 2] = 0;
+            w[off + 3] = 0;
+        }
+    }
+    w
+}
+
+fn bench_iq2_one(gpu: &Gpu, spec: &Iq2Spec) -> Result<(f64, f64, f64)> {
+    // 24 layers x 8 active experts x 2304 gate/up rows. The buffer stays above
+    // Infinity Cache so the timing is a DRAM read, not an L2 repeat.
+    const FULL_ROWS: u32 = 442_368;
+    const BLOCKS: u32 = 9;
+    const REPEATS: u32 = 20;
+    const ACTIVE_REPEATS: u32 = 10;
+
+    let stride = spec.block_u32 as usize * 4;
+    let active_rows = spec.layers * 8 * 2304;
+    let active_bytes = active_rows as f64 * BLOCKS as f64 * spec.block_bytes as f64;
+    let active_padded = active_rows as f64 * BLOCKS as f64 * stride as f64;
+
+    println!(
+        "{}: {} layers, {} B useful / {} B stride, active {} rows = {:.2} MB useful ({:.2} MB padded)",
+        spec.name,
+        spec.layers,
+        spec.block_bytes,
+        stride,
+        active_rows,
+        active_bytes / 1e6,
+        active_padded / 1e6
+    );
+
+    let w = iq2_weights(spec, FULL_ROWS);
+    let x = iq2_x();
+    let y = vec![0.0f32; FULL_ROWS as usize];
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bw = gpu.create_buffer(w.len() as u64, usage, false)?;
+    let grid_bytes: Vec<u8> = spec.grid.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let bg = gpu.create_buffer(grid_bytes.len() as u64, usage, false)?;
+    let bs = gpu.create_buffer(128, usage, false)?;
+    let bx = gpu.create_buffer((x.len() * 4) as u64, usage, false)?;
+    let by = gpu.create_buffer((y.len() * 4) as u64, usage, false)?;
+    gpu.upload(&bw, &w)?;
+    gpu.upload(&bg, &grid_bytes)?;
+    gpu.upload(&bs, &iq2_tables::KSIGNS_IQ2XS)?;
+    gpu.upload(&bx, bytemuck::cast_slice(&x))?;
+    gpu.upload(&by, bytemuck::cast_slice(&y))?;
+
+    let pipe = gpu.pipe(spec.spv, 5, 8)?;
+    gpu.bind(&pipe, &[&bw, &bg, &bs, &bx, &by]);
+
+    // Correctness: one workgroup covers rows 0..6, checked against a CPU dequant.
+    let push_full = GemvPush { n_rows: FULL_ROWS, n_blocks: BLOCKS };
+    gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push_full), (1, 1, 1), 1)?;
+    let out = gpu.download(&by, 7 * 4)?;
+    let got: Vec<f32> = out
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let want: Vec<f32> = (0..7).map(|r| iq2_row_ref(spec, &w, r, &x)).collect();
+    let max_err = got
+        .iter()
+        .zip(want.iter())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f32, f32::max);
+    let finite = got.iter().all(|v| v.is_finite());
+    println!(
+        "  row-0 check: gpu={:.6} cpu={:.6} diff={:.2e}; rows 0..6 max={:.2e} finite={finite}",
+        got[0],
+        want[0],
+        (got[0] - want[0]).abs(),
+        max_err
+    );
+    if !finite || max_err > 1e-3 {
+        return Err(anyhow!(
+            "{} correctness failed: max_err={max_err:.3e} finite={finite}",
+            spec.name
+        ));
+    }
+
+    let rpw = spec.rows_per_wg;
+    let wg_rows = (FULL_ROWS + rpw - 1) / rpw;
+    let groups = (wg_rows, 1, 1);
+    gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push_full), groups, 2)?;
+    let secs_raw = gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push_full), groups, REPEATS)?;
+    let secs =
+        gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push_full), groups, REPEATS)?;
+    let useful = REPEATS as f64 * FULL_ROWS as f64 * BLOCKS as f64 * spec.block_bytes as f64;
+    let padded = REPEATS as f64 * w.len() as f64;
+    let gbs_raw = useful / secs_raw / 1e9;
+    let gbs = useful / secs / 1e9;
+    let padded_gbs = padded / secs / 1e9;
+    let ms_active = active_bytes / gbs / 1e9 * 1000.0;
+    println!(
+        "{} GEMV: {:.1} MiB useful/dispatch x {}, {:.1} ms, {:.1} GB/s useful barriered (unbarriered {:.1}), padded {:.1} GB/s",
+        spec.name,
+        FULL_ROWS as f64 * BLOCKS as f64 * spec.block_bytes as f64 / (1u64 << 20) as f64,
+        REPEATS,
+        secs * 1e3,
+        gbs,
+        gbs_raw,
+        padded_gbs
+    );
+    println!("  active set {active_rows} rows = {:.3} GB useful -> {ms_active:.2} ms", active_bytes / 1e9);
+
+    // Exact active-size dispatch, for comparison with the DRAM-resident number.
+    let push_active = GemvPush { n_rows: active_rows, n_blocks: BLOCKS };
+    let groups_active = ((active_rows + rpw - 1) / rpw, 1, 1);
+    gpu.dispatch_barrier_repeat(&pipe, bytemuck::bytes_of(&push_active), groups_active, 2)?;
+    let secs_a = gpu.dispatch_barrier_repeat(
+        &pipe,
+        bytemuck::bytes_of(&push_active),
+        groups_active,
+        ACTIVE_REPEATS,
+    )?;
+    let gbs_a = active_bytes * ACTIVE_REPEATS as f64 / secs_a / 1e9;
+    println!(
+        "  exact active-size dispatch: {:.1} GB/s, {:.2} ms (small set may sit in cache; not used for the projection)",
+        gbs_a,
+        secs_a * 1e3 / ACTIVE_REPEATS as f64
+    );
+
+    Ok((gbs, padded_gbs, ms_active))
+}
+
+fn bench_iq2(gpu: &Gpu) -> Result<f64> {
+    let specs = iq2_specs();
+    let mut active_gb = 0.0;
+    let mut padded_gb = 0.0;
+    let mut total_ms = 0.0;
+    for spec in &specs {
+        let (_, _, ms) = bench_iq2_one(gpu, spec)?;
+        let active_rows = spec.layers * 8 * 2304;
+        active_gb += active_rows as f64 * 9.0 * spec.block_bytes as f64 / 1e9;
+        padded_gb += active_rows as f64 * 9.0 * (spec.block_u32 * 4) as f64 / 1e9;
+        total_ms += ms;
+        println!();
+    }
+    let gbs = active_gb / total_ms * 1000.0;
+    println!(
+        "IQ2 three-type total: {active_gb:.3} GB useful ({padded_gb:.3} GB padded), {total_ms:.2} ms -> {gbs:.1} GB/s useful"
+    );
+    Ok(gbs)
+}
+
+/// Dequantize a real GGUF row-0 (9 raw blocks, one 2304-value gate/up row) with
+/// the CPU reference. The file is extracted at the tensor offset; see
+/// results/raw/rust-vk-bench/gguf-row0-*.bin.
+fn iq2_gguf_ref(dir: &str) -> Result<()> {
+    let x = iq2_x();
+    for spec in &iq2_specs() {
+        let path = format!("{dir}/gguf-row0-{}.bin", spec.ggml_type);
+        let raw = std::fs::read(&path)?;
+        let stride = (spec.block_u32 * 4) as usize;
+        let bb = spec.block_bytes as usize;
+        let mut w = vec![0u8; 9 * stride];
+        for b in 0..9usize {
+            let src = &raw[b * bb..(b + 1) * bb];
+            let dst = &mut w[b * stride..(b + 1) * stride];
+            dst[..2].copy_from_slice(&src[..2]);
+            dst[4..4 + bb - 2].copy_from_slice(&src[2..]);
+        }
+        let dot = iq2_row_ref(spec, &w, 0, &x);
+        println!("{} GGUF row-0 dot = {dot:.9}", spec.name);
+    }
+    Ok(())
+}
+
 fn bench_stream(gpu: &Gpu) -> Result<f64> {    const N_WORDS: u32 = 67_108_864; // 256 MiB
     const PER_WG: u32 = 8192;
     const REPEATS: u32 = 16;
@@ -1173,11 +1541,24 @@ fn main() -> Result<()> {
         bench_q2(&gpu)?;
         return Ok(());
     }
+    if std::env::args().nth(1).as_deref() == Some("iq2") {
+        bench_iq2(&gpu)?;
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("iq2ref") {
+        let dir = std::env::args()
+            .nth(2)
+            .unwrap_or_else(|| "..\\results\\raw\\rust-vk-bench".to_string());
+        iq2_gguf_ref(&dir)?;
+        return Ok(());
+    }
     let moe_gbs = bench_gemv(&gpu)?;
     println!();
     let iq1s_gbs = bench_iq1s(&gpu)?;
     println!();
     let q2_gbs = bench_q2(&gpu)?;
+    println!();
+    let iq2_gbs = bench_iq2(&gpu)?;
     println!();
     let stream_gbs = bench_stream(&gpu)?;
     println!();
@@ -1194,8 +1575,9 @@ fn main() -> Result<()> {
     let nvfp4_active_gb = 83.61e6 / 1e9;
     let iq1_ms = iq1_active_gb / iq1s_gbs * 1000.0;
     let q2_ms = q2_active_gb / q2_gbs * 1000.0;
-    let missing_ms = iq2_active_gb / 50.0 * 1000.0 + nvfp4_active_gb / 120.0 * 1000.0;
-    let expert_ms = iq1_ms + q2_ms + missing_ms;
+    let iq2_ms = iq2_active_gb / iq2_gbs * 1000.0;
+    let nvfp4_ms = nvfp4_active_gb / 120.0 * 1000.0;
+    let expert_ms = iq1_ms + q2_ms + iq2_ms + nvfp4_ms;
     let dense_gb = 1.05;
     let dense_ms = dense_gb / 300.0 * 1000.0;
     let moe_ms = 1.2 / moe_gbs * 1000.0;
@@ -1203,8 +1585,8 @@ fn main() -> Result<()> {
     println!("hot experts per token (real mixed types, 0.453 GB active):");
     println!("  IQ1_S gate/up {iq1_active_gb:.3} GB @ {iq1s_gbs:.1} GB/s = {iq1_ms:.1} ms (measured)");
     println!("  Q2_0  down    {q2_active_gb:.3} GB @ {q2_gbs:.1} GB/s = {q2_ms:.1} ms (measured)");
-    println!("  IQ2_XXS/XS/S + NVFP4 {:.3} GB -> {missing_ms:.1} ms (estimate, no kernel)",
-             iq2_active_gb + nvfp4_active_gb);
+    println!("  IQ2_XXS/XS/S  {iq2_active_gb:.3} GB @ {iq2_gbs:.1} GB/s = {iq2_ms:.1} ms (measured)");
+    println!("  NVFP4         {nvfp4_active_gb:.3} GB -> {nvfp4_ms:.1} ms (estimate, no kernel)");
     println!("  experts total ~{expert_ms:.1} ms");
     println!();
     println!("500K, actual 8-attention-visit KV:");
