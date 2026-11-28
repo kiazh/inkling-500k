@@ -415,9 +415,10 @@ Exact shortfall, stated three ways:
    card / 1,072.5 MiB over the engine ceiling**, with 1,412.5 MiB shared. It
    reached 251,904 / 500,010 tokens (50.4%) then lost the device after 9.68 h.
 3. **Stock ncmoe14:** 13,541 MiB total = **3,317 MiB over the card / 4,110 MiB
-   over the engine ceiling**. The 500K working set is ~13,541 MiB at every
-   ncmoe placement; moving experts only shifts bytes between dedicated and
-   shared. That is the capacity wall.
+   over the engine ceiling**. The 500K working set sits at 11.0-13.2 GiB
+   depending on placement; moving experts only shifts bytes between dedicated
+   and shared, and every measured global setting is still over the idle free
+   memory. That is the capacity wall.
 
 A separate chunked-mask ncmoe14 load (the rejected f08810c path) projected
 **17,473 MiB vs 9,426 MiB free = 8,047 MiB short** in
