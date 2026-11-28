@@ -39,6 +39,7 @@ impl Gpu {
         };
 
         let pdevs = unsafe { instance.enumerate_physical_devices()? };
+        let gpu_want = std::env::var("INKLING_GPU").ok();
         let mut selected = None;
         for p in pdevs {
             let props = unsafe { instance.get_physical_device_properties(p) };
@@ -46,7 +47,11 @@ impl Gpu {
                 .to_string_lossy()
                 .into_owned();
             println!("device: {name} type={:?} vendor={:#x}", props.device_type, props.vendor_id);
-            if selected.is_none() && props.device_type == vk::PhysicalDeviceType::DISCRETE_GPU {
+            if let Some(want) = &gpu_want {
+                if selected.is_none() && name.contains(want.as_str()) {
+                    selected = Some((p, name));
+                }
+            } else if selected.is_none() && props.device_type == vk::PhysicalDeviceType::DISCRETE_GPU {
                 selected = Some((p, name));
             }
         }
@@ -126,6 +131,28 @@ impl Gpu {
             self.device.destroy_buffer(b.buffer, None);
             self.device.free_memory(b.memory, None);
         }
+    }
+
+    pub fn run_timed<F: FnOnce(vk::CommandBuffer)>(&self, f: F) -> Result<(f64, f64)> {
+        let t_rec = std::time::Instant::now();
+        unsafe {
+            self.device.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            f(self.cmd);
+            self.device.end_command_buffer(self.cmd)?;
+        }
+        let rec_ms = t_rec.elapsed().as_secs_f64() * 1e3;
+        let t_gpu = std::time::Instant::now();
+        unsafe {
+            let submit = vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&self.cmd));
+            self.device.queue_submit(self.queue, &[submit], vk::Fence::null())?;
+            self.device.queue_wait_idle(self.queue)?;
+        }
+        let gpu_ms = t_gpu.elapsed().as_secs_f64() * 1e3;
+        Ok((rec_ms, gpu_ms))
     }
 
     pub fn run<F: FnOnce(vk::CommandBuffer)>(&self, f: F) -> Result<()> {

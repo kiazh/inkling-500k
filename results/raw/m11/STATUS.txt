@@ -1,0 +1,11 @@
+one command buffer: graph48 builds all 24 layers, one reusable activation set, and
+records prelude 0-5, core 6-17 pass 0/1/2, postlude 18-23, output mix, output
+norm, 201024-row head, softcap and argmax into one command buffer. First run:
+record 1.91 ms, GPU 40.89 ms, total 42.79 ms, 23.37 tok/s, token 149877.
+That run had a plan bug at l12 (p0l11 was both an attention extra and the FFN
+block push). Fixed; single-visit l12 vs corrected host l12 = 9.54e-7. The old
+host 48-visit reference had the mirror bug at l18 (p2l17 passed as an extra and
+as prev); the corrected l18 matches the corrected host at 9.54e-7, and the
+corrected postlude gives the same token 149877 and top5 as the one-buffer run.
+The 42.79 ms timing is pre-fix; the corrected one-buffer run is pending an idle
+AMD window (Track I/J holds 8.51 GB). No final tok/s claim yet.

@@ -564,3 +564,10 @@ GPU router top-8 exact; dynamic IQ1_S/IQ2_XXS/XS/S and Q2_0/NVFP4 offset
 kernels pass. Full 48 visits with --gpu-route: 48/48, final l23 2.29e-5 vs
 host path. Chain sum 65.60 ms / 48 submits, not tok/s. One-command-buffer
 needs ~8.75 GB resident weights (9.21 GiB budget) plus persistent buffers.
+
+## Track E M11 (2026-11-28)
+
+One command buffer: record 1.91 ms, GPU 40.89 ms, total 42.79 ms, 23.37 tok/s
+(pre-fix plan, token 149877). l12 duplicate fixed; l12/l18 single visits match
+corrected host at 9.54e-7. Corrected full re-run pending AMD idle (Track I/J
+holds 8.51 GB). No final tok/s claim yet.

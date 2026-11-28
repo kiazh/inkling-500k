@@ -1,0 +1,39 @@
+#version 450
+
+// argmax over n floats; ties go to the lowest index.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer O { uint out_idx[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+} p;
+
+shared float best[256];
+shared uint best_i[256];
+
+void main() {
+    uint t = gl_LocalInvocationID.x;
+    float b = -1e30;
+    uint bi = 0u;
+    for (uint i = t; i < p.n; i += 256u) {
+        float v = x[i];
+        if (v > b || (v == b && i < bi)) { b = v; bi = i; }
+    }
+    best[t] = b;
+    best_i[t] = bi;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (t < st) {
+            float ob = best[t + st];
+            uint oi = best_i[t + st];
+            if (ob > best[t] || (ob == best[t] && oi < best_i[t])) {
+                best[t] = ob;
+                best_i[t] = oi;
+            }
+        }
+        barrier();
+    }
+    if (t == 0u) { out_idx[0] = best_i[0]; }
+}

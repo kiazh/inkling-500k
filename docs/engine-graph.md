@@ -1029,3 +1029,37 @@ current runner still creates its buffers/pipelines per visit and submits once
 per layer; a one-command-buffer runner needs a persistent weight cache keyed by
 physical layer plus a reusable activation/barrier plan. That is the exact next
 edge, not a memory or kernel failure.
+
+## M11: one process, one command buffer
+
+`graph48` builds all 24 physical layers (7.97 GiB repacked: gate/up 4.42 GB,
+down 3.14 GB, dense 0.75 GB, head 0.25 GB), one reusable activation set, and
+records the full order into one command buffer:
+
+prelude 0-5 -> core 6-17 pass 0/1/2 -> postlude 18-23 -> output mix ->
+output_norm -> 201024-row IQ4_XS head -> softcap -> argmax.
+
+First process-local run:
+
+| stage | ms |
+|---|---:|
+| record | 1.91 |
+| GPU (submit + wait) | 40.89 |
+| total | **42.79** |
+| tok/s | **23.37** |
+
+token 149877, top5 149877, 272, 1513, 3282, 916.
+
+This run had a plan bug: at l12 the attention extras included `p0l11` **and**
+the FFN block push added it again (duplicate state). Fixed: l12 attention extras
+are `[prelude]` only; the FFN adds `prev`. Single-visit l12 now matches a
+correctly-parameterized host l12 at **9.54e-7**.
+
+The old host 48-visit reference had the mirror bug at l18: `p2l17` was passed
+as an attention extra **and** as `prev`. The corrected l18 single visit matches
+the corrected host at **9.54e-7**; the corrected postlude gives the same token
+149877 and top5 149877, 272, 1513, 3282, 916 as the one-buffer run.
+
+The 42.79 ms is therefore pre-fix. The corrected one-buffer re-run is pending an
+idle AMD window: Track I/J holds 8.51 GB of the 10 GB card. No final tok/s claim
+until that run lands.

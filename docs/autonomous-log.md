@@ -658,3 +658,13 @@ the 65.6 ms 48-submit sum, so host overhead was ~25 ms.
 
 Active: 500K prefill (Track I), M11 finalization (Track E). No new work launched by this
 checkpoint. No 40/50 claim.
+
+## 2026-11-28 - Track E M11: one command buffer lands
+
+graph48: 24-layer persistent cache + one reusable activation set + 48 visits +
+output mix/norm/head/softcap/argmax in one command buffer. First run: record
+1.91 ms, GPU 40.89 ms, total 42.79 ms, 23.37 tok/s, token 149877. Plan bug at
+l12 (duplicate p0l11) found and fixed; l12 single-visit 9.54e-7 vs corrected
+host. Old host chain had the mirror l18 duplicate; corrected l18 9.54e-7 and
+same token/top5. The 42.79 ms is pre-fix; corrected re-run pending idle AMD
+(Track I/J holds 8.51 GB). Raw results/raw/m11/.
