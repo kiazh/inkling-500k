@@ -1,0 +1,76 @@
+#version 450
+
+// Gated Q8_0 O projection, coalesced: warp-per-row, lane-per-uint.
+// Stages x = attn * sigmoid(gate), then applies the token-0 post-conv
+// (y + w[3+4r]*y)/sqrt(5) and the residual (+prev or block-start) in the row write.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer G { float g[]; };
+layout(binding = 4) readonly buffer PR { float prev[]; };
+layout(binding = 5) readonly buffer PC { float pc[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint block_start;
+    float inv_scale;
+} p;
+
+shared float xs[3072];
+shared float red[256];
+
+const uint ROWS_PER_WG = 8u;
+const uint BLOCK_U32 = 9u;
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+float sigmoid_safe(float v) {
+    return v >= 0.0 ? 1.0 / (1.0 + exp(-v)) : exp(v) / (1.0 + exp(v));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint nx = p.n_blocks * 32u;
+    for (uint i = tid; i < nx; i += 256u) { xs[i] = x[i] * sigmoid_safe(g[i]); }
+    barrier();
+
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+    float acc = 0.0;
+    if (row < p.n_rows) {
+        uint row_base = row * p.n_blocks * BLOCK_U32;
+        uint n_u = p.n_blocks * BLOCK_U32;
+        for (uint u = lane; u < n_u; u += 32u) {
+            uint blk = u / BLOCK_U32;
+            uint off = u - blk * BLOCK_U32;
+            if (off == 0u) { continue; }
+            uint bbase = row_base + blk * BLOCK_U32;
+            float d = unpackHalf2x16(w[bbase]).x;
+            uint q = w[row_base + u];
+            uint xb = blk * 32u + (off - 1u) * 4u;
+            acc += d * (float(s8(q))         * xs[xb]
+                      + float(s8(q >> 8u))   * xs[xb + 1u]
+                      + float(s8(q >> 16u))  * xs[xb + 2u]
+                      + float(s8(q >> 24u))  * xs[xb + 3u]);
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) { s += red[rb + i]; }
+            float post = (s + pc[3u + 4u * r] * s) * p.inv_scale;
+            y[r] = (p.block_start != 0u) ? post : prev[r] + post;
+        }
+    }
+}

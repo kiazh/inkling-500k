@@ -1,0 +1,69 @@
+#version 450
+
+// Q8_0 GEMV, coalesced: one warp per row, one uint per lane per step.
+// Repacked block = [d:2][pad:2][qs:32] = 36 B = 9 u32; row = n_blocks x 9 uints.
+// The block-per-thread mapping reads with a 36 B stride; here lane l reads uint
+// l, l+32, ... of the row, so a warp instruction touches 128 B contiguous.
+// (Same change took the IQ4_XS head from 43 to ~240 GB/s.)
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+shared float xs[3072];
+shared float red[256];
+
+const uint ROWS_PER_WG = 8u;  // one warp per row
+const uint BLOCK_U32 = 9u;
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint nx = p.n_blocks * 32u;
+    for (uint i = tid; i < nx; i += 256u) { xs[i] = x[i]; }
+    barrier();
+
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+    float acc = 0.0;
+    if (row < p.n_rows) {
+        uint row_base = row * p.n_blocks * BLOCK_U32;
+        uint n_u = p.n_blocks * BLOCK_U32;
+        for (uint u = lane; u < n_u; u += 32u) {
+            uint blk = u / BLOCK_U32;
+            uint off = u - blk * BLOCK_U32;
+            if (off == 0u) { continue; }
+            uint bbase = row_base + blk * BLOCK_U32;
+            float d = unpackHalf2x16(w[bbase]).x;
+            uint q = w[row_base + u];
+            uint xb = blk * 32u + (off - 1u) * 4u;
+            acc += d * (float(s8(q))         * xs[xb]
+                      + float(s8(q >> 8u))   * xs[xb + 1u]
+                      + float(s8(q >> 16u))  * xs[xb + 2u]
+                      + float(s8(q >> 24u))  * xs[xb + 3u]);
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) { s += red[rb + i]; }
+            y[r] = s;
+        }
+    }
+}
