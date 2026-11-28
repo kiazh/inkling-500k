@@ -6,6 +6,8 @@ use std::time::Instant;
 const Q4_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4_gemv.spv");
 const IQ1S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv.spv");
 const STREAM_SPV: &[u8] = include_bytes!("../../shaders/stream.spv");
+const ATTN_Q4_SPV: &[u8] = include_bytes!("../../shaders/attn_q4.spv");
+const ATTN_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_combine.spv");
 
 struct Buf {
     buffer: vk::Buffer,
@@ -27,6 +29,7 @@ struct Gpu {
     cmd: vk::CommandBuffer,
     mem_props: vk::PhysicalDeviceMemoryProperties,
     name: String,
+    pep: Option<ash::khr::pipeline_executable_properties::Device>,
 }
 
 impl Gpu {
@@ -62,13 +65,25 @@ impl Gpu {
         let qinfo = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(qfam)
             .queue_priorities(&prio)];
-        let device = unsafe {
-            instance.create_device(
-                pdev,
-                &vk::DeviceCreateInfo::default().queue_create_infos(&qinfo),
-                None,
-            )?
-        };
+        let dev_exts = unsafe { instance.enumerate_device_extension_properties(pdev)? };
+        let has_pep = dev_exts.iter().any(|e| unsafe {
+            CStr::from_ptr(e.extension_name.as_ptr())
+                == vk::KHR_PIPELINE_EXECUTABLE_PROPERTIES_NAME
+        });
+        let mut pep_features =
+            vk::PhysicalDevicePipelineExecutablePropertiesFeaturesKHR::default()
+                .pipeline_executable_info(true);
+        let ext_names = [vk::KHR_PIPELINE_EXECUTABLE_PROPERTIES_NAME.as_ptr()];
+        let mut dev_info = vk::DeviceCreateInfo::default().queue_create_infos(&qinfo);
+        if has_pep {
+            dev_info = dev_info
+                .enabled_extension_names(&ext_names)
+                .push_next(&mut pep_features);
+        }
+        let device = unsafe { instance.create_device(pdev, &dev_info, None)? };
+        let pep = has_pep.then(|| {
+            ash::khr::pipeline_executable_properties::Device::new(&instance, &device)
+        });
         let queue = unsafe { device.get_device_queue(qfam, 0) };
         let pool = unsafe {
             device.create_command_pool(
@@ -96,6 +111,7 @@ impl Gpu {
             cmd,
             mem_props,
             name,
+            pep,
         })
     }
 
@@ -278,6 +294,50 @@ impl Gpu {
         Ok(Pipe { pipeline: pipelines[0], layout, set })
     }
 
+    fn pipe_stats(&self, pipe: &Pipe) {
+        let Some(pep) = &self.pep else {
+            println!("  (pipeline stats: VK_KHR_pipeline_executable_properties unavailable)");
+            return;
+        };
+        unsafe {
+            let info = vk::PipelineInfoKHR::default().pipeline(pipe.pipeline);
+            let props = match pep.get_pipeline_executable_properties(&info) {
+                Ok(p) => p,
+                Err(e) => {
+                    println!("  pipeline stats failed: {e:?}");
+                    return;
+                }
+            };
+            for (i, p) in props.iter().enumerate() {
+                let name = CStr::from_ptr(p.name.as_ptr()).to_string_lossy();
+                println!("  exec {i} \"{name}\" subgroup_size={}", p.subgroup_size);
+                let einfo = vk::PipelineExecutableInfoKHR::default()
+                    .pipeline(pipe.pipeline)
+                    .executable_index(i as u32);
+                let stats = match pep.get_pipeline_executable_statistics(&einfo) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        println!("    stats failed: {e:?}");
+                        continue;
+                    }
+                };
+                for s in stats {
+                    let n = CStr::from_ptr(s.name.as_ptr()).to_string_lossy();
+                    let v = if s.format == vk::PipelineExecutableStatisticFormatKHR::BOOL32 {
+                        format!("{}", s.value.b32 != 0)
+                    } else if s.format == vk::PipelineExecutableStatisticFormatKHR::UINT64 {
+                        format!("{}", s.value.u64)
+                    } else if s.format == vk::PipelineExecutableStatisticFormatKHR::INT64 {
+                        format!("{}", s.value.i64)
+                    } else {
+                        format!("{:.2}", s.value.f64)
+                    };
+                    println!("    {n}: {v}");
+                }
+            }
+        }
+    }
+
     fn bind(&self, pipe: &Pipe, bufs: &[&Buf]) {
         let infos: Vec<vk::DescriptorBufferInfo> = bufs
             .iter()
@@ -372,6 +432,99 @@ impl Gpu {
             Ok(start.elapsed().as_secs_f64())
         }
     }
+
+    /// Time a pair of kernels (e.g. attention + combine) once per repeat.
+    fn dispatch_pair_repeat(
+        &self,
+        a: (&Pipe, &[u8], (u32, u32, u32)),
+        b: (&Pipe, &[u8], (u32, u32, u32)),
+        repeats: u32,
+    ) -> Result<f64> {
+        unsafe {
+            self.device.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            for _ in 0..repeats {
+                let (pa, pua, ga) = a;
+                self.device
+                    .cmd_bind_pipeline(self.cmd, vk::PipelineBindPoint::COMPUTE, pa.pipeline);
+                self.device.cmd_bind_descriptor_sets(
+                    self.cmd,
+                    vk::PipelineBindPoint::COMPUTE,
+                    pa.layout,
+                    0,
+                    &[pa.set],
+                    &[],
+                );
+                self.device.cmd_push_constants(
+                    self.cmd,
+                    pa.layout,
+                    vk::ShaderStageFlags::COMPUTE,
+                    0,
+                    pua,
+                );
+                self.device.cmd_dispatch(self.cmd, ga.0, ga.1, ga.2);
+
+                // Storage-buffer handoff: make the partials visible to the
+                // combine dispatch (Vulkan does not order dispatches).
+                let mb = vk::MemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                    .dst_access_mask(vk::AccessFlags::SHADER_READ);
+                self.device.cmd_pipeline_barrier(
+                    self.cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[mb],
+                    &[],
+                    &[],
+                );
+
+                let (pb, pub_, gb) = b;
+                self.device
+                    .cmd_bind_pipeline(self.cmd, vk::PipelineBindPoint::COMPUTE, pb.pipeline);
+                self.device.cmd_bind_descriptor_sets(
+                    self.cmd,
+                    vk::PipelineBindPoint::COMPUTE,
+                    pb.layout,
+                    0,
+                    &[pb.set],
+                    &[],
+                );
+                self.device.cmd_push_constants(
+                    self.cmd,
+                    pb.layout,
+                    vk::ShaderStageFlags::COMPUTE,
+                    0,
+                    pub_,
+                );
+                self.device.cmd_dispatch(self.cmd, gb.0, gb.1, gb.2);
+
+                let mb2 = vk::MemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                    .dst_access_mask(vk::AccessFlags::SHADER_READ);
+                self.device.cmd_pipeline_barrier(
+                    self.cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[mb2],
+                    &[],
+                    &[],
+                );
+            }
+            self.device.end_command_buffer(self.cmd)?;
+            let submit =
+                vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&self.cmd));
+            let start = Instant::now();
+            self.device
+                .queue_submit(self.queue, &[submit], vk::Fence::null())?;
+            self.device.queue_wait_idle(self.queue)?;
+            Ok(start.elapsed().as_secs_f64())
+        }
+    }
 }
 
 #[repr(C)]
@@ -386,6 +539,21 @@ struct GemvPush {
 struct StreamPush {
     n_words: u32,
     per_wg: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct AttnPush {
+    n_keys: u32,
+    stride: u32,
+    chunk_keys: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CombinePush {
+    n_chunks: u32,
+    n_heads: u32,
 }
 
 fn bench_gemv(gpu: &Gpu) -> Result<f64> {
@@ -537,6 +705,265 @@ fn bench_stream(gpu: &Gpu) -> Result<f64> {
     Ok(gbs)
 }
 
+fn half_to_f32(h: u16) -> f32 {
+    let sign = ((h >> 15) & 1) as u32;
+    let exp = ((h >> 10) & 0x1F) as u32;
+    let man = (h & 0x3FF) as u32;
+    let bits = if exp == 0 {
+        if man == 0 {
+            sign << 31
+        } else {
+            let mut e = 127 - 15 + 1i32;
+            let mut m = man;
+            while m & 0x400 == 0 {
+                m <<= 1;
+                e -= 1;
+            }
+            (sign << 31) | ((e as u32) << 23) | ((m & 0x3FF) << 13)
+        }
+    } else if exp == 31 {
+        (sign << 31) | (0xFF << 23) | (man << 13)
+    } else {
+        (sign << 31) | ((exp + 127 - 15) << 23) | (man << 13)
+    };
+    f32::from_bits(bits)
+}
+
+fn dequant_q4(block: &[u8], out: &mut [f32; 32]) {
+    let d = half_to_f32(u16::from_le_bytes([block[0], block[1]]));
+    for (j, y) in out.iter_mut().enumerate() {
+        let q = block[2 + j / 2];
+        let nib = (q >> (4 * (j % 2))) & 0xF;
+        *y = d * (nib as f32 - 8.0);
+    }
+}
+
+/// CPU reference: plain softmax attention over the same q4_0 bytes.
+fn cpu_attn(k: &[u8], v: &[u8], q: &[f32], n_keys: usize, stride: usize, n_heads: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; n_heads * 128];
+    let mut blk = [0.0f32; 32];
+    for h in 0..n_heads {
+        let mut scores = vec![0.0f32; n_keys];
+        let mut m = f32::NEG_INFINITY;
+        for kk in 0..n_keys {
+            let kb = (h * stride + kk) * 72;
+            let mut s = 0.0f32;
+            for b in 0..4 {
+                dequant_q4(&k[kb + b * 18..], &mut blk);
+                for j in 0..32 {
+                    s += blk[j] * q[h * 128 + b * 32 + j];
+                }
+            }
+            scores[kk] = s;
+            m = m.max(s);
+        }
+        let mut l = 0.0f32;
+        let mut acc = vec![0.0f32; 128];
+        for kk in 0..n_keys {
+            let w = (scores[kk] - m).exp();
+            l += w;
+            let vb = (h * stride + kk) * 72;
+            for b in 0..4 {
+                dequant_q4(&v[vb + b * 18..], &mut blk);
+                for j in 0..32 {
+                    acc[b * 32 + j] += w * blk[j];
+                }
+            }
+        }
+        for j in 0..128 {
+            out[h * 128 + j] = acc[j] / l;
+        }
+    }
+    out
+}
+
+fn bench_attn(gpu: &Gpu) -> Result<f64> {
+    const N_KEYS: u32 = 500_000;
+    const N_HEADS: u32 = 8;
+    const CHUNK: u32 = 4096;
+    const KEY_BYTES: usize = 72;
+    const REPEATS: u32 = 10;
+    const CHECK_KEYS: u32 = 1024;
+
+    let per_head = N_KEYS as usize * KEY_BYTES;
+    let total = per_head * N_HEADS as usize;
+    let mut kdata = vec![0u8; total];
+    let mut vdata = vec![0u8; total];
+    let mut s: u32 = 0x9E37_79B9;
+    for buf in [&mut kdata, &mut vdata] {
+        for w in buf.chunks_mut(4) {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            w.copy_from_slice(&s.to_le_bytes());
+        }
+        for h in 0..N_HEADS as usize {
+            for kk in 0..N_KEYS as usize {
+                let base = (h * N_KEYS as usize + kk) * KEY_BYTES;
+                for b in 0..4 {
+                    let off = base + b * 18;
+                    buf[off..off + 2].copy_from_slice(&0x2C00u16.to_le_bytes()); // fp16 0.0625
+                }
+            }
+        }
+    }
+    let q: Vec<f32> = (0..N_HEADS as usize * 128)
+        .map(|i| (((i * 37 + 11) % 401) as f32 - 200.0) / 100.0)
+        .collect();
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bk = gpu.create_buffer(total as u64, usage, false)?;
+    let bv = gpu.create_buffer(total as u64, usage, false)?;
+    let bq = gpu.create_buffer((q.len() * 4) as u64, usage, false)?;
+    let n_chunks = (N_KEYS + CHUNK - 1) / CHUNK;
+    let bpa = gpu.create_buffer(
+        (n_chunks as usize * N_HEADS as usize * 128 * 4) as u64,
+        usage,
+        false,
+    )?;
+    let bml = gpu.create_buffer(
+        (n_chunks as usize * N_HEADS as usize * 2 * 4) as u64,
+        usage,
+        false,
+    )?;
+    let by = gpu.create_buffer((N_HEADS as usize * 128 * 4) as u64, usage, false)?;
+    gpu.upload(&bk, &kdata)?;
+    gpu.upload(&bv, &vdata)?;
+    gpu.upload(&bq, bytemuck::cast_slice(&q))?;
+
+    let pa = gpu.pipe(ATTN_Q4_SPV, 5, 12)?;
+    let pc = gpu.pipe(ATTN_COMBINE_SPV, 3, 8)?;
+    if std::env::var("VK_STATS").is_ok() {
+        gpu.pipe_stats(&pa);
+    }
+    gpu.bind(&pa, &[&bk, &bv, &bq, &bpa, &bml]);
+    gpu.bind(&pc, &[&bpa, &bml, &by]);
+
+    // Correctness on the first CHECK_KEYS keys of each head.
+    let check_push = AttnPush { n_keys: CHECK_KEYS, stride: N_KEYS, chunk_keys: CHUNK };
+    let check_combine = CombinePush { n_chunks: 1, n_heads: N_HEADS };
+    gpu.dispatch_pair_repeat(
+        (&pa, bytemuck::bytes_of(&check_push), (1, N_HEADS, 1)),
+        (&pc, bytemuck::bytes_of(&check_combine), (N_HEADS, 1, 1)),
+        1,
+    )?;
+    let out = gpu.download(&by, (N_HEADS as usize * 128 * 4) as u64)?;
+    let gpu_y: Vec<f32> = out
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let ref_y = cpu_attn(
+        &kdata,
+        &vdata,
+        &q,
+        CHECK_KEYS as usize,
+        N_KEYS as usize,
+        N_HEADS as usize,
+    );
+    let max_err = gpu_y
+        .iter()
+        .zip(ref_y.iter())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f32, f32::max);
+    let max_ref = ref_y.iter().fold(0.0f32, |a, x| a.max(x.abs()));
+    let finite = gpu_y.iter().all(|x| x.is_finite());
+    println!("gpu_y[0..8] = {:?}", &gpu_y[..8]);
+    println!(
+        "attn check ({CHECK_KEYS} keys x {N_HEADS} heads): max |gpu-cpu| = {max_err:.3e}, max|y| = {max_ref:.4}, finite = {finite}",
+    );
+    if !finite || max_err > 1e-4 {
+        return Err(anyhow!(
+            "attention correctness failed: max_err={max_err:.3e} finite={finite}"
+        ));
+    }
+
+    let push = AttnPush { n_keys: N_KEYS, stride: N_KEYS, chunk_keys: CHUNK };
+    let push_c = CombinePush { n_chunks, n_heads: N_HEADS };
+    let groups_a = (n_chunks, N_HEADS, 1);
+    let groups_c = (N_HEADS, 1, 1);
+    gpu.dispatch_pair_repeat(
+        (&pa, bytemuck::bytes_of(&push), groups_a),
+        (&pc, bytemuck::bytes_of(&push_c), groups_c),
+        1,
+    )?;
+    let secs = gpu.dispatch_pair_repeat(
+        (&pa, bytemuck::bytes_of(&push), groups_a),
+        (&pc, bytemuck::bytes_of(&push_c), groups_c),
+        REPEATS,
+    )?;
+    let out = gpu.download(&by, (N_HEADS as usize * 128 * 4) as u64)?;
+    let gpu_y: Vec<f32> = out
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let finite = gpu_y.iter().all(|x| x.is_finite());
+    let max_abs = gpu_y.iter().fold(0.0f32, |a, x| a.max(x.abs()));
+    // Optional full-context check: exercises all chunks and the combine path.
+    if std::env::var("ATTN_FULL_CHECK").is_ok() {
+        let ref0 = cpu_attn(
+            &kdata,
+            &vdata,
+            &q,
+            N_KEYS as usize,
+            N_KEYS as usize,
+            1,
+        );
+        let err0 = gpu_y[..128]
+            .iter()
+            .zip(ref0.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        println!("  full 500K head-0 check: max |gpu-cpu| = {err0:.3e}");
+    }
+
+    let bytes = N_KEYS as f64 * N_HEADS as f64 * 144.0;
+    let gbs = bytes * REPEATS as f64 / secs / 1e9;
+    let layer_ms = secs * 1e3 / REPEATS as f64;
+    let secs_aa = gpu.dispatch_pair_repeat(
+        (&pa, bytemuck::bytes_of(&push), groups_a),
+        (&pa, bytemuck::bytes_of(&push), groups_a),
+        REPEATS,
+    )?;
+    let scan_ms = secs_aa * 1e3 / (2.0 * REPEATS as f64);
+    println!(
+        "  KV scan {:.2} ms ({:.1} GB/s); serial with combine {:.2} ms ({:.1} GB/s)",
+        scan_ms,
+        bytes / scan_ms / 1e6,
+        layer_ms,
+        gbs
+    );
+
+    let layers_ms = layer_ms * 8.0;
+    let kv_ms = 4.78 / gbs * 1000.0;
+    println!(
+        "q4 KV attention: {:.1} MiB K+V x {}, {:.2} ms/layer, {:.1} GB/s, max|y|={max_abs:.3} finite={finite}",
+        bytes / (1u64 << 20) as f64,
+        REPEATS,
+        layer_ms,
+        gbs,
+    );
+    println!(
+        "  per-layer {:.3} GB; 8 full-attn layers = {:.3} GB -> {:.1} ms",
+        bytes / 1e9,
+        8.0 * bytes / 1e9,
+        layers_ms
+    );
+    let pass = if kv_ms < 19.0 { "PASS" } else { "FAIL" };
+    println!("  projected 500K q4 KV (4.78 GB): {kv_ms:.1} ms (target <19 ms: {pass})");
+    let hot_ms = 8.2;
+    println!(
+        "  hot IQ1_S {hot_ms:.1} ms + KV {kv_ms:.1} ms = {:.1} ms -> {:.1} tok/s",
+        hot_ms + kv_ms,
+        1000.0 / (hot_ms + kv_ms)
+    );
+    println!(
+        "  actual 8-layer KV {layers_ms:.1} ms + hot {:.1} ms -> {:.1} tok/s serial",
+        hot_ms,
+        1000.0 / (layers_ms + hot_ms)
+    );
+    Ok(kv_ms)
+}
+
 fn bench_upload(gpu: &Gpu) -> Result<f64> {
     const SIZE: u64 = 512 * 1024 * 1024;
     const REPEATS: u32 = 5;
@@ -573,13 +1000,19 @@ fn bench_upload(gpu: &Gpu) -> Result<f64> {
 fn main() -> Result<()> {
     let gpu = Gpu::new()?;
     println!("GPU: {}\n", gpu.name);
+    if std::env::args().nth(1).as_deref() == Some("attn") {
+        bench_attn(&gpu)?;
+        return Ok(());
+    }
     let moe_gbs = bench_gemv(&gpu)?;
     println!();
     let iq1s_gbs = bench_iq1s(&gpu)?;
     println!();
     let stream_gbs = bench_stream(&gpu)?;
     println!();
-    let kv_ms = 4.78 / stream_gbs * 1000.0;
+    let kv_ms = bench_attn(&gpu)?;
+    println!("  (stream reference: {:.1} ms)", 4.78 / stream_gbs * 1000.0);
+    println!();
     let hot_ms = 0.34 / iq1s_gbs * 1000.0;
     let moe_ms = 1.2 / moe_gbs * 1000.0;
     println!("q4 reference: all-resident active experts 1.2 GB = {moe_ms:.1} ms");
@@ -598,3 +1031,4 @@ fn main() -> Result<()> {
     println!("  target 40 tok/s needs the hot+KV path under 25 ms with the cold in its shadow");
     Ok(())
 }
+

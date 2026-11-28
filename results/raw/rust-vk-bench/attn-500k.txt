@@ -1,0 +1,13 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+
+gpu_y[0..8] = [-0.30986732, 0.24802281, 0.31660488, -0.30695656, -0.16236797, -0.4347854, 0.11869607, -0.09756612]
+attn check (1024 keys x 8 heads): max |gpu-cpu| = 1.028e-6, max|y| = 0.4534, finite = true
+  full 500K head-0 check: max |gpu-cpu| = 2.041e-4
+  KV scan 2.18 ms (264.2 GB/s); serial with combine 2.22 ms (259.5 GB/s)
+q4 KV attention: 549.3 MiB K+V x 10, 2.22 ms/layer, 259.5 GB/s, max|y|=0.397 finite=true
+  per-layer 0.576 GB; 8 full-attn layers = 4.608 GB -> 17.8 ms
+  projected 500K q4 KV (4.78 GB): 18.4 ms (target <19 ms: PASS)
+  hot IQ1_S 8.2 ms + KV 18.4 ms = 26.6 ms -> 37.6 tok/s
+  actual 8-layer KV 17.8 ms + hot 8.2 ms -> 38.5 tok/s serial

@@ -1,0 +1,190 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+
+// Fused one-pass q4_0 KV attention for a single decode token.
+//
+// One workgroup owns chunk_keys keys of one head.  Each of the four waves is
+// split into two 32-lane clusters; a cluster owns one key at a time and each
+// lane covers 4 dims, so a wave advances two keys per iteration and each key
+// costs two load instructions instead of four.  Every cluster keeps its own
+// online-softmax state (m, l, acc[128]) and consumes a group of 10 iterations
+// (20 keys, 40 independent loads in flight per lane).  The 4 waves x 2
+// clusters merge in shared memory; attn_combine.comp merges the 123 per-chunk
+// partials per head.  K and V are each read exactly once.
+//
+// Q is pre-scaled by log2(e), so scores and the stored m are in log2 units
+// and the update is exp2(s - max); attn_combine.comp relies on this.
+//
+// Layout: [kv_head][key][4 blocks of 18 bytes].  A key is 72 bytes = 18
+// u32 words.  Block b starts at byte 18*b; since 18 is even the fp16 scale
+// is the low (b=0,2) or high (b=1,3) half of its word.
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer K { uint k[]; };
+layout(binding = 1) readonly buffer V { uint v[]; };
+layout(binding = 2) readonly buffer Q { float q[]; };
+layout(binding = 3) writeonly buffer PA { float pacc[]; };
+layout(binding = 4) writeonly buffer PML { float pml[]; };
+
+layout(push_constant) uniform P {
+    uint n_keys;   // keys to attend (<= stride)
+    uint stride;   // keys per head in the K/V buffers
+    uint chunk_keys;
+} p;
+
+const uint NHEADS = 8u;
+const uint KEY_WORDS = 18u;
+const float LOG2E = 1.4426950408889634;
+
+shared float wm[8];
+shared float wl[8];
+shared float vacc[8 * 128];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint lane = gl_SubgroupInvocationID;
+    uint wave = gl_SubgroupID;              // 0..3
+    uint cluster = lane >> 5;               // 0..1, one key per cluster
+    uint cl = lane & 31u;
+    uint head = gl_WorkGroupID.y;
+    uint chunk = gl_WorkGroupID.x;
+    uint k0 = chunk * p.chunk_keys;
+    uint valid = min(p.chunk_keys, p.n_keys - k0);
+    uint base0 = (head * p.stride + k0) * KEY_WORDS;
+
+    // Each lane owns four dims (two quant bytes) of one q4 block.
+    uint blk = cl >> 3;                     // 0..3
+    uint j = cl & 7u;                       // 2-byte chunk inside block
+    uint qbyte = 18u * blk + 2u + 2u * j;
+    uint qw = qbyte >> 2;
+    uint qsh = (qbyte & 3u) * 8u;
+    uint dbyte = 18u * blk;
+    uint dw = dbyte >> 2;
+    bool dhi = (dbyte & 2u) != 0u;
+    uint dim = 32u * blk + 4u * j;
+
+    float q0 = q[head * 128u + dim] * LOG2E;
+    float q1 = q[head * 128u + dim + 1u] * LOG2E;
+    float q2 = q[head * 128u + dim + 2u] * LOG2E;
+    float q3 = q[head * 128u + dim + 3u] * LOG2E;
+
+    float m = -3.4e38;
+    float l = 0.0;
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    float acc2 = 0.0;
+    float acc3 = 0.0;
+
+    uint kk = wave;
+    for (; kk + 76u < valid; kk += 80u) {
+        uint kd[10];
+        uint kq[10];
+        uint vd[10];
+        uint vq[10];
+        for (int i = 0; i < 10; ++i) {
+            uint bb = base0 + (kk + uint(i) * 8u + 4u * cluster) * KEY_WORDS;
+            kd[i] = k[bb + dw];
+            kq[i] = k[bb + qw];
+            vd[i] = v[bb + dw];
+            vq[i] = v[bb + qw];
+        }
+        float s[10];
+        for (int i = 0; i < 10; ++i) {
+            uint c = (kq[i] >> qsh) & 0xFFFFu;
+            float dk = dhi ? unpackHalf2x16(kd[i]).y : unpackHalf2x16(kd[i]).x;
+            float dot = float(int(c & 0xFu) - 8) * q0
+                      + float(int((c >> 4u) & 0xFu) - 8) * q1
+                      + float(int((c >> 8u) & 0xFu) - 8) * q2
+                      + float(int((c >> 12u) & 0xFu) - 8) * q3;
+            s[i] = subgroupClusteredAdd(dk * dot, 32u);
+        }
+        float g = m;
+        for (int i = 0; i < 10; ++i) {
+            g = max(g, s[i]);
+        }
+        float alpha = exp2(m - g);
+        float sum = 0.0;
+        float a0 = acc0 * alpha;
+        float a1 = acc1 * alpha;
+        float a2 = acc2 * alpha;
+        float a3 = acc3 * alpha;
+        for (int i = 0; i < 10; ++i) {
+            uint e = (vq[i] >> qsh) & 0xFFFFu;
+            float dv = dhi ? unpackHalf2x16(vd[i]).y : unpackHalf2x16(vd[i]).x;
+            float pv = exp2(s[i] - g);
+            sum += pv;
+            a0 += pv * dv * float(int(e & 0xFu) - 8);
+            a1 += pv * dv * float(int((e >> 4u) & 0xFu) - 8);
+            a2 += pv * dv * float(int((e >> 8u) & 0xFu) - 8);
+            a3 += pv * dv * float(int((e >> 12u) & 0xFu) - 8);
+        }
+        l = l * alpha + sum;
+        acc0 = a0;
+        acc1 = a1;
+        acc2 = a2;
+        acc3 = a3;
+        m = g;
+    }
+    for (; kk < valid; kk += 8u) {
+        uint keyc = kk + 4u * cluster;
+        uint key = min(keyc, valid - 1u);
+        uint kb = base0 + key * KEY_WORDS;
+        float dk = dhi ? unpackHalf2x16(k[kb + dw]).y : unpackHalf2x16(k[kb + dw]).x;
+        uint c = (k[kb + qw] >> qsh) & 0xFFFFu;
+        float dot = float(int(c & 0xFu) - 8) * q0
+                  + float(int((c >> 4u) & 0xFu) - 8) * q1
+                  + float(int((c >> 8u) & 0xFu) - 8) * q2
+                  + float(int((c >> 12u) & 0xFu) - 8) * q3;
+        float s = subgroupClusteredAdd(dk * dot, 32u);
+        if (keyc >= valid) {
+            s = -3.4e38;
+        }
+        float dv = dhi ? unpackHalf2x16(v[kb + dw]).y : unpackHalf2x16(v[kb + dw]).x;
+        uint e = (v[kb + qw] >> qsh) & 0xFFFFu;
+        float v0 = dv * float(int(e & 0xFu) - 8);
+        float v1 = dv * float(int((e >> 4u) & 0xFu) - 8);
+        float v2 = dv * float(int((e >> 8u) & 0xFu) - 8);
+        float v3 = dv * float(int((e >> 12u) & 0xFu) - 8);
+        float g = max(m, s);
+        float alpha = exp2(m - g);
+        float pv = exp2(s - g);
+        l = l * alpha + pv;
+        acc0 = acc0 * alpha + pv * v0;
+        acc1 = acc1 * alpha + pv * v1;
+        acc2 = acc2 * alpha + pv * v2;
+        acc3 = acc3 * alpha + pv * v3;
+        m = g;
+    }
+
+    // Merge the 4 waves x 2 clusters' online states.
+    if (cl == 0u) {
+        wm[wave * 2u + cluster] = m;
+        wl[wave * 2u + cluster] = l;
+    }
+    uint vi = (wave * 2u + cluster) * 128u + dim;
+    vacc[vi] = acc0;
+    vacc[vi + 1u] = acc1;
+    vacc[vi + 2u] = acc2;
+    vacc[vi + 3u] = acc3;
+    barrier();
+
+    float mg = max(max(max(wm[0], wm[1]), max(wm[2], wm[3])),
+                   max(max(wm[4], wm[5]), max(wm[6], wm[7])));
+    if (tid < 128u) {
+        float a = 0.0;
+        float lt = 0.0;
+        for (uint w = 0u; w < 8u; ++w) {
+            float sc = exp2(wm[w] - mg);
+            a += sc * vacc[w * 128u + tid];
+            lt += sc * wl[w];
+        }
+        uint ci = chunk * NHEADS + head;
+        pacc[ci * 128u + tid] = a;
+        if (tid == 0u) {
+            pml[ci * 2u] = mg;
+            pml[ci * 2u + 1u] = lt;
+        }
+    }
+}

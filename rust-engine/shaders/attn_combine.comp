@@ -1,0 +1,36 @@
+#version 450
+
+// Merge split-K attention partials: one workgroup per head, one thread per dim.
+
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer PA { float pacc[]; };
+layout(binding = 1) readonly buffer PML { float pml[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_chunks;
+    uint n_heads;
+} p;
+
+// m/l are stored in log2 units by attn_q4.comp (q is pre-scaled by log2(e)).
+
+void main() {
+    uint head = gl_WorkGroupID.x;
+    uint d = gl_LocalInvocationID.x;
+
+    float m = -3.4e38;
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        m = max(m, pml[(c * p.n_heads + head) * 2u]);
+    }
+
+    float acc = 0.0;
+    float l = 0.0;
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        uint mi = (c * p.n_heads + head) * 2u;
+        float scale = exp2(pml[mi] - m);
+        acc += scale * pacc[(c * p.n_heads + head) * 128u + d];
+        l += scale * pml[mi + 1u];
+    }
+    y[head * 128u + d] = acc / l;
+}

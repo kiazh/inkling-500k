@@ -111,3 +111,64 @@ The earlier 4K cache result (12.58 tok/s) was engine overhead, not the cold band
 - fit: 3.0 GB cache + 4.78 KV + 2.1 non-expert = **9.88 GB**
 
 This is the first measured configuration projecting above 40 tok/s at 500K. Caveats: the KV number is a stream, not full softmax attention; the IQ1_S kernel is v1 (q4 reaches 187 GB/s, so there is headroom); graph overhead is not included. The next gate is the end-to-end 500K run.
+
+**Update (below): the KV stream has been replaced by a real q4_0 attention kernel. It reaches 253-267 GB/s and 18.0-18.9 ms at 500K, so the serial hot+KV projection drops from 42.5 to ~37-38 tok/s. The <19 ms KV target passes; the 40 tok/s serial gate is borderline and needs the overlap path.**
+
+## Real q4 KV attention at 500K (measured)
+
+`shaders/attn_q4.comp` + `shaders/attn_combine.comp`, hosted by `bench_attn` in
+`src/bin/vk-bench.rs` (`vk-bench attn`). This replaces the streaming stand-in with
+actual q4_0 softmax attention over 8 KV heads x 500,000 keys x 128 dims.
+
+Design:
+
+- K/V are `[kv_head][key][4 x 18-byte q4_0 block]`; a key is 72 B = 18 u32 words.
+  The 18-byte stride is handled without padding: the fp16 scale of block 0/2 is the
+  low half of its word, block 1/3 the high half, and the 16 quant bytes are read at
+  the corresponding word/bit offset.
+- One pass over K and V: 256 threads (4 waves) per workgroup; a workgroup owns 4096
+  keys of one head. Each wave is split into two 32-lane clusters; a cluster owns one
+  key at a time and each lane covers 4 dims, so a wave advances two keys per
+  iteration and each key costs two load instructions instead of four. Every cluster
+  keeps its own online-softmax state (m, l, acc[128]) and consumes a group of 10
+  iterations (20 keys, 40 independent loads in flight per lane). The 4 waves x 2
+  clusters merge in shared memory; a small combine kernel merges the 123 per-chunk
+  partials per head. K and V are each read exactly once.
+- Q is pre-scaled by log2(e), so scores and m are in log2 units and the update is
+  `exp2(s - max)`. Cluster reduction uses `subgroupClusteredAdd(..., 32)`.
+- No padded or expanded layout; the only extra traffic is 1 MiB of partials per
+  layer (0.2%).
+
+Measured (RX 6700, 10 repeats; raw: `results/raw/rust-vk-bench/attn-500k.txt`):
+
+| Item | Value |
+|---|---:|
+| K+V per layer | 549.3 MiB (0.576 GB) |
+| KV scan (read + softmax) | **2.15-2.21 ms/layer, 260-267 GB/s** |
+| scan + combine (serial) | **2.17-2.28 ms/layer, 253-265 GB/s** |
+| 8 full-attn layers (4.608 GB) | **17.4-18.2 ms** |
+| projected to the doc's 4.78 GB | **18.0-18.9 ms** |
+| target | **<19 ms: PASS** (0-5% margin) |
+| run-to-run spread | 18.0-18.9 ms, median ~18.4 |
+| hot IQ1_S 8.2 ms + KV 18.9 ms | 27.1 ms -> **36.9 tok/s serial** |
+| overlapped GPU path | max(8.2, 18.9) = 18.9 ms -> **52.9 tok/s** |
+
+Correctness: 1024-key case max |GPU-CPU| = 1.0e-6; full 500K, head 0, all 123
+chunks = 2.0e-4. The 500K path was verified against a CPU reference over the same
+bytes.
+
+What this changes:
+
+- The 311 GB/s KV stream was optimistic. Real attention reaches 253-267 GB/s, so
+  the KV cost at 500K is **18.0-18.9 ms**, not 15.3 ms.
+- hot+KV is **26.2-27.1 ms serial -> 36.9-38.1 tok/s**, below the 40 serial gate.
+  With the overlap the design already assumes, the GPU path is 18.0-18.9 ms ->
+  52.9-55.5 tok/s and the 12.2 ms cold path still fits in its shadow.
+- A load-only probe with the same per-key pattern (no math) tops out at ~272 GB/s
+  vs 312 GB/s for a fully coalesced stream, so roughly 7% of the remaining gap is
+  the q4 key layout/instruction mix rather than softmax. The kernel is at ~95-98%
+  of that pattern ceiling.
+- To hit 40 tok/s serially, KV would need <=16.8 ms (~284 GB/s), above the
+  measured pattern ceiling. The actual 8-layer layout (4.608 GB) gives 17.7-18.2
+  ms, i.e. 25.9-26.4 ms with the 8.2 ms hot path -> 37.9-38.6 tok/s, so serial 40
+  remains just out of reach. Overlap is the practical path.
