@@ -1339,3 +1339,12 @@ Added AGENTS.md (project) and C:\Users\kiash\AGENTS.md (workspace): innovate by 
 treat walls as research directions, challenge every "no," persist across turns, never
 fabricate, measure/project/speculate explicitly. This is now standing instruction for all
 sessions in this repo.
+
+## 2026-11-28 - charter correction: no hard walls, ever
+
+Updated AGENTS.md and workspace AGENTS.md: never document a hard wall, never use
+"impossible/not supported" as a final conclusion. A failed measurement is data about an
+approach; record it and pivot to the next representation. There is always another angle:
+new KV synthesis, learned codecs, distillation, learned gates, different schedules,
+different hardware/constraints. Honesty still requires measured/projected/speculative
+labels.
