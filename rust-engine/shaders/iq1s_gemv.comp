@@ -1,0 +1,68 @@
+#version 450
+
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uint g[]; };
+layout(binding = 2) readonly buffer X { float x[]; };
+layout(binding = 3) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+shared float red[64];
+
+const float IQ1S_DELTA = 0.125;
+
+void main() {
+    uint row = gl_WorkGroupID.x + gl_WorkGroupID.y * 65535u;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    uint row_base = row * p.n_blocks * 13u;
+    uint n_lookups = p.n_blocks * 32u;
+    float acc = 0.0;
+
+    for (uint lk = tid; lk < n_lookups; lk += 64u) {
+        uint b = lk / 32u;
+        uint sub = lk % 32u;
+        uint ib = sub / 4u;
+        uint l = sub % 4u;
+        uint base = row_base + b * 13u;
+
+        float d = unpackHalf2x16(w[base]).x;
+        uint qh = (w[base + 9u + ib / 2u] >> (16u * (ib % 2u))) & 0xFFFFu;
+        float dl = d * float(2u * ((qh >> 12u) & 7u) + 1u);
+        float delta = (qh & 0x8000u) != 0u ? -IQ1S_DELTA : IQ1S_DELTA;
+        uint qs = (w[base + 1u + sub / 4u] >> (8u * (sub % 4u))) & 0xFFu;
+        uint idx = qs | (((qh >> (3u * l)) & 7u) << 8u);
+
+        uint g0 = g[idx * 2u];
+        uint g1 = g[idx * 2u + 1u];
+        uint xb = lk * 8u;
+        for (uint j = 0u; j < 8u; ++j) {
+            uint raw = j < 4u ? ((g0 >> (8u * j)) & 0xFFu)
+                              : ((g1 >> (8u * (j - 4u))) & 0xFFu);
+            int v = int(raw);
+            if (v > 127) {
+                v -= 256;
+            }
+            acc += dl * (float(v) + delta) * x[xb + j];
+        }
+    }
+
+    red[tid] = acc;
+    barrier();
+    for (uint s = 32u; s > 0u; s >>= 1u) {
+        if (tid < s) {
+            red[tid] += red[tid + s];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red[0];
+    }
+}

@@ -101,3 +101,13 @@ Without the cache, cold is 0.34 GB -> 15.8 ms, serial 31.4 ms -> 31.8 tok/s. The
 The earlier 4K cache result (12.58 tok/s) was engine overhead, not the cold bandwidth: it used an expanded host layout and a sequential miss path.
 
 **Conclusion:** 40 tok/s at 500K is feasible on this box with a 3 GB hot cache and a split CPU/PCIe cold path. The remaining work is the IQ1_S/Q2_0 GEMV kernels and the split scheduler, then the end-to-end measurement. A 24 GB GPU would remove the cold path entirely, but it is no longer required for 40.
+
+## IQ1_S GPU kernel (measured)
+
+- IQ1_S dequant GEMV: 102.8 MiB/dispatch x20, 52.1 ms, **41.4 GB/s**; 0.34 GB hot = **8.2 ms**
+- 500K q4 KV: 311.9 GB/s = **15.3 ms**
+- hot + KV = **23.5 ms -> 42.5 tok/s**
+- 3 GB cache cold 0.154 GB; PCIe 12.7 GB/s = **12.1 ms**, inside the 23.5 ms shadow
+- fit: 3.0 GB cache + 4.78 KV + 2.1 non-expert = **9.88 GB**
+
+This is the first measured configuration projecting above 40 tok/s at 500K. Caveats: the KV number is a stream, not full softmax attention; the IQ1_S kernel is v1 (q4 reaches 187 GB/s, so there is headroom); graph overhead is not included. The next gate is the end-to-end 500K run.

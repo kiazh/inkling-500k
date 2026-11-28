@@ -4,6 +4,7 @@ use std::ffi::CStr;
 use std::time::Instant;
 
 const Q4_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4_gemv.spv");
+const IQ1S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv.spv");
 const STREAM_SPV: &[u8] = include_bytes!("../../shaders/stream.spv");
 
 struct Buf {
@@ -440,6 +441,68 @@ fn bench_gemv(gpu: &Gpu) -> Result<f64> {
     Ok(gbs)
 }
 
+fn bench_iq1s(gpu: &Gpu) -> Result<f64> {
+    const ROWS: u32 = 230_400;
+    const BLOCKS: u32 = 9;
+    const BLOCK_U32: u32 = 13;
+    const REPEATS: u32 = 20;
+
+    let n_u32 = ROWS as usize * BLOCKS as usize * BLOCK_U32 as usize;
+    let mut w = vec![0u32; n_u32];
+    let mut s: u32 = 0x1234_5678;
+    for v in w.iter_mut() {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        *v = s;
+    }
+    for r in 0..ROWS as usize {
+        for b in 0..BLOCKS as usize {
+            let base = (r * BLOCKS as usize + b) * BLOCK_U32 as usize;
+            w[base] = 0x0000_3C00; // fp16 1.0
+        }
+    }
+    let mut grid = vec![0u32; 2048 * 2];
+    for v in grid.iter_mut() {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        *v = s;
+    }
+    let x = vec![1.0f32; (BLOCKS * 256) as usize];
+    let y = vec![0.0f32; ROWS as usize];
+
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+        | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let bw = gpu.create_buffer((n_u32 * 4) as u64, usage, false)?;
+    let bg = gpu.create_buffer((grid.len() * 4) as u64, usage, false)?;
+    let bx = gpu.create_buffer((x.len() * 4) as u64, usage, false)?;
+    let by = gpu.create_buffer((y.len() * 4) as u64, usage, false)?;
+    gpu.upload(&bw, bytemuck::cast_slice(&w))?;
+    gpu.upload(&bg, bytemuck::cast_slice(&grid))?;
+    gpu.upload(&bx, bytemuck::cast_slice(&x))?;
+    gpu.upload(&by, bytemuck::cast_slice(&y))?;
+
+    let pipe = gpu.pipe(IQ1S_GEMV_SPV, 4, 8)?;
+    gpu.bind(&pipe, &[&bw, &bg, &bx, &by]);
+    let push = GemvPush { n_rows: ROWS, n_blocks: BLOCKS };
+    let groups = (65_535, (ROWS + 65_534) / 65_535, 1);
+    gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push), groups, 2)?;
+    let secs = gpu.dispatch_repeat(&pipe, bytemuck::bytes_of(&push), groups, REPEATS)?;
+    let bytes = REPEATS as f64 * n_u32 as f64 * 4.0;
+    let gbs = bytes / secs / 1e9;
+    let out = gpu.download(&by, 4)?;
+    let val = f32::from_le_bytes(out[..4].try_into().unwrap());
+    println!(
+        "IQ1_S GEMV: {:.1} MiB/dispatch, {} dispatches, {:.1} ms, {:.1} GB/s, y[0]={:.1}",
+        (n_u32 * 4) as f64 / (1u64 << 20) as f64,
+        REPEATS,
+        secs * 1e3,
+        gbs,
+        val
+    );
+    let hot_ms = 0.34 / gbs * 1000.0;
+    println!("  projected hot-expert read (0.34 GB/token): {hot_ms:.1} ms");
+    Ok(gbs)
+}
+
 fn bench_stream(gpu: &Gpu) -> Result<f64> {
     const N_WORDS: u32 = 67_108_864; // 256 MiB
     const PER_WG: u32 = 8192;
@@ -512,19 +575,26 @@ fn main() -> Result<()> {
     println!("GPU: {}\n", gpu.name);
     let moe_gbs = bench_gemv(&gpu)?;
     println!();
+    let iq1s_gbs = bench_iq1s(&gpu)?;
+    println!();
     let stream_gbs = bench_stream(&gpu)?;
     println!();
-    let moe_ms = 1.2 / moe_gbs * 1000.0;
     let kv_ms = 4.78 / stream_gbs * 1000.0;
-    println!("projection at 500K (all active experts device-resident):");
-    println!("  serial:  {:.1} tok/s", 1000.0 / (moe_ms + kv_ms));
-    println!("  overlap: {:.1} tok/s", 1000.0 / moe_ms.max(kv_ms));
+    let hot_ms = 0.34 / iq1s_gbs * 1000.0;
+    let moe_ms = 1.2 / moe_gbs * 1000.0;
+    println!("q4 reference: all-resident active experts 1.2 GB = {moe_ms:.1} ms");
+    println!("projection at 500K, all 0.34 GB active experts device-resident:");
+    println!("  serial:  {:.1} tok/s", 1000.0 / (hot_ms + kv_ms));
+    println!("  overlap: {:.1} tok/s", 1000.0 / hot_ms.max(kv_ms));
     println!();
     let upload_gbs = bench_upload(&gpu)?;
-    let cold_ms = 0.5 / upload_gbs * 1000.0;
-    println!("GPU-dequant cold-expert path:");
-    println!("  cold stream 0.5 GB: {cold_ms:.1} ms; GPU KV {kv_ms:.1} ms; overlap {:.1} tok/s",
-             1000.0 / cold_ms.max(kv_ms));
-    println!("  target 40 tok/s needs the cold stream and KV under 25 ms");
+    let cold_gb = 0.154;
+    let cold_ms = cold_gb / upload_gbs * 1000.0;
+    println!("500K with 3 GB hot cache:");
+    println!("  hot IQ1_S {hot_ms:.1} ms + KV {kv_ms:.1} ms = {:.1} ms", hot_ms + kv_ms);
+    println!("  cold {cold_gb:.3} GB = {cold_ms:.1} ms (PCIe 12.5 GB/s), CPU share adds");
+    println!("  serial  {:.1} tok/s", 1000.0 / (hot_ms + kv_ms + cold_ms));
+    println!("  overlap {:.1} tok/s", 1000.0 / (hot_ms + kv_ms).max(cold_ms));
+    println!("  target 40 tok/s needs the hot+KV path under 25 ms with the cold in its shadow");
     Ok(())
 }
