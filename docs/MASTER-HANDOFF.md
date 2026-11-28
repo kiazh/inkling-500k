@@ -288,6 +288,21 @@ marginal**, over the 1,800-min ceiling; the 48-visit non-attention path is unmea
 
 **1M is capacity-feasible in the chunked engine, not time-feasible. 500K remains the target.**
 
+**Arena plan for a 16K chunk at 500K:** 4,400 MiB cap, 4,349.4 used (dense 723.2 + core
+experts 7-17 3,472.9 + stream/checkpoint rings/head tile), 50.6 slack. KV 2,495.1 MiB
+(44 slots: 4 global at 500,010 keys 2,441.5 + 40 SWA 50.0 + conv state 3.7). Device total
+**7,691.1 MiB = 81.55% of the 9,431 MiB ceiling**, **1,739.9 MiB headroom**.
+
+Expert streaming: resident all dense + core experts 7-17; stream prelude 0-5, layer 6 x3,
+postlude 18-23 = **4,201.9 MiB/chunk (4.406 GB)** at 12.7 GB/s = **346.9 ms/chunk**, 1.56%
+of the 22.27 s expert GEMM. A 2x8-expert ring is 49.4 MiB; required 0.893 GB/s vs 12.7 GB/s
+(14.2x margin). Single-queue serialization adds only 0.35 s/chunk.
+
+llama.cpp's smallest measured global allocation (ncmoe8/ub64, 10,136.9 MiB) is **705.9 MiB
+over the engine ceiling**; ncmoe14 is 3,317 MiB over the card. A single 4.4 GB pool holding
+everything is 3,291.1 MiB short; splitting KV/states out is the design that has **zero
+shortfall**.
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -646,6 +661,8 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 9. 1M context: **capacity-feasible in the chunked engine** (q4/q4 7,099 MiB, 2.63 GiB
    expert cache; q8-shared 9,147 MiB/581 MiB cache), but **time-infeasible** (40-68 h vs
    30 h) and llama.cpp is 1,266-2,304 MiB over. 500K remains the target.
+10. Arena: **16K/500K design fits** at 7,691.1 MiB (1,739.9 headroom); expert stream
+    4,201.9 MiB/chunk at 346.9 ms (1.6% of GEMM), 14.2x margin. Zero shortfall.
 
 ## 8. Budget, constraints, do-not-claims
 
