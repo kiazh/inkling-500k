@@ -12,6 +12,8 @@ Track M14 (decode). Date 2026-11-28. Owner: decode subagent.
 | + warp head, fused O/post-conv/residual, fused wsum/post-conv/add | 0.86 | 31.73 | 32.59 | 30.69 | 149877, same top5 |
 | + parallel router top-8 | 1.10 | 27.48 | 28.58 | **34.995** | 149877, same top5 |
 | same graph, repeat batch | 0.84 | 28.54 | 29.38 | 34.04 | 149877, same top5 |
+| + control interleave + warp Q8_0 | 0.75 | 25.96 | 26.71 | **37.434** | 149877, same top5 |
+| real 4K attention, same build (timing graph, synthetic KV) | 0.86 | 30.65 | 31.51 | **31.732** | 105407 (timing only) |
 | real 4K attention in-graph (timing graph, synthetic KV) | 0.83 | 32.24 | 33.07 | **30.24** | 105407 (timing only) |
 | same 4K graph, second run | 1.02 | 32.53 | 33.55 | 29.81 | 105407 (timing only) |
 
@@ -33,9 +35,10 @@ state dump.
 Quality: the final norm vs the M11 corrected-host reference
 (`results/raw/m11/final_norm_ref.bin`) is max_abs 0.186, rel 1.05%, **cos 0.9999463**
 (M11 reported 0.9998108). The greedy token and the whole top-5 are identical:
-149877, 272, 1513, 3282, 916; logits 19.603493 / 19.504265 / 19.288183 / 19.211372 /
-19.069696. The per-visit state dumps fused1 and fused2 are byte-identical, so the
-router rewrite did not change any expert id.
+149877, 272, 1513, 3282, 916; logits 19.603493 / 19.504267 / 19.288185 / 19.211372 /
+19.069702 (the warp Q8_0 kernel changes only the per-uint scale order, so the last
+digits move by <=6e-6 vs the previous build). The fused1 and fused2 state dumps are
+byte-identical, and the router rewrite did not change any expert id.
 
 Caveat that must travel with these numbers: the validated token/top5 graph still uses
 the **one-key token-0 attention stub** (`attn_t0_q4`). The `--ctx 4096` timing graph
@@ -80,30 +83,38 @@ Layer 11 is a core layer (3 visits/token, 2 of them with the loop control).
 
 | kernel | ms (barrier) | ms (back-to-back) | GB/s | ms/token |
 |---|---:|---:|---:|---:|
-| Q (Q6_K) | 0.0474 | 0.0436 | 158.7 | 0.142 |
-| K (Q8_0) | 0.0198 | 0.0146 | 126.9 | 0.059 |
-| V (Q8_0) | 0.0180 | 0.0144 | 138.9 | 0.054 |
-| R (Q8_0, 384 rows) | 0.0076 | 0.0057 | 123.7 | 0.023 |
+| Q (Q8_0, warp) | 0.0280 | 0.0233 | 268.8 | 0.084 |
+| K (Q8_0, warp) | 0.0112 | 0.0074 | 224.5 | 0.034 |
+| V (Q8_0, warp) | 0.0106 | 0.0075 | 235.8 | 0.032 |
+| R (Q8_0, 384 rows, warp) | 0.0094 | 0.0029 | 100.0 | 0.028 |
 | sink (BF16, 24 rows) | 0.0077 | 0.0006 | - | 0.023 |
-| attn gate (Q8_0) | 0.0469 | 0.0431 | 160.2 | 0.141 |
-| O (Q8_0, gated+post+residual) | 0.0576 | 0.0582 | 130.5 | 0.173 |
+| attn gate (Q8_0, warp) | 0.0268 | 0.0232 | 280.2 | 0.081 |
+| O (Q8_0, warp, gated+post+residual) | 0.0320 | 0.0273 | 235.2 | 0.096 |
 | input norm (1 WG) | 0.0050 | 0.0007 | - | 0.015 |
-| q4 K build | 0.0016 | 0.0007 | - | 0.005 |
+| q4 K build | 0.0018 | 0.0005 | - | 0.005 |
 | rel bias | 0.0023 | 0.0007 | - | 0.007 |
 | attention stub (1 key) | 0.0024 | 0.0007 | - | 0.007 |
-| router GEMV | 0.0034 | 0.0012 | 344.8 | 0.010 |
+| router GEMV | 0.0037 | 0.0010 | 319.7 | 0.011 |
 | route top-8 (old) | **0.0949** | 0.0012 | - | 0.285 |
-| route top-8 (parallel) | **0.0078** | 0.0008 | - | 0.023 |
-| gate/up (IQ2_XS) | 0.1055 | 0.0974 | 116.3 | 0.317 |
+| route top-8 (parallel) | 0.0094 | 0.0008 | - | 0.028 |
+| gate/up (IQ2_XS) | 0.1040 | 0.0951 | 118.1 | 0.312 |
 | SiTU | 0.0016 | 0.0008 | - | 0.005 |
-| down (NVFP4) | 0.1420 | 0.1396 | 84.1 | 0.426 |
-| wsum+post+add (fused) | 0.0032 | 0.0007 | - | 0.010 |
-| ctrl rms / down / gain / apply | 0.0040 / 0.0052 / 0.0035 / 0.0014 | - | 226 / 170 | 0.028 total |
+| down (NVFP4) | 0.1455 | 0.1368 | 82.1 | 0.436 |
+| wsum+post+add (fused) | 0.0032 | 0.0004 | - | 0.010 |
+| ctrl rms / down / gain / apply | 0.0051 / 0.0051 / 0.0029 / 0.0014 | - | 232 / 201 | 0.030 total |
 
 Layer 18 (Q4_K q, Q5_K k, Q6_K O): Q 0.0567, K 0.0181, V 0.0180, gate 0.0383,
 O 0.0474, gate/up 0.0738 (148.3 GB/s), down 0.1431 (83.4 GB/s).
-Layer 0 (IQ1_S gate/up, Q2_0 down): Q 0.0378 (153.4), K 0.0182, gate/up 0.1090
-(76.1), down 0.0686 (99.0).
+Layer 0 (IQ1_S gate/up, Q2_0 down): gate/up 0.1090 (76.1 GB/s), down 0.0686
+(99.0 GB/s). The Q8_0 numbers above are the warp kernels; the K-type dense kernels
+(Q4_K/Q5_K/Q6_K) are unchanged.
+
+After the warp Q8_0 and control changes the graph is 25.96 ms. The isolated Q8_0
+kernels improved 1.75x, which accounts for ~2.2 ms of dense, and the control barrier
+count fell by 8 per pass>0 visit (~0.9 ms). The remaining split is approximately:
+moe 12.6, dense 4.5, attention 3.2, control 2.4, head 1.9 ms. (The ablation rows in
+the previous section were measured on the 27.5-28.5 ms build; these are the measured
+kernel deltas applied to it, not a new ablation.)
 
 The head is not in this table because it is one 201024-row dispatch, not a per-layer
 pipe. Its marginal in-graph cost is the `--skip head` difference: **1.0-1.9 ms** for
@@ -134,8 +145,20 @@ pipe. Its marginal in-graph cost is the `--skip head` difference: **1.0-1.9 ms**
 5. **Fused wsum** (`weighted_sum_post.comp`). The expert weighted sum now applies
    the FFN post-conv and the residual add and writes `layer` directly. Removes
    `ffnpost` and `add`: 2 dispatches and 2 barriers per visit.
-6. **Preserved** the M13 dense fast path and the M12 expert fast paths; the dense
-   kernels are unchanged.
+6. **Control interleave** (`record_visit`). The three attention-input control chains
+   (`q`,`k`,`v` for each pass>0 visit) are independent but were run to completion one
+   after another with a barrier between every stage (12). Interleaving the stages
+   (all rms, then all down, then all gain/forget, then all apply) uses 4 barriers with
+   the same dispatches, buffers and arithmetic. The msg_rows and cat copies are also
+   one group now.
+7. **Warp Q8_0 dense** (`q8_0_gemv_warps{,_gated}.comp`). K/V/R/gate/O for the many
+   Q8_0 projections use the head's mapping: warp-per-row, lane-per-uint, 8 rows/WG.
+   `dense-diff` on real GGUF rows: blk.0 K/O/rel 2.4/2.4/3.6e-7, all 8 shapes, 0 bad
+   rows. Isolated layer 11: gate 160 -> **280 GB/s**, O 130 -> **235**, K 127 -> **224**,
+   V 139 -> **236**, Q 159 -> **269** (~1.75x). The graph token/logits confirm it
+   (149877, top5 identical; logits move by <=6e-6 from the per-uint scale order).
+8. **Preserved** the M13 dense fast path and the M12 expert fast paths; the K-type
+   dense kernels are unchanged.
 
 Rejected:
 
@@ -148,15 +171,15 @@ Rejected:
 - **Barrier removal outright** (`--no-barriers`): 20.45 ms, but races; kept only as
   a lower-bound tool.
 
-## Real 4K attention: measured in-graph 30.2 tok/s
+## Real 4K attention: measured in-graph 31.7 tok/s
 
 The validated 1-key graph uses `attn_t0_q4`, which is exact only for a one-key cache.
 `--ctx 4096` replaces it with per-layer q4 KV caches (4 global x 2.62 MB, 20 SWA x
-0.66 MB) and `attn_fast` + `attn_fast_combine`: **32.24 ms = 30.24 tok/s** and
-32.53 ms = 29.81 tok/s on two runs. The caches are zero-filled, so the token (105407)
-is not a quality result; the timing is real because the same kernels read the same
-bytes from the same layout. The path does not model the per-token q4 append
-(2 dispatches, ~0.15 ms/token).
+0.66 MB) and `attn_fast` + `attn_fast_combine`: **31.51 ms = 31.73 tok/s** on the
+final build (32.24 / 32.53 ms = 30.2 before the warp Q8_0 change). The caches are
+zero-filled, so the token (105407) is not a quality result; the timing is real because
+the same kernels read the same bytes from the same layout. The path does not model the
+per-token q4 append (2 dispatches, ~0.15 ms/token).
 
 Isolated kernel numbers (`attn4k-test --fast`, best of 5, CPU-verified, around
 `queue_submit` + `wait_idle`):
@@ -167,8 +190,8 @@ Isolated kernel numbers (`attn4k-test --fast`, best of 5, CPU-verified, around
 | 1024 keys, window 1024, chunk 128 | 0.169-0.186 | 1.25 MiB | 7.0-7.8 |
 
 Those overstate the in-graph cost ~3x: submit/teardown dominates a 0.2 ms kernel.
-Warm and back-to-back in one command buffer the 48 attention visits add **3.7 ms**
-(~77 us/visit), not 9.6 ms.
+Warm and back-to-back in one command buffer the 48 attention visits add **4.7 ms**
+(~98 us/visit) on the final build.
 
 Two attention optimizations were built, validated against the CPU reference, and
 rejected on speed:
@@ -189,12 +212,21 @@ at M=1. Neither is needed to clear 30 at 4K; they are where the next 2-3 ms live
 
 ```powershell
 cd C:\Users\kiash\inkling-500k\rust-engine
-cargo build --release --bin graph48 --bin head-test
-.\target\release\graph48.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --dump ..\results\raw\m14\fused2
+cargo build --release --bin graph48 --bin head-test --bin dense-diff --bin attn4k-test
+.\target\release\graph48.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --dump ..\results\raw\m14\q8warp-final
+.\target\release\graph48.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --ctx 4096
 .\target\release\graph48.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --skip moe      # ablation
 .\target\release\graph48.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --bench-kernels --bench-layers 11 --bench-reps 200
-.\target\release\attn4k-test.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --keys 4096 --fast
+.\target\release\dense-diff.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf            # warp Q8_0 vs exact
+.\target\release\attn4k-test.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --keys 4096 --fast [--smem|--bias-table]
 ```
+
+Scripts: `scripts/m14-gpu-batch.ps1` (full batch), `m14-small.ps1` (low-memory checks),
+`m14-validate.ps1` (retry + VRAM gate), `m14-hunt.ps1` and `m14-ablations.ps1` (wait
+for a free window). The full graph needs ~8.7 GB of the 10.7 GB card; with `dwm` holding
+2-4 GB it only loads in a low-VRAM window, hence the retry loops. Uploads must keep the
+256 MB staging buffer: shrinking it to 64 MB made large per-layer uploads allocate temp
+host-visible buffers and exhausted that heap at 4.07 GB.
 
 `--profile` is inert on this machine: the AMD Windows compute queue reports
 `timestampValidBits = 0`, and a timestamp write + wait hangs. `gpu.rs` now detects

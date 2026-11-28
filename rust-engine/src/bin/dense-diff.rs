@@ -19,6 +19,7 @@ const Q5KF: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast.spv");
 const Q6KF: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast.spv");
 const Q8F: &[u8] = include_bytes!("../../shaders/q8_0_gemv_fast.spv");
 const Q8F2: &[u8] = include_bytes!("../../shaders/q8_0_gemv_fast2.spv");
+const Q8W: &[u8] = include_bytes!("../../shaders/q8_0_gemv_warps.spv");
 const Q4KF21: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast21.spv");
 const Q5KF21: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast21.spv");
 const Q6KF21: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast21.spv");
@@ -70,6 +71,7 @@ fn main() -> Result<()> {
     let p_q6f = gpu.pipe(Q6KF, 3, 8)?;
     let p_q8f = gpu.pipe(Q8F, 3, 8)?;
     let p_q8f2 = gpu.pipe(Q8F2, 3, 8)?;
+    let p_q8w = gpu.pipe(Q8W, 3, 8)?;
     let p_q4f21 = gpu.pipe(Q4KF21, 3, 8)?;
     let p_q5f21 = gpu.pipe(Q5KF21, 3, 8)?;
     let p_q6f21 = gpu.pipe(Q6KF21, 3, 8)?;
@@ -106,7 +108,7 @@ fn main() -> Result<()> {
         let push = GemvPush { n_rows: rows as u32, n_blocks };
         let (p_old, p_new, rows_per_wg) = match kind {
             14 => if n_blocks == 12 { (&p_q6, &p_q6f21, 21) } else { (&p_q6, &p_q6f, 28) },
-            8 => if n_blocks == 96 { (&p_q8, &p_q8f2, 2) } else { (&p_q8, &p_q8f, 3) },
+            8 => (&p_q8, &p_q8w, 8),
             12 => if n_blocks == 12 { (&p_q4, &p_q4f21, 21) } else { (&p_q4, &p_q4f, 28) },
             13 => if n_blocks == 12 { (&p_q5, &p_q5f21, 21) } else { (&p_q5, &p_q5f, 28) },
             _ => bail!("kind"),

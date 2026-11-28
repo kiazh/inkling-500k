@@ -1049,6 +1049,8 @@ const Q4K_FAST21_GATED_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast2
 const Q5K_FAST21_GATED_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast21_gated.spv");
 const Q6K_FAST21_GATED_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast21_gated.spv");
 const Q8_FAST2_GATED_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_fast2_gated.spv");
+const Q8_WARPS_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_warps.spv");
+const Q8_WARPS_GATED_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_warps_gated.spv");
 const NVFP4_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast.spv");
 const NVFP4_DYN_FAST2_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast2.spv");
 const IQ2XXS_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
@@ -1512,16 +1514,16 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
         gpu.bind(&p, &[&q_w, &grid, &signs, &act.qin, &act.q]);
         p
     } else {
-        let spv = if q_kind == 14 { Q6K_FAST_SPV } else if q_kind == 13 { Q5K_FAST_SPV } else if q_kind == 12 { Q4K_FAST_SPV } else { Q8_FAST_SPV };
+        let spv = if q_kind == 14 { Q6K_FAST_SPV } else if q_kind == 13 { Q5K_FAST_SPV } else if q_kind == 12 { Q4K_FAST_SPV } else { Q8_WARPS_SPV };
         let p = gpu.pipe(spv, 3, 8)?;
         gpu.bind(&p, &[&q_w, &act.qin, &act.q]);
         p
     };
-    let p_k = { let spv = if k_kind == 14 { Q6K_FAST_SPV } else if k_kind == 13 { Q5K_FAST_SPV } else if k_kind == 12 { Q4K_FAST_SPV } else { Q8_FAST_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&k_w, &act.kin, &act.k]); p };
-    let p_v = { let spv = if v_kind == 14 { Q6K_FAST_SPV } else if v_kind == 13 { Q5K_FAST_SPV } else if v_kind == 12 { Q4K_FAST_SPV } else { Q8_FAST_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&v_w, &act.vin, &act.v]); p };
-    let p_r = { let spv = if rel_kind == 14 { Q6K_FAST_SPV } else if rel_kind == 13 { Q5K_FAST_SPV } else if rel_kind == 12 { Q4K_FAST_SPV } else { Q8_FAST_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&rel_w, &act.qin, &act.r]); p };
-    let p_o = { let spv = if o_kind == 14 { Q6K_FAST21_GATED_SPV } else if o_kind == 13 { Q5K_FAST21_GATED_SPV } else if o_kind == 12 { Q4K_FAST21_GATED_SPV } else { Q8_FAST2_GATED_SPV }; let p = gpu.pipe(spv, 6, 16)?; gpu.bind(&p, &[&o_w, &act.attn, &act.ffn_in, &act.gate, &act.prev, &post_conv]); p };
-    let p_gate = { let spv = if gate_kind == 14 { Q6K_FAST_SPV } else if gate_kind == 13 { Q5K_FAST_SPV } else if gate_kind == 12 { Q4K_FAST_SPV } else { Q8_FAST_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&gate_w, &act.qin, &act.gate]); p };
+    let p_k = { let spv = if k_kind == 14 { Q6K_FAST_SPV } else if k_kind == 13 { Q5K_FAST_SPV } else if k_kind == 12 { Q4K_FAST_SPV } else { Q8_WARPS_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&k_w, &act.kin, &act.k]); p };
+    let p_v = { let spv = if v_kind == 14 { Q6K_FAST_SPV } else if v_kind == 13 { Q5K_FAST_SPV } else if v_kind == 12 { Q4K_FAST_SPV } else { Q8_WARPS_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&v_w, &act.vin, &act.v]); p };
+    let p_r = { let spv = if rel_kind == 14 { Q6K_FAST_SPV } else if rel_kind == 13 { Q5K_FAST_SPV } else if rel_kind == 12 { Q4K_FAST_SPV } else { Q8_WARPS_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&rel_w, &act.qin, &act.r]); p };
+    let p_o = { let spv = if o_kind == 14 { Q6K_FAST21_GATED_SPV } else if o_kind == 13 { Q5K_FAST21_GATED_SPV } else if o_kind == 12 { Q4K_FAST21_GATED_SPV } else { Q8_WARPS_GATED_SPV }; let p = gpu.pipe(spv, 6, 16)?; gpu.bind(&p, &[&o_w, &act.attn, &act.ffn_in, &act.gate, &act.prev, &post_conv]); p };
+    let p_gate = { let spv = if gate_kind == 14 { Q6K_FAST_SPV } else if gate_kind == 13 { Q5K_FAST_SPV } else if gate_kind == 12 { Q4K_FAST_SPV } else { Q8_WARPS_SPV }; let p = gpu.pipe(spv, 3, 8)?; gpu.bind(&p, &[&gate_w, &act.qin, &act.gate]); p };
     let p_bf16 = gpu.pipe(BF16_GEMV_SPV, 3, 8)?;
     gpu.bind(&p_bf16, &[&sink_w, &act.qin, &act.sink]);
     let p_norm_q0 = gpu.pipe(RMSNORM_SPV, 3, 8)?;
@@ -1726,11 +1728,11 @@ fn build_head(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act) -> Result<HeadW> {
 struct SoftPush { n: u32, cap: f32 }
 
 fn gemv_grid(kind: u32, rows: u32) -> u32 {
-    match kind { 8 => (rows + 2) / 3, 12 | 13 | 14 => (rows + 27) / 28, _ => rows }
+    match kind { 8 => (rows + 7) / 8, 12 | 13 | 14 => (rows + 27) / 28, _ => rows }
 }
 
 fn gemv_grid_o(kind: u32, rows: u32) -> u32 {
-    match kind { 8 => (rows + 1) / 2, 12 | 13 | 14 => (rows + 20) / 21, _ => rows }
+    match kind { 8 => (rows + 7) / 8, 12 | 13 | 14 => (rows + 20) / 21, _ => rows }
 }
 
 struct Prof { enabled: bool, skip: u32 }
@@ -1807,29 +1809,37 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
             bytemuck::bytes_of(&GeneralMixPush { n: ne as u32, n_states: 2, n_queries: 4, eps: 1e-6, scale: 1.0 / (ne as f32).sqrt() }),
             (4, 1, 1));
         gpu.barrier(cmd);
+        let ctrl = lw.p_ctrl.as_ref().unwrap();
+        // msg_rows and the cat second halves both come from act.msg, and the cat
+        // first halves are the stable attention inputs: one copy group, one barrier.
         for j in 0..4 {
             gpu.cmd_copy(cmd, &act.msg, (j * ne * 4) as u64, &act.msg_rows[j], 0, nbytes);
         }
-        gpu.barrier(cmd);
-        let ctrl = lw.p_ctrl.as_ref().unwrap();
-        // The three attention-input control rows are independent: one barrier, not three.
         for j in 0..3 {
             let cur = if lw.is_swa || j == 0 { &act.attn_in } else if j == 1 { &act.k_in } else { &act.v_in };
             gpu.cmd_copy(cmd, cur, 0, &act.cat[j], 0, nbytes);
-            gpu.cmd_copy(cmd, &act.msg_rows[j], 0, &act.cat[j], nbytes, nbytes);
+            gpu.cmd_copy(cmd, &act.msg, (j * ne * 4) as u64, &act.cat[j], nbytes, nbytes);
+        }
+        gpu.barrier(cmd);
+        // The three attention-input control chains are independent. Interleave the
+        // stages instead of running each chain to completion: 4 barriers, not 12.
+        for j in 0..3 {
+            gpu.dispatch(cmd, &ctrl[j].p_rms, bytemuck::bytes_of(&NormPush { n: ne as u32, eps: 1e-6 }), (2, 1, 1));
         }
         gpu.barrier(cmd);
         for j in 0..3 {
-            gpu.dispatch(cmd, &ctrl[j].p_rms, bytemuck::bytes_of(&NormPush { n: ne as u32, eps: 1e-6 }), (2, 1, 1));
-            gpu.barrier(cmd);
             gpu.dispatch(cmd, &ctrl[j].p_down, bytemuck::bytes_of(&GemvPush { n_rows: 64, n_blocks: (2 * ne) as u32 }), (64, 1, 1));
-            gpu.barrier(cmd);
+        }
+        gpu.barrier(cmd);
+        for j in 0..3 {
             gpu.dispatch(cmd, &ctrl[j].p_gain, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
             gpu.dispatch(cmd, &ctrl[j].p_forget, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
-            gpu.barrier(cmd);
-            gpu.dispatch(cmd, &ctrl[j].p_apply, bytemuck::bytes_of(&StorePush { n: ne as u32 }), ((ne as u32 + 63) / 64, 1, 1));
-            gpu.barrier(cmd);
         }
+        gpu.barrier(cmd);
+        for j in 0..3 {
+            gpu.dispatch(cmd, &ctrl[j].p_apply, bytemuck::bytes_of(&StorePush { n: ne as u32 }), ((ne as u32 + 63) / 64, 1, 1));
+        }
+        gpu.barrier(cmd);
     }
 
     let (pq, pk, pv) = if v.pass > 0 { (&lw.p_norm_qc, &lw.p_norm_kc, &lw.p_norm_vc) } else { (&lw.p_norm_q0, &lw.p_norm_k0, &lw.p_norm_v0) };

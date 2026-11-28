@@ -1385,6 +1385,14 @@ table (correct, 1.5x slower) and 64-key shared-memory K/V tiles (correct, neutra
 Remaining: control fusion (3.3 ms, 22 barriers on 24 visits) and the 3-Q-heads-per-KV
 attention kernel. Raw in results/raw/m14/final-ctx4096-*.txt.
 
+Final (same day): control interleave (12 -> 4 barriers per pass>0 visit) and the
+warp-coalesced Q8_0 dense kernels (dense-diff <=3.6e-7; gate 160 -> 280 GB/s,
+O 130 -> 235, K 127 -> 224, V 139 -> 236, ~1.75x). Graph: 25.96 ms GPU / 26.71 ms
+total = **37.434 tok/s**, token 149877 and top5 exact, cos 0.9999463. Real `--ctx 4096`
+timing graph: 30.65 ms GPU / 31.51 ms total = **31.732 tok/s** (zero-filled KV, so
+timing only). Raw: final-q8warp-1key.txt, final-q8warp-ctx4096.txt, dense-diff-warps.txt,
+bench-kernels-warps.txt.
+
 ## 2026-11-28 - decode M14: 34.995 tok/s on the attention stub
 
 One-buffer 48 visits: 28.58 ms = 34.995 tok/s; token 149877, top5 identical, final-norm
