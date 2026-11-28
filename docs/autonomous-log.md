@@ -1,6 +1,19 @@
 # Autonomous log
 
-## 2026-11-27 start
+## 2026-11-27 Track B interim
+
+Suffix/PLD oracle on the real 128K prose trace: **1.48-1.50 accepted tokens per
+verification pass**, ~1.29 per generation step. Standalone gate >=2 not met, but at 1.5x
+with ~1.2x verify cost it is ~33.8 -> 27 ms (37 tok/s) alone, and **~19-20 ms (50+)**
+combined with sparse KV attention at ~8 ms. Spec stays alive as a multiplier. Old DSpark
+48.4% screen is invalid for mainline (old drafter format); mainline DSpark is only ~1.1-1.2x.
+Critical open question: does the patched rollback copy the 4.6 GB KV per draft at 500K?
+If yes, llama.cpp spec is dead at 500K; the Rust multi-token verify kernel is required.
+
+Track A holds the GPU for a 128K sparse dump (~87 min prefill). Track B waits, then runs
+4K/128K wall-time and rollback-byte tests.
+
+## 2026-11-27 start (initial state)
 
 State: 500K kernel floor ~33.8 ms / 29.6 tok/s. Attention 17.5 ms, experts 9.25 ms,
 dense ~5.7 ms. Two-queue overlap negative. 40 not supported. 50 needs sparse KV,
@@ -14,7 +27,9 @@ Running:
 - Track G: llama.cpp controls from the RepoChad video (manual core pinning,
   `--cache-ram 0` for cold runs, newer Vulkan build check). See docs/video-triage.md.
 
-Next gates: A sparsity measurement, C dependency proof, then B spec decode.
+Next gates: A sparsity measurement, B 500K rollback cost, E M2 attention sublayer,
+G cache-ram/core pinning. E M1 is done: real blk.0 MoE path validated (2e-6 final), Q8_0
+and Q6_K GEMV validated on all rows.
 
 ## 2026-11-27 late - Track E Milestone 1
 
