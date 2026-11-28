@@ -1439,3 +1439,10 @@ No 50 claim; work active.
 Small-memory validation script ready; waiting for a free GPU window (dwm below ~2.5 GB).
 Q8_0 warp kernel will be reverted if neutral; control interleave is the clear barrier win.
 The 34.0/30.2 numbers remain the committed validated state. No new tok/s. Work active.
+
+## 2026-11-28 - M14: Q8 warp likely neutral; control interleave is the win
+
+Q8_0's 36 B stride fits L1 (unlike the 136 B head stride), and the warp mapping adds a scale
+load per data word, so the isolated bench may show neutral-to-slower; revert if so. Control
+interleave is solid: 12 -> 4 barriers on the 24 pass>0 visits, same dispatches/buffers.
+Waiting for a low-VRAM, no-prefill window. No new tok/s; 30.24 stands.
