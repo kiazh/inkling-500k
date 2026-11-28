@@ -17,8 +17,9 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   Exact traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2 tok/s
   ceiling**. Two-queue overlap is **negative** (concurrent = serial). Measured kernel floor
   is **~33.8 ms = ~29.6 tok/s**. **40 is not supported by the current measurements.** 50
-  needs sparse KV or early exit; llama.cpp speculative decoding is **parked** (0.136x at
-  4K, best-case intrinsic 0.67-0.81x; only a native Rust verify kernel could revive it).
+  needs early exit or a better sparse search; the real sparse 25% shared gate is 5.65%
+  attention-output error and ~13.4 ms/8 visits, not the 8 ms target. llama.cpp spec is
+  parked (0.136x at 4K).
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -95,6 +96,29 @@ quality-gated and unmeasured.
 
 Measured floor: **33.8 ms = 29.6 tok/s** (attention 17.54 + experts 9.25 + dense ~7).
 40 is not supported. 50 needs sparse KV or early exit; llama.cpp spec is parked.
+
+## 0d. Sparse KV: real gate, not the 8 ms win
+
+Real layer 5 at 128K (129,152 keys, 3,072 query-head pairs, prelude-only dump):
+
+| Method | Mass | Attention-output relerr |
+|---|---:|---:|
+| per-head exact top 25% | **91.4%** | **2.07%** (cos 0.9996) |
+| shared 25%, q2 selection (byte-feasible) | 74.7% | **5.65%** (worst 21%) |
+| shared 25%, 1-bit | 70.0% | 6.72% |
+| Quest page 64 bounds | 49.3% | 11.5% |
+| bias-only top 25% | 32% | - |
+| last-1024 window | 10% | - |
+
+4K was misleading: qk-only mass at 128K is diffuse (90% needs 86,018 keys); the
+concentration comes from the learned relative-position bias. DuoAttention/streaming heads
+are not supported by this model.
+
+Speed (measured): 500K q2 search 1.131 ms/layer (144 MB, 127 GB/s) = 9.05 ms/8 visits;
+full top-256 chain 1.393 ms/layer = 11.14 ms/8. 128K real top-256 0.602 ms/layer =
+4.81 ms/8. **<=8 ms at 500K is not met.** Shared 25% is ~13.4 ms/8 at measured rates;
+per-head 25% ~15 ms; 50% shared ~17 ms with 2.5% error. The per-block 32-candidate cap
+gives top-256 recall 0.036 on real data; a global-threshold selector is required.
 
 ## 1. Hardware and model
 
@@ -366,14 +390,19 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M8 pass-1 message mix 2.50e-6; first failing edge is the single-input
    layer runner. M9: controlled Q/K/V/FFN inputs + blk.6 pass 1, 48 slots, single-process
    48-visit loop, output mix/head/sampler, then a real ms/token.
-4. Sparse KV: finish the 128K attention-mass dump; if top 25% >90% mass, implement Quest.
-5. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
-   best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy, so a native Rust
-   multi-token verify kernel remains the only revival path, after sparse KV.
-6. llama.cpp controls: **DONE, no win.** `--cache-ram 0` and `--parallel 1` neutral;
+4. Sparse KV: real 128K gate **done**. Per-head top 25% = 2.07% attention-output error
+   (~15 ms/8); shared 25% q2 = **5.65% error** (~13.4 ms/8); <=8 ms not met. Next:
+   global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/perplexity. If
+   it cannot get under ~5% and ~13 ms, sparse alone cannot carry 50.
+5. Early exit: test `loop.count=2` vs 3 at 4K/32K. Removing one core pass saves ~0.69 GB
+   weights + ~1.16 GB KV -> ~5.6 GB/token, ~22 ms, ~45 tok/s at 255 GB/s. Quality gate.
+6. Spec decode: **llama.cpp parked** (0.136x at 4K, 67 graph reallocations in 256 tokens;
+   best-case intrinsic 0.67-0.81x). 500K rollback is zero-copy; only a native Rust
+   multi-token verify kernel could revive it, after sparse KV.
+7. llama.cpp controls: **DONE, no win.** `--cache-ram 0` and `--parallel 1` neutral;
    manual core pinning loses ~20%; all-GPU 4K/32K is faster (38.39/31.86) but cannot fit
    128K. b12810 is current enough; the 128K 19.76 tok/s baseline stands.
-7. End-to-end 500K/1M cold run only after the engine graph and sparse KV or early exit
+8. End-to-end 500K/1M cold run only after the engine graph and one of sparse/early exit
    works. No 40/50 claim before that.
 
 ## 8. Budget, constraints, do-not-claims

@@ -402,3 +402,19 @@ a chunked kernel is required. <=8 ms at 500K is NOT met and no 40/50 claim.
 Raw: results/raw/sparse-kv/, results/raw/rust-vk-bench/sparse*.txt; docs/sparse-kv.md.
 Next: global-threshold shared selection, chunked sparse kernel, 1-bit scan,
 then a 128K needle test. Commits 73ca48d (and sparse files in 08b1401).
+
+## 2026-11-27 late - Track A sparse final gate
+
+Real layer 5, 128K, 129152 keys, 3072 query-head pairs: per-head exact top 25% = 91.4%
+mass, 2.07% attention-output relerr, cos 0.9996. GQA-shared 25% (byte-feasible) q2 =
+74.7% mass, 5.65% relerr, worst 21%; 1-bit 70.0%, 6.72%. Quest page64 49.3%/11.5%.
+Bias-only 25% 32%; last-1024 10%. 4K was misleading; concentration is the learned
+relative-position bias.
+
+Speed: 500K q2 search 1.131 ms/layer (144 MB, 127 GB/s) = 9.05 ms/8; top-256 1.393/layer
+= 11.14 ms/8; 128K 0.602/layer = 4.81 ms/8. <=8 ms not met. Shared 25% ~13.4 ms/8,
+per-head ~15 ms, 50% shared ~17 ms/2.5% err. Per-block cap top-256 recall 0.036; global
+threshold needed. Commits 73ca48d, 0582746; docs/sparse-kv.md.
+
+Next lever: early exit loop.count=2 (remove one core pass, ~5.6 GB/token, ~22 ms/45 tok/s),
+quality-gated. Launching Track H.
