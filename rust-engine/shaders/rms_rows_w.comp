@@ -1,0 +1,37 @@
+#version 450
+
+// Weighted row-wise RMS norm: one workgroup per row of n values.
+// y[row,i] = x[row,i] * rsqrt(mean(x^2)+eps) * w[i]
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer W { float w[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    float eps;
+} p;
+
+shared float red[256];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint t = gl_LocalInvocationID.x;
+    uint base = row * p.n;
+    float s = 0.0;
+    for (uint i = t; i < p.n; i += 256u) {
+        float v = x[base + i];
+        s += v * v;
+    }
+    red[t] = s;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (t < st) { red[t] += red[t + st]; }
+        barrier();
+    }
+    float inv = 1.0 / sqrt(red[0] / float(p.n) + p.eps);
+    for (uint i = t; i < p.n; i += 256u) {
+        y[base + i] = x[base + i] * inv * w[i];
+    }
+}

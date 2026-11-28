@@ -55,7 +55,9 @@ layout(push_constant) uniform PC {
     float scale;
     float tau_alpha;
     uint tau_floor;
-    uint pad;
+    uint r_stride;      // 0: one R per head; else per query, qi*r_stride
+    uint sink_stride;   // 0: one sink per head; else per query, qi*sink_stride
+    uint qblk0;         // first query block of this dispatch (multi-submit chunks)
 } p;
 
 const uint BK = 128u;
@@ -65,6 +67,10 @@ const uint BQ = NCL * QPT;
 
 shared uint sk[BK * KW];
 shared uint sv[BK * KW];
+// Per-query R rows for this workgroup. A per-query global lookup inside the key
+// loop misses L1 (64 queries x 16 floats, 1.5 KiB apart) and stalls lane 0,
+// which serializes the clustered reduction; stage it once instead.
+shared float sr[BQ * 16u];
 
 // Dequantize the 8 dims owned by this lane from one q4 key.
 void deq8(uint sb, uint lane, out float v[8]) {
@@ -108,7 +114,7 @@ void main() {
     uint lane = tid & 15u;
     uint cl = tid >> 4u;
     uint head = gl_WorkGroupID.x;
-    uint qblk = gl_WorkGroupID.y;
+    uint qblk = gl_WorkGroupID.y + p.qblk0;
 
     uint n_rep = p.n_heads / p.n_kv_heads;
     uint kv = head / n_rep;
@@ -131,11 +137,11 @@ void main() {
     float lx[QPT];
     float tauv[QPT];
 
-    float sink0 = sinkv[head];
     [[unroll]]
     for (int t = 0; t < QPT; ++t) {
         uint qi = qbase + cl * uint(QPT) + uint(t);
-        mx[t] = sink0;
+        mx[t] = (p.sink_stride == 0u) ? sinkv[head]
+                                      : sinkv[(qi - p.q0) * p.sink_stride + head];
         lx[t] = 1.0;
         tauv[t] = 1.0;
         [[unroll]]
@@ -159,6 +165,19 @@ void main() {
             }
         }
     }
+
+    for (uint i = tid; i < BQ * 16u; i += WG) {
+        uint qq = i / 16u;
+        uint j = i % 16u;
+        uint qi = qbase + qq;
+        float v = 0.0;
+        if (qi < qend) {
+            uint rb = (p.r_stride == 0u) ? 0u : (qi - p.q0) * p.r_stride;
+            v = rq[rb + head * 16u + j];
+        }
+        sr[i] = v;
+    }
+    barrier();
 
     uint kvbase = (kv * p.max_keys) * KW;
 
@@ -198,7 +217,7 @@ void main() {
                     if (dd < p.extent) {
                         float bs = 0.0;
                         for (uint j = 0u; j < 16u; ++j) {
-                            bs += rbt[16u * dd + j] * rq[head * 16u + j];
+                            bs += rbt[16u * dd + j] * sr[(cl * uint(QPT) + uint(t)) * 16u + j];
                         }
                         bias = bs / p.scale;
                     }

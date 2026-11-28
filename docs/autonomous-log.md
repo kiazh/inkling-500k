@@ -1,5 +1,48 @@
 # Autonomous log
 
+## 2026-11-28 Chunked prefill lands: 16K blk.5 layer, 84 MB KV checkpoint
+
+`prefill-chunk` runs a real 16K-token chunk through one global layer (`blk.5`,
+attention sublayer only) in **954.0 ms = 17,173 tok/s**: attention 728.4 ms
+(1.649 TFLOP at 2.265 TFLOP/s, KV cache-resident), dense prep 225.6 ms. Real
+GGUF types throughout (Q6_K Q/R, Q8_0 K/V/O/gate, BF16 sink/conv projections,
+F32 clips/conv); token embeddings are CPU-dequantized before the timer.
+
+Correctness: 16 tokens vs f64 CPU **1.3-2.6e-6 relative** on every stage
+(attention 2.47e-5 abs, post conv 1.98e-4 abs), **q4 KV 0/163,840 byte
+mismatches**, and the CPU reference matches `layer-seq --layer 5 --n 8
+--cpu-only` to ~1e-5 on the 2,304-value sum. This is the existing decode/CPU
+contract, not a new reference.
+
+Checkpoint: **21.02 MB/slot**, **84.09 MB for 4 shared global slots** written in
+**120.4 ms** (0.70 GB/s), reload **208.3 ms**. Chunk 1 then runs on the reloaded
+buffers (no copy-back) at 2,256.1 ms (7,262 tok/s for the second 16K chunk);
+its first 8 queries match f64 attention over the real 32K-key q4 cache at
+**1.249e-4 max_abs / 1.68e-5 rel**. KV grows 20.0 -> 40.0 MiB per slot.
+
+500K projection at the 500K-prefix rate of this kernel (**1.77 TFLOP/s**,
+measured today): 8 global attention **115.7 min**; full component sum
+**133.6 min = 1.02x the 131-min budget**. At the original constant-R kernel rate
+(1.82) it is **130.4 min = 0.995x**. The per-query R/sink support a real prompt
+needs costs ~2.5%, which is exactly the 130 -> 134 min difference. No 40/50
+claim and no 500K run.
+
+Two edges found and fixed/characterised:
+
+1. A single attention dispatch for the whole 16K chunk at 32K keys is ~4.9
+   TFLOP and **device-lost on TDR**. Split into 64-block submits (~0.5 s each)
+   it completes. 500K chunks must keep the M=256-per-dispatch shape.
+2. A per-query `rq` lookup in the key loop cost **2.6x at 500K** (0.69 vs 1.82
+   TFLOP/s): lane 0 stalls the clustered reduction on an L1 miss every key.
+   Staging the workgroup's 64 R rows in 4 KiB shared restores **1.77 TFLOP/s**
+   with identical correctness.
+
+New shaders: `rms_rows_w`, `head_norm_rows`, `conv_rows`, `q4_append_rows`,
+`prefill_gemm` F32 variant; `attn_prefill` gains per-query R/sink, shared-R
+staging and `qblk0` for split submissions. Milestone 2 (4-layer chain) was not
+attempted; the next edge is host-side per-layer type/depth-mix wiring, not a
+kernel. Raw `results/raw/prefill-chunk/`; doc `docs/prefill-chunk.md`.
+
 ## 2026-11-28 prefill attention is 113 min for 8 global layers; gate passes
 
 New kernel `attn_prefill.comp` (batched causal flash attention over the engine

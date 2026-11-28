@@ -217,6 +217,31 @@ impl Gpu {
         Ok(())
     }
 
+    pub fn download_range(&self, src: &Buf, offset: u64, size: u64) -> Result<Vec<u8>> {
+        let staging = self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?;
+        self.run(|cmd| unsafe {
+            self.device.cmd_copy_buffer(
+                cmd,
+                src.buffer,
+                staging.buffer,
+                &[vk::BufferCopy::default().src_offset(offset).size(size)],
+            );
+        })?;
+        let mut out = vec![0u8; size as usize];
+        unsafe {
+            let ptr = self.device.map_memory(
+                staging.memory,
+                0,
+                size,
+                vk::MemoryMapFlags::empty(),
+            )?;
+            std::ptr::copy_nonoverlapping(ptr as *const u8, out.as_mut_ptr(), size as usize);
+            self.device.unmap_memory(staging.memory);
+        }
+        self.destroy_buffer(&staging);
+        Ok(out)
+    }
+
     pub fn download(&self, src: &Buf, size: u64) -> Result<Vec<u8>> {
         let staging = self.create_buffer(size, vk::BufferUsageFlags::TRANSFER_DST, true)?;
         self.copy_buffer(src, &staging, size)?;

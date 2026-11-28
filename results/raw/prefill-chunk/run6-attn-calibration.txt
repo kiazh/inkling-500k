@@ -1,0 +1,33 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+
+rel bias: real blk.5.attn_rel_bias.weight (16384 floats)
+
+== validation: 4096 keys, synthetic q4 KV in the engine layout ==
+  M=8   q0=4088  BQ=128  max_abs=8.568e-8 rel=3.583e-6 cos=1.000000000  PASS
+  M=16  q0=4080  BQ=128  max_abs=7.637e-8 rel=3.093e-6 cos=1.000000000  PASS
+  M=16  q0=1000  BQ=128  max_abs=8.568e-8 rel=1.720e-6 cos=1.000000000  PASS
+  M=16  q0=0     BQ=128  max_abs=1.416e-7 rel=1.672e-7 cos=1.000000000  PASS
+  M=8   q0=4088  BQ=64   max_abs=8.568e-8 rel=3.583e-6 cos=1.000000000  PASS
+  M=8   q0=4088  BQ=128w max_abs=8.568e-8 rel=3.583e-6 cos=1.000000000  PASS
+  M=64  q0=4032  BQ=64   max_abs=1.173e-7 rel=4.225e-6 cos=1.000000000  PASS
+  M=64  q0=4032  BQ=128  max_abs=1.173e-7 rel=4.225e-6 cos=1.000000000  PASS
+  M=8 q0=4088 vs attn_fast decode: worst max_abs=8.568e-8 min cos=1.000000000  PASS
+
+generating 500000 keys x 8 kv heads of q4 KV (0.60 GiB) ...
+  generated in 0.63 s
+  uploaded in 0.25 s
+
+== benchmark: one global layer, causal, prefix = n_keys = 500000 ==
+causal pairs are counted exactly; KV bytes count K+V at 160 B/key/kv-head
+   M    BQ    nblk        ms   TFLOP/s GiB/s iss GiB/s uniq   layer min 8 layers min
+  64    64       1   405.320     0.970       4.7       1.6      26.39m     211.12m
+ 128    64       2   827.294     0.950       4.6       1.5      26.93m     215.47m
+ 128   128       1   678.175     1.159       2.8       0.9      22.08m     176.63m
+ 128   128       1   535.438     1.469       3.6       1.2      17.43m     139.45m
+ 256    64       4  2276.564     0.691       3.4       1.1      37.06m     296.50m
+ 256   128       2  2359.711     0.666       1.6       0.5      38.42m     307.33m
+ 256   128       2  2095.103     0.751       1.8       0.6      34.11m     272.87m
+Error: The logical device has been lost. See <https://registry.khronos.org/vulkan/specs/1.3-extensions/html/vkspec.html#devsandqueues-lost-device>

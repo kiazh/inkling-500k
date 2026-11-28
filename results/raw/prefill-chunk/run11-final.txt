@@ -1,0 +1,83 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading blk.5 real weight tensors ...
+  q=14 k=8 v=8 r=14 gate=8 o=8 in 0.02 s
+layer buffers ready
+
+== validation: 16 real tokens, zero history, GPU batched vs f64 CPU ==
+  CPU reference 0.56 s
+  Q raw        n=49152  max_abs=1.717e-5 rel=1.315e-6 cos=1.000000000  PASS
+  K raw        n=16384  max_abs=9.537e-6 rel=1.448e-6 cos=1.000000000  PASS
+  V raw        n=16384  max_abs=1.812e-5 rel=2.026e-6 cos=1.000000000  PASS
+  R raw        n=6144   max_abs=1.144e-5 rel=1.238e-6 cos=1.000000000  PASS
+  sink         n=384    max_abs=1.431e-5 rel=1.061e-6 cos=1.000000000  PASS
+  gate raw     n=49152  max_abs=1.144e-5 rel=1.208e-6 cos=1.000000000  PASS
+  Q clip       n=49152  max_abs=2.384e-5 rel=1.230e-6 cos=1.000000000  PASS
+  R clip       n=6144   max_abs=1.621e-5 rel=2.051e-6 cos=1.000000000  PASS
+  K conv       n=16384  max_abs=1.621e-5 rel=9.595e-7 cos=1.000000000  PASS
+  V rms        n=16384  max_abs=1.001e-5 rel=1.067e-6 cos=1.000000000  PASS
+  attention    n=49152  max_abs=2.474e-5 rel=2.634e-6 cos=1.000000000  PASS
+  gated        n=49152  max_abs=2.146e-5 rel=2.436e-6 cos=1.000000000  PASS
+  O raw        n=36864  max_abs=5.960e-6 rel=2.481e-6 cos=1.000000000  PASS
+  post conv    n=36864  max_abs=1.984e-4 rel=2.471e-6 cos=1.000000000  PASS
+  dyn K        n=512    max_abs=8.583e-6 rel=1.359e-6 cos=1.000000000  PASS
+  dyn V        n=512    max_abs=4.768e-6 rel=1.596e-6 cos=1.000000000  PASS
+  q4 KV bytes   GPU-vs-CPU-quantizer mismatches=0  GPU-vs-CPU-pipeline=0
+
+== prefill chunk 0: 16384 tokens through real blk.5 ==
+  real token embeddings+tok_norm: 0.11 s (CPU, outside the layer timer)
+  layer wall 953.0 ms  (17192 tok/s)
+                 norms     3.70 ms
+                 gemms   156.56 ms
+     q/r clip+k/v conv     6.72 ms
+              k/v clip     2.88 ms
+             q4 append     0.86 ms
+             attention   728.43 ms
+                  gate     2.07 ms
+                     O    50.64 ms
+             post conv     1.06 ms
+
+== checkpoint: append-only 16K KV chunk ==
+  one slot 20.05 MiB (21.02 MB); 4 shared global slots 84.09 MB written in 120.4 ms (0.70 GB/s)
+  slots 1-3 are byte-identical copies of the blk.5 KV (I/O capacity test; only slot 0 is real)
+  checkpoint total 238.3 ms (download+compact+write)
+  4 slots reloaded: read+expand+upload 208.3 ms (0.40 GB/s)
+  slot 0 K round-trip byte check PASS
+
+== prefill chunk 1: positions 16384..32768, continuing from the checkpoint ==
+  chunk 1 wall 2256.1 ms (7262 tok/s for the second 16K chunk)
+                 norms     3.35 ms
+                 gemms   148.56 ms
+     q/r clip+k/v conv     6.73 ms
+              k/v clip     2.91 ms
+             q4 append     0.88 ms
+             attention  2040.85 ms
+                  gate     1.95 ms
+                     O    49.75 ms
+             post conv     1.05 ms
+
+== chunk-1 boundary: 8 queries vs f64 attention on the real q4 cache ==
+  8 queries at pos 16384..16391: max_abs=1.249e-4 rel=1.677e-5 cos=1.000000000  PASS  [1.05 s]
+  KV growth: one slot 20.00 MiB at 16K -> 40.00 MiB at 32K (+20.00 MiB)
+
+== attention shape diagnostic: M=256, 4 blocks, one submit ==
+  16K prefix   per-query R/sink     26.99 ms  1.895 TFLOP/s
+  16K prefix   constant R/sink      27.16 ms  1.883 TFLOP/s
+  32K prefix   per-query R/sink     52.88 ms  1.942 TFLOP/s
+  32K prefix   constant R/sink      52.97 ms  1.938 TFLOP/s
+
+== projections (one measured blk.5 layer; FFN not included) ==
+  one global layer, 16K prefill      953.0 ms      17192 tok/s
+  8 global layers (same shape)      7623.8 ms       2149 tok/s
+  24 physical layers (same prep)   22871.4 ms        716 tok/s
+  measured attention (16K, KV cache-resident) 2.264 TFLOP/s (1.649 TFLOP for this layer)
+  500K projection at the 500K-prefix rate (1.77 TFLOP/s): 8 global attention 115.7 min + global prep 0.9 min = 116.6 min (89% of 131)
+  full measured-component sum: attention 115.7 + prep 0.9 + matmul 15.3 + SWA 2.3 + KV 0.3 = 134.5 min (1.03x the 131-min budget)
+  cache-resident lower bound at the 16K rate: 90.4 min (NOT valid at 500K; KV exceeds Infinity Cache)
+  (131 min = 15.0-15.6 matmul + 113-114 global attention + 2.3 SWA + 0.3 KV)
+  16K full visit order estimate (FFN excluded): 48 x prep 10778.1 ms + 8 global 5827.4 ms + 40 SWA 3641.9 ms = 20.2 s -> 809 tok/s
+
+NOTE: one real global layer (blk.5), attention sublayer only (FFN/MoE stubbed).
+Real GGUF weights, real token embeddings. No end-to-end or 40/50 claim.

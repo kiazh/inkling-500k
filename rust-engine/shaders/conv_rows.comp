@@ -1,0 +1,58 @@
+#version 450
+
+// Batched causal 4-tap short convolution over n_tokens rows.
+// hist layout: [0]=x[t-1], [1]=x[t-2], [2]=x[t-3] relative to the chunk start.
+// out[t,c] = (x[t,c] + sum_k w[k,c]*x[t-3+k,c] + dynamic terms) * inv_scale
+// Static taps: k=3 current, k=2 t-1, k=1 t-2, k=0 t-3.
+// Dynamic taps are per (token, lag, head): dyn[(t*4 + lag)*n_heads + head].
+// The history is NOT updated here (rows run out of order); the caller copies
+// the last three raw rows into hist after the dispatch.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer W { float w[]; };
+layout(binding = 2) readonly buffer D { float dyn[]; };
+layout(binding = 3) readonly buffer H { float hist[]; };
+layout(binding = 4) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_ch;
+    uint n_heads;
+    uint n_tokens;
+    float inv_scale;
+    uint has_dyn;
+} p;
+
+void main() {
+    // 2D launch: x is capped at 65535 workgroups on some drivers.
+    uint wg = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    uint i = wg * 256u + gl_LocalInvocationID.x;
+    if (i >= p.n_tokens * p.n_ch) {
+        return;
+    }
+    uint t = i / p.n_ch;
+    uint c = i % p.n_ch;
+    uint base = t * p.n_ch + c;
+
+    float cur = x[base];
+    float h0, h1, h2;
+    if (t >= 1u) { h0 = x[base - p.n_ch]; } else { h0 = hist[c]; }
+    if (t >= 2u) { h1 = x[base - 2u * p.n_ch]; }
+    else if (t == 1u) { h1 = hist[c]; } else { h1 = hist[p.n_ch + c]; }
+    if (t >= 3u) { h2 = x[base - 3u * p.n_ch]; }
+    else if (t == 2u) { h2 = hist[c]; }
+    else if (t == 1u) { h2 = hist[p.n_ch + c]; }
+    else { h2 = hist[2u * p.n_ch + c]; }
+
+    float s = cur + w[3u + 4u * c] * cur + w[2u + 4u * c] * h0
+            + w[1u + 4u * c] * h1 + w[0u + 4u * c] * h2;
+    if (p.has_dyn != 0u) {
+        uint head = c / (p.n_ch / p.n_heads);
+        uint db = t * 4u * p.n_heads;
+        s += dyn[db + 0u * p.n_heads + head] * cur;
+        s += dyn[db + 1u * p.n_heads + head] * h0;
+        s += dyn[db + 2u * p.n_heads + head] * h1;
+        s += dyn[db + 3u * p.n_heads + head] * h2;
+    }
+    o[base] = s * p.inv_scale;
+}
