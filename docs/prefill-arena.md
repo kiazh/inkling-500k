@@ -68,7 +68,9 @@ The GGUF file is 8,486,237,632 B (7.90 GiB). The tensor data section is
 **8,081.68 MiB**. The engine does not upload that raw layout: Q8_0, Q6_K, IQ1_S,
 IQ2_XXS/XS/S and Q2_0 are repacked with an alignment pad, and BF16 sink/conv
 projections become F32 on the device. The packed total is **8,401.53 MiB**, so
-any VRAM budget must use the packed column, not the file bytes.
+any VRAM budget must use the packed column, not the file bytes. Subtracting the
+234.7 MiB token embedding gives 7.976 GiB, which matches the M10 repacked 7.97
+GiB (gate/up 4.42 GB + down 3.14 GB + dense 0.75 GB + head 0.25 GB).
 
 | Category | Raw MiB | Packed MiB | Repack |
 |---|---:|---:|---:|
