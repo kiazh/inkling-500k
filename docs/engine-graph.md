@@ -1063,3 +1063,21 @@ the corrected host at **9.54e-7**; the corrected postlude gives the same token
 The 42.79 ms is therefore pre-fix. The corrected one-buffer re-run is pending an
 idle AMD window: Track I/J holds 8.51 GB of the 10 GB card. No final tok/s claim
 until that run lands.
+
+## M11 timing breakdown
+
+| | ms |
+|---|---:|
+| one-buffer record | 1.91 |
+| one-buffer GPU (48 visits + output mix/norm/head/softcap/argmax) | 40.89 |
+| one-buffer total | **42.79** |
+| one-buffer tok/s | **23.37** |
+| 48-submit GPU-routed layers only | 65.60 |
+
+The one-buffer run removes about **22.8 ms** of process/submit overhead (35%)
+versus the 48-submit chain, and the 40.89 ms GPU time includes the head that the
+65.60 ms chain did not. This is the measured one-buffer number. It was taken
+before the l12/l18 plan fix; those two plan fixes change only the depth-mix
+state count (no extra dispatches) and are validated at 9.54e-7 each against
+correctly-parameterized host layers. A full corrected-plan re-run is still
+blocked by Track I/J's 8.51 GB resident server.

@@ -9,3 +9,12 @@ as prev); the corrected l18 matches the corrected host at 9.54e-7, and the
 corrected postlude gives the same token 149877 and top5 as the one-buffer run.
 The 42.79 ms timing is pre-fix; the corrected one-buffer run is pending an idle
 AMD window (Track I/J holds 8.51 GB). No final tok/s claim yet.
+measured one-buffer but pre-fix plan:
+  record 1.91 ms
+  GPU    40.89 ms  (48 visits + output mix/norm/head/softcap/argmax)
+  total  42.79 ms  -> 23.37 tok/s
+48-submit GPU-routed chain sum was 65.60 ms for the layers only (no head), so
+the one-buffer run removed about 22.8 ms of process/submit overhead (35%).
+The corrected plan is validated at l12 and l18 (9.54e-7 each); the corrected
+full re-run is blocked by Track I/J's resident 8.51 GB server. No claim that
+42.79 ms is the corrected-plan number beyond the plan-fix validation.
