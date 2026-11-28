@@ -1332,3 +1332,10 @@ still fail (early exit +72.8% PPL, sparse 5.65%, spec 0.136x, loop reuse illegal
 shared-KV byte budget is the opening. Next invention: cross-layer KV sharing/synthesis
 (global layers 5/11/17/23) to cut the remaining 2.3 GB global KV, then kernel efficiency
 toward 255+. No 50 claim.
+
+## 2026-11-28 - permanent innovation charter
+
+Added AGENTS.md (project) and C:\Users\kiash\AGENTS.md (workspace): innovate by default,
+treat walls as research directions, challenge every "no," persist across turns, never
+fabricate, measure/project/speculate explicitly. This is now standing instruction for all
+sessions in this repo.
