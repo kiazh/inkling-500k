@@ -1,0 +1,4 @@
+reason=pagefile_growth_mib=1298
+at=2026-11-28T04:37:22.0022974-05:00
+elapsed_minutes=0.26
+last_progress=0.04.416.581 I load_tensors: loading model tensors, this can take a while... (load_mode = mmap)

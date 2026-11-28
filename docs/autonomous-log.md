@@ -631,12 +631,14 @@ ncmoe8 chosen (731 MiB dedicated headroom, 2.46 GB RAM free). Byte model
 122,880/500,010 (24.6%) after 10,765 s at 11.41 tok/s with
 `vk::Queue::submit: ErrorDeviceLost`; dedicated 9,996.7 MB, shared 1,940.9 MB,
 free RAM 6,008 MB, page file stable. This is a GPU-side device loss, not the
-baseline host-RAM failure (which stopped at 88,064 tokens / 17.6%). Retry
-`xkv-cold-500k-global-ncmoe8-ub128` reduces compute 1,362.77 -> 944.70 MiB and
-dedicated 9,509.4 -> 9,091.0 MiB (1,149 MiB headroom), launched 04:38. No 50
-claim. 32K-context PPL is not measurable: llama-perplexity aborts
-`std::bad_alloc` above 4K context on stock and patched b12810. Docs
-`docs/cross-pass-kv.md`.
+baseline host-RAM failure (which stopped at 88,064 tokens / 17.6%). ub128
+allocation cuts compute 1,362.77 -> 944.70 MiB and dedicated 9,509.4 ->
+9,091.0 MiB (1,149 MiB headroom), but three ub128 launches were killed at
+startup by concurrent PPL jobs from another track; no clean ub128 result.
+Final: 500K not completed, shortfall 377,130 tokens (75.4%); 32K remains the
+honest quality/speed number. No 50 claim. 32K-context PPL is not measurable:
+llama-perplexity aborts `std::bad_alloc` above 4K context on stock and patched
+b12810. Docs `docs/cross-pass-kv.md`.
 
 ## 2026-11-28 - 500K fits: global cross-pass KV sharing validated
 

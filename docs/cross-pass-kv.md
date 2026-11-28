@@ -214,7 +214,7 @@ a KV-allocation or host-swap failure.
 Attempt 1 is a **partial** result: 24.6% of the cold prompt, no completion, no
 decode measurement, no 40/50 claim.
 
-### Attempt 2: ncmoe8, ub128 (in progress)
+### Attempt 2: ncmoe8, ub128 (contention)
 
 A smaller ubatch shrinks the compute buffer and buys dedicated headroom at the
 same KV. Allocation only, `-c 500512`:
@@ -225,10 +225,37 @@ same KV. Allocation only, `-c 500512`:
 | **ub128** | **2,256.75** | **944.70 / 369.94** | **9,091.0** | **1,412.5** | **2,040.7** |
 
 The 418 MiB smaller compute buffer moves dedicated from 9,509 to 9,091 MiB,
-leaving 1,149 MiB below the 10,240 MiB card. Retry tag
-`xkv-cold-500k-global-ncmoe8-ub128`, same 1,800-minute budget, launched
-2026-11-28 04:38 local. Results are in
-`results/raw/xkv-cold-500k-global-ncmoe8-ub128/`.
+leaving 1,149 MiB below the 10,240 MiB card.
+
+The first ub128 launch (tag `xkv-cold-500k-global-ncmoe8-ub128`, 04:33) was
+killed at 04:34:32 by a concurrent `llama-perplexity` from another track
+(`build/llama-b12810-xkvp`, started one second after launch). The client saw
+`Unable to read data from the transport connection`; the server log ends at
+graph reallocation with no model error. This is a shared-GPU contention
+failure, not a result. It is preserved, not counted.
+
+Attempt 3 (`xkv-cold-500k-global-ncmoe8-ub128b`) relaunched at 04:37 after the
+GPU was clear, but a second concurrent `llama-perplexity` from the same other
+track started during load; the server never became healthy. Also a contention
+failure, also preserved and not counted.
+
+Attempt 4 (`xkv-cold-500k-global-ncmoe8-ub128c`) launched at 04:52 after the
+other track's precision series finished and its `done` marker was written, but
+a concurrent 1-chunk `llama-perplexity` started at 04:52:47 and closed the
+connection during load. Same contention failure, preserved.
+
+### Final 500K status
+
+**No end-to-end 500K completion.** The only clean attempt is attempt 1:
+**122,880 / 500,010 tokens (24.6%)** in 10,765 s at 11.41 tok/s, then
+`vk::Queue::submit: ErrorDeviceLost`. The shortfall is **377,130 tokens
+(75.4%)**. The failure is GPU-side: dedicated memory was 9,533 MiB of 10,240
+and host RAM had 6.0 GB free, unlike the stock host-RAM failure at 88,064
+tokens. The ub128 configuration reduces dedicated to 9,091 MiB (1,149 MiB
+headroom) and is the next test, but it could not be validated end-to-end
+because concurrent PPL jobs from another track killed all three ub128 launches
+at startup. That is an environment contention limit, not a measured model
+failure. The honest quality/speed result remains the 32K pair above.
 
 Do not claim 500K success or 40/50 tok/s from the allocation, the 32K run, or
 the 24.6% partial. The only accepted 500K claim is the end-to-end request
