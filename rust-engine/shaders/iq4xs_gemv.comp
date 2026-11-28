@@ -2,7 +2,8 @@
 
 // IQ4_XS GEMV. GGUF block is 136 B = 34 u32:
 //   [d:f16 | scales_h:u16] [scales_l:4B] [qs:128B]
-// Row = 9 superblocks of 256 values. One thread per block, one workgroup per row.
+// Row = 9 superblocks of 256 values. One thread per (row, block); a workgroup
+// covers up to 7 rows x 9 blocks = 63 active threads.
 layout(local_size_x = 64) in;
 
 layout(binding = 0) readonly buffer W { uint w[]; };
@@ -20,20 +21,23 @@ const int IQ4NL[16] = int[16](
     -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113
 );
 
+const uint ROWS_PER_WG = 7u;
+
 void main() {
-    uint row = gl_WorkGroupID.x;
-    if (row >= p.n_rows) {
-        return;
-    }
+    uint wg = gl_WorkGroupID.x + gl_WorkGroupID.y * 65535u;
     uint tid = gl_LocalInvocationID.x;
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row = wg * ROWS_PER_WG + local_row;
+    bool valid = local_row < ROWS_PER_WG && row < p.n_rows;
+
     float acc = 0.0;
-    for (uint b = tid; b < p.n_blocks; b += 64u) {
+    if (valid) {
         uint base = (row * p.n_blocks + b) * 34u;
         uint dsc = w[base];
         float d = unpackHalf2x16(dsc).x;
         uint sh = dsc >> 16u;
         uint sl = w[base + 1u];
-        float a = 0.0;
         for (uint ib = 0u; ib < 8u; ++ib) {
             uint slb = (sl >> (8u * (ib >> 1u))) & 0xFFu;
             uint ls = ((slb >> (4u * (ib & 1u))) & 0xFu) | (((sh >> (2u * ib)) & 3u) << 4u);
@@ -42,27 +46,25 @@ void main() {
             uint xb = b * 256u + ib * 32u;
             for (uint j = 0u; j < 4u; ++j) {
                 uint q = w[qb + j];
-                a += dl * float(IQ4NL[q & 0xFu]) * x[xb + j * 4u + 0u];
-                a += dl * float(IQ4NL[(q >> 8u) & 0xFu]) * x[xb + j * 4u + 1u];
-                a += dl * float(IQ4NL[(q >> 16u) & 0xFu]) * x[xb + j * 4u + 2u];
-                a += dl * float(IQ4NL[(q >> 24u) & 0xFu]) * x[xb + j * 4u + 3u];
-                a += dl * float(IQ4NL[(q >> 4u) & 0xFu]) * x[xb + 16u + j * 4u + 0u];
-                a += dl * float(IQ4NL[(q >> 12u) & 0xFu]) * x[xb + 16u + j * 4u + 1u];
-                a += dl * float(IQ4NL[(q >> 20u) & 0xFu]) * x[xb + 16u + j * 4u + 2u];
-                a += dl * float(IQ4NL[q >> 28u]) * x[xb + 16u + j * 4u + 3u];
+                acc += dl * float(IQ4NL[q & 0xFu]) * x[xb + j * 4u + 0u];
+                acc += dl * float(IQ4NL[(q >> 8u) & 0xFu]) * x[xb + j * 4u + 1u];
+                acc += dl * float(IQ4NL[(q >> 16u) & 0xFu]) * x[xb + j * 4u + 2u];
+                acc += dl * float(IQ4NL[(q >> 24u) & 0xFu]) * x[xb + j * 4u + 3u];
+                acc += dl * float(IQ4NL[(q >> 4u) & 0xFu]) * x[xb + 16u + j * 4u + 0u];
+                acc += dl * float(IQ4NL[(q >> 12u) & 0xFu]) * x[xb + 16u + j * 4u + 1u];
+                acc += dl * float(IQ4NL[(q >> 20u) & 0xFu]) * x[xb + 16u + j * 4u + 2u];
+                acc += dl * float(IQ4NL[q >> 28u]) * x[xb + 16u + j * 4u + 3u];
             }
         }
-        acc += a;
     }
     red[tid] = acc;
     barrier();
-    for (uint st = 32u; st > 0u; st >>= 1u) {
-        if (tid < st) {
-            red[tid] += red[tid + st];
+    if (valid && b == 0u) {
+        float s = 0.0;
+        uint rb = local_row * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s += red[rb + i];
         }
-        barrier();
-    }
-    if (tid == 0u) {
-        y[row] = red[0];
+        y[row] = s;
     }
 }

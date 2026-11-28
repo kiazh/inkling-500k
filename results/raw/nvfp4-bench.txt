@@ -1,0 +1,4 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+NVFP4 GEMV: rows=49152 30.4 MiB/dispatch, 20 dispatches
+14.06 ms, 45.3 GB/s

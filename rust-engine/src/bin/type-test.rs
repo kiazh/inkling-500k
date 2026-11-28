@@ -506,7 +506,7 @@ fn main() -> Result<()> {
         gpu.run(|cmd| {
             gpu.dispatch(cmd, &p_iq4,
                 bytemuck::bytes_of(&GemvPush { n_rows: ROWS as u32, n_blocks: 9 }),
-                (ROWS as u32, 1, 1));
+                ((ROWS as u32 + 6) / 7, 1, 1));
         })?;
         let got = bytes_to_f32(&gpu.download(&dy, (ROWS * 4) as u64)?);
         let want: Vec<f64> = (0..ROWS)

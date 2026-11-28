@@ -51,3 +51,7 @@ path = "src/bin/attn4k-test.rs"
 [[bin]]
 name = "head-test"
 path = "src/bin/head-test.rs"
+
+[[bin]]
+name = "nvfp4-bench"
+path = "src/bin/nvfp4-bench.rs"

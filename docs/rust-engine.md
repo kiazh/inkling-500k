@@ -474,3 +474,10 @@ full 201024-row IQ4_XS head (7.75e-7) and the sampler. The 4-layer prefix (0-3)
 runs end-to-end at 3.82e-6 with Q5_K and Q6_K rel. Still missing for 24 layers:
 general depth mix, global-layer Q/K/V norms + dynamic conv, loop control, the
 48-slot state manager, and a 4K prefill path.
+
+## Track E M4 follow-up (2026-11-27 late)
+
+NVFP4 down GEMV measures 45.3 GB/s on 49,152 real rows. The IQ4_XS output-head
+kernel was reworked from one row per workgroup (9 active threads) to 7 rows x 9
+blocks (63 threads): 0.259 s -> 0.006 s (40.0 GiB/s), all 201024 logits still at
+7.75e-7. All type kernels revalidated after the dispatch change.

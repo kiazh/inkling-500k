@@ -540,7 +540,8 @@ Raw `results/raw/type-test/all-types.txt`; CPU row0 references match llama.cpp
 | IQ4_XS | output head rows 0-255 | 3.18e-7 | 1.67e-7 | existing |
 | IQ2_XXS/XS/S | expert gate/up | 2.93e-3 / 7.81e-3 / 1.47e-3 | 1.3-2.2e-7 | existing |
 
-NVFP4 block = 4 UE4M3 scales + 32 E2M1 nibbles (36 B, 64 values). Q4_K/Q5_K use
+NVFP4 bandwidth: 49,152 rows (30.4 MiB) per dispatch, 20 dispatches in 14.06 ms
+= **45.3 GB/s** (`results/raw/nvfp4-bench.txt`). Q4_K/Q5_K use
 the 6-bit scale/min layout; IQ3_XXS uses the 256-entry `iq3xxs_grid` and the
 128-byte sign table. `gguf::type_layout` was corrected for types 40 (64/36) and
 18 (256/98).
@@ -569,7 +570,9 @@ not for a speed claim.
 then applies the final logit softcap and samples. Raw `results/raw/head-test.txt`.
 
 - All logits GPU vs CPU: max_abs 7.75e-7, rel 2.84e-7.
-- Kernel 0.259 s (0.9 GiB/s); wall 0.987 s including disk/upload/download.
+- Kernel 0.006 s (40.0 GiB/s), wall 0.235 s including disk/upload/download. The
+  first version used one 64-thread workgroup per row with 9 active threads and
+  reached 0.9 GiB/s; the 7-rows x 9-blocks layout (63 threads) is 7x faster.
 - Greedy 153973; top5 [153973, 76629, 91822, 101431, 182536].
 - The input vector is deterministic, so the token id is not a model prediction;
   the head and sampler path are validated. The head kernel is one 64-thread

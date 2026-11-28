@@ -139,7 +139,7 @@ fn main() -> Result<()> {
         gpu.run(|cmd| {
             gpu.dispatch(cmd, &p,
                 bytemuck::bytes_of(&GemvPush { n_rows: cnt as u32, n_blocks: 9 }),
-                (cnt as u32, 1, 1));
+                ((cnt as u32 + 6) / 7, 1, 1));
         })?;
         kernel_s += tk.elapsed().as_secs_f64();
         let out = bytes_to_f32(&gpu.download(&dy, (cnt * 4) as u64)?);

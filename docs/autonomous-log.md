@@ -169,3 +169,12 @@ the shared kernel. Full 201024-row IQ4_XS head: 7.75e-7 max abs; kernel 0.259 s
 3.82e-6, top8 match at every layer; Q5_K/Q6_K rel included. Remaining 24-layer
 blockers: general depth mix, global layer path, loop control, 48-slot state,
 4K prefill.
+
+## 2026-11-27 late - Track E M4 follow-up
+
+NVFP4 GEMV measured at 45.3 GB/s on 49,152 real rows (30.4 MiB/dispatch, 20
+dispatches, 14.06 ms). IQ4_XS head kernel reworked to 7 rows x 9 blocks per
+workgroup: 0.259 s -> 0.006 s (40.0 GiB/s); all 201024 logits still validate at
+7.75e-7. Re-validated type kernels after the dispatch change (Q4_K 4.50e-7,
+Q5_K 3.52e-7, IQ3 3.37e-7). Raw: results/raw/nvfp4-bench.txt,
+results/raw/head-test.txt, results/raw/type-test/all-types.txt.
