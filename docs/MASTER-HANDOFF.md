@@ -12,11 +12,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   loss after a shared-memory spill.
 - 500K cold with Strata RDNA2: fits and answers, but only **8-10 tok/s**.
 - 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
-  at **18.1 ms**; the corrected expert set is **0.453 GB per pass / 7.25 GB total**, and
-  the loop runs **two passes**, so **0.906 GB active/token**. Serial floor is **~35.7 ms
-  (~28 tok/s)**; the byte-overlap ceiling is **~28.3 ms (~35 tok/s)**. 40 needs 288 GB/s
-  aggregate, above the measured 272 GB/s q4-key pattern ceiling. **40 is not supported by
-  the current measurements.**
+  at **17.5-18.1 ms**; the corrected expert set is **0.453 GB per pass / 7.25 GB total**,
+  and the loop runs **two passes**, so **0.906 GB active/token**. Two-queue expert/attention
+  overlap was measured and is **negative** (concurrent = serial). Measured kernel floor is
+  **~33.8 ms = ~29.6 tok/s** (best interleave 30.3). **40 is not supported by the current
+  measurements.** 50 needs sparse KV, speculative decode, or loop-aware weight reuse.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -78,6 +78,11 @@ Apply the 2x to sections 0b and 5:
   Fit: 4.608 KV + 1.7 dense + 4.0 cache + 0.2 workspace = 10.5 GB, just inside 10.74.
 - Honest projected range with a CPU cold path: **~30-33 tok/s at 500K**. The 35.3 tok/s
   byte ceiling assumes no cold traffic and perfect overlap. No end-to-end run exists.
+- **Two-queue overlap measured and it does not work on this driver.** Attention 17.54 ms,
+  experts 9.25 ms, concurrent 27.07 ms vs serial 27.01 ms (-3.1% efficiency). Even two
+  small independent expert kernels serialize. Single-queue interleave is 25.97 ms (3.9%
+  faster, tail effect). Measured floor: **33.8 ms = 29.6 tok/s**; 40 is not supported.
+  Raw: `results/raw/rust-vk-bench/overlap.txt`; commit `824e299`.
 
 ## 1. Hardware and model
 
@@ -183,8 +188,10 @@ Serial floor: 18.1 + 9.6 + 8 = **~35.7 ms = ~28 tok/s**. This cannot reach 40.
 The byte-overlap ceiling is total VRAM bytes: 4.608 KV + 0.906 experts + 1.7 dense =
 7.21 GB. At the measured 255 GB/s attention rate that is **28.3 ms = 35.3 tok/s**. At the
 312 GB/s stream ceiling it is 23.1 ms = 43.3 tok/s, but 40 needs 288 GB/s aggregate,
-above the measured 272 GB/s q4-key pattern ceiling. Concurrency is unmeasured and cannot
-create bandwidth.
+above the measured 272 GB/s q4-key pattern ceiling. **Two-queue concurrency was measured
+and is negative**: attention 17.54 ms + experts 9.25 ms = 27.07 ms concurrent vs 27.01
+ms serial. Concurrency cannot create bandwidth on this setup. The measured kernel floor
+is **33.8 ms = 29.6 tok/s** (best interleave 33.0 ms = 30.3).
 
 Fit with a 4.2 GB hot expert cache: 4.608 KV + 1.05 dense + 4.2 cache + 0.5 workspace =
 **10.36 GB**, inside the 10 GiB (10.74 GB) card. Cold experts 0.453 x (1 - 4.2/7.25) =
@@ -237,11 +244,13 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 ## 7. Next gates
 
 1. NVFP4 GPU dequant GEMV (7 down layers, 0.084 GB active); measure it.
-2. Measure concurrent attention + expert execution at 500K on two queues; gate the 24.0 ms
-   overlap budget.
-3. Full 4K graph: attention + all expert types + router + sampling; gate **>40 tok/s**.
-4. 4.2 GB hot cache + cold pipeline at 500K; fit 10.36 GB; gate **>40 tok/s**.
-5. End-to-end 500K cold run; only then claim 40.
+2. ~~Measure concurrent attention + expert execution~~ **DONE: negative, no overlap.**
+   Concurrent 27.07 ms vs serial 27.01 ms; interleave 25.97 ms (3.9%). Overlap is closed.
+3. Measure attention sparsity at 500K (top-k KV mass per global layer/head). If top 10% of
+   keys hold >90% of mass, a Quest-style sparse KV path is the only route below ~30 ms.
+4. Speculative decode for long context (OWL / suffix / token recycling); target ≥2 tokens
+   per weight pass. DSpark's 48% acceptance was not enough.
+5. Full 4K graph + all expert types + router + sampling; then 500K cold run. No 40 claim.
 
 ## 8. Budget, constraints, do-not-claims
 
@@ -255,7 +264,12 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 ## 9. Key commits and paths
 
-- `8c4dcad` IQ1_S GPU kernel: 41.4 GB/s, projection 42.5 tok/s
+- `824e299` Overlap measured: two queues serialize; ~29-30 tok/s
+- `4ea572c` Two-pass loop correction: 40 not supported
+- `ceef1c6` IQ2 kernel results: serial 37.9 (superseded by 4ea572c)
+- `f17e9a6` IQ2_XXS/XS/S dequant GEMV: 125/118/89 GB/s
+- `3899fc4` Q2_0 kernel, faster IQ1_S, real mixed expert types
+- `b5dfafc` Real q4 KV attention: 255 GB/s, 18.1 ms at 500K
 - `0d51703` PCIe 3.0 gate: 12.7 GB/s
 - `79472a7` corrected expert bytes: 0.34 GB active, 40 feasible
 - `3f9ac26` Rust Vulkan kernels: 187 GB/s MoE, 311 GB/s KV
@@ -282,8 +296,10 @@ IQ2_S 89 GB/s) and take ~8-9.6 ms over two passes; NVFP4 is missing (~1.4 ms est
 Dense is ~1.7 GB/token. The serial floor is **~35.7 ms (~28 tok/s)**.
 
 The byte-overlap ceiling is **7.21 GB/token at 255 GB/s = 28.3 ms (35.3 tok/s)**. Hitting
-40 needs 288 GB/s aggregate, above the measured 272 GB/s q4-key pattern ceiling. **40 at
-500K is not supported by the measurements on this card.** A 4.2 GB hot cache still fits
-(KV 4.608 + dense 1.7 + cache 4.2 + workspace 0.5 = ~11.0 GB, tight), and the cold 0.19 GB
-can hide, but cache does not reduce hot-weight VRAM reads. The verified result remains
-**128K at 19.76 tok/s**.
+40 needs 288 GB/s aggregate, above the measured 272 GB/s q4-key pattern ceiling. Two-queue
+concurrency was measured and is **negative**: attention 17.54 + experts 9.25 = 27.07 ms
+concurrent vs 27.01 ms serial. The measured kernel floor is **33.8 ms (29.6 tok/s)**; best
+interleave 33.0 ms (30.3). **40 at 500K is not supported by the measurements on this card.**
+A 4.0 GB hot cache fits only by cutting workspace, and the 0.4 GB cold path needs a CPU
+expert path, not PCIe. 50 needs sparse KV, speculative decode, or loop-aware weight reuse.
+The verified result remains **128K at 19.76 tok/s**.
