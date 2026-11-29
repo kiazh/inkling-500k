@@ -1,3 +1,4 @@
+if (Test-Path C:\Users\kiash\inkling-500k\.gpu-owner-m5) { Write-Host 'GPU reserved for M5'; exit 0 }
 # Validate the M14 graph after a code change. Retries the marginal type-0 OOM and
 # waits for dwm's dedicated VRAM to drop (it swings 0.7-4.2 GB and the graph needs ~8.7).
 $ErrorActionPreference = 'Continue'

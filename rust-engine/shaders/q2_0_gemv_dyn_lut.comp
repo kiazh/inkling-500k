@@ -1,0 +1,85 @@
+#version 450
+
+// Q2_0 down GEMV with a 256-entry dequant LUT in shared memory.
+// A byte carries four 2-bit values in {-1,0,1,2}. The old kernel extracts each with
+// shift/and/int->float (about 19 ops per byte); here the byte indexes a vec4 table
+// (4 KiB shared) and one dot(lut[b], x4) replaces the four extracts, so the inner
+// loop is 1 LDS.128 (table) + 1 LDS.128 (x) + 4 FMA instead of 4 LDS + 12 ALU + 4 FMA.
+// Same weights, same dynamic expert base; the sum order per byte changes (<=1e-7).
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared vec4 xs4[288];
+shared vec4 lut[256];
+shared float red[256];
+
+const uint ROWS_PER_WG = 14u;
+const uint BLOCK_U32 = 5u;
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 288u; i += 256u) {
+        vec4 v;
+        v.x = x[i * 4u]; v.y = x[i * 4u + 1u]; v.z = x[i * 4u + 2u]; v.w = x[i * 4u + 3u];
+        xs4[i] = v;
+    }
+    // lut[b] = (b&3 - 1, (b>>2)&3 - 1, (b>>4)&3 - 1, (b>>6)&3 - 1)
+    {
+        vec4 v;
+        v.x = float(int(tid & 3u) - 1);
+        v.y = float(int((tid >> 2u) & 3u) - 1);
+        v.z = float(int((tid >> 4u) & 3u) - 1);
+        v.w = float(int((tid >> 6u) & 3u) - 1);
+        lut[tid] = v;
+    }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row = wg * ROWS_PER_WG + local_row;
+    bool valid = local_row < ROWS_PER_WG && row < p.n_rows;
+    float val = 0.0;
+    if (valid) {
+        uint wrow = ids[e] * p.rows_per_expert + row;
+        uint base = (wrow * p.n_blocks + b) * BLOCK_U32;
+        uint w0 = w[base];
+        float d = unpackHalf2x16(w0).x;
+        uint w1 = w[base + 1u];
+        uint w2 = w[base + 2u];
+        uint w3 = w[base + 3u];
+        uint w4 = w[base + 4u];
+        float a = 0.0;
+        uint xb = b * 16u; // vec4 index base
+        for (uint bi = 0u; bi < 16u; ++bi) {
+            uint word = bi < 2u ? (w0 >> 16u) : bi < 6u ? w1 : bi < 10u ? w2 : bi < 14u ? w3 : w4;
+            uint sh = bi < 2u ? bi * 8u : ((bi - 2u) & 3u) * 8u;
+            uint byte = (word >> sh) & 0xFFu;
+            a += dot(lut[byte], xs4[xb + bi]);
+        }
+        val = d * a;
+    }
+    red[tid] = val;
+    barrier();
+    if (tid < ROWS_PER_WG) {
+        uint r = wg * ROWS_PER_WG + tid;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = tid * p.n_blocks;
+            for (uint i = 0u; i < p.n_blocks; ++i) { s += red[rb + i]; }
+            y[e * p.n_rows + r] = s;
+        }
+    }
+}

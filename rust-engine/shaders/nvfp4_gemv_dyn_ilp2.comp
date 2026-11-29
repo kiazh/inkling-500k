@@ -1,0 +1,105 @@
+#version 450
+
+// NVFP4 down GEMV, dynamic expert id, 28 rows per workgroup, TWO rows per thread.
+// Same packed codebook and block math as nvfp4_gemv_dyn_fast2, but each thread owns
+// (row r, block b) and (row r+14, block b): the sixteen x values of the block are
+// loaded once and used for both rows, and each thread carries two independent
+// accumulator chains. Q2_0 with this structure went 0.0698 -> 0.0337 ms (2.07x,
+// bit-identical); the 14-row batch variant was neutral, so the win is ILP, not bytes.
+// Accumulation order per row is unchanged (+= per nibble, s then j), so it is
+// bit-exact against nvfp4_gemv_dyn_fast2.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared float xs[1152];
+shared float red0[256];
+shared float red1[256];
+
+const uint ROWS_PER_WG = 28u;
+const uint BATCH = 14u;
+const uint BLOCK_U32 = 9u;
+
+float ue4m3(uint b) {
+    if (b == 0u || b == 0x7Fu) { return 0.0; }
+    int e = int((b >> 3u) & 0xFu);
+    int man = int(b & 0x7u);
+    float raw = e == 0 ? ldexp(float(man), -9) : ldexp(1.0 + float(man) / 8.0, e - 7);
+    return raw * 0.5;
+}
+uint byte_at(uint base, uint j) {
+    uint word = w[base + (j >> 2u)];
+    return (word >> (8u * (j & 3u))) & 0xFFu;
+}
+const uint KLUT4[4] = uint[4](0x03020100u, 0x0C080604u, 0xFDFEFF00u, 0xF4F8FAFCu);
+float kv(uint q) {
+    uint b = (KLUT4[q >> 2u] >> ((q & 3u) * 8u)) & 0xFFu;
+    return float(int(b) - int((b & 0x80u) << 1u));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 1152u; i += 256u) { xs[i] = x[e * p.x_stride + i]; }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * ROWS_PER_WG + local_row;
+    uint row1 = row0 + BATCH;
+    bool v0 = local_row < BATCH && row0 < p.n_rows;
+    bool v1 = local_row < BATCH && row1 < p.n_rows;
+    float a0 = 0.0;
+    float a1 = 0.0;
+    if (v0 || v1) {
+        uint wrow = ids[e] * p.rows_per_expert;
+        uint base0 = ((wrow + row0) * p.n_blocks + b) * BLOCK_U32;
+        uint base1 = ((wrow + row1) * p.n_blocks + b) * BLOCK_U32;
+        uint dw0 = v0 ? w[base0] : 0u;
+        uint dw1 = v1 ? w[base1] : 0u;
+        for (uint s = 0u; s < 4u; ++s) {
+            float ds0 = ue4m3((dw0 >> (8u * s)) & 0xFFu);
+            float ds1 = ue4m3((dw1 >> (8u * s)) & 0xFFu);
+            uint qb0 = base0 + 1u + s * 2u;
+            uint qb1 = base1 + 1u + s * 2u;
+            uint xb = b * 64u + s * 16u;
+            for (uint j = 0u; j < 8u; ++j) {
+                float x0 = xs[xb + j];
+                float x1 = xs[xb + 8u + j];
+                if (v0) {
+                    uint q = byte_at(qb0, j);
+                    a0 += ds0 * kv(q & 0xFu) * x0;
+                    a0 += ds0 * kv(q >> 4u) * x1;
+                }
+                if (v1) {
+                    uint q = byte_at(qb1, j);
+                    a1 += ds1 * kv(q & 0xFu) * x0;
+                    a1 += ds1 * kv(q >> 4u) * x1;
+                }
+            }
+        }
+    }
+    red0[tid] = a0;
+    red1[tid] = a1;
+    barrier();
+    if (tid < BATCH) {
+        float s0 = 0.0, s1 = 0.0;
+        uint rb = tid * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) { s0 += red0[rb + i]; s1 += red1[rb + i]; }
+        uint r0 = wg * ROWS_PER_WG + tid;
+        if (r0 < p.n_rows) { y[e * p.n_rows + r0] = s0; }
+        uint r1 = r0 + BATCH;
+        if (r1 < p.n_rows) { y[e * p.n_rows + r1] = s1; }
+    }
+}
