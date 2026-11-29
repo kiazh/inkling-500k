@@ -1761,3 +1761,10 @@ per-layer expert streaming. 256 tokens at this rate is ~19 min. This is the firs
 decode; it is far from 50. The prefill is 56.2 tok/s, so the new bottleneck is the decode
 weight-streaming path, not prefill or KV. M18 remains 2.68x Q2_0 bit-exact (projected 42
 1-key) but its timing is blocked by this run. No 50 claim.
+
+## 2026-11-29 - M6 tail bug fixed; 2K decode coherent; corrected 500K prefill running
+
+The decode tail bug is fixed and the 2K decode is coherent. The corrected real 499,995-token
+prefill is running now; after it finishes, 16-token validation + 256-token decode. The
+earlier 0.22 tok/s run was on the buggy tail, so it is not the final speed/quality result.
+No new 500K number yet; no 50 claim.
