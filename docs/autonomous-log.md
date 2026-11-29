@@ -3037,3 +3037,53 @@ one-command-buffer token, replacing 930 commands (1195 -> ~270) changed nothing:
 identical. A copy in-graph costs ~0.3 us or less, and --bench-rpt agrees: the
 whole hist block repeated 5x measures -0.25 ms (noise). Barrier/submit cost is
 real, copy count is not. Recorded so the -1.3 ms is not counted again.
+
+## 2026-11-30 - Red-team review: no cross-implementation forward-pass check exists; one run closes it
+
+Independent review, CPU only, no GPU job. docs/redteam.md. Commit for this entry.
+
+Finding that reframes the quality hunt: every correctness number in the repo is
+engine-GPU vs engine-CPU from the same reading of the same shader contract, so a
+shared misreading passes all of them. The one external comparison (greedy 149877 vs
+llama.cpp 1513 at a one-token context, MASTER-HANDOFF:866) disagrees and was
+labelled "pass-1 drift".
+
+A llama.cpp CPU reference for the first 512 raw prompt ids now exists
+(results/ref-logits/llama-b12810-cpu-fa.*): top-1 at position 511 is token 198495
+("GVII"), logit 23.62, margin 6.17. llama.cpp's own flash/no-flash A/B flips the
+argmax at only 6/512 positions with worst |dlogit| 0.42, so that id is a ~15-sigma
+discriminator. The engine has never produced it.
+
+Ranked mechanisms (full text in docs/redteam.md):
+1 forward pass already wrong at 512 tokens (compounds over 48 visits; fluency
+survives, retrieval does not); 2 tau - the only position-dependent term, exactly
+1.0 at pos 0 for ANY floor, hardcoded to 1.0 in graph48.rs:1926 and
+attn4k-test.rs:240, so never validated, and TAU_ALPHA is hardcoded 0.1 rather than
+the GGUF's log_scale_alpha; 3 depth-mix state set/order (llama.cpp reverses the
+block list and puts cur last, serve puts x0 first, serve-500k.rs:986); 4 SWA
+ring/window: ring is gated on mkeys == WINDOW_CAP (serve-500k.rs:1252) and the
+ring:0 branch appends at absolute key0 with no modulo into a 1088-key cache;
+5 attn_scores has no window and no causal check, safe only because n_keys = q0+1;
+6 padded depth-mix state list; 7 driver miscompile (attn_prefill.comp already
+documents one); 8 the quality rungs themselves.
+
+Weakest elimination: "long-context mechanisms are cleared because it fails at 4K".
+The 4K run is greedy (qa4-4k.txt line 5), which chat-500k.md:128 records as the
+degenerate mode for this model; tag c0 names a 1-token document elsewhere; and the
+elimination needs tau == 1.0 below 8192, which no validated path ever ran.
+Second weakest: "correct at ctx=1" - "Paris" is a memorised answer with a huge
+margin and the engine's own logit dump already contradicts it.
+
+The one experiment: prefill-chain --ids results/ref-logits/prompt-512.ids --ctx 512
+--visits48 --no-validate, read "prefill last-token logits top10". Expect 198495 at
+~23.6. Anything else means the engine is wrong at 512 tokens, below the SWA window
+and below tau's floor, and every long-context elimination is void. If it fails,
+bisect prefix length 8/32/128/512/1024/1025 x visit depth --layers 1/2/6/12/24/48
+on the same one-number metric (argmax equality with llama.cpp).
+
+Also recorded, not a mechanism: the 16K QA scored 320 tokens that never left
+content_thinking (think_budget defaults to 0, serve-500k.rs:2374, gate at :2906);
+the 16K A/B compared 16,399 vs 15,802 ids (the log's own retraction); the 500K
+evidence is run58, pre-tail-fix; and the engine half of the A/B ran Unbound v3
+while llama16k-base-gen.txt does not name its model. No 40/50 tok/s claim, no
+quality claim, no 500K claim.
