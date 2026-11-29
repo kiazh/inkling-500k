@@ -1,0 +1,31 @@
+CONTROL: checkpoint geometry (what decode now uses)
+  tag=c30 cache_keys=500507 load=640728832 B payload=640728832 B: exact fit
+  kcache    @          0  q4 KV bytes (NaN not representable)
+  vcache    @  320324480  q4 KV bytes (NaN not representable)
+  hist_k    @  640648960  f32 nan=    0/3072  inf=  0
+  hist_v    @  640661248  f32 nan=    0/3072  inf=  0
+  hist_post @  640673536  f32 nan=    0/6912  inf=  0
+  hist_ffn  @  640701184  f32 nan=    0/6912  inf=  0
+  non-finite history words: 0
+
+BUG: --ctx 64/256/1024/4096, default max_keys = 2*chunk
+  tag=c30 cache_keys=32768 load=42022912 B payload=640728832 B: silently truncates
+  kcache    @          0  q4 KV bytes (NaN not representable)
+  vcache    @   20971520  q4 KV bytes (NaN not representable)
+  hist_k    @   41943040  f32 nan=    8/3072  inf=  0
+  hist_v    @   41955328  f32 nan=    3/3072  inf=  0
+  hist_post @   41967616  f32 nan=   11/6912  inf=  0
+  hist_ffn  @   41995264  f32 nan=    6/6912  inf=  0
+  non-finite history words: 28
+
+BUG: --ctx 499995, default max_keys (no --max-keys)
+  tag=c30 cache_keys=499995 load=640073472 B payload=640728832 B: silently truncates
+  kcache    @          0  q4 KV bytes (NaN not representable)
+  vcache    @  319996800  q4 KV bytes (NaN not representable)
+  hist_k    @  639993600  f32 nan=    3/3072  inf=  0
+  hist_v    @  640005888  f32 nan=    5/3072  inf=  0
+  hist_post @  640018176  f32 nan=    8/6912  inf=  0
+  hist_ffn  @  640045824  f32 nan=    6/6912  inf=  0
+  non-finite history words: 22
+
+gate: control must be 0 non-finite (0); bug cases: 28, 22
