@@ -51,9 +51,9 @@ Consequences for the question set:
 
 ## The 20 questions
 
-Answers below are the canonical answers; the fixture also stores aliases,
-distractor rules and the exact `answer_rule`. Depth and token position are for
-the first supporting passage.
+Answers below are the canonical answers; the fixture also stores the distractor
+rules and the exact `answer_rule`. Name aliases and the number-word parser live
+in the scorer. Depth and token position are for the first supporting passage.
 
 | id | category | question | answer | depth | token |
 |---|---|---|---|---|---|
