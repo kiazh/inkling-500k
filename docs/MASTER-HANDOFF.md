@@ -14,10 +14,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
 - 40 tok/s at 500K is **not yet measured end-to-end**. The real q4 attention is measured
   at **17.5-18.1 ms**; the corrected expert set is **0.453 GB per visit / 7.25 GB total**,
   and the loop is **6 prelude + 3x12 core + 6 postlude**, so **0.920 GB experts/token**.
-  Exact dense-KV traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2
-  tok/s ceiling**. Global cross-pass KV sharing cuts it to **5.16 GB/token**, which is
-  **20.24 ms = 49.4 tok/s at 255 GB/s**. So 40 is feasible with global sharing, and 50 is
-  a **~1-2% efficiency margin**, not a physics wall. Two-queue overlap is **negative**
+  Exact dense-KV read traffic is **7.466 GB/token**; at 255 GB/s that is **29.3 ms = 34.2
+  tok/s ceiling**. Global cross-pass KV sharing cuts **storage** to ~2.26 GB, but every visit
+  still reads K/V: **8 global visits x 576 MB = 4.608 GB/token**, so read traffic stays
+  **7.466 GB/token**. The 32K decode +2.3% (not the +16% a read-halving would give) confirms
+  it. **50 requires reducing reads, not slots.** Two-queue overlap is **negative**
   (concurrent = serial); the measured dense-KV kernel floor is ~33.8 ms / 29.6 tok/s.
   The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with a flat-memory device
   hang after 9.68 h. But **chunked prefill works**: 24-layer full MoE 16K = **449 tok/s**;
@@ -794,11 +795,14 @@ The attention kernel is real: **18.1 ms at 500K**, 255 GB/s, CPU-verified. The l
 ceiling**. The measured kernel floor is **33.8 ms = 29.6 tok/s**; two-queue overlap is
 negative and the best interleave is 30.3.
 
-**With dense KV, 40 is not supported.** But **global cross-pass KV sharing changes the
-budget to 5.16 GB/token = 20.24 ms = 49.4 tok/s at 255 GB/s**. 40 is feasible if the
-engine approaches 255 GB/s; 50 is a **~1-2% efficiency margin**, not a physics wall. The
-old levers fail (early exit +72.8% PPL, sparse 5.65% error, spec 0.136x, loop reuse
-illegal), but the shared-KV byte budget is the new opening.
+**With dense KV, 40 is not supported.** Global cross-pass KV sharing cuts **storage**, not
+**reads**: each global visit still reads 576 MB, so 8 visits x 576 MB = 4.608 GB/token and
+total read traffic stays **7.466 GB/token = 34.2 tok/s at 255 GB/s**. The 32K +2.3% decode
+(not +16%) confirms it. 50 needs **read reduction** - sparse/retrieval, a worked codec,
+attention-structure change, or a different model - not more slot sharing. Cross-layer KV
+synthesis failed: 11/17 share PPL **10.8074 (+28.9%)**, rank-4 correction **10.2848
+(+22.7%)**, gate 9.2; full-rank K relerr 0.787, rank-4 0.941, V 0.930. Next read-side
+attacks: adjacent-layer pairs, V-only sharing, or a trained query-conditioned synthesizer.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010

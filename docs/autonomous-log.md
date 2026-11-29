@@ -1644,3 +1644,15 @@ Patch patches/kv-synthesis-b12810.patch (applies on top of the cross-pass patch)
 docs/kv-synthesis.md, dump+fit+raw under results/raw/kv4-dump-32k and
 results/raw/kv-synth-ppl. Next: adjacent-layer pairs, V-only sharing, and a
 query-conditioned (trained) synthesizer.
+
+## 2026-11-28 - Cross-layer KV synthesis rejected; sharing is storage, not reads
+
+4K PPL (16,384 tokens): unshared 8.3848; cross-pass global 8.9100; 11/17 share 10.8074
+(+28.9%); identity 10.7941; rank-4 per-head LS 10.2848 (+22.7%). Gate is 9.2; best is 1.08
+PPL above it. Full-rank K relerr 0.787, rank8 0.904, rank4 0.941; V 0.930/0.964; identity
+1.369. No RoPE, so folding is exact; the ceiling is linearity, not implementation.
+
+Critical correction: sharing cuts **storage**, not **reads**. At 500K, 8 global visits x 576
+MB = 4.608 GB/token still read; 32K decode +2.3% (not +16%) confirms. Read traffic remains
+7.466 GB/token = 34.2 tok/s at 255, not 49.4. The 50 path needs read reduction (adjacent
+pairs, V-only, trained query-conditioned synthesizer), not slots. Commit 6e513b3.
