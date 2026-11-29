@@ -217,6 +217,10 @@ python scripts/qa-groundtruth.py `
   --gate 20
 ```
 
+Write the transcript to that path (or substitute your own). The headings must
+use the IDs from the table above (`n01` ... `s03`); a transcript that still uses
+the old `q_pierre` IDs will score 0/20 because none of the IDs match.
+
 For a TSV or JSONL file, use `--answers` (or `--transcript`; both are accepted):
 
 ```powershell
