@@ -27,6 +27,8 @@ use std::time::Instant;
 mod gguf;
 #[path = "../gpu.rs"]
 mod gpu;
+#[path = "../chat.rs"]
+mod chat;
 #[path = "iq3_table.rs"]
 mod iq3_table;
 #[path = "iq2_tables.rs"]
@@ -1431,6 +1433,7 @@ struct CtrlGpu {
 }
 
 struct HeadGpu {
+    resq: Buf,
     outmix: Buf,
     finaln: Buf,
     logits: Buf,
@@ -1478,7 +1481,7 @@ impl HeadGpu {
         gpu.bind(&p_soft, &[&logits, &capped]);
         let p_arg = gpu.pipe(ARGMAX_SPV, 2, 4)?;
         gpu.bind(&p_arg, &[&capped, &idx]);
-        Ok(Self { outmix, finaln, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg,
+        Ok(Self { resq: resq_b, outmix, finaln, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg,
             n_vocab: n_vocab as u32, n_unpadded: n_unpadded as u32, softcap })
     }
 
@@ -1498,6 +1501,68 @@ impl HeadGpu {
         let b = gpu.download(&self.idx, 4)?;
         Ok(u32::from_le_bytes(b.try_into().unwrap()))
     }
+
+    fn logits(&self, gpu: &Gpu) -> Result<Vec<f32>> {
+        Ok(bytes_to_f32(&gpu.download(&self.capped, (self.n_unpadded * 4) as u64)?))
+    }
+
+    fn probe(&self, gpu: &Gpu, states: [&Buf; 5], row: usize, eps: f32) -> Result<Vec<f32>> {
+        let mut bufs = Vec::new();
+        for _ in 0..5 { bufs.push(buf(gpu, (2304 * 4) as u64)?); }
+        gpu.run(|cmd| {
+            for (i, s) in states.iter().enumerate() {
+                gpu.cmd_copy(cmd, s, (row * 2304 * 4) as u64, &bufs[i], 0, (2304 * 4) as u64);
+            }
+            gpu.barrier(cmd);
+        })?;
+        let pm = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+        gpu.bind(&pm, &[&bufs[0], &bufs[1], &bufs[2], &bufs[3], &bufs[4], &self.resq, &self.outmix]);
+        gpu.run(|cmd| {
+            let mp = MixPush { n: 2304, n_states: 5, n_queries: 1, n_tokens: 1, eps, scale: 1.0 / (2304.0f32).sqrt() };
+            gpu.dispatch(cmd, &pm, bytemuck::bytes_of(&mp), (1, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_head, bytemuck::bytes_of(&HeadPush2 { n_rows: self.n_vocab, n_blocks: 9 }), ((self.n_vocab + 7) / 8, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_soft, bytemuck::bytes_of(&SoftPush { n: self.n_unpadded, cap: self.softcap }), ((self.n_unpadded + 255) / 256, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_arg, bytemuck::bytes_of(&StorePush { n: self.n_unpadded }), (1, 1, 1));
+        })?;
+        self.logits(gpu)
+    }
+}
+
+fn sample_logits(lg: &[f32], rng: &mut u64, recent: &mut Vec<u32>, temp: f32, top_p: f32) -> u32 {
+    let mut v = lg.to_vec();
+    for &id in recent.iter().rev().take(64) {
+        let i = id as usize;
+        if i < v.len() {
+            v[i] = if v[i] > 0.0 { v[i] / 1.1 } else { v[i] * 1.1 };
+        }
+    }
+    let mx = v.iter().cloned().fold(-1e30f32, f32::max);
+    let mut p: Vec<(f32, u32)> = v.iter().enumerate()
+        .map(|(i, &x)| (((x - mx) / temp).exp(), i as u32)).collect();
+    let sum: f32 = p.iter().map(|x| x.0).sum();
+    p.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    let mut acc = 0.0f32;
+    let mut cut = p.len();
+    for (i, &(q, _)) in p.iter().enumerate() {
+        acc += q / sum;
+        if acc >= top_p { cut = i + 1; break; }
+    }
+    *rng ^= *rng << 13; *rng ^= *rng >> 7; *rng ^= *rng << 17;
+    let r = ((*rng >> 40) as f32 / (1u64 << 24) as f32) * acc;
+    let mut a = 0.0f32;
+    let mut pick = p[0].1;
+    for &(q, id) in &p[..cut] {
+        a += q / sum;
+        if r <= a { pick = id; break; }
+    }
+    recent.push(pick);
+    if recent.len() > 64 { recent.remove(0); }
+    pick
 }
 
 fn ensure_top8(gpu: &Gpu, sf: &mut StreamFfn, g: &Gguf, f: &FfnSpec, li: usize, used: &[u32]) -> Result<()> {
@@ -2341,7 +2406,7 @@ impl<'a> Chain<'a> {
             }
         }
         let acts = Acts::new(gpu, m, 2304, visits48, alias)?;
-        let top8 = decode && m == 1;
+        let top8 = decode && m == 1 && std::env::var("INKLING_NO_TOP8").is_err();
         let head = if decode { Some(HeadGpu::new(gpu, g, &acts)?) } else { None };
         let mut layers = Vec::new();
         for s in &specs {
@@ -3472,6 +3537,79 @@ fn test_ffn_layer(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
     Ok(())
 }
 
+fn test_attn1(gpu: &Gpu, g: &Gguf) -> Result<()> {
+    let maxk = 128usize;
+    let q0 = maxk - 1;
+    let spec = load_spec(g, 0, false, false, false)?;
+    let mut s: u64 = 0x1234_5678_9abc_def0;
+    let mut rnd = |n: usize| -> Vec<f32> {
+        (0..n).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; (((s >> 40) & 0xFFFF) as f32 / 32768.0 - 1.0) * 2.0 }).collect()
+    };
+    let qv = rnd(NQ_ROWS);
+    let rv = rnd(NREL_ROWS);
+    let sv = rnd(NH);
+    let mut kbytes = vec![0u8; NKV * maxk * 80];
+    let mut vbytes = vec![0u8; NKV * maxk * 80];
+    for kvh in 0..NKV {
+        for t in 0..maxk {
+            let kk = q4_quantize(&rnd(HD));
+            let vv = q4_quantize(&rnd(HD));
+            let off = (kvh * maxk + t) * 80;
+            kbytes[off..off + 80].copy_from_slice(&kk);
+            vbytes[off..off + 80].copy_from_slice(&vv);
+        }
+    }
+    let qb = buf(gpu, (NQ_ROWS * 4) as u64)?;
+    let rb = buf(gpu, (NREL_ROWS * 4) as u64)?;
+    let sb = buf(gpu, (NH * 4) as u64)?;
+    let kb = buf(gpu, kbytes.len() as u64)?;
+    let vb = buf(gpu, vbytes.len() as u64)?;
+    let ob = buf(gpu, (NQ_ROWS * 4) as u64)?;
+    let rbb = buf(gpu, (spec.rel_bias.len() * 4) as u64)?;
+    gpu.upload(&qb, &f32_bytes(&qv))?;
+    gpu.upload(&rb, &f32_bytes(&rv))?;
+    gpu.upload(&sb, &f32_bytes(&sv))?;
+    gpu.upload(&kb, &kbytes)?;
+    gpu.upload(&vb, &vbytes)?;
+    gpu.upload(&rbb, &f32_bytes(&spec.rel_bias))?;
+    let p = gpu.pipe(ATTN1_SPV, 7, 60)?;
+    gpu.bind(&p, &[&qb, &kb, &vb, &rb, &rbb, &sb, &ob]);
+    let at = AttnPush {
+        n_keys: maxk as u32, max_keys: maxk as u32, n_heads: NH as u32, n_kv_heads: NKV as u32,
+        hd: HD as u32, extent: EXTENT, window: 0, q0: q0 as u32, n_q: 1,
+        scale: 1.0 / (HD as f32).sqrt(), tau_alpha: TAU_ALPHA, tau_floor: TAU_FLOOR,
+        r_stride: (NH * NREL) as u32, sink_stride: NH as u32, qblk0: 0,
+    };
+    gpu.run(|cmd| gpu.dispatch(cmd, &p, bytemuck::bytes_of(&at), (NH as u32, 1, 1)))?;
+    let got = bytes_to_f32(&gpu.download(&ob, (NQ_ROWS * 4) as u64)?);
+    let want = cpu_attention_rows(&qv, &rv, &sv, &kbytes, &vbytes, maxk, q0, 1, 0, TAU_ALPHA, &spec.rel_bias);
+    let (ma, rel, cos) = chain_diff(&got, &want);
+    println!("attn1 max_abs={ma:.3e} rel={rel:.3e} cos={cos:.9}");
+    if cos < 0.9999 { anyhow::bail!("attn1 failed"); }
+    Ok(())
+}
+
+fn cpu_moe_token(f: &FfnSpec, dfn: &[f32], ids: &[u32], effw: &[f32]) -> Vec<f32> {
+    let mut moe = vec![0.0f64; 2304];
+    for i in 0..8usize {
+        let e = ids[i] as usize;
+        let eff = effw[i] as f64;
+        let gs = f.gu_scale[e] as f64;
+        let mut act = vec![0.0f32; 1152];
+        for r in 0..1152 {
+            let g = f.gu.cpu_dot_at(e * f.gu_raw_expert_bytes, r, dfn) * gs;
+            let u = f.gu.cpu_dot_at(e * f.gu_raw_expert_bytes, r + 1152, dfn) * gs;
+            let a = 4.0 * (g / 4.0).tanh() * sigmoid(g);
+            let b = 25.0 * (u / 25.0).tanh();
+            act[r] = (a * b) as f32;
+        }
+        for r in 0..2304 {
+            moe[r] += eff * f.down.cpu_dot_at(e * f.down_raw_expert_bytes, r, &act);
+        }
+    }
+    moe.iter().map(|v| *v as f32).collect()
+}
+
 fn test_ctrl(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
     let m = 16usize;
     let eps = 1e-6f32;
@@ -3611,6 +3749,10 @@ fn main() -> Result<()> {
         test_ctrl(&gpu, &g, il)?;
         return Ok(());
     }
+    if args.iter().any(|a| a == "--test-attn1") {
+        test_attn1(&gpu, &g)?;
+        return Ok(());
+    }
     let eps = g.meta_f32("inkling2_loop.attention.layer_norm_rms_epsilon").unwrap_or(1e-6);
     let cap_q = g.meta_f32("inkling2_loop.attention.qk_clip").unwrap_or(22.627417);
     let cap_r = g.meta_f32("inkling2_loop.attention.relative_clip").unwrap_or(8.0);
@@ -3640,10 +3782,111 @@ fn main() -> Result<()> {
         args.get(p + 1).and_then(|s| s.parse().ok()).unwrap_or(256)
     } else { 0 };
     if decode_n > 0 && !visits48 { bail!("--decode needs --visits48"); }
-    let chain_m = if decode_n > 0 { 1 } else { chunk };
-    let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), !args.iter().any(|a| a == "--no-validate"), decode_n > 0)?;
+    // Native multi-token verification: K draft tokens + 1 base token per pass.
+    let verify_k: usize = if args.iter().any(|a| a == "--verify") || args.iter().any(|a| a == "--verify-bench") {
+        args.iter().position(|a| a == "--draft").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(3usize)
+    } else { 0 };
+    let probe_last = args.iter().any(|a| a == "--probe-last");
+    let decode_any = decode_n > 0 || probe_last || verify_k > 0;
+    let chain_m = if verify_k > 0 { verify_k + 1 } else if decode_n > 0 { 1 } else { chunk };
+    let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
     println!("  weights+layer buffers ready in {:.2} s", t0.elapsed().as_secs_f64());
     println!("  device memory in use: {:.2} GB", gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
+
+    if args.iter().any(|a| a == "--probe-global") {
+        let xs0 = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[..chunk], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000, chunk, eps)? };
+        gpu.upload(&chain.acts.x0, &f32_bytes(&xs0))?;
+        chain.zero_state(&gpu, chunk)?;
+        chain.clear_hist(&gpu)?;
+        for vi in 0..6 { chain.run_visit(&gpu, vi, chunk, 0, chunk, false)?; }
+        let l = &chain.layers[5];
+        let maxk = (l.kcache.size / (NKV as u64 * 80)) as usize;
+        let kb = gpu.download(&l.kcache, l.kcache.size)?;
+        let vb = gpu.download(&l.vcache, l.vcache.size)?;
+        let q0 = chunk - 8;
+        let q8 = bytes_to_f32(&gpu.download_range(&chain.acts.dqc, (q0 * NQ_ROWS * 4) as u64, (8 * NQ_ROWS * 4) as u64)?);
+        let r8 = bytes_to_f32(&gpu.download_range(&chain.acts.drc, (q0 * NREL_ROWS * 4) as u64, (8 * NREL_ROWS * 4) as u64)?);
+        let s8 = bytes_to_f32(&gpu.download_range(&chain.acts.dsink, (q0 * NH * 4) as u64, (8 * NH * 4) as u64)?);
+        let a8 = bytes_to_f32(&gpu.download_range(&chain.acts.dattn, (q0 * NQ_ROWS * 4) as u64, (8 * NQ_ROWS * 4) as u64)?);
+        let want = cpu_attention_rows(&q8, &r8, &s8, &kb, &vb, maxk, q0, 8, 0, TAU_ALPHA, &chain.specs[5].rel_bias);
+        let w64: Vec<f64> = want.iter().map(|v| *v as f64).collect();
+        let (ba, _, bcos) = diff(&a8, &w64);
+        println!("global l5 boundary 8 queries @ {q0}: max_abs={ba:.3e} cos={bcos:.9}  {}", if ba < 5e-3 && bcos > 0.999 { "PASS" } else { "FAIL" });
+        return Ok(());
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--probe-ffn") {
+        let li: usize = args.get(pos + 1).and_then(|s| s.parse().ok()).unwrap_or(3);
+        let xs0 = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[..chunk], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000, chunk, eps)? };
+        gpu.upload(&chain.acts.x0, &f32_bytes(&xs0))?;
+        chain.zero_state(&gpu, chunk)?;
+        chain.clear_hist(&gpu)?;
+        for vi in 0..=li { chain.run_visit(&gpu, vi, chunk, 0, chunk, false)?; }
+        let f = chain.specs[li].ffn.as_ref().unwrap();
+        let dfn = dl_f32(&gpu, &chain.acts.dfn, chunk * 2304)?;
+        let dmoe = dl_f32(&gpu, &chain.acts.dmoe, chunk * 2304)?;
+        let ids_g = bytes_to_u32(&gpu.download(&chain.acts.dids, (chunk * 8 * 4) as u64)?);
+        let ew = dl_f32(&gpu, &chain.acts.deffw, chunk * 8)?;
+        for t in [0usize, 1, 2, 7, 64, 1000, chunk - 1].into_iter().filter(|&t| t < chunk) {
+            let want = cpu_moe_token(f, &dfn[t * 2304..(t + 1) * 2304], &ids_g[t * 8..t * 8 + 8], &ew[t * 8..t * 8 + 8]);
+            let got = &dmoe[t * 2304..(t + 1) * 2304];
+            let (ma, rel, cos) = chain_diff(got, &want);
+            let dmax = dfn[t * 2304..(t + 1) * 2304].iter().fold(0.0f32, |a, b| a.max(b.abs()));
+            println!("probe-ffn l{li} t{t}: max_abs={ma:.3e} rel={rel:.3e} cos={cos:.9} dfn_max={dmax:.3e} ids={:?}", &ids_g[t * 8..t * 8 + 8]);
+        }
+        return Ok(());
+    }
+
+    if args.iter().any(|a| a == "--verify-bench") {
+        let ids = ids.as_ref().ok_or_else(|| anyhow::anyhow!("--verify-bench needs --ids"))?;
+        if !visits48 { bail!("--verify-bench needs --visits48"); }
+        let dir48 = std::path::Path::new(r"..\results\raw\prefill-chain");
+        let tag = args.iter().position(|a| a == "--ckpt-tag")
+            .and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "c30".to_string());
+        for slot in 0..24usize {
+            let l = &chain.layers[slot];
+            let name = format!("kv48-{tag}-s{slot:02}.bin");
+            if slot == 11 || slot == 17 {
+                load_parts(&gpu, dir48, &name, &[&l.kcache, &l.vcache])?;
+            } else {
+                load_parts(&gpu, dir48, &name,
+                    &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+            }
+        }
+        for i in 0..24usize {
+            if let Some(s) = &chain.slots[i] {
+                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+            }
+        }
+        for (k, il) in [11usize, 17].iter().enumerate() {
+            let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+            load_parts(&gpu, dir48, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
+        }
+        println!("== verify-bench ctx {ctx} chain_m {chain_m} tag {tag} ==");
+        let mut ms_list: Vec<usize> = vec![1, chain_m / 2, chain_m];
+        ms_list.sort_unstable(); ms_list.dedup();
+        let mut base = 0.0f64;
+        for &m in &ms_list {
+            if m == 0 { continue; }
+            if ctx + m > max_keys {
+                println!("verify-bench m={m}: ctx+m={} > max_keys {max_keys}", ctx + m);
+                continue;
+            }
+            let xs = load_x_ids(&g, t_embd, &tok_norm, &ids[ctx - m..ctx], eps)?;
+            gpu.upload(&chain.acts.x0, &f32_bytes(&xs))?;
+            chain.zero_state(&gpu, m)?;
+            let mut best = f64::INFINITY;
+            for _ in 0..3 {
+                let gms = chain.run_chunk(&gpu, m, ctx, ctx + m, true)?;
+                best = best.min(gms);
+            }
+            if m == 1 { base = best; }
+            println!("verify-bench m={m}: {best:.2} ms  {:.2} ms/query  ratio {:.3}x",
+                best / m as f64, if base > 0.0 { best / base } else { 1.0 });
+        }
+        return Ok(());
+    }
 
     if decode_n > 0 {
         let ids = ids.as_ref().ok_or_else(|| anyhow::anyhow!("--decode needs --ids"))?;
@@ -3674,6 +3917,45 @@ fn main() -> Result<()> {
         let mut tok = ids[ctx - 1];
         let mut q0 = ctx;
         let mut gen: Vec<u32> = Vec::new();
+        // Recommended settings for this model family. Greedy decoding (temp 0)
+        // makes it loop inside its thinking; it stays available as an escape
+        // hatch for deterministic debugging only.
+        let temp: f32 = args.iter().position(|a| a == "--temp")
+            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
+            .unwrap_or(chat::DEFAULT_TEMP);
+        let top_p: f32 = args.iter().position(|a| a == "--top-p")
+            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
+            .unwrap_or(chat::DEFAULT_TOP_P);
+        if let Some(w) = chat::Sampler::greedy_warning(temp) {
+            println!("{w}");
+        }
+        // Optional chat turn control: the prompt ids must end with
+        // <|message_model|><|content_thinking|> (chat-plan writes exactly that).
+        let think_budget: Option<usize> = args.iter().position(|a| a == "--think-budget")
+            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok());
+        let chat_log = args.iter().any(|a| a == "--chat-log");
+        let mut chat_vocab: Option<(chat::Vocab, chat::SpecialTokens)> = None;
+        if think_budget.is_some() || chat_log {
+            let v = chat::Vocab::load(&g.path).context("load tokenizer vocab for chat decode")?;
+            let st = chat::SpecialTokens::from_vocab(&v).map_err(|e| anyhow::anyhow!(e))?;
+            println!("  chat tokens: think {} end {} text {} model_end {}",
+                st.content_thinking, st.end_message, st.content_text, st.model_end_sampling);
+            chat_vocab = Some((v, st));
+        }
+        let mut pending: std::collections::VecDeque<u32> = Default::default();
+        let mut budget = think_budget.map(|n| chat::ThinkBudget::new(Some(n)));
+        let mut in_thinking = budget.is_some();
+        if let (Some(b), Some((_, st))) = (budget.as_mut(), chat_vocab.as_ref()) {
+            b.enter_turn();
+            if b.budget == Some(0) {
+                pending.extend(st.force_end_of_thinking());
+                in_thinking = false;
+                println!("  thinking budget 0: forcing end-of-thinking before the first sample");
+            }
+        }
+        let mut rng: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut recent: Vec<u32> = Vec::new();
+        let mut stop_tok: Option<u32> = None;
         let t_all = Instant::now();
         for step in 0..decode_n {
             let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
@@ -3681,10 +3963,47 @@ fn main() -> Result<()> {
             chain.zero_state(&gpu, 1)?;
             let tw = Instant::now();
             let gms = chain.run_chunk(&gpu, 1, q0, q0 + 1, true)?;
-            let nt = chain.head.as_ref().unwrap().step(&gpu, eps)?;
+            chain.head.as_ref().unwrap().step(&gpu, eps)?;
+            let lg = chain.head.as_ref().unwrap().logits(&gpu)?;
+            let forced = pending.pop_front();
+            let nt = match forced {
+                Some(q) => q,
+                None => {
+                    let t = sample_logits(&lg, &mut rng, &mut recent, temp, top_p);
+                    if in_thinking {
+                        if let (Some(b), Some((_, st))) = (budget.as_mut(), chat_vocab.as_ref()) {
+                            if b.observe_thinking_token(st).is_some() {
+                                pending.extend(st.force_end_of_thinking());
+                                in_thinking = false;
+                                println!("  thinking budget {think_budget:?} reached at step {step}: forcing end-of-thinking");
+                            }
+                        }
+                    } else if let Some((_, st)) = chat_vocab.as_ref() {
+                        if t == st.end_message {
+                            in_thinking = false;
+                        }
+                    }
+                    t
+                }
+            };
             let wall = tw.elapsed().as_secs_f64() * 1e3;
-            println!("  decode {step:3}: tok {nt:6} GPU {gms:8.1} ms wall {wall:8.1} ms ({:.2} tok/s)",
+            println!("  decode {step:3}: tok {nt:6}{} GPU {gms:8.1} ms wall {wall:8.1} ms ({:.2} tok/s)",
+                if forced.is_some() { " (forced)" } else { "" },
                 1e3 / wall.max(0.001));
+            if forced.is_none() && (step == 0 || step % 32 == 0) {
+                let mut top: Vec<usize> = (0..lg.len()).collect();
+                top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
+                let s: Vec<String> = top[..5].iter().map(|&i| format!("{i}:{:.4}", lg[i])).collect();
+                println!("  logits top5: {}", s.join(" "));
+            }
+            if let Some((_, st)) = chat_vocab.as_ref() {
+                if forced.is_none() && nt == st.model_end_sampling {
+                    gen.push(nt);
+                    stop_tok = Some(nt);
+                    println!("  stop token <|content_model_end_sampling|> at step {step}");
+                    break;
+                }
+            }
             gen.push(nt);
             tok = nt;
             q0 += 1;
@@ -3692,7 +4011,15 @@ fn main() -> Result<()> {
         let wall = t_all.elapsed().as_secs_f64();
         std::fs::write(dir48.join("decode500-ids.txt"),
             gen.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("\n"))?;
-        println!("== decode {decode_n} tokens: {wall:.1} s = {:.2} tok/s ==", decode_n as f64 / wall);
+        println!("== decode {} tokens: {wall:.1} s = {:.2} tok/s ==",
+            gen.len(), gen.len() as f64 / wall.max(1e-9));
+        if let Some((v, st)) = chat_vocab.as_ref() {
+            let (thinking, answer, control) = chat::split_thinking(v, st, &gen);
+            println!("----- thinking ({} tokens) -----\n{}", control.len(), thinking);
+            println!("----- answer -----\n{answer}");
+            println!("----- raw detok -----\n{}", chat::detokenize(v, &gen));
+            let _ = stop_tok;
+        }
         return Ok(());
     }
 
@@ -3817,6 +4144,18 @@ fn main() -> Result<()> {
     let chunk_ms = chain.run_chunk(&gpu, chunk, 0, chunk, true)?;
     let chunk_wall = t_wall0.elapsed().as_secs_f64() * 1e3;
     println!("  GPU sum {:.1} ms, wall {:.1} ms ({:.0} tok/s wall for this chain)", chunk_ms, chunk_wall, chunk as f64 / (chunk_wall / 1e3));
+
+    if probe_last {
+        let h = chain.head.as_ref().unwrap();
+        let lg = h.probe(&gpu,
+            [&chain.acts.x0, &chain.acts.blocks[0], &chain.acts.blocks[1], &chain.acts.blocks[2], &chain.acts.prev],
+            chunk - 1, eps)?;
+        let mut top: Vec<usize> = (0..lg.len()).collect();
+        top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
+        let s: Vec<String> = top[..10].iter().map(|&i| format!("{i}:{:.4}", lg[i])).collect();
+        println!("  prefill last-token logits top10: {}", s.join(" "));
+        return Ok(());
+    }
 
     // Chunk-0 boundary: re-run layer 0 (idempotent append at keys 0..16K) and
     // compare its last 8 queries to f64 over the 16K q4 cache. This is the first
@@ -4115,6 +4454,7 @@ fn main() -> Result<()> {
     println!("loop are excluded. No end-to-end or 40/50 claim.");
     Ok(())
 }
+
 
 
 

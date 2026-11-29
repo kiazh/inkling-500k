@@ -1,0 +1,81 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 499995 (first 371 last 13)
+loading 24 layer specs ...
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 2.33 s
+  device memory in use: 3.96 GB
+== decode 64 tokens at ctx 131072 from c7 ==
+  decode   0: tok    198 GPU    903.9 ms wall   2280.5 ms (0.44 tok/s)
+  logits top5: 198:28.5393 149876:27.0543 150354:26.7666 158476:24.3089 150085:23.7439
+  decode   1: tok   1499 GPU    885.7 ms wall   2531.0 ms (0.40 tok/s)
+  decode   2: tok 149879 GPU    885.7 ms wall   2590.3 ms (0.39 tok/s)
+  decode   3: tok 149876 GPU    918.3 ms wall   2533.8 ms (0.39 tok/s)
+  decode   4: tok 177966 GPU    893.0 ms wall   2506.0 ms (0.40 tok/s)
+  decode   5: tok      6 GPU    890.7 ms wall   2499.5 ms (0.40 tok/s)
+  decode   6: tok     82 GPU    881.7 ms wall   2621.4 ms (0.38 tok/s)
+  decode   7: tok    220 GPU    867.0 ms wall   2450.5 ms (0.41 tok/s)
+  decode   8: tok 137687 GPU    892.8 ms wall   2541.9 ms (0.39 tok/s)
+  decode   9: tok   3661 GPU    877.6 ms wall   2507.1 ms (0.40 tok/s)
+  decode  10: tok     11 GPU    891.7 ms wall   2483.8 ms (0.40 tok/s)
+  decode  11: tok 165373 GPU    883.4 ms wall   2509.7 ms (0.40 tok/s)
+  decode  12: tok 166190 GPU    910.1 ms wall   2602.1 ms (0.38 tok/s)
+  decode  13: tok 173184 GPU    872.5 ms wall   2496.1 ms (0.40 tok/s)
+  decode  14: tok 152034 GPU    889.8 ms wall   2484.3 ms (0.40 tok/s)
+  decode  15: tok 149899 GPU    883.2 ms wall   2399.9 ms (0.42 tok/s)
+  decode  16: tok 150531 GPU    899.6 ms wall   2500.3 ms (0.40 tok/s)
+  decode  17: tok 149882 GPU    915.6 ms wall   2436.8 ms (0.41 tok/s)
+  decode  18: tok 153470 GPU    886.5 ms wall   2424.4 ms (0.41 tok/s)
+  decode  19: tok    198 GPU    872.3 ms wall   2375.8 ms (0.42 tok/s)
+  decode  20: tok  35201 GPU    901.3 ms wall   2421.5 ms (0.41 tok/s)
+  decode  21: tok 159636 GPU    904.3 ms wall   2442.2 ms (0.41 tok/s)
+  decode  22: tok  31594 GPU    908.2 ms wall   2467.4 ms (0.41 tok/s)
+  decode  23: tok     13 GPU    885.2 ms wall   2406.2 ms (0.42 tok/s)
+  decode  24: tok  68014 GPU    891.3 ms wall   2473.2 ms (0.40 tok/s)
+  decode  25: tok  30827 GPU    853.7 ms wall   2375.4 ms (0.42 tok/s)
+  decode  26: tok 185312 GPU    907.2 ms wall   2459.3 ms (0.41 tok/s)
+  decode  27: tok   1155 GPU    935.0 ms wall   2480.4 ms (0.40 tok/s)
+  decode  28: tok 185643 GPU    894.0 ms wall   2154.9 ms (0.46 tok/s)
+  decode  29: tok    386 GPU    912.9 ms wall   2153.4 ms (0.46 tok/s)
+  decode  30: tok 149880 GPU    913.8 ms wall   2475.7 ms (0.40 tok/s)
+  decode  31: tok 150085 GPU    916.9 ms wall   2156.8 ms (0.46 tok/s)
+  decode  32: tok 150164 GPU    902.4 ms wall   2101.7 ms (0.48 tok/s)
+  logits top5: 220:25.8782 150088:25.4000 185643:24.5708 157412:24.4839 151177:24.1299
+  decode  33: tok  50719 GPU    899.3 ms wall   2126.4 ms (0.47 tok/s)
+  decode  34: tok     82 GPU    904.4 ms wall   2132.4 ms (0.47 tok/s)
+  decode  35: tok 150030 GPU    910.5 ms wall   2313.2 ms (0.43 tok/s)
+  decode  36: tok 149894 GPU    907.5 ms wall   2461.9 ms (0.41 tok/s)
+  decode  37: tok 149878 GPU    890.3 ms wall   2451.1 ms (0.41 tok/s)
+  decode  38: tok 175343 GPU    908.5 ms wall   2468.5 ms (0.41 tok/s)
+  decode  39: tok   1519 GPU    924.0 ms wall   2437.0 ms (0.41 tok/s)
+  decode  40: tok 152836 GPU    900.7 ms wall   2405.5 ms (0.42 tok/s)
+  decode  41: tok 149876 GPU    900.9 ms wall   2391.0 ms (0.42 tok/s)
+  decode  42: tok 159622 GPU    907.4 ms wall   2391.8 ms (0.42 tok/s)
+  decode  43: tok    198 GPU    913.7 ms wall   2441.6 ms (0.41 tok/s)
+  decode  44: tok   1221 GPU    912.8 ms wall   2394.4 ms (0.42 tok/s)
+  decode  45: tok 150026 GPU    916.9 ms wall   2425.2 ms (0.41 tok/s)
+  decode  46: tok 150105 GPU    899.0 ms wall   2382.2 ms (0.42 tok/s)
+  decode  47: tok 152607 GPU    914.0 ms wall   2397.1 ms (0.42 tok/s)
+  decode  48: tok 159370 GPU    887.2 ms wall   2410.4 ms (0.41 tok/s)
+  decode  49: tok 185312 GPU    902.6 ms wall   2426.6 ms (0.41 tok/s)
+  decode  50: tok  40956 GPU    899.7 ms wall   2487.5 ms (0.40 tok/s)
+  decode  51: tok   2627 GPU    901.1 ms wall   2466.2 ms (0.41 tok/s)
+  decode  52: tok 155677 GPU    897.2 ms wall   2426.6 ms (0.41 tok/s)
+  decode  53: tok 150105 GPU    912.3 ms wall   2444.9 ms (0.41 tok/s)
+  decode  54: tok 150466 GPU    913.0 ms wall   2392.1 ms (0.42 tok/s)
+  decode  55: tok 150531 GPU    899.7 ms wall   2462.1 ms (0.41 tok/s)
+  decode  56: tok 149881 GPU    918.8 ms wall   2377.5 ms (0.42 tok/s)
+  decode  57: tok 150603 GPU    929.4 ms wall   2416.0 ms (0.41 tok/s)
+  decode  58: tok     26 GPU    911.5 ms wall   2450.5 ms (0.41 tok/s)
+  decode  59: tok  68014 GPU    902.3 ms wall   2450.2 ms (0.41 tok/s)
+  decode  60: tok      1 GPU    903.7 ms wall   2442.3 ms (0.41 tok/s)
+  decode  61: tok  64273 GPU    923.4 ms wall   2487.3 ms (0.40 tok/s)
+  decode  62: tok  43896 GPU    914.7 ms wall   2401.0 ms (0.42 tok/s)
+  decode  63: tok   1865 GPU    916.2 ms wall   2415.2 ms (0.41 tok/s)
+== decode 64 tokens: 155.0 s = 0.41 tok/s ==

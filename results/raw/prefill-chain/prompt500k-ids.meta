@@ -1,0 +1,4 @@
+tokens=499995
+sha256=1df36ad70385d7b079aec9801ee87d0674f9ab38b9666a512bd36e4feec35f75
+source=fixtures/prompt-500k.txt
+tokenizer=llama-tokenize (GPT2/inkling2)
