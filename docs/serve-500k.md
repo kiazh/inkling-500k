@@ -1,13 +1,13 @@
 # serve-500k: persistent 500K Q&A with a 4 GiB GPU expert bank
 
-Status: 2026-11-29. **Measured.** Two decode paths are in the binary:
-the original one-call split-K attention (**3.13 tok/s**, 320 ms/token) and the
-new reduction-free two-pass attention (**4.05 tok/s**, 236 ms/token, p50
-236 ms). The M6 baseline is 0.218 tok/s. Device 8.31 GB, expert cache 11.0-16.6
-MB/token greedily, top-8 grouping on the GPU (0.9-1.0 ms record/token).
-The two-pass attention gate is **44.8 ms/token vs 40** (pass A 1.32, pass B
-4.28; V sum 3.78). The 25 tok/s end-to-end gate is **not met**; the attention is
-no longer the majority, the 48-visit graph is ~190 ms. No 50 claim.
+Status: 2026-11-29. **Measured.** The 499,995-context decode now runs at
+**8.84 tok/s** (p50 102 ms, p95 107 ms, 3 questions x 256 tokens), up from
+4.05 tok/s (236 ms) and 3.13 tok/s (320 ms) earlier today. Device 8.31 GB,
+4 GiB GPU expert bank, cold 42.4 MB/token, top-8 grouping on the GPU. The
+two-pass attention is still 44.8 ms on the isolated 500K visit bench and ~41 ms
+in the token. **Gate 1 (<=106 ms, >=9.4 tok/s) is on the p50 (102 ms) but not on
+the mean (8.84, 113 ms)**: ~10 slow tokens carry cold expert misses
+(70-100 MB/token), the rest are 99-103 ms. Gates 2-3 are not met. No 50 claim.
 
 ## Two-pass attention (Task 1)
 
@@ -31,6 +31,62 @@ q4 V per visit). The next representations are a sparse/top-k V sum (the
 softmax is concentrated) or a V layout that issues one load per dim, then a
 fused score+V pass. The end-to-end 236 ms token is now ~190 ms visit graph +
 ~45 ms attention; Task 2 (visit fusion) is the larger lever.
+
+## Task 2a: per-visit profile (measured)
+
+A per-visit split (`--bench-vseg`: one command buffer per visit, submitted and
+waited one at a time, empty-buffer control 0.11-0.13 ms) plus a phase sweep
+(`--ablate <phase>`) on the real 499,995 checkpoint. The visit split sums to
+250 ms in the split harness before Task 2b (the one-CB token is ~220 ms of
+visits + ~6 ms head).
+
+| phase | before (ms/token) | note |
+|---|---:|---|
+| attention | 100 | global 41 (8 visits), SWA 59 (40 visits x 1.5) |
+| router block (ffnnorm + router GEMM + top-8) | 41 | 3 dispatches/visit |
+| pre (norms, q/k/v/rel/sink/gate, conv, append) | 29 | 18 dispatches/visit |
+| post (sigmul, O GEMM, conv, add) | 22 | |
+| ctrl (pass>0 visits, 2-3 dims) | 18 | 24 visits |
+| gate/up + SiTU + down + wsum | 61 | 4 dispatches/visit |
+| mix/copies/hist/head | ~25 | 25 copies, 37.6 barriers/visit |
+
+Command counts in serve were already graph48-shaped: **44.4 dispatches and 37.6
+barriers per visit** vs graph48's 43 and 35, and the token is already one
+command buffer. The gap was per-kernel throughput. A standalone bench on the
+real buffers (`--bench-mats`, 100 reps) found it: the six dense projections
+(q/k/v/rel/sink/gate) ran the *prefill* GEMM shader as a 1-row GEMV at
+**312-354 us each (16 GB/s)**, and the router GEMM at **404 us**; graph48's
+dedicated warp GEMV does the identical dot in 12-42 us and 5.3 us.
+
+## Task 2b: graph48 dense GEMVs + SWA two-pass (measured)
+
+- The packed weight type is detected from the row stride and mapped to
+  graph48's kernel with the same layout: Q8_0 (36 B/32), Q6_K (212 B/256),
+  Q5_K (176 B/256), Q4_K (144 B/256), IQ3_XXS (100 B/256), F32. Same buffers,
+  same x/y as the GEMM path.
+- Verified on identical inputs against the old path at L0 (SWA) and L5
+  (global): 16 comparisons, **max_abs <= 7e-6, cos >= 0.999999991**.
+- The O projection in `record_post` uses the same kernel (serve records its own
+  post with the same ops and order; `prefill-chain.rs` is untouched).
+- SWA attention now uses the same two-pass kernels on the linearised window
+  copy (`wck`/`wcv`, 1024-key window, `query_pos = len-1`, tau = 1):
+  **old vs new max_abs 9.5e-6, cos 1.000000002**. It removed ~58 ms/token.
+- Visit split after: global **7.62 ms/v**, SWA pass0 **1.49**, SWA pass>0
+  **1.94**; 48 visits sum **129.7 ms** (was 250). In the one-CB token the
+  visits are ~95 ms.
+
+| run | tok/s | p50 | p95 | cold |
+|---|---:|---:|---:|---:|
+| before Task 2b (`transcript-2pass`) | 4.05 | 236 | 241 | 65.2 MB/tok |
+| after Task 2b (`transcript-gemv2`) | **8.84** | **102** | **107** | 42.4 MB/tok |
+
+Attention A/B at 16K after the change: **fast2 vs fast1 max_abs 1.788e-5, cos
+1.000000000**; fast1 vs slow 4.768e-5. Above the >=0.99999 gate.
+
+Remaining in the 102 ms token: global attention ~41 ms (V sum 30, scores 10),
+router ~20, ctrl ~18, FFN ~30, pre/post ~15, head ~6. The next representation
+is the sparse/top-k V sum for the 500K softmax (attention gate <=20 ms), then
+fusing the FFN/copy phases.
 
 ## Measured
 

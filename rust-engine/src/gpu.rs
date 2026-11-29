@@ -7,6 +7,9 @@ use std::ffi::CStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 pub static ALLOCATED: AtomicU64 = AtomicU64::new(0);
 pub static LIVE: AtomicU64 = AtomicU64::new(0);
+pub static DISPATCHES: AtomicU64 = AtomicU64::new(0);
+pub static BARRIERS: AtomicU64 = AtomicU64::new(0);
+pub static COPIES: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy)]
 pub struct Buf {
@@ -439,6 +442,7 @@ impl Gpu {
         push: &[u8],
         groups: (u32, u32, u32),
     ) {
+        DISPATCHES.fetch_add(1, Ordering::Relaxed);
         unsafe {
             self.device
                 .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe.pipeline);
@@ -457,6 +461,7 @@ impl Gpu {
     }
 
     pub fn cmd_copy(&self, cmd: vk::CommandBuffer, src: &Buf, src_off: u64, dst: &Buf, dst_off: u64, size: u64) {
+        COPIES.fetch_add(1, Ordering::Relaxed);
         unsafe {
             self.device.cmd_copy_buffer(cmd, src.buffer, dst.buffer, &[vk::BufferCopy {
                 src_offset: src_off,
@@ -502,6 +507,7 @@ impl Gpu {
     }
 
     pub fn barrier(&self, cmd: vk::CommandBuffer) {
+        BARRIERS.fetch_add(1, Ordering::Relaxed);
         if self.no_barrier { return; }
         if self.barrier_lite {
             // Compute -> compute only. Cheaper than dragging TRANSFER stages in;

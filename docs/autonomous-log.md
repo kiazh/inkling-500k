@@ -2160,3 +2160,33 @@ BOTTLENECK MOVED: visit graph ~190 ms of 236 ms = ~4.0 ms/visit, vs graph48's 0.
 ms/visit (25.28 ms for 48). A 7.5x per-visit gap is now worth more than attention. Staged
 gates: visits <=60 ms -> 9.4 tok/s; <=30 -> 13.2; <=20 + attention <=20 -> 25. Attention's
 4.8 ms gap is attn_vsum at ~85 GB/s for 320 MB of q4 V. Docs and handoff updated. No 50.
+
+## 2026-11-29 - serve-500k Task 2b: visit graph 190 -> 95 ms, 8.84 tok/s
+
+Task 2a profile first. `--bench-vseg` (one CB per visit, submit+wait) and a
+phase-ablation sweep on the real 499,995 checkpoint: attention 100 ms/token
+(global 41, SWA 59), router block 41, pre 29, post 22, ctrl 18, FFN 61,
+mix/copies/hist ~25. Dispatch/barrier counts were already graph48-shaped (44.4
+and 37.6 per visit vs 43/35) and the token was already one command buffer, so
+the gap was kernel throughput, not round trips. `--bench-mats` (100 reps on the
+real buffers) found it: q/k/v/rel/sink/gate all ran the prefill GEMM shader as
+a 1-row GEMV at 312-354 us (16 GB/s) and the router at 404 us; graph48's warp
+GEMVs do the same dots in 12-42 us / 5.3 us.
+
+Fix: ported q8_0/q6_k/q5k/q4k/iq3xxs/f32 GEMV onto serve's packed buffers,
+type detected from the row stride. 16 comparisons vs the old path at L0/L5:
+max_abs <= 7e-6, cos >= 0.999999991. The O projection uses the same kernel
+(serve records its own post; prefill-chain.rs untouched). SWA attention moved
+to the two-pass path on the window copy: old vs new max_abs 9.5e-6, cos
+1.000000002, removing ~58 ms.
+
+Measured: visits 250 -> 129.7 ms in the split harness (global 7.62/v, SWA
+1.49/1.94); integrated decode 8.84 tok/s, p50 102 ms, p95 107 ms, three
+questions x 256 tokens, cold 42.4 MB/token (was 4.05 tok/s / 236 ms / 65 MB).
+Attention A/B at 16K: fast2 vs fast1 max_abs 1.788e-5 cos 1.0. Gate 1 (<=106
+ms / 9.4 tok/s) passes on p50 (102) but the mean is 8.84 because ~10 tokens
+carry cold expert misses (70-100 MB/token). Remaining: global attention 41 ms
+(V sum 30), router 20, ctrl 18, FFN 30. Next: top-k V sum for the 500K softmax.
+No 50 claim. Raw: results/raw/serve-500k/bench-vseg*.txt, bench-mats.txt,
+bench-visits.txt, graph48-health.txt, check-gemv.txt, check-swa.txt,
+check16k-gemv.txt, run73-gemv2-*, transcript-gemv2.txt.

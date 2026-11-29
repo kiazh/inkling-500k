@@ -1,0 +1,47 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500846, decode 256, greedy
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy.
+
+CHAPTER XXVII
+CHAPTER I CHAPTER II CHAPTER III: The old count, who had been the Count RoRostov's wife countess Princess MaryPrinNatashaNatasha Sonya and PetyaPnatasha 13 years of ageSonSon Son Ya son Petya brother of hisNicholasNicholas 'I am in love with you"... PierrePierre PierrePierre (Anatole K. AnatolyKuraginK Kuran k: the new Count BezukBezukBeso be count Bebe count behind him he is not angry at that moment but to Anna Mikhaylovna Princess MaryPrinNatashaNatasha Son PetyaPnatasha "I love you... I have given you my word of honor Prince VasVas vasPrince vasovas PrinceVasvaso Something like the first part of his life, or rather a sketching out what would be done in it and how to do it. PierrePierre (Anatole Kuragin KURK k: the new Count BeBe count behind him he not angered but at that moment PrinNatasha Son PetyaPnatasha "I love you... I have given Prince VasVas vasPrince vasovas PrinceVasvaso Something like first part his life or rather sketching out what was done in it and
+```
+
+- question 12 tokens, answer 256; TTFT 2109 ms
+- decode 45.26 s = 5.63 tok/s; p50 167 ms, p95 172 ms
+- cache: hits 97024, misses 5888, evictions 5504, cold 13844.02 MB (51.46 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 12.53 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+Andrew BolBol Bol bol old prince's son, a man of the world who has grown rich." (Natasha SonNatashaSon Pnatasha "I love you... I have given Prince Vas vasPrince vasovas PrinceVasvaso Something like first part his life or rather sketching out what was done in it and
+
+CHAPTER XXII CHAPTER II: The countessCoun PrinPrincessMary Mary prinPrin Prin the little girl's name (Natasha) isNatasha SonSon PetyaPnatasha "I love you... I have given Prince Vas vasPrince vasovas PrinceVasvaso Something like first part his plot was made in it and not that he wished to be told of the wrongful conduct on my own PrinPrincess MaryPrinMary prinprincessMary Prin, young Natasha Son PetyaPnatasha "I love you... I have given Prince Vas vasPrince vasovas PrinceVasvaso Natasha SonSon PetyaPnatasha "You know how that has come about; do not let me be unpleasant to the old prince." (Prin MaryPrinMary prinprincess Prin Prin Mary, and the BourienneMademoiselleB Bourie-neMademoiselleB B mmm... he writes she had no children by him--and this was
+```
+
+- question 23 tokens, answer 256; TTFT 3969 ms
+- decode 45.28 s = 5.63 tok/s; p50 167 ms, p95 172 ms
+- cache: hits 100868, misses 6268, evictions 6268, cold 14871.20 MB (53.11 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 12.53 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+The war1812 War in1809 Napoleon's BonBon bonNapoleon BonNaponapoleon French invasion of Russia atSmolSmolSnow smolsnsk SmSmnsm Sm. The Count BeBe count behind Prince VasVas vasPrince vasovas Princevaso vasPrin Prin Mary prinprincessMary Prin, and the old prince BolBol OldprinceBolOldoldPrince bol Bol OLD princebol old PrincetonBolP Vas vasoVasVasaVasil Васvasi Ваvas BasВаBas basbasvasa ВаvasoVaseVasileVasaVasil WasaVass VasVasaVaseVas vasPrincevasevassal Princevaso vasPrin Prin Mary prinprincessMary Prin Mary, and the BourienneMademoiselleB B Bourie-neMademoiselleBMariaMaryPrin NatashaSon Son PetyaPnatasha "I love you... I have given Prince vasovasPrince vasovas VasVasilvasa Васvasi ВаVaseVasBas basbasVasaVasil Was vasvaso VasVas BasBasBasing BasBAS BAS basalbas basvasevassal VaVa vasvasoVasileWasВаVvawas va Something like first part his life or rather sketching out what was done in it and
+
+CHAPTER XXII CHAPTER II: The countessCoun PrinPrinprincessMary Prin Mary prinPrin Mary, the Count BeBe count behind Prince Vas vaso
+```
+
+- question 16 tokens, answer 256; TTFT 2755 ms
+- decode 45.01 s = 5.67 tok/s; p50 166 ms, p95 171 ms
+- cache: hits 99577, misses 4871, evictions 4871, cold 11378.34 MB (41.68 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 12.53 GB
+

@@ -1,0 +1,48 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500846, decode 256, greedy
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy.
+
+CHAPTER XXVI CHAPTER I
+CHAPTER II Anna MikAnna AnnaMiks Mary, Princess BolPrinBolprincess PrinbolPrin bolprincess Prince Vas vasVasPrince VasvasVasilVas Prince vasprince vasoPrincevasprincevasi princevaso Natasha's son Pety PetyPany the name day of two Countess Vera VerVera countess and old Count Be a young count, whose former manners Anna MikAnna Mary AnnaMikMary PrinBolPrin Bolprincess bolprincess PrinbolPrinBol bolprince vasPrincevas PrinceVas VasVasilVas VasPrincevaso Prince vaso princevasoPrincevasprincevasi prince vasoprince prin VasVasile vasVase Natasha's son Pety PetyPany the name day countess Vera VerVerVercountess old Count Be a young count, whose manners Anna Mik Mary Prin BolPrinbolprincess bolprincessPrinBol Prinbolt BolPrinceVas PrincevasoPrincevasprincevasi prince vasoprince prin VasVasile vasVase Natasha's son PAnnaMikMary MaryMary Anna mikmary of two countess Vera andCounte old Count Be a young count, whose manners Anna Mikmary PrinBolPrinbol Bolпринцprincess bolprincessPrinbolt BolprinceVas PrincevasoPrince
+```
+
+- question 12 tokens, answer 256; TTFT 1348 ms
+- decode 28.90 s = 8.82 tok/s; p50 102 ms, p95 107 ms
+- cache: hits 97737, misses 5175, evictions 4791, cold 11936.72 MB (44.37 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 12.53 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+Prince Andrew.
+
+CHAPTERXX CHAPTER I
+CHAPTER IIAnna Pavlovna's drawing room was being set up for the next day's ball; all preparations were made and everything ready in Petersburg. The servants, footmen footmen footman begging to be allowed to leave them alone (the Count RostovsRostov count Count Bezukhov BeBebez behind him with his waistcoat buttons on a chain); the old prince BolVas VasVasilPrince vasprince vasovas Princevaso Prince vasVasVase VasVasilevasvases(all he says in French, I can't speak French well enough to write down what is being said at AnnaPavlovAnnaMary Mary Prin bolPrinBolbolprincess bolпринц bolt prinBolprincPrince vasoPRINCPrincevaso princeprincevasiVas VasVasilVasaVas vas Princevasa vasVasevasprince vasoprinceps VasVasilevasvases(all he says in the style of a gentleman, who was formerly well known and Anna Mikmary Prin Bolprincess bolPrinbolsbolprincess bolпринц bolt prinBolprinc Prince vasoPRINCPrincevaso princeprincevasiVas VasVasilVasaVas vasvasePrincevasa vasVasevasprince princevaso Princeton Princeton's valet TikTikPety Pety
+```
+
+- question 23 tokens, answer 256; TTFT 2512 ms
+- decode 28.94 s = 8.81 tok/s; p50 103 ms, p95 108 ms
+- cache: hits 101565, misses 5571, evictions 5571, cold 13030.25 MB (46.54 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 12.53 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+The story of the war1801812.
+
+CHAPTER CHAPTER II Anna MikMary Mary Mary Prin Bolprincess bolPrinBoltbolprincess prinBolbolt Bolprinc Prince vasoPRINCPrince vasopríncipe Prince VasVasilevasiVasVasilVasa Vasvase vasVasevasprince princevasoprinceps princeprincevasa vasVasevasvases(all he says in French, I can't speak well enough to write down what AnnaMik Mary PrinBolPrinbols bolprincess prinbol bolt bolпринц Bolprinc PrincevasoPrince vasoPRINCPrince VasVasilevasiVasVasilVasaVasvase vasVase Vasprinceprince vasoprinceps princeprincevasa vasVasevas Princevaso Princeton PrinBoltprincess prinbolus bolt pr BolPrPrinBolBolt bolsa Bolprinter's Pety PetyPany the day of two countess VerCountess old Count Be a young count, whose manner VasPrincevasiVasilVasVasileVasa vasvasevaspríncipe vasoprince princeprincevasa vasVasevas Princevaso Princeton Prinbolprincess bol Prinbolsbolt princess prinbolusBolprPrin BolBolt bolsa prPrprinc BolPRINC Pr bolпринцBolprince Vas PrincevasoprincepsPrinces(all he says in French, I can't speak well enough to write down what AnnaMik Mary Mary of two countess VerVerCounold
+```
+
+- question 16 tokens, answer 256; TTFT 1747 ms
+- decode 28.83 s = 8.84 tok/s; p50 102 ms, p95 107 ms
+- cache: hits 99436, misses 5012, evictions 5012, cold 11572.84 MB (42.39 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 12.53 GB
+
