@@ -684,8 +684,12 @@ copy group and one barrier/visit. Graph: **25.28 ms GPU / 26.03 ms total = 38.42
 token 149877, top5 and every logit identical, cos 0.9999463. Rejected by arithmetic:
 SiTU+down (1.5M redundant tanh/exp vs 9K) and router+route (redundant top-8 in 168 gu
 workgroups), both cost more than the ~5 us saved. Corrected barrier model: barriers are
-~1-2 us, ~1-2 ms total, not 5-7; the earlier gap was lost overlap. Real 4K was not
-re-measured (41 low-VRAM attempts failed); 31.732 stands. No 50 claim.
+~1-2 us, ~1-2 ms total, not 5-7; the earlier gap was lost overlap. Practical gain vs M16 is
+only **0.2-0.3 ms** (25.39 -> 25.28); the graph is at its floor for ~1,000 serial dispatches.
+Real 4K was not re-measured (60 low-VRAM attempts failed); 31.732 stands. The final
+warp-split binary is bit-exact but its own full-graph run is still queued. Next lever: the
+~12 ms MoE GEMV bytes (down 80-100 GB/s, gate/up 169) or the 3.7 ms 4K attention - both
+need a different kernel structure, not more fusion. No 50 claim.
 
 Commands:
 
@@ -718,9 +722,8 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
 3. Engine Track E: M17 **1-key 38.423 tok/s** (25.28 GPU/26.03 total, logits identical),
-   real 4K 31.732. Control GFA bit-exact 5.8->3.5 us; depth_mix3 removed a copy+barrier.
-   SiTU+down/router+route rejected by arithmetic. Barrier model corrected to ~1-2 ms total.
-   No 50 claim.
+   real 4K 31.732. Fusions bit-exact but only 0.2-0.3 ms; graph at dispatch floor. Next:
+   MoE GEMV structure (down 80-100, gate/up 169) or 3.7 ms 4K attention. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
    projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share
