@@ -1,6 +1,102 @@
-# Chunked prefill M2-M5: 48 visits, ring SWA, 11/17 sharing, 500K
+# Chunked prefill M2-M6: real 500K prompt, 48 visits, 500K decode
+
+## M6 addendum (2026-11-29): real 499,995-token prompt, 54.9 tok/s prefill, 500K decode
+
+### Critical correction: grid-tail bug in eight elementwise shaders
+
+`fill_zero`, `add`, `sigmoid_mul`, `gather_rows`, `scatter_add_rows`,
+`situ_rows`, `add_rows`, and `control_apply_inv` used
+`gl_GlobalInvocationID.x` while `grid64` launches a 2D grid capped at 65,535
+workgroups on X. Above `m*2304 > 4,194,240` (`m > ~1,820`) the tail tokens were
+never processed: dmoe zeroing, residual adds, sigmoid gating, and control
+applies silently skipped them. The 2K MoE probe showed the last token failing
+(cos 0.936) while all early tokens matched; at 512 and below it passed.
+
+The fix computes `wg = gl_WorkGroupID.y*gl_NumWorkGroups.x + gl_WorkGroupID.x`
+and `i = wg*gl_WorkGroupSize.x + gl_LocalInvocationID.x` in all eight shaders.
+
+**Consequence:** every pre-M6 long-context prefill result at m > ~1,820 is
+invalid. The M5 500K 56.2 tok/s run skipped those tails; the corrected 500K
+prefill is **54.9 tok/s**. The 16K 4-layer 4,495 tok/s and 24-layer 449 tok/s
+timings were also on the pre-fix graph and are historical, not correctness-valid.
+The 16-token CPU validations were below the cap and remain valid. All numbers
+below use the fixed shaders.
+
+### Real prompt
+
+`fixtures/prompt-500k.txt` is the real Project Gutenberg War and Peace text with
+a final “Write a detailed, accurate summary…” instruction. `llama-tokenize`
+(the model's GPT-2/inkling2 tokenizer) returns **499,995 tokens**; the first
+tokens are “The Project Gutenberg EBook of War and Peace…” and the last are the
+summary instruction. The IDs were saved as `fixtures/prompt-500k.ids`
+(SHA-256 `1df36ad70385d7b079aec9801ee87d0674f9ab38b9666a512bd36e4feec35f75`).
+`--ids` feeds these real IDs; `--max-keys 500507` reserves 512 positions for
+decode.
+
+### Corrected 500K prefill
+
+31 chunks of 16K, true 48 visits, SWA ring, 11/17 share, 48-slot checkpoints:
+
+- wall **9,103.3 s = 151.7 min = 54.9 tok/s**, GPU sum 8,502.3 s
+- device **8.63 GB**; checkpoint c30 **2,621.66 MB**
+- ring boundary at 16,374: **2.05e-5, cos 1.0**
+- final 16-token CPU check on this binary: **all 48 visits cos 1.0, 0 top-8
+  mismatches**, worst max_abs 1.477e-2 (known blk.3 q4 cluster)
+- late chunks: 85.6 s at chunk 1, 151.7 s at chunk 7, 582.4 s at chunk 29;
+  global attention dominates the last third
+- checkpoint writes (13.9-20.9 s each) are excluded from tok/s
+
+Prefill host working set observed ~2.0 GB; its page-file peak was not separately
+sampled. Decode peaks are below.
+
+### 256-token decode at 499,995 context
+
+The decode runs the same 48-visit engine at m=1 with top-8 expert streaming
+(8 experts/layer/visit, ~1 GB/token), a one-query attention kernel
+(`attn_prefill_1.spv`, WG=16/QPT=1), the IQ4_XS output head, softcap, and
+temperature 0.7 / top-p 0.9 sampling with a 64-token repetition penalty.
+
+- **256 tokens: 1,173.0 s = 19.55 min = 0.218 tok/s**
+- GPU ~2.9 s/token; wall **p50 4.537 s, p95 5.044 s** (min 4.122, max 5.338)
+- device **3.96 GB**; peak working set **2,668 MB**; peak paged/commit **6,310 MB**
+- output (1066 chars) is a readable War-and-Peace continuation:
+  “CHAPTER XI / Princess Mary had gone out to the garden…”, with retrieved
+  entities (Princess Mary, Natasha, Sonya, Prince Andrew, Anna Mikhaylovna,
+  Otradnoe). It **continues the novel instead of summarizing** the instruction;
+  quality is coherent but not instruction-following.
+- no needle probe was run; the entity retrieval is qualitative.
+
+Direct 128K decode from checkpoint c7 on the same engine: 64 tokens in 155.0 s
+= **0.413 tok/s**, p50 2.442 s / p95 2.534 s, coherent (Prince Andrew,
+Bagration, Kutuzov).
+
+### Comparison and next edge
+
+| engine | context | decode tok/s |
+|---|---:|---:|
+| llama.cpp baseline | 128K | 19.76 |
+| llama.cpp global-share | 32K | 31.14 |
+| this engine | 128K | **0.413** |
+| this engine | 500K | **0.218** |
+
+The 500K decode exists end-to-end, but it is 143x slower than the 32K
+global-share baseline and 48x slower than the 128K baseline at 128K. The gap is
+architectural, not a wall: 48 visits per token, top-8 experts streamed over PCIe
+(~1 GB/token), host-side grouping 48 times per token, and the prefill attention
+kernel instead of graph48's one-command-buffer fast-attention decode graph
+(25.96 ms/token at 1 key). The next representation is to port graph48's
+persistent-weight fast-attention decode to this checkpoint/state, cache each
+layer's expert union across the three passes, and move the top-8 grouping to the
+GPU. No 40/50 claim.
+
+---
 
 ## M5 addendum (2026-11-29): 500K prefill at 56.2 tok/s
+
+> **Correction (M6):** this section used the pre-fix elementwise shaders. The
+> 56.2 tok/s and the 16K/64K/128K/500K table below skipped the grid tails and
+> are historical, not correctness-valid. The corrected real-prompt 500K prefill
+> is **54.9 tok/s** (M6 above).
 
 ### SWA ring buffer
 

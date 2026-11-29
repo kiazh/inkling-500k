@@ -1,5 +1,38 @@
 # Autonomous log
 
+## 2026-11-29 M6: real 499,995-token prompt, 54.9 tok/s prefill, 500K decode 0.218 tok/s
+
+Found and fixed a **grid-tail bug**: eight elementwise shaders (`fill_zero`,
+`add`, `sigmoid_mul`, `gather_rows`, `scatter_add_rows`, `situ_rows`,
+`add_rows`, `control_apply_inv`) used `gl_GlobalInvocationID.x` with `grid64`'s
+65,535-workgroup X cap. Above m~1,820 the tail tokens were never processed. The
+2K MoE probe failed only the last token (cos 0.936); fixed to cos 1.0 after the
+2D index fix. **All pre-M6 prefill timings at m>~1,820 are invalid**, including
+the M5 500K 56.2 and the 16K 4,495/449 numbers (historical timings of the broken
+graph). 16-token validations were unaffected.
+
+Real prompt: War and Peace + summary instruction, tokenized with llama-tokenize
+to **499,995 tokens** (SHA `1df36ad7…`), coherent prefix/suffix. Corrected
+prefill with real IDs, 16K chunks, 48 visits, ring+share+48-slot checkpoints:
+**9,103.3 s = 54.9 tok/s**, 8.63 GB, checkpoint c30 2,621.66 MB, ring boundary
+2.05e-5; final 16-token CPU check all 48 visits cos 1.0, 0 top-8 mismatches,
+worst 1.477e-2.
+
+500K decode 256 tokens with top-8 expert streaming, one-query attention, IQ4_XS
+head, temp 0.7/top-p 0.9: **1,173.0 s = 0.218 tok/s**, p50 4.537 s / p95 5.044 s,
+device 3.96 GB, peak WS 2,668 MB, peak paged 6,310 MB. Output is readable
+War-and-Peace continuation with retrieved characters (Princess Mary, Natasha,
+Sonya, Prince Andrew, Anna Mikhaylovna, Otradnoe) but it continues the novel
+rather than summarizing. 128K decode on the same engine: 64 tokens in 155.0 s =
+0.413 tok/s. Comparison: llama.cpp 128K 19.76, 32K global-share 31.14; this
+engine 0.413/0.218, i.e. 48x/143x slower. Gap is architectural: 48 visits/token,
+~1 GB/token top-8 PCIe streaming, host grouping 48x/token, prefill attention
+instead of graph48's fast-attention one-buffer decode. Next: port graph48's
+persistent fast-attention decode to this state, cache expert unions per layer,
+GPU-side grouping. No 40/50 claim. Raw: `run69-real500k-fixed.txt`,
+`run70-final-48-cpu-fixed.txt`, `run71-decode256-500k-fixed.txt`,
+`run72-decode64-128k.txt`, `run73-decode1-mem.txt`, `decode500-fixed.txt`.
+
 ## 2026-11-29 M5: 500K prefill at 56.2 tok/s with 48 visits
 
 Landed the two fit kernels. **SWA ring**: 40 SWA visits now use 1,088-key ring
