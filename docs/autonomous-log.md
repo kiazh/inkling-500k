@@ -1,5 +1,36 @@
 # Autonomous log
 
+## 2026-11-29 M5: 500K prefill at 56.2 tok/s with 48 visits
+
+Landed the two fit kernels. **SWA ring**: 40 SWA visits now use 1,088-key ring
+slots (append and window copy interleaved per 64-token block), 55.7 MB total
+instead of 26.2 GB. **Global 11/17 sharing**: pass-1/2 visits of layers 11 and
+17 map to the pass-0 slot; K/V projection, conv, and append are skipped, Q/R/
+sinks/gate/O/FFN/controls still run; shared conv history uses store-last with a
+snapshot restored per shared visit. Global KV drops 8 -> 4 slots: **2.56 GB at
+500K + 56 MB SWA = 2.62 GB**.
+
+**48-slot checkpoint**: 44 used slots + 2 shared-history snapshots, hashed
+payload `kc,vc,hk,hv,hp,hf`; chunk 0 writes, visit 0 is rerun for the ring
+boundary, chunk 1 reloads and continues. Sizes: 227 MB at 16K (ctx 32K),
+730 MB at 128K, 2,619 MB at 500K; write 1.1/3.8/13.8 s, reload 0.36/1.15 s.
+Ring boundary at 16,374: **7.153e-6 cos 1.0**.
+
+Measured 16K-chunk prefill, true 48 visits, full MoE, checkpoints excluded:
+- 16K 62.78 s = 261.0 tok/s, 6.61 GB
+- 32K 136.29 s = 240.4 tok/s
+- 64K 355.29 s = 184.5 tok/s, 6.78 GB
+- 128K 834.05 s = 157.2 tok/s, 6.74 GB
+- **500K 8,903.65 s = 148.4 min = 56.2 tok/s, 8.63 GB** (GPU sum 8,504.84 s)
+
+The 500K wall is 1.41x the 105-min projection; late chunks grow faster than the
+linear global-attention slope (chunk 21 300 -> 433 s). Final 16-token CPU check
+on this exact path: **all 48 visits cos 1.0, 0 top-8 mismatches**, worst
+max_abs 1.477e-2 (blk.3 q4 cluster). This is prefill, not decode; no 40/50
+decode claim. Raw: `run54-48ckpt-500k.txt`, `run52-48ckpt-128k.txt`,
+`run48-48ckpt-64k.txt`, `run47-48ckpt-32k-noval.txt`,
+`run55-final-48-cpu.txt`, `run44-ring-share-cpu.txt`.
+
 ## 2026-11-28 M4: 24-layer full MoE at 449 tok/s; 48 visits still blocked
 
 Ported IQ2_XXS (16), IQ2_XS (17), IQ2_S (22) gate/up and NVFP4 (40) down into

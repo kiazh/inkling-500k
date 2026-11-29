@@ -1,8 +1,10 @@
 #version 450
 
 // Build a per-64-query-block compact KV window for SWA attention.
-// For block b, absolute keys [start .. qlast] are copied to the block's plane
-// [b][kv][0 .. len-1]; keys past len are zeroed. nkeys[b]=len, kbase[b]=start.
+// For block b (absolute block index p.b0 + gl_WorkGroupID.x), absolute keys
+// [start .. qlast] are copied to plane b; keys past len are zeroed.
+// When p.ring != 0, the source cache is a ring of p.max_keys keys and source
+// key j is (start + j) % max_keys.
 layout(local_size_x = 256) in;
 
 layout(binding = 0) readonly buffer K { uint k[]; };
@@ -18,16 +20,18 @@ layout(push_constant) uniform P {
     uint window_cap;
     uint max_keys;
     uint q0;
+    uint ring;
+    uint b0;
 } p;
 
 const uint BQ = 64u;
 
 void main() {
-    uint b = gl_WorkGroupID.x;
+    uint b = p.b0 + gl_WorkGroupID.x;
     uint kv = gl_WorkGroupID.y;
     uint i = gl_WorkGroupID.z * 256u + gl_LocalInvocationID.x;
-    uint qbase = p.q0 + b * BQ;
-    if (b * BQ >= p.n_q) { return; }
+    uint qbase = p.q0 + (b - p.b0) * BQ;
+    if ((b - p.b0) * BQ >= p.n_q) { return; }
     uint qlast = min(qbase + BQ - 1u, p.q0 + p.n_q - 1u);
     uint start = (qbase + 1u > 1024u) ? (qbase + 1u - 1024u) : 0u;
     uint len = qlast - start + 1u;
@@ -36,7 +40,11 @@ void main() {
     if (i < nwords) {
         uint dst = ((b * p.n_kv_heads + kv) * p.window_cap) * 20u + i;
         if (i < len * 20u) {
-            uint src = (kv * p.max_keys + start) * 20u + i;
+            uint j = i / 20u;
+            uint w = i % 20u;
+            uint sk = start + j;
+            if (p.ring != 0u) { sk = sk % p.max_keys; }
+            uint src = (kv * p.max_keys + sk) * 20u + w;
             dk[dst] = k[src];
             dv[dst] = v[src];
         } else {
