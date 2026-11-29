@@ -1574,3 +1574,12 @@ The 25.28 ms / 38.423 tok/s run used the same-warp control variant. The warp-spl
 it remains bit-exact and ctrl-diff is queued to re-prove max_abs 0.0. A final graph run on
 the shipped binary is queued for the next low-VRAM window. Validated standing numbers remain
 38.148 1-key / 31.732 real 4K until that run. No 50 claim.
+
+## 2026-11-28 - M17 final: 38.423 tok/s 1-key, all logits identical
+
+control_gfa bit-exact (0.0), 5.8 -> 3.5 us/direction with barrier, 8 dispatches + 4 barriers
+removed per pass>0; depth_mix3 removes mix3 copy + one barrier/visit. Graph 25.28 GPU/26.03
+total = 38.423 tok/s, token 149877, top5 and every logit identical, cos .9999463. SiTU+down
+and router+route rejected by arithmetic (1.5M redundant ops / redundant top-8 in 168 gu WGs).
+Barrier model corrected: ~1-2 us each, ~1-2 ms total, not 5-7 (lost overlap). Real 4K not
+re-measured; 31.732 stands. Commit d114d90. No 50 claim.

@@ -678,11 +678,14 @@ But **shared codebook is 9% slower** (0.0791 vs 0.0724 ms) - it is already L1-re
 (4-bit, 1.9x), ruled out. Rate correction: IQ2_XS gate/up is **169.5 GB/s** in a dedicated
 window, Q2_0 down (no codebook) ~**100 GB/s**; the codebook is not the limiter. Final
 M16 graph: **25.39 ms GPU / 26.21 ms total = 38.148 tok/s**, token 149877, top5 exact,
-logits identical; **31.732 real 4K**. Commits `4f5dd69`, `cac8e61`. M17: `control_gfa.comp` fuses gain+forget+apply in one workgroup per row (bit-exact
-16-partial tree, same apply expression), saving **4 barriers + 8 dispatches** per pass>0
-visit; `depth_mix3.comp` writes `attn_in`/`k_in`/`v_in` directly, removing the mix3 copy
-group and one barrier per visit. Build clean; waiting on `ctrl-diff` exactness, 1-key
-token/timing, and 4K timing. No 50 claim.
+logits identical; **31.732 real 4K**. Commits `4f5dd69`, `cac8e61`. M17 (`d114d90`): `control_gfa` is **bit-exact (0.0)**, 5.8 -> 3.5 us per direction with a
+barrier, removing 8 dispatches + 4 barriers per pass>0 visit. `depth_mix3` removes the mix3
+copy group and one barrier/visit. Graph: **25.28 ms GPU / 26.03 ms total = 38.423 tok/s**,
+token 149877, top5 and every logit identical, cos 0.9999463. Rejected by arithmetic:
+SiTU+down (1.5M redundant tanh/exp vs 9K) and router+route (redundant top-8 in 168 gu
+workgroups), both cost more than the ~5 us saved. Corrected barrier model: barriers are
+~1-2 us, ~1-2 ms total, not 5-7; the earlier gap was lost overlap. Real 4K was not
+re-measured (41 low-VRAM attempts failed); 31.732 stands. No 50 claim.
 
 Commands:
 
@@ -714,9 +717,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M14 final **1-key 38.148 tok/s** (25.39 GPU/26.21 total), **real 4K
-   31.732**. M16 refuted codebook/pre-dequant; experts near real rate (IQ2_XS 169.5,
-   Q2_0 100). M17: fuse router+route and SiTU+down to cut 3-4 ms overhead. No 50 claim.
+3. Engine Track E: M17 **1-key 38.423 tok/s** (25.28 GPU/26.03 total, logits identical),
+   real 4K 31.732. Control GFA bit-exact 5.8->3.5 us; depth_mix3 removed a copy+barrier.
+   SiTU+down/router+route rejected by arithmetic. Barrier model corrected to ~1-2 ms total.
+   No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
    projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share
@@ -794,7 +798,7 @@ and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/50
 16K = **449 tok/s**; **48 visits 16K = 261 tok/s**; 500K projection **105 min / 79 tok/s**.
 Remaining: SWA ring + 11/17 share (2.68 GB KV, ~8.0 GB total) and the 48-slot checkpoint.
 
-The Rust engine runs the true 48 visits; the **1-key graph is 38.148 tok/s** and the
-**real 4K timing graph is 31.732 tok/s**, with exact token/top5. Q8_0 warp and control
-interleaving are kept; six speculative changes were rejected on measurement. The verified
-external result remains **128K at 19.76 tok/s**.
+The Rust engine runs the true 48 visits; the **1-key graph is 38.423 tok/s** and the
+**real 4K timing graph is 31.732 tok/s**, with identical token/top5/logits. Q8_0 warp,
+control interleave, control_gfa and depth_mix3 are kept; speculative changes were rejected
+on measurement. The verified external result remains **128K at 19.76 tok/s**.
