@@ -1,0 +1,689 @@
+{
+  "schema": "inkling-qa-groundtruth-v1",
+  "name": "war-and-peace-500k",
+  "created": "2026-11-29",
+  "prompt": "fixtures/prompt-500k.txt",
+  "prompt_chars": 1907817,
+  "prompt_tokens": 499995,
+  "selection": {
+    "source": "Project Gutenberg eBook #2600, Maude translation, as shipped in fixtures/prompt-500k.txt",
+    "coverage": "Books One through Ten, ending mid-Book Ten; the prompt does not contain Borodino, Andrei's death, or the epilogue.",
+    "categories": {
+      "named-action": 5,
+      "place": 5,
+      "numeric": 4,
+      "relationship": 3,
+      "summary": 3
+    },
+    "method": "Each passage is located by a unique start marker and an end marker after it, then copied verbatim.  The expected answer must occur in the passage; summary rubrics must have every conjunct represented.",
+    "anti_memorisation": "Questions favour low-salience specifics (a second, a matchmaker, an icon, a huntsman, a post station, an exact debt) over title-level facts.  The three summary questions are the weakest against a pretrained model and are scored only as a rubric, not as proof of reading."
+  },
+  "questions": [
+    {
+      "id": "n01",
+      "category": "named-action",
+      "question": "Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov?",
+      "answer": "Nikolai (Nicholas) Rostov",
+      "answer_rule": "The passage says 'Rostov agreed to be Dolokhov's second'; the same chapter identifies Nicholas Rostov at the club and Nesvitski as Bezukhov's second.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "rostov"
+          ]
+        ],
+        "none_of": [
+          "nesvitski"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 807442,
+          "text": "Despite Denisov's request\nthat he would take no part in the matter, Rostov agreed to be Dolokhov's\nsecond, and after dinner he discussed the arrangements for the duel with\nNesvitski, Bezukhov's second."
+        }
+      ],
+      "depth": 0.42322822367134794,
+      "token_position": 213343,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "n02",
+      "category": "named-action",
+      "question": "Who comes to Princess Mary in a black dress and weepers and kisses her head?",
+      "answer": "Mademoiselle Bourienne",
+      "answer_rule": "The passage says: 'It was Mademoiselle Bourienne in a black dress and weepers. She softly approached Princess Mary, sighed, kissed her, and immediately began to cry.'",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "mademoiselle bourienne",
+            "bourienne"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 1907061,
+          "text": "Someone spoke her name in a soft and tender voice from the garden and\nkissed her head. She looked up. It was Mademoiselle Bourienne in a black\ndress and weepers. She softly approached Princess Mary, sighed, kissed\nher, and immediately began to cry."
+        }
+      ],
+      "depth": 0.9996037355784124,
+      "token_position": 499806,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "n03",
+      "category": "named-action",
+      "question": "Who had hung the little gold icon round Prince Andrew's neck?",
+      "answer": "Princess Mary",
+      "answer_rule": "The passage says the little gold icon was one 'Princess Mary had hung round her brother's neck'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "princess mary",
+            "mary bolkonskaya",
+            "maria bolkonskaya",
+            "mary"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 758847,
+          "text": "The soldiers who had carried Prince Andrew had noticed and taken the\nlittle gold icon Princess Mary had hung round her brother's neck, but\nseeing the favor the Emperor showed the prisoners, they now hastened to\nreturn the holy image."
+        }
+      ],
+      "depth": 0.3977567030800124,
+      "token_position": 200300,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "n04",
+      "category": "named-action",
+      "question": "Who finally caught the old wolf after Karay failed to hold it?",
+      "answer": "Daniel",
+      "answer_rule": "The passage describes Daniel galloping up, falling on the wolf, and seizing her by the ears.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "daniel"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 1312176,
+          "text": "Nicholas neither saw nor heard Daniel until the chestnut, breathing\nheavily, panted past him, and he heard the fall of a body and saw Daniel\nlying on the wolf's back among the dogs, trying to seize her by the\nears. It was evident to the dogs, the hunters, and to the wolf herself\nthat all was now over. The terrified wolf pressed back her ears and\ntried to rise, but the borzois stuck to her. Daniel rose a little, took\na step, and with his whole weight, as if lying down to rest, fell on the\nwolf, seizing her by the ears. Nicholas was about to stab her, but\nDaniel whispered, \"Don't! We'll gag her!\" and, changing his position,\nset his foot on the wolf's neck."
+        }
+      ],
+      "depth": 0.6877892376470071,
+      "token_position": 344822,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "n05",
+      "category": "named-action",
+      "question": "Who intercepted Anatole's note to Natasha and locked Natasha in her room?",
+      "answer": "Marya Dmitrievna (Akhrosimova)",
+      "answer_rule": "The passage names Marya Dmitrievna as the person who intercepts the note, reads it, and locks Natasha in.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "marya dmitrievna",
+            "akhrosimova"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 1540898,
+          "text": "Marya Dmitrievna, having found Sonya weeping in the corridor, made her\nconfess everything, and intercepting the note to Natasha she read it and\nwent into Natasha's room with it in her hand.\n\n\"You shameless good-for-nothing!\" said she. \"I won't hear a word.\"\n\nPushing back Natasha who looked at her with astonished but tearless\neyes, she locked her in; and having given orders to the yard porter to\nadmit the persons who would be coming that evening, but not to let them\nout again, and having told the footman to bring them up to her, she\nseated herself in the drawing room to await the abductors."
+        }
+      ],
+      "depth": 0.8076759982744677,
+      "token_position": 405861,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p01",
+      "category": "place",
+      "question": "In which place did Pierre and Dolokhov fight their duel?",
+      "answer": "Sokolniki (forest)",
+      "answer_rule": "The passage says Pierre and Nesvitski drove to the Sokolniki forest and found Dolokhov, Denisov, and Rostov there.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "sokolniki"
+          ]
+        ],
+        "none_of": [
+          "otradnoe",
+          "bald hills",
+          "povarskaya"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 808576,
+          "text": "Next day, at eight in the morning, Pierre and Nesvitski drove to the\nSokolniki forest and found Dolokhov, Denisov, and Rostov already there."
+        }
+      ],
+      "depth": 0.42382262030372936,
+      "token_position": 213662,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p02",
+      "category": "place",
+      "question": "On which street was the Rostovs' Moscow house?",
+      "answer": "Povarskaya Street",
+      "answer_rule": "The passage places Countess Rostova's big house on the Povarskaya.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "povarskaya"
+          ]
+        ],
+        "none_of": [
+          "otradnoe",
+          "bald hills",
+          "sokolniki"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 85942,
+          "text": "bringing visitors to the Countess Rostova's big house on\nthe Povarskaya, so well known to all Moscow."
+        }
+      ],
+      "depth": 0.04504729751333592,
+      "token_position": 22655,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p03",
+      "category": "place",
+      "question": "What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?",
+      "answer": "Otradnoe",
+      "answer_rule": "The passage says Prince Andrew was driving in the grounds of the Rostovs' house at Otradnoe.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "otradnoe"
+          ]
+        ],
+        "none_of": [
+          "bald hills",
+          "povarskaya",
+          "sokolniki"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 1088630,
+          "text": "Prince Andrew, depressed and preoccupied with the business about which\nhe had to speak to the Marshal, was driving up the avenue in the grounds\nof the Rostovs' house at Otradnoe."
+        }
+      ],
+      "depth": 0.5706155254932732,
+      "token_position": 287414,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p04",
+      "category": "place",
+      "question": "What was the name of Prince Nicholas Bolkonski's country estate?",
+      "answer": "Bald Hills",
+      "answer_rule": "The passage identifies Bald Hills as Prince Nicholas Andreevich Bolkonski's estate.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "bald hills"
+          ]
+        ],
+        "none_of": [
+          "otradnoe",
+          "povarskaya",
+          "sokolniki"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 218901,
+          "text": "At Bald Hills, Prince Nicholas Andreevich Bolkonski's estate, the\narrival of young Prince Andrew and his wife was daily expected"
+        }
+      ],
+      "depth": 0.11473899226183644,
+      "token_position": 58130,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p05",
+      "category": "place",
+      "question": "At which post station was Pierre stranded on his way to Petersburg after the duel?",
+      "answer": "Torzhok",
+      "answer_rule": "The passage says Pierre waited at the Torzhok post station because the postmaster would not supply horses.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "torzhok"
+          ]
+        ],
+        "none_of": [
+          "sokolniki",
+          "otradnoe",
+          "bald hills"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 893418,
+          "text": "After his interview with his wife Pierre left for Petersburg. At the\nTorzhok post station, either there were no horses or the postmaster\nwould not supply them. Pierre was obliged to wait."
+        }
+      ],
+      "depth": 0.46829334260046956,
+      "token_position": 236497,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "num01",
+      "category": "numeric",
+      "question": "How many children had Countess Rostova had?",
+      "answer": "twelve",
+      "answer_rule": "The passage says she was worn out with childbearing--'she had had twelve'.",
+      "match": {
+        "kind": "numeric",
+        "numeric": 12,
+        "unit": "children"
+      },
+      "passages": [
+        {
+          "offset": 86220,
+          "text": "The countess was a woman of about forty-five, with a thin Oriental type\nof face, evidently worn out with childbearing--she had had twelve."
+        }
+      ],
+      "depth": 0.0451930137953483,
+      "token_position": 22724,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "num02",
+      "category": "numeric",
+      "question": "How old was Natasha when her mother said, 'At your age I was married'?",
+      "answer": "sixteen",
+      "answer_rule": "The countess says: 'Natasha, you are sixteen. At your age I was married.'",
+      "match": {
+        "kind": "numeric",
+        "numeric": 16,
+        "unit": "years"
+      },
+      "passages": [
+        {
+          "offset": 1171906,
+          "text": "\"Natasha, you are sixteen. At your age I was married."
+        }
+      ],
+      "depth": 0.6142654143452962,
+      "token_position": 308129,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "num03",
+      "category": "numeric",
+      "question": "How many days after the little princess's death was she buried?",
+      "answer": "three",
+      "answer_rule": "The passage begins: 'Three days later the little princess was buried'.",
+      "match": {
+        "kind": "numeric",
+        "numeric": 3,
+        "unit": "days"
+      },
+      "passages": [
+        {
+          "offset": 846336,
+          "text": "Three days later the little princess was buried, and Prince Andrew went\nup the steps to where the coffin stood, to give her the farewell kiss."
+        }
+      ],
+      "depth": 0.443614875011597,
+      "token_position": 223676,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "num04",
+      "category": "numeric",
+      "question": "How much did Nicholas Rostov owe Dolokhov after the card game?",
+      "answer": "43,000 rubles",
+      "answer_rule": "Dolokhov says 'You owe forty-three thousand, Count'; the score is also called 'the fateful sum of forty-three thousand'.",
+      "match": {
+        "kind": "numeric",
+        "numeric": 43000,
+        "unit": "rubles"
+      },
+      "passages": [
+        {
+          "offset": 878015,
+          "text": "\"You owe forty-three thousand, Count,\" said Dolokhov, and stretching\nhimself he rose from the table."
+        }
+      ],
+      "depth": 0.460219717090266,
+      "token_position": 232183,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "r01",
+      "category": "relationship",
+      "question": "Which of the Rostov daughters was the elder?",
+      "answer": "Vera",
+      "answer_rule": "The passage calls Vera 'the handsome elder daughter, Countess Vera'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "vera"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 106040,
+          "text": "\"Yes, I was brought up quite differently,\" remarked the handsome elder\ndaughter, Countess Vera, with a smile."
+        }
+      ],
+      "depth": 0.055581850879827574,
+      "token_position": 28042,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "r02",
+      "category": "relationship",
+      "question": "What was Sonya's relationship to the Rostov family?",
+      "answer": "She was the count's niece (Natasha's cousin).",
+      "answer_rule": "The passage calls Sonya 'the count's fifteen-year-old niece'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "niece",
+            "cousin"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 97292,
+          "text": "Meanwhile the younger generation: Boris, the officer, Anna Mikhaylovna's\nson; Nicholas, the undergraduate, the count's eldest son; Sonya, the\ncount's fifteen-year-old niece, and little Petya, his youngest boy"
+        }
+      ],
+      "depth": 0.05099650543002814,
+      "token_position": 25710,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "r03",
+      "category": "relationship",
+      "question": "Which of Prince Vasili Kuragin's sons was the younger?",
+      "answer": "Anatole",
+      "answer_rule": "The passage calls Anatole 'your youngest' in Anna Pavlovna's speech to Prince Vasili; his brother is Hippolyte.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "anatole"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 13580,
+          "text": "I don't\nspeak of Anatole, your youngest."
+        }
+      ],
+      "depth": 0.007118083128518092,
+      "token_position": 3564,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "s01",
+      "category": "summary",
+      "question": "Summarize what happens to Prince Andrew at the battle of Austerlitz.",
+      "answer": "Andrew seizes the standard and leads the battalion forward; he is hit and falls, sees the lofty sky, and Napoleon later looks down at him.",
+      "answer_rule": "Rubric: Austerlitz, Andrew/Bolkonski, standard/flag, wound/fall, sky, Napoleon.  All six must appear.",
+      "match": {
+        "kind": "rubric",
+        "all_of": [
+          [
+            "austerlitz"
+          ],
+          [
+            "andrew",
+            "bolkonski"
+          ],
+          [
+            "standard",
+            "flag",
+            "banner",
+            "colors",
+            "colours"
+          ],
+          [
+            "wound",
+            "wounded",
+            "wounds",
+            "wounding",
+            "hit",
+            "fell",
+            "falling",
+            "bleeding",
+            "struck",
+            "strike",
+            "injured",
+            "injury"
+          ],
+          [
+            "sky",
+            "heavens"
+          ],
+          [
+            "napoleon",
+            "bonaparte"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 723596,
+          "text": "Hurrah!\" shouted Prince Andrew, and, scarcely able to hold up the heavy\nstandard, he ran forward with full confidence that the whole battalion\nwould follow him.\n\nAnd really he only ran a few steps alone. One soldier moved and then\nanother and soon the whole battalion ran forward shouting \"Hurrah!\" and\novertook him. A sergeant of the battalion ran up and took the flag that\nwas swaying from its weight in Prince Andrew's hands, but he was\nimmediately killed. Prince Andrew again seized the standard and,\ndragging it by the staff, ran on with the battalion."
+        },
+        {
+          "offset": 661718,
+          "text": "In the highest army circles from midday on the nineteenth, a\ngreat, excitedly bustling activity began which lasted till the morning\nof the twentieth, when the memorable battle of Austerlitz was fought."
+        },
+        {
+          "offset": 725464,
+          "text": "But Prince Andrew did not see how it ended. It\nseemed to him as though one of the soldiers near him hit him on the head\nwith the full swing of a bludgeon. It hurt a little, but the worst of it\nwas that the pain distracted him and prevented his seeing what he had\nbeen looking at.\n\n\"What's this? Am I falling? My legs are giving way,\" thought he, and\nfell on his back."
+        },
+        {
+          "offset": 726048,
+          "text": "Above him there was now nothing but the sky--the\nlofty sky, not clear yet still immeasurably lofty, with gray clouds\ngliding slowly across it. \"How quiet, peaceful, and solemn; not at all\nas I ran,\" thought Prince Andrew--\"not as we ran, shouting and fighting,\nnot at all as the gunner and the Frenchman with frightened and angry\nfaces struggled for the mop: how differently do those clouds glide\nacross that lofty infinite sky! How was it I did not see that lofty sky\nbefore? And how happy I am to have found it at last! Yes! All is vanity,\nall falsehood, except that infinite sky. There is nothing, nothing, but\nthat. But even it does not exist, there is nothing but quiet and peace.\nThank God!...\""
+        },
+        {
+          "offset": 754398,
+          "text": "was Napoleon--his hero--but at that moment Napoleon seemed to him such a\nsmall, insignificant creature compared with what was passing now between\nhimself and that lofty infinite sky with the clouds flying over it."
+        }
+      ],
+      "depth": 0.37927956402527074,
+      "token_position": 191134,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "s02",
+      "category": "summary",
+      "question": "Summarize the duel between Pierre and Dolokhov and its immediate cause.",
+      "answer": "Pierre challenges Dolokhov after an insult and suspicion of Helene's guilt; they fight with pistols at Sokolniki, and Pierre wounds Dolokhov.",
+      "answer_rule": "Rubric: Pierre, Dolokhov, duel, Sokolniki, pistol, blood/wound, and a cause (insult or Helene/wife/guilt).  All seven must appear.",
+      "match": {
+        "kind": "rubric",
+        "all_of": [
+          [
+            "pierre"
+          ],
+          [
+            "dolokhov"
+          ],
+          [
+            "duel"
+          ],
+          [
+            "sokolniki"
+          ],
+          [
+            "pistol",
+            "pistols",
+            "firearm",
+            "firearms",
+            "gun",
+            "guns",
+            "shot"
+          ],
+          [
+            "blood",
+            "bloody",
+            "bleeding",
+            "bled",
+            "wound",
+            "wounded",
+            "wounds",
+            "wounding",
+            "hit",
+            "injured",
+            "injury"
+          ],
+          [
+            "insult",
+            "wife",
+            "helene",
+            "guilt",
+            "unfaithful"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 807186,
+          "text": "At the very instant he did this and uttered those words, Pierre felt\nthat the question of his wife's guilt which had been tormenting him the\nwhole day was finally and indubitably answered in the affirmative. He\nhated her and was forever sundered from her. Despite Denisov's request\nthat he would take no part in the matter, Rostov agreed to be Dolokhov's\nsecond, and after dinner he discussed the arrangements for the duel with\nNesvitski, Bezukhov's second."
+        },
+        {
+          "offset": 808576,
+          "text": "Next day, at eight in the morning, Pierre and Nesvitski drove to the\nSokolniki forest and found Dolokhov, Denisov, and Rostov already there."
+        },
+        {
+          "offset": 809736,
+          "text": "When all was ready, the sabers stuck in the snow to mark the barriers,\nand the pistols loaded, Nesvitski went up to Pierre.\n\n\"I should not be doing my duty, Count,\" he said in timid tones, \"and\nshould not justify your confidence and the honor you have done me in\nchoosing me for your second, if at this grave, this very grave, moment I\ndid not tell you the whole truth. I think there is no sufficient ground\nfor this affair, or for blood to be shed over it.... You were not right,\nnot quite in the right, you were impetuous...\"\n\n\"Oh yes, it is horribly stupid,\" said Pierre.\n\n\"Then allow me to express your regrets, and I am sure your opponent will\naccept them,\" said Nesvitski (who like the others concerned in the\naffair, and like everyone in similar cases, did not yet believe that the\naffair had come to an actual duel). \"You know, Count, it is much more\nhonorable to admit one's mistake than to let matters become irreparable.\nThere was no insult on either side. Allow me to convey....\"\n\n\"No! What is there to talk about?\" said Pierre. \"It's all the same....\nIs everything ready?\" he added. \"Only tell me where to go and where to\nshoot,\" he said with an unnaturally gentle smile.\n\nHe took the pistol in his hand and began asking about the working of the\ntrigger"
+        },
+        {
+          "offset": 813783,
+          "text": "He was pressing one hand to his left side, while the other clutched his\ndrooping pistol. His face was pale. Rostov ran toward him and said\nsomething.\n\n\"No-o-o!\" muttered Dolokhov through his teeth, \"no, it's not over.\" And\nafter stumbling a few staggering steps right up to the saber, he sank on\nthe snow beside it. His left hand was bloody"
+        }
+      ],
+      "depth": 0.4230940388936675,
+      "token_position": 213279,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "s03",
+      "category": "summary",
+      "question": "Summarize the Natasha-Anatole episode: how they meet, what they plan, and why it fails.",
+      "answer": "Natasha meets Anatole at the opera; he sends her a letter and they plan to elope, but Marya Dmitrievna stops it and Anatole is already married.",
+      "answer_rule": "Rubric: Natasha, Anatole, opera/theatre, letter/note, elopement, Marya Dmitrievna, already married.  All seven must appear.",
+      "match": {
+        "kind": "rubric",
+        "all_of": [
+          [
+            "natasha"
+          ],
+          [
+            "anatole"
+          ],
+          [
+            "opera",
+            "theatre",
+            "theater"
+          ],
+          [
+            "letter",
+            "note"
+          ],
+          [
+            "elope",
+            "elopement",
+            "run away",
+            "carry her off",
+            "abduct",
+            "abduction",
+            "kidnap",
+            "kidnapping",
+            "carry off",
+            "carried her off",
+            "carried off",
+            "carrying off"
+          ],
+          [
+            "marya dmitrievna",
+            "akhrosimova"
+          ],
+          [
+            "married",
+            "wed",
+            "wedded"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 1462384,
+          "text": "That evening the Rostovs went to the Opera, for which Marya Dmitrievna\nhad taken a box."
+        },
+        {
+          "offset": 1481933,
+          "text": "Let me introduce my brother to you,\" said Helene, her eyes shifting\nuneasily from Natasha to Anatole.\n\nNatasha turned her pretty little head toward the elegant young officer\nand smiled at him over her bare shoulder. Anatole, who was as handsome\nat close quarters as at a distance, sat down beside her"
+        },
+        {
+          "offset": 1513715,
+          "text": "He would steal her away and\ncarry her off to the ends of the earth."
+        },
+        {
+          "offset": 1514091,
+          "text": "On returning late in the evening Sonya went to Natasha's room, and to\nher surprise found her still dressed and asleep on the sofa. Open on the\ntable, beside her lay Anatole's letter."
+        },
+        {
+          "offset": 1540898,
+          "text": "Marya Dmitrievna, having found Sonya weeping in the corridor, made her\nconfess everything, and intercepting the note to Natasha she read it and\nwent into Natasha's room with it in her hand.\n\n\"You shameless good-for-nothing!\" said she. \"I won't hear a word.\"\n\nPushing back Natasha who looked at her with astonished but tearless\neyes, she locked her in; and having given orders to the yard porter to\nadmit the persons who would be coming that evening, but not to let them\nout again, and having told the footman to bring them up to her, she\nseated herself in the drawing room to await the abductors."
+        },
+        {
+          "offset": 1550746,
+          "text": "who was already\nsecretly married (as Pierre knew), and should be so in love with him as\nto agree to run away with him"
+        }
+      ],
+      "depth": 0.7665221559510162,
+      "token_position": 384789,
+      "token_position_method": "llama-tokenize prefix count"
+    }
+  ]
+}

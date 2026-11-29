@@ -2633,6 +2633,39 @@ Next: detokenize the same ids with chat::detokenize and with Detok and compare
 (the ??? runs and Par?s are multi-byte UTF-8 split across tokens); then re-run
 the four 500K questions at budget 0/32/96.
 
+## 2026-11-29 - ground-truth Q&A gate for the real 500K prompt
+
+Built `fixtures/qa-groundtruth-500k.json`: 20 questions whose answers are
+verifiable from `fixtures/prompt-500k.txt` itself, not from synthetic facts.
+Every question stores one or more verbatim passages, the character offset, the
+document depth and the exact prefix token count.
+
+The prompt is Books One through Ten and stops mid-Book Ten (Princess Mary at
+the window), so Borodino, Andrei's death and the epilogue are absent. The set
+stops at 99.96% depth and deliberately includes one question there
+(Mademoiselle Bourienne in black dress and weepers); it does not ask about
+events the document does not contain. Categories: 5 named-action, 5 place,
+4 numeric, 3 relationship, 3 summary. Low-salience specifics were preferred
+(the second, the icon, Daniel the huntsman, Torzhok, the 43,000-rouble debt).
+
+`scripts/qa-groundtruth.py` scores:
+- exact/normalised strings, aliases (Andrei/André, Pyotr/Pierre, etc.);
+- digits and English number words (43,000 == forty-three thousand);
+- negated distractors ("not Nesvitski, but Rostov") and `none_of`;
+- conjunctive rubrics for the three summaries.
+`--self-test` covers 68 known-good, known-bad, truncated, alias, number-word
+and negation cases; the role-swapped negated probe must fail.
+
+`scripts/build-qa-groundtruth.py` regenerates the fixture from unique passage
+markers and aborts on ambiguity. Verification:
+
+`python scripts/qa-groundtruth.py --verify --tokenizer build\llama-b12810-xkv\build-vulkan\bin\llama-tokenize.exe`
+-> 20/20 passages byte-identical, every answer supported, all token positions
+exact. `--verify` without the tokenizer needs no model and no GPU.
+
+No GPU, no model inference. Next gate: score the next 500K serve transcript
+with `--gate 20` and log per-category results; a full run must be 20/20.
+
 ## 2026-11-29 - Unbound load unblocked: derived BF16-sink GGUF (8.3469 GB)
 
 The audit b7fc7d9 identified the real blocker: 32 BF16-only tensors were Q8_0
