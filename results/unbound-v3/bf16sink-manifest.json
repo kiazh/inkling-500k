@@ -1,0 +1,82 @@
+{
+ "source": "C:\\Users\\kiash\\inkling-500k\\models\\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf",
+ "source_size": 8345097152,
+ "source_sha256": "4a6d5a20f646ecb2adf06f10c17ab7c76c980903db0ae1d8f83dad75f3611029",
+ "output": "C:\\Users\\kiash\\inkling-500k\\models\\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K-BF16sink.gguf",
+ "output_size": 8346894272,
+ "output_gb": 8.346894272,
+ "output_gib": 7.77365106344223,
+ "output_sha256": "3fd0e93c06f8e4ed8405c19e272bf51644d5a9e26fa26b7627c7b80c60cff083",
+ "max_gb": 8.4,
+ "fits": true,
+ "n_tensors": 704,
+ "targets": 32,
+ "target_rule": {
+  "blk.{0..23}.attn_sink_proj.weight": "Q8_0 -> BF16",
+  "blk.{5,11,17,23}.attn_{k,v}_conv_proj.weight": "Q8_0 -> BF16"
+ },
+ "growth_bytes": 1797120,
+ "header_bytes_changed": 1803,
+ "type_words_changed": 32,
+ "offset_words_changed": 687,
+ "data_start": 11977664,
+ "alignment": 32,
+ "checks": [
+  {
+   "check": "tensor count",
+   "ok": true,
+   "detail": "704 -> 704"
+  },
+  {
+   "check": "names and offset order identical",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "dims identical",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "data_start unchanged",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "alignment unchanged",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "types: 32 BF16, 672 unchanged",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "check": "metadata keys identical",
+   "ok": true,
+   "detail": "63 keys"
+  },
+  {
+   "check": "metadata values identical (full arrays)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "offsets aligned, non-overlapping, payload ends at EOF",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "check": "672 unchanged tensors byte-identical; 32 targets changed",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "check": "size <= 8.4 GB",
+   "ok": true,
+   "detail": "8,346,894,272 bytes = 8.3469 GB = 7.7737 GiB"
+  }
+ ],
+ "ok": true
+}

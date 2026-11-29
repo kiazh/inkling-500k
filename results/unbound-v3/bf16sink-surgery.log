@@ -1,0 +1,21 @@
+source models\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf
+size 8,345,097,152  tensors 704  data_start 11977664  align 32
+targets 32 (24 sink + 8 k/v conv_proj), growth 1,797,120 bytes
+expected output 8,346,894,272 bytes = 8.3469 GB
+header: 1803 bytes changed (32 type, 687 offsets), metadata bytes unchanged
+wrote models\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K-BF16sink.gguf (8,346,894,272 bytes)
+PASS tensor count - 704 -> 704
+PASS names and offset order identical
+PASS dims identical
+PASS data_start unchanged
+PASS alignment unchanged
+PASS types: 32 BF16, 672 unchanged
+PASS metadata keys identical - 63 keys
+PASS metadata values identical (full arrays)
+PASS offsets aligned, non-overlapping, payload ends at EOF
+PASS 672 unchanged tensors byte-identical; 32 targets changed
+PASS size <= 8.4 GB - 8,346,894,272 bytes = 8.3469 GB = 7.7737 GiB
+manifest results\unbound-v3\bf16sink-manifest.json
+tsv      results\unbound-v3\bf16sink-manifest.tsv
+output sha256 3fd0e93c06f8e4ed8405c19e272bf51644d5a9e26fa26b7627c7b80c60cff083
+RESULT: PASS
