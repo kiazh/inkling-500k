@@ -1250,6 +1250,9 @@ mod engine {
             let fast = if use_fast { Some(run(true, "fast")?) } else { None };
             let (m12, _, c12) = chain_diff(&slow1, &slow2);
             eprintln!("  slow repeat: max_abs {m12:.3e} cos {c12:.9}");
+            if !c12.is_finite() || c12 < 0.999 {
+                eprintln!("  WARN: the dynamic path is not repeatable; answers may be invalid");
+            }
             let dir = Path::new(r"..\results\raw\serve-500k");
             fs::create_dir_all(dir)?;
             fs::write(dir.join("check16k-slow.f32"), f32_bytes(&slow1))?;
@@ -1257,7 +1260,7 @@ mod engine {
             if let Some(f) = &fast {
                 let (mf, _, cf) = chain_diff(f, &slow1);
                 eprintln!("  fast vs slow: max_abs {mf:.3e} cos {cf:.9}");
-                if cf < 0.9999 || mf > 2e-2 {
+                if !cf.is_finite() || cf < 0.9999 || !mf.is_finite() || mf > 2e-2 {
                     eprintln!("  WARN: fast attention mismatch; using attn_prefill_1");
                     use_fast = false;
                 }
