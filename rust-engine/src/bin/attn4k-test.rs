@@ -19,6 +19,7 @@ const ATTN_FAST_SPV: &[u8] = include_bytes!("../../shaders/attn_fast.spv");
 const ATTN_FAST_COMBINE_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_combine.spv");
 const ATTN_FAST_B_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_b.spv");
 const ATTN_FAST_SMEM_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_smem.spv");
+const ATTN_FAST3_SPV: &[u8] = include_bytes!("../../shaders/attn_fast3.spv");
 const REL_BIAS_TABLE_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_table.spv");
 
 #[repr(C)]
@@ -197,6 +198,7 @@ fn main() -> Result<()> {
     let fast = std::env::args().any(|a| a == "--fast");
     let bias_table = std::env::args().any(|a| a == "--bias-table");
     let smem = std::env::args().any(|a| a == "--smem");
+    let fast3 = std::env::args().any(|a| a == "--fast3");
     let chunk_keys: usize = std::env::args()
         .position(|a| a == "--chunk")
         .and_then(|i| std::env::args().nth(i + 1))

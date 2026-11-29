@@ -1,0 +1,7 @@
+# attn4k fast3 (3 Q heads per KV-head workgroup), captured from the console 2026-11-28 19:29
+# command: attn4k-test.exe <model> --keys N [--window W] --fast3 --chunk C
+4096 fast3 chunk 512   gpu 4.878 ms (best of 5), KV 5.00 MiB, 1.1 GB/s  max_abs 7.747e-8 rel 2.118e-6  PASS
+4096 fast3 chunk 128   gpu 4.600 ms (best of 5), KV 5.00 MiB, 1.1 GB/s  max_abs 7.747e-8 rel 2.118e-6  PASS
+1024 fast3 chunk 128   gpu 1.295 ms (best of 5), KV 1.25 MiB, 1.0 GB/s  max_abs 8.641e-8 rel 1.034e-6  PASS
+1024 fast3 chunk 512   gpu 1.622 ms (best of 5), KV 1.25 MiB, 0.8 GB/s  max_abs 8.641e-8 rel 1.034e-6  PASS
+# reference (attn_fast, same window class): 4096 0.248-0.297 ms, 1024 0.169-0.186 ms

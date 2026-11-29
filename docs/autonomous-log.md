@@ -1403,6 +1403,11 @@ second kernel. No tok/s change; graph stays 37.434 / 31.732. Next: a different e
 representation (codebook loads per value, dequantized hot-expert tile), not a remap.
 Raw: results/raw/m15/.
 
+M15 attention: 3 Q heads per KV-head workgroup (attn_fast3) is numerically correct
+(rel 2.1e-6) but 18x slower (4.60-4.88 vs 0.25 ms at 4096; 1.30-1.62 vs 0.17-0.19 at
+1024). Per-head state arrays plus three clustered reductions per key serialize it.
+The one-head, four-cluster attn_fast stays. Raw: results/raw/m15/attn-fast3.txt.
+
 ## 2026-11-28 - decode M14: 34.995 tok/s on the attention stub
 
 One-buffer 48 visits: 28.58 ms = 34.995 tok/s; token 149877, top5 identical, final-norm
