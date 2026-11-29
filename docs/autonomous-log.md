@@ -2144,3 +2144,19 @@ V or one-load-per-dim V. The token is now ~190 ms visit graph + ~45 ms
 attention, so the visit graph is the larger lever. Raw:
 results/raw/serve-500k/bench-attn2-final.txt, run71-2pass-*,
 transcript-2pass.txt, check16k-fast2.f32, attn16-fast2.f32.
+
+## 2026-11-29 - two-pass attention: 260 -> 44.8 ms, decode 4.05 tok/s; visits now dominate
+
+a80f7c5. Per visit at 499,995 keys (best of 5): attn_scores 1.32 ms (one thread per
+(kv head, key), 3 Q-head scores per 80 B q4 key, bias+tau); attn_stats 0.32 (WG per head
+per 2048-key block, block max/sumexp); attn_stats_reduce 0.09 + sink; attn_vsum 3.78
+(128-thread WG per 2 kv x 8192-key chunk, 2 dims/thread, 512 weights in shared, q4 V read
+once per kv head); attn_vsum_reduce 0.10. One visit 5.60 ms; 8 global visits 44.8 ms,
+12% over the 40 ms gate. V variants 1/2/4 dims = 5.07/3.78/3.88 ms; 2-dim shipped.
+Correctness: fast2 vs fast1 max_abs 5.186e-5, cos 1.000000000; fast1 vs slow 6.89e-5.
+Integrated full 499,995: **4.05 tok/s, 236 ms/token** (p50 236, p95 241), device 8.31 GB.
+
+BOTTLENECK MOVED: visit graph ~190 ms of 236 ms = ~4.0 ms/visit, vs graph48's 0.53
+ms/visit (25.28 ms for 48). A 7.5x per-visit gap is now worth more than attention. Staged
+gates: visits <=60 ms -> 9.4 tok/s; <=30 -> 13.2; <=20 + attention <=20 -> 25. Attention's
+4.8 ms gap is attn_vsum at ~85 GB/s for 320 MB of q4 V. Docs and handoff updated. No 50.
