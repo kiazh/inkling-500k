@@ -1471,3 +1471,16 @@ Real --ctx 4096 timing graph 30.65/31.51 ms = 31.732 tok/s. Kept Q8_0 warp dense
 <=3.6e-7) and control interleave (12 -> 4 barriers per pass>0). Rejected on measurement:
 bias table, smem K/V tiles, compute-only barrier, NVFP4 packed codebook, 64 MB staging.
 Ablation profile refresh running. No 50 claim.
+
+## 2026-11-28 - full 48-visit prefill: 261 tok/s, 500K projection 105 min
+
+24-pass-0 full MoE 16K: 36,476.8 ms = 449 tok/s (chunk1 398); top-8 0 mismatches, attention
+<1e-5, worst stage <=2e-3 except blk.3 q4 cluster. True 48 visits 16K: 62,718.3 ms = 261
+tok/s (GPU 51,430.2), 8.40 GB; all 48 visits cos 1.0, 0 id mismatches, worst 1.477e-2.
+Projection wall_c = 53.34 + 9.38*(c+1) s: 64K 307 s/213, 128K 764 s/171, 500K 6,306 s =
+105 min/79 tok/s.
+
+500K fit edge: 8 global 5.24 GB + 40 SWA 26.2 GB vs 9.26 GB idle. SWA ring 1,088 keys
+(56 MB) + share 11/17 (8->4, 2.62 GB) = 2.68 GB KV, ~8.0 GB total. M5 launched: SWA ring,
+11/17 share, 48-slot checkpoint, chunk1, 64K/128K/500K. Decode M15 waits. Commits 70ff37d,
+2c14200. No 50 claim (prefill only).
