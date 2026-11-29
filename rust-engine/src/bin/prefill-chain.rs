@@ -4190,7 +4190,8 @@ fn main() -> Result<()> {
     if visits48 {
         let dir48 = std::path::Path::new(r"..\results\raw\prefill-chain");
         std::fs::create_dir_all(dir48)?;
-        let tag = "c0";
+        let tag = args.iter().position(|a| a == "--ckpt-tag")
+            .and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "c0".to_string());
         let t_ck = Instant::now();
         let mut ck_bytes = 0usize;
         let mut ck_slots = 0usize;
