@@ -2790,3 +2790,17 @@ the reader's (writer line ~3377 dir.join(name); reader uses
 ..\results\raw\prefill-chain). Next: print the writer's dir and tag, point
 serve at it, then run the 20-question set and score with
 scripts/qa-groundtruth.py. No score, no gate, no 500K launch.
+
+## 2026-11-30 - transcript sampler header fixed; 16K-local fixture deliberately not fabricated
+
+serve-500k.rs:2587 printed the literal "greedy" regardless of settings even though
+the decode samples whenever temp > 0 (line ~2624). The header now prints
+"sampler: temp <t> top_p <p> (sampled)" or "greedy (temp 0)". Decode logic
+unchanged; temp 0.6 was honoured all along.
+The 16K-local 8-10 question fixture was NOT written: every question needs a
+verbatim passage and an exact token position < 16384 verified against
+fixtures/prompt-500k.txt, and writing one blind would repeat exactly the
+out-of-context error being fixed (the 20-set spans depths to 99.96%). No score,
+no repeat-penalty flag yet, no 500K prefill. Next: read the first ~16K tokens,
+extract Book One ch.1-6 passages with token offsets, verify, then run the four
+cells and score with --fixture fixtures/qa-gt16k.json.

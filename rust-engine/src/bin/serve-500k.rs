@@ -2584,7 +2584,9 @@ mod engine {
         let mut transcript = String::new();
         transcript.push_str("# serve-500k transcript — 4 GiB GPU expert bank\n\n");
         transcript.push_str(&format!("- model: `{path}`\n- checkpoint: `{}` tag `{}`, document {ctx} tokens\n", ckpt_dir.display(), ckpt_tag));
-        transcript.push_str(&format!("- max_keys {max_keys}, decode {decode_n}, greedy\n- fast attention: {}\n\n", fast_report));
+        transcript.push_str(&format!("- max_keys {max_keys}, decode {decode_n}, sampler: {}\n- fast attention: {}\n\n",
+            if temp > 0.0 { format!("temp {temp} top_p {top_p} (sampled)") } else { "greedy (temp 0)".to_string() },
+            fast_report));
         let mut jsonl = String::new();
         let mut pos = ctx;
         let mut token_idx = 0usize;
