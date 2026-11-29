@@ -1484,3 +1484,11 @@ Projection wall_c = 53.34 + 9.38*(c+1) s: 64K 307 s/213, 128K 764 s/171, 500K 6,
 (56 MB) + share 11/17 (8->4, 2.62 GB) = 2.68 GB KV, ~8.0 GB total. M5 launched: SWA ring,
 11/17 share, 48-slot checkpoint, chunk1, 64K/128K/500K. Decode M15 waits. Commits 70ff37d,
 2c14200. No 50 claim (prefill only).
+
+## 2026-11-28 - M15 expert fast28 bit-identical; Q2 warp rejected
+
+q2_0/nvfp4_dyn_fast28 (28 rows/WG in two 14-row batches, same mapping/dequant) is
+bit-identical vs the 14-row kernel (max_abs 0.0) on real expert rows and halves the per-WG
+x re-stage; waiting GPU to measure. Q2_0 warp remap is correct (1.5e-7) but 2x slower;
+rejected and not extended. Head variants 1.79-1.99 ms; 2-row/warp 3.7% faster, not
+shipped; head pinned ~1.86 ms / 132 GB/s. No new tok/s; 31.732 real 4K stands.
