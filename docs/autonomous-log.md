@@ -2109,3 +2109,23 @@ Binary: `target-serve/release/serve-500k.exe`. Raw: `results/raw/serve-500k/`
 (run70b greedy, run70c sampled, run70d-114k, ref16k, check16k, attn16, dumps,
 transcripts). Gate report: `scripts/serve-500k-report.py`. Doc:
 `docs/serve-500k.md`.
+
+## 2026-11-29 - integrated 500K decode: 0.218 -> 3.13 tok/s (14.4x); gate 25 not met
+
+serve-500k (6f8eb58): graph48 attn_fast + attn_fast_combine ported into the 48-slot decode
+with one command buffer per token. A/B at 114,688 tokens: 1.75 -> 4.38 tok/s (2.50x); 16K
+fast vs slow cos 1.000000000, max_abs 6.890e-5. Full 499,995: 3.13 tok/s, 320 ms/token,
+p50 319 ms. GPU-side top-8 grouping (slot_lookup, expert_gather); host recording 0.9-1.0
+ms/token. 4 GiB expert bank: 3.35 GB static + 16 LRU slots/layer = 4.29 GB; greedy 500K
+98.2-98.8% hit, 11.0-16.6 MB/token cold (gate 25 MB); sampled 0.7/0.9 only 93.3% / 60.7 MB
+because the 32K pin does not cover sampled routing. Device 8.27 GB (gate 9.5). Two bugs
+fixed: gu GEMV must read RMS-normalised dfn; Q2_0 down bank needs graph48's 20-byte layout
+(payload at byte 2). FFN now cos 1.0, max_abs 3.8e-6.
+
+GATE FAIL: 3.13 vs 25 tok/s. Localised to one kernel: attn_fast does one
+subgroupClusteredAdd per key = 96M reductions/token (8 global visits x 24 heads x 499,995)
+at ~20 GB/s = ~260 ms of the 320 ms token; the 48-slot visit graph is ~60 ms. 25 tok/s
+needs reduction-free two-pass attention (~20 ms; 384 MB score buffer is ~3 ms of traffic at
+255 GB/s) plus graph48-style visit fusion (~20 ms). Neither is in this binary. Output
+coherent at "Leo Tolstoy." then repetition; no chat turn marker. Docs and handoff updated.
+No 50 claim.
