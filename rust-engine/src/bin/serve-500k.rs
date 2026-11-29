@@ -54,8 +54,8 @@ mod engine {
     const NVFP4_FAST2_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast2.spv");
 
     const FCHUNK: usize = 2048;
-    const TAIL_SLOTS: usize = 16;
-    const BANK_BUDGET: u64 = 4 * 1024 * 1024 * 1024;
+    const TAIL_SLOTS: usize = 30;
+    const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024;
 
     const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
     const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
@@ -84,6 +84,8 @@ mod engine {
     const A_HIST: u32 = 1 << 15;
 
     fn abl(b: u32) -> bool { ABL.load(std::sync::atomic::Ordering::Relaxed) & b != 0 }
+
+    static RPT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
     fn abl_name(name: &str) -> Option<u32> {
         Some(match name {
@@ -366,7 +368,7 @@ mod engine {
     impl Attn2 {
         fn new(gpu: &Gpu, chain: &Chain, max_keys: usize, swa: bool) -> Result<Self> {
             let scores = buf(gpu, (NH * max_keys * 4) as u64)?;
-            let n_blocks_max = (max_keys + ATTN_BLOCK - 1) / ATTN_BLOCK;
+            let n_blocks_max = (max_keys + 255) / 256;
             let n_chunks_max = (max_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
             let part = buf(gpu, (NH * n_blocks_max * 2 * 4) as u64)?;
             let stats = buf(gpu, (NH * 2 * 4) as u64)?;
@@ -382,8 +384,8 @@ mod engine {
             for l in &chain.layers {
                 if l.is_swa != swa { per_layer.push(None); continue; }
                 let (kb, vb) = if swa { (&acts.wck, &acts.wcv) } else { (&l.kcache, &l.vcache) };
-                let ps = gpu.pipe(SCORES_SPV, 5, 40)?;
-                gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores]);
+                let ps = gpu.pipe(SCORES_SPV, 6, 40)?;
+                gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part]);
                 let pv = gpu.pipe(VSUM_SPV, 4, 24)?;
                 gpu.bind(&pv, &[&scores, vb, &stats, &vpart]);
                 per_layer.push(Some((ps, pv)));
@@ -403,7 +405,7 @@ mod engine {
             } else {
                 (q0 as u32, tau_of(q0, TAU_ALPHA) as f32)
             };
-            let n_blocks = (n_keys + ATTN_BLOCK - 1) / ATTN_BLOCK;
+            let n_blocks = (n_keys + 255) / 256;
             let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
             let sp = ScorePush {
                 n_keys: n_keys as u32, max_keys: self.max_keys as u32,
@@ -412,10 +414,6 @@ mod engine {
                 tau, query_pos: qpos, n_rep: 3,
             };
             gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((n_keys + 255) / 256) as u32, NKV as u32, 1));
-            gpu.barrier(cmd);
-            let st = StatsPush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
-                n_heads: NH as u32, block_keys: ATTN_BLOCK as u32, n_blocks: n_blocks as u32 };
-            gpu.dispatch(cmd, &self.p_stats, bytemuck::bytes_of(&st), ((NH * n_blocks) as u32, 1, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_sred,
                 bytemuck::bytes_of(&StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 }),
@@ -1083,6 +1081,7 @@ mod engine {
             if v.pass > 0 && !abl(A_CTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
             }
             if !abl(A_ROUTER) {
+            for _ in 0..RPT.load(std::sync::atomic::Ordering::Relaxed) {
             gpu.dispatch(cmd, l.p_ffnnorm.as_ref().unwrap(),
                 bytemuck::bytes_of(&RmsPush { n: 2304, eps: l.eps, row0: 0 }), (1, 1, 1));
             gpu.barrier(cmd);
@@ -1091,6 +1090,7 @@ mod engine {
             gpu.dispatch(cmd, &bank.p_route,
                 bytemuck::bytes_of(&RoutePush { n_expert: 128, n_used: 8, w_scale: 8.0 }), (1, 1, 1));
             gpu.barrier(cmd);
+            }
             }
             if !abl(A_LOOKUP) {
             gpu.dispatch(cmd, &bank.p_slot,
@@ -1464,44 +1464,38 @@ mod engine {
         let q0 = ctx - 1;
         let li = 5usize;
         let (ps, pv) = attn2.per_layer[li].as_ref().unwrap();
-        let n_blocks = (n_keys + ATTN_BLOCK - 1) / ATTN_BLOCK;
+        let n_blocks = (n_keys + 255) / 256;
         let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
         let sp = ScorePush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
             query_pos: q0 as u32, n_rep: 3 };
-        let st = StatsPush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
-            n_heads: NH as u32, block_keys: ATTN_BLOCK as u32, n_blocks: n_blocks as u32 };
         let sr = StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 };
         let vs = VSumPush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
         let vr = VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
-        let mut best = [f64::INFINITY; 5];
+        let mut best = [f64::INFINITY; 4];
         for _ in 0..5 {
             let g1 = ((n_keys + 255) / 256) as u32;
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (g1, NKV as u32, 1)))?;
             best[0] = best[0].min(ms);
-            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_stats, bytemuck::bytes_of(&st),
-                ((NH * n_blocks) as u32, 1, 1)))?;
-            best[1] = best[1].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_sred, bytemuck::bytes_of(&sr),
                 (NH as u32, 1, 1)))?;
-            best[2] = best[2].min(ms);
+            best[1] = best[1].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pv, bytemuck::bytes_of(&vs),
                 (4u32, n_chunks as u32, 1)))?;
-            best[3] = best[3].min(ms);
+            best[2] = best[2].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_vred, bytemuck::bytes_of(&vr),
                 ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
-            best[4] = best[4].min(ms);
+            best[3] = best[3].min(ms);
         }
         let pass_a = best[0];
-        let pass_b = best[1] + best[2] + best[3] + best[4];
+        let pass_b = best[1] + best[2] + best[3];
         eprintln!("bench-attn2 (n_keys {n_keys}, one visit, best of 5):");
-        eprintln!("  pass A scores          {:.2} ms", best[0]);
-        eprintln!("  pass B stats block     {:.2} ms", best[1]);
-        eprintln!("  pass B stats reduce    {:.2} ms", best[2]);
-        eprintln!("  pass B V sum           {:.2} ms", best[3]);
-        eprintln!("  pass B V reduce        {:.2} ms", best[4]);
+        eprintln!("  pass A scores+stats    {:.2} ms", best[0]);
+        eprintln!("  pass B stats reduce    {:.2} ms", best[1]);
+        eprintln!("  pass B V sum           {:.2} ms", best[2]);
+        eprintln!("  pass B V reduce        {:.2} ms", best[3]);
         eprintln!("  pass B total           {:.2} ms", pass_b);
         eprintln!("  one visit              {:.2} ms; 8 visits {:.1} ms", pass_a + pass_b, 8.0 * (pass_a + pass_b));
         Ok(())
@@ -1860,8 +1854,14 @@ mod engine {
             query_pos: ctx as u32, n_rep: 3 };
         gpu.run(|cmd| {
             gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((nk + 255) / 256) as u32, NKV as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &attn2.p_sred,
+                bytemuck::bytes_of(&StatsRedPush { n_blocks: ((nk + 255) / 256) as u32, n_heads: NH as u32 }),
+                (NH as u32, 1, 1));
         })?;
         let sink = dl_f32(gpu, &chain.acts.dsink, 24)?;
+        let gstat = dl_f32(gpu, &attn2.stats, NH * 2)?;
+        let gstat = if gstat.len() >= NH * 2 { gstat } else { vec![0.0; NH * 2] };
         let bk = 2048usize;
         let nb = (nk + bk - 1) / bk;
         let mut all_keys = Vec::new();
@@ -1893,8 +1893,31 @@ mod engine {
                 if i == 31 { f32b = cum; }
                 if cum < 1.0 - 1e-7 { n7 = i + 1; }
             }
-            eprintln!("score h{h:2} max {mx:8.3} sumexp {tot:10.3} sink {:.3} peakw {:.3}                 keys>1e-6 {n1e6:6} keys>1e-9 {k1e6:6} mass top8blk {f8:.6} top32blk {f32b:.6} blk1e-7 {n7}",
-                sink[h], 1.0 / den);
+            eprintln!("score h{h:2} max {mx:8.3}/{:.3} sumexp {tot:10.3}/{:.3} sink {:.3} peakw {:.3}                 keys>1e-6 {n1e6:6} keys>1e-9 {k1e6:6} mass top8blk {f8:.6} top32blk {f32b:.6} blk1e-7 {n7}",
+                gstat[h * 2], gstat[h * 2 + 1], sink[h], 1.0 / den);
+            if h == 20 {
+                let nb = (nk + 255) / 256;
+                let pv = dl_f32(gpu, &attn2.part, 16)?;
+                let off = 20 * nb * 2;
+                let pg = gpu.download_range(&attn2.part, (off * 4) as u64, 16 * 4)?;
+                let pg = bytes_to_f32(&pg);
+                let _ = pv;
+                let nbf = (nk + 255) / 256;
+                let pall = bytes_to_f32(&gpu.download_range(&attn2.part, (off * 4) as u64,
+                    (nbf * 2 * 4) as u64)?);
+                let mut cm = f32::NEG_INFINITY;
+                for b in 0..nbf { cm = cm.max(pall[b * 2]); }
+                let mut cs = 0f64;
+                for b in 0..nbf { cs += pall[b * 2 + 1] as f64 * ((pall[b * 2] - cm) as f64).exp(); }
+                eprintln!("part h20 cpu-reduce max {cm:.6} sum {cs:.3} (gpu {:.3})", gstat[20 * 2 + 1]);
+                for b in 0..4usize {
+                    let seg = &sc[b * 256..(b + 1) * 256];
+                    let bm = seg.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+                    let bs: f64 = seg.iter().map(|&v| ((v - bm) as f64).exp()).sum();
+                    eprintln!("blk h20 b{b} gpu max {:.6} sum {:.3} | cpu max {:.6} sum {:.3}",
+                        pg[b * 2], pg[b * 2 + 1], bm, bs);
+                }
+            }
             all_keys.push((n1e6, k1e6, n7));
         }
         let n7max = all_keys.iter().map(|v| v.2).max().unwrap_or(0);
@@ -2312,6 +2335,10 @@ mod engine {
             dump_scores(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
                 &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
             return Ok(());
+        }
+        if let Some(n) = arg_val(&args, "--repeat-router").and_then(|v| v.parse::<u32>().ok()) {
+            RPT.store(n.max(1), std::sync::atomic::Ordering::Relaxed);
+            eprintln!("repeat-router: {n}");
         }
         if flag(&args, "--check-swa") {
             check_swa(&gpu, &chain, &attn2, ctx)?;

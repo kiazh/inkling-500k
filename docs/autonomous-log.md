@@ -2231,3 +2231,33 @@ Top-k V sum REJECTED by measurement: the 500K softmax is not sparse - 18/24 head
 Remaining to 25: attention 26.1 (gate 20) + non-attention visits ~48 ms; and ~10 of 256
 tokens carry 70-100 MB/token cold misses (sampled routing). Next: fold stats into pass A,
 fuse router+ctrl, fuse pre/post, re-pin the bank from a sampled trace. No 50 claim.
+
+## 2026-11-29 - serve-500k steps 1-4: 11.55 tok/s, p50 76 ms, cold 12.8 MB/tok
+
+Step 1 (fold block stats into pass A): one 256-key block per WG computes the
+per-head block max/sumexp in shared, so the 2048-key stats pass and its 48 MB
+re-read are gone. A latent race surfaced and was fixed (after the max tree,
+threads read sm[0] as the block max and then overwrote it; late warps saw a
+weight, sumexp inflated 200x, cos 0.9386, one barrier fixes it). Attention one
+visit 3.26 -> 3.16 ms, 8 visits 26.1 -> 25.3 (gate 23 missed by 2.3); 16K
+fast2 vs fast1 max_abs 1.669e-5 cos 1.0; token 11.04 tok/s p50 80.
+
+Step 2 (measure before fusing): repeating the router block 5x per visit moved
+p50 81.3 -> 84.3 ms = 16 us/block for 3 dispatches + 3 barriers (~5 us each).
+The 20 ms ablation delta was the dependency chain, not fusion headroom, so the
+fusion was not built (max gain 0.8 ms/token). Same bound for the pre/post
+chains: 2112 dispatches ~10 ms launch overhead, complete fusion ~5-7 ms.
+
+Step 4 (bank tail): TAIL_SLOTS 16 -> 30 and BANK_BUDGET 4 -> 5 GiB (device
+9.39 GB of 9.88): cold 51.8/46.6/40.9 -> 18.7/14.0/12.8 MB/token, 11.04 ->
+11.55 tok/s, p50 80 -> 76, p95 84 -> 78. Cold now costs ~4 ms/token, so the
+remaining visit time is not bank traffic.
+
+State: 11.55 tok/s, p50 76 ms, p95 78 ms (3 x 256). Gate 2 (13.2 tok/s) met on
+p50, not on the mean. Remaining 76 ms: attention 25.3, visits ~45, head ~6; the
+visits are not dispatch-bound (5 us/dispatch), not router (16 us), not bank
+traffic (~4 ms). Next: repeat each remaining phase in-graph to find the real
+per-visit wall; 25 tok/s (40 ms) needs fewer, fatter visit kernels. No 50
+claim. Raw: results/raw/serve-500k/check16k-foldstats2.txt,
+bench-attn2-foldstats2.txt, bench-vseg-fold.txt, dump-scores-fold.txt,
+run75-foldstats-*, run76-tail30-*, run77-bank5g-*, transcript-*.

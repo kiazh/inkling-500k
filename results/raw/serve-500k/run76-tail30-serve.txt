@@ -1,0 +1,62 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.0 s, allocated 3.96 GB
+  bank plan: pin 2.52 GB, tail 30 slots/layer 1.77 GB, host store 5.04 GB
+  bank: 4 / 24 layers, host store 0.73 GB, 1 s
+  bank: 8 / 24 layers, host store 1.48 GB, 3 s
+  bank: 12 / 24 layers, host store 2.38 GB, 5 s
+  bank: 16 / 24 layers, host store 3.06 GB, 7 s
+  bank: 20 / 24 layers, host store 4.07 GB, 9 s
+  bank: 24 / 24 layers, host store 5.04 GB, 12 s
+  bank ready: 5.04 GB host store written, 12 s
+  two-pass attention: scores 48.1 MB, blocks 1957, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.7 s, allocated 13.36 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+  allocated 13.36 GB total; host store 5.04 GB; device-local ~8.32 GB
+
+== q1/3 q_author: Who wrote War and Peace? (12 tokens, pos 499995) ==
+  question prefill 12 tok: TTFT 1085 ms, first answer tok 186501
+  decode 21/256: 80.8 ms, rec 1.4 ms, 10.85 tok/s mean, cold 82.2 MB/tok
+  decode 53/256: 77.7 ms, rec 1.3 ms, 11.10 tok/s mean, cold 56.3 MB/tok
+  decode 85/256: 77.8 ms, rec 1.3 ms, 11.17 tok/s mean, cold 48.3 MB/tok
+  decode 117/256: 77.6 ms, rec 1.3 ms, 11.22 tok/s mean, cold 42.8 MB/tok
+  decode 149/256: 76.4 ms, rec 1.3 ms, 11.25 tok/s mean, cold 39.7 MB/tok
+  decode 181/256: 76.2 ms, rec 1.3 ms, 11.27 tok/s mean, cold 37.1 MB/tok
+  decode 213/256: 77.6 ms, rec 1.4 ms, 11.27 tok/s mean, cold 36.7 MB/tok
+  decode 245/256: 76.3 ms, rec 1.3 ms, 11.29 tok/s mean, cold 35.0 MB/tok
+  decode 255/256: 78.3 ms, rec 1.3 ms, 11.28 tok/s mean, cold 35.1 MB/tok
+  answer 256 tok (255 decode after the first) in 22.60 s = 11.28 tok/s; p50 78 ms p95 81 ms
+  cache: hits 98751 misses 4161 evictions 3441 cold 9432.97 MB (35.07 MB/tok)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (23 tokens, pos 500263) ==
+  question prefill 23 tok: TTFT 1941 ms, first answer tok 165373
+  decode 10/256: 80.9 ms, rec 1.4 ms, 10.95 tok/s mean, cold 62.5 MB/tok
+  decode 42/256: 77.9 ms, rec 1.3 ms, 11.13 tok/s mean, cold 51.5 MB/tok
+  decode 74/256: 77.1 ms, rec 1.3 ms, 11.23 tok/s mean, cold 43.0 MB/tok
+  decode 106/256: 76.9 ms, rec 1.3 ms, 11.28 tok/s mean, cold 38.3 MB/tok
+  decode 138/256: 76.0 ms, rec 1.3 ms, 11.30 tok/s mean, cold 35.5 MB/tok
+  decode 170/256: 75.6 ms, rec 1.4 ms, 11.33 tok/s mean, cold 32.7 MB/tok
+  decode 202/256: 76.2 ms, rec 1.3 ms, 11.34 tok/s mean, cold 31.5 MB/tok
+  decode 234/256: 76.0 ms, rec 1.3 ms, 11.36 tok/s mean, cold 29.9 MB/tok
+  decode 255/256: 77.0 ms, rec 1.3 ms, 11.35 tok/s mean, cold 29.8 MB/tok
+  answer 256 tok (255 decode after the first) in 22.46 s = 11.35 tok/s; p50 77 ms p95 82 ms
+  cache: hits 103393 misses 3743 evictions 3743 cold 8333.80 MB (29.76 MB/tok)
+
+== q3/3 q_summary: Summarize the central events of the novel. (16 tokens, pos 500542) ==
+  question prefill 16 tok: TTFT 1348 ms, first answer tok 149917
+  decode 17/256: 78.1 ms, rec 1.3 ms, 11.03 tok/s mean, cold 57.6 MB/tok
+  decode 49/256: 77.6 ms, rec 1.3 ms, 11.18 tok/s mean, cold 46.1 MB/tok
+  decode 81/256: 77.4 ms, rec 1.3 ms, 11.29 tok/s mean, cold 36.9 MB/tok
+  decode 113/256: 76.5 ms, rec 1.3 ms, 11.32 tok/s mean, cold 32.8 MB/tok
+  decode 145/256: 77.7 ms, rec 1.3 ms, 11.34 tok/s mean, cold 30.5 MB/tok
+  decode 177/256: 77.0 ms, rec 1.3 ms, 11.36 tok/s mean, cold 28.5 MB/tok
+  decode 209/256: 77.5 ms, rec 1.3 ms, 11.36 tok/s mean, cold 28.2 MB/tok
+  decode 241/256: 76.5 ms, rec 1.3 ms, 11.37 tok/s mean, cold 26.9 MB/tok
+  decode 255/256: 76.3 ms, rec 1.4 ms, 11.37 tok/s mean, cold 26.9 MB/tok
+  answer 256 tok (255 decode after the first) in 22.43 s = 11.37 tok/s; p50 77 ms p95 81 ms
+  cache: hits 101148 misses 3300 evictions 3300 cold 7350.50 MB (26.92 MB/tok)
+transcript: ..\results\raw\serve-500k\transcript-tail30.txt
