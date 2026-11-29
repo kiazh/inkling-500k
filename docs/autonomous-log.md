@@ -2773,3 +2773,20 @@ there is no second turn to bleed into.
 KV deltas, not the kv48-<tag>-sNN.bin 48-slot files serve's load_ckpt reads;
 the 16K prefix needs prefill-chain itself. No four-question Unbound run, no
 gate claim, no 500K prefill launch.
+
+## 2026-11-30 - Unbound 16K prefill: 60.9 s, checkpoint saved, tag path unresolved
+
+prefill-chain on the BF16sink file, --layers 24 --visits48 --ctx 16384 --ids
+fixtures/prompt-unb16.ids (first 16384 ids) --ckpt-tag unb16 --ckpt-every 8
+--no-validate: real ids 16384 (first 371 last 331), 1 chunk, wall 60860.6 ms =
+269.2 tok/s (GPU sum 49606.6), 48-slot checkpoint 44 slots / 226.99 MB in
+1196 ms, reload in 365 ms, SWA ring boundary blk.0 8 queries @16376
+max_abs 2.098e-5 cos 1.000000000 PASS. So the 16K Unbound prefix costs 61 s,
+not 5 minutes, and the checkpoint round-trips inside the prefill.
+Not yet resolved: serve with --ckpt-dir results/raw/prefill-chain --ckpt-tag
+unb16 --ctx 16384 reports "cannot find the file" and a repo-wide search for
+kv48-unb16-* finds nothing, so the writer's directory/tag naming differs from
+the reader's (writer line ~3377 dir.join(name); reader uses
+..\results\raw\prefill-chain). Next: print the writer's dir and tag, point
+serve at it, then run the 20-question set and score with
+scripts/qa-groundtruth.py. No score, no gate, no 500K launch.
