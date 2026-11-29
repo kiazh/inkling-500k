@@ -12,7 +12,7 @@ that is not on this page waits.
 
 | # | Lever | Measured result | In the 500K decode path? |
 |---|---|---|---|
-| 1 | 48-visit chunked prefill | 500K in 148.4 min, 56.2 tok/s, 8.63 GB | yes |
+| 1 | 48-visit chunked prefill | 500K in 151.7 min, 54.9 tok/s, 8.63 GB (corrected, 0a2) | yes |
 | 2 | Global cross-pass KV sharing | 32K PPL +6.27%, KV 380 -> 218 MiB, 30.44 -> 31.14 tok/s | yes |
 | 3 | M18 Q2_0 down ILP4 | 0.0698 -> 0.0260 ms, 2.68x, 267.7 GB/s, bit-identical | built, untimed on AMD |
 | 4 | Expert cache (4 GiB) | 96% of requests hit, cold tail 16.4 MB/token = 1.3 ms | **no — decode still streams** |
@@ -24,17 +24,27 @@ that is not on this page waits.
 Levers 1-3 are in. Levers 4-8 are measured elsewhere and not combined. That gap, not
 physics, is why the current 500K decode is 0.22 tok/s.
 
-## 2. Why 0.22 tok/s exists
+## 2. Why 0.218 tok/s exists
 
-The 500K decode streams 7.56 GB of FFN weights from host memory on **every token**. Prefill
-amortises that over 16K tokens per chunk; decode does not. One token pays the stream again.
+Measured end-to-end, 256 tokens on the real 499,995-token prompt: **0.218 tok/s**,
+p50 4.537 s, p95 5.044 s, GPU ~2.9 s/token, device 3.96 GB. At 128K the same path runs
+**0.413 tok/s**. The 1-key graph in the same engine runs **38.423 tok/s**.
 
-The fix is lever 4, already measured: a 4 GiB hot-expert cache covers ~96% of expert
-requests, and the cold replay is 16.4 MB/token = 1.3 ms. Capacity: 4 GiB cache + 2.62 GB
-KV + ~1 GB dense + stream buffer = **~7.6 GB of 10 GB**.
+So the checkpoint/state decode is **176x slower than the engine's own fast path**. Four
+causes, all identified by measurement:
 
-Nothing else on this page matters until this is in the binary. 0.22 -> ~30 is the single
-largest step available, and it is integration, not research.
+1. **Expert streaming.** ~1 GB/token of top-8 expert traffic over PCIe, every token.
+2. **Prefill attention kernel.** The decode path uses the prefill kernel, not graph48's
+   one-command-buffer fast-attention decode.
+3. **Host-side grouping.** Top-8 expert grouping runs on the host 48 times per token.
+4. **48 visits.** Every token pays all 48 loop visits.
+
+Lever 4 addresses (1) and is already measured: a 4 GiB hot-expert cache covers ~96% of
+expert requests, cold replay 16.4 MB/token = 1.3 ms. Capacity: 4 GiB cache + 2.62 GB KV +
+~1 GB dense + stream buffer = **~7.6 GB of 10 GB**.
+
+Nothing else on this page matters until the decode path stops being the prefill path.
+0.218 -> ~30 is the single largest step available, and it is integration, not research.
 
 ## 3. The composite projection
 
