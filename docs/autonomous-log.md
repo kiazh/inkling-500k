@@ -2331,3 +2331,27 @@ VERDICT: 25 tok/s is not reachable by fusion or KV compression alone in this bin
 attention at its 20.1 ms floor, everything else must total ~20 ms and currently totals ~52.
 Next: ctrl (11.8, 492 us per pass>0 visit - a dependent chain between FFN mix and expert
 gather, 100x the dispatch floor), then projections 9.0 and copies/barriers ~9. No 50 claim.
+
+## 2026-11-29 - serve-500k ctrl 11.8 -> 2.62 ms: 13.26 tok/s, p50 65 ms
+
+Decomposed ctrl from code: per call it is msg mix (1 WG), copy dmix->dfin,
+pair, four F32 MatGpu projections (down_cur/down_msg 64x2304, gain/forget
+2304x64), add (1 WG), apply (36 WGs) = 8 dispatches, 6 barriers, 1 copy. The
+four MatGpu ran the prefill GEMM at m=1 (one WG loops all rows), the same
+pathology as q/k/v. Fixed serve-side (prefill-chain untouched) with a
+record_ctrl_v that replays the exact order and uses dense_mat/f32_gemv for the
+four mats (same dot already A/B'd on the router, max_abs 3.9e-6).
+
+Slope measurement: ctrl 47.19 -> 2.62 ms/token (492 -> 27 us per pass>0
+visit); in-graph baseline 78.1 -> 66.59 ms. Full decode: 13.26/13.31/13.3
+tok/s, p50 65 ms, p95 67 (was 11.55/76/78). Gate ctrl <= 4 ms passed; gate 2
+(13.2 tok/s) now met on the mean.
+
+Task 3: q 58.5 / gate 60.1 / O 39.7 us are the same q6_k/q8_0 GEMV kernels as
+graph48; graph48's 42/40/33 were hot-cache. In-graph the dense weights are
+re-read per visit (~1.5 GB/token at ~200 GB/s = 7.5 ms = the measured 9.0), so
+they are at the machine rate; only sharing the projections across the three
+passes would cut them. Copies are 1195 x ~2.8 us = ~3.3 ms, not 9.
+
+No 50 claim. Raw: results/raw/serve-500k/bench-rpt-ctrl.txt, run78-ctrl-*,
+transcript-ctrl.txt.
