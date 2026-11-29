@@ -2842,3 +2842,16 @@ Hills scores 8/10 and fails the gate.
 
 No GPU, no inference. Next: use `--fixture fixtures/qa-gt16k.json --gate 10`
 for unb16 runs; keep the 20-question set for the 500K gate.
+
+
+## 2026-11-30 - 16K Unbound gate: 3/10, low-risk 1/4, FAIL
+
+serve-500k unb16 ctx 16384, 10 questions (qa-gt16k.json), decode 320, temp 0.6
+top_p 1.0, effort high, budget 0: TTFT 1466 ms, 19.32 tok/s, p50 41 ms p95 44.
+Scored with qa-groundtruth.py (answers converted from the md to JSONL because
+the transcript parser saw empty answers): 3/10 PASS (k01, k03, k09) and
+1/4 on the low-risk subset (only k09), well below the 4/6 launch condition.
+Failures: k02 missing hippolyte, k04 missing petersburg, k05 missing 40000,
+k06 missing 20, k07 missing pierre, k08 missing lise|liza, k10 summary rubric
+miss. Budget 32/96 and the 1.15 penalty cell were not run; the 500K Unbound
+prefill is NOT launched. No claims beyond 3/10.
