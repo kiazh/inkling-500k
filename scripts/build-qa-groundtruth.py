@@ -393,10 +393,10 @@ def main() -> int:
                       "expected answer must occur in the passage; summary "
                       "rubrics must have every conjunct represented.",
             "anti_memorisation": "Questions favour low-salience specifics "
-                                 "(a second, a matchmaker, an icon, a "
-                                 "huntsman, a post station, an exact debt) "
-                                 "over title-level facts.  The three summary "
-                                 "questions are the weakest against a "
+                                 "(a second, a mourner at the very end, an "
+                                 "icon, a huntsman, a post station, an exact "
+                                 "debt) over title-level facts.  The three "
+                                 "summary questions are the weakest against a "
                                  "pretrained model and are scored only as a "
                                  "rubric, not as proof of reading.",
         },
