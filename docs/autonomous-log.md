@@ -1583,3 +1583,10 @@ total = 38.423 tok/s, token 149877, top5 and every logit identical, cos .9999463
 and router+route rejected by arithmetic (1.5M redundant ops / redundant top-8 in 168 gu WGs).
 Barrier model corrected: ~1-2 us each, ~1-2 ms total, not 5-7 (lost overlap). Real 4K not
 re-measured; 31.732 stands. Commit d114d90. No 50 claim.
+
+## 2026-11-28 - active: M5 48-slot prefill checkpoint
+
+prefill-chain PID 17552, GPU 93.7%, started 20:22; writing 48-slot KV checkpoint files
+(kv48-c0-s36..46, sh11/sh17) at 20:24. This is the SWA ring + 11/17 share + 48-slot
+checkpoint build. M17 final 38.423 tok/s 1-key / 31.732 real 4K stands. No new number; work
+active, no duplicate launched. No 50 claim.
