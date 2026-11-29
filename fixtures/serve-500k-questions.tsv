@@ -1,0 +1,4 @@
+# id	text	comma-separated token ids (prompt includes the Q/A wrapper)
+q_author	Who wrote War and Peace?	68014,54756,25,161830,153006,152578,149880,188541,30,198,3256,25
+q_natasha	Which character marries Natasha Rostova at the end of the novel?	68014,54756,25,156998,151930,220,31078,590,220,47209,150985,1429,4144,149922,149876,150255,149879,149876,155203,30,198,3256,25
+q_summary	Summarize the central events of the novel.	68014,54756,25,220,31488,928,149876,151741,152347,149879,149876,155203,13,198,3256,25
