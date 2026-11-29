@@ -1,0 +1,13 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+q2_0 down ilp4 vs ilp2: max_abs=0.000e0 rel=0.000e0
+--- layer 20 visits=1 ctrl_visits=0 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+down           0.0338     0.0295    206.0     0.0338      6967296
+down_ilp4      0.0260     0.0200    267.7     0.0260      6967296

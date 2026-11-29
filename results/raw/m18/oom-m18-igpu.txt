@@ -1,0 +1,28 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=DEVICE_LOCAL
+budget heap 0: usage 0.01 GB budget 7.82 GB
+layer 0 weights 0.84 s
+layer 1 weights 0.41 s
+layer 2 weights 0.36 s
+layer 3 weights 0.58 s
+layer 4 weights 0.94 s
+layer 5 weights 0.98 s
+layer 6 weights 1.31 s
+layer 7 weights 0.58 s
+layer 8 weights 1.03 s
+layer 9 weights 0.94 s
+layer 10 weights 1.44 s
+layer 11 weights 1.78 s
+layer 12 weights 0.75 s
+layer 13 weights 0.81 s
+layer 14 weights 0.77 s
+layer 15 weights 0.81 s
+layer 16 weights 1.19 s
+layer 17 weights 1.47 s
+layer 18 weights 1.31 s
+layer 19 weights 1.58 s
+layer 20 weights 1.57 s
+Error: allocate 212 MiB on type 0 (in use 7.58 GB, 884 live) failed: A device memory allocation has failed
