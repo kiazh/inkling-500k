@@ -76,13 +76,18 @@ def run_one(cfg: dict, base: dict, prompt: str, n_predict: int, port: int,
         "-b", str(base["batch"]), "-ub", str(ubatch),
         "--no-context-shift", "--jinja", "--metrics", "--slots",
         "--ctx-checkpoints", "0", "-np", "1",
-        "--n-cpu-moe", str(n_cpu_moe),
         "-t", str(threads), "-tb", str(threads),
         "-lv", "4",
         "--host", "127.0.0.1", "--port", str(port),
     ]
+    if cfg.get("cmoe"):
+        args.append("-cmoe")
+    else:
+        args += ["--n-cpu-moe", str(n_cpu_moe)]
     if moe_cache:
         args += ["--moe-cache-mib", str(moe_cache)]
+    if cfg.get("moe_cache_cpu_share") is not None:
+        args += ["--moe-cache-cpu-share", str(cfg["moe_cache_cpu_share"])]
     if cfg.get("no_mmap"):
         args.append("--no-mmap")
     for extra in cfg.get("extra_args", []):
@@ -215,7 +220,7 @@ def main() -> int:
              "|---|---:|---:|---:|---:|---:|---:|---|"]
     for r in ok:
         lines.append(
-            f"| {r['tag']} | {r['argv'][r['argv'].index('--n-cpu-moe') + 1]} | "
+            f"| {r['tag']} | {r['argv'][r['argv'].index('--n-cpu-moe') + 1] if '--n-cpu-moe' in r['argv'] else 'cmoe'} | "
             f"{r['decode_tok_s']} | {r.get('steady_tok_s')} | {r['p50_ms']} | {r['p95_ms']} | "
             f"{r['prompt_tok_s']} | |"
         )

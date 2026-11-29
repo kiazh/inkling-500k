@@ -15,3 +15,7 @@ try=1 exit=-1 elapsed_s=58.4 ppl=no
 try=2 exit=-1073740791 elapsed_s=44 ppl=no
 try=3 exit=-1 elapsed_s=22.7 ppl=no
 try=4 exit=-1073740791 elapsed_s=44.3 ppl=no
+try=5 exit=-1 elapsed_s=22.3 ppl=no
+try=6 exit=-1073740791 elapsed_s=45.3 ppl=no
+try=7 exit=-1 elapsed_s=29.5 ppl=no
+try=8 exit=-1073740791 elapsed_s=44 ppl=no

@@ -1,0 +1,50 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 499995 (first 371 last 13)
+loading 24 layer specs ...
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 2.04 s
+  device memory in use: 8.63 GB
+
+== chunk 0: 16384 tokens through 24 layer(s) ==
+  GPU sum 51440.8 ms, wall 64695.5 ms (253 tok/s wall for this chain)
+  48-slot checkpoint: 44 slots, 2621.82 MB in 14600.3 ms
+  ring boundary blk.0 8 queries @ 16376: max_abs=2.050e-5 cos=1.000000000  PASS
+  48-slot checkpoint reloaded in 4797.2 ms
+  chunk 1: 16384 tokens, GPU 62620.5 ms, wall 81652.0 ms (201 tok/s)
+  chunk 2: 16384 tokens, GPU 73227.5 ms, wall 87457.3 ms (187 tok/s)
+  chunk 3: 16384 tokens, GPU 85502.0 ms, wall 98732.4 ms (166 tok/s)
+  chunk 4: 16384 tokens, GPU 95584.8 ms, wall 108852.7 ms (151 tok/s)
+  chunk 5: 16384 tokens, GPU 111971.0 ms, wall 125228.0 ms (131 tok/s)
+  chunk 6: 16384 tokens, GPU 118977.7 ms, wall 132245.5 ms (124 tok/s)
+  chunk 7: 16384 tokens, GPU 139329.8 ms, wall 152619.5 ms (107 tok/s)
+  checkpoint c7: 2621.66 MB in 14775.4 ms
+  chunk 8: 16384 tokens, GPU 154628.1 ms, wall 173707.4 ms (94 tok/s)
+  chunk 9: 16384 tokens, GPU 154969.2 ms, wall 168247.6 ms (97 tok/s)
+  chunk 10: 16384 tokens, GPU 188422.1 ms, wall 201731.7 ms (81 tok/s)
+  chunk 11: 16384 tokens, GPU 202447.2 ms, wall 215739.5 ms (76 tok/s)
+  chunk 12: 16384 tokens, GPU 229396.6 ms, wall 242697.0 ms (68 tok/s)
+  chunk 13: 16384 tokens, GPU 244056.4 ms, wall 257363.1 ms (64 tok/s)
+  chunk 14: 16384 tokens, GPU 258623.2 ms, wall 270710.4 ms (61 tok/s)
+  chunk 15: 16384 tokens, GPU 273330.9 ms, wall 285163.6 ms (57 tok/s)
+  checkpoint c15: 2621.66 MB in 14064.1 ms
+  chunk 16: 16384 tokens, GPU 239557.0 ms, wall 257891.4 ms (64 tok/s)
+  chunk 17: 16384 tokens, GPU 251356.8 ms, wall 263150.5 ms (62 tok/s)
+  chunk 18: 16384 tokens, GPU 263283.5 ms, wall 275004.1 ms (60 tok/s)
+  chunk 19: 16384 tokens, GPU 274974.3 ms, wall 286716.7 ms (57 tok/s)
+  chunk 20: 16384 tokens, GPU 286851.1 ms, wall 298609.1 ms (55 tok/s)
+  chunk 21: 16384 tokens, GPU 419474.8 ms, wall 431232.2 ms (38 tok/s)
+  chunk 22: 16384 tokens, GPU 436997.4 ms, wall 448720.1 ms (37 tok/s)
+  chunk 23: 16384 tokens, GPU 454727.6 ms, wall 466446.8 ms (35 tok/s)
+  checkpoint c23: 2621.66 MB in 13991.7 ms
+  chunk 24: 16384 tokens, GPU 472858.6 ms, wall 490365.5 ms (33 tok/s)
+  chunk 25: 16384 tokens, GPU 490685.6 ms, wall 502437.3 ms (33 tok/s)
+  chunk 26: 16384 tokens, GPU 508181.8 ms, wall 519939.8 ms (32 tok/s)
+  chunk 27: 16384 tokens, GPU 526398.6 ms, wall 538736.4 ms (30 tok/s)
+  chunk 28: 16384 tokens, GPU 544085.2 ms, wall 555804.0 ms (29 tok/s)

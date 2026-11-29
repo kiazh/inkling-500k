@@ -1,0 +1,4 @@
+tag=sparse-128k-ub128 ctx=131072 n_cpu_moe=10 ubatch=128 dump_layer=5 prelude_only=True
+ready_s=19.13
+expected_tokens=129434
+error=You cannot call a method on a null-valued expression.

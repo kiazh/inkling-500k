@@ -1,1 +1,1 @@
-tag=ppl-g2-r8 share=global2 synth=C:\Users\kiash\inkling-500k\results\raw\kv4-dump-32k\corr-g2-r8.bin try=4 start=2026-11-28T21:07:40.7406266-05:00
+tag=ppl-g2-r8 share=global2 synth=C:\Users\kiash\inkling-500k\results\raw\kv4-dump-32k\corr-g2-r8.bin try=8 start=2026-11-28T22:05:25.1907686-05:00

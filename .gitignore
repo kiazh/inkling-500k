@@ -9,3 +9,10 @@ __pycache__/
 results/raw/**/request.json
 
 results/raw/**/dump/*.bin
+
+# Large binary artifacts / KV checkpoints: never pushed (reproducible from scripts).
+results/raw/**/*.bin
+research/spec-long/slots/
+rust-engine/target*/
+atomic-vulkan.zip
+.gpu-owner-*

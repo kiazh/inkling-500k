@@ -1,0 +1,20 @@
+{
+  "schema": "inkling-500k/cache-screen/v1",
+  "note": "All experts in host RAM (-cmoe) plus a 4 GiB GPU expert cache. Tests whether cache hits + CPU miss share can beat the 13.7 tok/s ncmoe14 path at 4K.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 0,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "cmoe-nocache", "cmoe": true },
+    { "tag": "cmoe-cache4g-share0", "cmoe": true, "moe_cache_mib": 4096, "moe_cache_cpu_share": 0.0 },
+    { "tag": "cmoe-cache4g-share50", "cmoe": true, "moe_cache_mib": 4096, "moe_cache_cpu_share": 0.5 },
+    { "tag": "cmoe-cache4g-share95", "cmoe": true, "moe_cache_mib": 4096, "moe_cache_cpu_share": 0.95 }
+  ]
+}

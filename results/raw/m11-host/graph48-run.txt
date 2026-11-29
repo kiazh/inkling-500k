@@ -1,0 +1,126 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+  build_layer_w 0: start
+  build_layer_w 0: dense done
+  build_layer_w 0: experts done
+  build_layer_w 0: p_q done
+  build_layer_w 0: projections done
+  build_layer_w 0: gu/down pipes done
+layer 0 weights 0.36 s
+  build_layer_w 1: start
+  build_layer_w 1: dense done
+  build_layer_w 1: experts done
+  build_layer_w 1: p_q done
+  build_layer_w 1: projections done
+  build_layer_w 1: gu/down pipes done
+layer 1 weights 0.36 s
+  build_layer_w 2: start
+  build_layer_w 2: dense done
+  build_layer_w 2: experts done
+  build_layer_w 2: p_q done
+  build_layer_w 2: projections done
+  build_layer_w 2: gu/down pipes done
+layer 2 weights 0.44 s
+  build_layer_w 3: start
+  build_layer_w 3: dense done
+  build_layer_w 3: experts done
+  build_layer_w 3: p_q done
+  build_layer_w 3: projections done
+  build_layer_w 3: gu/down pipes done
+layer 3 weights 2.16 s
+  build_layer_w 4: start
+  build_layer_w 4: dense done
+  build_layer_w 4: experts done
+  build_layer_w 4: p_q done
+  build_layer_w 4: projections done
+  build_layer_w 4: gu/down pipes done
+layer 4 weights 0.39 s
+  build_layer_w 5: start
+  build_layer_w 5: dense done
+  build_layer_w 5: experts done
+  build_layer_w 5: p_q done
+  build_layer_w 5: projections done
+  build_layer_w 5: gu/down pipes done
+layer 5 weights 0.62 s
+  build_layer_w 6: start
+  build_layer_w 6: dense done
+  build_layer_w 6: experts done
+  build_layer_w 6: p_q done
+  build_layer_w 6: projections done
+  build_layer_w 6: gu/down pipes done
+layer 6 weights 1.43 s
+  build_layer_w 7: start
+  build_layer_w 7: dense done
+  build_layer_w 7: experts done
+  build_layer_w 7: p_q done
+  build_layer_w 7: projections done
+  build_layer_w 7: gu/down pipes done
+layer 7 weights 1.92 s
+  build_layer_w 8: start
+  build_layer_w 8: dense done
+  build_layer_w 8: experts done
+  build_layer_w 8: p_q done
+  build_layer_w 8: projections done
+  build_layer_w 8: gu/down pipes done
+layer 8 weights 1.31 s
+  build_layer_w 9: start
+  build_layer_w 9: dense done
+  build_layer_w 9: experts done
+  build_layer_w 9: p_q done
+  build_layer_w 9: projections done
+  build_layer_w 9: gu/down pipes done
+layer 9 weights 2.29 s
+  build_layer_w 10: start
+  build_layer_w 10: dense done
+  build_layer_w 10: experts done
+  build_layer_w 10: p_q done
+  build_layer_w 10: projections done
+  build_layer_w 10: gu/down pipes done
+layer 10 weights 0.82 s
+  build_layer_w 11: start
+  build_layer_w 11: dense done
+  build_layer_w 11: experts done
+  build_layer_w 11: p_q done
+  build_layer_w 11: projections done
+  build_layer_w 11: gu/down pipes done
+layer 11 weights 3.15 s
+  build_layer_w 12: start
+  build_layer_w 12: dense done
+  build_layer_w 12: experts done
+  build_layer_w 12: p_q done
+  build_layer_w 12: projections done
+  build_layer_w 12: gu/down pipes done
+layer 12 weights 0.73 s
+  build_layer_w 13: start
+  build_layer_w 13: dense done
+  build_layer_w 13: experts done
+  build_layer_w 13: p_q done
+  build_layer_w 13: projections done
+  build_layer_w 13: gu/down pipes done
+layer 13 weights 1.18 s
+  build_layer_w 14: start
+  build_layer_w 14: dense done
+  build_layer_w 14: experts done
+  build_layer_w 14: p_q done
+  build_layer_w 14: projections done
+  build_layer_w 14: gu/down pipes done
+layer 14 weights 2.36 s
+  build_layer_w 15: start
+  build_layer_w 15: dense done
+  build_layer_w 15: experts done
+  build_layer_w 15: p_q done
+  build_layer_w 15: projections done
+  build_layer_w 15: gu/down pipes done
+layer 15 weights 1.24 s
+  build_layer_w 16: start
+  build_layer_w 16: dense done
+  build_layer_w 16: experts done
+  build_layer_w 16: p_q done
+  build_layer_w 16: projections done
+  build_layer_w 16: gu/down pipes done
+layer 16 weights 2.38 s
+  build_layer_w 17: start
+  build_layer_w 17: dense done
+Error: A device memory allocation has failed
