@@ -228,7 +228,7 @@ this kernel family.
 | NVFP4 down 28-row | 28 rows/WG, two batches | 0.1618 | 73.8 |
 
 `expert-diff` on real GGUF expert rows (experts 3/77/120, 64 rows each): the warp
-kernel is correct (rel 1.5e-7) and both 28-row kernels are bit-identical (max_abs 0.0).
+kernel is correct (rel 1.5-1.9e-7) and both 28-row kernels are bit-identical (max_abs 0.0).
 Why the remap fails: the existing thread-per-block mapping already coalesces a warp
 over ~1.8 rows (640 B contiguous) and the 36 B per-thread block stays in L1;
 lane-per-u32 adds a redundant block-scale load per data word and shortens each lane's
