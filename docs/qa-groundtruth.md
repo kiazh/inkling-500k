@@ -247,7 +247,7 @@ python scripts/qa-groundtruth.py --id n04 --answer "Daniel"
 python scripts/qa-groundtruth.py --self-test
 ```
 
-The self-test contains 68 cases: known-good answers, known-bad answers,
+The self-test contains 69 cases: known-good answers, known-bad answers,
 truncated strings, negated distractors, alias forms (`André`, `Pyotr`,
 `Maria`), number words, and partial summary rubrics. It also runs a
 role-swapped, negated "keyword salad" that contains the summary vocabulary but
@@ -255,7 +255,7 @@ asserts the wrong thing; that probe must fail. Current result:
 
 ```text
 false-positive probe (role-swapped, negated): FAIL
-self-test: 68 cases, 0 mismatches
+self-test: 69 cases, 0 mismatches
 ```
 
 ## Scorer rules

@@ -84,7 +84,7 @@ QUESTIONS = [
         ("The passage names Marya Dmitrievna as the person who intercepts the "
         "note, reads it, and locks Natasha in."),
         {"kind": "text",
-         "all_of": [["marya dmitrievna", "akhrosimova"]],
+         "all_of": [["marya dmitrievna", "mary dmitrievna", "akhrosimova"]],
          "none_of": []},
         [("Marya Dmitrievna, having found Sonya weeping", "await the abductors.")],
     ),
@@ -275,7 +275,7 @@ QUESTIONS = [
                      "abduct", "abduction", "kidnap", "kidnapping",
                      "carry off", "carried her off", "carried off",
                      "carrying off"],
-                    ["marya dmitrievna", "akhrosimova"],
+                    ["marya dmitrievna", "mary dmitrievna", "akhrosimova"],
                     ["married", "wed", "wedded"]],
          "none_of": []},
         [

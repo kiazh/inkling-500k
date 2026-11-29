@@ -2653,7 +2653,7 @@ events the document does not contain. Categories: 5 named-action, 5 place,
 - digits and English number words (43,000 == forty-three thousand);
 - negated distractors ("not Nesvitski, but Rostov") and `none_of`;
 - conjunctive rubrics for the three summaries.
-`--self-test` covers 68 known-good, known-bad, truncated, alias, number-word
+`--self-test` covers 69 known-good, known-bad, truncated, alias, number-word
 and negation cases; the role-swapped negated probe must fail.
 
 `scripts/build-qa-groundtruth.py` regenerates the fixture from unique passage
