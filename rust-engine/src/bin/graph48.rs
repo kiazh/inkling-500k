@@ -62,6 +62,7 @@ const WEIGHTED_SUM_SPV: &[u8] = include_bytes!("../../shaders/weighted_sum.spv")
 const WEIGHTED_SUM_POST_SPV: &[u8] = include_bytes!("../../shaders/weighted_sum_post.spv");
 const DEPTH_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix2.spv");
 const GENERAL_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix.spv");
+const DEPTH_MIX3_SPV: &[u8] = include_bytes!("../../shaders/depth_mix3.spv");
 const ADD_SPV: &[u8] = include_bytes!("../../shaders/add.spv");
 const RMS_ROWS_SPV: &[u8] = include_bytes!("../../shaders/rms_rows.spv");
 const ROUTER_SPV: &[u8] = include_bytes!("../../shaders/router_top8.spv");
@@ -73,6 +74,7 @@ const NVFP4_DYN_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn.spv");
 const IQ2XS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn.spv");
 const IQ2S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn.spv");
 const CONTROL_APPLY_SPV: &[u8] = include_bytes!("../../shaders/control_apply.spv");
+const CONTROL_GFA_SPV: &[u8] = include_bytes!("../../shaders/control_gfa.spv");
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -1260,9 +1262,7 @@ struct HeadW {
 struct CtrlPipes {
     p_rms: gpu::Pipe,
     p_down: gpu::Pipe,
-    p_gain: gpu::Pipe,
-    p_forget: gpu::Pipe,
-    p_apply: gpu::Pipe,
+    p_gfa: gpu::Pipe,
 }
 
 fn build_act(gpu: &Gpu, cfg: &Cfg) -> Result<Act> {
@@ -1568,7 +1568,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     gpu.bind(&p_postconv, &[&act.o, &post_conv, &act.out]);
     let p_relbias = gpu.pipe(REL_BIAS_SPV, 4, 8)?;
     gpu.bind(&p_relbias, &[&rel_bias, &act.rc, &act.sink, &act.bias]);
-    let p_attn_mix = if let Some(rq) = &attn_resq { let p = gpu.pipe(GENERAL_MIX_SPV, 3, 20)?; gpu.bind(&p, &[&act.states, rq, &act.mix3]); Some(p) } else { None };
+    let p_attn_mix = if let Some(rq) = &attn_resq { let p = gpu.pipe(DEPTH_MIX3_SPV, 5, 20)?; gpu.bind(&p, &[&act.states, rq, &act.attn_in, &act.k_in, &act.v_in]); Some(p) } else { None };
     let p_ffnmix = gpu.pipe(GENERAL_MIX_SPV, 3, 20)?;
     gpu.bind(&p_ffnmix, &[&act.states, &ffn_resq, &act.fin]);
     let p_ffnnorm0 = gpu.pipe(RMSNORM_SPV, 3, 8)?;
@@ -1667,14 +1667,10 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             gpu.bind(&p_rms, &[&act.cat[j], &act.ctrl_gate[j]]);
             let p_down = gpu.pipe(F32_GEMV_SPV, 3, 8)?;
             gpu.bind(&p_down, &[&ctrl_wd[j], &act.ctrl_gate[j], &act.ctrl_down[j]]);
-            let p_gain = gpu.pipe(F32_GEMV_SPV, 3, 8)?;
-            gpu.bind(&p_gain, &[&ctrl_wg[j], &act.ctrl_down[j], &act.ctrl_gain[j]]);
-            let p_forget = gpu.pipe(F32_GEMV_SPV, 3, 8)?;
-            gpu.bind(&p_forget, &[&ctrl_wf[j], &act.ctrl_down[j], &act.ctrl_forget[j]]);
-            let p_apply = gpu.pipe(CONTROL_APPLY_SPV, 5, 4)?;
+            let p_gfa = gpu.pipe(CONTROL_GFA_SPV, 6, 8)?;
             let cur = if j == 3 { &act.fin } else if is_swa || j == 0 { &act.attn_in } else if j == 1 { &act.k_in } else { &act.v_in };
-            gpu.bind(&p_apply, &[cur, &act.msg_rows[j], &act.ctrl_gain[j], &act.ctrl_forget[j], &act.ctrl_out[j]]);
-            v.push(CtrlPipes { p_rms, p_down, p_gain, p_forget, p_apply });
+            gpu.bind(&p_gfa, &[&ctrl_wg[j], &ctrl_wf[j], &act.ctrl_down[j], cur, &act.msg_rows[j], &act.ctrl_out[j]]);
+            v.push(CtrlPipes { p_rms, p_down, p_gfa });
         }
         Some(v)
     } else { None };
@@ -1803,12 +1799,6 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
             bytemuck::bytes_of(&GeneralMixPush { n: ne as u32, n_states: n_states as u32, n_queries: lw.nq as u32, eps: 1e-6, scale: 1.0 / (ne as f32).sqrt() }),
             (lw.nq as u32, 1, 1));
         gpu.barrier(cmd);
-        gpu.cmd_copy(cmd, &act.mix3, 0, &act.attn_in, 0, nbytes);
-        if lw.nq > 1 {
-            gpu.cmd_copy(cmd, &act.mix3, nbytes, &act.k_in, 0, nbytes);
-            gpu.cmd_copy(cmd, &act.mix3, 2 * nbytes, &act.v_in, 0, nbytes);
-        }
-        gpu.barrier(cmd);
     }
 
     if v.pass > 0 && !prof.skip(SKIP_CTRL) {
@@ -1843,12 +1833,7 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
         }
         gpu.barrier(cmd);
         for j in 0..3 {
-            gpu.dispatch(cmd, &ctrl[j].p_gain, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
-            gpu.dispatch(cmd, &ctrl[j].p_forget, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
-        }
-        gpu.barrier(cmd);
-        for j in 0..3 {
-            gpu.dispatch(cmd, &ctrl[j].p_apply, bytemuck::bytes_of(&StorePush { n: ne as u32 }), ((ne as u32 + 63) / 64, 1, 1));
+            gpu.dispatch(cmd, &ctrl[j].p_gfa, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
         }
         gpu.barrier(cmd);
     }
@@ -1954,10 +1939,7 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &ctrl[3].p_down, bytemuck::bytes_of(&GemvPush { n_rows: 64, n_blocks: (2 * ne) as u32 }), (64, 1, 1));
             gpu.barrier(cmd);
-            gpu.dispatch(cmd, &ctrl[3].p_gain, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
-            gpu.dispatch(cmd, &ctrl[3].p_forget, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
-            gpu.barrier(cmd);
-            gpu.dispatch(cmd, &ctrl[3].p_apply, bytemuck::bytes_of(&StorePush { n: ne as u32 }), ((ne as u32 + 63) / 64, 1, 1));
+            gpu.dispatch(cmd, &ctrl[3].p_gfa, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }), (ne as u32, 1, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, lw.p_ffnnorm_ctrl.as_ref().unwrap(), bytemuck::bytes_of(&NormPush { n: ne as u32, eps: cfg.eps }), (1, 1, 1));
         } else {
@@ -2118,8 +2100,7 @@ fn bench_layer(gpu: &Gpu, cfg: &Cfg, act: &Act, lw: &LayerW, visits: u32, ctrl_v
     if let Some(ctrl) = lw.p_ctrl.as_ref() {
         items.push(("ctrl_rms", &ctrl[0].p_rms, bytemuck::bytes_of(&NormPush { n: ne as u32, eps: 1e-6 }).to_vec(), (2,1,1), 0, ctrl_visits));
         items.push(("ctrl_down", &ctrl[0].p_down, bytemuck::bytes_of(&GemvPush { n_rows: 64, n_blocks: (2 * ne) as u32 }).to_vec(), (64,1,1), (64 * 2 * ne) as u64 * 4, ctrl_visits));
-        items.push(("ctrl_gain", &ctrl[0].p_gain, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }).to_vec(), (ne as u32,1,1), (ne * 64) as u64 * 4, ctrl_visits));
-        items.push(("ctrl_apply", &ctrl[0].p_apply, bytemuck::bytes_of(&StorePush { n: ne as u32 }).to_vec(), ((ne as u32 + 63) / 64,1,1), 0, ctrl_visits));
+        items.push(("ctrl_gfa", &ctrl[0].p_gfa, bytemuck::bytes_of(&GemvPush { n_rows: ne as u32, n_blocks: 64 }).to_vec(), (ne as u32,1,1), (ne * 64) as u64 * 8, ctrl_visits));
     }
     println!("--- layer {} visits={} ctrl_visits={} ---", lw.layer, visits, ctrl_visits);
     println!("{:<10} {:>10} {:>10} {:>8} {:>10} {:>12}", "kernel", "ms/call", "ms/call_nb", "GB/s", "ms/token", "bytes/call");
