@@ -79,19 +79,43 @@ byte 2). Dynamic FFN now matches the validated prefill path at cos 1.0, max_abs 
 visit graph is the other ~60 ms. 25 tok/s needs a **reduction-free two-pass attention
 (~20 ms)** plus **graph48-style visit fusion (~20 ms)**; neither is in this binary.
 
-**Two-pass attention built (`a80f7c5`): 260 -> 44.8 ms/token, decode 4.05 tok/s.**
-Per visit (best of 5 at 499,995 keys): `attn_scores` **1.32 ms** (one thread per
-(kv-head, key), 3 Q-head scores per 80 B q4 key); `attn_stats` 0.32 (block max/sumexp);
-`attn_stats_reduce` 0.09 + sink; `attn_vsum` **3.78 ms** (128-thread WG per 2 kv x 8192-key
-chunk, 2 dims/thread, 512 weights in shared); `attn_vsum_reduce` 0.10. One visit 5.60 ms,
-**8 global visits 44.8 ms** - misses the 40 ms gate by 12%. Correctness: `fast2 vs fast1`
-**max_abs 5.186e-5, cos 1.000000000**. Integrated full 499,995 decode: **4.05 tok/s,
-236 ms/token** (p50 236, p95 241), device 8.31 GB.
+**Two-pass attention (`a80f7c5`): 260 -> 44.8 ms, decode 4.05 tok/s.** Per visit at
+499,995 keys: `attn_scores` 1.32 ms (one thread per (kv-head, key), 3 Q-head scores per
+80 B q4 key), `attn_stats` 0.32 + reduce 0.09 + sink, `attn_vsum` 3.78 (2 kv x 8192-key
+chunks, 2 dims/thread), reduce 0.10. Correctness `fast2 vs fast1` max_abs 5.186e-5,
+**cos 1.000000000**.
 
-**The bottleneck has moved: the visit graph is now ~190 ms of the 236 ms token**, i.e.
-~4.0 ms per visit against graph48's **0.53 ms per visit** (25.28 ms for 48 visits). That
-7.5x per-visit gap, not attention, is the next lever. Attention's remaining 4.8 ms gap is
-the V sum at ~85 GB/s for 320 MB of q4 V.
+**Visit profile (`--bench-vseg`) killed the obvious hypothesis.** The 48-slot path already
+submitted **44.4 dispatches and 37.6 barriers per visit**, essentially graph48's 43 and 35,
+inside a single command buffer. Dispatch count was never the problem. `--bench-mats` found
+it: the visit was running the **prefill GEMM shader as a 1-row GEMV** for q/k/v/rel/sink/gate
+at **312-354 us (16 GB/s)**, and the router at **404 us**, where graph48's warp GEMVs do the
+same dots in **12-42 us** and **5.3 us**.
+
+**Ported graph48's GEMVs (`add9952`) -> 8.84 tok/s, p50 102 ms.** Visits 250 -> 129.7 ms in
+the split harness; global 8.69 -> 7.62 ms, SWA 4.23-4.80 -> 1.49-1.94 ms (SWA moved onto the
+two-pass kernels over its linearised 1024-key window). Dense GEMV vs old path, 16
+comparisons on identical buffers: **max_abs <= 7e-6, cos >= 0.999999991**; SWA max_abs
+9.5e-6, cos 1.000000002.
+
+**V sum was latency-bound, not bandwidth-bound (`71417e9`).** Pass A streams the same 80
+B/key at 121 GB/s; the V sum ran 42 GB/s with two dependent loads per key. 8-key unroll
+(16 loads in flight): **3.78 -> 1.50 ms**. One visit 3.26 ms, **8 visits 26.1 ms**.
+Accumulation order unchanged; 16K A/B max_abs 1.788e-5, cos 1.000000000.
+
+**Current measured decode: 10.98 tok/s, p50 80 ms, p95 85 ms** (3 questions x 256 tokens),
+device 8.31 GB. That is 50x the first real 500K decode.
+
+**Top-k V sum rejected by measurement, not assumption.** The 500K softmax is **not sparse**:
+18/24 heads have 180K-500K keys above 1e-6 weight, top 64K keys hold only 17-73% of the
+mass, and 1-1e-7 needs all 245 blocks. An exact top-k cannot hold cos >= 0.99999. (The
+pq88w read-side selector is a different trade: 4.82% output error at 23% union.)
+
+**Remaining to 25 tok/s:** attention 26.1 ms (6 ms over its own 20 ms gate) and the
+non-attention visit graph ~48 ms. Next representations, in order: fold block-stats into pass
+A (kills the 48 MB score re-read, ~3 ms), fuse router (ffnnorm+router+top-8, ~20 ms) and
+ctrl into single dispatches, then the pre/post chains. Also: ~10 of every 256 tokens carry
+**70-100 MB/token** cold expert misses from sampled routing.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 

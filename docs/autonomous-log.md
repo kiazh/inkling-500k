@@ -2210,3 +2210,24 @@ and non-attention visits ~48 ms. Next: fold block stats into pass A (removes a
 48 MB re-read) and fuse the router/ctrl/pre dispatches. No 50 claim. Raw:
 results/raw/serve-500k/dump-scores.txt, bench-attn2-unroll8.txt,
 check16k-unroll8.txt, run74-vsum-*, transcript-vsum.txt.
+
+## 2026-11-29 - 10.98 tok/s at 500K: the 7.5x visit gap was the prefill GEMM shader
+
+add9952, 71417e9. Profile first: the 48-slot path already submitted 44.4 dispatches and
+37.6 barriers per visit (graph48: 43 and 35) inside ONE command buffer, so dispatch count
+was never the gap. --bench-mats found the real cause: q/k/v/rel/sink/gate were running the
+PREFILL GEMM shader as a 1-row GEMV at 312-354 us (16 GB/s), router 404 us, where graph48's
+warp GEMVs do 12-42 us and 5.3 us. Ported graph48 GEMVs -> 8.84 tok/s, p50 102 ms; visits
+250 -> 129.7 ms in the split harness; global 8.69 -> 7.62 ms, SWA 4.23-4.80 -> 1.49-1.94
+ms. Correctness 16 comparisons max_abs <= 7e-6, cos >= 0.999999991.
+
+V sum was latency-bound: pass A streams 80 B/key at 121 GB/s, V sum ran 42 GB/s with two
+dependent loads per key. 8-key unroll (16 loads in flight) 3.78 -> 1.50 ms; one visit 3.26
+ms, 8 visits 26.1 ms, max_abs 1.788e-5 cos 1.000000000. **10.98 tok/s, p50 80, p95 85 ms**,
+device 8.31 GB.
+
+Top-k V sum REJECTED by measurement: the 500K softmax is not sparse - 18/24 heads have
+180K-500K keys above 1e-6, top 64K hold only 17-73% mass, 1-1e-7 needs all 245 blocks.
+Remaining to 25: attention 26.1 (gate 20) + non-attention visits ~48 ms; and ~10 of 256
+tokens carry 70-100 MB/token cold misses (sampled routing). Next: fold stats into pass A,
+fuse router+ctrl, fuse pre/post, re-pin the bank from a sampled trace. No 50 claim.
