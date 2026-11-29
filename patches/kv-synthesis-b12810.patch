@@ -1,0 +1,439 @@
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index 7e23d7f..3aca891 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -3878,13 +3878,19 @@ static ggml_tensor * build_attn_iswa_impl(
+             float     kq_scale,
+             int       il,
+         ggml_tensor * bias_table = nullptr,
+-        ggml_tensor * bias_indices = nullptr) {
++        ggml_tensor * bias_indices = nullptr,
++            int       kv_il = -1) {
+     ggml_context * ctx0 = gctx.ctx0;
+     ggml_cgraph  * gf   = gctx.gf;
+ 
+     const auto & hparams = gctx.hparams;
+     const auto & cparams = gctx.cparams;
+ 
++    // a layer without its own cache reads the K/V of kv_il
++    if (kv_il < 0) {
++        kv_il = il;
++    }
++
+     const bool is_swa = hparams.is_swa(il);
+ 
+     auto * k_rot = is_swa ? inp->self_k_rot_swa[il] : inp->self_k_rot[il];
+@@ -3905,7 +3911,7 @@ static ggml_tensor * build_attn_iswa_impl(
+     const auto * mctx_iswa = inp->mctx;
+     const auto * mctx_cur = is_swa ? mctx_iswa->get_swa() : mctx_iswa->get_base();
+ 
+-    build_attn_scale_kv_inputs(ctx0, mctx_cur, q_cur, k_cur, v_cur, il);
++    build_attn_scale_kv_inputs(ctx0, mctx_cur, q_cur, k_cur, v_cur, kv_il);
+ 
+     // these nodes are added to the graph together so that they are not reordered
+     // by doing so, the number of splits in the graph is reduced
+@@ -3931,21 +3937,21 @@ static ggml_tensor * build_attn_iswa_impl(
+     if (store_kv && k_cur) {
+         const auto & k_idxs = is_swa ? inp->get_k_idxs_swa() : inp->get_k_idxs();
+ 
+-        ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));
++        ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, kv_il));
+     }
+ 
+     if (store_kv && v_cur) {
+         const auto & v_idxs = is_swa ? inp->get_v_idxs_swa() : inp->get_v_idxs();
+ 
+-        ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
++        ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, kv_il));
+     }
+ 
+     ggml_tensor * q = q_cur;
+-    ggml_tensor * k = use_kv_cur ? k_cur : mctx_cur->get_k(ctx0, il);
+-    ggml_tensor * v = use_kv_cur ? v_cur : mctx_cur->get_v(ctx0, il);
++    ggml_tensor * k = use_kv_cur ? k_cur : mctx_cur->get_k(ctx0, kv_il);
++    ggml_tensor * v = use_kv_cur ? v_cur : mctx_cur->get_v(ctx0, kv_il);
+ 
+     ggml_tensor * cur = gctx.build_attn_mha(q, k, v, kq_b, kq_mask, kv_rows, sinks, v_mla, 0, kq_scale, il, bias_table, bias_indices);
+-    cur = build_attn_scale_kv_output(ctx0, mctx_cur, cur, il);
++    cur = build_attn_scale_kv_output(ctx0, mctx_cur, cur, kv_il);
+     gctx.cb(cur, "kqv_out", il);
+ 
+     if (v_rot) {
+@@ -4610,7 +4616,8 @@ ggml_tensor * llm_graph_context::build_attn(
+         ggml_tensor * bias_table,
+         ggml_tensor * sinks,
+             float     kq_scale,
+-            int       il) const {
++            int       il,
++            int       kv_il) const {
+     const bool is_swa = hparams.is_swa(il);
+ 
+     auto * inp_attn = inp->get_attn();
+@@ -4621,7 +4628,7 @@ ggml_tensor * llm_graph_context::build_attn(
+     ggml_tensor * indices = is_swa ? inp->self_rel_pos_swa : inp->self_rel_pos;
+ 
+     return build_attn_iswa_impl(*this, inp_attn, wo, wo_b, wo_s, q_cur, k_cur, v_cur, nullptr, attn_mask.raw, nullptr,
+-            sinks, nullptr, kq_scale, il, bias_table, indices);
++            sinks, nullptr, kq_scale, il, bias_table, indices, kv_il);
+ }
+ 
+ void llm_graph_context::build_dense_out(
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index 508d055..28db8cc 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -123,11 +123,28 @@ public:
+         GGML_UNUSED(params);
+         return false;
+     }
++
+ protected:
+     // env: LLAMA_GRAPH_INPUT_DEBUG
+     int debug = 0;
+ };
+ 
++// constant weights uploaded to the graph before each compute (cross-layer KV synthesis)
++class llm_graph_input_kv_synth : public llm_graph_input_i {
++public:
++    llm_graph_input_kv_synth(std::vector<uint8_t> data, ggml_tensor * t) : data(std::move(data)), t(t) {}
++
++    void set_input(const llama_ubatch * ubatch) override {
++        GGML_UNUSED(ubatch);
++        if (t->data) {
++            ggml_backend_tensor_set(t, data.data(), 0, data.size());
++        }
++    }
++
++    std::vector<uint8_t> data;
++    ggml_tensor * t;
++};
++
+ using llm_graph_input_ptr = std::unique_ptr<llm_graph_input_i>;
+ 
+ class llm_graph_input_embd : public llm_graph_input_i {
+@@ -1560,7 +1577,8 @@ struct llm_graph_context {
+             ggml_tensor * bias_table, // [n_bins, n_head_q, n_tokens]
+             ggml_tensor * sinks, // [n_head_q]
+                   float   kq_scale,
+-                    int   il) const;
++                    int   il,
++                    int   kv_il = -1) const; // cache slot when it differs from il
+ 
+     //
+     // pooling
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index c744431..2238830 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -1276,8 +1276,17 @@ std::vector<uint32_t> llama_kv_cache::get_layer_ids() const {
+     return res;
+ }
+ 
++static int32_t kv_layer_idx(const std::unordered_map<int, int> & m, int32_t il, const char * fn) {
++    const auto it = m.find(il);
++    if (it == m.end()) {
++        fprintf(stderr, "DBG kv map miss %s il=%d n=%zu\n", fn, il, m.size());
++        abort();
++    }
++    return it->second;
++}
++
+ ggml_tensor * llama_kv_cache::get_k_storage(int32_t il) const {
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     return layers[ikv].k;
+ }
+@@ -1404,7 +1413,7 @@ uint32_t llama_kv_cache::get_n_kv_rows(const llama_ubatch & ubatch) const {
+ }
+ 
+ ggml_tensor * llama_kv_cache::get_k(ggml_context * ctx, int32_t il, uint32_t n_kv, const slot_info & sinfo) const {
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     auto * k = layers[ikv].k;
+ 
+@@ -1424,7 +1433,7 @@ ggml_tensor * llama_kv_cache::get_k(ggml_context * ctx, int32_t il, uint32_t n_k
+ }
+ 
+ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_kv, const slot_info & sinfo) const {
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     auto * v = layers[ikv].v;
+ 
+@@ -1464,7 +1473,7 @@ ggml_tensor * llama_kv_cache::get_k_scale(int32_t il) const {
+         return nullptr;
+     }
+ 
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     return layers[ikv].k_scale;
+ }
+@@ -1474,7 +1483,7 @@ ggml_tensor * llama_kv_cache::get_v_scale(int32_t il) const {
+         return nullptr;
+     }
+ 
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     return layers[ikv].v_scale;
+ }
+@@ -1482,7 +1491,7 @@ ggml_tensor * llama_kv_cache::get_v_scale(int32_t il) const {
+ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggml_tensor * k_idxs, int32_t il, const slot_info & sinfo) const {
+     GGML_UNUSED(sinfo);
+ 
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     ggml_tensor * k = layers[ikv].k;
+ 
+@@ -1517,7 +1526,7 @@ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggm
+ ggml_tensor * llama_kv_cache::cpy_v(ggml_context * ctx, ggml_tensor * v_cur, ggml_tensor * v_idxs, int32_t il, const slot_info & sinfo) const {
+     GGML_UNUSED(sinfo);
+ 
+-    const int32_t ikv = map_layer_ids.at(il);
++    const int32_t ikv = kv_layer_idx(map_layer_ids, il, __func__);
+ 
+     auto * v = layers[ikv].v;
+ 
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index b836366..fa3ac24 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3527,7 +3527,7 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+                             return il < hparams.n_layer() && !hparams.is_recr(il) && hparams.is_indexer_full(il);
+                         };
+                     } else if (arch == LLM_ARCH_FALCON_H1 || arch == LLM_ARCH_INKLING2 || arch == LLM_ARCH_INKLING2_LOOP || arch == LLM_ARCH_ZAYA1) {
+-                        filter_attn = [&](uint32_t) { return true; };
++                        filter_attn = [&](uint32_t il) { return hparams.has_kv(il); };
+                         filter_recr = [&](uint32_t) { return true; };
+                     } else if (arch == LLM_ARCH_NEMOTRON_H || arch == LLM_ARCH_NEMOTRON_H_MOE) {
+                         filter_attn = [&](uint32_t il) {
+diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
+index 23086df..b19adfb 100644
+--- a/src/models/inkling2-loop.cpp
++++ b/src/models/inkling2-loop.cpp
+@@ -32,10 +32,12 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+     // keeping their own. a model change, gated on quality.
+     const char * share = getenv("INKLING_KV_SHARE");
+     if (share && strcmp(share, "none") != 0) {
+-        if      (strcmp(share, "all")    == 0) share_mode = 1;
+-        else if (strcmp(share, "swa")    == 0) share_mode = 2;
+-        else if (strcmp(share, "global") == 0) share_mode = 3;
+-        else if (strcmp(share, "pass1")  == 0) share_mode = 4;
++        if      (strcmp(share, "all")     == 0) share_mode = 1;
++        else if (strcmp(share, "swa")     == 0) share_mode = 2;
++        else if (strcmp(share, "global")  == 0) share_mode = 3;
++        else if (strcmp(share, "pass1")   == 0) share_mode = 4;
++        else if (strcmp(share, "global2") == 0) share_mode = 5;
++        else if (strcmp(share, "global1") == 0) share_mode = 6;
+         else {
+             throw std::runtime_error(format("inkling2_loop: unknown INKLING_KV_SHARE=%s", share));
+         }
+@@ -66,7 +68,8 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+             const bool shared = share_mode == 1 ||
+                     (share_mode == 2 && hparams.is_swa(ip)) ||
+                     (share_mode == 3 && !hparams.is_swa(ip)) ||
+-                    (share_mode == 4 && pass == 1);
++                    (share_mode == 4 && pass == 1) ||
++                    (share_mode >= 5 && !hparams.is_swa(ip));
+             if (shared) {
+                 visit_slot[pass][ip - core_start] = (int) ip;
+             } else {
+@@ -81,8 +84,24 @@ void llama_model_inkling2_loop::load_arch_hparams(llama_model_loader & ml) {
+     if (n_slot > LLAMA_MAX_LAYERS) {
+         throw std::runtime_error(format("inkling2_loop: %zu cache slots exceed the maximum of %d", n_slot, LLAMA_MAX_LAYERS));
+     }
+-    LLAMA_LOG_INFO("inkling2_loop: %u passes, %zu cache slots, share mode %d (%s)\n",
+-            n_passes, n_slot, share_mode, share ? share : "none");
++
++    // cross-layer KV synthesis: a target global layer reads the cache of the
++    // source layer and keeps no cache of its own. the layer still runs its own
++    // Q/FFN; only the K/V write is removed.
++    if (share_mode == 5) {
++        hparams.kv_source_impl[17] = 11;
++    } else if (share_mode == 6) {
++        hparams.kv_source_impl[11] = 5;
++        hparams.kv_source_impl[17] = 5;
++        hparams.kv_source_impl[23] = 5;
++    }
++    size_t n_kv_slot = 0;
++    for (int il = 0; il < (int) n_slot; ++il) {
++        n_kv_slot += hparams.kv_source_impl[il] == (uint32_t) il ? 1 : 0;
++    }
++
++    LLAMA_LOG_INFO("inkling2_loop: %u passes, %zu cache slots, %zu KV layers, share mode %d (%s)\n",
++            n_passes, n_slot, n_kv_slot, share_mode, share ? share : "none");
+ 
+     // expand to the cache slots before load_tensors() allocates the layers and the memory
+     hparams.n_layer_all = n_slot;
+diff --git a/src/models/inkling2.cpp b/src/models/inkling2.cpp
+index c8e92cf..37e0148 100644
+--- a/src/models/inkling2.cpp
++++ b/src/models/inkling2.cpp
+@@ -1,6 +1,83 @@
+ #include "models.h"
+ #include "../llama-memory-hybrid-iswa.h"
+ 
++#include <cstdio>
++#include <cstring>
++#include <map>
++
++// cross-layer KV synthesis: per target layer and KV head, a 128x128 K map and a
++// 128x128 V map plus biases, fitted offline on real K/V. The K map folds into Q
++// (q.M^T.k = (M q).k) and the V map folds into the attention output, so the
++// target layer reads the source cache and keeps no cache of its own.
++struct kv_synth_layer {
++    int n_head = 0;
++    int head_dim = 0;
++    std::vector<float> wk, bk, wv, bv; // [hd*hd*nh], [hd*nh], [hd*hd*nh], [hd*nh]
++};
++
++static std::map<int, kv_synth_layer> g_kv_synth;
++static bool g_kv_synth_loaded = false;
++
++static void kv_synth_load() {
++    if (g_kv_synth_loaded) {
++        return;
++    }
++    g_kv_synth_loaded = true;
++
++    const char * path = getenv("INKLING_KV_SYNTH");
++    if (!path || !path[0]) {
++        return;
++    }
++    FILE * f = fopen(path, "rb");
++    if (!f) {
++        throw std::runtime_error(format("kv_synth: cannot open %s", path));
++    }
++
++    char magic[4] = {};
++    int32_t ver = 0, n = 0;
++    if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "KVCR", 4) != 0 ||
++        fread(&ver, 4, 1, f) != 1 || fread(&n, 4, 1, f) != 1 || ver != 1) {
++        fclose(f);
++        throw std::runtime_error(format("kv_synth: bad header in %s", path));
++    }
++
++    for (int e = 0; e < n; ++e) {
++        int32_t tgt = 0, nh = 0, hd = 0;
++        if (fread(&tgt, 4, 1, f) != 1 || fread(&nh, 4, 1, f) != 1 || fread(&hd, 4, 1, f) != 1) {
++            fclose(f);
++            throw std::runtime_error(format("kv_synth: truncated entry in %s", path));
++        }
++        kv_synth_layer L;
++        L.n_head = nh;
++        L.head_dim = hd;
++        L.wk.resize((size_t) hd*hd*nh);
++        L.bk.resize((size_t) hd*nh);
++        L.wv.resize((size_t) hd*hd*nh);
++        L.bv.resize((size_t) hd*nh);
++        for (int h = 0; h < nh; ++h) {
++            float * wk = L.wk.data() + (size_t) h*hd*hd;
++            float * wv = L.wv.data() + (size_t) h*hd*hd;
++            float * bk = L.bk.data() + (size_t) h*hd;
++            float * bv = L.bv.data() + (size_t) h*hd;
++            const size_t got = fread(wk, 4, hd*hd, f) + fread(bk, 4, hd, f) +
++                               fread(wv, 4, hd*hd, f) + fread(bv, 4, hd, f);
++            if (got != (size_t) (2*hd*hd + 2*hd)) {
++                fclose(f);
++                throw std::runtime_error(format("kv_synth: truncated head in %s", path));
++            }
++        }
++        LLAMA_LOG_INFO("kv_synth: layer %d, %d heads, dim %d\n", tgt, nh, hd);
++        g_kv_synth[tgt] = std::move(L);
++    }
++    fclose(f);
++}
++
++static const kv_synth_layer * kv_synth_get(int il) {
++    kv_synth_load();
++    const auto it = g_kv_synth.find(il);
++    return it == g_kv_synth.end() ? nullptr : &it->second;
++}
++
+ void llama_model_inkling2::load_arch_hparams(llama_model_loader & ml) {
+     ml.get_key(LLM_KV_ATTENTION_LAYERNORM_RMS_EPS, hparams.f_norm_rms_eps);
+     ml.get_key(LLM_KV_ATTENTION_QK_CLIP,           hparams.f_qk_clip);
+@@ -310,6 +387,15 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+     const int64_t n_embd_head  = hparams.n_embd_head_k(il);
+     const int64_t n_embd_k_gqa = n_embd_head*n_head_kv;
+ 
++    // a cross-layer KV synthesis target reads the source layer's cache instead of
++    // writing its own; ip is the physical layer, so weight sharing keeps its Q/FFN
++    const uint32_t kv_src = hparams.kv_source(il);
++    const int kv_il = kv_src != (uint32_t) il ? (int) kv_src : -1;
++    if (kv_il >= 0) {
++        kv_read_only = true;
++    }
++    const kv_synth_layer * synth = kv_synth_get(ip);
++
+     // the message of controller ctrl, [n_embd, n_tokens]
+     auto message = [&](int ctrl) {
+         return ggml_reshape_2d(ctx0, ggml_cont(ctx0, ggml_view_3d(ctx0, messages, 1, n_embd, n_tokens, messages->nb[1], messages->nb[2], ctrl*messages->nb[0])), n_embd, n_tokens);
+@@ -375,6 +461,35 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+             Rcur = ggml_mul(ctx0, Rcur, tau);
+         }
+ 
++        // cross-layer KV synthesis: q' = M q per KV head, and q.b goes on the
++        // score table (see docs/kv-synthesis.md)
++        ggml_tensor * q_synth_bias = nullptr;
++        ggml_tensor * v_synth_map  = nullptr;
++        ggml_tensor * v_synth_bias = nullptr;
++        if (synth) {
++            GGML_ASSERT(synth->n_head == n_head_kv && synth->head_dim == n_embd_head);
++            const int64_t n_rep = n_head / n_head_kv;
++            const auto add_const = [&](const std::vector<float> & src, int64_t ne0, int64_t ne1, int64_t ne2) {
++                ggml_tensor * t = ggml_new_tensor_3d(ctx0, GGML_TYPE_F32, ne0, ne1, ne2);
++                ggml_set_input(t);
++                std::vector<uint8_t> bytes(src.size()*sizeof(float));
++                memcpy(bytes.data(), src.data(), bytes.size());
++                res->add_input(std::make_unique<llm_graph_input_kv_synth>(std::move(bytes), t));
++                return t;
++            };
++            ggml_tensor * wk = add_const(synth->wk, n_embd_head, n_embd_head, n_head_kv);
++            ggml_tensor * bk = add_const(synth->bk, n_embd_head, 1, n_head_kv);
++            v_synth_map  = add_const(synth->wv, n_embd_head, n_embd_head, n_head_kv);
++            v_synth_bias = add_const(synth->bv, n_embd_head, 1, n_head_kv);
++
++            ggml_tensor * q4 = ggml_reshape_4d(ctx0, Qcur, n_embd_head, n_rep, n_head_kv, n_tokens);
++            // q.b with the untransformed q: constant per query, so it shifts the scores only
++            ggml_tensor * qb = ggml_sum_rows(ctx0, ggml_mul(ctx0, q4, bk));
++            q_synth_bias = ggml_reshape_3d(ctx0, qb, 1, n_head, n_tokens);
++            q4 = ggml_mul_mat(ctx0, wk, q4);
++            Qcur = ggml_reshape_3d(ctx0, q4, n_embd_head, n_head, n_tokens);
++        }
++
+         cb(Qcur, "Qcur", il);
+         cb(Rcur, "Rcur", il);
+ 
+@@ -384,6 +499,9 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+ 
+         // the sink logit t is per query: exp(s - t)/(1 + sum(exp(s - t))) = exp(s)/(exp(t) + sum(exp(s))), with a zero sink
+         table = ggml_sub(ctx0, table, ggml_reshape_3d(ctx0, sinks, 1, n_head, n_tokens));
++        if (q_synth_bias) {
++            table = ggml_add(ctx0, table, q_synth_bias);
++        }
+ 
+         // one zero tensor per head count for the whole graph
+         ggml_tensor *& zero = zero_sinks[n_head];
+@@ -394,7 +512,16 @@ ggml_tensor * llama_model_inkling2::graph::build_layer(int il, int ip, ggml_tens
+ 
+         cur = build_attn(inp,
+                 nullptr, nullptr, nullptr,
+-                Qcur, Kcur, Vcur, table, sinks, 1.0f/sqrtf(n_embd_head), il);
++                Qcur, Kcur, Vcur, table, sinks, 1.0f/sqrtf(n_embd_head), il, kv_il);
++
++        if (v_synth_map) {
++            // attention output maps through C per KV head: sum p (C v + d) = C out + d
++            const int64_t n_rep = n_head / n_head_kv;
++            ggml_tensor * o4 = ggml_reshape_4d(ctx0, cur, n_embd_head, n_rep, n_head_kv, n_tokens);
++            o4 = ggml_mul_mat(ctx0, v_synth_map, o4);
++            o4 = ggml_add(ctx0, o4, v_synth_bias);
++            cur = ggml_reshape_2d(ctx0, o4, n_embd_head*n_head, n_tokens);
++        }
+ 
+         cur = ggml_mul(ctx0, cur, ggml_sigmoid(ctx0, build_lora_mm(layer.wqkv_gate, inputs[0])));
+         cur = convolve(build_lora_mm(layer.wo, cur), layer.attn_post_conv, nullptr, state, history, recr, 2*n_embd_k_gqa, conv_store_post);

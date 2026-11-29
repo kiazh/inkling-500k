@@ -1,0 +1,5 @@
+tag=kv4-dump-32k ctx=36864 n_cpu_moe=6 ubatch=256 dump_layers=5,11,17,23 min_kv=32500
+pid=6432
+ready_s=13.46
+expected_tokens=32554
+dump_ok=True dump_s=619.5

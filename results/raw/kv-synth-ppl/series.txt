@@ -1,0 +1,3 @@
+gpu_free_at=2026-11-28T18:53:51.1502933-05:00 waited_s=40
+ppl-g2-plain2 4.21.711.125 I Final estimate: PPL = 10.8074 +/- 0.30514 elapsed_s=265.5 contended=True
+ppl-g2-id 5.36.989.130 I Final estimate: PPL = 10.7941 +/- 0.30491 elapsed_s=340.6 contended=True
