@@ -1821,3 +1821,12 @@ free selector ~50 (1.22%); 10% sparse ~66 at 255 / ~80 at 312 (4.44% mean); 5% a
 dense weights alone are 2.81 GB, so 100 needs native multi-token verify (amortize weight
 reads) or weight reduction (pruning/distillation). M19 native verify and M20 weight-read
 study launched. No 50/100 claim.
+
+## 2026-11-29 - M19 native verify: suffix cap 1.28x, 100 needs 2.29x
+
+Suffix oracle: K=2 1.268, K=4 1.282, K=8 1.286 tokens/step; 42.5% of steps no-match;
+cheating 1.443. Free verify cap 1.28x. Weight reads share 1.006-1.025x (M=1 vs M=8), but
+500K attention is compute-bound (14 ms dots + 18 ms read); 4 queries ~4x dots same read,
+so per accepted token the pass is worse. Realistic 1.0-1.2x at 4K, <1x at 500K; merged
+verify not built. 100 needs a trained drafter >=2.3 tokens/step or a weight-byte cut.
+--verify-bench ready. Commits b962473, df03e68. No 50/100 claim.
