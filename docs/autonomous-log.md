@@ -1926,3 +1926,19 @@ thinking/answer split wired to `--decode --chat-log`. `cargo test`: 15/15 pass, 
 also fixed a pre-existing format-string compile error in `serve-500k.rs` that broke
 `cargo test` for the whole crate. No generation run: quality of effort/budget unmeasured.
 Docs/chat-500k.md, raw logs in results/raw/chat500k/. No speed or quality claim.
+
+## 2026-11-29 - chat path landed (CPU): exact encoder, effort, thinking budget
+
+rust-engine/src/chat.rs committed (d6c2002). Special-token IDs resolved from the GGUF and
+unit-tested: user 200000, model 200001, system 200002, text 200004, model_end_sampling
+200006, thinking 200008, end_message 200010. Template renderer matches the dumped Jinja
+(effort system message before the first non-system turn, repeated role token per assistant
+block). Encoder: PRE_TYPE_INKLING regex + rank-greedy BPE + ignore_merges shortcut;
+**499,995 / 499,995 ids identical** to fixtures/prompt-500k.ids in 0.38 s. Thinking budget
+counts sampled tokens after <|content_thinking|> then feeds end_message/model/text as three
+real inputs; N=0 fires before the first sample. Sampling defaults 0.6/1.0; --temp 0 warns
+(greedy loops in thinking, per the model author). cargo test 15/15, also from a clean
+git archive. Decode-loop wiring (~100 lines) is applied in the working tree but NOT
+committed: bin/prefill-chain.rs holds another track's uncommitted sampling work. Saved as
+patches/chat-500k-decode-wiring.patch (6853 B) to merge when that lands. Blocker is
+coordination, not code.
