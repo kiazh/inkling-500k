@@ -1,0 +1,41 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 10 s
+  bank: 24 / 24 layers, host store 4.21 GB, 12 s
+  bank ready: 4.21 GB host store written, 12 s
+  two-pass attention: scores 48.1 MB, blocks 245, chunks 62
+  total setup 13.8 s, allocated 12.53 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+visit-bench baseline    225.19 ms/token  (4.69 ms/visit)  dispatch 2132.0/tok 44.42/visit  barrier 1806.0/tok 37.62/visit  copy 1195.0/tok
+visit-bench copies      222.26 ms/token  (4.63 ms/visit)  dispatch 2132.0/tok 44.42/visit  barrier 1806.0/tok 37.62/visit  copy 1087.0/tok
+visit-bench mix         223.15 ms/token  (4.65 ms/visit)  dispatch 2085.0/tok 43.44/visit  barrier 1712.0/tok 35.67/visit  copy 1036.0/tok
+visit-bench ctrl        202.91 ms/token  (4.23 ms/visit)  dispatch 1684.0/tok 35.08/visit  barrier 1414.0/tok 29.46/visit  copy 1163.0/tok
+visit-bench norms       227.07 ms/token  (4.73 ms/visit)  dispatch 2076.0/tok 43.25/visit  barrier 1806.0/tok 37.62/visit  copy 1195.0/tok
+visit-bench pre         199.88 ms/token  (4.16 ms/visit)  dispatch 1388.0/tok 28.92/visit  barrier 1534.0/tok 31.96/visit  copy 1195.0/tok
+visit-bench attn        126.45 ms/token  (2.63 ms/visit)  dispatch 2052.0/tok 42.75/visit  barrier 1726.0/tok 35.96/visit  copy 1195.0/tok
+visit-bench post        209.24 ms/token  (4.36 ms/visit)  dispatch 1948.0/tok 40.58/visit  barrier 1614.0/tok 33.62/visit  copy 1187.0/tok
+visit-bench ffnmix      231.48 ms/token  (4.82 ms/visit)  dispatch 1892.0/tok 39.42/visit  barrier 1566.0/tok 32.62/visit  copy 1027.0/tok
+visit-bench router      203.39 ms/token  (4.24 ms/visit)  dispatch 1988.0/tok 41.42/visit  barrier 1662.0/tok 34.62/visit  copy 1195.0/tok
+visit-bench lookup      220.35 ms/token  (4.59 ms/visit)  dispatch 1988.0/tok 41.42/visit  barrier 1710.0/tok 35.62/visit  copy 1195.0/tok
+visit-bench gu          223.08 ms/token  (4.65 ms/visit)  dispatch 2084.0/tok 43.42/visit  barrier 1758.0/tok 36.62/visit  copy 1195.0/tok
+visit-bench situ        231.75 ms/token  (4.83 ms/visit)  dispatch 2084.0/tok 43.42/visit  barrier 1758.0/tok 36.62/visit  copy 1195.0/tok
+visit-bench dn          223.56 ms/token  (4.66 ms/visit)  dispatch 2084.0/tok 43.42/visit  barrier 1758.0/tok 36.62/visit  copy 1195.0/tok
+visit-bench wsum        229.48 ms/token  (4.78 ms/visit)  dispatch 2084.0/tok 43.42/visit  barrier 1758.0/tok 36.62/visit  copy 1195.0/tok
+visit-bench ffnpost     230.94 ms/token  (4.81 ms/visit)  dispatch 2036.0/tok 42.42/visit  barrier 1710.0/tok 35.62/visit  copy 1147.0/tok
+visit-bench hist        233.50 ms/token  (4.86 ms/visit)  dispatch 2132.0/tok 44.42/visit  barrier 1758.0/tok 36.62/visit  copy 532.0/tok

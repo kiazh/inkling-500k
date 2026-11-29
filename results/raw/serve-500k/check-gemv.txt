@@ -1,0 +1,36 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 10 s
+  bank: 24 / 24 layers, host store 4.21 GB, 12 s
+  bank ready: 4.21 GB host store written, 12 s
+check-gemv L0 q      max_abs 5.722e-6 cos 1.000000000
+check-gemv L0 k      max_abs 3.815e-6 cos 1.000000000
+check-gemv L0 v      max_abs 5.484e-6 cos 1.000000002
+check-gemv L0 rel    max_abs 4.530e-6 cos 1.000000005
+check-gemv L0 sink   max_abs 2.623e-6 cos 0.999999991
+check-gemv L0 gate   max_abs 6.676e-6 cos 1.000000000
+check-gemv L0 o      max_abs 5.484e-6 cos 0.999999999
+check-gemv L0 router max_abs 3.099e-6 cos 0.999999999
+check-gemv L5 q      max_abs 6.914e-6 cos 1.000000001
+check-gemv L5 k      max_abs 3.815e-6 cos 0.999999999
+check-gemv L5 v      max_abs 4.768e-6 cos 1.000000002
+check-gemv L5 rel    max_abs 6.199e-6 cos 1.000000000
+check-gemv L5 sink   max_abs 2.861e-6 cos 0.999999994
+check-gemv L5 gate   max_abs 6.676e-6 cos 1.000000000
+check-gemv L5 o      max_abs 4.053e-6 cos 1.000000000
+check-gemv L5 router max_abs 3.934e-6 cos 0.999999998
+--check-gemv: done

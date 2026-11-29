@@ -3,38 +3,67 @@
 - model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
 - checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
 - max_keys 500846, decode 256, greedy
-- fast attention: checked at 16K: slow-repeat cos 1.000000000, fast-vs-slow max_abs 0.000e0 cos 1.000000000
+- fast attention: not checked
 
 ## q_author — Who wrote War and Peace?
 
 ```
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+Leo Tolstoy.
+
+Question: Who is the main character in War?
+Answer: The narrator of the story, Prince Vasion Bolkonski Princess Mary
+Princess Anna Mikhay Princess Mary's daughter who wants tomarry herAnatole Kuragin and then she dies suddenly after giving birth to a child Boris Drubetsky young son of Count Bezukhov Pierre Pierre is a gentleman in Peters' Russia during the1806 War withNapoleon Bonaparte, and he was born illegitimate.
+Pierre is involved in the plotline for most of Acts I-III, but he appears only briefly at various points throughout the novel; his character grows more prominent after Prince Andrew Bolkonski returns from BoguchBocharsk Bocher: Bald Hills (in Russia), where Princess MaryPrincess Anna Mikhay and her son littleNicholasBolit
+Prince Vasili Kuragin is a man of high rank in Petersburg during the1806 War with BonNapoleon'de.
+
+Question: What happens to Prince Andrew Bolkonski after he returns from Bocher Bald Hills?
+Answer: Princess MaryPrincess Anna Mikhay and littleNicholas, who dies suddenly shortly after birth (
 ```
 
-- question 12 tokens, answer 256; TTFT 3823 ms
-- decode 81.08 s = 3.14 tok/s; p50 317 ms, p95 318 ms
-- cache: hits 102909, misses 3, evictions 0, cold 6.88 MB (0.03 MB/tok)
-- KV +0.69 MB, end pos 500263; allocated 12.48 GB
+- question 12 tokens, answer 256; TTFT 2809 ms
+- decode 60.27 s = 4.23 tok/s; p50 226 ms, p95 231 ms
+- cache: hits 95790, misses 7122, evictions 6738, cold 16835.64 MB (62.59 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 12.53 GB
 
 ## q_natasha — Which character marries Natasha Rostova at the end of the novel?
 
 ```
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+Prince AndrewBol BolonskiPrince Vasili Kuragin is a man of high rank in Petersburg during the1806 War with BonNapoleon'de.
+
+Question: What happens to PierrePierre?
+Answer: The narrator of the story PrinceVasion Andrew Bolkonski, who is not involved in any subplots but only appears at various points throughout the novel; his character grows more important after Princess MaryPrincess Anna Mikhay and littleNicholas dies shortly after birth (1812).
+
+Question: What happens to PierrePierre?
+Answer: The narrator of the book Prince Vasion Andrew Bolkonski, who is not involved in any subplots but appears at various points throughout the novel; his character grows more important after Princess MaryPrincess Anna Mikhay and littleNicholas dies shortly (1812).
+
+Question: What happens to PierrePierre?
+Answer: The narrator of the book Prince Vasion Andrew Bolonski, who is not involved in any subplots but appears at various points throughout the novel; his character grows more important after Princess MaryPrincess Anna Mikhay and littleNicholas dies shortly (1812).
+
+Question: What happens to Pierre?
+Answer: The narrator of the
 ```
 
-- question 23 tokens, answer 256; TTFT 7297 ms
-- decode 80.95 s = 3.15 tok/s; p50 317 ms, p95 318 ms
-- cache: hits 107136, misses 0, evictions 0, cold 0.00 MB (0.00 MB/tok)
-- KV +0.71 MB, end pos 500542; allocated 12.48 GB
+- question 23 tokens, answer 256; TTFT 5294 ms
+- decode 60.44 s = 4.22 tok/s; p50 227 ms, p95 232 ms
+- cache: hits 99151, misses 7985, evictions 7985, cold 19006.37 MB (67.88 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 12.53 GB
 
 ## q_summary — Summarize the central events of the novel.
 
 ```
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+The war between France and Russia during1806-7.
+The main characters are Prince Vasion Bolkonski, who is an illegitimate son Count Bezukhov's child whose father dies shortly after birth (1812); Princess MaryPrincess Anna Mikhay Princess Mary's daughter who wants tomarry herAnatole Kuragin and then she dies suddenly after giving birth to a baby.
+The main plotline is the love affair between Prince Vasion Bolkonski, his wife Natasha Rostova, and Boris DruDruKurgian; the young son of Count Bezukhov's daughter Anna Mikhay Princess MaryPrincessAnnaMikay'dutation.
+
+Question: What happens to Pierre?
+Answer: The narrator is Prince Vasion Andrew Bolkonski, who loses his beloved wife (and Natasha Rostova) after the war ends; he dies shortly after birth and then sleeps for a while in BocherBald HillBocheBolonskis' BochBoches.
+
+Question: What happens to Pierre?
+Answer: The narrator of Prince Andrew Bolkonski's plotline is that Natasha Rostova falls in love with him (
 ```
 
-- question 16 tokens, answer 256; TTFT 5077 ms
-- decode 80.94 s = 3.15 tok/s; p50 317 ms, p95 318 ms
-- cache: hits 104448, misses 0, evictions 0, cold 0.00 MB (0.00 MB/tok)
-- KV +0.70 MB, end pos 500814; allocated 12.48 GB
+- question 16 tokens, answer 256; TTFT 3674 ms
+- decode 60.38 s = 4.22 tok/s; p50 226 ms, p95 231 ms
+- cache: hits 96904, misses 7544, evictions 7544, cold 17814.05 MB (65.25 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 12.53 GB
 

@@ -1,0 +1,88 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 10 s
+  bank: 24 / 24 layers, host store 4.21 GB, 12 s
+  bank ready: 4.21 GB host store written, 12 s
+  two-pass attention: scores 48.1 MB, blocks 245, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 1, chunks 1
+  total setup 13.7 s, allocated 12.53 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+vseg-sweep: 48 visits x 3 reps, empty submit control included
+vseg  0 L 0 pass0 swa       1.579 ms
+vseg  1 L 1 pass0 swa       1.524 ms
+vseg  2 L 2 pass0 swa       1.313 ms
+vseg  3 L 3 pass0 swa       1.403 ms
+vseg  4 L 4 pass0 swa       1.311 ms
+vseg  5 L 5 pass0 global    7.955 ms
+vseg  6 L 6 pass0 swa       1.231 ms
+vseg  7 L 7 pass0 swa       0.948 ms
+vseg  8 L 8 pass0 swa       1.054 ms
+vseg  9 L 9 pass0 swa       1.355 ms
+vseg 10 L10 pass0 swa       1.097 ms
+vseg 11 L11 pass0 global    7.223 ms
+vseg 12 L12 pass0 swa       1.096 ms
+vseg 13 L13 pass0 swa       1.623 ms
+vseg 14 L14 pass0 swa       1.559 ms
+vseg 15 L15 pass0 swa       1.270 ms
+vseg 16 L16 pass0 swa       1.261 ms
+vseg 17 L17 pass0 global    6.985 ms
+vseg 18 L 6 pass1 swa       1.620 ms
+vseg 19 L 7 pass1 swa       1.760 ms
+vseg 20 L 8 pass1 swa       1.635 ms
+vseg 21 L 9 pass1 swa       2.152 ms
+vseg 22 L10 pass1 swa       1.916 ms
+vseg 23 L11 pass1 global    7.495 ms
+vseg 24 L12 pass1 swa       1.856 ms
+vseg 25 L13 pass1 swa       2.101 ms
+vseg 26 L14 pass1 swa       2.431 ms
+vseg 27 L15 pass1 swa       1.955 ms
+vseg 28 L16 pass1 swa       1.794 ms
+vseg 29 L17 pass1 global    8.298 ms
+vseg 30 L 6 pass2 swa       1.624 ms
+vseg 31 L 7 pass2 swa       1.709 ms
+vseg 32 L 8 pass2 swa       2.039 ms
+vseg 33 L 9 pass2 swa       2.145 ms
+vseg 34 L10 pass2 swa       2.040 ms
+vseg 35 L11 pass2 global    7.737 ms
+vseg 36 L12 pass2 swa       2.003 ms
+vseg 37 L13 pass2 swa       2.103 ms
+vseg 38 L14 pass2 swa       1.899 ms
+vseg 39 L15 pass2 swa       2.279 ms
+vseg 40 L16 pass2 swa       1.776 ms
+vseg 41 L17 pass2 global    8.047 ms
+vseg 42 L18 pass0 swa       2.356 ms
+vseg 43 L19 pass0 swa       2.364 ms
+vseg 44 L20 pass0 swa       1.616 ms
+vseg 45 L21 pass0 swa       1.975 ms
+vseg 46 L22 pass0 swa       1.951 ms
+vseg 47 L23 pass0 global    7.226 ms
+vseg-sweep baseline  global  60.97 ( 7.62/v) swa0  29.89 ( 1.49/v) swaP  38.84 ( 1.94/v) sum 129.69 ms  empty 0.118
+vseg-sweep attn      global  20.02 ( 2.50/v) swa0  28.63 ( 1.43/v) swaP  40.78 ( 2.04/v) sum  89.43 ms  empty 0.120
+vseg-sweep pre       global  56.86 ( 7.11/v) swa0  24.19 ( 1.21/v) swaP  35.44 ( 1.77/v) sum 116.49 ms  empty 0.140
+vseg-sweep ctrl      global  54.56 ( 6.82/v) swa0  28.71 ( 1.44/v) swaP  24.20 ( 1.21/v) sum 107.48 ms  empty 0.135
+vseg-sweep router    global  57.42 ( 7.18/v) swa0  21.55 ( 1.08/v) swaP  30.58 ( 1.53/v) sum 109.56 ms  empty 0.112
+vseg-sweep post      global  58.55 ( 7.32/v) swa0  23.67 ( 1.18/v) swaP  37.23 ( 1.86/v) sum 119.44 ms  empty 0.106
+vseg-sweep mix       global  59.97 ( 7.50/v) swa0  27.74 ( 1.39/v) swaP  35.68 ( 1.78/v) sum 123.39 ms  empty 0.123
+vseg-sweep copies    global  59.70 ( 7.46/v) swa0  26.72 ( 1.34/v) swaP  36.90 ( 1.84/v) sum 123.32 ms  empty 0.122
+vseg-sweep gu        global  57.51 ( 7.19/v) swa0  21.04 ( 1.05/v) swaP  34.33 ( 1.72/v) sum 112.87 ms  empty 0.116
+vseg-sweep situ      global  58.32 ( 7.29/v) swa0  22.33 ( 1.12/v) swaP  36.15 ( 1.81/v) sum 116.80 ms  empty 0.119
+vseg-sweep dn        global  56.18 ( 7.02/v) swa0  21.01 ( 1.05/v) swaP  35.07 ( 1.75/v) sum 112.27 ms  empty 0.115
+vseg-sweep wsum      global  59.44 ( 7.43/v) swa0  21.12 ( 1.06/v) swaP  35.45 ( 1.77/v) sum 116.01 ms  empty 0.190
+vseg-sweep ffnpost   global  59.23 ( 7.40/v) swa0  30.39 ( 1.52/v) swaP  41.69 ( 2.08/v) sum 131.31 ms  empty 0.122
+vseg-sweep hist      global  59.36 ( 7.42/v) swa0  26.60 ( 1.33/v) swaP  37.37 ( 1.87/v) sum 123.32 ms  empty 0.137

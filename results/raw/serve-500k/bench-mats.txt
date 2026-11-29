@@ -1,0 +1,50 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 10 s
+  bank: 24 / 24 layers, host store 4.21 GB, 12 s
+  bank ready: 4.21 GB host store written, 12 s
+  two-pass attention: scores 48.1 MB, blocks 245, chunks 62
+  total setup 13.7 s, allocated 12.53 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+mat-bench artifact_barrier            3.60 us/call  (rec 0.559 ms)
+mat-bench rmsnorm2304                 6.32 us/call  (rec 0.652 ms)
+mat-bench ffnnorm2304                 6.22 us/call  (rec 0.053 ms)
+mat-bench router_gemm128x2304       404.20 us/call  (rec 0.054 ms)
+mat-bench route_top8                 13.18 us/call  (rec 0.061 ms)
+mat-bench slot                        4.38 us/call  (rec 0.049 ms)
+mat-bench gather_gu                   5.40 us/call  (rec 0.051 ms)
+mat-bench gather_dn                   4.15 us/call  (rec 0.045 ms)
+mat-bench gu_gemv                   124.36 us/call  (rec 0.047 ms)
+mat-bench situ                        3.05 us/call  (rec 0.053 ms)
+mat-bench dn_gemv                    28.34 us/call  (rec 0.047 ms)
+mat-bench wsum                        3.66 us/call  (rec 0.053 ms)
+mat-bench ffnconv                     3.38 us/call  (rec 0.050 ms)
+mat-bench ffnadd                      3.12 us/call  (rec 0.049 ms)
+mat-bench q_gemv                    353.87 us/call  (rec 0.048 ms)
+mat-bench k_gemv                    313.02 us/call  (rec 0.064 ms)
+mat-bench v_gemv                    316.48 us/call  (rec 0.063 ms)
+mat-bench rel_bias                  310.84 us/call  (rec 0.067 ms)
+mat-bench sink                      311.78 us/call  (rec 0.065 ms)
+mat-bench gate                      350.62 us/call  (rec 0.064 ms)
+mat-bench head_q                      2.28 us/call  (rec 0.062 ms)
+mat-bench conv_k                      3.08 us/call  (rec 0.051 ms)
+mat-bench append_k_ring               3.36 us/call  (rec 0.051 ms)
+mat-bench wcopy_ring                  8.06 us/call  (rec 0.054 ms)
+mat-bench attn_swa                 1690.11 us/call  (rec 0.363 ms)
+mat-bench head_gemv_200k           1890.01 us/call  (rec 0.065 ms)

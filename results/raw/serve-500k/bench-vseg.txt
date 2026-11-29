@@ -1,0 +1,77 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 10 s
+  bank: 24 / 24 layers, host store 4.21 GB, 12 s
+  bank ready: 4.21 GB host store written, 12 s
+  two-pass attention: scores 48.1 MB, blocks 245, chunks 62
+  total setup 13.8 s, allocated 12.53 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+vseg  0 L 0 pass0 swa       4.249 ms
+vseg  1 L 1 pass0 swa       4.128 ms
+vseg  2 L 2 pass0 swa       4.113 ms
+vseg  3 L 3 pass0 swa       4.181 ms
+vseg  4 L 4 pass0 swa       4.143 ms
+vseg  5 L 5 pass0 global    8.646 ms
+vseg  6 L 6 pass0 swa       4.061 ms
+vseg  7 L 7 pass0 swa       3.893 ms
+vseg  8 L 8 pass0 swa       3.864 ms
+vseg  9 L 9 pass0 swa       4.430 ms
+vseg 10 L10 pass0 swa       3.924 ms
+vseg 11 L11 pass0 global    7.912 ms
+vseg 12 L12 pass0 swa       3.860 ms
+vseg 13 L13 pass0 swa       4.472 ms
+vseg 14 L14 pass0 swa       4.422 ms
+vseg 15 L15 pass0 swa       3.975 ms
+vseg 16 L16 pass0 swa       4.069 ms
+vseg 17 L17 pass0 global    8.027 ms
+vseg 18 L 6 pass1 swa       4.447 ms
+vseg 19 L 7 pass1 swa       4.773 ms
+vseg 20 L 8 pass1 swa       4.646 ms
+vseg 21 L 9 pass1 swa       4.768 ms
+vseg 22 L10 pass1 swa       4.718 ms
+vseg 23 L11 pass1 global    8.792 ms
+vseg 24 L12 pass1 swa       4.699 ms
+vseg 25 L13 pass1 swa       4.816 ms
+vseg 26 L14 pass1 swa       5.260 ms
+vseg 27 L15 pass1 swa       4.921 ms
+vseg 28 L16 pass1 swa       4.582 ms
+vseg 29 L17 pass1 global    9.762 ms
+vseg 30 L 6 pass2 swa       4.426 ms
+vseg 31 L 7 pass2 swa       4.546 ms
+vseg 32 L 8 pass2 swa       4.837 ms
+vseg 33 L 9 pass2 swa       5.051 ms
+vseg 34 L10 pass2 swa       4.982 ms
+vseg 35 L11 pass2 global    9.293 ms
+vseg 36 L12 pass2 swa       4.823 ms
+vseg 37 L13 pass2 swa       5.102 ms
+vseg 38 L14 pass2 swa       4.954 ms
+vseg 39 L15 pass2 swa       5.262 ms
+vseg 40 L16 pass2 swa       4.562 ms
+vseg 41 L17 pass2 global    9.162 ms
+vseg 42 L18 pass0 swa       4.533 ms
+vseg 43 L19 pass0 swa       4.607 ms
+vseg 44 L20 pass0 swa       4.413 ms
+vseg 45 L21 pass0 swa       4.896 ms
+vseg 46 L22 pass0 swa       4.214 ms
+vseg 47 L23 pass0 global    8.278 ms
+vseg empty submit 0.135 ms
+vseg class global      8 visits    69.87 ms  (8.734 ms/visit)
+vseg class swa-pass0  20 visits    84.45 ms  (4.222 ms/visit)
+vseg class swa-pass>0  20 visits    96.18 ms  (4.809 ms/visit)
+vseg sum 250.50 ms over 48 visits
