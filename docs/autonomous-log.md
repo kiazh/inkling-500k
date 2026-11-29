@@ -1566,3 +1566,11 @@ apply expression; saves 4 barriers + 8 dispatches per pass>0 visit. depth_mix3.c
 attn_in/k_in/v_in directly, removing the mix3 copy group and one barrier/visit. Build clean;
 waiting ctrl-diff exactness, 1-key token/timing, 4K timing. No new tok/s; 38.148 1-key /
 31.732 real 4K stand.
+
+## 2026-11-28 - M17 candidate 38.423 tok/s; final validation pending
+
+The 25.28 ms / 38.423 tok/s run used the same-warp control variant. The warp-split variant
+(gain in warp 0, forget in warp 1) changes only which lanes compute which dot, not the math;
+it remains bit-exact and ctrl-diff is queued to re-prove max_abs 0.0. A final graph run on
+the shipped binary is queued for the next low-VRAM window. Validated standing numbers remain
+38.148 1-key / 31.732 real 4K until that run. No 50 claim.
