@@ -150,7 +150,7 @@ sink. Their k/v projection reads were previously unguarded (section 5).
 1. **Model-side (unblocks serve without touching `prefill-chain.rs`):** store those 32
    tensors as BF16 in the GGUF. They are small: 24 x 2304 x 24 x 2 = 2,654,208 bytes for
    the sinks and 8 x 2304 x 32 x 2 = 1,179,648 bytes for the k/v projections, about
-   3.83 MB, versus about 2.4 MB as Q8_0. The file has 54.9 MB of headroom under 8.4 GB.
+   3.83 MB, versus about 2.04 MB as Q8_0. The file has 54.9 MB of headroom under 8.4 GB.
    The current loaders then work unchanged. This is a GGUF rewrite (dequantize those 32
    tensors, rebuild offsets), not a `llama-quantize` rerun as-is; the quantizer plan
    currently assigns them the source Q8_0 type.
@@ -167,7 +167,7 @@ sink. Their k/v projection reads were previously unguarded (section 5).
 |---|---|---|---|
 | 1 | Missing required dense tensor | **Safe (loud)** | `tensor_required` returns `Err`; no zero-fill |
 | 2 | Missing optional `.scale` | **Safe (deliberate 1.0)** | all four sites; test asserts 0 present in Unbound and the default precondition |
-| 3 | Missing expert weight | **Safe (loud)** | `load_ffn` returns `None` only for a missing pair, then `build_bank`/`ensure_ffn` fail; Unbound has both |
+| 3 | Missing expert weight | **Safe (loud)** | `load_ffn` returns `None` for a missing pair or unsupported expert type; `build_bank`/`ensure_ffn` then fail; Unbound has both weights |
 | 4 | Extra tensor | **Safe (ignored)** | name map only |
 | 5 | Duplicate tensor name | **Latent silent** | `by_name` last-wins; this file has 704 unique names, test asserts |
 | 6 | Index/offset matching | **Safe (none)** | name lookup; per-tensor offsets |
