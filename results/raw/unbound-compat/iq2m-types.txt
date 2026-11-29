@@ -1,0 +1,6 @@
+total tensors: 704
+by type: {'Q5_K': 1, 'F32': 478, 'IQ3_S': 1, 'Q8_0': 128, 'IQ2_S': 72, 'IQ4_NL': 24}
+  head/embd  {'Q5_K': 1, 'F32': 3, 'IQ3_S': 1}
+  attn       {'Q8_0': 128, 'F32': 199, 'IQ2_S': 48}
+  other      {'F32': 144}
+  expert     {'IQ4_NL': 24, 'F32': 132, 'IQ2_S': 24}

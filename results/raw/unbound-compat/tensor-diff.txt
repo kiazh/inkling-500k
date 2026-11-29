@@ -1,0 +1,17 @@
+A=744 B=704 common=704 onlyA=40 onlyB=0 shapeDiff=0
+--- only in A: models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+    blk.0.ffn_down_exps.scale (128,)
+    blk.0.ffn_gate_up_exps.scale (128,)
+    blk.1.ffn_down_exps.scale (128,)
+    blk.1.ffn_gate_up_exps.scale (128,)
+    blk.10.ffn_down_exps.scale (128,)
+    blk.10.ffn_gate_up_exps.scale (128,)
+    blk.11.ffn_down_exps.scale (128,)
+    blk.11.ffn_gate_up_exps.scale (128,)
+    blk.12.ffn_down_exps.scale (128,)
+    blk.12.ffn_gate_up_exps.scale (128,)
+    blk.13.ffn_down_exps.scale (128,)
+    blk.13.ffn_gate_up_exps.scale (128,)
+    ... 28 more
+--- only in B: models\Inkling-2-Mini-Unbound-v3-IQ2_M.gguf
+--- shape differences
