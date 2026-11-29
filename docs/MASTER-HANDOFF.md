@@ -21,12 +21,39 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   it. **50 requires reducing reads, not slots.** Two-queue overlap is **negative**
   (concurrent = serial); the measured dense-KV kernel floor is ~33.8 ms / 29.6 tok/s.
   The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with a flat-memory device
-  hang after 9.68 h. But **chunked prefill works**: 24-layer full MoE 16K = **449 tok/s**;
-  **48 visits 16K = 261 tok/s**; **500K prefill measured 148.4 min / 56.2 tok/s, 8.63 GB**.
-  All 48 visits cos 1.0; token stream wrapped (timing, not coherent text). Decode and quality
-  at 500K are next. Early exit is rejected (+72.8% PPL), the novel KV codec failed the 2%
+  hang after 9.68 h. But **chunked prefill works**: **corrected 500K prefill = 151.7 min /
+  54.9 tok/s, 8.63 GB** (see 0a2). Any prefill number above ~1,820 tokens measured before
+  M6 is invalid. All 48 visits cos 1.0. **Real 500K decode: 0.218 tok/s** (128K: 0.413).
+  Output is a coherent continuation, not instruction-following.
+  Early exit is rejected (+72.8% PPL), the novel KV codec failed the 2%
   gate, llama.cpp spec is 0.136x, and loop reuse is illegal.
-- Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
+- Do not claim 40/50 tok/s. The end-to-end 500K run exists and measures **0.218 tok/s**.
+
+## 0a2. CRITICAL CORRECTION: grid-tail bug invalidated prefill above ~1,820 tokens
+
+Eight elementwise shaders (`fill_zero`, `add`, `sigmoid_mul`, `gather_rows`,
+`scatter_add_rows`, `situ_rows`, `add_rows`, `control_apply_inv`) used
+`gl_GlobalInvocationID.x` with a 2D grid capped at 65,535 workgroups. Above m ~ 1,820 the
+tail tokens were never processed. Fixed with the 2D workgroup index; the 2K last-token MoE
+moved from cos 0.936 to **cos 1.0**.
+
+**Every prefill result measured at m > ~1,820 before M6 is invalid**: the 24-layer 16K
+449 tok/s, the 48-visit 16K 261 tok/s, and the 16K/32K/64K/128K ladder
+261 / 240.4 / 184.5 / 157.2. The 16-token validations sit below the cap and remain valid.
+
+Re-measured and corrected: **500K prefill 9,103.3 s = 151.7 min = 54.9 tok/s**, device
+8.63 GB, ring boundary 2.05e-5 cos 1.0, final 16-token check 0 top-8 mismatches (worst
+1.477e-2). The other rungs must be re-run before they are quoted.
+
+Corrected 500K decode, 256 tokens on the real 499,995-token prompt: **0.218 tok/s**,
+p50 4.537 s / p95 5.044 s, device 3.96 GB, peak working set 2,668 MB. Coherent
+War-and-Peace continuation with real entities, but it continues the novel instead of
+following the summary instruction. 128K decode on the same path: **0.413 tok/s**.
+
+The 0.218 is **architectural, not physical**: 48 visits per token, ~1 GB/token of top-8
+expert PCIe streaming, host-side grouping 48x per token, and the prefill attention kernel
+instead of graph48's one-command-buffer fast-attention decode. The same engine already runs
+38.423 tok/s on the 1-key graph.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 
@@ -364,22 +391,24 @@ control path. 16-token check: **all 48 visits cos 1.0, 0 id mismatches**, worst 
 (blk.3 q4 cluster). **62,718.3 ms = 261 tok/s** (GPU 51,430.2), 8.40 GB; 1.72x the 24-layer
 pass-0 wall.
 
-The 48-slot checkpoint and the fit kernels are now implemented and the 500K prefill is
-**measured, not projected**: 32K 240.4 tok/s, 64K 184.5, 128K 157.2, **500K 148.4 min /
-56.2 tok/s, 8.63 GB**. SWA ring 55.7 MB; global 11/17 share 8 -> 4 slots; KV 2.62 GB;
-checkpoint 2,619 MB at 500K. The run wraps the token stream (max-context timing, not
-coherent text); decode/quality are next.
+The 48-slot checkpoint and the fit kernels are now implemented. **The ladder below was
+measured with the grid-tail bug (0a2) and is INVALID above ~1,820 tokens — do not quote
+it.** Only the 500K rung has been re-measured: **151.7 min / 54.9 tok/s**. SWA ring 55.7 MB;
+global 11/17 share 8 -> 4 slots; KV 2.62 GB; checkpoint 2,619 MB at 500K.
 
 **500K chunked prefill completed** (`2745a86`). True 48 visits, full MoE, 48-slot
 checkpoint, SWA ring (55.7 MB), global 11/17 sharing (8 -> 4 slots), KV 2.62 GB:
 
 | Context | Wall | tok/s | Device |
 |---:|---:|---:|---:|
-| 16K | 62.78 s | 261.0 | 6.61 GB |
-| 32K | 136.29 s | 240.4 | 6.61 GB |
-| 64K | 355.29 s | 184.5 | 6.78 GB |
-| 128K | 834.05 s | 157.2 | 6.74 GB |
-| **500K** | **8,903.65 s = 148.4 min** | **56.2** | **8.63 GB** |
+| 16K | 62.78 s | ~~261.0~~ invalid | 6.61 GB |
+| 32K | 136.29 s | ~~240.4~~ invalid | 6.61 GB |
+| 64K | 355.29 s | ~~184.5~~ invalid | 6.78 GB |
+| 128K | 834.05 s | ~~157.2~~ invalid | 6.74 GB |
+| **500K** | **9,103.3 s = 151.7 min** | **54.9** (corrected) | **8.63 GB** |
+
+The pre-M6 500K row read 148.4 min / 56.2 tok/s; the grid-tail fix (0a2) moved it to
+**151.7 min / 54.9 tok/s**. The four smaller rungs must be re-run before use.
 
 500K GPU sum 8,504.84 s, checkpoint writes excluded. Final 16-token check on this exact
 path: all 48 visits cos 1.0, 0 top-8 id mismatches, worst 1.477e-2 (known blk.3 q4 cluster).
@@ -838,10 +867,11 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    host-tail validation token 149877, all logits identical, cos .999946347. AMD timing
    blocked by M6 500K prefill; projection ~42 tok/s 1-key. M17 38.423/31.732 stands.
    No 50 claim.
-4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** 48-visit chunked prefill:
-   16K 261, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
-   Real 499,995-token War and Peace prompt prefilling now; decode path built (256 tokens,
-   512 spare KV, expert streaming). First real 500K decode pending. No 50 decode claim.
+4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** Corrected 500K prefill:
+   **151.7 min / 54.9 tok/s, 8.63 GB**. The 16K/32K/64K/128K ladder is invalid (0a2).
+   Real 499,995-token decode measured: **0.218 tok/s**, p50 4.537 s, coherent but not
+   instruction-following; 128K on the same path 0.413. The gap is architectural: 48 visits,
+   per-token expert streaming, host grouping, prefill attention kernel. No 50 decode claim.
 5. Sparse KV: real gate done. Per-head 25%: **49.36% union, 1.22% union error, 2.275 GB**;
    q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%.
    **Near-free selector FOUND: 8 B/key query-whitened PQ (pq88w).** 4.82% mean at
@@ -935,8 +965,8 @@ attacks: adjacent-layer pairs, V-only sharing, or a trained query-conditioned sy
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
 (50.4%)** with a flat-memory device hang. But the **chunked engine completed 500K prefill**:
-16K 261 tok/s, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
-All 48 visits cos 1.0; the token stream wrapped, so decode/quality are next.
+**corrected 151.7 min / 54.9 tok/s, 8.63 GB** (the 16K/32K/64K/128K ladder is invalid, 0a2).
+All 48 visits cos 1.0. Real 500K decode: **0.218 tok/s**, coherent continuation.
 
 The Rust engine runs the true 48 visits; the **1-key graph is 38.423 tok/s** and the
 **real 4K timing graph is 31.732 tok/s**, with identical token/top5/logits. Q8_0 warp,

@@ -2023,3 +2023,24 @@ trimmed every 10 s back to ~10 GB free. layer-test's hard scale read patched to
 default 1.0; base-equal hidden-state test queued for the GPU. docs/unbound.md,
 scripts/unbound-v3-{fetch,requant,memsample}.ps1, scripts/trim-ws.ps1,
 scripts/{gguf_inventory,unbound_v3_rules,unbound_v3_verify}.py.
+
+## 2026-11-29 - M6: grid-tail bug invalidates prefill above ~1,820; real 500K decode 0.218
+
+Eight elementwise shaders used gl_GlobalInvocationID.x with a 2D grid capped at 65,535
+workgroups; above m~1,820 tail tokens were never processed. Fixed with the 2D workgroup
+index; 2K last-token MoE 0.936 -> cos 1.0. **Every prefill number above ~1,820 tokens
+measured before M6 is invalid**: 24-layer 16K 449, 48-visit 16K 261, and the ladder
+261/240.4/184.5/157.2. The 16-token checks are below the cap and stand.
+
+Corrected 500K prefill: 9,103.3 s = 151.7 min = 54.9 tok/s, 8.63 GB, ring 2.05e-5 cos 1.0,
+0 top-8 mismatches. Corrected 500K decode (256 tok, real prompt): **0.218 tok/s**, p50
+4.537 s / p95 5.044 s, device 3.96 GB, peak WS 2,668 MB. Coherent War-and-Peace
+continuation with real entities, but it continues the novel instead of following the
+summary instruction. 128K same path: 0.413 tok/s.
+
+Gap is architectural, not physical: 48 visits, ~1 GB/token expert PCIe streaming, host-side
+top-8 grouping 48x/token, and the prefill attention kernel instead of graph48's
+one-command-buffer fast path. The same engine runs 38.423 tok/s on the 1-key graph.
+MASTER-HANDOFF corrected (0a2) and integration-plan updated. Decode agent retargeted at the
+four causes in order: fast-attention port, GPU grouping, expert cache, per-layer union
+across the 3 passes. No 50 claim.
