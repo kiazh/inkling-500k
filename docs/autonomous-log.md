@@ -1521,3 +1521,13 @@ Expert warp remap 0.134 vs 0.069 ms (52 vs 100 GB/s, correct 1.5-1.9e-7) = 2x sl
 25.96 ms/37.434 tok/s 1-key, 31.51/31.732 real 4K. Diagnosis: expert GEMV is codebook-bound
 (IQ2 ~1 B/value for 0.29 B weights); warp remap cuts ILP. M16: shared codebook tile or
 pre-dequantized hot-expert tile. Commits 47968a7, 23ba856. No 50 claim.
+
+## 2026-11-28 - M16 ready: codebook A/B, pre-dequant analysis
+
+Next window (~15 s small job): --bench-kernels --bench-layers 11,17 with gate/up shipped
+(112 rows/WG), gate/up56 (occupancy/tail), gate/up_sg (4 KiB codebook + signs in shared,
+bit-exact compare). ~13 MB buffers, fits beside desktop.
+
+Experiment B analysis: int8 pre-dequant is 3.4x more bytes than IQ2 and needs >3.4x GB/s to
+break even; 4-bit with block scale is 1.9x bytes and breaks even at ~220 GB/s. Not built
+unless A proves codebook dominance. Waiting GPU; no new tok/s; 31.732 real 4K stands.
