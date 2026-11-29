@@ -1,0 +1,31 @@
+== graph48: one token, one command buffer ==
+n_embd=2304 heads=24/8 n_ff=1152 experts=128x8 swa=[true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+--- layer 0 visits=1 ctrl_visits=0 ---
+kernel        ms/call ms/call_nb     GB/s   ms/token   bytes/call
+Q              0.0403     0.0259    144.2     0.0403      5806080
+K              0.0113     0.0081    222.4     0.0113      2506752
+V              0.0113     0.0081    221.7     0.0113      2506752
+R              0.0102     0.0036     92.4     0.0102       940032
+sink           0.0084     0.0012      0.0     0.0084            0
+gate           0.0376     0.0258    154.6     0.0376      5806080
+O              0.0313     0.0278    240.1     0.0313      7520256
+norm_q         0.0054     0.0015      0.0     0.0054            0
+q4k            0.0024     0.0028      1.7     0.0024         4096
+relbias        0.0027     0.0013      0.0     0.0027            0
+attn           0.0029     0.0012      0.0     0.0029            0
+router         0.0042     0.0015    283.1     0.0042      1179648
+route          0.0085     0.0019      0.0     0.0085            0
+gate/up        0.1078     0.0983     76.9     0.1078      8294400
+situ           0.0023     0.0013      0.0     0.0023            0
+down           0.0691     0.0625    100.8     0.0691      6967296
+wsum           0.0036     0.0013      0.0     0.0036            0
+head warp1 rows=201024 barrier 1.8575 ms  nb 1.9709 ms  132.5 GB/s
+head warp2 rows=201024 barrier 1.9928 ms  nb 1.9952 ms  123.5 GB/s
+head warp4 rows=201024 barrier 1.7897 ms  nb 1.8406 ms  137.5 GB/s
+head warp1-vs-warp4: max_abs=0.000e0 rel=0.000e0

@@ -1,0 +1,88 @@
+#version 450
+
+// NVFP4 down GEMV, dynamic expert id, 28 rows per workgroup in two 14-row batches.
+// Same thread-per-(row,block) mapping, packed FP4 codebook and dequant as
+// nvfp4_gemv_dyn_fast2, but the 1152-float x stage is reused for 28 rows so the
+// x re-read traffic (about half the weight bytes at 14 rows/WG) is halved.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared float xs[1152];
+shared float red[256];
+
+const uint ROWS_PER_WG = 28u;
+const uint BATCH = 14u;
+const uint BLOCK_U32 = 9u;
+
+float ue4m3(uint b) {
+    if (b == 0u || b == 0x7Fu) { return 0.0; }
+    int e = int((b >> 3u) & 0xFu);
+    int man = int(b & 0x7u);
+    float raw = e == 0 ? ldexp(float(man), -9) : ldexp(1.0 + float(man) / 8.0, e - 7);
+    return raw * 0.5;
+}
+uint byte_at(uint base, uint j) {
+    uint word = w[base + (j >> 2u)];
+    return (word >> (8u * (j & 3u))) & 0xFFu;
+}
+const uint KLUT4[4] = uint[4](0x03020100u, 0x0C080604u, 0xFDFEFF00u, 0xF4F8FAFCu);
+float kv(uint q) {
+    uint b = (KLUT4[q >> 2u] >> ((q & 3u) * 8u)) & 0xFFu;
+    return float(int(b) - int((b & 0x80u) << 1u));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 1152u; i += 256u) { xs[i] = x[e * p.x_stride + i]; }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint wrow0 = ids[e] * p.rows_per_expert;
+    for (uint rb = 0u; rb < 2u; ++rb) {
+        uint row = wg * ROWS_PER_WG + rb * BATCH + local_row;
+        bool valid = local_row < BATCH && row < p.n_rows;
+        float val = 0.0;
+        if (valid) {
+            uint base = ((wrow0 + row) * p.n_blocks + b) * BLOCK_U32;
+            uint dw = w[base];
+            float a = 0.0;
+            for (uint s = 0u; s < 4u; ++s) {
+                float ds = ue4m3((dw >> (8u * s)) & 0xFFu);
+                uint qb = base + 1u + s * 2u;
+                uint xb = b * 64u + s * 16u;
+                for (uint j = 0u; j < 8u; ++j) {
+                    uint q = byte_at(qb, j);
+                    a += ds * kv(q & 0xFu) * xs[xb + j];
+                    a += ds * kv(q >> 4u) * xs[xb + 8u + j];
+                }
+            }
+            val = a;
+        }
+        red[tid] = val;
+        barrier();
+        if (tid < BATCH) {
+            uint r = wg * ROWS_PER_WG + rb * BATCH + tid;
+            if (r < p.n_rows) {
+                float s = 0.0;
+                uint rb2 = tid * p.n_blocks;
+                for (uint i = 0u; i < p.n_blocks; ++i) { s += red[rb2 + i]; }
+                y[e * p.n_rows + r] = s;
+            }
+        }
+        barrier();
+    }
+}

@@ -1394,6 +1394,15 @@ timing graph: 30.65 ms GPU / 31.51 ms total = **31.732 tok/s** (zero-filled KV, 
 timing only). Raw: final-q8warp-1key.txt, final-q8warp-ctx4096.txt, dense-diff-warps.txt,
 bench-kernels-warps.txt.
 
+M15: the warp remap does not transfer to the expert GEMVs. Q2_0 down warp-per-row is
+2x slower (0.134 vs 0.069 ms, 52 vs 100 GB/s) although numerically correct (rel
+1.5e-7); a 28-row batch variant is bit-identical but neutral for Q2_0 and 11% slower
+for NVFP4. The head is pinned at 1.858 ms / 132 GB/s: staged scales + vec4 x is slower
+(1.993), two rows per warp is bit-identical and 3.7% faster (1.790) but not worth a
+second kernel. No tok/s change; graph stays 37.434 / 31.732. Next: a different expert
+representation (codebook loads per value, dequantized hot-expert tile), not a remap.
+Raw: results/raw/m15/.
+
 ## 2026-11-28 - decode M14: 34.995 tok/s on the attention stub
 
 One-buffer 48 visits: 28.58 ms = 34.995 tok/s; token 149877, top5 identical, final-norm

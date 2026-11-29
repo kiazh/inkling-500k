@@ -212,6 +212,48 @@ Remaining attention ideas, not built: one workgroup per (KV head, chunk) computi
 at M=1. Neither is needed to clear 30 at 4K; they are where the next 2-3 ms live.
 
 
+## M15: expert warp remap refuted; head pinned at 132 GB/s
+
+M14 left MoE at 12.6 ms (gate/up 104 us at 118 GB/s, down 145 us at 82 GB/s), the
+largest remaining cost. The warp-coalesced mapping that gave dense Q8_0 1.75x was
+applied to the expert GEMVs. It is **2x slower**, and the hypothesis is closed for
+this kernel family.
+
+| kernel | mapping | ms/call | GB/s |
+|---|---:|---:|---:|
+| Q2_0 down (shipped) | thread per (row, block), 14 rows/WG | 0.0693 | 100.5 |
+| Q2_0 down warp | warp per row, lane per u32, 8 rows/WG | 0.1340 | 52.0 |
+| Q2_0 down 28-row | 28 rows/WG, two 14-row batches | 0.0681 | 102.3 |
+| NVFP4 down (shipped) | 14 rows/WG | 0.1484 | 80.5 |
+| NVFP4 down 28-row | 28 rows/WG, two batches | 0.1618 | 73.8 |
+
+`expert-diff` on real GGUF expert rows (experts 3/77/120, 64 rows each): the warp
+kernel is correct (rel 1.5e-7) and both 28-row kernels are bit-identical (max_abs 0.0).
+Why the remap fails: the existing thread-per-block mapping already coalesces a warp
+over ~1.8 rows (640 B contiguous) and the 36 B per-thread block stays in L1;
+lane-per-u32 adds a redundant block-scale load per data word and shortens each lane's
+chain to 3 words, losing ILP. The 28-row batch halves the x re-stage (which is ~46% of
+the weight bytes at 14 rows) but adds two serial batches and two in-kernel barriers:
+neutral for Q2_0, 11% worse for NVFP4. Neither is wired into the graph.
+
+Head: `--bench-head` measures the shipped kernel at **1.858 ms / 132.4 GB/s** (the
+2.74 ms skip-head ablation was cold-cache + single-sample variance). Three variants:
+
+| head variant | ms | GB/s |
+|---|---:|---:|
+| shipped warp1 (warp/row, packed LUT) | 1.858 | 132.4 |
+| warp2: per-row scales staged in shared + vec4 x | 1.993 | 123.4 |
+| warp4: two rows per warp, bit-identical | 1.790 | 137.5 |
+
+warp4 is 3.7% faster and numerically exact, but 0.07 ms does not justify a second
+kernel; the head stays at ~132 GB/s, far below its 0.82 ms bandwidth floor. The limit
+is not coalescing, x staging or the block-scale re-reads; it is something structural
+(rows are only 1.2 KB, 25128 workgroups) that these three mappings do not move.
+
+Net M15: **no tok/s change**. The graph remains 25.96 ms / 37.434 tok/s and 31.51 ms /
+31.732 tok/s at 4K. The expert GEMVs need a different representation (fewer codebook
+loads per value, or an L1-resident dequantized tile / hot-expert cache), not a remap.
+
 ## Reproduce
 
 ```powershell

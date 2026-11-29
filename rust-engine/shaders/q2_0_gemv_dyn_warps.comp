@@ -1,0 +1,76 @@
+#version 450
+
+// Q2_0 down GEMV, dynamic expert id, warp-per-row / lane-per-u32.
+// Repacked block = [d:2][pad:2][qs:16] = 20 B = 5 u32. Row = n_blocks x 5 uints.
+// Old kernel: one thread per (row, block), 5 sequential loads, 14 rows/WG.
+// Here lane l reads uint l, l+32, ... of the row (a warp instruction touches 128 B
+// contiguous) and 8 rows share one workgroup; the same change gave Q8_0 1.75x.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared float xs[1152];
+shared float red[256];
+
+const uint ROWS_PER_WG = 8u;
+const uint BLOCK_U32 = 5u;
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 1152u; i += 256u) { xs[i] = x[e * p.x_stride + i]; }
+    barrier();
+
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+    float acc = 0.0;
+    if (row < p.n_rows) {
+        uint wrow = ids[e] * p.rows_per_expert + row;
+        uint row_base = wrow * p.n_blocks * BLOCK_U32;
+        uint n_u = p.n_blocks * BLOCK_U32;
+        for (uint u = lane; u < n_u; u += 32u) {
+            uint blk = u / BLOCK_U32;
+            uint off = u - blk * BLOCK_U32;
+            uint bbase = row_base + blk * BLOCK_U32;
+            uint w0 = w[bbase];
+            float d = unpackHalf2x16(w0).x;
+            uint word = (off == 0u) ? (w0 >> 16u) : w[bbase + off];
+            uint dbyte = (off == 0u) ? 0u : 2u + (off - 1u) * 4u;
+            uint xb = blk * 64u + dbyte * 4u;
+            uint nbytes = (off == 0u || off == 4u) ? 2u : 4u;
+            float a = 0.0;
+            for (uint b = 0u; b < nbytes; ++b) {
+                uint q = (word >> (8u * b)) & 0xFFu;
+                uint xo = xb + b * 4u;
+                a += float(int(q & 3u) - 1) * xs[xo];
+                a += float(int((q >> 2u) & 3u) - 1) * xs[xo + 1u];
+                a += float(int((q >> 4u) & 3u) - 1) * xs[xo + 2u];
+                a += float(int((q >> 6u) & 3u) - 1) * xs[xo + 3u];
+            }
+            acc += d * a;
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) { s += red[rb + i]; }
+            y[e * p.n_rows + r] = s;
+        }
+    }
+}
