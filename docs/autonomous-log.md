@@ -1550,3 +1550,11 @@ IQ2_XS 12.28/47.78; IQ2_S 13.60/47.78; Q2/NVFP4 none), but shared codebook is 9%
 570 GB/s (int8, 3.4x bytes) or 320 GB/s (4-bit, 1.9x), ruled out. Rate correction: IQ2_XS
 gate/up 169.5 GB/s dedicated, Q2_0 down ~100 GB/s. Codebook is not the limiter. Graph
 37.4-38.1 tok/s 1-key, 31.732 real 4K; clean marginals running. No 50 claim.
+
+## 2026-11-28 - M16 final: 38.148 tok/s 1-key; codebook/pre-dequant refuted
+
+Codebook bytes 3.5-5.1x weights, but shared staging 9% slower (L1-resident); 56 rows/WG
+17% slower; pre-dequant needs 570/320 GB/s, ruled out. Rate correction IQ2_XS 169.5 GB/s,
+Q2_0 ~100. Final graph 25.39 GPU/26.21 total = 38.148 tok/s 1-key, token 149877, top5
+exact, logits identical; 31.732 real 4K. Commits 4f5dd69, cac8e61. M17: fuse router+route
+and SiTU+down to cut 3-4 ms overhead. No 50 claim.

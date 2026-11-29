@@ -676,8 +676,11 @@ M16: codebook profile shows IQ1_S 8.30 MB weights vs 42.47 MB lookups (5.1x), IQ
 But **shared codebook is 9% slower** (0.0791 vs 0.0724 ms) - it is already L1-resident;
 56 rows/WG is 17% slower; pre-dequant needs 570 GB/s (int8, 3.4x bytes) or 320 GB/s
 (4-bit, 1.9x), ruled out. Rate correction: IQ2_XS gate/up is **169.5 GB/s** in a dedicated
-window, Q2_0 down (no codebook) ~**100 GB/s**; the codebook is not the limiter. Graph
-remains **37.4-38.1 tok/s 1-key**, **31.732 real 4K**; clean marginals running.
+window, Q2_0 down (no codebook) ~**100 GB/s**; the codebook is not the limiter. Final
+M16 graph: **25.39 ms GPU / 26.21 ms total = 38.148 tok/s**, token 149877, top5 exact,
+logits identical; **31.732 real 4K**. Commits `4f5dd69`, `cac8e61`. Next: fuse router+route
+and SiTU+down to cut the ~3-4 ms small-kernel/barrier overhead; vectorized block loads only
+if load-bound; the bigger 500K lever is the loop/KV side.
 
 Commands:
 
@@ -709,10 +712,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**; profile
-   MoE 12.6 ms. M15 refuted warp/28-row/3Q; M16 refuted codebook (L1-resident, shared
-   slower) and pre-dequant (570/320 GB/s break-even); IQ2_XS 169.5 GB/s, Q2_0 ~100.
-   Clean marginals running. No 50 claim.
+3. Engine Track E: M14 final **1-key 38.148 tok/s** (25.39 GPU/26.21 total), **real 4K
+   31.732**. M16 refuted codebook/pre-dequant; experts near real rate (IQ2_XS 169.5,
+   Q2_0 100). M17: fuse router+route and SiTU+down to cut 3-4 ms overhead. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
    projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share
@@ -790,7 +792,7 @@ and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/50
 16K = **449 tok/s**; **48 visits 16K = 261 tok/s**; 500K projection **105 min / 79 tok/s**.
 Remaining: SWA ring + 11/17 share (2.68 GB KV, ~8.0 GB total) and the 48-slot checkpoint.
 
-The Rust engine runs the true 48 visits; the **1-key graph is 37.434 tok/s** and the
+The Rust engine runs the true 48 visits; the **1-key graph is 38.148 tok/s** and the
 **real 4K timing graph is 31.732 tok/s**, with exact token/top5. Q8_0 warp and control
-interleaving are kept; five speculative changes were rejected on measurement. The verified
+interleaving are kept; six speculative changes were rejected on measurement. The verified
 external result remains **128K at 19.76 tok/s**.
