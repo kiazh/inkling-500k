@@ -2416,3 +2416,63 @@ prefill-chain.rs, which reads them unconditionally, and that file is off-limits.
 Fix options: (a) synthesize the 40 scale tensors as 1.0 into a derived gguf,
 (b) patch the optional-scale read in prefill-chain.rs. No 704-tensor serve run,
 no tok/s comparison, no 500K prefill launch.
+
+## 2026-11-29 - lever audit: cross-pass projection sharing is illegal, sparse KV is 3x bigger than recorded, 20 ms is out of reach
+
+CPU-only audit (`docs/lever-audit.md`). No GPU job; the card is owned by another job. Read
+the graph, the loop definition and the existing raw logs; ran no new measurements. Every
+number in the doc is tagged [M] measured / [Mod] modelled / [S] speculative.
+
+**1. Cross-pass projection sharing is ILLEGAL and worth 0, not 4-5 ms.** The loop resets
+`cur = prelude` (X6) per pass, so layer 6's raw input repeats - and then `control()`
+(`inkling2.cpp:263-273`) replaces every Q/K/V/FFN input with
+`x' = x - tanh(Wf z)*x + tanh(Wg z)*m`, `z = Wd*rms_norm([x;m])`, where `m` comes from
+`mix(bank, Y_{p-1}, msg_query)`. Different pass -> different message -> different `z`,
+`gain`, `forget`, `x'` -> the six GEMVs get a different input. The 64-wide ctrl gate does
+not help: `gain`/`forget` are full 2304-wide vectors and nonlinear in `z`. The only
+cross-pass invariant in the whole loop is layer 6's *attention* depth mix (before the
+control, because the block push at `:399` is after attention) - timed at 0.0 ms in the
+phase table. `MASTER-HANDOFF.md:184,188-189` and `integration-plan.md:71` inherit the
+0-value number; the handoff file is not edited.
+
+**2. The pq88w selector scan is 2.02 ms per TOKEN, not per visit. `serve-500k` Task 3 and
+`MASTER-HANDOFF.md:163` multiply by 8 twice and get 16.2 ms.** `read-selector.md:268`
+derives it from bytes (8 heads x 500K x 8 B = 32 MB/layer = 0.25 ms/visit -> 2.02 for 8),
+and `sparse-kv.md` agrees (q2 at 36 B/key = 1.131 ms/layer -> 9.05 ms/token). With the
+correct accounting sparse KV at 23.05% union is attention 25.3 -> 7.9/6.6 ms, i.e.
+**-17.4 to -18.7 ms**, not the 5-8 ms the handoff records. Its risk is entirely the
+**union gather**: the only measured gather is 34 GB/s (1.18 GB would take 34.7 ms); the
+gate is a measured >=200 GB/s gather, and nothing should be built before that number.
+
+**3. "80 B/key for 256 values = 2.5 bits/value" is off by 2x.** K and V are separate 80 B
+planes, 160 B/key/visit = 5.0 bits/value, and 8 B of each 80 B is pure padding
+(`[f16][16 B nibbles][2 B pad]` x 4). Precision is closed both ways: q2 weights measure
+32.9% output error and the 500K softmax is measurably non-sparse, while q8/q8 recovers
+4.6% of the sharing PPL gap for +43% bytes. The remaining 10% is layout, exact.
+
+**4. Batching the 8 global visits is worth 0.** Each visit is 3.02-3.16 ms for 640 MB =
+202-211 GB/s of 255 already. The three visits to shared slot 11 cannot be fused into one
+K/V pass either: they are 11 layer evaluations apart in a serial chain and the slot is
+640 MB against an 80 MB Infinity Cache. Same argument that kills cross-pass weight reuse.
+
+**5. Prefill fit (`run69`).** `T = 29.8 s/chunk + 1.113 s per Mtoken of history`,
+R^2 0.953; the last ten chunks alone give 1.100 at R^2 0.9999, so the slope is 18.2 s per
+16K block. Attention share **141 min of the 151.7 min (93%)**; a kernel-rate lower bound
+(8 global visits = 1.229e16 FLOP at the measured 1.795 TFLOP/s = 6,867 s = 114 min) puts
+A at >=0.90, so the honest range is **114-141 min (75-93%)**. A 2x prefill attention saves
+**57-71 min** -> 151.7 becomes 81-95 min. The chunk-21 +136 s step is a level shift, not a
+slope change, and is unexplained by the log.
+
+**6. 20 ms.** Floors: attention dense 18.07 / sparse 6.18, ctrl 2.62, FFN 4.55,
+projections 5.88, copies 2.0, head 0.44, O 1.33, SWA 2.1, rest 1.5 -> **38.5 ms = 26 tok/s
+dense, 26.6 ms = 37.6 tok/s sparse**. The weights alone are 10.5 ms at 255 GB/s, so the
+asymptote with dense KV is 28.6 ms = 35 tok/s at 100% bandwidth and zero latency. 50 tok/s
+would need 13.8 ms for 20.4 ms of tail phases. **50 is not reachable at 500K on this card
+with this model**; the only 50+ configuration is the 1-pass distilled student
+(1,430 MB weights + 2,328 MB KV = 3.76 GB = 14.7 ms = 68 tok/s), which is a training
+project. Interim, prefill reuse is 1,400x on repeat questions and already built.
+
+Ranked legal levers, incremental from 65 ms: pq88w gather -17.4, head 32K -5.0 (modelled;
+-2.26 measured on M17), FFN bank to 202 GB/s -3.55, K/V repack + uvec4 -7.2 (if sparse
+fails), projections -3.1. Realistic target ~25.6 tok/s; stretch 37.6 only if every floor
+is hit simultaneously.
