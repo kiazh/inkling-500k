@@ -15,12 +15,14 @@ This report separates **measured**, **projected**, and **speculative**. The fina
   79 tok/s prefill** at 500K, but the 500K chunked run has not been made yet.
 - **1M has no run.** The q4/q4 chunked engine fits on paper (7,099 MiB, 2.63 GiB expert
   cache), but the time projection is 40-68 h, beyond the 30 h budget.
-- **Decode engine:** **37.434 tok/s** on the validated 1-key 48-visit graph;
+- **Decode engine:** **38.423 tok/s** on the validated 1-key 48-visit graph;
   **31.732 tok/s** on the real `--ctx 4096` timing graph. External 128K remains 19.76.
-- **50 tok/s at 500K is not achieved and not claimed.** With global cross-pass KV sharing
-  the byte budget is 5.16 GB/token = 20.24 ms = **49.4 tok/s at 255 GB/s**. 50 is a
-  **~1-2% margin** target, not a measured result. The remaining costs are MoE 12.6 ms,
-  attention 4.7 ms, dense 4.5 ms, control 2.4 ms, head 2.7 ms, barrier ~7 ms.
+- **50 tok/s at 500K is not achieved and not claimed.** Global cross-pass KV sharing cuts
+  **storage** to ~2.26 GB, but every global visit still reads K/V: **8 x 576 MB = 4.608
+  GB/token**, so read traffic stays **7.466 GB/token = 34.2 tok/s at 255 GB/s**. The 32K
+  +2.3% decode (not +16%) confirms it. The remaining costs are MoE 12.6 ms, attention 4.7,
+  dense 4.5, control 2.4, head 2.7, barrier ~1-2 ms. **50 needs read reduction, not slot
+  sharing.**
 - **Quality:** the 2-bit model is unchanged. Global KV sharing costs **+6.3% PPL**
   (8.3848 -> 8.9100) at 32K; 500K quality is unmeasured. No full-quality evaluation exists.
 
@@ -40,8 +42,10 @@ This report separates **measured**, **projected**, and **speculative**. The fina
 
 Exact weights/token: attention 1,246 MB, experts 920 MB, loop control 341 MB, FFN/router
 57 MB, head 246 MB = **2,811 MB weights** + **4,655 MB q4 KV** = **7,466 MB/token**.
-At 255 GB/s: 29.28 ms = 34.2 tok/s. Global cross-pass KV sharing removes half the global
-KV: **5.162 GB/token = 20.24 ms = 49.4 tok/s at 255 GB/s**.
+At 255 GB/s: 29.28 ms = 34.2 tok/s. Global cross-pass KV sharing cuts **storage** (global
+KV 8 -> 4 slots), but each of the 8 global visits still reads 576 MB, so **read traffic
+stays 7.466 GB/token = 34.2 tok/s at 255 GB/s**. The 32K decode +2.3% (not +16%) confirms
+it: sharing is a VRAM/headroom lever, not a read lever.
 
 ## 2. Verified long-context ladder (llama.cpp b12810)
 
@@ -135,6 +139,7 @@ barriers.
 | Nov KV: bias-first | bias clamps 128,001/129,025 keys; top25 32% mass/18.45% err | rejected |
 | Novel KV: low-rank | rank-64 residual 34.9% K / 33.5% V; 18.0% mean/92.6% worst | rejected |
 | Novel KV hybrid | 2.90% mean/22.7% worst at 68.5 B/key | rejected |
+| Cross-layer KV synthesis | 11/17 share PPL 10.8074 (+28.9%); rank-4 10.2848 (+22.7%); gate 9.2 | rejected |
 | Sparse shared 25% q2 | 5.65% output error, worst 21%; 13.4 ms/8 | below quality/speed target |
 | Per-head sparse 25% | 2.07% error but ~15 ms/8 (58% union) | no speed win |
 | Cross-pass spec (ngram) | 4.79 tok/s vs 36.30 = 0.136x; 67 graph reallocs | rejected |
@@ -221,8 +226,9 @@ Key commits (chronological, short):
 - `2b32b70` Loop reuse: dependency proof, illegal
 - `73ca48d` Sparse 128K real gate
 - `f9971fd` KV precision rejected (4.6% recovery)
+- `6e513b3` Cross-layer KV synthesis rejected (+22.7% PPL best)
 - `671c702` M15/M16: expert warp refuted; codebook is the target
-- `b47bced` Correct 50 budget: 49.4 tok/s at 255 GB/s
+- `b47bced` Correct 50 slot budget (later corrected: sharing is storage, not reads)
 - `c50c83e` Permanent innovation/no-hard-wall charter
 
 ## 10. Honest verdict on 50 tok/s
@@ -232,13 +238,18 @@ Key commits (chronological, short):
 What is true:
 
 - The external verified result remains **128K at 19.76 tok/s**.
-- The Rust engine reaches **37.434 tok/s on the 1-key graph** and **31.732 tok/s on the
+- The Rust engine reaches **38.423 tok/s on the 1-key graph** and **31.732 tok/s on the
   real 4K timing graph**.
-- Global cross-pass KV sharing puts the 500K byte budget at **5.162 GB/token = 20.24 ms =
-  49.4 tok/s at 255 GB/s**. 50 is a **~1-2% margin** target.
+- Global cross-pass KV sharing cuts **storage** to ~2.26 GB, but every global visit still
+  reads K/V: **8 x 576 MB = 4.608 GB/token**, so read traffic stays **7.466 GB/token =
+  34.2 tok/s at 255 GB/s**. The 32K +2.3% decode (not +16%) confirms it. **50 needs read
+  reduction, not slot sharing.**
+- Cross-layer KV synthesis failed the quality gate: 11/17 share **10.8074 (+28.9%)**,
+  rank-4 correction **10.2848 (+22.7%)**, gate 9.2; full-rank K relerr 0.787, rank-4 0.941,
+  V 0.930.
 - The current decode profile is MoE 12.6 ms, attention 4.7, dense 4.5, control 2.4, head
-  2.7, barrier ~7. To reach 50, the engine must approach 255 GB/s on the mixed workload
-  and cut ~1-2% of bytes, or find a bigger representation win.
+  2.7, barrier ~1-2 ms. To reach 50, the KV read must fall, or the attention/compute path
+  must change representation.
 - The prefill side is close: 261 tok/s at 16K, 105 min projected at 500K, with the SWA ring
   and 11/17 share still to be built.
 - 1M is capacity-feasible only in the chunked engine; time is 40-68 h, not 30 h.
@@ -247,9 +258,10 @@ What is true:
 So the honest verdict is:
 
 **500K completion is plausible and the chunked engine is the path. 50 tok/s at 500K is an
-open, thin-margin target — not a measured result, and not yet earned.** The next gates are
-the SWA ring + 11/17 share + 48-slot checkpoint, the expert codebook/hot-expert tile, the
-attention/dense/barrier work, the 64K/128K/500K runs, and a real quality evaluation.
+open read-reduction target — not a measured result, and not yet earned.** The next gates are
+the SWA ring + 11/17 share + 48-slot checkpoint, read-side KV work (adjacent-layer pairs,
+V-only, trained query-conditioned synthesizer), expert GEMV structure, the 64K/128K/500K
+runs, and a real quality evaluation.
 
 No "hard wall" is recorded. The failed approaches are data, and the next representations
 are already specified.
