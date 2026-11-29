@@ -2355,3 +2355,26 @@ passes would cut them. Copies are 1195 x ~2.8 us = ~3.3 ms, not 9.
 
 No 50 claim. Raw: results/raw/serve-500k/bench-rpt-ctrl.txt, run78-ctrl-*,
 transcript-ctrl.txt.
+
+## 2026-11-29 - 13.30 tok/s p50 65 ms: ctrl 11.8 -> 2.62, and the m=1 prefill-GEMM bug for the third time
+
+bd18671. Each record_ctrl is 8 dispatches / 6 barriers / 1 copy, 32 calls/token. The four
+F32 MatGpu projections (down_cur 64x2304, down_msg 64x2304, gain 2304x64, forget 2304x64)
+were the prefill GEMM tiled for 64 tokens run at m=1 in ONE workgroup: 50-70 us each instead
+of ~2. Moved to dense_mat/f32_gemv (one WG per row, A/B max_abs 3.9e-6): ctrl 492 -> 27 us
+per pass>0 visit, 11.8 -> 2.62 ms/token. Decode **13.26 / 13.31 / 13.30 tok/s, p50 65 ms,
+p95 67 ms**, cold 16-20 MB/token. Gate ctrl<=4 passed; gate 2 (13.2) met on the mean.
+
+BUG CLASS: the prefill GEMM at m=1 has now cost us three times - q/k/v/rel/sink/gate
+(312-354 us), router (404 us), ctrl projections (50-70 us each). Audit every MatGpu call
+site on the decode path; symptom is ~1 workgroup doing a 1-row GEMM.
+
+Projections are already at the machine rate: q 58.5 / gate 60.1 / O 39.7 us are graph48's
+own kernels; its 42/40/33 were hot-cache bench numbers. In-graph ~1.5 GB/token of dense
+weights at ~200 GB/s = 7.5 ms, matching the measured 9.0. Only cross-pass sharing helps
+(~4-5 ms). Copies 1195/token x 2.8 us = 3.3 ms, not the 9 ms the ablation suggested.
+
+Remaining 65 ms: attention 25.3 (202 GB/s, floor 20.1), projections 9, FFN 8.1, copies 3.3,
+O 1.9, head ~6. Next: persistent server from the 2,621.66 MB checkpoint (answer time at 500K
+is 151.7 min prefill + 19 s decode, so reuse beats more tok/s), then cross-pass projection
+sharing and a prefill attention-share measurement. No 50 claim.

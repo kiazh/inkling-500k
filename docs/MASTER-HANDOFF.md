@@ -164,11 +164,29 @@ projections 9.0 + FFN bank 8.1 + copies/barriers ~9 + head ~6 + O 1.9 + SWA 2.1 
 ms: pq88w at 23% union gives attention **18.1 ms** (vs 24.2 dense), at 49% union **20.2 ms**
 - and the union gather is still an unquantified risk that can erase the gain.
 
-**Verdict from the table:** 25 tok/s is not reachable by fusion or KV compression alone in
-this binary. If attention stays at its 20.1 ms floor, everything else must total **~20 ms**;
-it currently totals ~52. The next target is **ctrl at 11.8 ms** — 492 us per pass>0 visit, a
-chain of small dependent dispatches between the FFN mix and the expert gather, and the
-largest single non-attention item.
+**ctrl fixed: 11.8 -> 2.62 ms, decode 13.30 tok/s, p50 65 ms (`bd18671`).** Each
+`record_ctrl` is 8 dispatches / 6 barriers / 1 copy, 32 calls per token. The four
+**F32 MatGpu projections** (`down_cur` 64x2304, `down_msg` 64x2304, `gain` 2304x64,
+`forget` 2304x64) were the **prefill GEMM tiled for 64 tokens, run at m=1 in ONE workgroup,
+50-70 us each instead of ~2**. Moved onto `dense_mat`/`f32_gemv` (one WG per row, the dot
+already A/B'd at max_abs 3.9e-6): ctrl **492 -> 27 us per pass>0 visit**. Decode
+**13.26 / 13.31 / 13.30 tok/s, p50 65 ms, p95 67 ms**, cold 16-20 MB/token.
+
+**The recurring bug class: the prefill GEMM called at m=1.** Three separate wins came from
+it — q/k/v/rel/sink/gate (312-354 us), the router (404 us), and now the four ctrl
+projections (50-70 us each). Any `MatGpu`/prefill-GEMM call site on the decode path must be
+audited; the symptom is always ~1 workgroup doing a 1-row GEMM.
+
+**Projections are already at the machine rate.** q 58.5 / gate 60.1 / O 39.7 us are
+graph48's own `q6_k_gemv`/`q8_0_gemv` kernels; graph48's 42/40/33 us were hot-cache bench
+numbers. In-graph each matrix is re-read per visit and layers 6-17 are visited three times:
+**~1.5 GB/token of dense weights at ~200 GB/s = 7.5 ms**, matching the measured 9.0.
+Re-porting cannot help; only **sharing the projections across the three passes** (~4-5 ms).
+Copies are 1195/token at ~2.8 us = **3.3 ms**, not the 9 ms the ablation suggested.
+
+**Remaining 65 ms:** attention 25.3 (202 GB/s of 255, floor 20.1), projections 9 (dense
+traffic), FFN 8.1, copies 3.3, O 1.9, head ~6. Next measured levers are cross-pass
+projection sharing (~4-5 ms) and the compressed-KV selector cost (16.2 ms), not porting.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 
