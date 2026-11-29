@@ -1589,7 +1589,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let p = gpu.pipe(IQ1S_DYN_FAST_SPV, 5, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_ILP2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_ILP4_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => bail!("unsupported down kind {down_kind}"),
             };
             (p, d, g, None)
@@ -1601,7 +1601,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let p = gpu.pipe(IQ2XXS_DYN_FAST_SPV, 6, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &sg, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_ILP2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_ILP4_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => { let q = gpu.pipe(NVFP4_DYN_FAST2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
             (p, d, g, Some(sg))
@@ -1613,7 +1613,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let p = gpu.pipe(IQ2XS_DYN_FAST_SPV, 6, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &sg, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_ILP2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_ILP4_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => { let q = gpu.pipe(NVFP4_DYN_FAST2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
             (p, d, g, Some(sg))
@@ -1625,7 +1625,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
             let p = gpu.pipe(IQ2S_DYN_FAST_SPV, 6, 16)?;
             gpu.bind(&p, &[&gu_w, &g, &sg, &act.fnn, &act.gu_y, &act.ids]);
             let d = match down_kind {
-                42 => { let q = gpu.pipe(Q2_0_DYN_ILP2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
+                42 => { let q = gpu.pipe(Q2_0_DYN_ILP4_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => { let q = gpu.pipe(NVFP4_DYN_FAST2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
             (p, d, g, Some(sg))
@@ -1964,7 +1964,7 @@ fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, cfg: &Cfg, act: &Act, lw: &La
         let n_total = (cfg.n_used * cfg.n_ff) as u32;
         gpu.dispatch(cmd, &act.p_situ, bytemuck::bytes_of(&SituPush { n_ff: cfg.n_ff as u32, n_total, n_experts: cfg.n_used as u32, beta: cfg.situ_beta as f32, lb: cfg.situ_lb as f32 }), ((n_total + 63) / 64, 1, 1));
         gpu.barrier(cmd);
-        let down_rpw: u32 = if lw.down_kind == 42 { 28 } else { 14 };
+        let down_rpw: u32 = if lw.down_kind == 42 { 56 } else { 14 };
         let down_grid = ((ne as u32 + down_rpw - 1) / down_rpw, cfg.n_used as u32, 1);
         gpu.dispatch(cmd, &lw.p_down, bytemuck::bytes_of(&DynPush { n_rows: ne as u32, n_blocks: 18, rows_per_expert: ne as u32, x_stride: cfg.n_ff as u32 }), down_grid);
         gpu.barrier(cmd);
@@ -2141,7 +2141,7 @@ fn bench_layer(gpu: &Gpu, cfg: &Cfg, act: &Act, lw: &LayerW, visits: u32, ctrl_v
         items.push(("gate/up56", p56, bytemuck::bytes_of(&DynPush { n_rows: gu_rows, n_blocks: 9, rows_per_expert: gu_rows, x_stride: 0 }).to_vec(), ((gu_rows + 55) / 56, cfg.n_used as u32, 1), kind_block_bytes(lw.gu_kind) * 9 * gu_rows as u64 * cfg.n_used as u64, visits));
     }
     items.push(("situ", &act.p_situ, bytemuck::bytes_of(&SituPush { n_ff: cfg.n_ff as u32, n_total, n_experts: cfg.n_used as u32, beta: cfg.situ_beta as f32, lb: cfg.situ_lb as f32 }).to_vec(), ((n_total + 63) / 64, 1, 1), 0, visits));
-    items.push(("down", &lw.p_down, bytemuck::bytes_of(&DynPush { n_rows: ne as u32, n_blocks: 18, rows_per_expert: ne as u32, x_stride: cfg.n_ff as u32 }).to_vec(), ((ne as u32 + if lw.down_kind == 42 { 27 } else { 13 }) / if lw.down_kind == 42 { 28 } else { 14 }, cfg.n_used as u32, 1), kind_block_bytes(lw.down_kind) * 18 * ne as u64 * cfg.n_used as u64, visits));
+    items.push(("down", &lw.p_down, bytemuck::bytes_of(&DynPush { n_rows: ne as u32, n_blocks: 18, rows_per_expert: ne as u32, x_stride: cfg.n_ff as u32 }).to_vec(), ((ne as u32 + if lw.down_kind == 42 { 55 } else { 13 }) / if lw.down_kind == 42 { 56 } else { 14 }, cfg.n_used as u32, 1), kind_block_bytes(lw.down_kind) * 18 * ne as u64 * cfg.n_used as u64, visits));
     if let Some((p, _)) = &q2ilp4 {
         items.push(("down_ilp4", p, bytemuck::bytes_of(&DynPush { n_rows: ne as u32, n_blocks: 18, rows_per_expert: ne as u32, x_stride: cfg.n_ff as u32 }).to_vec(), ((ne as u32 + 55) / 56, cfg.n_used as u32, 1), kind_block_bytes(lw.down_kind) * 18 * ne as u64 * cfg.n_used as u64, visits));
     }
