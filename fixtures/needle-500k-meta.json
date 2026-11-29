@@ -1,0 +1,85 @@
+{
+  "schema": "inkling-quality-needle-meta-v1",
+  "built_at": "2026-11-29T04:22:44-0500",
+  "context": "500k",
+  "source": "fixtures\\prompt-500k.ids",
+  "source_sha256": "1df36ad70385d7b079aec9801ee87d0674f9ab38b9666a512bd36e4feec35f75",
+  "base_prompt_tokens": 499995,
+  "base_document_tokens": 499971,
+  "document_tokens": 499971,
+  "probe_tokens": 500313,
+  "suffix_tokens": 342,
+  "n_predict": 256,
+  "max_keys": 500736,
+  "llama_ctx": 500736,
+  "depth_denominator": 499995,
+  "depths": [
+    0.05,
+    0.25,
+    0.5,
+    0.75,
+    0.95
+  ],
+  "facts": [
+    {
+      "id": "f05",
+      "target_depth": 0.05,
+      "target_token": 25000,
+      "insert_token": 24936,
+      "block_tokens": 86,
+      "measured_depth": 0.04987249872498725,
+      "text": "Among the Vellmore relay papers is a note dated 14 August 1812. It names Tomas Ardel as the courier for the Vellmore relay and records his badge number as 4172. Ardel carried a sealed green wallet to the station at Kestrel Bridge. A later note names Peter Vaslov, badge 4173, who carried a red wallet over the same road.",
+      "sha256": "87f4a9785d02d6de46506c59e9ec3e2c4af0399095d41fefb09ab8fd9f917617"
+    },
+    {
+      "id": "f25",
+      "target_depth": 0.25,
+      "target_token": 124999,
+      "insert_token": 125000,
+      "block_tokens": 67,
+      "measured_depth": 0.25000250002500024,
+      "text": "At Kestrel Bridge the stationmaster was Ilse Varn. Her dispatch code was Kestrel-9. A clerk's note gives the old code as Kestrel-8. That dispatch authorized thirty-eight casks to be loaded onto the ship Aurelia at the port of Lydda.",
+      "sha256": "ddde8221378d68eba5d02fbc2046405539fb267f708cd8ad018f4c29e779e5ba"
+    },
+    {
+      "id": "f50",
+      "target_depth": 0.5,
+      "target_token": 249998,
+      "insert_token": 249984,
+      "block_tokens": 50,
+      "measured_depth": 0.4999729997299973,
+      "text": "The ship Aurelia sailed from Lydda on 3 May with thirty-eight casks of saltpetre in her hold. Her master was Captain Roald Merrick. The cargo was counted twice before departure.",
+      "sha256": "e23f5c49ea95dfcdfc0ae8c7fbca5a857f226fe75fd03dd51ab0cc9e1c7c4988"
+    },
+    {
+      "id": "f75",
+      "target_depth": 0.75,
+      "target_token": 374996,
+      "insert_token": 375014,
+      "block_tokens": 47,
+      "measured_depth": 0.7500355003550035,
+      "text": "The cartographer Nikolai Bremen signed the Berezina map on 9 September. The signed original carries 117 survey marks. A later copy by Else Dorn carries 171 marks and is not the signed original.",
+      "sha256": "ce638a942dfb7bc4504a4b43c5eadbbdc50c6dd2ed9a47c94335c62e28cbfdd5"
+    },
+    {
+      "id": "f95",
+      "target_depth": 0.95,
+      "target_token": 474995,
+      "insert_token": 474963,
+      "block_tokens": 44,
+      "measured_depth": 0.9499354993549936,
+      "text": "The sealed letter known as the Voskra letter was addressed to the Duchess of Orlon. It bore five seals. The route of the Voskra letter was charted on the Berezina map.",
+      "sha256": "b15838568b02293be608bd8e2b197853fea4a0d2b17167abc984e13db0f59ce3"
+    }
+  ],
+  "probe_sha256": "d9f6153250c2c7029d0dc8b8fee5d44a3c11b91eca2897fc765abd91ac2435e7",
+  "suffix_sha256": "a976d5a31d333a002758d7295e33e0a45f96e0867ec4d9e3208123635a03409e",
+  "questions_sha256": "fdf4d0c1bc795705e485cb5fdb2f4844550f84b9d03d6053c3414684d72e4c7d",
+  "probe_ids": "fixtures\\needle-500k.ids",
+  "probe_text": "fixtures\\needle-500k.txt",
+  "notes": [
+    "Facts are inserted at paragraph boundaries in token space; tail tokens equal to the inserted count are removed.",
+    "Depth denominator is the original prompt token count, not the trimmed body.",
+    "The summary instruction is replaced by the numbered-question suffix for retrieval probes."
+  ]
+}
