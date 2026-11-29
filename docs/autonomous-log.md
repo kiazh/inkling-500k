@@ -2585,3 +2585,26 @@ the immediate unblock is to rewrite those 32 tensors as BF16 in a derived GGUF (
 within the 54.9 MB headroom), not to synthesize scales.
 
 No GPU run, no tok/s, no quality claim.
+
+
+## 2026-11-30 - engine repro on the France prompt: markers are text, not ids
+
+llama.cpp reference: 17-token prompt, coherent "The capital of France is
+Paris..." thinking. Our engine, same question, ctx=1 (no document), effort
+high, temp 0.6 top_p 1.0:
+- prompt is **77 tokens** (4.5x the reference for the same text).
+- budget off: "France France capital France FrenchFrance Paris ?????Parisparis
+  Par?s Paris?????Par?sParisPariparis Francia?????????pari PARPAR pari
+  parpariparPar ..."  (mojibake + question-mark runs).
+- budget 1 (forced end immediately): "France<|end_message|><|message_model|>
+  <|content_text|>France France French 4 francefranceFrench Paris, the capital
+  of France ... <|message_model|></message_user message=..." -- the model emits
+  the marker strings as literal text.
+
+Diagnosis (falsifiable, next test): chat::Vocab::encode is not parsing the
+template markers as special/control tokens, so the prompt contains their
+spelling; 77 vs 17 tokens and the literal "<|end_message|>" in the output are
+the two independent signatures. Next: dump the encoded prompt ids and check for
+the 200000-range ids; if absent, insert the SpecialTokens ids explicitly when
+rendering (renderer returns segments, not one string) and re-run the France
+prompt. Only then Task 2/3 (logit bisect vs llama.cpp, Unbound).
