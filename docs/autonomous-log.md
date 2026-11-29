@@ -1607,3 +1607,10 @@ occupancy probe, all numerically compared to shipped. Decision: LUT win -> instr
 (port to NVFP4); ILP2 -> latency-bound (port to NVFP4); t128 -> occupancy-bound (retune all
 expert WGs); all neutral -> structural limit, revert and report numbers. Waiting GPU (M5
 prefill owns). No new tok/s; 38.423 1-key / 31.732 real 4K stand.
+
+## 2026-11-28 - M18 ILP2: 2.07x on Q2_0 down, bit-identical
+
+ILP2 (2 rows/thread) is a genuine 2.07x win on Q2_0 down, bit-identical. NVFP4 same-structure
+test running before integration (old kernel is the bench reference). If NVFP4 lands 1.8-2x:
+Q2_0 down ~1.0 ms + NVFP4 ~1.3 ms saved -> graph ~23 ms = ~43 tok/s 1-key, MoE 12.6 -> 10.3.
+No 50 claim; waiting GPU.
