@@ -1,0 +1,39 @@
+# Logits-dump flag hunt in build/b12810-cpu-quant
+# b12810, commit ca123ba76, Windows x86_64, 2026-11-29
+
+## llama-completion --help  (lines matching: logit|dump)
+--logit-bias EOS-inf)
+-l,    --logit-bias TOKEN_ID(+/-)BIAS   modifies the likelihood of token appearing in the completion,
+i.e. `--logit-bias 15043+1` to increase likelihood of token ' Hello',
+or `--logit-bias 15043-1` to decrease likelihood of token ' Hello'
+
+## llama-cli --help  (lines matching: logit|dump)
+--logit-bias EOS-inf)
+-l,    --logit-bias TOKEN_ID(+/-)BIAS   modifies the likelihood of token appearing in the completion,
+i.e. `--logit-bias 15043+1` to increase likelihood of token ' Hello',
+or `--logit-bias 15043-1` to decrease likelihood of token ' Hello'
+
+## llama-server --help  (lines matching: logit|dump)
+--logit-bias EOS-inf)
+-l,    --logit-bias TOKEN_ID(+/-)BIAS   modifies the likelihood of token appearing in the completion,
+i.e. `--logit-bias 15043+1` to increase likelihood of token ' Hello',
+or `--logit-bias 15043-1` to decrease likelihood of token ' Hello'
+
+## llama-bench --help  (lines matching: logit|dump)
+(no match)
+
+## llama-results --help  (lines matching: logit|dump)
+--logit-bias EOS-inf)
+-l,    --logit-bias TOKEN_ID(+/-)BIAS   modifies the likelihood of token appearing in the completion,
+i.e. `--logit-bias 15043+1` to increase likelihood of token ' Hello',
+or `--logit-bias 15043-1` to decrease likelihood of token ' Hello'
+
+## llama-perplexity --help  (lines matching: logit|dump)
+--logit-bias EOS-inf)
+-l,    --logit-bias TOKEN_ID(+/-)BIAS   modifies the likelihood of token appearing in the completion,
+i.e. `--logit-bias 15043+1` to increase likelihood of token ' Hello',
+or `--logit-bias 15043-1` to decrease likelihood of token ' Hello'
+--kl-divergence                         computes KL-divergence to logits provided via --kl-divergence-base
+--save-all-logits, --kl-divergence-base FNAME
+set logits file
+

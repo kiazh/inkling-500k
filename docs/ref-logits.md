@@ -13,6 +13,7 @@ produced on the CPU.
 - The pinned b12810 binaries have **no flag that dumps raw float logits**.
   `llama-perplexity --save-all-logits` exists but writes **16-bit quantized log-probs** and
   **skips the last position** of each window (see "Why not --save-all-logits").
+  The filtered `--help` output for all six tools is in `results/ref-logits/flag-hunt.txt`.
 - We built a 120-line dumper (`scripts/ref-logits-dump.cpp`) that links the **prebuilt**
   `llama.dll` from `build/b12810-cpu-quant/`. No llama.cpp rebuild, no engine edits, no GPU.
 - One 512-token single-shot prefill is ~20 s of compute here (`llama-perplexity` reports
@@ -38,6 +39,7 @@ produced on the CPU.
 | `llama-b12810-cpu-fa.meta.json` | 737 | build, model sha256, context params, min/max, NaN count |
 | `llama-b12810-cpu-nofa.*` | | same five artifacts for `flash-attn = off` (non-FA path) |
 | `fa-vs-nofa.txt` | 649 | measured difference between the two paths |
+| `flag-hunt.txt` | 1013 | filtered `--help` output of the six tools, the evidence that no raw dump flag exists |
 
 `prompt-512.ids` sha256:
 `262ecd64fea807202ee7dad0a09b8a40ac581be61ca7e1b7401affb618bc10d8`
