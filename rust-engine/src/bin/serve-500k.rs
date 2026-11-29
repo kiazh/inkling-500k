@@ -2123,8 +2123,30 @@ mod engine {
             eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p}",
                 cc.effort, force3);
             for q in questions.iter_mut() {
-                let prompt = chat::render(&[chat::Message::user(q.text.clone())], &cc);
-                q.ids = cv.encode(&prompt);
+                // Segments with special ids inserted directly: the markers must
+                // be control tokens, never spelled text (chat-plan's 29-id France
+                // reference). encode(render(...)) produced 77 ids and the model
+                // continued the template.
+                let mut ids = Vec::new();
+                ids.push(st.message_system);
+                ids.push(st.content_text);
+                ids.extend(cv.encode(&format!("Thinking effort level: {}", cc.effort.render())));
+                ids.push(st.end_message);
+                ids.push(st.message_user);
+                ids.push(st.content_text);
+                ids.extend(cv.encode(&q.text));
+                ids.push(st.end_message);
+                ids.push(st.message_model);
+                ids.push(st.content_thinking);
+                if q.text.contains("capital of France") {
+                    let ok = ids.len() == 29 && ids[0] == st.message_system
+                        && ids[ids.len() - 2] == st.message_model
+                        && ids[ids.len() - 1] == st.content_thinking
+                        && ids.iter().filter(|&&x| x >= 200000).count() == 8;
+                    eprintln!("france prompt assert: len {} ids {:?}", ids.len(), ids);
+                    if !ok { anyhow::bail!("France prompt is not the 29-id reference"); }
+                }
+                q.ids = ids;
             }
         }
         let max_keys = ctx + questions.iter().map(|q| q.ids.len() + decode_n).max().unwrap_or(0) + 32;

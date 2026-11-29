@@ -2608,3 +2608,27 @@ the two independent signatures. Next: dump the encoded prompt ids and check for
 the 200000-range ids; if absent, insert the SpecialTokens ids explicitly when
 rendering (renderer returns segments, not one string) and re-run the France
 prompt. Only then Task 2/3 (logit bisect vs llama.cpp, Unbound).
+
+
+## 2026-11-30 - serve-500k prompt fixed: 29-id France reference, coherent start
+
+Root cause was as diagnosed: serve called encode(render(...)), spelling the
+markers. Now the prompt is built as segments with SpecialTokens ids directly:
+[message_system, content_text] + encode("Thinking effort level: X") +
+[end_message, message_user, content_text] + encode(question) +
+[end_message, message_model, content_thinking]. In-code assert: the France
+prompt is exactly 29 ids and matches chat-plan's reference
+[200002,200004,34182,...,200010,200000,200004,1775,...,200010,200001,200008].
+
+France run (ctx=1, temp 0.6, top_p 1.0, effort high, budget off, 64 tokens):
+TTFT 1478 ms, 18.67 tok/s, and the text starts "The user asks: What is the
+capital of France? Answer one word. The capital of France is Paris. Need
+answer one word only likely "Paris Paris?????parisParis?????Par?s PARISPARS
+PARS Parparis..." -- coherent reasoning that reaches Paris, then byte-fallback
+corruption (?????, Par?s) instead of a clean final answer. The corruption is
+now isolated to the detokenizer/stream path (chat::detokenize vs Detok) or a
+repetition loop, not the template.
+
+Next: detokenize the same ids with chat::detokenize and with Detok and compare
+(the ??? runs and Par?s are multi-byte UTF-8 split across tokens); then re-run
+the four 500K questions at budget 0/32/96.
