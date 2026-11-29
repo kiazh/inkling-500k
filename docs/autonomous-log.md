@@ -1709,3 +1709,13 @@ ILP4 guard committed. Q2_0 down 2.07x/206.8 GB/s bit-identical, integrated in bu
 (28-row grid); the down output is provably unchanged, so the new graph tok/s is projected
 ~41, not claimed. Last measured graph remains 25.28 ms/38.423 1-key, 31.732 real 4K.
 Strict-gate hunter waits for M5 lock + <1.2 GB. No 50 claim.
+
+## 2026-11-29 - 500K chunked prefill completed: 148.4 min / 56.2 tok/s
+
+True 48 visits, full MoE, SWA ring 55.7 MB, global 11/17 share 8->4, KV 2.62 GB, 48-slot
+checkpoint. 16K 62.78 s/261.0; 32K 136.29/240.4; 64K 355.29/184.5; 128K 834.05/157.2;
+500K 8,903.65 s = 148.4 min/56.2 tok/s, 8.63 GB; GPU sum 8,504.84 s. All 48 visits cos 1.0,
+0 top-8 mismatches, worst 1.477e-2 blk.3. 1.41x the 105-min projection; late chunks 300->433 s.
+Fixed 128K device-lost (constant-work submits) and vocab row overrun (token stream wraps).
+Caveat: wrapped tokens = max-context timing, not coherent text; decode/quality unmeasured.
+Commit 2745a86. No 50 decode claim.

@@ -10,9 +10,11 @@ This report separates **measured**, **projected**, and **speculative**. The fina
 
 - **Best verified external result:** 128K cold decode **19.76 tok/s** (llama.cpp b12810,
   129,434 prompt, prefill 24.63 tok/s, p50 50.08 ms, `truncated=false`).
-- **500K has no completed run.** llama.cpp dies at **251,904 / 500,010 (50.4%)** after
-  9.68 h with a flat-memory device fault. The custom chunked prefill projects **105 min /
-  79 tok/s prefill** at 500K, but the 500K chunked run has not been made yet.
+- **500K prefill completed in the chunked engine.** True 48 visits, full MoE:
+  **8,903.65 s = 148.4 min, 56.2 tok/s, 8.63 GB**. All 48 visits cos 1.0, 0 top-8
+  mismatches; worst 1.477e-2 (blk.3 q4 sensitivity). The token stream wraps (max-context
+  timing, not a coherent document), so 500K decode and quality are still unmeasured.
+  llama.cpp still dies at **251,904 / 500,010 (50.4%)** with a device fault.
 - **1M has no run.** The q4/q4 chunked engine fits on paper (7,099 MiB, 2.63 GiB expert
   cache), but the time projection is 40-68 h, beyond the 30 h budget.
 - **Decode engine:** **38.423 tok/s** on the validated 1-key 48-visit graph;
@@ -95,8 +97,10 @@ Full chunked prefill:
 48-visit validation: all visits cos 1.0, top-8 id mismatches 0, worst 1.477e-2 (known blk.3
 q4 byte sensitivity). 8.40 GB device.
 
-Projection `wall_c = 53.34 + 9.38*(c+1)` s per 16K chunk: 64K 307 s/213 tok/s; 128K 764 s/
-171; **500K 6,306 s = 105 min = 79 tok/s**. This is prefill, not decode.
+Measured chunked prefill (true 48 visits, full MoE, 48-slot checkpoint, SWA ring, 11/17
+share): 32K 136.29 s/240.4 tok/s; 64K 355.29/184.5; 128K 834.05/157.2; **500K 8,903.65 s =
+148.4 min / 56.2 tok/s, 8.63 GB**. GPU sum 8,504.84 s; checkpoint 2,619 MB at 500K. The
+timing run wraps the token stream, so this is not coherent 500K text. Decode is separate.
 
 500K fit edge: 8 global slots 5.24 GB + 40 full SWA slots 26.2 GB vs 9.26 GB idle. The fix:
 SWA ring 1,088 keys (56 MB) + global 11/17 share (8 -> 4 slots, 2.62 GB) = 2.68 GB KV,
@@ -213,6 +217,7 @@ Key commits (chronological, short):
 - `2729b50` 4-layer full MoE: 4,495 tok/s
 - `70ff37d` 24-layer full MoE: 449 tok/s
 - `2c14200` True 48 visits: 261 tok/s, 500K projection 105 min
+- `2745a86` 500K chunked prefill completed: 148.4 min / 56.2 tok/s, 8.63 GB
 - `ef3a665` Decode 23.37 -> 35.0 tok/s
 - `3aeac34` Real 4K 30.24 tok/s
 - `3f6afac` M14 final: 37.434 1-key, 31.732 real 4K
@@ -250,18 +255,18 @@ What is true:
 - The current decode profile is MoE 12.6 ms, attention 4.7, dense 4.5, control 2.4, head
   2.7, barrier ~1-2 ms. To reach 50, the KV read must fall, or the attention/compute path
   must change representation.
-- The prefill side is close: 261 tok/s at 16K, 105 min projected at 500K, with the SWA ring
-  and 11/17 share still to be built.
+- The prefill side is complete: **500K in 148.4 min / 56.2 tok/s** at 8.63 GB; 16K 261 tok/s,
+  128K 157.2. Decode and quality at 500K are the remaining measurements.
 - 1M is capacity-feasible only in the chunked engine; time is 40-68 h, not 30 h.
 - Quality cost is real: +6.3% PPL from global sharing; 500K quality is unmeasured.
 
 So the honest verdict is:
 
-**500K completion is plausible and the chunked engine is the path. 50 tok/s at 500K is an
-open read-reduction target — not a measured result, and not yet earned.** The next gates are
-the SWA ring + 11/17 share + 48-slot checkpoint, read-side KV work (adjacent-layer pairs,
-V-only, trained query-conditioned synthesizer), expert GEMV structure, the 64K/128K/500K
-runs, and a real quality evaluation.
+**500K prefill is complete: 148.4 min / 56.2 tok/s, 8.63 GB.** 50 tok/s at 500K decode is
+an open read-reduction target — not a measured result, and not yet earned.** The next gates
+are 500K decode from the checkpoint/real prompt, a real quality evaluation, read-side KV
+work (adjacent-layer pairs, V-only, trained query-conditioned synthesizer), and the expert
+GEMV structure.
 
 No "hard wall" is recorded. The failed approaches are data, and the next representations
 are already specified.
