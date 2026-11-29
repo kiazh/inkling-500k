@@ -37,7 +37,12 @@ path, and the IQ4_XS head are the same code. The new parts:
   `scripts/serve-500k-plan.py` from the MCT1 trace; the plan is the same
   transplanted 48-visit stream as `docs/expert-prefetch.md`).
 - Pinned weights are packed and uploaded once. Unpinned experts are packed into
-  a **host-visible store** (3.6 GB in this plan).
+  a **host-visible store** (about 4.3 GB at this pin size; the packed expert
+  total is 7.56 GB).
+- Offline replay of exactly this policy (3.15 GiB pin + 16-slot per-layer LRU,
+  held-out 158 tokens of the MCT1 trace): **95.9% hit, 18.4 MB/token, p95
+  57 MB**. That is a replay, not the 500K run; the run's counters are read from
+  the GPU and reported below.
 - `slot_lookup.comp` (one thread, per visit): reads the 8 router ids, maps them
   through `map[128]`, updates the per-layer LRU age, evicts the oldest tail slot,
   writes `slots[8]`, the miss list, and the counters
@@ -108,7 +113,7 @@ cd C:\Users\kiash\inkling-500k\rust-engine
 C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\slot_lookup.comp -o shaders\slot_lookup.spv
 C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\expert_gather.comp -o shaders\expert_gather.spv
 cargo build --release --bin serve-500k --target-dir target-serve
-C:\msys64\ucrt64\bin\..\..\..\..\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -File ..\scripts\serve-500k-run.ps1
+powershell -File ..\scripts\serve-500k-run.ps1
 ```
 
 Standalone shader test (Intel iGPU, the AMD card stays free):
@@ -120,6 +125,13 @@ $env:INKLING_GPU='Intel'
 
 It checks the slot map, LRU eviction, host gather bytes, and counters on a 1 KiB
 expert. The measured result at 5:57 AM was `PASS`.
+
+A second offline check runs the already-validated prefill_gemm/scatter FFN path
+through the 16K `c0` checkpoint on the Intel iGPU (`--ref-16k`), saving the
+logits to `results/raw/serve-500k/ref16k.f32`. The AMD run's dynamic-FFN slow
+path is compared against that file. The Intel reference used 28.9 s for one
+48-visit token and gave top5 `[220, 11, 175663, 163588, 155827]` at token
+120383 (q0 16384).
 
 ## Run
 

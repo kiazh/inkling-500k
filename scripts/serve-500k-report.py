@@ -45,6 +45,26 @@ def main():
     if dev is not None:
         print(f"device-local GB       {dev:.2f}   gate <=9.5  {'PASS' if dev <= 9.5 else 'FAIL'}")
     print("coherence: read transcript.txt (2-3 answers required)")
+    ref = os.path.join(RAW, "ref16k.f32")
+    if os.path.exists(ref):
+        import struct
+
+        def rd(p):
+            b = open(p, "rb").read()
+            return struct.unpack("<%df" % (len(b) // 4), b)
+        a = rd(ref)
+        for name in ("check16k-slow.f32", "check16k-fast.f32"):
+            p = os.path.join(RAW, name)
+            if not os.path.exists(p):
+                continue
+            b = rd(p)
+            n = min(len(a), len(b))
+            dot = sum(a[i] * b[i] for i in range(n))
+            na = sum(a[i] * a[i] for i in range(n)) ** 0.5
+            nb = sum(b[i] * b[i] for i in range(n)) ** 0.5
+            ma = max(abs(a[i] - b[i]) for i in range(n))
+            top = sorted(range(n), key=lambda i: -b[i])[:5]
+            print(f"{name} vs Intel ref16k: cos {dot/(na*nb):.9f} max_abs {ma:.3e} top5 {top}")
 
 
 if __name__ == "__main__":
