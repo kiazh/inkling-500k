@@ -1,0 +1,66 @@
+PASS tensor count equals source - 704 vs 704
+PASS tensor count is 704 - 704
+PASS tensor names and order identical - order and names match
+PASS dims identical
+PASS every output name exists in the base model - 0 outside, e.g. []
+PASS every output shape equals the base shape
+PASS output-only names: none
+PASS omitted base tensors are only ffn_*_exps.scale - 40 omitted
+INFO base 744 tensors; output omits 40 base tensors
+  omitted: blk.0.ffn_down_exps.scale
+  omitted: blk.0.ffn_gate_up_exps.scale
+  omitted: blk.1.ffn_down_exps.scale
+  omitted: blk.1.ffn_gate_up_exps.scale
+  omitted: blk.10.ffn_down_exps.scale
+  omitted: blk.10.ffn_gate_up_exps.scale
+  omitted: blk.11.ffn_down_exps.scale
+  omitted: blk.11.ffn_gate_up_exps.scale
+  omitted: blk.12.ffn_down_exps.scale
+  omitted: blk.12.ffn_gate_up_exps.scale
+  omitted: blk.13.ffn_down_exps.scale
+  omitted: blk.13.ffn_gate_up_exps.scale
+  omitted: blk.14.ffn_down_exps.scale
+  omitted: blk.14.ffn_gate_up_exps.scale
+  omitted: blk.15.ffn_down_exps.scale
+  omitted: blk.15.ffn_gate_up_exps.scale
+  omitted: blk.16.ffn_down_exps.scale
+  omitted: blk.16.ffn_gate_up_exps.scale
+  omitted: blk.17.ffn_down_exps.scale
+  omitted: blk.17.ffn_gate_up_exps.scale
+  omitted: blk.18.ffn_down_exps.scale
+  omitted: blk.18.ffn_gate_up_exps.scale
+  omitted: blk.19.ffn_down_exps.scale
+  omitted: blk.19.ffn_gate_up_exps.scale
+  omitted: blk.2.ffn_down_exps.scale
+  omitted: blk.2.ffn_gate_up_exps.scale
+  omitted: blk.3.ffn_down_exps.scale
+  omitted: blk.3.ffn_gate_up_exps.scale
+  omitted: blk.4.ffn_down_exps.scale
+  omitted: blk.4.ffn_gate_up_exps.scale
+  omitted: blk.5.ffn_down_exps.scale
+  omitted: blk.5.ffn_gate_up_exps.scale
+  omitted: blk.6.ffn_down_exps.scale
+  omitted: blk.6.ffn_gate_up_exps.scale
+  omitted: blk.7.ffn_down_exps.scale
+  omitted: blk.7.ffn_gate_up_exps.scale
+  omitted: blk.8.ffn_down_exps.scale
+  omitted: blk.8.ffn_gate_up_exps.scale
+  omitted: blk.9.ffn_down_exps.scale
+  omitted: blk.9.ffn_gate_up_exps.scale
+PASS per-tensor types match plan
+PASS all types in engine kernel list - used ['F32', 'IQ2_XS', 'IQ4_XS', 'Q2_0', 'Q8_0']
+PASS metadata keys identical (allow-list ignored) - only-source [] only-output []
+PASS metadata values identical (allow-list ignored)
+PASS preserved tensors byte-identical - 654 tensors, 0 differ
+PASS size <= 8.4 GB - 8,345,097,152 bytes = 8.3451 GB = 7.7720 GiB
+
+output histogram:
+  IQ2_XS     24 tensors  4,713,873,408 bytes ( 4.7139 GB)
+  Q2_0       24 tensors  2,293,235,712 bytes ( 2.2932 GB)
+  Q8_0      176 tensors    686,380,032 bytes ( 0.6864 GB)
+  IQ4_XS      2 tensors    492,106,752 bytes ( 0.4921 GB)
+  F32       478 tensors    147,523,584 bytes ( 0.1475 GB)
+
+wrote results\unbound-v3\unbound-v3-verify.json
+
+RESULT: PASS

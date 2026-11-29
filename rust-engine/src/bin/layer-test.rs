@@ -451,8 +451,16 @@ fn main() -> Result<()> {
     let router_w = read_f32(&gguf, "blk.0.ffn_gate_inp.weight")?;
     let exp_bias = read_f32(&gguf, "blk.0.exp_probs_b.bias")?;
     // llama.cpp build_lora_mm_id applies these after the expert matmul, not to the weights.
-    let gu_scale_all = read_f32(&gguf, "blk.0.ffn_gate_up_exps.scale")?;
-    let down_scale_all = read_f32(&gguf, "blk.0.ffn_down_exps.scale")?;
+    // ggml-org-format models (Unbound v3) omit the per-expert scale tensors; the
+    // upcast BF16 model absorbed them, so the identity is the correct default.
+    let gu_scale_all = match gguf.tensor("blk.0.ffn_gate_up_exps.scale") {
+        Some(_) => read_f32(&gguf, "blk.0.ffn_gate_up_exps.scale")?,
+        None => vec![1.0f32; n_expert],
+    };
+    let down_scale_all = match gguf.tensor("blk.0.ffn_down_exps.scale") {
+        Some(_) => read_f32(&gguf, "blk.0.ffn_down_exps.scale")?,
+        None => vec![1.0f32; n_expert],
+    };
     if gu_scale_all.len() != n_expert || down_scale_all.len() != n_expert {
         bail!("per-expert scale tensors have the wrong length");
     }
