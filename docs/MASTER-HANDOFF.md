@@ -22,10 +22,10 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   (concurrent = serial); the measured dense-KV kernel floor is ~33.8 ms / 29.6 tok/s.
   The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with a flat-memory device
   hang after 9.68 h. But **chunked prefill works**: 24-layer full MoE 16K = **449 tok/s**;
-  **48 visits 16K = 261 tok/s**; 500K projection **105 min / 79 tok/s**. Remaining: SWA
-  ring 1,088 keys + global 11/17 share (2.68 GB KV, ~8.0 GB total) and the 48-slot
-  checkpoint. Early exit is rejected (+72.8% PPL), the novel KV codec failed the 2% gate,
-  llama.cpp spec is 0.136x, and loop reuse is illegal.
+  **48 visits 16K = 261 tok/s**; **500K prefill measured 148.4 min / 56.2 tok/s, 8.63 GB**.
+  All 48 visits cos 1.0; token stream wrapped (timing, not coherent text). Decode and quality
+  at 500K are next. Early exit is rejected (+72.8% PPL), the novel KV codec failed the 2%
+  gate, llama.cpp spec is 0.136x, and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -335,14 +335,33 @@ bugs fixed (IQ2_XS/S scale groups 4-7, NVFP4 nibble half, IQ3_XXS push size 20->
 True 48 visits, 16K: prelude 0-5, core x3, postlude 18-23, 48 slots, block banks, full
 control path. 16-token check: **all 48 visits cos 1.0, 0 id mismatches**, worst 1.477e-2
 (blk.3 q4 cluster). **62,718.3 ms = 261 tok/s** (GPU 51,430.2), 8.40 GB; 1.72x the 24-layer
-pass-0 wall. 48-slot checkpoint + chunk 1 are not implemented yet.
+pass-0 wall.
 
-Projection `wall_c = 53.34 + 9.38*(c+1)` s per 16K chunk: 64K 307 s/213 tok/s; 128K 764 s/171;
-**500K 6,306 s = 105 min = 79 tok/s**. Projection, not a run.
+The 48-slot checkpoint and the fit kernels are now implemented and the 500K prefill is
+**measured, not projected**: 32K 240.4 tok/s, 64K 184.5, 128K 157.2, **500K 148.4 min /
+56.2 tok/s, 8.63 GB**. SWA ring 55.7 MB; global 11/17 share 8 -> 4 slots; KV 2.62 GB;
+checkpoint 2,619 MB at 500K. The run wraps the token stream (max-context timing, not
+coherent text); decode/quality are next.
 
-500K fit edge: 8 global slots 5.24 GB + 40 full SWA slots 26.2 GB vs 9.26 GB idle. Ring-
-buffer SWA to 1,088 keys (56 MB) + share global 11/17 (8->4 slots, 2.62 GB) gives 2.68 GB
-KV and **~8.0 GB total**, which fits. SWA ring and the 11/17 share are the next two kernels.
+**500K chunked prefill completed** (`2745a86`). True 48 visits, full MoE, 48-slot
+checkpoint, SWA ring (55.7 MB), global 11/17 sharing (8 -> 4 slots), KV 2.62 GB:
+
+| Context | Wall | tok/s | Device |
+|---:|---:|---:|---:|
+| 16K | 62.78 s | 261.0 | 6.61 GB |
+| 32K | 136.29 s | 240.4 | 6.61 GB |
+| 64K | 355.29 s | 184.5 | 6.78 GB |
+| 128K | 834.05 s | 157.2 | 6.74 GB |
+| **500K** | **8,903.65 s = 148.4 min** | **56.2** | **8.63 GB** |
+
+500K GPU sum 8,504.84 s, checkpoint writes excluded. Final 16-token check on this exact
+path: all 48 visits cos 1.0, 0 top-8 id mismatches, worst 1.477e-2 (known blk.3 q4 cluster).
+The 500K wall is 1.41x the 105-min projection; late chunks grow 300 -> 433 s. Fixed a 128K
+device-lost from over-long attention dispatches (constant-work submits) and a token-embedding
+row overrun past the 201K vocab.
+
+Caveat: the timing run wraps the token stream, so it is a **max-context timing run, not a
+coherent 500K document**. Decode at 500K is still unmeasured.
 
 ## 1. Hardware and model
 
@@ -732,10 +751,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 3. Engine Track E: M18 Q2_0 down ILP2 integrated **2.07x / 206.8 GB/s, bit-identical**;
    NVFP4/LUT/occupancy rejected. Expected ~24.1 ms / ~41.4 tok/s 1-key, graph check waiting
    on M5 lock. M17 38.423/31.732 stands until measured. No 50 claim.
-4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
-   prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
-   projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share
-   (2.68 GB KV, ~8.0 GB total), 48-slot checkpoint, chunk 1, 64K/128K/500K run.
+4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** 48-visit chunked prefill:
+   16K 261, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
+   All 48 visits cos 1.0, 0 top-8 mismatches; token stream wrapped (timing, not coherent
+   text). Next: real 500K prompt + decode, then quality. No 50 decode claim.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -808,9 +827,9 @@ attacks: adjacent-layer pairs, V-only sharing, or a trained query-conditioned sy
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
-(50.4%)** with a flat-memory device hang. But **chunked prefill works**: 24-layer full MoE
-16K = **449 tok/s**; **48 visits 16K = 261 tok/s**; 500K projection **105 min / 79 tok/s**.
-Remaining: SWA ring + 11/17 share (2.68 GB KV, ~8.0 GB total) and the 48-slot checkpoint.
+(50.4%)** with a flat-memory device hang. But the **chunked engine completed 500K prefill**:
+16K 261 tok/s, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
+All 48 visits cos 1.0; the token stream wrapped, so decode/quality are next.
 
 The Rust engine runs the true 48 visits; the **1-key graph is 38.423 tok/s** and the
 **real 4K timing graph is 31.732 tok/s**, with identical token/top5/logits. Q8_0 warp,
