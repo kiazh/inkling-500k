@@ -1239,8 +1239,15 @@ fn main() -> Result<()> {
     let norm_q = if is_swa { read_f32(&gguf, &tn("attn_norm.weight"))? } else { read_f32(&gguf, &tn("attn_q_inp_norm.weight"))? };
     let norm_k = if is_swa { norm_q.clone() } else { read_f32(&gguf, &tn("attn_k_inp_norm.weight"))? };
     let norm_v = if is_swa { norm_q.clone() } else { read_f32(&gguf, &tn("attn_v_inp_norm.weight"))? };
-    let k_dyn_w = if is_swa { None } else { Some(gguf.read_tensor(gguf.tensor_required(&tn("attn_k_conv_proj.weight"))?)?) };
-    let v_dyn_w = if is_swa { None } else { Some(gguf.read_tensor(gguf.tensor_required(&tn("attn_v_conv_proj.weight"))?)?) };
+    let (k_dyn_w, v_dyn_w) = if is_swa { (None, None) } else {
+        let t_kd = gguf.tensor_required(&tn("attn_k_conv_proj.weight"))?;
+        let t_vd = gguf.tensor_required(&tn("attn_v_conv_proj.weight"))?;
+        if t_kd.ggml_type != 30 || t_vd.ggml_type != 30 {
+            bail!("attn_k/v_conv_proj must be BF16, got {}/{}; bf16_row_dot reads them as BF16 rows",
+                t_kd.ggml_type, t_vd.ggml_type);
+        }
+        (Some(gguf.read_tensor(t_kd)?), Some(gguf.read_tensor(t_vd)?))
+    };
     let q_clip_w = read_f32(&gguf, &tn("attn_q_clip.weight"))?;
     let rel_clip_w = read_f32(&gguf, &tn("attn_rel_clip.weight"))?;
     let k_conv_w = read_f32(&gguf, &tn("attn_k_conv.weight"))?;

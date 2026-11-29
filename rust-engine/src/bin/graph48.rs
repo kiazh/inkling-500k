@@ -1407,6 +1407,20 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     let gate_kind = t_gate.ggml_type;
     let rel_kind = t_rel.ggml_type;
     if t_sink.ggml_type != 30 { bail!("sink not BF16"); }
+    // The repack chains below silently treat an unknown dense type as Q8_0.
+    // Reject anything the chains do not actually implement instead of reading
+    // a different block layout as if it were Q8_0.
+    if !matches!(q_kind, 18 | 14 | 13 | 12 | 8) {
+        bail!("unsupported attn_q type {q_kind}");
+    }
+    for (name, kind) in [
+        ("attn_k", k_kind), ("attn_v", v_kind), ("attn_output", o_kind),
+        ("attn_gate", gate_kind), ("attn_rel", rel_kind),
+    ] {
+        if !matches!(kind, 14 | 13 | 12 | 8) {
+            bail!("unsupported {name} type {kind}");
+        }
+    }
     let q_raw = gguf.read_tensor(t_q)?;
     let k_raw = gguf.read_tensor(t_k)?;
     let v_raw = gguf.read_tensor(t_v)?;
@@ -1478,9 +1492,13 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     gpu.upload(&down_scale_all, &f32_bytes(&down_scale_all_v))?;
 
     let (k_dyn_w, v_dyn_w) = if is_swa { (None, None) } else {
-        let kw = gguf.read_tensor(gguf.tensor_required(&tn("attn_k_conv_proj.weight"))?)?;
-        let vw = gguf.read_tensor(gguf.tensor_required(&tn("attn_v_conv_proj.weight"))?)?;
-        (Some(kw), Some(vw))
+        let t_kd = gguf.tensor_required(&tn("attn_k_conv_proj.weight"))?;
+        let t_vd = gguf.tensor_required(&tn("attn_v_conv_proj.weight"))?;
+        if t_kd.ggml_type != 30 || t_vd.ggml_type != 30 {
+            bail!("attn_k/v_conv_proj must be BF16, got {}/{}; the kernels read them as BF16 rows",
+                t_kd.ggml_type, t_vd.ggml_type);
+        }
+        (Some(gguf.read_tensor(t_kd)?), Some(gguf.read_tensor(t_vd)?))
     };
     let k_dyn_buf = mk(k_dyn_w.as_ref().map(|r| r.len() as u64).unwrap_or(64))?;
     let v_dyn_buf = mk(v_dyn_w.as_ref().map(|r| r.len() as u64).unwrap_or(64))?;
@@ -1494,6 +1512,15 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     let t_down = gguf.tensor_required(&tn("ffn_down_exps.weight"))?;
     let gu_kind = t_gu.ggml_type;
     let down_kind = t_down.ggml_type;
+    // `gu_words`/`down_words` below have type-specific fallbacks (IQ2_S,
+    // NVFP4). An unknown type would be silently decoded with the wrong block
+    // layout, so reject it here.
+    if !matches!(gu_kind, 19 | 16 | 17 | 22) {
+        bail!("unsupported ffn_gate_up_exps type {gu_kind}");
+    }
+    if !matches!(down_kind, 42 | 40) {
+        bail!("unsupported ffn_down_exps type {down_kind}");
+    }
     let gu_raw = gguf.read_tensor(t_gu)?;
     let down_raw = gguf.read_tensor(t_down)?;
     let gu_words: Vec<u32> = match gu_kind { 19 => to_words(repack_iq1s(&gu_raw)), 16 => repack_iq2(&gu_raw, 66, 17), 17 => repack_iq2(&gu_raw, 74, 19), _ => repack_iq2(&gu_raw, 82, 21) };
