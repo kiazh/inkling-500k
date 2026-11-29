@@ -1671,3 +1671,10 @@ Q2_0 down is decisively latency-bound: two rows/thread gives 2.07x (198-207 GB/s
 bit-identical. LUT/occupancy variants rule out instruction/occupancy limits; NVFP4 ILP2
 rejection shows ue4m3 decode is register-bound. ILP4 guard fixed/compiled; graph
 token/timing waits on .gpu-owner-m5. No new tok/s; 38.423 1-key / 31.732 real 4K stand.
+
+## 2026-11-29 - M18 waiting on strict gate; Q2_0 ILP2 integrated not timed
+
+ILP4 guard committed. Q2_0 down 2.07x/206.8 GB/s bit-identical, integrated in build_layer_w
+(28-row grid); the down output is provably unchanged, so the new graph tok/s is projected
+~41, not claimed. Last measured graph remains 25.28 ms/38.423 1-key, 31.732 real 4K.
+Strict-gate hunter waits for M5 lock + <1.2 GB. No 50 claim.
