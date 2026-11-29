@@ -2094,8 +2094,8 @@ mod engine {
         let ckpt_tag = arg_val(&args, "--ckpt-tag").unwrap_or_else(|| "c30".into());
         let ctx: usize = arg_val(&args, "--ctx").unwrap_or_else(|| "499995".into()).parse()?;
         let decode_n: usize = arg_val(&args, "--decode").unwrap_or_else(|| "256".into()).parse()?;
-        let temp: f32 = arg_val(&args, "--temp").unwrap_or_else(|| "0.7".into()).parse()?;
-        let top_p: f32 = arg_val(&args, "--top-p").unwrap_or_else(|| "0.9".into()).parse()?;
+        let temp: f32 = arg_val(&args, "--temp").unwrap_or_else(|| "0.6".into()).parse()?;
+        let top_p: f32 = arg_val(&args, "--top-p").unwrap_or_else(|| "1.0".into()).parse()?;
         let qpath = arg_val(&args, "--questions").ok_or_else(|| anyhow::anyhow!("--questions <tsv> required"))?;
         let plan_path = PathBuf::from(arg_val(&args, "--plan").unwrap_or_else(|| r"..\fixtures\serve-500k-expert-plan.txt".into()));
         let out_path = PathBuf::from(arg_val(&args, "--out").unwrap_or_else(|| r"..\results\raw\serve-500k\transcript.txt".into()));
@@ -2107,10 +2107,21 @@ mod engine {
 
         let questions = load_questions(Path::new(&qpath))?;
         let plan = load_plan(&plan_path)?;
+        let effort = arg_val(&args, "--effort")
+            .map(|e| chat::ReasoningEffort::parse(&e).map_err(|x| anyhow::anyhow!(x)))
+            .transpose()?;
+        let think_budget: usize = arg_val(&args, "--think-budget")
+            .map(|v| v.parse::<usize>()).transpose()?.unwrap_or(0);
         let mut questions = questions;
+        let mut force3 = [0u32; 3];
         {
             let cv = chat::Vocab::load(&path)?;
-            let cc = chat::ChatConfig::default();
+            let mut cc = chat::ChatConfig::default();
+            if let Some(e) = effort { cc.effort = e; }
+            let st = chat::SpecialTokens::from_vocab(&cv).map_err(|x| anyhow::anyhow!(x))?;
+            force3 = st.force_end_of_thinking();
+            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p}",
+                cc.effort, force3);
             for q in questions.iter_mut() {
                 let prompt = chat::render(&[chat::Message::user(q.text.clone())], &cc);
                 q.ids = cv.encode(&prompt);
@@ -2578,9 +2589,18 @@ mod engine {
                         base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
-                let out = if temp > 0.0 && step >= q.ids.len() - 1 {
+                let mut out = if temp > 0.0 && step >= q.ids.len() - 1 {
                     sample_logits(&lg, &mut rng, &mut recent, temp, top_p)
                 } else { argmax };
+                if think_budget > 0 && step >= q.ids.len() - 1 {
+                    let k = step - (q.ids.len() - 1);
+                    if k >= think_budget && k < think_budget + 3 {
+                        out = force3[k - think_budget];
+                        if k == think_budget {
+                            eprintln!("  forced end-of-thinking at {think_budget} tokens: {:?}", force3);
+                        }
+                    }
+                }
                 for k in 0..4 { ctot[k] += cnt[k] as u64; }
                 if step == q.ids.len() - 1 {
                     first = out;

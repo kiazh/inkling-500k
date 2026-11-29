@@ -1,0 +1,69 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500437, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+We need answer the question: In Volume I, Part Natasha RoNatasha Rostov is clearlyNatasha SonSonya SonSonsonya and her son PetyPetyP P ety? The user asks "In Volume I, Part ..." Let's parse exact wording.
+
+The user Anna MikAnnaMikanna Anna MikannaAnnaMik Anna (1): In the first part of Volume 1807-1812? For clarity let's just answer question directly<|end_message|><|message_model|><|content_text|>Natasha RoRostovRoRostovs Son PetyP ety PetyP ety Boris DruDrudru Dru druDru drudru_rostov(Pierre Bezukhov PierreBebesuhof, and then Princess MaryPrincess Prin MaryMary prinprincess PrinmaryPrinMary) the servant's name.
+
+Let me recap: The user asks "In Volume I, Part PetyP ety Natasha RoRostovs Son PetyP ety"? No wait Anna MikannaAnnaMikanna Anna MikAnna Mikannana Mike (1): In first part of volumes 1807-1812? the answer is Vasili Kuragin PrinceVasvasPrince vasVas vasPrince VasvasPrince prince "Kuragin's wife Prinprincess MaryPrinmaryMary prinprincess Prinmary MaryMaryPrinprin Natasha RoRostovRoRostovs Son PetyP ety..."<|end_message|><|message_model|><|content_thinking|>The user asks: In Volume I, Part II? Let me parse the text Anna MikannaAnnaMikanna Anna MikMike (1 Mike Mike). The question is a bit
+```
+
+- question 90 tokens, answer 320; TTFT 6382 ms
+- decode 24.28 s = 13.14 tok/s; p50 66 ms, p95 69 ms
+- cache: hits 152579, misses 4861, evictions 4141, cold 11323.76 MB (27.55 MB/tok)
+- KV +1.05 MB, end pos 500405; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+Prince BolBol Bolbol bolBol bold bolbolt boltBolt Bortbolboldened Prince Andrew Andrei Bolbolusky w<|end_message|><i_thought-set: "the original thought I'm thinking about, exactly what the model should output as inner monologue. The user asks for a short answer: "Prince BolBol bol bolBols...bolbolbolden Prince Andrew Andrei Bolbolusky wounded and where did he<|end_message|><|message_model|><|content_text|>The First Battle ofAusterAusterlitz was fought in1801812 with Russia, but the novel's description is not exact; the text does not say that a particular soldier or nobleman was wounded at this battle. In fact, Prince Andrew BolBol bolbol bold Bolbolt and his companions are described as participating in various battles of Napoleonic warfare (1805–1812).
+
+The novel's narration is vague about the details of theseAusterausterAusterlitz campaign; it emphasizes KutKut Kut kutKutkut kutкути? The book does not say that Prince Andrew BolboltBolbolus bolBoltBolbolboldened, and he was wounded in a different regiment Pavlograd hussarsPavhussar squad pav huhu sshesquadron Pavlograds pav HuHuHuHussarsPavHUHusra of the First Battle ofAusterausterlitz.
+
+These events are not described as having occurred at any particular battlefield, and Prince Andrew Bol bolBolbolboltBolt Bolbolus Andrei BoltonBolbols bolboldBold bold
+```
+
+- question 81 tokens, answer 320; TTFT 5781 ms
+- decode 24.30 s = 13.12 tok/s; p50 65 ms, p95 69 ms
+- cache: hits 149513, misses 4471, evictions 4471, cold 10329.10 MB (25.69 MB/tok)
+- KV +1.03 MB, end pos 500396; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user is asking for a specific detail from the provided text: CountIlya'sRostov RostoRoRo Rostovs count of children and their names. Let me search the passage carefully.
+
+CountIlya Ver ro, count countess CCountess Mary RostomMary MikMik Anna Natasha, SonSon Sonya (Nicholas Boris Bolkonski son NNicholas Bolin Petya (Petya)-Rostov's sons: P ety a and
+<|end_message|><|message_model|><|content_text|>Based on the text Princess PrincessPrin Prinprincess Mary RoleRoRo Rostovs count countess and their names Anna MikMikAnna, Anna Mik mikanna Natasha Sonya SonSon "Nicholas Bolkon bolBol son of CountIlya Ver ro oldCountess Mary RostomMary for Prince Vas Vasila Kuragin's daughter HelHelHelene? PrincessPrinprincess Mary RoleRoRo Rostovs count countess and their names AnnaMikAnna, Anna Mik mikanna Natasha Sonya SonSon "Nicholas Bolkonski son NNicholasBol BolboltN Petya (P ety a):
+
+1. PrincessMary Mary Schildskaya
+Prinmary PrincessMary Main Marys' children are the Rostovs CountIlya Ver ro old councountess Countess CCountess Mary RostomRoStoRo Stovs count countess and her son NNicholas BolbolBolbolt bolBolbolt bolBolt "NNicholas Petya (P ety a).
+
+AnnaMik Anna Mik mikanna Mikmik AnnaMikanna, the PrincessMary'
+```
+
+- question 82 tokens, answer 320; TTFT 5730 ms
+- decode 24.08 s = 13.25 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 150473, misses 3895, evictions 3895, cold 8922.37 MB (22.14 MB/tok)
+- KV +1.03 MB, end pos 500397; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user asks for three sentences War and Peace 1812 plot summary. The final answer should directly be three sentences: starting with Prince Andrew BolRostov's journey toBald Hill baldbald baldHill BogucharBo gu Bo bogu charovo bald hill bal Hill-Bald hill code, the Princess MaryPrin Princess Natasha RostovaNatasha nat roRo Sonya SonSonya. "I think it is all right now..." said Prince Andrew BolBol<|end_message|><|message_model|><|content_text|>War and Peace in1812 War of1811 as theNapoleon BonBon Bon bonBonbonNapoleonnapoleons French army invaded Russia, KutKut Kutuz kutKutkutkut kutkutuKut Kutкутиzek Rostov husshuss DenisDenisDenisdenis DenisdenisDennis DenisDennisdennis DolokDo Do do dolododolomdolodolom doloDo lokdoo-Pierre Pierre BeBebe be Be behind the front lines of Rostovs.
+
+Prince Andrew BolBol bolbolbolsBolbol BolBolt Prince VasVas Vasvas vasvasVasile KuraginPrince Anatole, and Princess MaryPrinPrin PrinMary prinprinmaryprincess Mary wasNatasha nat roRo SonSon son sons son Petya SonyaSonson PPetyP etyNatasha natro RoRo Rostov VerVer VerThe old Count Rostovs the countessCouncountess counCouncountess count countsRostovCount IIlya Count I's family (the) and family Princess MaryPrin PrinMary prinprinmaryprincess Mary BouriBouriBourienne,Mademoiselle Mademoselle Bourirbourir
+```
+
+- question 78 tokens, answer 320; TTFT 5453 ms
+- decode 24.06 s = 13.26 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 149115, misses 3717, evictions 3717, cold 8511.13 MB (21.33 MB/tok)
+- KV +1.02 MB, end pos 500393; allocated 13.36 GB
+

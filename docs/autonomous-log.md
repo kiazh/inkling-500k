@@ -2397,3 +2397,22 @@ Austerlitz, no four children, no clean summary); 192 decode tokens are spent
 inside the primed reasoning turn and the model never reaches the answer. Next:
 force_end_of_thinking at the budget or prime_thinking=false/low effort, then
 re-judge. No Q&A-works claim.
+
+
+## 2026-11-30 - serve-500k answer path: 2x2 lands, Unbound loader refuses
+
+Sampler/effort/budget are now explicit: temp 0.6 top_p 1.0 (author), no top_k,
+fixed-seed multinomial; --effort low|high (0.2/0.9); --think-budget N injects
+chat::SpecialTokens::force_end_of_thinking [200010,200001,200004] after N
+thinking tokens. 2x2 on the same four questions, decode 320: TTFT 5.4-6.4 s,
+13.1-13.3 tok/s, budget-96 cells forced the end in all 16 runs, device 9.39 GB.
+Answers: zero verified. The wounding transcript is an echo loop ("Where is
+Prince Andrew bolAndrei Bolbol AndrewbolusBolAndrew?"), Austerlitz appears as
+"battlefield ofAust". No cell answers >=3/4.
+
+Unbound v3 Gate A: FAILS to load through serve (Error: blk.0). The 704-tensor
+file omits 40 ffn_{down,gate_up}_exps.scale tensors; serve includes
+prefill-chain.rs, which reads them unconditionally, and that file is off-limits.
+Fix options: (a) synthesize the 40 scale tensors as 1.0 into a derived gguf,
+(b) patch the optional-scale read in prefill-chain.rs. No 704-tensor serve run,
+no tok/s comparison, no 500K prefill launch.
