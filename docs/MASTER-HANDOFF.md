@@ -908,6 +908,19 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
     is fit-only; top-6 690 MB. 1-pass student 1,430 MB/72.3 tok/s; 100 needs 1-pass + 32K
     head + 5% selector (104.8/115.4) or 2 global layers. Training $5k-25k, 8-16 H100s;
     local 605 GPU-days. Selector cost gates 100. No 50/100 claim.
+14. Unbound v3 requant: **DONE, 8.3451 GB, 704 tensors, 704/704 verified**. Source
+    Unbound v3 Q8_0 (verified), ggml-org public `imatrix.gguf` (392 entries, 1770 chunks).
+    Recipe: attn Q8_0, gate/up IQ2_XS, down Q2_0, embd/output IQ4_XS, rest source.
+    **654 preserved tensors byte-identical**; metadata identical except `general.name`,
+    `general.file_type`, `quantize.imatrix.*`. All types already in `gguf.rs::type_layout`.
+    Key finding: `ffn_down_exps` rows are 1152 wide, and 1152 % 256 = 128, so every
+    IQ2_XS/XXS/S and K-quant falls back to IQ4_NL (4.5 bpw) — that is why IQ2_M's down
+    experts are IQ4_NL and why our engine had no kernel for it. The only sub-4-bit engine
+    type that divides 1152 is **Q2_0 (block 64, 2.25 bpw)** — the type M18 accelerated.
+    40 `ffn_{down,gate_up}_exps.scale` (layers 0-19, 20,480 B) are absent by design; main
+    paths already default to 1.0, `layer-test.rs:454` patched. **Not yet run**: base-equal
+    logits (queued, GPU owned), PPL/KL, thinking tokens, engine load, tok/s. The IQ2_M
+    quality numbers do not transfer to 2.5571 bpw. No Unbound 500K claim.
 
 ## 8. Budget, constraints, do-not-claims
 
