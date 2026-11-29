@@ -1812,3 +1812,12 @@ guard. Probe 500,313 + 256 = 500,569, max-keys 500736; same-facts 128K 129,737 a
 32,857. Landed run58 diagnostic (pre-tail-fix): FAIL - unique ratio .024, 6-gram repeated
 236x, ending Cha Cha. Corrected run69 decode pending. 19.76 is a speed/settings reference,
 not a quality baseline. Commits a83be0d, 13589a8, 9775a3f. No 50 claim.
+
+## 2026-11-29 - 1M dropped; 500K max-speed ladder; 100 needs spec/weight cut
+
+1M is no longer the target. 500K max tok/s ladder: cache decode ~30-34; 25% sparse +
+free selector ~50 (1.22%); 10% sparse ~66 at 255 / ~80 at 312 (4.44% mean); 5% allocation
+~72/88 (4.97%/worst 24). 100 tok/s = 10 ms/token = 2.55 GB/token at 255 or 3.12 at 312;
+dense weights alone are 2.81 GB, so 100 needs native multi-token verify (amortize weight
+reads) or weight reduction (pruning/distillation). M19 native verify and M20 weight-read
+study launched. No 50/100 claim.
