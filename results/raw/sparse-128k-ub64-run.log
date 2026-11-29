@@ -1,0 +1,2 @@
+tag=sparse-128k-ub64 ctx=131072 n_cpu_moe=10 ubatch=64 dump_layer=5 prelude_only=True
+error=server exited during load

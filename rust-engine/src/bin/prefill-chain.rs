@@ -38,6 +38,7 @@ use gguf::Gguf;
 use gpu::{bytes_to_f32, f32_bytes, Buf, Gpu, Pipe};
 
 const ATTN64_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_64.spv");
+const ATTN1_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_1.spv");
 const ATTN_WINDOW_SPV: &[u8] = include_bytes!("../../shaders/attn_window.spv");
 const WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy.spv");
 const WINDOW_CAP: usize = 1088;
@@ -68,6 +69,9 @@ const ADD_SPV: &[u8] = include_bytes!("../../shaders/add.spv");
 const PAIR_INV_SPV: &[u8] = include_bytes!("../../shaders/pair_inv_rows.spv");
 const ADD_ROWS_SPV: &[u8] = include_bytes!("../../shaders/add_rows.spv");
 const CONTROL_INV_SPV: &[u8] = include_bytes!("../../shaders/control_apply_inv.spv");
+const HEAD_IQ4_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_warp.spv");
+const SOFTCAP_SPV: &[u8] = include_bytes!("../../shaders/softcap.spv");
+const ARGMAX_SPV: &[u8] = include_bytes!("../../shaders/argmax.spv");
 
 const NH: usize = 24;
 const NKV: usize = 8;
@@ -164,6 +168,20 @@ struct PairInvPush {
 struct CtrlApplyPush {
     n: u32,
     n_tokens: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct HeadPush2 {
+    n_rows: u32,
+    n_blocks: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SoftPush {
+    n: u32,
+    cap: f32,
 }
 
 #[repr(C)]
@@ -796,6 +814,17 @@ fn read_f32(g: &Gguf, name: &str) -> Result<Vec<f32>> {
     Ok(bytes_to_f32(&g.read_tensor(t)?))
 }
 
+fn repack_bytes(raw: &[u8], ty: u32) -> Vec<u8> {
+    match ty {
+        19 => repack_iq1s(raw),
+        16 => repack_iq2(raw, 66, 17),
+        17 => repack_iq2(raw, 74, 19),
+        22 => repack_iq2(raw, 82, 21),
+        42 => repack_q2(raw),
+        _ => raw.to_vec(),
+    }
+}
+
 fn upload_expert_sliced(gpu: &Gpu, g: &Gguf, name: &str, dst: &Buf, ty: u32, k: usize, n_rows: usize, keep: bool) -> Result<Option<Vec<u8>>> {
     let (ab, bb, pb) = match ty {
         19 => (256usize, 50usize, 52usize),
@@ -1401,6 +1430,94 @@ struct CtrlGpu {
     msg_p2: [Pipe; 4],
 }
 
+struct HeadGpu {
+    outmix: Buf,
+    finaln: Buf,
+    logits: Buf,
+    capped: Buf,
+    idx: Buf,
+    p_mix: Pipe,
+    p_norm: Pipe,
+    p_head: Pipe,
+    p_soft: Pipe,
+    p_arg: Pipe,
+    n_vocab: u32,
+    n_unpadded: u32,
+    softcap: f32,
+}
+
+impl HeadGpu {
+    fn new(gpu: &Gpu, g: &Gguf, acts: &Acts) -> Result<Self> {
+        let t = g.tensor_required("output.weight")?;
+        if t.ggml_type != 23 { bail!("output.weight type {}", t.ggml_type); }
+        let raw = g.read_tensor(t)?;
+        let head_w = buf(gpu, raw.len() as u64)?;
+        gpu.upload(&head_w, &raw)?;
+        drop(raw);
+        let norm_v = read_f32(g, "output_norm.weight")?;
+        let resq_v = read_f32(g, "output_res_query.weight")?;
+        let norm_b = buf(gpu, (2304 * 4) as u64)?;
+        gpu.upload(&norm_b, &f32_bytes(&norm_v))?;
+        let resq_b = buf(gpu, (2304 * 4) as u64)?;
+        gpu.upload(&resq_b, &f32_bytes(&resq_v[..2304]))?;
+        let n_vocab = g.meta_u32("inkling2_loop.vocab_size").unwrap_or(201024) as usize;
+        let n_unpadded = g.meta_u32("inkling2_loop.vocab_size_unpadded").unwrap_or(200058) as usize;
+        let softcap = g.meta_f32("inkling2_loop.final_logit_softcapping").unwrap_or(30.0);
+        let outmix = buf(gpu, (2304 * 4) as u64)?;
+        let finaln = buf(gpu, (2304 * 4) as u64)?;
+        let logits = buf(gpu, (n_vocab * 4) as u64)?;
+        let capped = buf(gpu, (n_vocab * 4) as u64)?;
+        let idx = buf(gpu, 4)?;
+        let p_mix = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+        gpu.bind(&p_mix, &[&acts.x0, &acts.blocks[0], &acts.blocks[1], &acts.blocks[2], &acts.prev, &resq_b, &outmix]);
+        let p_norm = gpu.pipe(RMS_W_SPV, 3, 12)?;
+        gpu.bind(&p_norm, &[&outmix, &norm_b, &finaln]);
+        let p_head = gpu.pipe(HEAD_IQ4_SPV, 3, 8)?;
+        gpu.bind(&p_head, &[&head_w, &finaln, &logits]);
+        let p_soft = gpu.pipe(SOFTCAP_SPV, 2, 8)?;
+        gpu.bind(&p_soft, &[&logits, &capped]);
+        let p_arg = gpu.pipe(ARGMAX_SPV, 2, 4)?;
+        gpu.bind(&p_arg, &[&capped, &idx]);
+        Ok(Self { outmix, finaln, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg,
+            n_vocab: n_vocab as u32, n_unpadded: n_unpadded as u32, softcap })
+    }
+
+    fn step(&self, gpu: &Gpu, eps: f32) -> Result<u32> {
+        gpu.run(|cmd| {
+            let mp = MixPush { n: 2304, n_states: 5, n_queries: 1, n_tokens: 1, eps, scale: 1.0 / (2304.0f32).sqrt() };
+            gpu.dispatch(cmd, &self.p_mix, bytemuck::bytes_of(&mp), (1, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_head, bytemuck::bytes_of(&HeadPush2 { n_rows: self.n_vocab, n_blocks: 9 }), ((self.n_vocab + 7) / 8, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_soft, bytemuck::bytes_of(&SoftPush { n: self.n_unpadded, cap: self.softcap }), ((self.n_unpadded + 255) / 256, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_arg, bytemuck::bytes_of(&StorePush { n: self.n_unpadded }), (1, 1, 1));
+        })?;
+        let b = gpu.download(&self.idx, 4)?;
+        Ok(u32::from_le_bytes(b.try_into().unwrap()))
+    }
+}
+
+fn ensure_top8(gpu: &Gpu, sf: &mut StreamFfn, g: &Gguf, f: &FfnSpec, li: usize, used: &[u32]) -> Result<()> {
+    if used.is_empty() { return Ok(()); }
+    for (name, ty, dst) in [
+        ("ffn_gate_up_exps.weight", f.gu.ty, &sf.gu_w),
+        ("ffn_down_exps.weight", f.down.ty, &sf.dn_w),
+    ] {
+        let t = g.tensor(&format!("blk.{li}.{name}"))
+            .ok_or_else(|| anyhow::anyhow!("blk.{li}.{name}"))?;
+        let mut raw = Vec::new();
+        for &e in used {
+            raw.extend_from_slice(&g.read_rows(t, (e as usize * 2304) as u64, 2304)?);
+        }
+        let packed = repack_bytes(&raw, ty);
+        gpu.upload_range(dst, 0, &packed)?;
+    }
+    Ok(())
+}
+
 struct LayerGpu {
     il: usize,
     is_swa: bool,
@@ -1432,6 +1549,7 @@ struct LayerGpu {
     p_append_k: Pipe,
     p_append_v: Pipe,
     p_attn: Pipe,
+    p_attn1: Option<Pipe>,
     p_wcopy: Option<Pipe>,
     p_sigmul: Pipe,
     p_mix: Option<Pipe>,
@@ -1675,16 +1793,18 @@ impl LayerGpu {
                 msg_p2: msg_p2.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
             })
         } else { None };
-        let (p_attn, p_wcopy) = if spec.is_swa {
+        let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
             let pc = gpu.pipe(WCOPY_SPV, 6, 32)?;
             gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
-            (pw, Some(pc))
+            (pw, None, Some(pc))
         } else {
             let p = gpu.pipe(ATTN64_SPV, 7, 60)?;
             gpu.bind(&p, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
-            (p, None)
+            let p1 = gpu.pipe(ATTN1_SPV, 7, 60)?;
+            gpu.bind(&p1, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
+            (p, Some(p1), None)
         };
         let p_sigmul = gpu.pipe(SIGMUL_SPV, 3, 4)?;
         gpu.bind(&p_sigmul, &[&acts.dattn, &acts.dgate, &acts.dgated]);
@@ -1713,7 +1833,7 @@ impl LayerGpu {
             p_norm_qc, p_norm_kc, p_norm_vc, p_norm_swac,
             p_head_q, p_head_r, p_head_k, p_head_v,
             p_conv_k, p_conv_v, p_conv_post,
-            p_append_k, p_append_v, p_attn, p_wcopy, p_sigmul, p_mix,
+            p_append_k, p_append_v, p_attn, p_attn1, p_wcopy, p_sigmul, p_mix,
             p_ffnmix: ffn_pipes.0,
             p_ffnnorm: ffn_pipes.1,
             p_top8: ffn_pipes.2,
@@ -1746,6 +1866,9 @@ impl LayerGpu {
             gpu.bind(&self.p_attn, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
         } else {
             gpu.bind(&self.p_attn, &[&acts.dqc, kc, vc, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn]);
+            if let Some(p1) = &self.p_attn1 {
+                gpu.bind(p1, &[&acts.dqc, kc, vc, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn]);
+            }
         }
     }
 }
@@ -1952,7 +2075,12 @@ impl LayerGpu {
                 sink_stride: NH as u32,
                 qblk0: qblk0 as u32,
             };
-            gpu.dispatch(cmd, &self.p_attn, bytemuck::bytes_of(&at), (NH as u32, nblk as u32, 1));
+            let (pipe, grid) = if m == 1 {
+                (self.p_attn1.as_ref().unwrap_or(&self.p_attn), (NH as u32, 1, 1))
+            } else {
+                (&self.p_attn, (NH as u32, nblk as u32, 1))
+            };
+            gpu.dispatch(cmd, pipe, bytemuck::bytes_of(&at), grid);
         }
         gpu.barrier(cmd);
         let _ = (acts, last);
@@ -2063,12 +2191,31 @@ impl LayerGpu {
         self.record_ffn_after(gpu, cmd, m);
     }
 
-    fn record_ffn_experts(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, offsets: &[u32], ex_gu: &ExpGemm, ex_dn: &ExpGemm) {        let zp = StorePush { n: (m * 2304) as u32 };
+    fn record_hist_step(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, kv_ro: bool) {
+        let nk = (NKV_ROWS * 4) as u64;
+        let np = (2304 * 4) as u64;
+        for (h, rb) in [(&self.hist_k, nk), (&self.hist_v, nk), (&self.hist_post, np), (&self.hist_ffn, np)] {
+            gpu.cmd_copy(cmd, h, rb, h, 2 * rb, rb);
+            gpu.cmd_copy(cmd, h, 0, h, rb, rb);
+        }
+        if !kv_ro {
+            gpu.cmd_copy(cmd, &acts.dk, 0, &self.hist_k, 0, nk);
+            gpu.cmd_copy(cmd, &acts.dv, 0, &self.hist_v, 0, nk);
+        }
+        gpu.cmd_copy(cmd, &acts.do_, 0, &self.hist_post, 0, np);
+        gpu.cmd_copy(cmd, &acts.dmoe, 0, &self.hist_ffn, 0, np);
+        gpu.barrier(cmd);
+    }
+
+    fn record_ffn_experts(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, offsets: &[u32], ex_gu: &ExpGemm, ex_dn: &ExpGemm, top8: bool) {
+        let zp = StorePush { n: (m * 2304) as u32 };
         gpu.dispatch(cmd, self.p_zero.as_ref().unwrap(), bytemuck::bytes_of(&zp), grid64(m * 2304));
         gpu.barrier(cmd);
+        let mut local = 0u32;
         for e in 0..128usize {
             let base = offsets[e];
             let total = offsets[e + 1] - base;
+            let wl = if top8 { local } else { e as u32 };
             let mut done = 0u32;
             while done < total {
                 let n = (total - done).min(acts.gcap as u32);
@@ -2076,18 +2223,19 @@ impl LayerGpu {
                 let gp = IndexPush { n: 2304, count: n, base: b };
                 gpu.dispatch(cmd, self.p_gather.as_ref().unwrap(), bytemuck::bytes_of(&gp), grid64(n as usize * 2304));
                 gpu.barrier(cmd);
-                ex_gu.dispatch(gpu, cmd, n as usize, e as u32 * self.gu_words);
+                ex_gu.dispatch(gpu, cmd, n as usize, wl * self.gu_words);
                 gpu.barrier(cmd);
                 let sp = SituPush { n_ff: 1152, n_total: n * 1152, n_experts: 128, beta: 4.0, lb: 25.0, e: e as u32 };
                 gpu.dispatch(cmd, self.p_situ.as_ref().unwrap(), bytemuck::bytes_of(&sp), grid64(n as usize * 1152));
                 gpu.barrier(cmd);
-                ex_dn.dispatch(gpu, cmd, n as usize, e as u32 * self.dn_words);
+                ex_dn.dispatch(gpu, cmd, n as usize, wl * self.dn_words);
                 gpu.barrier(cmd);
                 let xp = IndexPush { n: 2304, count: n, base: b };
                 gpu.dispatch(cmd, self.p_scatter.as_ref().unwrap(), bytemuck::bytes_of(&xp), grid64(n as usize * 2304));
                 gpu.barrier(cmd);
                 done += n;
             }
+            if total > 0 { local += 1; }
         }
         let cp = ConvPush { n_ch: 2304, n_heads: 0, n_tokens: m as u32, inv_scale: 1.0 / 5.0f32.sqrt(), has_dyn: 0 };
         gpu.dispatch(cmd, self.p_ffnconv.as_ref().unwrap(), bytemuck::bytes_of(&cp), conv_grid(m * 2304));
@@ -2174,10 +2322,12 @@ struct Chain<'a> {
     slots: Vec<Option<SlotState>>,
     shared_hist: Vec<Option<(Buf, Buf, Buf, Buf)>>,
     keep_raw: bool,
+    top8: bool,
+    head: Option<HeadGpu>,
 }
 
 impl<'a> Chain<'a> {
-    fn new(gpu: &Gpu, g: &'a Gguf, n_layers: usize, m: usize, max_keys: usize, eps: f32, cap_q: f32, cap_r: f32, visits48: bool, alias: bool, keep_raw: bool) -> Result<Self> {
+    fn new(gpu: &Gpu, g: &'a Gguf, n_layers: usize, m: usize, max_keys: usize, eps: f32, cap_q: f32, cap_r: f32, visits48: bool, alias: bool, keep_raw: bool, decode: bool) -> Result<Self> {
         let mut specs = Vec::new();
         for il in 0..n_layers {
             specs.push(load_spec(g, il, true, false, visits48).with_context(|| format!("blk.{il}"))?);
@@ -2191,6 +2341,8 @@ impl<'a> Chain<'a> {
             }
         }
         let acts = Acts::new(gpu, m, 2304, visits48, alias)?;
+        let top8 = decode && m == 1;
+        let head = if decode { Some(HeadGpu::new(gpu, g, &acts)?) } else { None };
         let mut layers = Vec::new();
         for s in &specs {
             let ck = if visits48 && s.is_swa { WINDOW_CAP } else { max_keys };
@@ -2243,8 +2395,9 @@ impl<'a> Chain<'a> {
                 let Some(f) = &s.ffn else { continue };
                 if !gu_types.contains(&f.gu.ty) { gu_types.push(f.gu.ty); }
                 if !dn_types.contains(&f.down.ty) { dn_types.push(f.down.ty); }
-                max_gu = max_gu.max((128 * f.gu_expert_bytes) as u64);
-                max_dn = max_dn.max((128 * f.down_expert_bytes) as u64);
+                let n_exp = if top8 { 8 } else { 128 };
+                max_gu = max_gu.max((n_exp * f.gu_expert_bytes) as u64);
+                max_dn = max_dn.max((n_exp * f.down_expert_bytes) as u64);
             }
             if gu_types.is_empty() { None } else { Some(StreamFfn::new(gpu, &acts, max_gu, max_dn, &gu_types, &dn_types)?) }
         };
@@ -2252,7 +2405,7 @@ impl<'a> Chain<'a> {
             if resident { "resident" } else { "streamed per layer" });
         let p_add = gpu.pipe(ADD_SPV, 3, 4)?;
         gpu.bind(&p_add, &[&acts.prev, &acts.dpost, &acts.res]);
-        Ok(Self { g, specs, layers, acts, m, max_keys, p_add, stream, visits48, visits, slots, shared_hist, keep_raw })
+        Ok(Self { g, specs, layers, acts, m, max_keys, p_add, stream, visits48, visits, slots, shared_hist, keep_raw, top8, head })
     }
 
     fn ensure_ffn(&mut self, gpu: &Gpu, li: usize) -> Result<()> {
@@ -2348,10 +2501,10 @@ impl<'a> Chain<'a> {
                 (l.ex_gu.as_ref().unwrap(), l.ex_dn.as_ref().unwrap())
             };
             if timed {
-                let (_, ms) = gpu.run_timed(|cmd| l.record_ffn_experts(gpu, cmd, &self.acts, m, &offs, eg, ed))?;
+                let (_, ms) = gpu.run_timed(|cmd| l.record_ffn_experts(gpu, cmd, &self.acts, m, &offs, eg, ed, false))?;
                 total += ms;
             } else {
-                gpu.run(|cmd| l.record_ffn_experts(gpu, cmd, &self.acts, m, &offs, eg, ed))?;
+                gpu.run(|cmd| l.record_ffn_experts(gpu, cmd, &self.acts, m, &offs, eg, ed, false))?;
             }
         } else {
             let n = (m * 2304 * 4) as u64;
@@ -2368,11 +2521,12 @@ impl<'a> Chain<'a> {
 
     fn run_visit(&mut self, gpu: &Gpu, vi: usize, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
         let li = self.visits[vi].phys;
-        self.ensure_ffn(gpu, li)?;
+        if !self.top8 { self.ensure_ffn(gpu, li)?; }
         let v = &self.visits[vi];
         let l = &self.layers[li];
+        let is_sg = li == 11 || li == 17;
         let extra = if !v.shared && v.slot != li { self.slots[v.slot - 24].as_ref() } else { None };
-        let sh = if v.shared { self.shared_hist[if li == 11 { 0 } else { 1 }].as_ref() } else { None };
+        let sh = if v.shared || (is_sg && v.pass == 0) { self.shared_hist[if li == 11 { 0 } else { 1 }].as_ref() } else { None };
         if let Some((hk, hv, hp, hf)) = sh {
             gpu.run(|cmd| {
                 gpu.cmd_copy(cmd, hk, 0, &l.hist_k, 0, (3 * NKV_ROWS * 4) as u64);
@@ -2454,15 +2608,26 @@ impl<'a> Chain<'a> {
             }
             stage(timed, &mut total, &|g, cmd| l.record_ffn_after(g, cmd, m))?;
             let offs = self.build_groups(gpu, m)?;
+            if self.top8 {
+                let mut used = Vec::new();
+                for e in 0..128usize { if offs[e + 1] > offs[e] { used.push(e as u32); } }
+                if let Some(sf) = &mut self.stream {
+                    let f = self.specs[li].ffn.as_ref().unwrap();
+                    ensure_top8(gpu, sf, self.g, f, li, &used)?;
+                }
+            }
             let (eg, ed) = if let Some(sf) = &self.stream {
                 let f = self.specs[li].ffn.as_ref().unwrap();
                 (sf.gu(f.gu.ty), sf.dn(f.down.ty))
             } else {
                 (l.ex_gu.as_ref().unwrap(), l.ex_dn.as_ref().unwrap())
             };
-            stage(timed, &mut total, &|g, cmd| l.record_ffn_experts(g, cmd, &self.acts, m, &offs, eg, ed))?;
+            stage(timed, &mut total, &|g, cmd| l.record_ffn_experts(g, cmd, &self.acts, m, &offs, eg, ed, self.top8))?;
         } else {
             gpu.run(|cmd| gpu.cmd_copy(cmd, &self.acts.res, 0, &self.acts.prev, 0, n))?;
+        }
+        if m == 1 {
+            gpu.run(|cmd| l.record_hist_step(gpu, cmd, &self.acts, v.shared))?;
         }
         if let Some(bo) = v.block_out {
             let src = if has_ffn { &self.acts.dffnout } else { &self.acts.res };
@@ -2473,12 +2638,18 @@ impl<'a> Chain<'a> {
             })?;
         }
         if let Some((hk, hv, hp, hf)) = sh {
-            if v.pass == 2 {
+            if v.shared {
+                if v.pass == 2 {
+                    gpu.run(|cmd| {
+                        gpu.cmd_copy(cmd, &l.hist_post, 0, hp, 0, (3 * 2304 * 4) as u64);
+                        gpu.cmd_copy(cmd, &l.hist_ffn, 0, hf, 0, (3 * 2304 * 4) as u64);
+                        gpu.barrier(cmd);
+                    })?;
+                }
+            } else if is_sg && v.pass == 0 {
                 gpu.run(|cmd| {
                     gpu.cmd_copy(cmd, &l.hist_k, 0, hk, 0, (3 * NKV_ROWS * 4) as u64);
                     gpu.cmd_copy(cmd, &l.hist_v, 0, hv, 0, (3 * NKV_ROWS * 4) as u64);
-                    gpu.cmd_copy(cmd, &l.hist_post, 0, hp, 0, (3 * 2304 * 4) as u64);
-                    gpu.cmd_copy(cmd, &l.hist_ffn, 0, hf, 0, (3 * 2304 * 4) as u64);
                     gpu.barrier(cmd);
                 })?;
             }
@@ -3044,10 +3215,30 @@ fn compare_chains(gpu_st: &[GpuStages], cpu_st: &[CpuStages], specs: &[Spec]) ->
     fail
 }
 
-fn load_x(g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], token0: usize, n: usize, eps: f32) -> Result<Vec<f32>> {
+fn emb_row(b: &[u8]) -> Vec<f32> {
     const IQ4NL: [i8; 16] = [
         -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113,
     ];
+    let mut emb = vec![0.0f32; 2304];
+    for s in 0..2304 / 256 {
+        let b = &b[s * 136..(s + 1) * 136];
+        let d = half_to_f32(u16::from_le_bytes([b[0], b[1]])) as f64;
+        let sh = u16::from_le_bytes([b[2], b[3]]);
+        for ib in 0..8 {
+            let sl = b[4 + ib / 2];
+            let ls = (((sl >> (4 * (ib % 2))) & 0xF) as u32) | ((((sh >> (2 * ib)) & 3) as u32) << 4);
+            let dl = d * (ls as f64 - 32.0);
+            for j in 0..16 {
+                let qq = b[8 + ib * 16 + j];
+                emb[s * 256 + ib * 32 + j] = (dl * IQ4NL[(qq & 0xF) as usize] as f64) as f32;
+                emb[s * 256 + ib * 32 + 16 + j] = (dl * IQ4NL[(qq >> 4) as usize] as f64) as f32;
+            }
+        }
+    }
+    emb
+}
+
+fn load_x(g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], token0: usize, n: usize, eps: f32) -> Result<Vec<f32>> {
     let row_bytes = t_embd.ne(0) as usize / 256 * 136;
     let vocab = (t_embd.n_elements() / t_embd.ne(0)) as usize;
     let mut raw = Vec::with_capacity(n * row_bytes);
@@ -3063,23 +3254,18 @@ fn load_x(g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], token0: usize, 
     let mut xs = Vec::with_capacity(n * 2304);
     for t in 0..n {
         let base = t * row_bytes;
-        let mut emb = vec![0.0f32; 2304];
-        for s in 0..2304 / 256 {
-            let b = &raw[base + s * 136..base + (s + 1) * 136];
-            let d = half_to_f32(u16::from_le_bytes([b[0], b[1]])) as f64;
-            let sh = u16::from_le_bytes([b[2], b[3]]);
-            for ib in 0..8 {
-                let sl = b[4 + ib / 2];
-                let ls = (((sl >> (4 * (ib % 2))) & 0xF) as u32) | ((((sh >> (2 * ib)) & 3) as u32) << 4);
-                let dl = d * (ls as f64 - 32.0);
-                for j in 0..16 {
-                    let qq = b[8 + ib * 16 + j];
-                    emb[s * 256 + ib * 32 + j] = (dl * IQ4NL[(qq & 0xF) as usize] as f64) as f32;
-                    emb[s * 256 + ib * 32 + 16 + j] = (dl * IQ4NL[(qq >> 4) as usize] as f64) as f32;
-                }
-            }
-        }
-        xs.extend(rms_norm(&emb, tok_norm, eps));
+        xs.extend(rms_norm(&emb_row(&raw[base..base + row_bytes]), tok_norm, eps));
+    }
+    Ok(xs)
+}
+
+fn load_x_ids(g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], ids: &[u32], eps: f32) -> Result<Vec<f32>> {
+    let row_bytes = t_embd.ne(0) as usize / 256 * 136;
+    let mut xs = Vec::with_capacity(ids.len() * 2304);
+    for &id in ids {
+        let raw = g.read_rows(t_embd, id as u64, 1)
+            .with_context(|| format!("token_embd id {id}"))?;
+        xs.extend(rms_norm(&emb_row(&raw[..row_bytes]), tok_norm, eps));
     }
     Ok(xs)
 }
@@ -3430,21 +3616,91 @@ fn main() -> Result<()> {
     let cap_r = g.meta_f32("inkling2_loop.attention.relative_clip").unwrap_or(8.0);
     let tok_norm = read_f32(&g, "token_embd_norm.weight")?;
     let t_embd = g.tensor_required("token_embd.weight")?;
+    let ctx: usize = args.iter().position(|a| a == "--ctx")
+        .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(2 * chunk);
+    let ids: Option<Vec<u32>> = if let Some(p) = args.iter().position(|a| a == "--ids") {
+        let path = args.get(p + 1).ok_or_else(|| anyhow::anyhow!("--ids needs a path"))?;
+        let b = std::fs::read(path).with_context(|| format!("read {path}"))?;
+        if b.len() % 4 != 0 { bail!("ids file not u32"); }
+        Some(b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
+    } else { None };
+    if let Some(v) = &ids {
+        println!("  real token ids: {} (first {} last {})", v.len(), v.first().unwrap_or(&0), v.last().unwrap_or(&0));
+        if v.len() < ctx { bail!("ids {} < ctx {}", v.len(), ctx); }
+    }
 
     let t0 = Instant::now();
     println!("loading {n_layers} layer specs ...");
-    let ctx: usize = args.iter().position(|a| a == "--ctx")
-        .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(2 * chunk);
-    let max_keys = if visits48 { ctx.max(2 * chunk) } else { 2 * chunk };
-    let mut chain = Chain::new(&gpu, &g, n_layers, chunk, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), !args.iter().any(|a| a == "--no-validate"))?;
+    let max_keys = if visits48 {
+        args.iter().position(|a| a == "--max-keys")
+            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
+            .unwrap_or(ctx.max(2 * chunk))
+    } else { 2 * chunk };
+    let decode_n: usize = if let Some(p) = args.iter().position(|a| a == "--decode") {
+        args.get(p + 1).and_then(|s| s.parse().ok()).unwrap_or(256)
+    } else { 0 };
+    if decode_n > 0 && !visits48 { bail!("--decode needs --visits48"); }
+    let chain_m = if decode_n > 0 { 1 } else { chunk };
+    let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), !args.iter().any(|a| a == "--no-validate"), decode_n > 0)?;
     println!("  weights+layer buffers ready in {:.2} s", t0.elapsed().as_secs_f64());
     println!("  device memory in use: {:.2} GB", gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
+
+    if decode_n > 0 {
+        let ids = ids.as_ref().ok_or_else(|| anyhow::anyhow!("--decode needs --ids"))?;
+        let dir48 = std::path::Path::new(r"..\results\raw\prefill-chain");
+        let tag = args.iter().position(|a| a == "--ckpt-tag")
+            .and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "c30".to_string());
+        println!("== decode {decode_n} tokens at ctx {ctx} from {tag} ==");
+        for slot in 0..24usize {
+            let l = &chain.layers[slot];
+            let name = format!("kv48-{tag}-s{slot:02}.bin");
+            if slot == 11 || slot == 17 {
+                load_parts(&gpu, dir48, &name, &[&l.kcache, &l.vcache])?;
+            } else {
+                load_parts(&gpu, dir48, &name,
+                    &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+            }
+        }
+        for i in 0..24usize {
+            if let Some(s) = &chain.slots[i] {
+                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+            }
+        }
+        for (k, il) in [11usize, 17].iter().enumerate() {
+            let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+            load_parts(&gpu, dir48, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
+        }
+        let mut tok = ids[ctx - 1];
+        let mut q0 = ctx;
+        let mut gen: Vec<u32> = Vec::new();
+        let t_all = Instant::now();
+        for step in 0..decode_n {
+            let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
+            gpu.upload(&chain.acts.x0, &f32_bytes(&xs))?;
+            chain.zero_state(&gpu, 1)?;
+            let tw = Instant::now();
+            let gms = chain.run_chunk(&gpu, 1, q0, q0 + 1, true)?;
+            let nt = chain.head.as_ref().unwrap().step(&gpu, eps)?;
+            let wall = tw.elapsed().as_secs_f64() * 1e3;
+            println!("  decode {step:3}: tok {nt:6} GPU {gms:8.1} ms wall {wall:8.1} ms ({:.2} tok/s)",
+                1e3 / wall.max(0.001));
+            gen.push(nt);
+            tok = nt;
+            q0 += 1;
+        }
+        let wall = t_all.elapsed().as_secs_f64();
+        std::fs::write(dir48.join("decode500-ids.txt"),
+            gen.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("\n"))?;
+        println!("== decode {decode_n} tokens: {wall:.1} s = {:.2} tok/s ==", decode_n as f64 / wall);
+        return Ok(());
+    }
 
     // ------------------------------------------------------------ validation
     let skip_val = args.iter().any(|a| a == "--no-validate");
     if !skip_val {
     let val_m = 16usize;
-    let xs_val = load_x(&g, t_embd, &tok_norm, 1000, val_m, eps)?;
+    let xs_val = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[..val_m], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000, val_m, eps)? };
     let xrows: Vec<Vec<f32>> = (0..val_m).map(|t| xs_val[t * 2304..(t + 1) * 2304].to_vec()).collect();
     gpu.upload(&chain.acts.x0, &f32_bytes(&xs_val))?;
     chain.zero_state(&gpu, val_m)?;
@@ -3549,7 +3805,7 @@ fn main() -> Result<()> {
 
     // ------------------------------------------------------------ chunk 0
     println!("\n== chunk 0: {chunk} tokens through {n_layers} layer(s) ==");
-    let xs0 = load_x(&g, t_embd, &tok_norm, 1000, chunk, eps)?;
+    let xs0 = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[..chunk], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000, chunk, eps)? };
     gpu.upload(&chain.acts.x0, &f32_bytes(&xs0))?;
     chain.zero_state(&gpu, chunk)?;
     chain.clear_hist(&gpu)?;
@@ -3696,7 +3952,7 @@ fn main() -> Result<()> {
         let mut total_gpu = chunk_ms;
         for c in 1..n_chunks {
             let mc = (ctx - c * chunk).min(chunk);
-            let xs = load_x(&g, t_embd, &tok_norm, 1000 + c * chunk, mc, eps)?;
+            let xs = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[c * chunk..c * chunk + mc], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000 + c * chunk, mc, eps)? };
             gpu.upload(&chain.acts.x0, &f32_bytes(&xs))?;
             chain.zero_state(&gpu, mc)?;
             let q0 = c * chunk;
@@ -3794,7 +4050,7 @@ fn main() -> Result<()> {
 
     // ------------------------------------------------------------ chunk 1
     println!("\n== chunk 1: positions {chunk}..{}, continuing from the checkpoint ==", 2 * chunk);
-    let xs1 = load_x(&g, t_embd, &tok_norm, 1000 + chunk, chunk, eps)?;
+    let xs1 = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[chunk..2 * chunk], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000 + chunk, chunk, eps)? };
     for li in 0..n_layers {
         let p = &payloads[li];
         let off = 2 * chunk * NKV * 80;
@@ -3859,6 +4115,8 @@ fn main() -> Result<()> {
     println!("loop are excluded. No end-to-end or 40/50 claim.");
     Ok(())
 }
+
+
 
 
 

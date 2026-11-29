@@ -1,0 +1,2 @@
+ppl-g2-r8 FAILED
+ppl-g1-plain 9.36.615.146 I Final estimate: PPL = 49.9930 +/- 2.29552 tries=2 elapsed_s=578.2

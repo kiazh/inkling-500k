@@ -1,0 +1,2 @@
+try=1 exit=-1 elapsed_s=19.9 ppl=no
+try=2 exit=0 elapsed_s=578.2 ppl=yes

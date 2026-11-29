@@ -1,0 +1,6 @@
+tag=sparse-128k-ub128c ctx=131072 n_cpu_moe=10 ubatch=128 dump_layer=5 prelude_only=True
+gpu_wait_s=20
+pid=12468
+ready_s=13.57
+expected_tokens=129434
+dump_ok=True dump_s=1248.1

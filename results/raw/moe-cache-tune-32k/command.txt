@@ -1,0 +1,1 @@
+'build\b12810-vulkan\llama-server.exe' -m 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf' -c 32768 -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -b 2048 -ub 256 --n-cpu-moe 14 -t 8 -tb 12 --no-context-shift --jinja --metrics --slots --ctx-checkpoints 0 -np 1 -lv 4 --host 127.0.0.1 --port 8092

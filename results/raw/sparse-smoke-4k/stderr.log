@@ -1,0 +1,480 @@
+0.00.150.871 I srv  llama_server: initializing ...
+0.00.150.896 I cmn  common_param: common_params_print_info: build 1 (ca123ba) with GNU 15.2.0 for Windows AMD64
+0.00.150.897 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.150.897 I cmn  common_param: device_info:
+0.00.154.180 I cmn  common_param:   - Vulkan0 : AMD Radeon RX 6700 (10224 MiB, 9426 MiB free)
+0.00.198.199 I cmn  common_param:   - Vulkan1 : Intel(R) UHD Graphics 630 (8119 MiB, 7457 MiB free)
+0.00.198.206 I cmn  common_param:   - CPU     : Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz (16239 MiB, 10161 MiB free)
+0.00.198.256 I cmn  common_param: system_info: n_threads = 8 (n_threads_batch = 8) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.00.199.809 I srv          init: using 11 threads for HTTP server
+0.00.199.962 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.217.677 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.217.677 I srv    load_model: local path 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.217.699 I cmn  common_fit_a: fitting params to device memory ...
+0.00.217.699 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.217.762 I common_params_fit_impl: getting device memory data for initial parameters:
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2097152 tab_n=6297600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2097152 tab_n=6297600
+0.00.999.573 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+0.00.999.579 I common_memory_breakdown_print: |   - Vulkan0 (RX 6700)  | 10224 = 9426 + (6766 =  6409 +     135 +     222) +       -5969 |
+0.00.999.580 I common_memory_breakdown_print: |   - Host               |                 1690 =  1672 +       0 +      18                |
+0.01.050.232 I common_params_fit_impl: projected to use 6766 MiB of device memory vs. 9426 MiB of free device memory
+0.01.050.238 I common_params_fit_impl: will leave 2659 >= 1024 MiB of free device memory, no changes needed
+0.01.050.246 I common_fit_params: successfully fit params to free device memory
+0.01.050.259 I common_fit_params: fitting params to free memory took 0.83 seconds
+0.01.148.563 I llama_model_loader: loaded meta data with 63 key-value pairs and 744 tensors from C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf (version GGUF V3 (latest))
+0.01.148.607 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.01.148.610 I llama_model_loader: - kv   0:                       general.architecture str              = inkling2_loop
+0.01.148.611 I llama_model_loader: - kv   1:                               general.type str              = model
+0.01.148.612 I llama_model_loader: - kv   2:                               general.name str              = Inkling-2-Mini
+0.01.148.613 I llama_model_loader: - kv   3:                         general.size_label str              = 128x1.8B
+0.01.148.614 I llama_model_loader: - kv   4:                  inkling2_loop.block_count u32              = 24
+0.01.148.615 I llama_model_loader: - kv   5:               inkling2_loop.context_length u32              = 1048576
+0.01.148.616 I llama_model_loader: - kv   6:             inkling2_loop.embedding_length u32              = 2304
+0.01.148.616 I llama_model_loader: - kv   7:          inkling2_loop.feed_forward_length u32              = 1152
+0.01.148.621 I llama_model_loader: - kv   8:         inkling2_loop.attention.head_count arr[i32,24]      = [24, 24, 24, 24, 24, 24, 24, 24, 24, ...
+0.01.148.624 I llama_model_loader: - kv   9:      inkling2_loop.attention.head_count_kv arr[i32,24]      = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, ...
+0.01.148.627 I llama_model_loader: - kv  10: inkling2_loop.attention.layer_norm_rms_epsilon f32              = 0.000001
+0.01.148.628 I llama_model_loader: - kv  11:                 inkling2_loop.expert_count u32              = 128
+0.01.148.629 I llama_model_loader: - kv  12:            inkling2_loop.expert_used_count u32              = 8
+0.01.148.629 I llama_model_loader: - kv  13:         inkling2_loop.attention.key_length u32              = 128
+0.01.148.630 I llama_model_loader: - kv  14:       inkling2_loop.attention.value_length u32              = 128
+0.01.148.631 I llama_model_loader: - kv  15:                   inkling2_loop.loop.count u32              = 3
+0.01.148.631 I llama_model_loader: - kv  16:                   inkling2_loop.loop.start u32              = 6
+0.01.148.632 I llama_model_loader: - kv  17:                     inkling2_loop.loop.end u32              = 18
+0.01.148.633 I llama_model_loader: - kv  18:               inkling2_loop.loop.gate_rank u32              = 64
+0.01.148.634 I llama_model_loader: - kv  19:                   inkling2_loop.vocab_size u32              = 201024
+0.01.148.634 I llama_model_loader: - kv  20:          inkling2_loop.vocab_size_unpadded u32              = 200058
+0.01.148.635 I llama_model_loader: - kv  21:   inkling2_loop.expert_feed_forward_length u32              = 1152
+0.01.148.636 I llama_model_loader: - kv  22:     inkling2_loop.attention.key_length_swa u32              = 128
+0.01.148.636 I llama_model_loader: - kv  23:   inkling2_loop.attention.value_length_swa u32              = 128
+0.01.148.637 I llama_model_loader: - kv  24:         inkling2_loop.rope.dimension_count u32              = 0
+0.01.148.638 I llama_model_loader: - kv  25:     inkling2_loop.attention.sliding_window u32              = 1024
+0.01.148.641 I llama_model_loader: - kv  26: inkling2_loop.attention.sliding_window_pattern arr[bool,24]     = [true, true, true, true, true, false,...
+0.01.148.642 I llama_model_loader: - kv  27:            inkling2_loop.shortconv.l_cache u32              = 4
+0.01.148.643 I llama_model_loader: - kv  28:         inkling2_loop.expert_weights_scale f32              = 8.000000
+0.01.148.644 I llama_model_loader: - kv  29:         inkling2_loop.activation.situ_beta f32              = 4.000000
+0.01.148.645 I llama_model_loader: - kv  30:  inkling2_loop.activation.situ_linear_beta f32              = 25.000000
+0.01.148.645 I llama_model_loader: - kv  31:          inkling2_loop.attn_res.block_size u32              = 6
+0.01.148.647 I llama_model_loader: - kv  32:      inkling2_loop.final_logit_softcapping f32              = 30.000000
+0.01.148.647 I llama_model_loader: - kv  33:    inkling2_loop.attention.relative_length u32              = 16
+0.01.148.648 I llama_model_loader: - kv  34:    inkling2_loop.attention.relative_extent u32              = 1024
+0.01.148.649 I llama_model_loader: - kv  35:            inkling2_loop.attention.qk_clip f32              = 22.627417
+0.01.148.650 I llama_model_loader: - kv  36:      inkling2_loop.attention.relative_clip f32              = 8.000000
+0.01.148.651 I llama_model_loader: - kv  37:    inkling2_loop.attention.log_scale_floor u32              = 8192
+0.01.148.652 I llama_model_loader: - kv  38:    inkling2_loop.attention.log_scale_alpha f32              = 0.100000
+0.01.148.652 I llama_model_loader: - kv  39:                       tokenizer.ggml.model str              = gpt2
+0.01.148.653 I llama_model_loader: - kv  40:                         tokenizer.ggml.pre str              = inkling2
+0.01.148.656 I llama_model_loader: - kv  41:                      tokenizer.ggml.tokens arr[str,200058]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+0.01.148.659 I llama_model_loader: - kv  42:                  tokenizer.ggml.token_type arr[i32,200058]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+0.01.148.661 I llama_model_loader: - kv  43:                      tokenizer.ggml.merges arr[str,424413]  = ["i n", "e r", "t h", "a n", "o n", "...
+0.01.148.662 I llama_model_loader: - kv  44:                tokenizer.ggml.eos_token_id u32              = 200006
+0.01.148.663 I llama_model_loader: - kv  45:                tokenizer.ggml.eot_token_id u32              = 200006
+0.01.148.664 I llama_model_loader: - kv  46:               tokenizer.ggml.add_bos_token bool             = false
+0.01.148.664 I llama_model_loader: - kv  47:               tokenizer.ggml.add_eos_token bool             = false
+0.01.148.665 I llama_model_loader: - kv  48:                tokenizer.ggml.clean_spaces bool             = false
+0.01.148.666 I llama_model_loader: - kv  49:               general.quantization_version u32              = 2
+0.01.148.666 I llama_model_loader: - kv  50:                          general.file_type u32              = 19
+0.01.148.667 I llama_model_loader: - kv  51:                      quantize.imatrix.file str              = imatrix_clean.gguf
+0.01.148.668 I llama_model_loader: - kv  52:                   quantize.imatrix.dataset str              = imx_s0.conv.jsonl
+0.01.148.669 I llama_model_loader: - kv  53:             quantize.imatrix.entries_count u32              = 392
+0.01.148.670 I llama_model_loader: - kv  54:              quantize.imatrix.chunks_count u32              = 8238
+0.01.148.675 I llama_model_loader: - kv  55:                    tokenizer.chat_template str              = {%- set effort_map = {"none": 0.0, "m...
+0.01.148.676 I llama_model_loader: - kv  56:            tokenizer.ggml.padding_token_id u32              = 199999
+0.01.148.677 I llama_model_loader: - kv  57:                      general.sampling.temp f32              = 1.000000
+0.01.148.678 I llama_model_loader: - kv  58:                     general.sampling.top_k i32              = 0
+0.01.148.679 I llama_model_loader: - kv  59:                     general.sampling.top_p f32              = 1.000000
+0.01.148.679 I llama_model_loader: - kv  60:                     general.sampling.min_p f32              = 0.000000
+0.01.148.680 I llama_model_loader: - kv  61:                           general.basename str              = Inkling-2-Mini
+0.01.148.681 I llama_model_loader: - kv  62:                 inkling2_loop.loop.varying bool             = false
+0.01.148.682 I llama_model_loader: - type  f32:  518 tensors
+0.01.148.682 I llama_model_loader: - type q8_0:   85 tensors
+0.01.148.683 I llama_model_loader: - type q4_K:   14 tensors
+0.01.148.683 I llama_model_loader: - type q5_K:   16 tensors
+0.01.148.684 I llama_model_loader: - type q6_K:   26 tensors
+0.01.148.684 I llama_model_loader: - type iq2_xxs:    7 tensors
+0.01.148.685 I llama_model_loader: - type iq2_xs:    6 tensors
+0.01.148.685 I llama_model_loader: - type iq3_xxs:    3 tensors
+0.01.148.685 I llama_model_loader: - type iq1_s:    6 tensors
+0.01.148.686 I llama_model_loader: - type iq2_s:    5 tensors
+0.01.148.686 I llama_model_loader: - type iq4_xs:    2 tensors
+0.01.148.687 I llama_model_loader: - type bf16:   32 tensors
+0.01.148.687 I llama_model_loader: - type nvfp4:    7 tensors
+0.01.148.688 I llama_model_loader: - type q2_0:   17 tensors
+0.01.148.689 I print_info: file format = GGUF V3 (latest)
+0.01.148.690 I print_info: file type   = IQ2_XXS - 2.0625 bpw
+0.01.148.691 I print_info: file size   = 7.89 GiB (2.60 BPW) 
+0.01.155.296 I llama_prepare_model_devices: using device Vulkan0 (AMD Radeon RX 6700) (unknown id) - 9426 MiB free
+0.01.342.327 I load: 45 unused tokens
+0.01.380.559 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.01.380.561 I load: printing all EOG tokens:
+0.01.380.562 I load:   - 199999 ('<|endoftext|>')
+0.01.380.564 I load:   - 200006 ('<|content_model_end_sampling|>')
+0.01.381.043 I load: special tokens cache size = 60
+0.01.410.124 I load: token to piece cache size = 1.2012 MB
+0.01.410.133 I print_info: arch                  = inkling2_loop
+0.01.410.134 I print_info: vocab_only            = 0
+0.01.410.135 I print_info: no_alloc              = 0
+0.01.410.135 I print_info: n_ctx_train           = 1048576
+0.01.410.136 I print_info: n_embd_inp            = 2304
+0.01.410.136 I print_info: n_embd                = 2304
+0.01.410.137 I print_info: n_embd_out            = 2304
+0.01.410.137 I print_info: n_layer               = 48
+0.01.410.138 I print_info: n_layer_all           = 48
+0.01.410.143 I print_info: n_head                = 24
+0.01.410.145 I print_info: n_head_kv             = 8
+0.01.410.145 I print_info: n_rot                 = 0
+0.01.410.146 I print_info: n_swa                 = 1024
+0.01.410.146 I print_info: is_swa_any            = 1
+0.01.410.147 I print_info: non_causal_type       = 0
+0.01.410.148 I print_info: n_embd_head_k         = 128
+0.01.410.148 I print_info: n_embd_head_v         = 128
+0.01.410.150 I print_info: n_gqa                 = 3
+0.01.410.151 I print_info: n_embd_k_gqa          = 1024
+0.01.410.153 I print_info: n_embd_v_gqa          = 1024
+0.01.410.154 I print_info: f_norm_eps            = 0.0e+00
+0.01.410.155 I print_info: f_norm_rms_eps        = 1.0e-06
+0.01.410.156 I print_info: f_clamp_kqv           = 0.0e+00
+0.01.410.157 I print_info: f_max_alibi_bias      = 0.0e+00
+0.01.410.157 I print_info: f_logit_scale         = 0.0e+00
+0.01.410.158 I print_info: f_attn_scale          = 0.0e+00
+0.01.410.159 I print_info: f_attn_value_scale    = 0.0000
+0.01.410.160 I print_info: n_ff                  = 1152
+0.01.410.161 I print_info: n_expert              = 128
+0.01.410.162 I print_info: n_expert_used         = 8
+0.01.410.162 I print_info: n_expert_groups       = 0
+0.01.410.163 I print_info: n_group_used          = 0
+0.01.410.163 I print_info: causal attn           = 1
+0.01.410.164 I print_info: pooling type          = -1
+0.01.410.164 I print_info: rope type             = -1
+0.01.410.165 I print_info: rope scaling          = linear
+0.01.410.166 I print_info: freq_base_train       = 10000.0
+0.01.410.167 I print_info: freq_scale_train      = 1
+0.01.410.168 I print_info: freq_base_swa         = 10000.0
+0.01.410.168 I print_info: freq_scale_swa        = 1
+0.01.410.169 I print_info: n_embd_head_k_swa     = 128
+0.01.410.169 I print_info: n_embd_head_v_swa     = 128
+0.01.410.170 I print_info: n_rot_swa             = 0
+0.01.410.171 I print_info: n_ctx_orig_yarn       = 1048576
+0.01.410.171 I print_info: rope_yarn_log_mul     = 0.0000
+0.01.410.172 I print_info: rope_finetuned        = unknown
+0.01.410.173 I print_info: model type            = ?B
+0.01.410.174 I print_info: model params          = 26.07 B
+0.01.410.174 I print_info: general.name          = Inkling-2-Mini
+0.01.410.175 I print_info: vocab type            = BPE
+0.01.410.176 I print_info: n_vocab               = 200058
+0.01.410.176 I print_info: n_merges              = 424413
+0.01.410.177 I print_info: EOS token             = 200006 '<|content_model_end_sampling|>'
+0.01.410.178 I print_info: EOT token             = 200006 '<|content_model_end_sampling|>'
+0.01.410.179 I print_info: PAD token             = 199999 '<|endoftext|>'
+0.01.410.179 I print_info: LF token              = 198 'Ċ'
+0.01.410.180 I print_info: EOG token             = 199999 '<|endoftext|>'
+0.01.410.181 I print_info: EOG token             = 200006 '<|content_model_end_sampling|>'
+0.01.410.181 I print_info: max token length      = 92
+0.01.413.417 I load_tensors: loading model tensors, this can take a while... (load_mode = mmap)
+0.01.417.485 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.02.828.647 I load_tensors: offloading output layer to GPU
+0.02.828.654 I load_tensors: offloading 47 repeating layers to GPU
+0.02.828.655 I load_tensors: offloaded 49/49 layers to GPU
+0.02.828.658 I load_tensors:   CPU_Mapped model buffer size =   234.65 MiB
+0.02.828.659 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.02.828.660 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.02.828.660 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.02.828.661 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.02.828.662 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.02.828.663 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.02.828.664 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.02.828.664 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.02.828.665 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.02.828.666 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.02.828.667 I load_tensors:   CPU_Mapped model buffer size =   182.25 MiB
+0.02.828.667 I load_tensors:   CPU_Mapped model buffer size =   167.06 MiB
+0.02.828.668 I load_tensors:      Vulkan0 model buffer size =  6409.27 MiB
+0.06.309.382 I cmn  common_init_: added <|endoftext|> logit bias = -inf
+0.06.309.388 I cmn  common_init_: added <|content_model_end_sampling|> logit bias = -inf
+0.06.309.471 I llama_context: constructing llama_context
+0.06.309.481 I llama_context: n_seq_max             = 1
+0.06.309.482 I llama_context: n_ctx                 = 8192
+0.06.309.482 I llama_context: n_ctx_seq             = 8192
+0.06.309.483 I llama_context: n_batch               = 2048
+0.06.309.483 I llama_context: n_ubatch              = 256
+0.06.309.484 I llama_context: causal_attn           = 1
+0.06.309.484 I llama_context: flash_attn            = enabled
+0.06.309.485 I llama_context: kv_unified            = false
+0.06.309.486 I llama_context: freq_base             = 10000.0
+0.06.309.488 I llama_context: freq_scale            = 1
+0.06.309.488 I llama_context: n_rs_seq              = 0
+0.06.309.489 I llama_context: rs_replay             = false
+0.06.309.489 I llama_context: n_outputs_max         = 1
+0.06.309.490 I llama_context: n_outputs_max_per_seq = 1
+0.06.309.490 I llama_context: n_ctx_seq (8192) < n_ctx_train (1048576) -- the full capacity of the model will not be utilized
+0.06.310.192 I llama_context: Vulkan_Host  output buffer size =     0.76 MiB
+0.06.310.195 I llama_kv_cache_iswa: creating non-SWA KV cache, size = 8192 cells
+0.06.320.483 I llama_kv_cache:    Vulkan0 KV buffer size =    72.00 MiB
+0.06.320.487 I llama_kv_cache: size =   72.00 MiB (  8192 cells,   8 layers,  1/1 seqs), K (q4_0):   36.00 MiB, V (q4_0):   36.00 MiB
+0.06.320.494 I llama_kv_cache: n_rot_k = 128, n_embd_head_k_all = 128
+0.06.320.495 I llama_kv_cache: n_rot_v = 64, n_embd_head_k_all = 128
+0.06.321.340 I init_rotation:    Vulkan0 rotation buffer size =     0.62 MiB
+0.06.321.435 I llama_kv_cache_iswa: creating     SWA KV cache, size = 1280 cells
+0.06.329.134 I llama_kv_cache:    Vulkan0 KV buffer size =    56.25 MiB
+0.06.329.139 I llama_kv_cache: size =   56.25 MiB (  1280 cells,  40 layers,  1/1 seqs), K (q4_0):   28.12 MiB, V (q4_0):   28.12 MiB
+0.06.329.144 I llama_kv_cache: n_rot_k = 128, n_embd_head_k_all = 128
+0.06.329.144 I llama_kv_cache: n_rot_v = 64, n_embd_head_k_all = 128
+0.06.330.119 I init_rotation:    Vulkan0 rotation buffer size =     3.12 MiB
+0.06.331.645 I llama_memory_recurrent:    Vulkan0 RS buffer size =     3.66 MiB
+0.06.331.652 I llama_memory_recurrent: size =    3.66 MiB (     1 cells,  48 layers,  1 seqs  0 rs_seq), R (f32):    3.66 MiB, S (f32):    0.00 MiB, P (f32):    0.00 MiB
+0.06.331.656 I sched_reserve: reserving ...
+0.06.334.938 I resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+0.06.632.576 I resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+0.06.691.337 I resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+0.06.750.938 I resolve_fused_ops: fused DeepSeek V4 HC post enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2097152 tab_n=6297600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=8192 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2097152 tab_n=6297600
+0.06.950.717 I sched_reserve:    Vulkan0 compute buffer size =   222.02 MiB
+0.06.950.725 I sched_reserve: Vulkan_Host compute buffer size =    18.39 MiB
+0.06.950.730 I sched_reserve: graph (pp bs=256, tg bs=1): nodes = 1191 / 1179, splits = 14 / 14, input objects = 4 / 4, input tensors = 10 / 10
+0.06.950.731 I sched_reserve: reserve took 619.08 ms, sched copies = 1
+0.06.950.902 I cmn          init: llama threadpool init, n_threads = 8
+0.06.950.924 I cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+0.07.227.825 I cmn  common_conte: the context does not support partial sequence removal
+0.07.230.214 I srv    load_model: speculative decoding will use checkpoints
+0.07.230.215 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 8192, kv_unified = 'false'
+0.07.230.237 I spec common_specu: no implementations specified for speculative decoding
+0.07.230.238 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 8192
+0.07.230.258 I srv    load_model: prompt cache is enabled, size limit: 8192 MiB
+0.07.230.259 I srv    load_model: use `--cache-ram 0` to disable the prompt cache
+0.07.230.259 I srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+0.07.230.260 I srv    load_model: context checkpoints disabled
+0.07.230.280 I srv          init: idle slots will be saved to prompt cache upon starting a new task
+0.07.235.137 I srv          init: init: chat template, example_format: '<|message_system|><|content_text|>You are a helpful assistant<|end_message|><|message_system|><|content_text|>Thinking effort level: 0.9<|end_message|><|message_user|><|content_text|>Hello<|end_message|><|message_model|><|content_text|>Hi there<|end_message|><|content_model_end_sampling|><|message_user|><|content_text|>How are you?<|end_message|>'
+0.07.235.444 I srv          init: init: chat template, thinking = 1
+0.07.235.466 I srv          init: preserve_reasoning kwarg: true
+0.07.235.467 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.07.235.497 I srv  server_run_i: model loaded
+0.07.238.969 I srv  server_on_li: listening on http://127.0.0.1:8093
+0.07.239.027 I srv  update_slots: all slots are idle
+0.07.352.040 I srv  server_strea: conv_id= (empty=1)
+0.07.364.129 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.07.364.133 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.07.364.137 I srv  update_promp: updating prompt cache
+0.07.364.146 I srv   find_better:  - looking for better prompt, base f_keep = -1.000, f_sim = 0.000
+0.07.364.172 I srv        update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 8192 tokens, 8589934592 est)
+0.07.364.173 I srv  update_promp: prompt cache update took 0.04 ms
+0.07.364.203 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> logit-bias -> ?penalties -> ?dry -> ?top-n-sigma -> ?top-k -> ?typical -> ?top-p -> ?min-p -> ?xtc -> temp-ext -> greedy 
+0.07.364.214 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 0, top_p = 1.000, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.07.364.215 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.07.364.234 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 8192, n_keep = 0, task.n_tokens = 3843
+0.07.364.243 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=6297600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=6297600
+0.08.517.152 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 1, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=6297600
+0.08.867.720 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 2, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=6297600
+0.09.217.596 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 3, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+0.09.655.898 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 4, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=6297600
+0.10.111.600 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 5, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=6297600
+0.10.588.361 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 6, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=6297600
+0.11.072.407 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 7, n_diff = 0
+0.11.506.151 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2048, progress = 0.53, t =   4.14 s / 494.46 tokens per second
+0.11.506.157 I slot   operator(): id  0 | task 0 | cached n_tokens = 2048, memory_seq_rm [2048, end)
+0.11.506.631 I slot init_sampler: id  0 | task 0 | init sampler, took 0.38 ms, tokens: text = 3843, total = 3843
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=6297600
+0.11.599.740 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 8, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=6297600
+0.12.091.855 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 9, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=6297600
+0.12.589.931 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 10, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=6297600
+0.13.090.307 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 11, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=6297600
+0.13.596.450 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 12, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=6297600
+0.14.107.623 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 13, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=6297600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=6297600
+0.14.620.706 I sched_graph_realloc: graph reallocation: nodes = 1263 (changed = 0), splits = 14, n_same = 14, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3840 tab_n=73800
+DBG attn dump: armed il=5 n_kv=4096 q_type=0 k_type=2
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12288 tab_n=73800
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\sparse-smoke-4k\dump\q.bin n=36864 type=0 ne=[128,24,3,1] nb=[4,512,12288,36864]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\sparse-smoke-4k\dump\k.bin n=2359296 type=2 ne=[128,8,4096,1] nb=[18,72,576,4718592]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\sparse-smoke-4k\dump\v.bin n=2359296 type=2 ne=[128,8,4096,1] nb=[18,72,576,4718592]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\sparse-smoke-4k\dump\bias.bin n=295200 type=0 ne=[1025,24,3,1] nb=[4,4100,98400,295200]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\sparse-smoke-4k\dump\index.bin n=49152 type=26 ne=[4096,3,1,1] nb=[4,16384,49152,49152]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\sparse-smoke-4k\dump\mask.bin n=24576 type=1 ne=[4096,3,1,1] nb=[2,8192,24576,24576]
+DBG attn dump: done il=5 n_kv=4096 scale=0.088388
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=4096 tab_n=24600
+0.15.390.208 I slot print_timing: id  0 | task 0 | prompt eval time =    7914.77 ms /  3843 tokens (    2.06 ms per token,   485.55 tokens per second)
+0.15.390.214 I slot print_timing: id  0 | task 0 |        eval time =     11

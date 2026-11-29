@@ -1,0 +1,6 @@
+tag=sparse-128k-dump ctx=135168 n_cpu_moe=6 ubatch=256 dump_layer=5 prelude_only=True
+ready_s=7.79
+expected_tokens=129434
+http_status=500
+request_s=1086.5
+dump_ok=False dump_s=1206.7
