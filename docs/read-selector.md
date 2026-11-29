@@ -32,7 +32,7 @@ bytes**: q4 K is 72 B/key, so reranking more than ~5.5% of keys costs more than 
    and scoring with `Sigma_q^{-1/2} q` keeps the score exactly and makes PQ spend bits on
    the directions the query actually sees. At 8 B/key this is worth **1.68 points** at
    f=10% (6.50 -> 4.82) and **1.16 points** at f=15% (4.48 -> 3.32). The whitening is
-   16 KB per KV head; the query transform is 16K MACs per (query, head).
+   64 KB per KV head (512 KB per layer); the query transform is 16K MACs per (query, head).
 
 3. **8 B/key passes the target at top-10%: 4.82% mean, 23.05% union, 2.02 ms scan,
    6.18 ms attention.** Held out (Sigma fitted on even queries, evaluated on odd):
@@ -309,6 +309,9 @@ property that a second layer will confirm or clear.
 - **Block means / coarse pages as a ranker.** Candidate recall 0.31-0.39 at a 20-25%
   budget, 14.6-17.8% error. Consistent with the earlier Quest result (page 64: 49% mass).
 - **4-bit splits as the cheap option.** 6.80% at f=10% and an 85.9% worst pair. Not safe.
+- **The 1-bit sign sketch.** The prior run measured q1 (18 B/key) at 4.08% / 32.66% union
+  (f=15%). pq88w is 3.32% at the same union with 2.25x fewer bytes, so the 1-bit option is
+  dominated on both axes and does not need its own kernel.
 - **Additive 4+4-bit as a way to beat 8-bit.** 5.05% vs 4.82% at the same 8 B/key, with the
   same 4-bit tail. One 8-bit stage is better.
 
