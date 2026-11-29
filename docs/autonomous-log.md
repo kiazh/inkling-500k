@@ -2919,3 +2919,30 @@ occupancy), which the run measures. If it lands at 1.2-1.5x the next path is
 packed fp16 dot2 (2 FLOP per lane-op, ceiling 68%) or cutting far-field FLOPs,
 not a better schedule of this loop. Raw: `docs/prefill-attn-analysis.md`. Next:
 `powershell -File scripts\bench-prefill-attn2.ps1 -Run` when the card is free.
+
+## 2026-11-30 - encode_with_specials lands (15802 ids); byte-identity claim retracted
+
+Added chat::encode_with_specials(vocab, text): splits on the seven marker
+strings, emits control ids (200002/200000/200001/200004/200008/200010/200006),
+encodes the text between. serve --encode-specials FILE prints len + first ids.
+Measured: llama16k-prompt.txt -> 15802 ids, first
+[200002,200004,34182,279,154554,150628,25,220,15,13,24,200010], exactly
+llama.cpp's count. The 65-id gap was the markers spelled as text, closed.
+
+RETRACTION: my statement that the reference prefix "is exactly 16,399 ids,
+byte-for-byte the ids of unb16w" was wrong and self-contradictory (16,399 >
+15,802 total). The documents differ: reference document ~15,762 ids, unb16w
+document 16,384 ids (~620 apart). The prompts are NOT identical, so the 16K
+A/B was not a byte-identical comparison; conclusions that depend on identity
+(e.g. "the prompts were identical, so the decode path is at fault") are
+withdrawn pending the 4K test.
+
+Failure trigger correction: the loop reproduces at 4K, 16K and 500K, so it is
+"a document prefix of non-trivial length", not long-context. SWA ring / tau
+above 8192 / 500K KV are unlikely causes.
+
+Not run this round: the 4K step-0 logit comparison (llama.cpp vs ours) and the
+top-8 diff. Plan: ids[0..4096] of prompt-500k.ids, prefix
+[system,text,effort,end,user,text,DOC,end], question turn, model,thinking;
+detokenise to text, feed llama.cpp -f with --no-display-prompt -c 8192 -n 32,
+assert its token count equals ours, then compare step-0 argmax and top-8.

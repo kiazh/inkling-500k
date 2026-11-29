@@ -40,7 +40,8 @@ mod engine {
     const WEIGHTED_SUM_SPV: &[u8] = include_bytes!("../../shaders/weighted_sum.spv");
     const SITU_SPV: &[u8] = include_bytes!("../../shaders/situ.spv");
     const ROUTER_PAR_SPV: &[u8] = include_bytes!("../../shaders/router_top8_par.spv");
-    const Q8_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
+    const COPY_SPV: &[u8] = include_bytes!("../../shaders/copy_ranges.spv");
+    const HIST_STEP_SPV: &[u8] = include_bytes!("../../shaders/hist_step.spv");    const Q8_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
     const F32_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
     const Q6K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
     const Q5K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
@@ -94,7 +95,7 @@ mod engine {
     const R_GU: u32 = 12; const R_SITU: u32 = 13; const R_DN: u32 = 14; const R_WSUM: u32 = 15;
     const R_CTRL: u32 = 16; const R_ATTNG: u32 = 17; const R_ATTNS: u32 = 18;
     const R_LOOKUP: u32 = 19; const R_MIX: u32 = 20; const R_FFNMIX: u32 = 21; const R_HIST: u32 = 22;
-    const R_ROUTER: u32 = 23;
+    const R_ROUTER: u32 = 23; const R_HEAD: u32 = 24;
 
     fn rn(bit: u32) -> u32 {
         if RPT_BIT.load(std::sync::atomic::Ordering::Relaxed) == bit {
@@ -148,6 +149,22 @@ mod engine {
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct MixPush5 { n: u32, n_states: u32, n_queries: u32, eps: f32, scale: f32 }
+
+    /// The exact push layout depth_mix_rows.comp declares. The head mix still
+    /// uses MixPush5 (20 B) above; changing that would change its arithmetic,
+    /// so it is left alone here on purpose.
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct MixPush6 { n: u32, n_states: u32, n_queries: u32, n_tokens: u32, eps: f32, scale: f32 }
+
+    /// copy_ranges.comp: n ranges of (src, dst, src_word, dst_word, n_words).
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct CRPush { n: u32, r: [u32; 30] }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct HistPush { rows: u32, insert: u32 }
 
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -919,9 +936,39 @@ mod engine {
         ffn: Option<Pipe>,
         ffn_state: Buf,
         ffn_srcs: Vec<Buf>,
+        copy_pre: Option<(Pipe, CRPush)>,
+        copy_post: Option<(Pipe, CRPush)>,
+        hist: [Option<(Pipe, HistPush)>; 4],
         app_k: Option<Pipe>,
         app_v: Option<Pipe>,
         wcopy: Option<Pipe>,
+    }
+
+    /// Build one copy_ranges dispatch for a static set of (src, dst, src_word,
+    /// dst_word, n_words) ranges. Ranges are independent by construction: no
+    /// destination is another range's source, which is what makes a single
+    /// workgroup-per-range dispatch safe without an intra-dispatch barrier.
+    fn build_copy_pipe(gpu: &Gpu, dummy: &Buf, srcs: &[&Buf], dsts: &[&Buf],
+        ranges: &[(usize, usize, u64, u64, u64)]) -> Result<Option<(Pipe, CRPush)>> {
+        if ranges.is_empty() { return Ok(None); }
+        debug_assert!(ranges.len() <= 6 && srcs.len() <= 6 && dsts.len() <= 6);
+        let mut sb: Vec<&Buf> = srcs.to_vec();
+        while sb.len() < 6 { sb.push(dummy); }
+        let mut db: Vec<&Buf> = dsts.to_vec();
+        while db.len() < 6 { db.push(dummy); }
+        let p = gpu.pipe(COPY_SPV, 12, 124)?;
+        gpu.bind(&p, &[sb[0], sb[1], sb[2], sb[3], sb[4], sb[5],
+            db[0], db[1], db[2], db[3], db[4], db[5]]);
+        let mut push = CRPush { n: ranges.len() as u32, r: [0u32; 30] };
+        for (i, &(s, d, so, dof, nw)) in ranges.iter().enumerate() {
+            assert!(so % 4 == 0 && dof % 4 == 0 && nw % 4 == 0);
+            push.r[i * 5] = s as u32;
+            push.r[i * 5 + 1] = d as u32;
+            push.r[i * 5 + 2] = (so / 4) as u32;
+            push.r[i * 5 + 3] = (dof / 4) as u32;
+            push.r[i * 5 + 4] = (nw / 4) as u32;
+        }
+        Ok(Some((p, push)))
     }
 
     fn build_visit_pipes(gpu: &Gpu, chain: &Chain, dvs: &[DenseV]) -> Result<Vec<VisitPipes>> {
@@ -936,9 +983,13 @@ mod engine {
                 mix_srcs.push(acts.x0);
                 mix_srcs.push(acts.prev);
                 for &x in &v.extras { mix_srcs.push(*l.state_buf(acts, x)); }
-                mix_state = buf(gpu, (5 * 2304 * 4) as u64)?;
-                let p = gpu.pipe(DEPTH_MIX_SPV, 3, 20)?;
-                gpu.bind(&p, &[&mix_state, &l.mix_q, &acts.dmix]);
+                // Bind the states directly: DEPTH_MIX_ROWS reads five separate
+                // buffers, so the six-way gather copy the single-buffer mix
+                // needed is gone. Missing states alias x0; n_states limits reads.
+                let mut bsrc = mix_srcs.clone();
+                while bsrc.len() < 5 { bsrc.push(acts.dummy); }
+                let p = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+                gpu.bind(&p, &[&bsrc[0], &bsrc[1], &bsrc[2], &bsrc[3], &bsrc[4], &l.mix_q, &acts.dmix]);
                 mix_stream = Some(p);
             }
             let mut ffn_stream = None;
@@ -950,9 +1001,10 @@ mod engine {
                 let block_start = v.phys % 6 == 0;
                 if block_start && v.phys > 0 { ffn_srcs.push(acts.prev); }
                 ffn_srcs.push(acts.res);
-                ffn_state = buf(gpu, (5 * 2304 * 4) as u64)?;
-                let p = gpu.pipe(DEPTH_MIX_SPV, 3, 20)?;
-                gpu.bind(&p, &[&ffn_state, &l.ffn_q, &acts.dfin]);
+                let mut bsrc = ffn_srcs.clone();
+                while bsrc.len() < 5 { bsrc.push(acts.dummy); }
+                let p = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+                gpu.bind(&p, &[&bsrc[0], &bsrc[1], &bsrc[2], &bsrc[3], &bsrc[4], &l.ffn_q, &acts.dfin]);
                 ffn_stream = Some(p);
             }
             let (app_k, app_v, wcopy) = if let Some(s) = if !v.shared && v.slot != v.phys {
@@ -966,10 +1018,88 @@ mod engine {
                 gpu.bind(&wc, &[&s.kc, &s.vc, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
                 (Some(pk), Some(pv), Some(wc))
             } else { (None, None, None) };
+            // Static copy sets for this visit, batched into one dispatch each.
+            let is_sg = v.phys == 11 || v.phys == 17;
+            let extra = if !v.shared && v.slot != v.phys {
+                chain.slots[v.slot - 24].as_ref()
+            } else { None };
+            let sh = if v.shared || (is_sg && v.pass == 0) {
+                chain.shared_hist[if v.phys == 11 { 0 } else { 1 }].as_ref()
+            } else { None };
+            let nk = (3 * NKV_ROWS * 4) as u64;
+            let np = (3 * 2304 * 4) as u64;
+            let nbf = (2304 * 4) as u64;
+            // pre: history staged into this layer, plus the prev reset.
+            let mut ps: Vec<&Buf> = Vec::new();
+            let mut pd: Vec<&Buf> = Vec::new();
+            let mut pr: Vec<(usize, usize, u64, u64, u64)> = Vec::new();
+            fn push_range<'a>(ps: &mut Vec<&'a Buf>, pd: &mut Vec<&'a Buf>,
+                pr: &mut Vec<(usize, usize, u64, u64, u64)>, src: &'a Buf, dst: &'a Buf, n: u64) {
+                ps.push(src); pd.push(dst);
+                pr.push((ps.len() - 1, pd.len() - 1, 0, 0, n));
+            }
+            if let Some((hk, hv, hp, hf)) = sh {
+                push_range(&mut ps, &mut pd, &mut pr, hk, &l.hist_k, nk);
+                push_range(&mut ps, &mut pd, &mut pr, hv, &l.hist_v, nk);
+                push_range(&mut ps, &mut pd, &mut pr, hp, &l.hist_post, np);
+                push_range(&mut ps, &mut pd, &mut pr, hf, &l.hist_ffn, np);
+            } else if let Some(s) = extra {
+                push_range(&mut ps, &mut pd, &mut pr, &s.hk, &l.hist_k, nk);
+                push_range(&mut ps, &mut pd, &mut pr, &s.hv, &l.hist_v, nk);
+                push_range(&mut ps, &mut pd, &mut pr, &s.hp, &l.hist_post, np);
+                push_range(&mut ps, &mut pd, &mut pr, &s.hf, &l.hist_ffn, np);
+            }
+            if let Some(src) = v.reset_prev {
+                push_range(&mut ps, &mut pd, &mut pr, l.state_buf(acts, src), &acts.prev, nbf);
+            }
+            let copy_pre = build_copy_pipe(gpu, &acts.dummy, &ps, &pd, &pr)?;
+            // post: prev, block_out, and the history write-back.
+            let mut qs: Vec<&Buf> = Vec::new();
+            let mut qd: Vec<&Buf> = Vec::new();
+            let mut qr: Vec<(usize, usize, u64, u64, u64)> = Vec::new();
+            let fsrc: &Buf = if l.p_ffnmix.is_some() { &acts.dffnout } else { &acts.res };
+            push_range(&mut qs, &mut qd, &mut qr, fsrc, &acts.prev, nbf);
+            if let Some(bo) = v.block_out {
+                push_range(&mut qs, &mut qd, &mut qr, fsrc, l.state_buf(acts, bo), nbf);
+            }
+            if let Some((hk, hv, hp, hf)) = sh {
+                if v.shared {
+                    if v.pass == 2 {
+                        push_range(&mut qs, &mut qd, &mut qr, &l.hist_post, hp, np);
+                        push_range(&mut qs, &mut qd, &mut qr, &l.hist_ffn, hf, np);
+                    }
+                } else if is_sg && v.pass == 0 {
+                    push_range(&mut qs, &mut qd, &mut qr, &l.hist_k, hk, nk);
+                    push_range(&mut qs, &mut qd, &mut qr, &l.hist_v, hv, nk);
+                }
+            } else if let Some(s) = extra {
+                push_range(&mut qs, &mut qd, &mut qr, &l.hist_k, &s.hk, nk);
+                push_range(&mut qs, &mut qd, &mut qr, &l.hist_v, &s.hv, nk);
+                push_range(&mut qs, &mut qd, &mut qr, &l.hist_post, &s.hp, np);
+                push_range(&mut qs, &mut qd, &mut qr, &l.hist_ffn, &s.hf, np);
+            }
+            let copy_post = build_copy_pipe(gpu, &acts.dummy, &qs, &qd, &qr)?;
+            // 3-tap conv history: shift + insert in one dispatch per buffer,
+            // replacing 12 copies. K/V are shift-only on shared (read-only) visits.
+            let mut hist: [Option<(Pipe, HistPush)>; 4] = [None, None, None, None];
+            {
+                let kv_ins = if v.shared { 0u32 } else { 1u32 };
+                let specs: [(&Buf, &Buf, u32, u32); 4] = [
+                    (&l.hist_k, &acts.dk, NKV_ROWS as u32, kv_ins),
+                    (&l.hist_v, &acts.dv, NKV_ROWS as u32, kv_ins),
+                    (&l.hist_post, &acts.do_, 2304, 1),
+                    (&l.hist_ffn, &acts.dmoe, 2304, 1),
+                ];
+                for (i, (hb, sb2, rows, ins)) in specs.iter().enumerate() {
+                    let p = gpu.pipe(HIST_STEP_SPV, 2, 8)?;
+                    gpu.bind(&p, &[hb, sb2]);
+                    hist[i] = Some((p, HistPush { rows: *rows, insert: *ins }));
+                }
+            }
             let _ = vi;
             out.push(VisitPipes { dv: clone_dense(&dvs[v.phys]), mix: mix_stream, mix_state,
                 mix_srcs, ffn: ffn_stream, ffn_state,
-                ffn_srcs, app_k, app_v, wcopy });
+                ffn_srcs, copy_pre, copy_post, hist, app_k, app_v, wcopy });
         }
         Ok(out)
     }
@@ -1090,32 +1220,16 @@ mod engine {
         let n_keys = q0 + 1;
 
         if !abl(A_COPIES) {
-            if let Some((hk, hv, hp, hf)) = sh {
-                gpu.cmd_copy(cmd, hk, 0, &l.hist_k, 0, nk);
-                gpu.cmd_copy(cmd, hv, 0, &l.hist_v, 0, nk);
-                gpu.cmd_copy(cmd, hp, 0, &l.hist_post, 0, np);
-                gpu.cmd_copy(cmd, hf, 0, &l.hist_ffn, 0, np);
-            } else if let Some(s) = extra {
-                gpu.cmd_copy(cmd, &s.hk, 0, &l.hist_k, 0, nk);
-                gpu.cmd_copy(cmd, &s.hv, 0, &l.hist_v, 0, nk);
-                gpu.cmd_copy(cmd, &s.hp, 0, &l.hist_post, 0, np);
-                gpu.cmd_copy(cmd, &s.hf, 0, &l.hist_ffn, 0, np);
-            }
-            if let Some(src) = v.reset_prev {
-                let sb = l.state_buf(acts, src);
-                gpu.cmd_copy(cmd, sb, 0, &acts.prev, 0, nb);
+            if let Some((p, push)) = &vp.copy_pre {
+                gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1));
             }
         }
         gpu.barrier(cmd);
         if !abl(A_MIX) {
         if let Some(p) = &vp.mix {
-            for (k, src) in vp.mix_srcs.iter().enumerate() {
-                gpu.cmd_copy(cmd, src, 0, &vp.mix_state, (k * 9216) as u64, 9216);
-            }
-            gpu.barrier(cmd);
-            let mp = MixPush5 { n: 2304, n_states: vp.mix_srcs.len() as u32,
-                n_queries: l.nq as u32, eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
-            for _ in 0..rn(R_MIX) { gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (l.nq as u32, 1, 1)); }
+            let mp = MixPush6 { n: 2304, n_states: vp.mix_srcs.len() as u32,
+                n_queries: l.nq as u32, n_tokens: 1, eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
+            for _ in 0..rn(R_MIX) { gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (1, l.nq as u32, 1)); }
             gpu.barrier(cmd);
         }
         }
@@ -1169,12 +1283,8 @@ mod engine {
         if has_ffn {
             if !abl(A_FFNMIX) {
             if let Some(p) = &vp.ffn {
-                for (k, src) in vp.ffn_srcs.iter().enumerate() {
-                    gpu.cmd_copy(cmd, src, 0, &vp.ffn_state, (k * 9216) as u64, 9216);
-                }
-                gpu.barrier(cmd);
-                let mp = MixPush5 { n: 2304, n_states: vp.ffn_srcs.len() as u32,
-                    n_queries: 1, eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
+                let mp = MixPush6 { n: 2304, n_states: vp.ffn_srcs.len() as u32,
+                    n_queries: 1, n_tokens: 1, eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
                 for _ in 0..rn(R_FFNMIX) { gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (1, 1, 1)); }
                 gpu.barrier(cmd);
             }
@@ -1241,34 +1351,18 @@ mod engine {
             gpu.dispatch(cmd, l.p_ffnadd.as_ref().unwrap(),
                 bytemuck::bytes_of(&StorePush { n: 2304 }), grid64(2304));
             gpu.barrier(cmd);
-            gpu.cmd_copy(cmd, &acts.dffnout, 0, &acts.prev, 0, nb);
             }
-        } else if !abl(A_FFNPOST) {
-            gpu.cmd_copy(cmd, &acts.res, 0, &acts.prev, 0, nb);
         }
         if !abl(A_HIST) {
-        for _ in 0..rn(R_HIST) { l.record_hist_step(gpu, cmd, acts, v.shared); }
-        if let Some(bo) = v.block_out {
-            let dst = l.state_buf(acts, bo);
-            let src = if has_ffn { &acts.dffnout } else { &acts.res };
-            gpu.cmd_copy(cmd, src, 0, dst, 0, nb);
-        }
-        if let Some((hk, hv, hp, hf)) = sh {
-            if v.shared {
-                if v.pass == 2 {
-                    gpu.cmd_copy(cmd, &l.hist_post, 0, hp, 0, np);
-                    gpu.cmd_copy(cmd, &l.hist_ffn, 0, hf, 0, np);
+            for _ in 0..rn(R_HIST) {
+                for h in vp.hist.iter().flatten() {
+                    gpu.dispatch(cmd, &h.0, bytemuck::bytes_of(&h.1), (1, 1, 1));
                 }
-            } else if is_sg && v.pass == 0 {
-                gpu.cmd_copy(cmd, &l.hist_k, 0, hk, 0, nk);
-                gpu.cmd_copy(cmd, &l.hist_v, 0, hv, 0, nk);
             }
-        } else if let Some(s) = extra {
-            gpu.cmd_copy(cmd, &l.hist_k, 0, &s.hk, 0, nk);
-            gpu.cmd_copy(cmd, &l.hist_v, 0, &s.hv, 0, nk);
-            gpu.cmd_copy(cmd, &l.hist_post, 0, &s.hp, 0, np);
-            gpu.cmd_copy(cmd, &l.hist_ffn, 0, &s.hf, 0, np);
-        }
+            gpu.barrier(cmd);
+            if let Some((p, push)) = &vp.copy_post {
+                gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1));
+            }
         }
         gpu.barrier(cmd);
     }
@@ -1391,9 +1485,7 @@ mod engine {
             record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2);
         }
         let h = chain.head.as_ref().unwrap();
-        for (i, src) in [&acts.x0, &acts.blocks[0], &acts.blocks[1], &acts.blocks[2], &acts.prev].iter().enumerate() {
-            gpu.cmd_copy(cmd, src, 0, &head.states, (i * 9216) as u64, 9216);
-        }
+        for _ in 0..rn(R_HEAD) {
         gpu.barrier(cmd);
         let eps = chain.layers[0].eps;
         gpu.dispatch(cmd, &head.mix,
@@ -1414,6 +1506,7 @@ mod engine {
         gpu.cmd_copy(cmd, &h.capped, 0, logitsh, 0, (h.n_unpadded * 4) as u64);
         gpu.cmd_copy(cmd, &bank.counters, 0, cnth, 0, 16);
         gpu.barrier(cmd);
+        }
     }
 
     // ---------------------------------------------------------------- questions
@@ -1655,6 +1748,80 @@ mod engine {
         Ok(())
     }
 
+    /// Head in isolation, hot and cold. "hot" repeats the dispatch so the tail of
+    /// the 246 MB weight buffer stays in Infinity Cache; "cold" evicts with a
+    /// 400 MB fill before every call, which is the state the head actually sees
+    /// in the token after 1.5 GB of dense weights and 640 MB of KV.
+    fn bench_head(gpu: &Gpu, chain: &Chain, n: u32) -> Result<()> {
+        let h = chain.head.as_ref().unwrap();
+        let eps = chain.layers[0].eps;
+        let head_bytes = (h.n_vocab as u64) * 9 * 136;
+        // 128 MB: larger than the 80 MB Infinity Cache, small enough to fit the
+        // ~0.49 GB of device-local headroom the 9.39 GB graph leaves.
+        let flush = gpu.create_buffer(128 << 20, vk::BufferUsageFlags::TRANSFER_DST, false)?;
+        let mut one = |label: &str, cold: bool| -> Result<()> {
+            // one warm-up
+            gpu.run(|cmd| {
+                gpu.dispatch(cmd, &h.p_head,
+                    bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }),
+                    ((h.n_vocab + 7) / 8, 1, 1));
+            })?;
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..n {
+                    if cold {
+                        unsafe { gpu.device.cmd_fill_buffer(cmd, flush.buffer, 0, flush.size, 0) };
+                    }
+                    gpu.dispatch(cmd, &h.p_head,
+                        bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }),
+                        ((h.n_vocab + 7) / 8, 1, 1));
+                }
+            })?;
+            let ms = t.elapsed().as_secs_f64() * 1e3;
+            let mut per = ms / n as f64;
+            if cold {
+                // subtract the measured fill cost so the number is the head alone
+                let t2 = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..n {
+                        unsafe { gpu.device.cmd_fill_buffer(cmd, flush.buffer, 0, flush.size, 0) };
+                    }
+                })?;
+                let fill = t2.elapsed().as_secs_f64() * 1e3 / n as f64;
+                eprintln!("head-check {label:6} total {per:7.3} ms fill {fill:7.3} ms -> net {:.3} ms  {:.1} GB/s",
+                    per - fill, head_bytes as f64 / ((per - fill) * 1e6));
+            } else {
+                eprintln!("head-check {label:6} {per:7.3} ms  {:.1} GB/s",
+                    head_bytes as f64 / (per * 1e6));
+            }
+            let _ = &mut per;
+            Ok(())
+        };
+        one("hot", false)?;
+        one("cold", true)?;
+        // the tail of the head phase: mix, norm, softcap, argmax
+        let t = Instant::now();
+        gpu.run(|cmd| {
+            for _ in 0..20 {
+                gpu.dispatch(cmd, &h.p_mix,
+                    bytemuck::bytes_of(&MixPush5 { n: 2304, n_states: 5, n_queries: 1, eps, scale: 1.0 / (2304.0f32).sqrt() }),
+                    (1, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_soft,
+                    bytemuck::bytes_of(&SoftPush { n: h.n_unpadded, cap: h.softcap }), ((h.n_unpadded + 255) / 256, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_arg, bytemuck::bytes_of(&StorePush { n: h.n_unpadded }), (1, 1, 1));
+                gpu.barrier(cmd);
+            }
+        })?;
+        eprintln!("head-check tail   mix+norm+soft+argmax {:.3} ms/token",
+            t.elapsed().as_secs_f64() * 1e3 / 20.0);
+        gpu.destroy_buffer(&flush);
+        Ok(())
+    }
+
     /// In-graph phase slope: repeat one phase N times inside the recorded token
     /// and read the p50 slope. This is the method that resolved the router.
     #[allow(clippy::too_many_arguments)]
@@ -1662,7 +1829,7 @@ mod engine {
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
         g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
         doc_ids: &[u32], ctx: usize) -> Result<()> {
-        let phases: [(&str, u32, u32); 24] = [
+        let phases: [(&str, u32, u32); 25] = [
             ("norms", R_NORMS, 64), ("q", R_Q, 48), ("k", R_K, 48), ("v", R_V, 48),
             ("rel", R_REL, 48), ("sink", R_SINK, 48), ("gate", R_GATE, 48),
             ("headqr", R_HEADQR, 48), ("conv", R_CONV, 48), ("append", R_APPEND, 48),
@@ -1670,7 +1837,7 @@ mod engine {
             ("situ", R_SITU, 48), ("dn", R_DN, 48), ("wsum", R_WSUM, 48),
             ("ctrl", R_CTRL, 24), ("attng", R_ATTNG, 8), ("attns", R_ATTNS, 40),
             ("lookup", R_LOOKUP, 48), ("mix", R_MIX, 48), ("ffnmix", R_FFNMIX, 48),
-            ("hist", R_HIST, 48), ("router", R_ROUTER, 48),
+            ("hist", R_HIST, 48), ("router", R_ROUTER, 48), ("head", R_HEAD, 1),
         ];
         let tok = doc_ids[ctx - 1];
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
@@ -2090,6 +2257,13 @@ mod engine {
             return Ok(());
         }
         let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
+        if let Some(f) = arg_val(&args, "--encode-specials") {
+            let cv = chat::Vocab::load(&path)?;
+            let t = std::fs::read_to_string(&f)?;
+            let ids = chat::encode_with_specials(&cv, &t);
+            eprintln!("encode_with_specials: {} ids, first {:?}", ids.len(), &ids[..ids.len().min(12)]);
+            return Ok(());
+        }
         if let Some(csv) = arg_val(&args, "--detok-ids") {
             let cv = chat::Vocab::load(&path)?;
             let ids: Vec<u32> = csv.split(',').filter_map(|x| x.trim().parse().ok()).collect();
@@ -2557,6 +2731,10 @@ mod engine {
             bench_mats(&gpu, &chain, &bank, ctx)?;
             return Ok(());
         }
+        if let Some(n) = arg_val(&args, "--bench-head").and_then(|v| v.parse::<u32>().ok()) {
+            bench_head(&gpu, &chain, n.max(1))?;
+            return Ok(());
+        }
         if flag(&args, "--bench-rpt") {
             bench_rpt(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
                 &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
@@ -2593,6 +2771,7 @@ mod engine {
         let mut stream = detok;
         let mut rng: u64 = 0x9e37_79b9_7f4a_7c15;
         let mut recent: Vec<u32> = Vec::new();
+        let logits_hash = flag(&args, "--logits-hash");
 
         for (qi, q) in questions.iter().enumerate() {
             pos = ctx;
@@ -2624,6 +2803,14 @@ mod engine {
                         base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
+                if logits_hash {
+                    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+                    for &x in &lg {
+                        h ^= x.to_bits() as u64;
+                        h = h.wrapping_mul(0x100_0000_01b3);
+                    }
+                    eprintln!("  logits-hash step {step} {h:016x} argmax {argmax}");
+                }
                 let mut out = if temp > 0.0 && step >= q.ids.len() - 1 {
                     sample_logits(&lg, &mut rng, &mut recent, temp, top_p)
                 } else { argmax };

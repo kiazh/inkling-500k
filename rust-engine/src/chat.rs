@@ -815,6 +815,36 @@ fn frag_end(chars: &[(usize, char)], i: usize) -> usize {
 
 /// Decode token ids to readable text. Control tokens are printed as their
 /// literal `<|...|>` strings so logs show the turn structure.
+/// Encode text containing the template markers as literal strings, emitting
+/// their control ids instead of subword spelling (llama.cpp parses them).
+pub fn encode_with_specials(v: &Vocab, text: &str) -> Vec<u32> {
+    const M: [(&str, u32); 7] = [
+        ("<|message_system|>", 200002), ("<|message_user|>", 200000),
+        ("<|message_model|>", 200001), ("<|content_text|>", 200004),
+        ("<|content_thinking|>", 200008), ("<|end_message|>", 200010),
+        ("<|content_model_end_sampling|>", 200006),
+    ];
+    let mut out = Vec::new();
+    let mut rest = text;
+    loop {
+        let mut best: Option<(usize, &str, u32)> = None;
+        for (s, id) in M {
+            if let Some(p) = rest.find(s) {
+                if best.map_or(true, |(bp, _, _)| p < bp) { best = Some((p, s, id)); }
+            }
+        }
+        match best {
+            Some((p, s, id)) => {
+                out.extend(v.encode(&rest[..p]));
+                out.push(id);
+                rest = &rest[p + s.len()..];
+            }
+            None => { out.extend(v.encode(rest)); break; }
+        }
+    }
+    out
+}
+
 pub fn detokenize(v: &Vocab, ids: &[u32]) -> String {
     let mut bytes = Vec::new();
     for &id in ids {
