@@ -1501,3 +1501,9 @@ bit-identical vs the 14-row kernel (max_abs 0.0) on real expert rows and halves 
 x re-stage; waiting GPU to measure. Q2_0 warp remap is correct (1.5e-7) but 2x slower;
 rejected and not extended. Head variants 1.79-1.99 ms; 2-row/warp 3.7% faster, not
 shipped; head pinned ~1.86 ms / 132 GB/s. No new tok/s; 31.732 real 4K stands.
+
+## 2026-11-28 - M15 3-head attention kernel compiles
+
+3-Q-heads-per-KV attention kernel compiles; waiting for a window to validate vs CPU and
+time it. If it wins, only the --ctx path changes (3x fewer K/V bytes); the validated 1-key
+graph is untouched. No new tok/s; 31.732 real 4K / 37.434 1-key stand. Work active.
