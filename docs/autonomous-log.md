@@ -2757,3 +2757,19 @@ conflation cost most of a day. Base file verified pristine (sha256
 Next: fix the two harness bugs, 16K Unbound prefill + four questions at budgets 0/32/96
 (gate 2/4 verifiable; Rostov answer is FOUR children plus Sonya as ward), then the 500K
 Unbound prefill with trace capture. No 500K Unbound claim, no Q&A claim, no 50 claim.
+
+
+## 2026-11-30 - terminal token fix: Unbound France ends cleanly at Paris
+
+serve now breaks the decode loop on id 200006 (content_model_end_sampling).
+Unbound France, ctx=1, budget off, verbatim:
+"The user asks for the capital of France, one word. The answer is Paris. Need
+final one word only. Ensure no extra words.<|end_message|><|message_model|>
+<|content_text|>Paris<|end_message|><|content_model_end_sampling|>"
+-- ends there, no second thinking turn. TTFT 1305 ms.
+Streaming-detok reset per turn not separately changed; with the terminal break
+there is no second turn to bleed into.
+16K Unbound prefix: not built. scripts/chunked-prefill.ps1 writes append-only
+KV deltas, not the kv48-<tag>-sNN.bin 48-slot files serve's load_ckpt reads;
+the 16K prefix needs prefill-chain itself. No four-question Unbound run, no
+gate claim, no 500K prefill launch.
