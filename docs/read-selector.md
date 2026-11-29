@@ -40,19 +40,20 @@ bytes**: q4 K is 72 B/key, so reranking more than ~5.5% of keys costs more than 
    at the 23% union the q2 10% design already needed.
 
 4. **4 B/key is not enough for the 5% gate at 10%.** pq84w is 6.80% at f=10% (but 4.70% at
-   f=15%, 1.01 ms scan, 6.82 ms attention). It has a bad tail: worst pair 82.6% at
-   (t=29,h=10) versus 27.8% for pq88w. The 4-bit codebook (16 centroids per 16-dim split)
-   collapses for one head. **Do not ship 4-bit splits without per-head validation.**
+   f=15%, 1.01 ms scan, 6.82 ms attention). It has a bad tail: worst pair 85.9% at
+   (t=29,h=10) and 82.6% at f=15%, versus 27.8% for pq88w. The 4-bit codebook (16 centroids
+   per 16-dim split) collapses for one head. **Do not ship 4-bit splits without per-head
+   validation.**
 
 5. **More bits keep paying but not enough per ms.** 16 B/key (pq168w) is 4.06% at f=10%
    and 2.79% at f=15%, but the scan is 4.03 ms and attention 8.24 ms. 8 B is the knee.
 
 6. **Two-level coarse-then-exact-rerank is dominated.** Exact q4 K rerank reads 72 B/key,
-   i.e. 18x the pq84 sketch. At c=1.5x the candidate budget the candidate union is ~32.7%
-   (measured top-15% union), so K alone is 2.95 ms and the total is ~6.1 ms for a **8.5%**
-   selection -- worse than pq88w (6.18 ms, 4.82%) on both axes. Reranking only wins below
-   ~5.5% of keys, which is too few candidates to fix a 10% selection. Details in
-   "Two-level designs, measured and rejected".
+   i.e. 18x the pq84 sketch. At c=1.5x the candidate union is 32.8%, so K alone is 2.95 ms:
+   the best rerank point is 5.13% at 7.08 ms versus pq88w's 4.82% at 6.18 ms, and the cheap
+   one is 8.38% at 6.09 ms. Reranking only wins below a ~5.5% candidate union, which is
+   smaller than the final union at any useful f. Details in "Two-level designs, measured and
+   rejected".
 
 7. **Block means do not rank keys at 128K.** A per-block mean K (2-4 B/key) as a coarse
    ranker gives candidate recall 0.31-0.39 at a 20-25% block budget (a random set would be
@@ -173,25 +174,29 @@ exact K is needed for the final weights anyway):
 
 | config | f | cand/head | cand union | cand recall | out err | union | scan ms | K+V ms | total ms |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| pq84_r15 | 10% | 15% | 32.7%* | 0.471 | 8.52% | 23.40% | 1.01 | 5.07 | 6.08 |
-| pq84_r20 | 10% | 20% | 41.4%* | 0.560 | 7.04% | 23.40% | 1.01 | 5.83 | 6.84 |
-| pq84_r20 | 15% | 30% | ~55%* | 0.651 | 4.50% | 33.16% | 1.01 | 7.94 | 8.95 |
-| pq88_r15 | 10% | 15% | 32.7%* | 0.608 | 5.16% | 23.25% | 2.02 | 5.07 | 7.09 |
+| pq84_r15 | 10% | 15% | 32.9% | 0.479 | 8.38% | 23.38% | 1.01 | 5.09 | 6.09 |
+| pq84_r15 | 15% | 22.5% | 45.8% | 0.557 | 5.64% | 33.16% | 1.01 | 7.13 | 8.14 |
+| pq84_r20 | 10% | 20% | 41.7% | 0.568 | 6.90% | 23.40% | 1.01 | 5.88 | 6.89 |
+| pq84_r20 | 15% | 30% | 56.8% | 0.659 | 4.42% | 32.95% | 1.01 | 8.13 | 9.14 |
+| pq88_r15 | 10% | 15% | 32.8% | 0.628 | 5.13% | 23.25% | 2.02 | 5.07 | 7.08 |
+| pq88_r15 | 15% | 22.5% | 45.6% | 0.692 | 3.37% | 32.97% | 2.02 | 7.10 | 9.12 |
 | blk64_c25 | 10% | 25% | 25.0% | 0.387 | 14.58% | 17.39% | 1.01 | 3.83 | 4.84 |
 | blk64_c25 | 25% | 62.5% | 62.5% | 0.723 | 5.72% | 43.33% | 1.01 | 9.56 | 10.57 |
 | blk128_c20 | 10% | 20% | 20.0% | 0.306 | 17.82% | 15.87% | 0.50 | 3.24 | 3.74 |
 
-\* the candidate union is not directly measured for the rerank rows (an accumulator bug
-summed the 3 heads instead of unioning them; the final union and all errors are correct).
-The value shown is the measured union of the 3 per-head top-ck sets from the exact
-union-scaling curve, which is what the kernel reads for K.
+`cand recall` equals `recall` for the rerank rows by construction: the rerank is exact, so
+the selection is the exact top-k *inside* the candidate set, i.e. the candidate set is the
+only thing the coarse level decides. That is what makes the candidate recall (0.48-0.69)
+the number to beat, and 0.63 at a 33% candidate union is expensive.
 
-Why it loses: the exact-K rerank reads 72 B/key. A 15%-per-head candidate (32.7% union)
+Why it loses: the exact-K rerank reads 72 B/key. A 15%-per-head candidate (32.8% union)
 costs 2.95 ms of K, and the V read on the final 23% costs another 2.12 ms, so K+V is
-5.07 ms before the 1.01 ms sketch. The winning single-level design reads 23% of K+V once
-(4.16 ms) and pays 2.02 ms for the sketch: 6.18 ms for a 4.82% selection versus 6.08 ms for
-an 8.52% one. The rerank can only win if the candidate union is <=5.5% of keys, which is
-smaller than the final union at any useful f.
+5.07 ms before the 2.02 ms sketch. The winning single-level design reads 23% of K+V once
+(4.16 ms) and pays 2.02 ms for the sketch: **6.18 ms for a 4.82% selection versus 7.08 ms
+for a 5.13% one** (pq88 coarse) or 6.09 ms for an 8.38% one (pq84 coarse). The thin-sketch
+rerank is 0.09 ms cheaper and 3.56 points worse; the good-sketch rerank is 0.90 ms more
+expensive and 0.31 points worse. The rerank can only win if the candidate union is
+<=5.5% of keys, which is smaller than the final union at any useful f.
 
 Block means fail for a different reason: a block mean is `m_b`, and `q.m_b` is dominated by
 the shared component of K, so block scores are nearly flat. Candidate recall at a 25% block
@@ -230,12 +235,12 @@ On the handoff floor (experts 9.25 + dense 7.0 = 16.25 ms), attention 6.18 ms gi
 unbuilt union gather reached the dense 255 GB/s; it is a projection, not a measurement, and
 it is not 50. The same floor with q2 10% is 29.49 ms (33.9 tok/s).
 
-The 3.75 ms target needs union <=19% at a zero-cost scan (3.66 ms KV + 0.09). At f=10% the
-union is 23.05%, so the gap is now on the KV side, not the selector side. Two ways to close
-it, both unmeasured: (a) shrink the union (f=8% needs a better sketch, or a per-KV-head
-allocation at a 3% target, which the prior doc measured at 32.39% union -- worse); (b) cut
-bytes per selected key (the 144 B/key is K 72 + V 72, and q2-weights are not usable at 33%
-error).
+The 3.75 ms target needs union <=20.8% at a zero-cost scan (20.8% x 18.07 = 3.76 ms). At
+f=10% the union is 23.05%, so the gap is now on the KV side, not the selector side. Two
+ways to close it, both unmeasured: (a) shrink the union (f=8% needs a better sketch, or a
+per-KV-head allocation at a 3% target, which the prior doc measured at 32.39% union --
+worse); (b) cut bytes per selected key (the 144 B/key is K 72 + V 72, and q2-weights are
+not usable at 33% error).
 
 ## Kernel plan (only this, if anything, should be built)
 
@@ -245,8 +250,9 @@ Nothing below is built. It is ordered so that each step has a measurable gate.
 For each KV head: `k~ = Sigma^{1/2} (k - mean)`, then 8 bytes of PQ codes (8 splits x 256).
 Storage: 8 heads x 500K x 8 B = 32 MB/layer; plus `Sigma^{1/2}` (64 KB) and `mean` (512 B)
 per head per layer. The transform is a 128x128 matvec per key -- do it once at write time,
-not per decode. Gate: build <= 0.4 ms/layer (the q2 build was 1.667 ms/layer at 36 B/key;
-8 B/key should be ~3x cheaper).
+not per decode. Gate: build <= 0.5 ms/layer (the q2 build was 1.667 ms/layer at 36 B/key;
+8 B/key is 4.5x fewer bytes but the ALU is the same dequant plus the mattvec, so treat the
+byte scaling as a hint, not a projection).
 
 **K1. Per-query LUT.**
 `q~ = Sigma^{-1/2} q` per query head (16K MACs), then `lut[split][code] =
@@ -256,9 +262,13 @@ query for 24 heads. Gate: <= 0.1 ms/visit, i.e. one small GEMM (24 x 2048 x 16).
 **K2. Scan.**
 Layout: `codes[split][key]` (SoA), so the 8 loads per key are coalesced per split. One
 thread per 2-4 keys for ILP. Score = sum of 8 LUT lookups + mean term + bias (the bias tap
-is one LDS per key). ~15 ALU/key vs q2's 128 MACs, 8 B/key. Gate: >= 250 GB/s and
-<= 2.1 ms/token (8 visits) **measured**, not projected. If it lands at 127 GB/s it is still
-2.02 ms; if it lands ALU-bound like q2 the design is dead and the fallback is K2'.
+is one LDS per key). ~15 ALU/key vs q2's 128 MACs, 8 B/key. The 3 query heads of a KV group
+share the same 8 B read and the same key, so the code is read once and scored against 3
+LUT sets (24 KB of LDS: 3 x 8 splits x 256 codes x 4 B): ~45 ALU/key for 3 scores, still
+memory-bound. Byte check at 255 GB/s: 8 heads x 500K x 8 B = 32 MB/layer -> 0.13 ms/layer
+-> ~1.0 ms/token; the 2.02 ms budget assumes the measured 127 GB/s. Gate: >= 250 GB/s and
+<= 2.1 ms/token (8 visits) **measured**, not projected. If it lands ALU-bound like q2 the
+design is dead and the fallback is K2'.
 
 **K2'. Fallback two-pass scan.** 4 B/key pq84w over all keys (1.01 ms), then 8 B/key pq88w
 on the top 50% (1.01 ms). Same 2.02 ms budget, quality between pq84w and pq88w. Only build
@@ -298,7 +308,7 @@ property that a second layer will confirm or clear.
   full sketch scan. It is a bytes argument, not a tuning argument.
 - **Block means / coarse pages as a ranker.** Candidate recall 0.31-0.39 at a 20-25%
   budget, 14.6-17.8% error. Consistent with the earlier Quest result (page 64: 49% mass).
-- **4-bit splits as the cheap option.** 6.80% at f=10% and an 82% worst pair. Not safe.
+- **4-bit splits as the cheap option.** 6.80% at f=10% and an 85.9% worst pair. Not safe.
 - **Additive 4+4-bit as a way to beat 8-bit.** 5.05% vs 4.82% at the same 8 B/key, with the
   same 4-bit tail. One 8-bit stage is better.
 
@@ -332,7 +342,10 @@ self-check; if those two rows drift, the dump or the metric changed.
   pairs.
 - `selector-heldout.{txt,csv}` - Sigma fitted on even queries, evaluated on odd (1,536
   pairs).
-- `rerank-final.{txt,csv}` - coarse-then-exact-rerank and block-mean arms.
+- `rerank-final.{txt,csv}` - coarse-then-exact-rerank and block-mean arms. (An earlier
+  version of this arm, `twolevel.*`, had the PQ codebook indices shifted between modes, so
+  its `pq84` rows were actually `pq88`; it was deleted. `rerank-final.*` is the correct one
+  and its `exact`/`q2`/`pq84`/`pq88` rows match `sketch-w4.*`.)
 - `sketch-w4.{txt,csv}` - all sketch variants including raw pq84/pq88/aq44 (the run that
   established the whitening gain).
 - `sketch.log`, `sketch-w2.log`, `sketch-w3.log`, `sketch-w4.log`, `selector-final.log`,

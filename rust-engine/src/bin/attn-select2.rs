@@ -783,6 +783,8 @@ fn main() {
             ("aq44w", &kw, 8, 4, 2, true),
         ]
     };
+    let idx_pq84 = if mode == "w" { 0 } else { 0 };
+    let idx_pq88 = if mode == "w" { 1 } else { 1 };
     for (name, src, nsplit, bits, stages, wh) in specs.iter() {
         let wref: &[f64] = if *wh { &qmat } else { empty };
         let pq = build_pq(src, nmax, *nsplit, *bits, *stages, tstride, titers, wref);
@@ -803,11 +805,11 @@ fn main() {
         Cfg { name: "q2", kind: Kind::Q2, bytes: 36.0 },
     ];
     if mode == "rr" {
-        cfgs.push(Cfg { name: "pq84", kind: Kind::Pq(1), bytes: 4.0 });
-        cfgs.push(Cfg { name: "pq88", kind: Kind::Pq(2), bytes: 8.0 });
-        cfgs.push(Cfg { name: "pq84_r15", kind: Kind::Rr(1, 15), bytes: 4.0 });
-        cfgs.push(Cfg { name: "pq84_r20", kind: Kind::Rr(1, 20), bytes: 4.0 });
-        cfgs.push(Cfg { name: "pq88_r15", kind: Kind::Rr(2, 15), bytes: 8.0 });
+        cfgs.push(Cfg { name: "pq84", kind: Kind::Pq(idx_pq84), bytes: 4.0 });
+        cfgs.push(Cfg { name: "pq88", kind: Kind::Pq(idx_pq88), bytes: 8.0 });
+        cfgs.push(Cfg { name: "pq84_r15", kind: Kind::Rr(idx_pq84, 15), bytes: 4.0 });
+        cfgs.push(Cfg { name: "pq84_r20", kind: Kind::Rr(idx_pq84, 20), bytes: 4.0 });
+        cfgs.push(Cfg { name: "pq88_r15", kind: Kind::Rr(idx_pq88, 15), bytes: 8.0 });
         cfgs.push(Cfg { name: "blk64_c25", kind: Kind::Blk(64, 25), bytes: 4.0 });
         cfgs.push(Cfg { name: "blk128_c20", kind: Kind::Blk(128, 20), bytes: 2.0 });
     } else {
@@ -1101,6 +1103,7 @@ fn run_query(
                             }
                         }
                         cnf = ck as f64 / n as f64;
+                        cun /= n as f64;
                     }
                     Kind::Blk(bsz, c_x10) => {
                         let blk = if bsz == 64 { blk64 } else { blk128 };
