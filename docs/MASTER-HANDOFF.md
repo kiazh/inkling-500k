@@ -20,11 +20,11 @@ what is measured, what was rejected, the current Rust engine, and the exact next
   a **~1-2% efficiency margin**, not a physics wall. Two-queue overlap is **negative**
   (concurrent = serial); the measured dense-KV kernel floor is ~33.8 ms / 29.6 tok/s.
   The llama.cpp 500K run fails at **251,904/500,010 (50.4%)** with a flat-memory device
-  hang after 9.68 h. But **chunked prefill works**: 4-layer full FFN/MoE at 16K = **4,495
-  tok/s** (top-8 exact); 24-layer attention-only 1,389; the 24-layer MoE edge is
-  IQ2_XXS/NVFP4 prefill GEMM on layer 4, then 48 visits. Early exit is rejected (+72.8%
-  PPL), the novel KV codec failed the 2% gate, llama.cpp spec is 0.136x, and loop reuse is
-  illegal.
+  hang after 9.68 h. But **chunked prefill works**: 24-layer full MoE 16K = **449 tok/s**;
+  **48 visits 16K = 261 tok/s**; 500K projection **105 min / 79 tok/s**. Remaining: SWA
+  ring 1,088 keys + global 11/17 share (2.68 GB KV, ~8.0 GB total) and the 48-slot
+  checkpoint. Early exit is rejected (+72.8% PPL), the novel KV codec failed the 2% gate,
+  llama.cpp spec is 0.136x, and loop reuse is illegal.
 - Do not claim 500K success or 40 tok/s until the end-to-end 500K run exists.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
@@ -322,6 +322,26 @@ shortfall**.
   897 core + 701 outer entries at 3.5 GiB and 16-32 MB cold.
 - Serial estimate **35.1 ms = 28.5 tok/s** from the 33.8 ms floor + 1.3 ms PCIe. This is a
   model, not a run. 4 GiB/500K fit is 10.50 GB against the 10.74 GB card.
+
+**Full 24-layer MoE and true 48-visit prefill are real.** IQ2_XXS/XS/S gate/up and NVFP4
+down now run with real per-expert `w_base`; standalone cos 1.0, SiTU <=2e-5. Three layout
+bugs fixed (IQ2_XS/S scale groups 4-7, NVFP4 nibble half, IQ3_XXS push size 20->24).
+
+24 pass-0 layers, full MoE, 16K: top-8 ids **0 mismatches**, attention <1e-5, worst stage
+<=2e-3 except the known blk.3 q4 cluster; **36,476.8 ms = 449 tok/s** (GPU 25,225.4), chunk
+1 398. Attention-only was 1,389/953.
+
+True 48 visits, 16K: prelude 0-5, core x3, postlude 18-23, 48 slots, block banks, full
+control path. 16-token check: **all 48 visits cos 1.0, 0 id mismatches**, worst 1.477e-2
+(blk.3 q4 cluster). **62,718.3 ms = 261 tok/s** (GPU 51,430.2), 8.40 GB; 1.72x the 24-layer
+pass-0 wall. 48-slot checkpoint + chunk 1 are not implemented yet.
+
+Projection `wall_c = 53.34 + 9.38*(c+1)` s per 16K chunk: 64K 307 s/213 tok/s; 128K 764 s/171;
+**500K 6,306 s = 105 min = 79 tok/s**. Projection, not a run.
+
+500K fit edge: 8 global slots 5.24 GB + 40 full SWA slots 26.2 GB vs 9.26 GB idle. Ring-
+buffer SWA to 1,088 keys (56 MB) + share global 11/17 (8->4 slots, 2.62 GB) gives 2.68 GB
+KV and **~8.0 GB total**, which fits. SWA ring and the 11/17 share are the next two kernels.
 
 ## 1. Hardware and model
 
@@ -632,12 +652,17 @@ top-8 (92 us -> 7.8 us/visit, 4.4 ms/token saved). Timestamps are dead on this d
 (`timestampValidBits=0`), so the profile uses isolated dispatches/ablation; `gpu.rs` now
 detects it instead of hanging.
 
-M14 final build: **1-key 25.96 ms GPU / 26.71 ms total = 37.434 tok/s** (token 149877,
-top5 exact, cos 0.9999463); **real `--ctx 4096` timing graph 30.65 / 31.51 ms = 31.732
-tok/s**. Rejected on measurement: bias table, smem K/V tiles, compute-only barrier, NVFP4
-packed codebook, 64 MB staging. Kept: Q8_0 warp dense (1.75x, <=3.6e-7) and control
-interleave (12 -> 4 barriers per pass>0 visit). The ablation hunter is refreshing the final
-profile table. No 50 claim.
+M14 final profile (timestamps are dead on this driver; isolated dispatches + category
+ablations): MoE **12.6 ms** (gate/up 104 us at 118 GB/s, down 145 us at 82 GB/s per visit),
+dense 4.5, attention 3.2 stub / 4.7 at 4K, control 2.4, head 2.74 (246 MB, ~91 GB/s),
+barrier/sync ~7 ms (~1400 tiny dispatches). Wins: parallel router 92 -> 7.8-9.4 us/visit
+(4.4 ms/token), warp head ~6 -> 1-2.7 ms, Q8_0 warp 1.75x, barrier regrouping 35.19 ->
+32.27, O/wsum fusions, control 12 -> 4 barriers. Rejected: bias table, smem K/V,
+compute-only barrier, NVFP4 codebook, 64 MB staging.
+
+**Next levers:** apply the warp remap that gave dense 1.75x to the expert kernels (six
+dequant types, dynamic expert base; Q2_0 down first), head rows/WG + shared block scales
+(floor 0.8 ms), and 3-Q-heads-per-KV attention. No 50 claim.
 
 Commands:
 
@@ -669,13 +694,14 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**; Q8_0 warp
-   1.75x + control interleave 12->4 barriers kept; five speculative changes rejected.
-   Ablation profile refresh running. No 50 claim.
+3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**. Profile:
+   MoE 12.6 ms (82-118 GB/s), dense 4.5, attention 4.7, control 2.4, head 2.74,
+   barrier/sync ~7. M15: warp-remap expert kernels (Q2_0 down first), head rows/WG,
+   3Q/KV attention. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
-   prefill:** 4-layer full MoE 16K = 4,495 tok/s; 24-layer attention-only 1,389. The
-   24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
-   Full chunked 500K still pending.
+   prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
+   projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share
+   (2.68 GB KV, ~8.0 GB total), 48-slot checkpoint, chunk 1, 64K/128K/500K run.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
@@ -745,9 +771,9 @@ illegal), but the shared-KV byte budget is the new opening.
 
 **Global cross-pass KV sharing** is a real 32K win: it halves global KV at **+6.3% PPL**
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
-(50.4%)** with a flat-memory device hang. But **chunked prefill works**: 4-layer full
-FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389. The 24-layer
-MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
+(50.4%)** with a flat-memory device hang. But **chunked prefill works**: 24-layer full MoE
+16K = **449 tok/s**; **48 visits 16K = 261 tok/s**; 500K projection **105 min / 79 tok/s**.
+Remaining: SWA ring + 11/17 share (2.68 GB KV, ~8.0 GB total) and the 48-slot checkpoint.
 
 The Rust engine runs the true 48 visits; the **1-key graph is 37.434 tok/s** and the
 **real 4K timing graph is 31.732 tok/s**, with exact token/top5. Q8_0 warp and control
