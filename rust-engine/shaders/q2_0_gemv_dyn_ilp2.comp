@@ -1,0 +1,94 @@
+#version 450
+
+// Q2_0 down GEMV, dynamic expert id, 28 rows per workgroup, TWO rows per thread.
+// Each thread owns (row r, block b) and (row r+14, block b), so the four x values of
+// a byte are loaded once and used for both rows (8 FMAs per 4 loads) and each thread
+// has two independent accumulator chains. Halves the shared-x reads and the thread
+// count versus the 14-row kernel; the 28-row *batch* variant (one row per thread,
+// two serial batches) was neutral, so this isolates the ILP part.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared float xs[1152];
+shared float red0[256];
+shared float red1[256];
+
+const uint ROWS_PER_WG = 28u;
+const uint BATCH = 14u;
+const uint BLOCK_U32 = 5u;
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 1152u; i += 256u) { xs[i] = x[e * p.x_stride + i]; }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * ROWS_PER_WG + local_row;
+    uint row1 = row0 + BATCH;
+    bool v0 = local_row < BATCH && row0 < p.n_rows;
+    bool v1 = local_row < BATCH && row1 < p.n_rows;
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    if (v0 || v1) {
+        uint wrow = ids[e] * p.rows_per_expert;
+        uint base0 = ((wrow + row0) * p.n_blocks + b) * BLOCK_U32;
+        uint base1 = ((wrow + row1) * p.n_blocks + b) * BLOCK_U32;
+        uint a0 = 0u, a1 = 0u, a2 = 0u, a3 = 0u, a4 = 0u;
+        uint b0 = 0u, b1 = 0u, b2 = 0u, b3 = 0u, b4 = 0u;
+        float d0 = 0.0, d1 = 0.0;
+        if (v0) { a0 = w[base0]; d0 = unpackHalf2x16(a0).x; a1 = w[base0+1u]; a2 = w[base0+2u]; a3 = w[base0+3u]; a4 = w[base0+4u]; }
+        if (v1) { b0 = w[base1]; d1 = unpackHalf2x16(b0).x; b1 = w[base1+1u]; b2 = w[base1+2u]; b3 = w[base1+3u]; b4 = w[base1+4u]; }
+        float p0 = 0.0, p1 = 0.0, p2 = 0.0, p3 = 0.0;
+        float q0 = 0.0, q1 = 0.0, q2 = 0.0, q3 = 0.0;
+        uint xb = b * 64u;
+        for (uint bi = 0u; bi < 16u; ++bi) {
+            uint xo = xb + bi * 4u;
+            float x0 = xs[xo], x1 = xs[xo + 1u], x2 = xs[xo + 2u], x3 = xs[xo + 3u];
+            uint wa = bi < 2u ? (a0 >> 16u) : bi < 6u ? a1 : bi < 10u ? a2 : bi < 14u ? a3 : a4;
+            uint wb = bi < 2u ? (b0 >> 16u) : bi < 6u ? b1 : bi < 10u ? b2 : bi < 14u ? b3 : b4;
+            uint sh = bi < 2u ? bi * 8u : ((bi - 2u) & 3u) * 8u;
+            uint ba = (wa >> sh) & 0xFFu;
+            uint bb = (wb >> sh) & 0xFFu;
+            if (v0) {
+                p0 += float(int(ba & 3u) - 1) * x0;
+                p1 += float(int((ba >> 2u) & 3u) - 1) * x1;
+                p2 += float(int((ba >> 4u) & 3u) - 1) * x2;
+                p3 += float(int((ba >> 6u) & 3u) - 1) * x3;
+            }
+            if (v1) {
+                q0 += float(int(bb & 3u) - 1) * x0;
+                q1 += float(int((bb >> 2u) & 3u) - 1) * x1;
+                q2 += float(int((bb >> 4u) & 3u) - 1) * x2;
+                q3 += float(int((bb >> 6u) & 3u) - 1) * x3;
+            }
+        }
+        acc0 = d0 * ((p0 + p1) + (p2 + p3));
+        acc1 = d1 * ((q0 + q1) + (q2 + q3));
+    }
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    barrier();
+    if (tid < BATCH) {
+        float s0 = 0.0, s1 = 0.0;
+        uint rb = tid * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) { s0 += red0[rb + i]; s1 += red1[rb + i]; }
+        uint r0 = wg * ROWS_PER_WG + tid;
+        if (r0 < p.n_rows) { y[e * p.n_rows + r0] = s0; }
+        uint r1 = r0 + BATCH;
+        if (r1 < p.n_rows) { y[e * p.n_rows + r1] = s1; }
+    }
+}

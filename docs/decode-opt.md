@@ -363,6 +363,36 @@ not-built `ffn_in`-as-mix-input (0.2 ms) and mix+norm for pass 0 (0.12 ms). Real
 was not re-measured (no low-VRAM window; 41 attempts failed at 5.6-7.1 GB); neither
 fusion touches the attention path, so the committed 31.732 stands.
 
+## M18: down experts are latency-bound; two rows per thread is 2x
+
+M17 left the down GEMVs as the slowest expert kernels (Q2_0 99-101 GB/s, NVFP4
+82 GB/s). Four structural variants were built with the same dequant math and dynamic
+expert base, all compared against the shipped kernel on the full layer output:
+
+| variant | Q2_0 down | NVFP4 down | verdict |
+|---|---:|---:|---|
+| shipped (14 rows/WG, one row per thread) | 0.0698 ms / 99.9 GB/s | 0.1446 ms / 82.6 GB/s | reference |
+| **ILP2: 28 rows/WG, two rows per thread** | **0.0337 ms / 206.8 GB/s** | 0.2020 ms / 59.1 GB/s | **Q2_0 2.07x, NVFP4 -40%** |
+| shared 256-entry dequant LUT | 0.0839 ms / 83.0 GB/s | - | -22% |
+| 128 threads / 7 rows (occupancy probe) | 0.0736 ms / 94.7 GB/s | - | -6% |
+
+The ILP2 kernel is **bit-identical** to the shipped one (max_abs 0.0 over the full
+2304 rows x 8 experts for both layers 0 and 20) because it keeps the per-row
+accumulator split (a0..a3) and the same final combine. The win is instruction-level
+parallelism: two independent 64-value chains per thread plus the sixteen x values of
+a block loaded once for both rows. The 14-row *batch* variant (same one-row-per-thread
+mapping, two serial batches) was neutral, and the LUT and 128-thread variants are
+slower, so the limit is neither bytes, instructions, nor occupancy: it is the single
+dependent chain per thread.
+
+NVFP4 is the exception: the same ILP2 structure is 40% slower. Its inner loop carries
+the ue4m3 scale decode and the codebook lookups, so doubling the rows per thread
+doubles the live registers and the serialized per-row work; the shipped fast2 stays.
+
+Q2_0 is 17 of the 24 layers, so this is the one that matters. It is wired into
+`build_layer_w` (28-row grid); the graph token/timing re-validation is pending the next
+low-VRAM window (M5 holds the new `.gpu-owner-m5` lock).
+
 ## Reproduce
 
 ```powershell
