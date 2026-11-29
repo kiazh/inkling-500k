@@ -2080,7 +2080,9 @@ prefill is the measured c30 checkpoint (loaded, not re-run).
 Measured 499,995 context, 256 tokens: **3.13 tok/s greedy** (p50 319 ms, p95
 325 ms, device 8.27 GB), **2.99 tok/s sampled** (0.7/0.9, p50 324 ms). The M6
 baseline is 0.218 tok/s (14.4x). At the c7 114,688 checkpoint, 128 tokens:
-**4.38 tok/s** (10.6x the 0.413 tok/s M6 128K baseline).
+**4.38 tok/s** (10.6x the 0.413 tok/s M6 128K baseline). Step-1 A/B there, same
+bank/grouping/visits: slow attn_prefill_1 1.75 tok/s (561 ms) vs fast 4.38
+(218 ms) = 2.50x.
 
 Fast attention is bit-identical: at 16K c0, slow repeat cos 1.0; fast vs slow
 max_abs 6.890e-5, cos 1.000000000. The dynamic FFN (slot bank + `_dyn_fast`
