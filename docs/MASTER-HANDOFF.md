@@ -755,6 +755,15 @@ per-visit cost: ~1.6 ms/token -> ~23.7 ms, **~42 tok/s**; not claimed. Last meas
 **25.28 ms / 38.423 1-key**, **31.732 real 4K**. Commits `0de26e4`, `1114100`, `3b30a72`,
 `23e3282`, `5a2ca4d`, `e788735`. No 50 claim.
 
+M19 native verify: suffix oracle cap is **1.28 tokens/step** at K=8 (42.5% of steps have no
+match; cheating selector 1.443). 100 tok/s needs **2.29x**, so no suffix drafter can reach it.
+Weight reads do share (M=1 vs M=8: 1.006-1.025x on real GEMM), but 500K attention is
+compute-bound (~14 ms dots vs 18 ms read); 4 queries ~4x dots for the same read, so per
+accepted token the pass is worse. Realistic 1.0-1.2x at 4K and <1x at 500K; the merged
+verify engine was not built. A **trained drafter >=2.3 tokens/step** or a weight-byte cut is
+required. `--verify-bench` is ready for such a drafter. Commits `b962473`, `df03e68`.
+No 50/100 claim.
+
 Commands:
 
 ```powershell
@@ -814,6 +823,8 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 11. Expert cache: 4 GiB covers ~96% of requests but only 58% of weights; replay 16.4
     MB/token / 1.3 ms; serial model **28.5 tok/s**. Predictors <60%, exact match <1%;
     do not pin all 3x core. This supports a ~30 tok/s ceiling, not 40/50.
+12. Native verify: suffix cap **1.28 tokens/step**; 100 needs **2.29x**. Not built;
+    trained drafter >=2.3 tokens/step or weight cut required. No 50/100 claim.
 
 ## 8. Budget, constraints, do-not-claims
 
