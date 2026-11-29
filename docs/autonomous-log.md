@@ -1856,10 +1856,11 @@ Measured (mean union-softmax error / union bytes):
   3.29%/32.92%. Generalizes within 0.06 pt.
 
 Ruled out by measurement: (a) coarse-then-exact-q4-rerank: q4 K is 72 B/key, so a 15%/head
-candidate (32.7% union) costs 2.95 ms of K and totals ~6.1 ms for an 8.5% selection, worse
-than pq88w's 6.18 ms/4.82%; rerank only wins below ~5.5% candidates. (b) block means as a
-ranker: cand recall 0.31-0.39 at 20-25% budget (random 0.25), 14.6-17.8% error. (c)
-additive 4+4-bit at 8 B: 5.05%, worse than one 8-bit stage and inherits the 4-bit tail.
+candidate (32.8% union) costs 2.95 ms of K and the best rerank point is 5.13% at 7.08 ms
+versus pq88w's 4.82% at 6.18 ms (the cheap pq84 rerank is 8.38% at 6.09 ms); rerank only
+wins below a ~5.5% candidate union. (b) block means as a ranker: cand recall 0.31-0.39 at
+20-25% budget (random 0.25), 14.6-17.8% error. (c) additive 4+4-bit at 8 B: 5.05%, worse
+than one 8-bit stage and inherits the 4-bit tail.
 
 Gate: target (<=5% at f=10-25%, <=2 ms scan) PASSES at pq88w f=10% (2.02 ms, 4.82%, union
 23.05%); the 8 ms attention gate is met on paper at f=15% (7.92 ms) but the 255 GB/s union
