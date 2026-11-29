@@ -1,0 +1,50 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 9 s
+  bank: 24 / 24 layers, host store 4.21 GB, 11 s
+  bank ready: 4.21 GB host store written, 11 s
+  two-pass attention: scores 48.1 MB, blocks 245, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 1, chunks 1
+  total setup 13.4 s, allocated 12.53 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+score h 0 max    8.430 sumexp    635.458 sink 7.253 peakw 0.002                 keys>1e-6 495680 keys>1e-9 499996 mass top8blk 0.068161 top32blk 0.213524 blk1e-7 245
+score h 1 max   17.684 sumexp      9.839 sink 10.766 peakw 0.102                 keys>1e-6  24067 keys>1e-9 201029 mass top8blk 0.466481 top32blk 0.714507 blk1e-7 245
+score h 2 max    9.982 sumexp    318.217 sink 8.090 peakw 0.003                 keys>1e-6 499605 keys>1e-9 499996 mass top8blk 0.076633 top32blk 0.201368 blk1e-7 245
+score h 3 max   26.909 sumexp      1.487 sink 9.171 peakw 0.672                 keys>1e-6   3739 keys>1e-9 124141 mass top8blk 0.972248 top32blk 0.984553 blk1e-7 244
+score h 4 max   18.622 sumexp     14.175 sink 8.593 peakw 0.071                 keys>1e-6  89093 keys>1e-9 418656 mass top8blk 0.254681 top32blk 0.478831 blk1e-7 245
+score h 5 max   15.307 sumexp     44.308 sink 7.109 peakw 0.023                 keys>1e-6 240129 keys>1e-9 494184 mass top8blk 0.207443 top32blk 0.443139 blk1e-7 245
+score h 6 max    9.002 sumexp    449.794 sink 8.325 peakw 0.002                 keys>1e-6 427193 keys>1e-9 499996 mass top8blk 0.082944 top32blk 0.239330 blk1e-7 245
+score h 7 max   12.770 sumexp     60.186 sink 7.338 peakw 0.017                 keys>1e-6 269469 keys>1e-9 489078 mass top8blk 0.088225 top32blk 0.251224 blk1e-7 245
+score h 8 max   10.327 sumexp    125.831 sink 5.925 peakw 0.008                 keys>1e-6 429253 keys>1e-9 499995 mass top8blk 0.085065 top32blk 0.227869 blk1e-7 245
+score h 9 max   12.205 sumexp     25.052 sink 8.014 peakw 0.040                 keys>1e-6 126821 keys>1e-9 443201 mass top8blk 0.239771 top32blk 0.442594 blk1e-7 245
+score h10 max    8.998 sumexp     97.063 sink 7.315 peakw 0.010                 keys>1e-6 452835 keys>1e-9 499996 mass top8blk 0.117002 top32blk 0.260860 blk1e-7 245
+score h11 max    8.457 sumexp    272.708 sink 7.850 peakw 0.004                 keys>1e-6 475126 keys>1e-9 499996 mass top8blk 0.091037 top32blk 0.255133 blk1e-7 245
+score h12 max    8.394 sumexp    746.729 sink -1.804 peakw 0.001                 keys>1e-6 499913 keys>1e-9 499996 mass top8blk 0.070313 top32blk 0.238952 blk1e-7 244
+score h13 max    7.393 sumexp    975.405 sink 10.018 peakw 0.001                 keys>1e-6 499824 keys>1e-9 499996 mass top8blk 0.056711 top32blk 0.189979 blk1e-7 245
+score h14 max    8.224 sumexp    548.732 sink -0.277 peakw 0.002                 keys>1e-6 499953 keys>1e-9 499996 mass top8blk 0.057549 top32blk 0.192258 blk1e-7 245
+score h15 max   12.121 sumexp   1349.821 sink 8.702 peakw 0.001                 keys>1e-6 498463 keys>1e-9 499996 mass top8blk 0.058501 top32blk 0.189297 blk1e-7 245
+score h16 max   11.385 sumexp   1981.583 sink 8.598 peakw 0.001                 keys>1e-6 498945 keys>1e-9 499996 mass top8blk 0.048058 top32blk 0.174017 blk1e-7 245
+score h17 max    8.447 sumexp    809.674 sink 7.937 peakw 0.001                 keys>1e-6 499953 keys>1e-9 499996 mass top8blk 0.062162 top32blk 0.175531 blk1e-7 245
+score h18 max   14.952 sumexp     22.292 sink 7.228 peakw 0.045                 keys>1e-6 180098 keys>1e-9 483650 mass top8blk 0.257828 top32blk 0.466545 blk1e-7 245
+score h19 max   19.793 sumexp     11.633 sink 8.915 peakw 0.086                 keys>1e-6  65911 keys>1e-9 373380 mass top8blk 0.559145 top32blk 0.728296 blk1e-7 245
+score h20 max   20.641 sumexp      9.061 sink 8.727 peakw 0.110                 keys>1e-6  51244 keys>1e-9 334881 mass top8blk 0.377997 top32blk 0.640384 blk1e-7 245
+score h21 max    9.707 sumexp    221.519 sink 7.719 peakw 0.005                 keys>1e-6 474342 keys>1e-9 499995 mass top8blk 0.139275 top32blk 0.403517 blk1e-7 245
+score h22 max    9.564 sumexp   1989.689 sink 8.059 peakw 0.001                 keys>1e-6 499991 keys>1e-9 499996 mass top8blk 0.058330 top32blk 0.207204 blk1e-7 245
+score h23 max   10.380 sumexp   1348.406 sink 8.742 peakw 0.001                 keys>1e-6 499595 keys>1e-9 499996 mass top8blk 0.090600 top32blk 0.281312 blk1e-7 245
+score summary: worst-case blocks for 1-1e-7 = 245 (501760 keys)

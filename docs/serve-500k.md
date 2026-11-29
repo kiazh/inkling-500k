@@ -1,13 +1,12 @@
 # serve-500k: persistent 500K Q&A with a 4 GiB GPU expert bank
 
-Status: 2026-11-29. **Measured.** The 499,995-context decode now runs at
-**8.84 tok/s** (p50 102 ms, p95 107 ms, 3 questions x 256 tokens), up from
-4.05 tok/s (236 ms) and 3.13 tok/s (320 ms) earlier today. Device 8.31 GB,
-4 GiB GPU expert bank, cold 42.4 MB/token, top-8 grouping on the GPU. The
-two-pass attention is still 44.8 ms on the isolated 500K visit bench and ~41 ms
-in the token. **Gate 1 (<=106 ms, >=9.4 tok/s) is on the p50 (102 ms) but not on
-the mean (8.84, 113 ms)**: ~10 slow tokens carry cold expert misses
-(70-100 MB/token), the rest are 99-103 ms. Gates 2-3 are not met. No 50 claim.
+Status: 2026-11-29. **Measured.** The 499,995-context decode runs at
+**10.98 tok/s** (p50 80 ms, p95 85 ms, 3 questions x 256 tokens), from 4.05
+tok/s (236 ms) before Task 2 and 3.13 tok/s (320 ms) at the start of the day.
+Device 8.31 GB, 4 GiB GPU expert bank, cold 42-72 MB/token, top-8 grouping on
+the GPU. **Gate 1 (>=9.4 tok/s) is met**; gate 2 (13.2 tok/s = 76 ms) is 15 ms
+away on the mean (80 ms p50). Attention is 26.1 ms of the token (the 20 ms gate
+is 6 ms away) and the non-attention visit graph is ~48 ms. No 50 claim.
 
 ## Two-pass attention (Task 1)
 
@@ -87,6 +86,44 @@ Remaining in the 102 ms token: global attention ~41 ms (V sum 30, scores 10),
 router ~20, ctrl ~18, FFN ~30, pre/post ~15, head ~6. The next representation
 is the sparse/top-k V sum for the 500K softmax (attention gate <=20 ms), then
 fusing the FFN/copy phases.
+
+## Task 2c: the 500K V sum (measured)
+
+The softmax is **not** sparse at 500K. `--dump-scores` runs one real token and
+reports the per-head pass-A distribution over 499,996 keys: 18 of 24 heads have
+180K-500K keys above 1e-6 weight, the top 32 blocks (64K keys) hold only
+17-73% of the mass, and reaching 1-1e-7 needs **all 245 blocks** on every head.
+A top-k V sum therefore cannot hold cos >= 0.99999; the representation was
+rejected by measurement before it was built.
+
+The V sum was latency-bound, not bandwidth-bound: pass A streams the same 80 B
+per-key q4 layout at 121 GB/s, the V sum ran at 42 GB/s. Pass A reads 20 words
+per key in parallel; the V loop issued two dependent loads per key. Unrolling
+the key loop 8 deep (16 independent loads in flight) took the V sum from
+**3.78 to 1.50 ms** (107 GB/s):
+
+| pass | ms/visit |
+|---|---:|
+| A scores | 1.30 |
+| B1 stats block | 0.31 |
+| B2 stats reduce | 0.07 |
+| B3 V sum (8-key unroll) | **1.50** |
+| B4 V reduce | 0.09 |
+| one visit | **3.26** |
+| 8 visits | **26.1** (gate 20, 6 ms over) |
+
+Accumulation order is unchanged (keys still summed in order), so the A/B is
+unchanged: **fast2 vs fast1 max_abs 1.788e-5, cos 1.000000000** at 16K.
+
+| run | tok/s | p50 | p95 |
+|---|---:|---:|---:|
+| before Task 2b | 4.05 | 236 | 241 |
+| after dense GEMVs + SWA two-pass | 8.84 | 102 | 107 |
+| after V-sum unroll (`transcript-vsum`) | **10.98** | **80** | **85** |
+
+Remaining 80 ms: attention 26, non-attention visits ~48 (router, ctrl, FFN,
+pre/post), head ~6. Next: fold the block-stats pass into pass A (removes a
+48 MB re-read, ~3 ms), then fuse the router/ctrl/pre dispatches per visit.
 
 ## Measured
 

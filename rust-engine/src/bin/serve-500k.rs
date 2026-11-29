@@ -1839,6 +1839,69 @@ mod engine {
         Ok(())
     }
 
+    /// Real 500K score distribution: run one token, then dump pass-A scores and
+    /// report the per-head softmax mass held by the top key blocks.
+    #[allow(clippy::too_many_arguments)]
+    fn dump_scores(gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
+        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
+        g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
+        doc_ids: &[u32], ctx: usize) -> Result<()> {
+        let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
+        let xs = load_x_ids(g, t_embd, tok_norm, &[doc_ids[ctx - 1]], eps)?;
+        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, ctx, 0, 2)?;
+        tp.commit(gpu, &xs)?;
+        tp.wait(gpu)?;
+        let li = 5usize;
+        let nk = ctx + 1;
+        let (ps, _) = attn2.per_layer[li].as_ref().unwrap();
+        let sp = ScorePush { n_keys: nk as u32, max_keys: attn2.max_keys as u32,
+            n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
+            scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(ctx, TAU_ALPHA) as f32,
+            query_pos: ctx as u32, n_rep: 3 };
+        gpu.run(|cmd| {
+            gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((nk + 255) / 256) as u32, NKV as u32, 1));
+        })?;
+        let sink = dl_f32(gpu, &chain.acts.dsink, 24)?;
+        let bk = 2048usize;
+        let nb = (nk + bk - 1) / bk;
+        let mut all_keys = Vec::new();
+        for h in 0..24usize {
+            let bytes = gpu.download_range(&attn2.scores, (h * attn2.max_keys * 4) as u64,
+                (nk * 4) as u64)?;
+            let sc = bytes_to_f32(&bytes);
+            let mx = sc.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+            let mut blocks = vec![0f64; nb];
+            let mut n1e6 = 0usize;
+            let mut k1e6 = 0usize;
+            let mut tot = 0f64;
+            for (i, &v) in sc.iter().enumerate() {
+                let w = ((v - mx) as f64).exp();
+                blocks[i / bk] += w;
+                tot += w;
+                if w > 1e-6 { n1e6 += 1; }
+                if w > 1e-9 { k1e6 += 1; }
+            }
+            let den = tot + ((sink[h] - mx) as f64).exp();
+            blocks.sort_by(|a, b| b.partial_cmp(a).unwrap());
+            let mut cum = 0f64;
+            let mut n7 = 0usize;
+            let mut f8 = 0f64;
+            let mut f32b = 0f64;
+            for (i, &b) in blocks.iter().enumerate() {
+                cum += b / den;
+                if i == 7 { f8 = cum; }
+                if i == 31 { f32b = cum; }
+                if cum < 1.0 - 1e-7 { n7 = i + 1; }
+            }
+            eprintln!("score h{h:2} max {mx:8.3} sumexp {tot:10.3} sink {:.3} peakw {:.3}                 keys>1e-6 {n1e6:6} keys>1e-9 {k1e6:6} mass top8blk {f8:.6} top32blk {f32b:.6} blk1e-7 {n7}",
+                sink[h], 1.0 / den);
+            all_keys.push((n1e6, k1e6, n7));
+        }
+        let n7max = all_keys.iter().map(|v| v.2).max().unwrap_or(0);
+        eprintln!("score summary: worst-case blocks for 1-1e-7 = {n7max} ({} keys)", n7max * bk);
+        Ok(())
+    }
+
     pub fn serve_main() -> Result<()> {
         let args: Vec<String> = std::env::args().collect();
         if args.iter().any(|a| a == "--test-cache") { return test_cache(); }
@@ -2244,6 +2307,11 @@ mod engine {
                 ABL.store(bit, std::sync::atomic::Ordering::Relaxed);
                 eprintln!("ablate: {name}");
             } else { eprintln!("unknown ablation {name}"); }
+        }
+        if flag(&args, "--dump-scores") {
+            dump_scores(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
+            return Ok(());
         }
         if flag(&args, "--check-swa") {
             check_swa(&gpu, &chain, &attn2, ctx)?;

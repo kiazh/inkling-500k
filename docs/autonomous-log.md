@@ -2190,3 +2190,23 @@ carry cold expert misses (70-100 MB/token). Remaining: global attention 41 ms
 No 50 claim. Raw: results/raw/serve-500k/bench-vseg*.txt, bench-mats.txt,
 bench-visits.txt, graph48-health.txt, check-gemv.txt, check-swa.txt,
 check16k-gemv.txt, run73-gemv2-*, transcript-gemv2.txt.
+
+## 2026-11-29 - serve-500k Task 2c: V sum 3.78 -> 1.50 ms, 10.98 tok/s
+
+Measured the 500K softmax before building sparsity: `--dump-scores` on a real
+token shows it is NOT concentrated. 18/24 heads have 180K-500K keys above 1e-6
+weight, top-32 blocks (64K keys) hold 17-73% of the mass, and 1-1e-7 needs all
+245 blocks on most heads. A top-k V sum would not hold cos >= 0.99999, so the
+representation is rejected by data. The V sum was latency-bound: pass A streams
+the same 80 B/key q4 layout at 121 GB/s while the V loop ran 42 GB/s with two
+dependent loads per key. Unrolling the key loop 8 deep (16 loads in flight)
+gives 1.50 ms (107 GB/s); one visit 5.60 -> 3.26 ms, 8 visits 44.8 -> 26.1 ms.
+Accumulation order unchanged; 16K fast2 vs fast1 max_abs 1.788e-5 cos 1.0.
+
+Integrated decode: 10.98 tok/s, p50 80 ms, p95 85 ms, three questions x 256
+tokens (4.05 at the start of Task 2). Gate 1 (9.4 tok/s) met on the mean. Gate
+2 (13.2 tok/s / 76 ms) is 15 ms away: attention 26.1 ms (6 over its 20 ms gate)
+and non-attention visits ~48 ms. Next: fold block stats into pass A (removes a
+48 MB re-read) and fuse the router/ctrl/pre dispatches. No 50 claim. Raw:
+results/raw/serve-500k/dump-scores.txt, bench-attn2-unroll8.txt,
+check16k-unroll8.txt, run74-vsum-*, transcript-vsum.txt.
