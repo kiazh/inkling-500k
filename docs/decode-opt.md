@@ -464,6 +464,15 @@ for K+1, reporting the pass-cost ratio. It was not run: the 500K prefill owned t
 for the whole window (0.62 tok/s streamed decode, chunk 14/30 at 58 tok/s). It is the
 right instrument if the lever is revisited with a trained drafter or a shorter context.
 
+**The projected 100 tok/s path, separately and not as a claim.** The no-spec 500K
+component projection with sparse KV is 22.95 ms = 43.6 tok/s. Applying the maximum
+suffix multiplier (1.28x, itself conditional on a free pass) gives **55.8 tok/s**. The
+4 GiB expert cache and read-side sparse reduce the *base* cost, not the multiplier. To
+reach 100 tok/s the multiplier would have to be **2.29x**, i.e. >=2.29 accepted tokens
+per step on average; the suffix oracle reaches 1.29 and the future-knowledge ceiling
+1.44. That requires a trained drafter (the doc measures mainline DSpark at 1.1-1.2x),
+not a faster verify kernel. So the 100 path is not a verification-engineering problem.
+
 No 50/100 claim is made, and the lever is not integrated: its arithmetic ceiling is
 below the 1.15x keep gate once a pass costs more than a plain token.
 
