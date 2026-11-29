@@ -739,6 +739,7 @@ mod engine {
 
     struct DenseV {
         q: DMat, k: DMat, v: DMat, rel: DMat, sink: DMat, gate: DMat, o: DMat, router: DMat,
+        ctrl: Vec<DMat>,
     }
 
     #[repr(C)]
@@ -756,7 +757,8 @@ mod engine {
     fn clone_dense(d: &DenseV) -> DenseV {
         DenseV { q: clone_dmat(&d.q), k: clone_dmat(&d.k), v: clone_dmat(&d.v),
             rel: clone_dmat(&d.rel), sink: clone_dmat(&d.sink), gate: clone_dmat(&d.gate),
-            o: clone_dmat(&d.o), router: clone_dmat(&d.router) }
+            o: clone_dmat(&d.o), router: clone_dmat(&d.router),
+            ctrl: d.ctrl.iter().map(clone_dmat).collect() }
     }
 
     /// graph48's warp-coalesced GEMV kernels on serve's packed buffers. The
@@ -814,9 +816,64 @@ mod engine {
             let o = dense_mat(gpu, &l.o, &acts.dgated, &acts.do_, l.o.n_rows, l.o.k, "o")?;
             let rm = l.router.as_ref().ok_or_else(|| anyhow::anyhow!("no router"))?;
             let router = dense_mat(gpu, rm, &acts.dfn, &acts.dlogits, 128, 2304, "router")?;
-            out.push(DenseV { q, k, v, rel, sink, gate, o, router });
+            let mut ctl = Vec::with_capacity(16);
+            if let Some(cg) = l.loop_gpu.as_ref() {
+                for j in 0..4usize {
+                    ctl.push(dense_mat(gpu, &cg.down_cur[j], &acts.dfin, acts.dctrld.as_ref().unwrap(),
+                        cg.down_cur[j].n_rows, cg.down_cur[j].k, "ctrl_down_cur")?);
+                    ctl.push(dense_mat(gpu, &cg.down_msg[j], &acts.dpost, acts.dctrld2.as_ref().unwrap(),
+                        cg.down_msg[j].n_rows, cg.down_msg[j].k, "ctrl_down_msg")?);
+                    ctl.push(dense_mat(gpu, &cg.gain[j], acts.dctrld.as_ref().unwrap(), &acts.dfn,
+                        cg.gain[j].n_rows, cg.gain[j].k, "ctrl_gain")?);
+                    ctl.push(dense_mat(gpu, &cg.forget[j], acts.dctrld.as_ref().unwrap(), &acts.dffnout,
+                        cg.forget[j].n_rows, cg.forget[j].k, "ctrl_forget")?);
+                }
+            }
+            out.push(DenseV { q, k, v, rel, sink, gate, o, router, ctrl: ctl });
         }
         Ok(out)
+    }
+
+    /// `record_ctrl` with the four 64x2304 F32 projections on f32_gemv instead
+    /// of the prefill GEMM at m=1; same ops, same order.
+    #[allow(clippy::too_many_arguments)]
+    fn record_ctrl_v(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, dv: &DenseV,
+        acts: &Acts, m: usize, j: usize, pass: i32) {
+        let cg = l.loop_gpu.as_ref().expect("loop control");
+        let mp = MixPush { n: 2304, n_states: 2, n_queries: 1, n_tokens: m as u32,
+            eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
+        let msg_pipe = if pass == 1 { &cg.msg_p1[j] } else { &cg.msg_p2[j] };
+        gpu.dispatch(cmd, msg_pipe, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
+        gpu.barrier(cmd);
+        if j < 3 {
+            gpu.cmd_copy(cmd, &acts.dmix, (j * m * 2304 * 4) as u64, &acts.dfin, 0,
+                (m * 2304 * 4) as u64);
+            gpu.barrier(cmd);
+        }
+        let pp = PairInvPush { n: 2304, n_tokens: m as u32, eps: l.eps };
+        gpu.dispatch(cmd, &cg.pair, bytemuck::bytes_of(&pp), (m as u32, 1, 1));
+        gpu.barrier(cmd);
+        if !dv.ctrl.is_empty() {
+            dense_or_old(gpu, cmd, &dv.ctrl[j * 4], &cg.down_cur[j], m);
+            dense_or_old(gpu, cmd, &dv.ctrl[j * 4 + 1], &cg.down_msg[j], m);
+        } else {
+            cg.down_cur[j].dispatch(gpu, cmd, m);
+            cg.down_msg[j].dispatch(gpu, cmd, m);
+        }
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &cg.add, bytemuck::bytes_of(&StorePush { n: (m * 64) as u32 }), grid64(m * 64));
+        gpu.barrier(cmd);
+        if !dv.ctrl.is_empty() {
+            dense_or_old(gpu, cmd, &dv.ctrl[j * 4 + 2], &cg.gain[j], m);
+            dense_or_old(gpu, cmd, &dv.ctrl[j * 4 + 3], &cg.forget[j], m);
+        } else {
+            cg.gain[j].dispatch(gpu, cmd, m);
+            cg.forget[j].dispatch(gpu, cmd, m);
+        }
+        gpu.barrier(cmd);
+        let ap = CtrlApplyPush { n: 2304, n_tokens: m as u32 };
+        gpu.dispatch(cmd, &cg.apply[j], bytemuck::bytes_of(&ap), grid64(m * 2304));
+        gpu.barrier(cmd);
     }
 
     /// `record_post` with the O GEMV on the fast kernel; same ops, same order.
@@ -1065,7 +1122,7 @@ mod engine {
         if v.pass > 0 && !abl(A_CTRL) {
             let js: &[usize] = if l.is_swa { &[0] } else { &[0, 1, 2] };
             for _ in 0..rn(R_CTRL) {
-            for &j in js { l.record_ctrl(gpu, cmd, acts, 1, j, v.pass); }
+            for &j in js { record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, j, v.pass); }
             }
             gpu.barrier(cmd);
         }

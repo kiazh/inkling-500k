@@ -1,15 +1,12 @@
 # serve-500k: persistent 500K Q&A with a 4 GiB GPU expert bank
 
-Status: 2026-11-29 (step 2/4). **Measured.** 499,995-context decode:
-**11.55 tok/s, p50 76 ms, p95 78 ms** (3 x 256 tokens), 5 GiB expert bank
-(3.60 GB pin + 30 tail slots/layer), device 9.39 GB, cold **12.8-18.7
-MB/token** (was 40.9-51.8). Attention 25.3 ms (block stats folded into pass A,
-cos 1.0). The visit graph is **not dispatch-bound**: repeating the router block
-5x costs 16 us/block, i.e. ~5 us per dispatch, so fusing the 3 router kernels
-buys at most 0.8 ms/token, and the 20 ms ablation delta for that phase was an
-artifact of the dependency chain. Gate 2 (13.2 tok/s / 76 ms) is met on p50
-(76 ms) but not on the mean (11.55). 25 tok/s needs a new visit representation,
-not more fusion in this graph. No 50 claim.
+Status: 2026-11-29 (ctrl fixed). **Measured.** 499,995 decode: **13.26 tok/s,
+p50 65 ms, p95 67 ms** (3 x 256 tokens), device 9.39 GB, cold 16-20 MB/token.
+Gate 2 (13.2 tok/s / 76 ms) is met on the mean. ctrl fell from **11.8 to
+2.62 ms** by putting its four 64x2304 F32 projections on f32_gemv (the same
+prefill-GEMM-at-1-row pathology as q/k/v); in-graph baseline 78.1 -> 66.6 ms.
+Attention 25.3 (202 GB/s of 255), projections ~9 (already at the machine
+rate: ~1.5 GB/token of dense weights), FFN 8.1, copies ~3. No 50 claim.
 
 ## Two-pass attention (Task 1)
 
