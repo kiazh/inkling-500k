@@ -63,9 +63,9 @@ the model. Use the 16K sibling below instead.
 `fixtures/qa-gt16k.json` and `.tsv` contain 10 questions whose supporting
 passages lie entirely within the first 16,384 tokens. The boundary was
 verified two ways: detokenizing the first 16,384 ids from
-`fixtures/prompt-500k.ids` and tokenizing `prompt[:62248]` both give exactly
-16,384 tokens. The last passage ends at token 15,854, so there is no
-boundary-edge ambiguity.
+`fixtures/prompt-500k.ids` yields exactly `prompt[:62248]`, and tokenizing that
+62,248-character prefix yields exactly 16,384 tokens. The last passage ends at
+token 15,854, so there is no boundary-edge ambiguity.
 
 | id | category | question | answer | tokens | depth |
 |---|---|---|---|---|---|
