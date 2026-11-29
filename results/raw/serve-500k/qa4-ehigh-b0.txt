@@ -1,0 +1,75 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500437, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+The user asks: In Volume I, Part Natasha's SonNatasha is the Natasha RoRostova.
+
+In the AnnaPavlovna soi AnnaAnnaAnnaSophia HelHelhelene Princess Mary PrinPrinMary prinprincess Prince Vas vasVasvasvasPrinceVas VasPrince vasoprinceVass Prince vas princevasoпринц vasoprincevasa princevaso: I need to answer in Russian, but user asked English question. Need know specifics from text. We have Natasha RoRo Rostova Rostov counCountess Count countCount Be beBe beBezuk Bebezuk oldcount Count of the Moscow estate and Anna MikMik MikMikAnna Anna mikanna mikmikanna... The French novel "War War war by LeoTolstoy: Prince VasVasPrince vaso princevaso prin vasprincevas Prince Vasvas PrinPrinPrinprincess Mary Natasha RoRoRostova.
+
+The user asks in English, but text WarWarwarbyLeoTolstoy ByleoLeo Leo Dostoevsky? Wait the prompt WAR_WARByleo Tolstoi by Leo Tolstolistown war and Peace by ... War war *the novel War and peace Prince VasVasPrince vaso princevaso prin vasprincevas Prinprincess Mary Rostova.
+
+The AnnaPavlovna soiAnna'ssoiree: The story NatashaRosto Son Natasha son Petya, SonSonsonya , Pety son_P ety"Do not mention names of the characters in answer unless they are mentioned by user or text? We need be accurate to WarWar By Leo Tolstoi.
+
+The AnnaPavlov
+```
+
+- question 90 tokens, answer 320; TTFT 6378 ms
+- decode 24.18 s = 13.20 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 152883, misses 4557, evictions 3837, cold 10591.37 MB (25.77 MB/tok)
+- KV +1.05 MB, end pos 500405; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+Prince Andrew BolAndreiBolbol BolBol bolbolt bolbols Prince andrew bolsa princebol boldly he is wounded and on-the battlefield at a few miles away from the enemy's lines, which are located in the area of Pousin or Zomber; I need to find exact location.
+
+The user asks: "Prince Andrew BolBol bolbolt? That Prince Natasha role Bol болbol bol bolsa princebol (Bolbold Prince) "Just before he had time to put out his hands..." The text says that's the ending of a scene where Prince Andrew was wounded in the shoulder and leg. I have to make sure no confusion or mistake, but user asks for name Andrei Bolbolt? Let me re-read bolBolbol: "Prince Andrew BolBoltBol is bolbols Prince)..." Wait user says 'Andrei BolBolt erbol bolsa princebolt. This is confusing in the original text maybe typo Prince Andrew's narration of his wound and saying, "I was wounded at Austerlitz? That sounds like anAusterAuster city name (1806-1812 campaign war between Russia andNapoleon BonNapoleonBon bon Bonbon French Emperor), but not sure.
+
+The user asks: 'Andrei BolBol bolbol bolbolt Prince Andrew BolBolt erbol bolsa princebolt? He's in the middle of a narrative scene where his brother is wNatasha Natasha Sonya SonSonSon ..." I need to re-read text: "Prince AndrewBolbols Prince No, he did not leave him
+```
+
+- question 81 tokens, answer 320; TTFT 5657 ms
+- decode 24.15 s = 13.21 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 149728, misses 4256, evictions 4256, cold 9861.71 MB (24.53 MB/tok)
+- KV +1.03 MB, end pos 500396; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user asks for count and names RostoRozhRostov CountIlya Childrennames, which requires lookup/research on the provided text. We have no tools listed beyond thinking 0
+CHAPTER XXVIII
+
+PrinNatasha Natnatasha natNatasha SonsonyaSonya SonsonnySon sonson natasha's"I am not afraid of anything! I always love and like... everything that happens to me in this world, but she doesn't know how much I suffer for her. And yet it all has happened so quickly: with the old man Prince Bol BolBol his father-in-Natasha RoRo Rostov SonSon sonsonSonsonny SonsonyaNatasha Natnatasha natnatasha natnat NathanNatasha Nat natNat natnats "I am not afraid of anything! I always love and like everything." She said, turning to her mother Mary Mary PrincessPrinprincessPrin Prin prinprin Prince Andrew Bolkonski bolBol BolbolboltBolBoltbolt bolbolbolsBol boldbolderPrinceAndrew Princeandrew prince Andrew Bolbolus Natasha RoRo Rostov the child's son who isBoris: "I am not afraid of anything! I always love and like everything." She said,Natasha Natnatasha natnatNat natnatNat Natnatasha (Son SonsonyaSonsonny Sonsonsonsonny sonSON SONsonic) in this world but she doesn't know how much I suffer for her. And the same time as NicholasRostov: "I am not afraid of my wife either! I want to beNatasha; NNatasha NatNAT natnatNat natnatnatasha Nat
+```
+
+- question 82 tokens, answer 320; TTFT 5737 ms
+- decode 24.05 s = 13.26 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 150717, misses 3651, evictions 3651, cold 8531.37 MB (21.17 MB/tok)
+- KV +1.03 MB, end pos 500397; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user wants a three-sentence summary War and Peace, Leo Leo Tolstoy |
+War princeVas Vas Prince Andrew BolBol Prince Andrew BolBolPrinceAndrew bolbolprinceandrew.
+
+I need to understand the plot of War and novel war story when it was written:1805 which is set in Russian Russia's1817 war with FranceNapoleon BonNapoleon BonBonbon French Revolution 1812 (Russian campaign, AlexanderAlexander Peter PaulPaul Peter PetersburgMoscow Moscow Moscowmoscow
+The main characters Prince VasVasPrinceAndrew BolBolBol Andrew Bolbolprinceandrew bol prince Andrew bol princeboltPrinceAndrew Bolbolprinceandrew.
+
+the protagonist PierrePierre BebezukBe bezuk PierreBeZuk be zuk bezbefuture Natasha RostovaNatasha Son SonSon, and the narrator's character Anna Princess MaryPrincessMary I should summarize three sentences: first sentence summary of setting/setting war era Peters1817 Napoleon BonBonnapoleon bonbon French Revolution Russia AlexanderAlexander Peter PaulPaulPeterPeters MoscowMoscowMoscowmoscow
+the story Prince VasVasPrince Andrew BolBol PrinceAndrew bolprinceandrewBolbol princebolt bold prince bolprincebol.
+
+The second plot event is the battleAusterAusterlitz-1805: The Battle of 1812 War and Peace by Leo Tolstoy,WarNapoleon BonBonnapoleon bonbon French Revolution1812 (Russian campaign AlexanderAlexanderPeter PaulPaul Peter Peters MoscowMoscowmoscow MoscowRussia RussiaMoscowموسكو><|message_model|><|content_text thinking="the story Prince Andrew BolprinceBolPrinceAndrew bol princebol
+```
+
+- question 78 tokens, answer 320; TTFT 5443 ms
+- decode 24.20 s = 13.18 tok/s; p50 65 ms, p95 69 ms
+- cache: hits 148600, misses 4232, evictions 4232, cold 9793.20 MB (24.54 MB/tok)
+- KV +1.02 MB, end pos 500393; allocated 13.36 GB
+

@@ -1,0 +1,67 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500437, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+The user asks: In Volume I, Part Natasha's SonNatasha is the Natasha RoRostova.
+
+In the AnnaPavlovna soi AnnaAnnaAnnaSophia HelHelhelene Princess Mary PrinPrinMary prinprincess Prince Vas vasVasvasvasPrinceVas VasPrince vasoprinceVass Prince vas princevasoпринц vasoprincevasa princevaso: I need to answer in Russian, but user asked English question. Need know specifics from text. We have Natasha<|end_message|><|message_model|><|content_text|>In AnnaPavlovna's soiree (Anna Scherer Anna Pavloviana), the Princess MaryPrinprincess PrinMary Prince Vas vasVasPrince vasoprincevas princevasoPrinceVas Princeton VasVas vasoprinпринц vaspríncipe-vassal Princevasa princevasi princevasprincevasosprinceVasa principePrinprincessMary prinprinc princeprincipeVasa:
+
+The key actions and Natasha's role in AnnaPavlovna's soiree are described as follows. The user asks "In Volume I, Part 1 Anna VasPrinceVasPrince vaspríncipe Prin Mary PrinceVas Princeton VasVasil vasoпринц PrincevasprincevasoprinprincePrinprincessmary prinprinc princeprincipeVasa:
+
+The key actions and the sceneAnna...the_Natasha is not in the drawing room with PrinMary or Helene. She comes in after a while, dancing and laughing Natasha's description as very pretty, which is often mentioned; but Prince VasPrinceVasprincevaspríncipe vas prinprincessPrin Mary's sister-in law (Lise RoRostova or BolBolPrince VasVasil vasoprin Prin
+```
+
+- question 90 tokens, answer 320; TTFT 6374 ms
+- decode 24.16 s = 13.20 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 153010, misses 4430, evictions 3710, cold 10334.49 MB (25.14 MB/tok)
+- KV +1.05 MB, end pos 500405; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+The user asks: "Where is Prince Andrew bolAndrei Bolbol AndrewbolusBolAndrew?" Wait, the Natasha Natasha at OtradOtradnoe. The scene of this book Chapter XXII in Moscow Mary MaryMarymaryMarymary...><|end_message|><message_user|><content_text={Labeled text: 'How does Prince AndrewBolAndrews BolbolAndrew? Where is he wounded, and when did<|end_message|><|message_model|><|content_text|>Prince Bol bol Andrei (Prince Andrew) was wounded in the Battle ofAusterAusterlitz. He received a serious wound on his right arm during the early stages of the engagement at "the battlefield near OtradOtradnoe." The narrative Prince Andrew's confusion about this eventRostovRostov DenisDenis DenisDenis Denis, and Dolokhov Do DoDo do Dodo... actually he is unsure what to do with him in a moment of anger or passion. He had received the St George's Order for his bravery at Ostrovna but also did not understand how others felt about their own conduct. HisRostovDenis DenisdenisDenis Denis, and Natasha SonSon Son son natasha (Natasha) after he returned home from Moscow Mary MaryMarymary...
+
+The user asks: "Where is Prince Andrew BolBolAndrew bolbolAndrew Bolandrew bolbol Andrew? Where did he get wounded on the battlefield ofAuster OtradOtradnoe. He was hit in the arm and then DoDo Dodo Rostov DenisDenis Natasha SonSon Son son,
+```
+
+- question 81 tokens, answer 320; TTFT 5669 ms
+- decode 24.26 s = 13.15 tok/s; p50 65 ms, p95 69 ms
+- cache: hits 149735, misses 4249, evictions 4249, cold 9843.21 MB (24.49 MB/tok)
+- KV +1.03 MB, end pos 500396; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+Prince VasAnna Anna Mikhaylov DruDru Drudru Princess Mary = "the old countess's daughter VerVera VerVera
+Princess Bolkonski ("little Princess BolBolprincessBolprince bolbol Kuragin) I'm not sure how to say that.
+
+I think the Natasha RoRostovRostovs counCouncountess count Count Ilya, and their oldCountess Mary MikMikMary MikMik mikmik mik<|end_message|><|message_model|><|content_text|>Princess Prin Mary PrinPrinces BolKuraBolKoli bolbol Kuragin K ura gin is a little prinprincess BolprinceBolprincess bolsa bolbol bold kuran kuran's daughter. At the same time she was Natasha RoRostovs countess Count IRostov count countessaCouncountess oldCountIlya RoStovs, Princess MaryPrinPrinces BolKuragin K ura gin is a little prinprincess BolprinBolbols Prince VasVas Prince vasPrincevasprince vas prince VasVas Prince vaso princevasoprince vasoпринцVasil[Leo 1-2.</message_model|><|end_message|><|message_model|><|content_thinking|>The user asks: "How many children CountIlya countCountI RoRostovs countess Mary MikMikMary Mik mikmiks old countessaCouncountess oldCount IRostovRostovs, Princess BolKuragins and their names?"
+
+This is a long sentence with lots of Natasha RoStov's Anna Mik mikmikMik "old CountIlya CountIlya countIRocount counts ro count COUNTCOUNTII
+```
+
+- question 82 tokens, answer 320; TTFT 5734 ms
+- decode 24.12 s = 13.22 tok/s; p50 65 ms, p95 69 ms
+- cache: hits 150262, misses 4106, evictions 4106, cold 9416.30 MB (23.37 MB/tok)
+- KV +1.03 MB, end pos 500397; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user wants three sentences War and Peace in the novel Leo Leo Tolstoi Prince Andrew, Prince Bolbol VasVasvasi Kuragin vasKurasin Vas Kurasin Anatole Natasha RoRostov Son SonSonSon son's countess VerVer Ver ver-and repeat all details of
+the plot.
+
+It is a1805 war story. The old prince bolBol vasVasil vasVasKuran BolbolBolvasVasi Vas K in the Peters<|end_message|><|message_model|><|content_text|>War and Peace War 1812, but this short summary not mentioning Prince Andrew's son Bolbol Vasi Anatole 's marriage to PrinNatasha RoRo Ro SonSon SonSon (Boris/Nicholas) —Wait there is no character names. The novel Leo Tolstoi's "1805 war in the autocracy of Russia and France... afterNapoleon Bonaparte BonNapoleonBonaparte AlexanderAlexanderAlexander Emperor Alexander KutKutKut Kut kutkut kutkut Kut kutкути Ку KUTKUTKutkuta K cutkuta Cutcut (rose to power). The main plot Prince Bol Vas vasVas Vasi, Prin PrinPrin Mary's old prince and old prince bolvasBolvasVasilVasi Kuragin the Emperor AlexanderAlexanderalexander Alexander AlexAlexNapoleon BonBonNapoNapoleon Bonbon bonnapoleonBonaparte KutKut kutkutkuti Ку Kutkuta Cutcut-PrinceBol Andrew Bolbol vasKurasin Vas vas Vas bolavasVasek Prince BolVasVasilvaso KurasKivasvasvasi (Anatole. He Rostov son Boris, and PrinMary
+```
+
+- question 78 tokens, answer 320; TTFT 5451 ms
+- decode 24.13 s = 13.22 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 148856, misses 3976, evictions 3976, cold 9100.12 MB (22.81 MB/tok)
+- KV +1.02 MB, end pos 500393; allocated 13.36 GB
+

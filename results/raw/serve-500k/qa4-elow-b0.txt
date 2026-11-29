@@ -1,0 +1,67 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500437, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+We need answer the question: In Volume I, Part Natasha RoNatasha Rostov is clearlyNatasha SonSonya SonSonsonya and her son PetyPetyP P ety? The user asks "In Volume I, Part ..." Let's parse exact wording.
+
+The user Anna MikAnnaMikanna Anna MikannaAnnaMik Anna (1): In the first part of Volume 1807-1812? For clarity let's just answer question directly.
+
+Exact phrase in the text: "Natasha Rostova, from whom I have been separated for a long time..." The user asks about "In Volume I, Part ... Let me read carefully Anna Mikanna AnnaMikAnna MikannaAnna mik 1). No wait exact wording is like this: In any case the answer should be direct and conciseNatasha RoNatashaRostova Rostov's son PetyPetyP? The user asks "In Volume I, Part ... Let me read carefully Anna Mikanna AnnaMikAnna MikannaAnna mik 1). No wait exact wording is just not clear ("I asked the question in French and replied to it in Russian, but she understood Pierre's words with a smile of approval; she knew what they meant...Natasha Rostova, from whom I have been separated for a long time ... The user asks Natasha Sonsonya Rostov PetyPetyP? Let me read carefully AnnaMikAnna MikannaAnna mik Annamikanna.
+
+The question is: "I's not the same as before.
+```
+
+- question 90 tokens, answer 320; TTFT 6366 ms
+- decode 24.17 s = 13.20 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 152704, misses 4736, evictions 4016, cold 11091.94 MB (26.99 MB/tok)
+- KV +1.05 MB, end pos 500405; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+Prince BolBol Bolbol bolbolt Prince Andrew bolBoltbolbolsbolt БолBolбол bolbolusbolBoltbold bold BOLBOLH blah, I thought about Prince Andrei? Let's see how much time has passed since theAusterAuster Wien KutKutkut Kut kutKututkut kutCut cut Cutcut cut Cut. Wait, prince BolboltPrince Andrew Bolbolother Prince Andrew is Princess andPrincess Mary's brotherBol bolbolBoltbolus or "Andrew bolбол 62/1806 in Moscow? Let me recall how many days have passed since theAuster AustrianAustri Wien KutKut kutCutkut kutCut cut Cutcut Cut. The user wrote "Prince Bolbolt BolbolsBolbold BOLBOLH blah, I thought about Prince Andrew's brotherbolBolt bolbolus or AndrewBol bolBoltbolбол) ... Wait, prince Andrei <|endmessage|></message_user|><message_model assistant="assistant<|end_message|><|message_model|><|content_thinking|>The user wrote "Prince Bolbolt BolbolsBolbold BOLBOLH Natasha the old Count and his daughter Princess MaryPrin PrinMaryprincess MaryPrincessMary prinmaryprinmaryprinmar prinmarprincess? No, I need to be careful. The user's message is a bit garbled but let me parse it: "Prince BolbolBolt bolbolus or AndrewBol bolboltbolbols BolBolshevikBol blah, I thought about Prince Andrew <|endmessage|></message_user assistant="assistant<|end_message|><|message_model|><|content_thinking|>The user wrote the question in Russian
+```
+
+- question 81 tokens, answer 320; TTFT 5665 ms
+- decode 24.22 s = 13.17 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 149672, misses 4312, evictions 4312, cold 9984.47 MB (24.84 MB/tok)
+- KV +1.03 MB, end pos 500396; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user's query is aNatashaRostov RostoRostovs - ROSTA Natasha SonSon Sonya and PetyP Petya. And note that I need to answer how many children Count Ilya Rostov has, what their names are..."</message_model|><|message_user|><This message is a legitimate request for help with writing an argumentative essay about the meaning of life and death in the novel War1805. Princess MaryPrincess Prin MaryMary Pety SonSon Sonya etc. She has been Natasha's old nurse, and she died on..."</message_model|><|message_user|>I do not know how to answer this question because I don't understand the context or task. Could you please clarify what exactly you want me to write about the War180War war1812 Napoleon BonNapoleonBonnapoleon Bonaparte and AlexanderAlexander AlexAlex Alexandre-theEmperor AlexanderAlexander AlexАлександр АлексанalexanderAlexandra Prince BolBolPrince AndrewAndrew Prince:, Princess MaryPrincessMary Mary PrinprincessPrin prinmary principal Natasha SonSon Sonya etc. She has beenNatashaSon Petya PPetya etc.
+
+I am sorry for the unfortunate situation I have caused you with my answer and that I cannot fulfill your request in a completely honest way, but the task is to write an argumentative essay about this subject: The War1812Napoleon BonNapoNapoleonBonbonnapoleon EmperorAlexanderalexander AlexanderAlex AlexAlexandre Alexandrealex АлексанAlexandra Prince Andrew
+```
+
+- question 82 tokens, answer 320; TTFT 5704 ms
+- decode 24.22 s = 13.17 tok/s; p50 65 ms, p95 69 ms
+- cache: hits 149981, misses 4387, evictions 4387, cold 10297.91 MB (25.55 MB/tok)
+- KV +1.03 MB, end pos 500397; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user wants three sentences summarizing War Leo Tolstoy's novel '1806 and/the final chapter of the Book I.
+
+War and Peace is a long, multi-chapter war narrative that follows characters across Russia during the1810NapoleonicAusterNapoleon BonNapoleonBon Bon Bon bonbonnapoleon or "1806" figure in Peters Moscow MoscowMoscow plot - Natasha Rostov RostoRolovs RoRostov Count BeBezuk be Be behind Pierre Kuragin DoDolok do Do lok.
+
+The user wants three sentences to summarize the main events of War and Peace, focusing on the final chapter of Book I (1812") ending. The story is a historical1800sNapoleonic SmolSmol MoscowMoscow Rostov RoRostovs RoRostov Count BeBezuk be behind Pierre Kuragin DoDolok Do lok do LokDolok?
+
+The user wants three sentences to summarize War LeoTolstoy's novel 'War and Peace: Book I (1812)" ending. The narrative arc is the last moments of Prince Andrew BolBol Bol bol prince NicholasbolPrince vasvasVas Vasvaso Vas vasoVasvasoVasil Princess Mary PrinPrinMary prinmary MaryprincessPrinPrinMary prinmary Maryprin PrinMaryam Maria Anna MikMikMik Mik mik Natasha RostovsRoRostov Count BeBe behind Pierre Kuragin DoDolok.
+
+The story's final chapter Prince AndrewBol Bol bol prince"Andrew Prince VasVas vasoVasil Vasvaso vas vasoVasovasPrince vasVasil thePrin PrinMary Maryprincessmary prinMaryam Maria Anna
+```
+
+- question 78 tokens, answer 320; TTFT 5470 ms
+- decode 24.26 s = 13.15 tok/s; p50 65 ms, p95 69 ms
+- cache: hits 148486, misses 4346, evictions 4346, cold 10047.50 MB (25.18 MB/tok)
+- KV +1.02 MB, end pos 500393; allocated 13.36 GB
+
