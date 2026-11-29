@@ -1,0 +1,51 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 1 s
+  bank: 8 / 24 layers, host store 1.14 GB, 3 s
+  bank: 12 / 24 layers, host store 1.85 GB, 5 s
+  bank: 16 / 24 layers, host store 2.37 GB, 7 s
+  bank: 20 / 24 layers, host store 3.18 GB, 10 s
+  bank: 24 / 24 layers, host store 3.97 GB, 12 s
+  bank ready: 3.97 GB host store written, 12 s
+  two-pass attention: scores 48.1 MB, blocks 1957, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.7 s, allocated 13.36 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+rpt baseline   78.10 ms/token
+rpt norms    occ  64 n1   75.75 n5   79.21 slope    3.46 ms/tok    13.52 us/occ
+rpt q        occ  48 n1   75.71 n5   86.93 slope   11.22 ms/tok    58.46 us/occ
+rpt k        occ  48 n1   75.38 n5   78.06 slope    2.67 ms/tok    13.92 us/occ
+rpt v        occ  48 n1   75.18 n5   77.46 slope    2.27 ms/tok    11.83 us/occ
+rpt rel      occ  48 n1   75.23 n5   76.37 slope    1.14 ms/tok     5.94 us/occ
+rpt sink     occ  48 n1   74.90 n5   75.14 slope    0.24 ms/tok     1.27 us/occ
+rpt gate     occ  48 n1   75.12 n5   86.66 slope   11.54 ms/tok    60.08 us/occ
+rpt headqr   occ  48 n1   75.09 n5   75.15 slope    0.06 ms/tok     0.30 us/occ
+rpt conv     occ  48 n1   75.24 n5   75.29 slope    0.06 ms/tok     0.30 us/occ
+rpt append   occ  48 n1   74.97 n5   76.34 slope    1.37 ms/tok     7.11 us/occ
+rpt o        occ  48 n1   75.09 n5   82.72 slope    7.63 ms/tok    39.72 us/occ
+rpt ffnpost  occ  48 n1   75.09 n5   75.71 slope    0.63 ms/tok     3.26 us/occ
+rpt gu       occ  48 n1   75.22 n5   94.59 slope   19.37 ms/tok   100.86 us/occ
+rpt situ     occ  48 n1   74.92 n5   75.24 slope    0.32 ms/tok     1.66 us/occ
+rpt dn       occ  48 n1   75.00 n5   87.42 slope   12.42 ms/tok    64.68 us/occ
+rpt wsum     occ  48 n1   74.86 n5   75.30 slope    0.44 ms/tok     2.31 us/occ
+rpt ctrl     occ  24 n1   74.99 n5  122.18 slope   47.19 ms/tok   491.60 us/occ
+rpt attng    occ   8 n1   75.10 n5  171.89 slope   96.78 ms/tok  3024.49 us/occ
+rpt attns    occ  40 n1   74.98 n5   83.45 slope    8.48 ms/tok    52.99 us/occ
+rpt lookup   occ  48 n1   75.24 n5   76.97 slope    1.73 ms/tok     9.01 us/occ
+rpt mix      occ  48 n1   75.02 n5   75.01 slope   -0.01 ms/tok    -0.06 us/occ
+rpt ffnmix   occ  48 n1   75.10 n5   75.32 slope    0.22 ms/tok     1.16 us/occ
+rpt hist     occ  48 n1   75.06 n5   75.73 slope    0.67 ms/tok     3.48 us/occ
+rpt router   occ  48 n1   75.10 n5   78.11 slope    3.00 ms/tok    15.64 us/occ
+rpt sum of slopes 232.90 ms/token

@@ -2285,3 +2285,28 @@ KV reads/token at ~120 GB/s = 25.3 ms. Kernel work recovers at most the gap to 2
 culprit. Next: repeat each phase in-graph (the method that resolved the router) to produce a
 phase table summing to 76 ms; test the K/V interleave hypothesis for the 120 of 255 GB/s;
 project 23%/49% union against the 40 ms target. No 50 claim.
+
+## 2026-11-29 - serve-500k phase table: ctrl is the wall at 11.8 ms, attention is 202 GB/s
+
+Built `--bench-rpt`: repeat one phase N times inside the recorded 48-visit
+token, read the p50 slope (N=5 minus N=1)/4 per occurrence. Baseline 78.1 ms.
+Isolated costs: global attention 24.2 (3.02 ms x 8), **ctrl 11.8 (492 us x 24
+pass>0 visits)**, gate/up 4.8, down 3.1, q 2.8, gate 2.9, o 1.9, SWA 2.1,
+router 0.75, norms 0.86, k/v/rel/sink 0.67/0.57/0.29/0.06, append 0.34, lookup
+0.43, hist 0.17, ffnpost 0.16, head_q/r and conv 0.03, situ/wsum/mix/ffnmix
+<0.12. The six projections run barrier-free back-to-back so their slopes
+overlap in the token; the serial sum (attention + ctrl + FFN + projections +
+o + SWA + rest + head ~6 + copies ~9) is ~75 ms, matching the 76 ms p50.
+
+Task 2: no layout test built. K and V are already separate planes (score pipe
+binds kcache, V pipe binds vcache); the premise was also off: NKV=8, so a visit
+reads 8x500Kx80 B x2 = 640 MB in 3.16 ms = **202 GB/s**, near the 255 GB/s
+ceiling. The <=18 ms gate is unreachable without fewer bytes (floor 20.1 ms).
+
+Task 3 projection (no build): pq88w 23% (0.68 GB) gives 18.1 ms at 120 GB/s
+(17.3 at the measured 202) including the 16.2 ms selector scan; pq88w 49%
+(1.44 GB) gives 20.2 / 18.6 ms. So 5-8 ms of the 40 ms target, limited by the
+selector, plus an unquantified union-gather cost. The rest has to come from
+ctrl 11.8, FFN 8.1, projections 9.0, o 1.9 and ~9 ms of copies/barriers.
+
+No 50 claim. Raw: results/raw/serve-500k/bench-rpt.txt.
