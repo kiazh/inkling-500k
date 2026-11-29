@@ -15,8 +15,10 @@
 // Run from rust-engine:
 //   rustc --edition 2021 --test tests/gguf_load_audit.rs -o target/gguf_load_audit.exe
 //   .\target\gguf_load_audit.exe --nocapture
-// or, if cargo is preferred:
-//   cargo test --test gguf_load_audit -- --nocapture
+//
+// Do not use `cargo test --test`: Cargo auto-discovers src/bin/iq2_tables.rs
+// (a module file with no main) as a bin and the package build fails before the
+// test runs. The rustc invocation above isolates this test and needs no GPU.
 
 #[path = "../src/gguf.rs"]
 mod gguf;
