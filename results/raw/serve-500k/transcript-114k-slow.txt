@@ -1,0 +1,23 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c7`, document 114688 tokens
+- max_keys 114796, decode 64, greedy
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy
+
+Question: What is the name of this book?
+Answer: War and Chapters from History. The Book "War and Peace" (The
+    Prince's Anna Pierre Bolsonski, Princess Mary Katerina Borskni;
+    Count Kutuz) has been translated by A
+```
+
+- question 12 tokens, answer 64; TTFT 6828 ms
+- decode 36.02 s = 1.75 tok/s; p50 561 ms, p95 566 ms
+- cache: hits 26736, misses 2448, evictions 2064, cold 5797.12 MB (75.29 MB/tok)
+- KV +0.19 MB, end pos 114764; allocated 10.50 GB
+
