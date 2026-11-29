@@ -1,0 +1,61 @@
+
+running 1 test
+
+=== Inkling GGUF load audit (CPU only, no GPU device) ===
+file:        C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K-BF16sink.gguf
+size:        8346894272 bytes
+version:     3   tensors: 704   metadata keys: 63
+alignment:   32   data_offset: 11977664   header_end: 11977664
+
+[count] PASS: 704 tensors, 704 unique names
+[metadata] PASS: block_count=24 experts=128 used=8 n_embd=2304 n_ff=1152 vocab=201024/200058
+[names] PASS: every Unbound name exists in the 744-name base manifest (0 extra)
+[shapes] PASS: 704/704 shared names have identical dims
+[missing] PASS: exactly 40 base tensors absent (2 scales x layers 0-19, 20,480 bytes)
+[layout] PASS: offsets aligned, sorted, non-overlapping, payload ends exactly at EOF
+
+[scale inventory]  P = tensor present, A = absent (loader default 1.0)
+layer  gate_up.scale  down.scale   base(gate_up/down)
+    0              A           A   P/P
+    1              A           A   P/P
+    2              A           A   P/P
+    3              A           A   P/P
+    4              A           A   P/P
+    5              A           A   P/P
+    6              A           A   P/P
+    7              A           A   P/P
+    8              A           A   P/P
+    9              A           A   P/P
+   10              A           A   P/P
+   11              A           A   P/P
+   12              A           A   P/P
+   13              A           A   P/P
+   14              A           A   P/P
+   15              A           A   P/P
+   16              A           A   P/P
+   17              A           A   P/P
+   18              A           A   P/P
+   19              A           A   P/P
+   20              A           A   A/A
+   21              A           A   A/A
+   22              A           A   A/A
+   23              A           A   A/A
+[scale inventory] PASS: Unbound has 0; base has 40 (layers 0-19). Base layers 20-23 have 8 absent names, so the 1.0 default is already exercised on the base model.
+
+[lookup] PASS: 692 hard requests resolve; 60 optional names absent (48 scales + 12 loop probes), 12 optional present; all 704 file tensors are covered
+[missing semantics] PASS: tensor() -> None, tensor_required() -> io::Error("tensor not found: ...")
+
+[type contract] hard decode-path tensors vs loader expectations
+  PASS: every hard tensor has a type the loader accepts
+[base compatibility] PASS: every hard request is type-compatible in the base manifest (guards do not change base behaviour)
+
+=== VERDICT ===
+missing .scale tensors: SAFE (optional-with-1.0 at all four read sites; no hard-required .scale read)
+name lookup:             BY NAME only; absent required -> loud error; extra names -> ignored; no index/offset matching
+truncation:              no open-time size check, but read_exact/tensor_bytes/read_rows reject short data; this file's payload ends exactly at EOF
+tensor-count assumption: none in the loader; it iterates the header's n_tensors
+Unbound loadability:     type contract PASS
+test unbound_gguf_load_audit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

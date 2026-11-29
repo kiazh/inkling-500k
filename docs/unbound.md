@@ -18,6 +18,10 @@ statement is marked projected or unmeasured.
 | Output | `models/Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf` |
 | Output size | 8,345,097,152 bytes (8.3451 GB, 7.7720 GiB) |
 | Output SHA-256 | `4a6d5a20f646ecb2adf06f10c17ab7c76c980903db0ae1d8f83dad75f3611029` |
+| Derived loadable file | `models/Inkling-2-Mini-Unbound-v3-IQ2_XS-500K-BF16sink.gguf` |
+| Derived size | 8,346,894,272 bytes (8.3469 GB, 7.7737 GiB) |
+| Derived SHA-256 | `3fd0e93c06f8e4ed8405c19e272bf51644d5a9e26fa26b7627c7b80c60cff083` |
+| Load audit | PASS, 1 test, 0 failed; 32 BF16 contracts pass, 40 scale fallbacks resolve |
 | Output tensors | 704 |
 | Limit | 8.4 GB |
 | Fit | yes, 54,902,848 bytes (54.9 MB) under the limit |
@@ -275,6 +279,75 @@ free RAM to about 10 GB. Page-file use moved from 2.61 GB to a 5.66 GB peak.
 The quantize itself took 779,084 ms (13.0 min) on 4 threads with a 1 GiB row
 buffer.
 
+## 6.1 Derived BF16-sink file: the actual load blocker
+
+The first load audit (`docs/gguf-load-audit.md`, commit `b7fc7d9`) found that the
+blocker was **not** the 40 absent scales. All four scale read sites already
+default to `vec![1.0; n_expert]`, and base layers 20-23 already exercise that
+default. Do not add fake scales.
+
+The real stop was:
+
+```
+blk.0.attn_sink_proj.weight: expected BF16, got 8
+```
+
+The decode loader hard-requires GGML type 30 (BF16) for 32 small tensors; the
+Unbound source stores them as Q8_0:
+
+| Class | Count | Shape | Q8_0 each | BF16 each | BF16 total |
+|---|---:|---|---:|---:|---:|
+| `blk.{0..23}.attn_sink_proj.weight` | 24 | [2304, 24] | 58,752 | 110,592 | 2,654,208 |
+| `blk.{5,11,17,23}.attn_{k,v}_conv_proj.weight` | 8 | [2304, 32] | 78,336 | 147,456 | 1,179,648 |
+| **total** | **32** | | **2,036,736** | | **3,833,856** |
+
+`scripts/gguf_bf16_surgery.py` rewrites exactly those 32 tensors. The source is
+not re-quantized and no other tensor is touched:
+
+- 32 type words change from Q8_0 to BF16 in the tensor-info table.
+- 687 offset words move; every payload after a target shifts by the cumulative
+  growth. All shifts are multiples of 32, so alignment is preserved.
+- The 32 targets are dequantized row-by-row with the same fp32-to-BF16 rounding
+  as `ggml_compute_fp32_to_bf16` (round-to-nearest-even, NaN quieting).
+- The other 672 tensors are copied byte-for-byte, including their alignment
+  padding. The header changes only inside the 32 type words and 687 offset
+  words: **1,803 bytes total, all metadata bytes unchanged** (including
+  `general.name`, which still says `...-IQ2_XS-500K`; only the file name says
+  `BF16sink`).
+
+Result: **8,346,894,272 bytes = 8.3469 GB = 7.7737 GiB**, 53.1 MB under 8.4 GB.
+Growth is 1,797,120 bytes (1.71 MiB). SHA-256
+`3fd0e93c06f8e4ed8405c19e272bf51644d5a9e26fa26b7627c7b80c60cff083`.
+
+Verification (independent re-read of both files, `bf16sink-manifest.json`):
+
+| Check | Result |
+|---|---|
+| 704 names, shapes, offset order identical | PASS |
+| 32 targets BF16, 672 other types unchanged | PASS |
+| 672 non-target payloads byte-identical by SHA-256 | PASS |
+| 32 target payloads changed (Q8_0 -> BF16) | PASS |
+| metadata keys and full values identical (63 keys, full tokenizer arrays) | PASS |
+| offsets 32-byte aligned, non-overlapping, payload ends exactly at EOF | PASS |
+| size 8.3469 GB <= 8.4 GB | PASS, 53.1 MB headroom |
+
+CPU load test (`rust-engine/tests/gguf_load_audit.rs`, `INKLING_GGUF` pointed at
+the derived file):
+
+```
+[count] PASS: 704 tensors, 704 unique names
+[layout] PASS: offsets aligned, sorted, non-overlapping, payload ends exactly at EOF
+[type contract] PASS: every hard tensor has a type the loader accepts
+[scale inventory] PASS: Unbound has 0; base has 40 (layers 0-19); base layers 20-23
+  already take the 1.0 default
+[lookup] PASS: 692 hard requests resolve; 60 optional names absent (48 scales + 12 loop probes)
+test result: ok. 1 passed; 0 failed; finished in 0.04s
+Unbound loadability: type contract PASS
+```
+
+No GPU, no inference, no `prefill-chain.rs` edit. The derived file is a
+disk-side fix; `prefill-chain.rs` is unchanged.
+
 ## 7. Measured, projected, unmeasured
 
 **Measured (on disk / in the quantizer log):**
@@ -284,7 +357,10 @@ buffer.
 - per-tensor types equal to the generated plan;
 - preserved tensor payloads byte-identical (SHA-256);
 - metadata equality outside the allow-list;
-- the output fits 8.4 GB.
+- the output fits 8.4 GB;
+- derived BF16-sink file: 32 type words, 687 offsets, 672 payloads
+  byte-identical, 32 targets Q8_0 -> BF16, full metadata identical, layout/EOF
+  clean, CPU type-contract audit PASS.
 
 **Projected (not measured):**
 
@@ -293,9 +369,9 @@ buffer.
   thinking-token measurement was made. The IQ2_M card reports GSM8K 94.0 and
   HumanEval 100.0 at 3.4235 bpw; this file is at 2.5571 bpw, so those numbers
   do not transfer.
-- engine load and speed. The types are statically supported and the missing
-  scales have a 1.0 default, but the file has not been loaded by the Rust
-  engine.
+- engine load and speed. The derived file passes the CPU header/type audit
+  (`gguf_load_audit`), but no tensor payload read, GPU load, or inference has
+  been run with the Rust engine.
 - 500K decode with this checkpoint. The 2.62 GB KV and the 4 GiB expert cache
   are unchanged by the requant; the expert bytes per token fall with the
   smaller types, but no timing was run.
@@ -310,8 +386,10 @@ buffer.
 ### Queued optional-scale gate (GPU, not run)
 
 The engine change is a default, not a new kernel: when the scale tensor exists
-(base), read it; when it is absent (v3), use 1.0. The base model still has all
-40 tensors, so the default branch must not be taken there. The gate:
+(base), read it; when it is absent (v3), use 1.0. Base layers 0-19 have all 40
+tensors; base layers 20-23 already take the 1.0 default, so that branch is
+already exercised on the base model. The derived BF16-sink file makes all 24
+layers take it. The gate:
 
 1. With the GPU free, run `layer-test` (or the decode harness) on the **base**
    744-tensor model, before and after this commit. The two runs must produce
@@ -338,16 +416,26 @@ powershell -NoProfile -File scripts\unbound-v3-requant.ps1
 
 # dry-run only
 powershell -NoProfile -File scripts\unbound-v3-requant.ps1 -DryRunOnly
+
+# derived loadable file: 32 Q8_0 -> BF16, nothing else changes
+python scripts\gguf_bf16_surgery.py `
+  --src models\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf `
+  --dst models\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K-BF16sink.gguf `
+  --manifest results\unbound-v3\bf16sink-manifest.json `
+  --tsv results\unbound-v3\bf16sink-manifest.tsv
 ```
 
 Artifacts:
 
 - `results/unbound-v3/unbound-v3-source-inventory.json` (full Q8_0 tensor table)
 - `results/unbound-v3/output-inventory.json`
+- `results/unbound-v3/bf16sink-inventory.json`
 - `results/unbound-v3/imatrix-inventory.json` (392 entries x 4 stat tensors)
 - `results/unbound-v3/unbound-v3-quant-plan.json`
 - `results/unbound-v3/unbound-v3-tensor-types.txt`
 - `results/unbound-v3/unbound-v3-verify.json`, `verify.log`
 - `results/unbound-v3/source-compat.json` (base 744 vs v3 704)
+- `results/unbound-v3/bf16sink-manifest.json`, `bf16sink-manifest.tsv`
+- `results/unbound-v3/bf16sink-surgery.log`, `bf16sink-load-test.log`
 - `results/unbound-v3/quantize-mem.csv`, `dryrun.log`
 - `logs/unbound-requant-*.log`, `logs/unbound-fetch.log`
