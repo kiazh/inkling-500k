@@ -2549,3 +2549,39 @@ manual template (system effort + user + model/thinking) at 4K with temp 0.6,
 top_p 1.0.
 
 No answer quoted this round. No claims. Unbound untouched.
+
+## 2026-11-29 - GGUF load audit: scales are safe; the real block is 32 Q8_0 BF16-only tensors
+
+CPU-only audit (`docs/gguf-load-audit.md`), no GPU device, no inference. The 704-tensor
+`Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf` was checked against the 744-name base
+manifest with a new test that compiles the engine's real `gguf.rs`:
+`rust-engine/tests/gguf_load_audit.rs`, raw output
+`results/gguf-load-audit/load-test.log`.
+
+MEASURED: 704 tensors, 704 unique names; all 704 names exist in the base manifest with
+identical dims; the only 40 missing base names are exactly the two per-expert scale names
+for layers 0-19; offsets are 32-aligned, sorted, non-overlapping, and the payload ends
+exactly at EOF (8,345,097,152 bytes). 692 hard decode-path name lookups resolve; the 60
+absent optional names are 48 scales + 12 loop probes.
+
+SCALE CLAIM VERIFIED: all four read sites are optional-with-1.0 — graph48.rs:1466-1467,
+layer-attn.rs:1421-1426, prefill-chain.rs:1066-1073, layer-test.rs:456-463. No
+hard-required `.scale` read exists. Base layers 20-23 have no scales either, so the
+default is already exercised on the base model for 8 of 48 per-layer lookups.
+
+CORRECTION: the 2026-11-30 entry's "prefill-chain reads them unconditionally" is false;
+its `None => vec![1.0; n_exp]` branches are present. Synthesizing 40 scales would not
+make Unbound load. The `blk.0` failure is `load_bf16_as_f32` at prefill-chain.rs:888-890:
+32 tensors are BF16 in the base (24 `attn_sink_proj`, 8 `attn_k/v_conv_proj`) but Q8_0
+in Unbound. The first error is `blk.0.attn_sink_proj.weight: expected BF16, got 8`.
+This is a loud failure, not silent nonsense.
+
+HARDENED (base behaviour unchanged): graph48 now rejects unknown dense/expert types
+instead of falling through to Q8_0/IQ2_S/NVFP4, and graph48/layer-attn/layer-seq check
+k/v conv_proj are BF16 before reading them as BF16 rows. The base manifest types all
+pass the new predicates; `cargo check --bin graph48 --bin layer-attn --bin layer-seq`
+is clean. The main serve path remains blocked because `prefill-chain.rs` is off-limits;
+the immediate unblock is to rewrite those 32 tensors as BF16 in a derived GGUF (~3.8 MB,
+within the 54.9 MB headroom), not to synthesize scales.
+
+No GPU run, no tok/s, no quality claim.

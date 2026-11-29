@@ -290,6 +290,25 @@ fn unbound_gguf_load_audit() {
     );
     println!("\n[count] PASS: 704 tensors, 704 unique names");
 
+    // The decode path hardcodes these architecture constants (24 layers,
+    // 128 experts, 2304-wide embeddings, 1152-wide expert FFN, 201024 logits).
+    for (key, want) in [
+        ("inkling2_loop.block_count", 24),
+        ("inkling2_loop.expert_count", 128),
+        ("inkling2_loop.expert_used_count", 8),
+        ("inkling2_loop.embedding_length", 2304),
+        ("inkling2_loop.expert_feed_forward_length", 1152),
+        ("inkling2_loop.vocab_size", 201024),
+        ("inkling2_loop.vocab_size_unpadded", 200058),
+    ] {
+        assert_eq!(
+            g.meta_u32(key),
+            Some(want),
+            "metadata {key} does not match the decode path constant"
+        );
+    }
+    println!("[metadata] PASS: block_count=24 experts=128 used=8 n_embd=2304 n_ff=1152 vocab=201024/200058");
+
     let base = base_manifest();
     assert_eq!(base.len(), 744, "base manifest must have 744 names");
     let base_names: BTreeSet<String> = base.keys().cloned().collect();

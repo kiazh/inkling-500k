@@ -1226,7 +1226,7 @@ fn main() -> Result<()> {
         bail!("unsupported attn_rel type {rel_kind}");
     }
     if t_sink.ggml_type != 30 {
-        bail!("attn_sink_proj must be BF16");
+        bail!("attn_sink_proj must be BF16 (got type {})", t_sink.ggml_type);
     }
     let gate_q6 = gate_kind == 14;
     let q_raw = gguf.read_tensor(t_q)?;

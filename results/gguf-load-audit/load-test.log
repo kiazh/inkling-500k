@@ -1,0 +1,95 @@
+
+running 1 test
+
+=== Inkling GGUF load audit (CPU only, no GPU device) ===
+file:        ../models/Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf
+size:        8345097152 bytes
+version:     3   tensors: 704   metadata keys: 63
+alignment:   32   data_offset: 11977664   header_end: 11977664
+
+[count] PASS: 704 tensors, 704 unique names
+[metadata] PASS: block_count=24 experts=128 used=8 n_embd=2304 n_ff=1152 vocab=201024/200058
+[names] PASS: every Unbound name exists in the 744-name base manifest (0 extra)
+[shapes] PASS: 704/704 shared names have identical dims
+[missing] PASS: exactly 40 base tensors absent (2 scales x layers 0-19, 20,480 bytes)
+[layout] PASS: offsets aligned, sorted, non-overlapping, payload ends exactly at EOF
+
+[scale inventory]  P = tensor present, A = absent (loader default 1.0)
+layer  gate_up.scale  down.scale   base(gate_up/down)
+    0              A           A   P/P
+    1              A           A   P/P
+    2              A           A   P/P
+    3              A           A   P/P
+    4              A           A   P/P
+    5              A           A   P/P
+    6              A           A   P/P
+    7              A           A   P/P
+    8              A           A   P/P
+    9              A           A   P/P
+   10              A           A   P/P
+   11              A           A   P/P
+   12              A           A   P/P
+   13              A           A   P/P
+   14              A           A   P/P
+   15              A           A   P/P
+   16              A           A   P/P
+   17              A           A   P/P
+   18              A           A   P/P
+   19              A           A   P/P
+   20              A           A   A/A
+   21              A           A   A/A
+   22              A           A   A/A
+   23              A           A   A/A
+[scale inventory] PASS: Unbound has 0; base has 40 (layers 0-19). Base layers 20-23 have 8 absent names, so the 1.0 default is already exercised on the base model.
+
+[lookup] PASS: 692 hard requests resolve; 60 optional names absent (48 scales + 12 loop probes), 12 optional present; all 704 file tensors are covered
+[missing semantics] PASS: tensor() -> None, tensor_required() -> io::Error("tensor not found: ...")
+
+[type contract] hard decode-path tensors vs loader expectations
+  32 hard violations (all are loud bails in the current loader, not silent reads):
+    blk.0.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.1.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.2.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.3.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.4.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.5.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.5.attn_k_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.5.attn_v_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.6.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.7.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.8.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.9.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.10.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.11.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.11.attn_k_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.11.attn_v_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.12.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.13.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.14.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.15.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.16.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.17.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.17.attn_k_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.17.attn_v_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.18.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.19.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.20.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.21.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.22.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.23.attn_sink_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.23.attn_k_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+    blk.23.attn_v_conv_proj.weight: loader requires BF16 (30) but file has Q8_0 (8)
+[base compatibility] PASS: every hard request is type-compatible in the base manifest (guards do not change base behaviour)
+
+=== VERDICT ===
+missing .scale tensors: SAFE (optional-with-1.0 at all four read sites; no hard-required .scale read)
+name lookup:             BY NAME only; absent required -> loud error; extra names -> ignored; no index/offset matching
+truncation:              no open-time size check, but read_exact/tensor_bytes/read_rows reject short data; this file's payload ends exactly at EOF
+tensor-count assumption: none in the loader; it iterates the header's n_tensors
+Unbound loadability:     BLOCKED (loud) by 32 BF16-only tensors that are Q8_0
+                         prefill-chain.rs:888-890 load_bf16_as_f32 bails on type 8; first call is :1141 blk.0.attn_sink_proj.weight
+                         graph48/layer-attn/layer-seq also check sink==BF16; their k/v conv_proj reads are now guarded
+test unbound_gguf_load_audit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
