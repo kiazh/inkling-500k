@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c0`, document 1 tokens
+- max_keys 126, decode 64, greedy
+- fast attention: not checked
+
+## france — What is the capital of France? Answer in one word.
+
+```
+The user asks: What is the capital of France? Answer one word. The capital of France is Paris. Need answer one word only likely "Paris ParisباريسparisParisПарижParís PARISPARS PARS Parparis Парижпариparspar Paris parapar PARPARAPARPariParippari pari Парпар пар
+```
+
+- question 29 tokens, answer 64; TTFT 1478 ms
+- decode 3.37 s = 18.67 tok/s; p50 43 ms, p95 45 ms
+- cache: hits 34363, misses 1349, evictions 636, cold 3234.07 MB (34.40 MB/tok)
+- KV +0.24 MB, end pos 94; allocated 10.73 GB
+
