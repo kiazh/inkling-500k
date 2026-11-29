@@ -1,0 +1,11 @@
+
+  two-pass attention: scores 48.1 MB, blocks 245, chunks 62
+bench-attn2 (n_keys 499995, one visit, best of 5):
+  pass A scores          1.32 ms
+  pass B stats block     0.32 ms
+  pass B stats reduce    0.09 ms
+  pass B V sum           3.78 ms
+  pass B V reduce        0.10 ms
+  pass B total           4.28 ms
+  one visit              5.60 ms; 8 visits 44.8 ms
+

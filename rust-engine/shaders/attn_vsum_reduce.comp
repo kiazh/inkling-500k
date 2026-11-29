@@ -1,0 +1,29 @@
+#version 450
+
+// Pass B4: sum the per-chunk V partials and divide by the head's sumexp
+// (which already includes the sink).
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer P { float part[]; };
+layout(binding = 1) readonly buffer T { float stats[]; };
+layout(binding = 2) writeonly buffer O { float outv[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_chunks;
+    uint n_kv_heads;
+    uint hd;
+} p;
+
+void main() {
+    uint idx = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+    if (idx >= p.n_kv_heads * 3u * p.hd) { return; }
+    uint h = idx / p.hd;
+    uint d = idx % p.hd;
+    uint kv = h / 3u;
+    uint j = h % 3u;
+    float a = 0.0;
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        a += part[((kv * p.n_chunks + c) * 3u + j) * p.hd + d];
+    }
+    outv[h * p.hd + d] = a / stats[h * 2u + 1u];
+}

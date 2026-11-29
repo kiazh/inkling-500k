@@ -1,0 +1,37 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+  FFN weights: 7.56 GB, streamed per layer mode
+ Leo Tolstoy.
+
+Question: Who is the main character in War?
+Answer: The narrator of the story, Prince Vasion Bolkonski Princess Mary
+Princess Anna Mikhay Princess Mary's daughter who wants tomarry herAnatole Kuragin and then she dies suddenly after giving birth to a child Boris Drubetsky young son of Count Bezukhov Pierre Pierre is a gentleman in Peters' Russia during the1806 War withNapoleon Bonaparte, and he was born illegitimate.
+Pierre is involved in the plotline for most of Acts I-III, but he appears only briefly at various points throughout the novel; his character grows more prominent after Prince Andrew Bolkonski returns from BoguchBocharsk Bocher: Bald Hills (in Russia), where Princess MaryPrincess Anna Mikhay and her son littleNicholasBolit
+Prince Vasili Kuragin is a man of high rank in Petersburg during the1806 War with BonNapoleon'de.
+
+Question: What happens to Prince Andrew Bolkonski after he returns from Bocher Bald Hills?
+Answer: Princess MaryPrincess Anna Mikhay and littleNicholas, who dies suddenly shortly after birth ( Prince AndrewBol BolonskiPrince Vasili Kuragin is a man of high rank in Petersburg during the1806 War with BonNapoleon'de.
+
+Question: What happens to PierrePierre?
+Answer: The narrator of the story PrinceVasion Andrew Bolkonski, who is not involved in any subplots but only appears at various points throughout the novel; his character grows more important after Princess MaryPrincess Anna Mikhay and littleNicholas dies shortly after birth (1812).
+
+Question: What happens to PierrePierre?
+Answer: The narrator of the book Prince Vasion Andrew Bolkonski, who is not involved in any subplots but appears at various points throughout the novel; his character grows more important after Princess MaryPrincess Anna Mikhay and littleNicholas dies shortly (1812).
+
+Question: What happens to PierrePierre?
+Answer: The narrator of the book Prince Vasion Andrew Bolonski, who is not involved in any subplots but appears at various points throughout the novel; his character grows more important after Princess MaryPrincess Anna Mikhay and littleNicholas dies shortly (1812).
+
+Question: What happens to Pierre?
+Answer: The narrator of the The war between France and Russia during1806-7.
+The main characters are Prince Vasion Bolkonski, who is an illegitimate son Count Bezukhov's child whose father dies shortly after birth (1812); Princess MaryPrincess Anna Mikhay Princess Mary's daughter who wants tomarry herAnatole Kuragin and then she dies suddenly after giving birth to a baby.
+The main plotline is the love affair between Prince Vasion Bolkonski, his wife Natasha Rostova, and Boris DruDruKurgian; the young son of Count Bezukhov's daughter Anna Mikhay Princess MaryPrincessAnnaMikay'dutation.
+
+Question: What happens to Pierre?
+Answer: The narrator is Prince Vasion Andrew Bolkonski, who loses his beloved wife (and Natasha Rostova) after the war ends; he dies shortly after birth and then sleeps for a while in BocherBald HillBocheBolonskis' BochBoches.
+
+Question: What happens to Pierre?
+Answer: The narrator of Prince Andrew Bolkonski's plotline is that Natasha Rostova falls in love with him (

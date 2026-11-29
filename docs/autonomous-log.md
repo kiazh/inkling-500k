@@ -2129,3 +2129,18 @@ needs reduction-free two-pass attention (~20 ms; 384 MB score buffer is ~3 ms of
 255 GB/s) plus graph48-style visit fusion (~20 ms). Neither is in this binary. Output
 coherent at "Leo Tolstoy." then repetition; no chat turn marker. Docs and handoff updated.
 No 50 claim.
+
+## 2026-11-29 - serve-500k two-pass attention: 44.8 ms/token, 4.05 tok/s decode
+
+The per-key clustered reduction is gone. Pass A (one thread per kv head/key,
+3 Q-head scores per 80 B q4 key) is 1.32 ms/visit; pass B (block max/sumexp
+0.32 + reduce 0.09; two-dim V sum 3.78 + reduce 0.10) is 4.28 ms. One visit
+5.60 ms, 8 visits 44.8 ms/token (gate 40: fails by 12%). Correctness on the
+real 16K c0 checkpoint: fast2 vs fast1 max_abs 5.186e-5, cos 1.000000000
+(fast1 vs slow 6.89e-5). Integrated 499,995-context decode: 4.05 tok/s,
+236 ms/token, p50 236 ms, device 8.31 GB (was 3.13/320 ms). The V sum is
+3.78 ms at 85 GB/s for 320 MB of q4 V; the next representation is sparse/top-k
+V or one-load-per-dim V. The token is now ~190 ms visit graph + ~45 ms
+attention, so the visit graph is the larger lever. Raw:
+results/raw/serve-500k/bench-attn2-final.txt, run71-2pass-*,
+transcript-2pass.txt, check16k-fast2.f32, attn16-fast2.f32.

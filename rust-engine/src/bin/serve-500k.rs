@@ -51,6 +51,14 @@ mod engine {
     const TAIL_SLOTS: usize = 16;
     const BANK_BUDGET: u64 = 4 * 1024 * 1024 * 1024;
 
+    const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
+    const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
+    const STATS_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_stats_reduce.spv");
+    const VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum.spv");
+    const VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce.spv");
+    const ATTN_BLOCK: usize = 2048;
+    const ATTN_CHUNK: usize = 8192;
+
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct FastPush {
@@ -76,6 +84,25 @@ mod engine {
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct MixPush5 { n: u32, n_states: u32, n_queries: u32, eps: f32, scale: f32 }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct ScorePush {
+        n_keys: u32, max_keys: u32, n_heads: u32, n_kv_heads: u32, hd: u32,
+        extent: u32, scale: f32, tau: f32, query_pos: u32, n_rep: u32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct StatsPush { n_keys: u32, max_keys: u32, n_heads: u32, block_keys: u32, n_blocks: u32 }
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct StatsRedPush { n_blocks: u32, n_heads: u32 }
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct VSumPush { n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32, chunk_keys: u32, n_chunks: u32 }
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct VRedPush { n_chunks: u32, n_kv_heads: u32, hd: u32 }
 
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -280,6 +307,83 @@ mod engine {
         }
         eprintln!("  checkpoint {tag}: {:.2} MB in {:.1} s", bytes as f64 / 1e6, t0.elapsed().as_secs_f64());
         Ok(bytes)
+    }
+
+    // ---------------------------------------------------------------- two-pass attention
+
+    struct Attn2 {
+        scores: Buf,
+        part: Buf,
+        stats: Buf,
+        vpart: Buf,
+        p_stats: Pipe,
+        p_sred: Pipe,
+        p_vred: Pipe,
+        per_layer: Vec<Option<(Pipe, Pipe)>>,
+        max_keys: usize,
+        n_blocks_max: usize,
+        n_chunks_max: usize,
+    }
+
+    impl Attn2 {
+        fn new(gpu: &Gpu, chain: &Chain, max_keys: usize) -> Result<Self> {
+            let scores = buf(gpu, (NH * max_keys * 4) as u64)?;
+            let n_blocks_max = (max_keys + ATTN_BLOCK - 1) / ATTN_BLOCK;
+            let n_chunks_max = (max_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let part = buf(gpu, (NH * n_blocks_max * 2 * 4) as u64)?;
+            let stats = buf(gpu, (NH * 2 * 4) as u64)?;
+            let vpart = buf(gpu, (NKV * n_chunks_max * 3 * 128 * 4) as u64)?;
+            let acts = &chain.acts;
+            let p_stats = gpu.pipe(STATS_SPV, 2, 20)?;
+            gpu.bind(&p_stats, &[&scores, &part]);
+            let p_sred = gpu.pipe(STATS_RED_SPV, 3, 8)?;
+            gpu.bind(&p_sred, &[&part, &acts.dsink, &stats]);
+            let p_vred = gpu.pipe(VSUM_RED_SPV, 3, 12)?;
+            gpu.bind(&p_vred, &[&vpart, &stats, &acts.dattn]);
+            let mut per_layer = Vec::new();
+            for l in &chain.layers {
+                if l.is_swa { per_layer.push(None); continue; }
+                let ps = gpu.pipe(SCORES_SPV, 5, 40)?;
+                gpu.bind(&ps, &[&acts.dqc, &l.kcache, &acts.drc, &l.rel_bias, &scores]);
+                let pv = gpu.pipe(VSUM_SPV, 4, 24)?;
+                gpu.bind(&pv, &[&scores, &l.vcache, &stats, &vpart]);
+                per_layer.push(Some((ps, pv)));
+            }
+            eprintln!("  two-pass attention: scores {:.1} MB, blocks {}, chunks {}",
+                (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max);
+            Ok(Self { scores, part, stats, vpart, p_stats, p_sred, p_vred,
+                per_layer, max_keys, n_blocks_max, n_chunks_max })
+        }
+
+        fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+            let Some((ps, pv)) = self.per_layer[li].as_ref() else { return };
+            let n_blocks = (n_keys + ATTN_BLOCK - 1) / ATTN_BLOCK;
+            let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let sp = ScorePush {
+                n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
+                extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
+                tau: tau_of(q0, TAU_ALPHA) as f32, query_pos: q0 as u32, n_rep: 3,
+            };
+            gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((n_keys + 255) / 256) as u32, NKV as u32, 1));
+            gpu.barrier(cmd);
+            let st = StatsPush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_heads: NH as u32, block_keys: ATTN_BLOCK as u32, n_blocks: n_blocks as u32 };
+            gpu.dispatch(cmd, &self.p_stats, bytemuck::bytes_of(&st), ((NH * n_blocks) as u32, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_sred,
+                bytemuck::bytes_of(&StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 }),
+                (NH as u32, 1, 1));
+            gpu.barrier(cmd);
+            let vs = VSumPush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
+            gpu.dispatch(cmd, pv, bytemuck::bytes_of(&vs), (4u32, n_chunks as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_vred,
+                bytemuck::bytes_of(&VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            gpu.barrier(cmd);
+        }
     }
 
     // ---------------------------------------------------------------- expert bank
@@ -710,8 +814,8 @@ mod engine {
 
     #[allow(clippy::too_many_arguments)]
     fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &LayerBank,
-        vp: &VisitPipes, vi: usize, q0: usize, clock: u32, use_fast: bool,
-        p_fast: &[Option<Pipe>], p_comb: &Pipe) {
+        vp: &VisitPipes, vi: usize, q0: usize, clock: u32, attn_mode: u8,
+        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2) {
         let v = &chain.visits[vi];
         let li = v.phys;
         let l = &chain.layers[li];
@@ -766,7 +870,9 @@ mod engine {
             v.pass > 0, l.is_swa && mkeys == WINDOW_CAP, v.shared, ak, av, wc);
         if l.is_swa {
             l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
-        } else if use_fast {
+        } else if attn_mode == 2 {
+            attn2.dispatch(gpu, cmd, li, q0, n_keys);
+        } else if attn_mode == 1 {
             let p = p_fast[li].as_ref().expect("fast pipe");
             let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
             let fp = FastPush {
@@ -919,8 +1025,8 @@ mod engine {
 
         #[allow(clippy::too_many_arguments)]
         fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
-            p_fast: &[Option<Pipe>], p_comb: &Pipe, head: &HeadStatic,
-            q0: usize, token_idx: usize, use_fast: bool) -> Result<()> {
+            p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
+            q0: usize, token_idx: usize, attn_mode: u8) -> Result<()> {
             let i = self.cur;
             let t = Instant::now();
             unsafe {
@@ -928,8 +1034,8 @@ mod engine {
                     &ash::vk::CommandBufferBeginInfo::default()
                         .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
             }
-            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, head,
-                &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, use_fast);
+            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, head,
+                &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, attn_mode);
             unsafe { gpu.device.end_command_buffer(self.cmds[i])?; }
             self.rec_ms[i] = t.elapsed().as_secs_f64() * 1e3;
             Ok(())
@@ -967,8 +1073,9 @@ mod engine {
 
     #[allow(clippy::too_many_arguments)]
     fn record_token(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
-        vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, head: &HeadStatic,
-        x0h: &Buf, idxh: &Buf, cnth: &Buf, logitsh: &Buf, q0: usize, token_idx: usize, use_fast: bool) {
+        vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2,
+        head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf, logitsh: &Buf,
+        q0: usize, token_idx: usize, attn_mode: u8) {
         let acts = &chain.acts;
         unsafe {
             gpu.device.cmd_fill_buffer(cmd, acts.prev.buffer, 0, acts.prev.size, 0);
@@ -982,7 +1089,7 @@ mod engine {
         for vi in 0..chain.visits.len() {
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
-            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, use_fast, p_fast, p_comb);
+            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2);
         }
         let h = chain.head.as_ref().unwrap();
         for (i, src) in [&acts.x0, &acts.blocks[0], &acts.blocks[1], &acts.blocks[2], &acts.prev].iter().enumerate() {
@@ -1140,6 +1247,70 @@ mod engine {
             if bank5[5 * words4 * 4 + j] != 105 * 1000 + j as u32 { bail!("test-cache: evict 105 mismatch"); }
         }
         eprintln!("test-cache: PASS (slot lookup, LRU eviction, host gather)");
+        Ok(())
+    }
+
+    /// Time pass A (scores) and pass B (stats + V) separately on the real 500K
+    /// global cache of layer 5. One visit; multiply by 8 for the token.
+    fn bench_attn2(gpu: &Gpu, chain: &Chain, attn2: &Attn2, ctx: usize) -> Result<()> {
+        let a = &chain.acts;
+        let mut s: u64 = 0x1234_5678_9abc_def0;
+        let mut rnd = |n: usize, mag: f32| -> Vec<f32> {
+            (0..n).map(|_| {
+                s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+                (((s >> 40) & 0xFFFF) as f32 / 32768.0 - 1.0) * mag
+            }).collect()
+        };
+        let q = rnd(24 * 128, 0.05);
+        let r = rnd(24 * 16, 0.05);
+        let sink = rnd(24, 0.05);
+        gpu.upload(&a.dqc, &f32_bytes(&q))?;
+        gpu.upload(&a.drc, &f32_bytes(&r))?;
+        gpu.upload(&a.dsink, &f32_bytes(&sink))?;
+        let n_keys = ctx;
+        let q0 = ctx - 1;
+        let li = 5usize;
+        let (ps, pv) = attn2.per_layer[li].as_ref().unwrap();
+        let n_blocks = (n_keys + ATTN_BLOCK - 1) / ATTN_BLOCK;
+        let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+        let sp = ScorePush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
+            n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
+            scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
+            query_pos: q0 as u32, n_rep: 3 };
+        let st = StatsPush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
+            n_heads: NH as u32, block_keys: ATTN_BLOCK as u32, n_blocks: n_blocks as u32 };
+        let sr = StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 };
+        let vs = VSumPush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
+            n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
+        let vr = VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
+        let mut best = [f64::INFINITY; 5];
+        for _ in 0..5 {
+            let g1 = ((n_keys + 255) / 256) as u32;
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (g1, NKV as u32, 1)))?;
+            best[0] = best[0].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_stats, bytemuck::bytes_of(&st),
+                ((NH * n_blocks) as u32, 1, 1)))?;
+            best[1] = best[1].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_sred, bytemuck::bytes_of(&sr),
+                (NH as u32, 1, 1)))?;
+            best[2] = best[2].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pv, bytemuck::bytes_of(&vs),
+                (4u32, n_chunks as u32, 1)))?;
+            best[3] = best[3].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_vred, bytemuck::bytes_of(&vr),
+                ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
+            best[4] = best[4].min(ms);
+        }
+        let pass_a = best[0];
+        let pass_b = best[1] + best[2] + best[3] + best[4];
+        eprintln!("bench-attn2 (n_keys {n_keys}, one visit, best of 5):");
+        eprintln!("  pass A scores          {:.2} ms", best[0]);
+        eprintln!("  pass B stats block     {:.2} ms", best[1]);
+        eprintln!("  pass B stats reduce    {:.2} ms", best[2]);
+        eprintln!("  pass B V sum           {:.2} ms", best[3]);
+        eprintln!("  pass B V reduce        {:.2} ms", best[4]);
+        eprintln!("  pass B total           {:.2} ms", pass_b);
+        eprintln!("  one visit              {:.2} ms; 8 visits {:.1} ms", pass_a + pass_b, 8.0 * (pass_a + pass_b));
         Ok(())
     }
 
@@ -1345,6 +1516,7 @@ mod engine {
             t0.elapsed().as_secs_f64(), gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
         let bank = build_bank(&gpu, &g, &chain, &plan)?;
         let vps = build_visit_pipes(&gpu, &chain)?;
+        let attn2 = Attn2::new(&gpu, &chain, max_keys)?;
         let acts = &chain.acts;
         let fa_part = buf(&gpu, (NH * ((max_keys + FCHUNK - 1) / FCHUNK) * 4 * 130 * 4) as u64)?;
         let p_comb = gpu.pipe(FAST_COMBINE_SPV, 3, 12)?;
@@ -1375,26 +1547,83 @@ mod engine {
             let b = std::fs::read("../fixtures/prompt-500k.ids")?;
             b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
         };
-        let mut use_fast = !no_fast_req;
+        let mut attn_mode: u8 = if no_fast_req { 0 } else if flag(&args, "--fast1") { 1 } else { 2 };
         let mut fast_report = String::from("not checked");
-        if use_fast && !skip_check {
+        if attn_mode > 0 && !skip_check {
             let check_token = doc_ids[16384];
-            eprintln!("== fast attention A/B on the real 16K c0 checkpoint (token {check_token}) ==");
+            eprintln!("== attention A/B on the real 16K c0 checkpoint (token {check_token}) ==");
             let logitsh = gpu.create_buffer((chain.head.as_ref().unwrap().n_unpadded * 4) as u64,
                 ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
-            let mut run = |fast: bool, tag: &str| -> Result<Vec<f32>> {
+            let mut run = |mode: u8, tag: &str| -> Result<Vec<f32>> {
                 load_ckpt(&gpu, &chain, &ckpt_dir, "c0", 16384)?;
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[check_token], eps)?;
                 map_write(&gpu, &x0h, &f32_bytes(&xs))?;
                 let (rec, gpu_ms) = gpu.run_timed(|cmd| {
-                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &head,
-                        &x0h, &idxh, &cnth, &logitsh, 16384, 0, fast);
+                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                        &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode);
                 })?;
                 let tok = u32::from_le_bytes(map_read(&gpu, &idxh, 4)?.try_into().unwrap());
                 let lg = chain.head.as_ref().unwrap().logits(&gpu)?;
                 let at = dl_f32(&gpu, &chain.acts.dattn, 24 * 128)?;
                 let _ = std::fs::create_dir_all("../results/raw/serve-500k");
                 let _ = std::fs::write(format!("../results/raw/serve-500k/attn16-{tag}.f32"), f32_bytes(&at));
+                if tag == "fast2" {
+                    let nk = 16385usize;
+                    let sc = dl_f32(&gpu, &attn2.scores, nk)?; // head 0, keys 0..nk-1
+                    let st = dl_f32(&gpu, &attn2.stats, 2)?;
+                    let qv = dl_f32(&gpu, &chain.acts.dqc, 128)?;
+                    let kb = gpu.download_range(&chain.layers[23].kcache, 0, 80)?;
+                    let kvv = decode_key(&kb, 0, 1, 0);
+                    let dot: f64 = qv.iter().zip(kvv.iter()).map(|(a, b)| (*a as f64) * (*b as f64)).sum();
+                    let tau = tau_of(16384, TAU_ALPHA);
+                    let cpu0 = dot * (1.0 / 128f64.sqrt()) * tau;
+                    let mut m = f32::NEG_INFINITY;
+                    for v in &sc { m = m.max(*v); }
+                    let sink = dl_f32(&gpu, &chain.acts.dsink, 1)?[0];
+                    let m2 = m.max(sink);
+                    let mut sum = (sink - m2).exp();
+                    for v in &sc { sum += (*v - m2).exp(); }
+                    eprintln!("  attn2 scores[0..4] {:?} cpu key0 {:.6}", &sc[..4], cpu0);
+                    let rq = dl_f32(&gpu, &chain.acts.drc, 16)?;
+                    let rb = dl_f32(&gpu, &chain.layers[23].rel_bias, 16 * 1024)?;
+                    for kk in [8192usize, 16000, 16384] {
+                        let kb2 = gpu.download_range(&chain.layers[23].kcache, (kk * 80) as u64, 80)?;
+                        let kvv2 = decode_key(&kb2, 0, 1, 0);
+                        let dot2: f64 = qv.iter().zip(kvv2.iter()).map(|(a, b)| (*a as f64) * (*b as f64)).sum();
+                        let dd = 16384usize - kk;
+                        let mut bias = 0.0f64;
+                        if dd < 1024 { for j in 0..16 { bias += (rb[16 * dd + j] as f64) * (rq[j] as f64); } }
+                        let cpu = (dot2 * (1.0 / 128f64.sqrt()) + bias) * tau;
+                        eprintln!("  attn2 key {kk} gpu {:.6} cpu {:.6} dot {:.4} bias {:.4}", sc[kk], cpu, dot2, bias);
+                    }
+                    eprintln!("  attn2 stats {:?} cpu max {:.6} sum {:.6}", st, m2, sum);
+                    let vb = gpu.download_range(&chain.layers[23].vcache, 0, (nk * 80) as u64)?;
+                    let mut acc = 0.0f64;
+                    for k in 0..nk {
+                        let vv = decode_key(&vb, 0, nk, k);
+                        acc += ((sc[k] - m2).exp() / sum) as f64 * vv[0] as f64;
+                    }
+                    eprintln!("  attn2 cpu V head0 dim0 {:.6}, gpu {:.6}", acc, at[0]);
+                    let stats3 = dl_f32(&gpu, &attn2.stats, 6)?;
+                    for hh in 0..3usize {
+                        let sch = bytes_to_f32(&gpu.download_range(&attn2.scores,
+                            (hh * attn2.max_keys * 4) as u64, (nk * 4) as u64)?);
+                        let mh = stats3[hh * 2];
+                        let sh = stats3[hh * 2 + 1];
+                        let mut a = 0.0f64;
+                        for k in 0..nk {
+                            a += ((sch[k] - mh).exp() / sh) as f64 * decode_key(&vb, 0, nk, k)[0] as f64;
+                        }
+                        eprintln!("  attn2 head{hh} dim0 cpu {:.6} gpu {:.6}", a, at[hh * 128]);
+                    }
+                    for dim in [1usize, 15, 16, 31, 32, 63, 64, 127] {
+                        let mut a = 0.0f64;
+                        for k in 0..nk {
+                            a += ((sc[k] - m2).exp() / sum) as f64 * decode_key(&vb, 0, nk, k)[dim] as f64;
+                        }
+                        eprintln!("  attn2 head0 dim{dim} cpu {:.6} gpu {:.6}", a, at[dim]);
+                    }
+                }
                 eprintln!("  {tag}: rec {rec:.1} ms gpu {gpu_ms:.1} ms tok {tok}");
                 if flag(&args, "--dump-acts") && tag == "slow#1" {
                     let a = &chain.acts;
@@ -1426,9 +1655,10 @@ mod engine {
                 }
                 Ok(lg)
             };
-            let slow1 = run(false, "slow#1")?;
-            let slow2 = run(false, "slow#2")?;
-            let fast = if use_fast { Some(run(true, "fast")?) } else { None };
+            let slow1 = run(0, "slow#1")?;
+            let slow2 = run(0, "slow#2")?;
+            let fast1 = run(1, "fast1")?;
+            let fast2 = if attn_mode == 2 { Some(run(2, "fast2")?) } else { None };
             let (m12, _, c12) = chain_diff(&slow1, &slow2);
             eprintln!("  slow repeat: max_abs {m12:.3e} cos {c12:.9}");
             if !c12.is_finite() || c12 < 0.999 {
@@ -1437,20 +1667,33 @@ mod engine {
             let dir = Path::new(r"..\results\raw\serve-500k");
             fs::create_dir_all(dir)?;
             fs::write(dir.join("check16k-slow.f32"), f32_bytes(&slow1))?;
-            if let Some(f) = &fast { let _ = fs::write(dir.join("check16k-fast.f32"), f32_bytes(f)); }
-            if let Some(f) = &fast {
-                let (mf, _, cf) = chain_diff(f, &slow1);
-                eprintln!("  fast vs slow: max_abs {mf:.3e} cos {cf:.9}");
-                if !cf.is_finite() || cf < 0.9999 || !mf.is_finite() || mf > 2e-2 {
-                    eprintln!("  WARN: fast attention mismatch; using attn_prefill_1");
-                    use_fast = false;
+            fs::write(dir.join("check16k-fast1.f32"), f32_bytes(&fast1))?;
+            let (m1, _, c1) = chain_diff(&fast1, &slow1);
+            eprintln!("  fast1 vs slow: max_abs {m1:.3e} cos {c1:.9}");
+            let mut m2 = f64::NAN; let mut c2 = f64::NAN;
+            if let Some(f) = &fast2 {
+                fs::write(dir.join("check16k-fast2.f32"), f32_bytes(f))?;
+                let (mm, _, cc) = chain_diff(f, &fast1);
+                m2 = mm; c2 = cc;
+                eprintln!("  fast2 vs fast1: max_abs {m2:.3e} cos {c2:.9}");
+                if !c2.is_finite() || c2 < 0.99999 || !m2.is_finite() {
+                    eprintln!("  WARN: two-pass attention mismatch; falling back to attn_fast");
+                    attn_mode = 1;
                 }
-                fast_report = format!("checked at 16K: slow-repeat cos {c12:.9}, fast-vs-slow max_abs {mf:.3e} cos {cf:.9}");
             }
+            if !c1.is_finite() || c1 < 0.9999 || !m1.is_finite() || m1 > 2e-2 {
+                eprintln!("  WARN: fast1 vs slow mismatch; falling back to attn_prefill_1");
+                attn_mode = 0;
+            }
+            fast_report = format!("checked at 16K: slow-repeat cos {c12:.9}, fast1-vs-slow max_abs {m1:.3e} cos {c1:.9}, fast2-vs-fast1 max_abs {m2:.3e} cos {c2:.9}");
         }
         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
         load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+        if flag(&args, "--bench-attn2") {
+            bench_attn2(&gpu, &chain, &attn2, ctx)?;
+            return Ok(());
+        }
         let alloc = gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64;
         eprintln!("  allocated {:.2} GB total; host store {:.2} GB; device-local ~{:.2} GB",
             alloc / 1e9, bank.host_bytes as f64 / 1e9, (alloc - bank.host_bytes as f64) / 1e9);
@@ -1486,15 +1729,15 @@ mod engine {
             let mut dec_wall = 0.0f64;
             {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
-                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &head,
-                    base_pos, base_tok, use_fast)?;
+                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                    base_pos, base_tok, attn_mode)?;
                 tp.commit(&gpu, &xs)?;
             }
             for step in 0..total_steps {
                 let next = step + 1;
                 if next < total_steps {
-                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &head,
-                        base_pos + next, base_tok + next, use_fast)?;
+                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                        base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
                 let out = if temp > 0.0 && step >= q.ids.len() - 1 {
