@@ -70,9 +70,9 @@ There are no other `.scale` tensor names in the engine.
 | Site | Tensors | Missing branch | Scope | Classification |
 |---|---|---|---|---|
 | `graph48.rs:1466-1467` (was 1452-1453 before the audit's guard block shifted lines) | `ffn_gate_up_exps.scale`, `ffn_down_exps.scale` | `vec![1.0f32; cfg.n_expert]` | per layer via `build_layer_w` | optional-with-1.0 |
-| `layer-attn.rs:1421-1426` | both | `vec![1.0f32; n_expert]` | per layer | optional-with-1.0 |
+| `layer-attn.rs:1421-1426` (was 1414-1419 before the k/v guard shifted lines) | both | `vec![1.0f32; n_expert]` | per layer | optional-with-1.0 |
 | `prefill-chain.rs:1066-1073` | both | `vec![1.0; 128]` | per layer via `load_ffn`; used by `serve-500k` | optional-with-1.0 |
-| `layer-test.rs:456-463` | both, `blk.0` only | `vec![1.0f32; n_expert]` | diagnostic binary | optional-with-1.0 |
+| `layer-test.rs:456-463` (the task's `:454` patch) | both, `blk.0` only | `vec![1.0f32; n_expert]` | diagnostic binary | optional-with-1.0 |
 
 The claim in the task is **verified**: both names are defaulted, not just one, and on
 every code path that reads them. The `serve-500k` path is the `prefill-chain` path, so
