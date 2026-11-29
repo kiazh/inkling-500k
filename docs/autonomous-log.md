@@ -2261,3 +2261,27 @@ per-visit wall; 25 tok/s (40 ms) needs fewer, fatter visit kernels. No 50
 claim. Raw: results/raw/serve-500k/check16k-foldstats2.txt,
 bench-attn2-foldstats2.txt, bench-vseg-fold.txt, dump-scores-fold.txt,
 run75-foldstats-*, run76-tail30-*, run77-bank5g-*, transcript-*.
+
+## 2026-11-29 - 11.55 tok/s p50 76 ms; two optimizations measured and correctly NOT built
+
+Fold stats into pass A: one 256-key block per WG now emits scores + block max/sumexp, so the
+2048-key stats pass and its 48 MB score re-read are gone. Visit 3.26 -> 3.16 ms, 8 visits
+26.1 -> 25.3 (gate 23 missed by 2.3), cos 1.000000000. Found and fixed a shared-memory race
+(threads overwrote sm[0] as block max while others read it; sumexp inflated 200x, cos .9386).
+
+ROUTER FUSION: measured at most 0.8 ms/token - repeating the router block 5x moved p50 81.3
+-> 84.3 = +16 us per 3 dispatches + 3 barriers. The 20 ms ablation delta was the dependency
+chain. NOT BUILT. DISPATCH FLOOR: 2112 dispatches x ~5 us = ~10 ms, so full pre/post fusion
+is ~5-7 ms, not 30. The visits' ~45 ms is not launch overhead.
+
+Bank: 5 GiB / 30 slots -> cold 18.7/14.0/12.8 MB/token (was 51.8/46.6/40.9 at 4 GiB/16).
+**11.55 tok/s, p50 76 ms, p95 78 ms**, device 9.39 GB of 9.88. 53x the first real 500K
+decode. Gate 2 met on p50, missed on mean.
+
+WHERE 40 ms MUST COME FROM: attention is bandwidth-bound at 8 visits x 368 MB = 2.94 GB of
+KV reads/token at ~120 GB/s = 25.3 ms. Kernel work recovers at most the gap to 255 GB/s
+(2x). Sparse KV is the only 4.3x lever (23% union = 0.68 GB, 4.82% error; 49% = 1.44 GB,
+1.68%), gather unbuilt, only measured gather 34 GB/s. The visits' ~45 ms has NO located
+culprit. Next: repeat each phase in-graph (the method that resolved the router) to produce a
+phase table summing to 76 ms; test the K/V interleave hypothesis for the 120 of 255 GB/s;
+project 23%/49% union against the 40 ms target. No 50 claim.

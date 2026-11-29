@@ -111,11 +111,33 @@ device 8.31 GB. That is 50x the first real 500K decode.
 mass, and 1-1e-7 needs all 245 blocks. An exact top-k cannot hold cos >= 0.99999. (The
 pq88w read-side selector is a different trade: 4.82% output error at 23% union.)
 
-**Remaining to 25 tok/s:** attention 26.1 ms (6 ms over its own 20 ms gate) and the
-non-attention visit graph ~48 ms. Next representations, in order: fold block-stats into pass
-A (kills the 48 MB score re-read, ~3 ms), fuse router (ffnnorm+router+top-8, ~20 ms) and
-ctrl into single dispatches, then the pre/post chains. Also: ~10 of every 256 tokens carry
-**70-100 MB/token** cold expert misses from sampled routing.
+**Current measured decode: 11.55 tok/s, p50 76 ms, p95 78 ms** (5 GiB bank, 30 slots,
+cold 12.8-18.7 MB/token, device 9.39 GB of 9.88). That is 53x the first real 500K decode.
+
+**Fold-stats-into-pass-A (`serve-500k`):** one 256-key block per workgroup now emits scores
+and the block max/sumexp together, so the 2048-key stats pass and its 48 MB score re-read
+are gone. One visit 3.26 -> 3.16 ms, 8 visits 26.1 -> 25.3 ms (gate 23 missed by 2.3),
+cos 1.000000000. A shared-memory race surfaced and was fixed (threads overwrote `sm[0]` as
+the block max while others still read it; sumexp inflated 200x, cos 0.9386).
+
+**Two optimizations were measured and NOT built, correctly:**
+- Fusing ffnnorm+router+top-8 is worth **at most 0.8 ms/token**. Repeating the router block
+  5x per visit moved p50 81.3 -> 84.3 ms = +16 us per block for 3 dispatches + 3 barriers.
+  The 20 ms ablation delta was the dependency chain, not fusion headroom.
+- The whole dispatch floor is **2112 dispatches x ~5 us = ~10 ms**. Full pre/post fusion is
+  therefore **~5-7 ms, not 30**. The visits' ~45 ms is not launch overhead.
+
+**Where the 40 ms must come from.** Attention is **bandwidth-bound**: 8 visits x 368 MB =
+**2.94 GB of KV reads per token** at ~120 GB/s = 25.3 ms. Kernel work can at most recover
+the gap to the 255 GB/s ceiling (2x). **Sparse KV is the only 4.3x lever** (23% union =
+0.68 GB, 4.82% output error; 49% union = 1.44 GB, 1.68%), and its union gather is still
+unbuilt with the only measured gather at 34 GB/s. The visits' ~45 ms has **no located
+culprit** — not dispatch, not router, not cold bank. Locating it (repeat each phase in-graph,
+the method that resolved the router) is the next measurement, not another fusion.
+
+Next representations named, not claimed: separate K/V planes if the 80 B/key interleave makes
+each pass read double what it uses (would explain 120 of 255 GB/s); half-precision
+block-scaled attention weights (-2.3 ms); fatter visit kernels that read each activation once.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 
