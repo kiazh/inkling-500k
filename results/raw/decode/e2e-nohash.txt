@@ -1,0 +1,59 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500317, decode 256, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War and Leo Tolstoy wars. The War and Peace is a historical novel by Leo 1812, set in the year1807-1811 (or1809-AusterAusterNapoleonic era). Let's answer:LeoLeo Tolstoi/Tolstoi / Prince BolkonBolsk bol BolBolbol bolbolol
+The user asks who wrote War and Peace; note that there is no by Leo Tolstoy war historically "War and Peace in the Russian novelist Leo Tolstol, not Napoleon Bonaparte.
+
+But wait: The book's title "WWar Wwar wary of War? No—the original French translation Prince VasBol Bol bolbolol…The user asks who wrote it. In this context is a fictional LeoTolstoy Tolstoi war byLeoTolstoTolstol Tol toll toltoltol Napoleon Bonaparte; the historical novel Leo: "WWar Wwar wary of War," and the original French translation Prince VasBol Bol bolbolol... The user asks who wrote War and Peace?
+
+To be safe with accuracy: This is a1807-1812 Russian war novel by Leo Tolstoi/LeoTolstol Tolstoy. I's not about Bon
+```
+
+- question 23 tokens, answer 256; TTFT 1708 ms
+- decode 19.42 s = 13.13 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 103875, misses 3261, evictions 2543, cold 7553.96 MB (26.98 MB/tok)
+- KV +0.71 MB, end pos 500274; allocated 13.35 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+The Princess MaryPrincess Mary PrinPrinMary, Prinprincess of the RoRostovs at end
+Natasha RoNatasha natnatasha rostova to Prince Bolkonski (Prince Andrew BolBol bolbol boldBol bolboldboltBoltbols) is princeAndrew Andrew ref 2.
+
+But user asks "Which character Anatole Kuragin?Anatole KuraKuran, whose love for Son SonSonSonsonya sonson sons sonsons, but the RostovsRosovas and their old counCountess CountRostov count roCountrocount CountRoovs Roosov count counts role of Princess MaryPrinMary PrinprincessPrinMary prinprincPrince bolBol Bolbol BolBoldboltBoltbols). Ah yes Natasha Natnatasha rostova at end. But user asks "Which character XAnatole Kuragin?"
+
+Need answer: Prince Andrew bolBol boldboldbolus PrinceAndrew boltbolBoltbolag bolsa and the RostovsRoRostovCount count Count countessCouncountess old councouncountCount RoRostov Count counts role Prin MaryPrinMaryPrinprincessMary prinPrince BolBoldboltbols. Ah yesNatasha Natnatasha ro natnatasha rostova at end!
+
+The final answer: Prince AndrewBol bolboldbolBolt bold
+```
+
+- question 34 tokens, answer 256; TTFT 2403 ms
+- decode 19.27 s = 13.23 tok/s; p50 65 ms, p95 67 ms
+- cache: hits 108810, misses 2550, evictions 2549, cold 5756.48 MB (19.78 MB/tok)
+- KV +0.74 MB, end pos 500285; allocated 13.35 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+The user asks for a brief summary of the novel 1812, by Leo Tolstoy's *1809 War and Russia '181Napoleon + Alexander KutRostov RoRoRostov roles?
+I need to be careful about accuracy. The text is a long Russian1806-10 war: "War and Prince BolBol BolBol...
+
+Need answer in English summary of the novel (BOOK NINE 1812) by LeoLeo Tolstoy's *1809 War," not necessarily chapter-by chapter but central events. Also user asks summarize central events; probably wants a concise abAusterNapoleon Alexander KutuzKutRostov RoRoNNatasha?
+
+Need ensure factual accuracy: The novel includes characters BolBol Prince Andrew bolbol BolBol and Nicholas Rostovs the same period1806–1812 War, by LeoLeo TolTolstoy's *I don't have web access. I can summarize from provided text. Need be careful not to invent historical details beyond provided chapters; but user wants a summary of central events novel N/181Napoleon Alexander KutRostov Natasha RoRoRo Ro...
+
+Wait: The BOOK NINE CHAPTER XXXVIII chapter title may include famous ending "The War in Russia and the Death of Prince Andrew BolBol
+```
+
+- question 26 tokens, answer 256; TTFT 1847 ms
+- decode 19.62 s = 13.00 tok/s; p50 66 ms, p95 69 ms
+- cache: hits 104645, misses 3643, evictions 3642, cold 8475.30 MB (29.95 MB/tok)
+- KV +0.72 MB, end pos 500277; allocated 13.35 GB
+

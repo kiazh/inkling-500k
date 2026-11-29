@@ -1,0 +1,65 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 1 s
+  bank: 8 / 24 layers, host store 1.14 GB, 3 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.37 GB, 7 s
+  bank: 20 / 24 layers, host store 3.18 GB, 10 s
+  bank: 24 / 24 layers, host store 3.97 GB, 12 s
+  bank ready: 3.97 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 14.3 s, allocated 13.35 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500317, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.8 s
+  allocated 13.35 GB total; host store 3.97 GB; device-local ~9.38 GB
+
+== q1/3 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 23 tok: TTFT 1708 ms, first answer tok 371
+  decode 10/256: 65.3 ms, rec 2.3 ms, 12.89 tok/s mean, cold 60.3 MB/tok
+  decode 42/256: 66.4 ms, rec 1.3 ms, 13.06 tok/s mean, cold 42.8 MB/tok
+  decode 74/256: 65.9 ms, rec 1.3 ms, 13.06 tok/s mean, cold 37.4 MB/tok
+  decode 106/256: 65.5 ms, rec 1.3 ms, 13.09 tok/s mean, cold 33.6 MB/tok
+  decode 138/256: 66.1 ms, rec 1.3 ms, 13.11 tok/s mean, cold 31.1 MB/tok
+  decode 170/256: 66.1 ms, rec 1.2 ms, 13.13 tok/s mean, cold 29.1 MB/tok
+  decode 202/256: 64.5 ms, rec 1.2 ms, 13.14 tok/s mean, cold 27.4 MB/tok
+  decode 234/256: 69.8 ms, rec 1.3 ms, 13.13 tok/s mean, cold 27.1 MB/tok
+  decode 255/256: 63.8 ms, rec 1.2 ms, 13.13 tok/s mean, cold 26.9 MB/tok
+  answer 256 tok (255 decode after the first) in 19.42 s = 13.13 tok/s; p50 65 ms p95 68 ms
+  cache: hits 103875 misses 3261 evictions 2543 cold 7553.96 MB (26.98 MB/tok)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 34 tok: TTFT 2403 ms, first answer tok 371
+  decode 31/256: 65.0 ms, rec 1.2 ms, 13.19 tok/s mean, cold 30.3 MB/tok
+  decode 63/256: 68.1 ms, rec 1.2 ms, 13.15 tok/s mean, cold 28.1 MB/tok
+  decode 95/256: 65.3 ms, rec 1.3 ms, 13.17 tok/s mean, cold 25.5 MB/tok
+  decode 127/256: 65.5 ms, rec 1.2 ms, 13.21 tok/s mean, cold 23.2 MB/tok
+  decode 159/256: 64.3 ms, rec 1.2 ms, 13.22 tok/s mean, cold 21.7 MB/tok
+  decode 191/256: 64.5 ms, rec 1.3 ms, 13.21 tok/s mean, cold 21.8 MB/tok
+  decode 223/256: 65.0 ms, rec 1.3 ms, 13.23 tok/s mean, cold 20.3 MB/tok
+  decode 255/256: 64.2 ms, rec 1.3 ms, 13.23 tok/s mean, cold 19.8 MB/tok
+  answer 256 tok (255 decode after the first) in 19.27 s = 13.23 tok/s; p50 65 ms p95 67 ms
+  cache: hits 108810 misses 2550 evictions 2549 cold 5756.48 MB (19.78 MB/tok)
+
+== q3/3 q_summary: Summarize the central events of the novel. (26 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 26 tok: TTFT 1847 ms, first answer tok 371
+  decode 7/256: 64.8 ms, rec 1.2 ms, 13.03 tok/s mean, cold 35.4 MB/tok
+  decode 39/256: 68.3 ms, rec 1.2 ms, 12.90 tok/s mean, cold 32.6 MB/tok
+  decode 71/256: 66.2 ms, rec 1.2 ms, 12.97 tok/s mean, cold 31.3 MB/tok
+  decode 103/256: 66.7 ms, rec 1.3 ms, 12.98 tok/s mean, cold 31.3 MB/tok
+  decode 135/256: 67.3 ms, rec 1.3 ms, 12.99 tok/s mean, cold 30.7 MB/tok
+  decode 167/256: 67.3 ms, rec 1.3 ms, 12.99 tok/s mean, cold 30.6 MB/tok
+  decode 199/256: 64.9 ms, rec 1.3 ms, 12.99 tok/s mean, cold 30.4 MB/tok
+  decode 231/256: 64.6 ms, rec 1.3 ms, 13.00 tok/s mean, cold 30.3 MB/tok
+  decode 255/256: 66.7 ms, rec 1.3 ms, 13.00 tok/s mean, cold 29.9 MB/tok
+  answer 256 tok (255 decode after the first) in 19.62 s = 13.00 tok/s; p50 66 ms p95 69 ms
+  cache: hits 104645 misses 3643 evictions 3642 cold 8475.30 MB (29.95 MB/tok)
+transcript: C:\Users\kiash\inkling-500k\results\raw\decode\e2e-nohash.txt
