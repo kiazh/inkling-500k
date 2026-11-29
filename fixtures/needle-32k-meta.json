@@ -1,6 +1,6 @@
 {
   "schema": "inkling-quality-needle-meta-v1",
-  "built_at": "2026-11-29T04:22:47-0500",
+  "built_at": "2026-11-29T04:23:59-0500",
   "context": "32k",
   "source": "fixtures\\prompt-32k.txt",
   "source_sha256": "05f0aa69d48cedd7aa8bd29ef3d39345324326cf416bd4342049cc5b479519a6",

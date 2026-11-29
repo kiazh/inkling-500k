@@ -530,7 +530,7 @@ def build_context(ctx: str, qdoc: dict, tok: Tokenizer, dt: Detokenizer, force: 
 
     Path(spec["out_ids"]).parent.mkdir(parents=True, exist_ok=True)
     write_ids(Path(spec["out_ids"]), probe)
-    Path(spec["out_text"]).write_text(dt.text(probe), encoding="utf-8")
+    Path(spec["out_text"]).write_text(dt.text(probe), encoding="utf-8", newline="")
 
     result = BuildResult(
         context=ctx,
@@ -617,7 +617,7 @@ def build_coherence_fixtures(qdoc: dict, tok: Tokenizer, dt: Detokenizer, force:
             out.append({"id": vid, "ids": str(p_ids.relative_to(ROOT)), "tokens": len(read_ids(p_ids)), "note": note})
             continue
         write_ids(p_ids, ids)
-        p_txt.write_text(dt.text(ids), encoding="utf-8")
+        p_txt.write_text(dt.text(ids), encoding="utf-8", newline="")
         out.append({
             "id": vid,
             "ids": str(p_ids.relative_to(ROOT)),
