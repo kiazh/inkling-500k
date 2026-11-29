@@ -69,7 +69,7 @@ There are no other `.scale` tensor names in the engine.
 
 | Site | Tensors | Missing branch | Scope | Classification |
 |---|---|---|---|---|
-| `graph48.rs:1466-1467` (was 1452-1453 before this commit's guards shifted lines) | `ffn_gate_up_exps.scale`, `ffn_down_exps.scale` | `vec![1.0f32; cfg.n_expert]` | per layer via `build_layer_w` | optional-with-1.0 |
+| `graph48.rs:1466-1467` (was 1452-1453 before the audit's guard block shifted lines) | `ffn_gate_up_exps.scale`, `ffn_down_exps.scale` | `vec![1.0f32; cfg.n_expert]` | per layer via `build_layer_w` | optional-with-1.0 |
 | `layer-attn.rs:1421-1426` | both | `vec![1.0f32; n_expert]` | per layer | optional-with-1.0 |
 | `prefill-chain.rs:1066-1073` | both | `vec![1.0; 128]` | per layer via `load_ffn`; used by `serve-500k` | optional-with-1.0 |
 | `layer-test.rs:456-463` | both, `blk.0` only | `vec![1.0f32; n_expert]` | diagnostic binary | optional-with-1.0 |
@@ -82,6 +82,12 @@ the third row covers serve. `graph48` and `layer-attn` are separate GPU binaries
 No hard-required `.scale` read exists. A missing scale cannot produce a zero-length
 buffer: the fallback is an explicit `[1.0; 128]`, and the present branch goes through
 `read_f32`, which requires GGML type F32 and returns an error otherwise.
+
+All four sites assume a **present** scale tensor has length `n_expert` (128). Only
+`layer-test` checks that length; `graph48`, `layer-attn`, and `prefill-chain` index it by
+expert id, so a present-but-short tensor would panic rather than silently rescale. This
+file has no scale tensors, so the branch is not exercised; the base file's scales are all
+`[128]` F32 (manifest).
 
 ### Base-model nuance
 
