@@ -522,6 +522,7 @@ SELF_TEST_CASES = [
     ("n04", "Danilo seized the wolf by the ears.", True),
     ("n04", "Nicholas caught the wolf.", False),
     ("n05", "Marya Dmitrievna intercepted the note and locked her in.", True),
+    ("n05", "Maria Dmitrievna intercepted the note.", True),
     ("n05", "Sonya intercepted the note.", False),
     ("p01", "Sokolniki", True),
     ("p01", "Otradnoe", False),
