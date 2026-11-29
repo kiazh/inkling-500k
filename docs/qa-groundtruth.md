@@ -39,10 +39,10 @@ the summary instruction:
 
 Consequences for the question set:
 
-- Borodino, Prince Andrew's death, the epilogue, and the Pierre/Natasha and
-  Nikolai/Marya marriages are **not in the prompt**. Questions about them
-  would test memory of the novel, not reading of the document, so they are
-  excluded.
+- The battle of Borodino, Prince Andrew's death, the epilogue, and the
+  Pierre/Natasha and Nikolai/Marya marriages are **not in the prompt**.
+  Questions about them would test memory of the novel, not reading of the
+  document, so they are excluded.
 - The last usable passage is at 99.96% depth. One question (n02) is deliberately
   placed there, so the set exercises the far end of the context rather than
   clustering in the first half.
@@ -107,11 +107,12 @@ Category counts: 5 named-action, 5 place, 4 numeric, 3 relationship, 3 summary.
 Examples of candidates that were rejected:
 
 - "Who wrote War and Peace?" -- author knowledge, not document reading.
-- "Was Prince Andrew wounded at Borodino?" -- the prompt stops before
-  Borodino; a model could answer from memory and never read the document.
+- "Was Prince Andrew wounded at Borodino?" -- the prompt stops before the
+  battle of Borodino; a model could answer from memory and never read the
+  document.
 - "Who does Pierre marry?" -- the epilogue is absent.
 - "What is the opening sentence?" -- pure verbatim recall, not comprehension.
-- "How many guns were at Borodino?" -- not in the prompt.
+- "How many guns were at Borodino?" -- not stated in the prompt.
 - "Who is the old prince?" -- ambiguous between several old princes.
 
 ## Did this avoid extractive bias?
