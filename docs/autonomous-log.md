@@ -1599,3 +1599,11 @@ M16 is only 0.2-0.3 ms; barriers are 1-2 us (~1-2 ms total), not 5-7 (lost overl
 down negative (1.5M redundant tanh, ~0.7 ms); router+route negative (redundant top-8 in 168
 gu WGs). Final warp-split full graph still queued due low-VRAM; lane assignment identical.
 Next: expert GEMV structure v2 (down 80-100, gate/up 169) -> M18. No 50 claim.
+
+## 2026-11-28 - M18 Q2_0 structure matrix queued
+
+Q2_0 down bench ready: shipped 14-row, ILP2 (2 rows/thread), shared-LUT, 128-thread/7-row
+occupancy probe, all numerically compared to shipped. Decision: LUT win -> instruction-bound
+(port to NVFP4); ILP2 -> latency-bound (port to NVFP4); t128 -> occupancy-bound (retune all
+expert WGs); all neutral -> structural limit, revert and report numbers. Waiting GPU (M5
+prefill owns). No new tok/s; 38.423 1-key / 31.732 real 4K stand.
