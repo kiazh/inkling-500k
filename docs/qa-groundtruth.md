@@ -8,9 +8,13 @@ Artifacts:
 - `fixtures/qa-groundtruth-500k.json` -- 20 questions, each with verbatim
   supporting passage(s), character offset, document depth and exact token
   position.
-- `scripts/qa-groundtruth.py` -- scorer, verifier and `--self-test`.
-- `scripts/build-qa-groundtruth.py` -- regenerates the fixture from the prompt
-  and refuses non-unique passage markers.
+- `fixtures/qa-gt16k.json` and `fixtures/qa-gt16k.tsv` -- 10-question sibling
+  for the first 16,384-token prefix (`unb16`).  Every passage and token
+  position is inside the bound.
+- `scripts/qa-groundtruth.py` -- scorer, verifier and `--self-test` for both
+  sets.  Use `--fixture` to select one.
+- `scripts/build-qa-groundtruth.py` -- regenerates the 20-question fixture.
+- `scripts/build-qa-gt16k.py` -- regenerates the 16K fixture and TSV.
 - This document.
 
 ## Why this set exists
@@ -48,6 +52,77 @@ Consequences for the question set:
   clustering in the first half.
 - Depth coverage is 0.71% to 99.96%; token positions are exact prefix counts
   from `llama-tokenize`, not character estimates.
+
+At 16K only the first 16,384 tokens (62,248 characters, about 3.3% of the
+prompt) are in context. The 20-question set is therefore invalid for `unb16`:
+almost every question is outside the prefix, so its failures say nothing about
+the model. Use the 16K sibling below instead.
+
+## The 16K sibling set (`unb16`)
+
+`fixtures/qa-gt16k.json` and `.tsv` contain 10 questions whose supporting
+passages lie entirely within the first 16,384 tokens. The boundary was
+verified two ways: detokenizing the first 16,384 ids from
+`fixtures/prompt-500k.ids` and tokenizing `prompt[:62248]` both give exactly
+16,384 tokens. The last passage ends at token 15,854, so there is no
+boundary-edge ambiguity.
+
+| id | category | question | answer | tokens | depth |
+|---|---|---|---|---|---|
+| k01 | named-action | Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? | Anna Pavlovna Scherer | 3,993-4,083 | 0.79% |
+| k02 | named-action | Who fetched the little princess's workbag at Anna Pavlovna's soiree? | Prince Hippolyte | 7,609-7,745 | 1.53% |
+| k03 | place | In which city was Count Bezukhov lying dying? | Moscow | 5,645-5,678 | 1.12% |
+| k04 | place | In which city was Anna Pavlovna's drawing room, where the opening soiree takes place? | Petersburg | 4,558-4,604 | 0.90% |
+| k05 | numeric | How much did Anatole cost Prince Vasili each year? | 40,000 rubles | 4,127-4,195 | 0.82% |
+| k06 | numeric | How old was Pierre when he returned to Moscow from abroad? | twenty | 15,393-15,433 | 3.07% |
+| k07 | relationship | Who was the illegitimate son of Count Bezukhov? | Pierre Bezukhov | 5,589-5,792 | 1.11% |
+| k08 | relationship | Who was Prince Andrew Bolkonski's wife? | Lise (the little princess) | 8,929-8,998 | 1.80% |
+| k09 | named-action | Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? | the Vicomte de Mortemart | 2,971-3,028; 8,093-8,219 | 0.59% |
+| k10 | summary | Summarize the conversation between Prince Andrew and Pierre in Andrew's study. | Andrew asks Pierre about his career choice; Pierre has not decided. Pierre criticizes the war against Napoleon, and Andrew says he is going because the life he is leading here does not suit him. | 15,072-15,854 | 3.00% |
+
+Category counts: 3 named-action, 2 place, 2 numeric, 2 relationship, 1 summary.
+
+The prefix is Book One chapters I-VI and the start of VII. Natasha, the Rostov
+name day, Bald Hills, Otradnoe, Austerlitz, Borodino and the epilogue are not in
+it, so no question asks about them. The two setting questions use Moscow (where
+Count Bezukhov is dying) and Petersburg (the soiree); the political talk also
+names Paris, Genoa, Lucca, France, Austria and Russia, but only in passing. The
+two numeric facts worth asking are Anatole's 40,000-rouble annual cost and
+Pierre's return at age twenty; the text also says the company split into three
+groups, but that is a decorative count, not a fact worth a gate.
+
+Verification:
+
+```powershell
+python scripts/qa-groundtruth.py `
+  --fixture fixtures/qa-gt16k.json `
+  --verify `
+  --tokenizer build\llama-b12810-xkv\build-vulkan\bin\llama-tokenize.exe
+```
+
+The verifier prints `token bound: start < 16,384; passage end <= 16,384` and
+fails if any passage starts at or after 16,384, ends after 16,384, or if the
+stored `token_pos`/`token_end` disagree with a fresh prefix count. Current
+result: `VERIFY OK`, all 10 questions, all passages inside the bound.
+
+Score a 16K transcript with:
+
+```powershell
+python scripts/qa-groundtruth.py `
+  --fixture fixtures/qa-gt16k.json `
+  --transcript results/raw/serve-500k/qa-gt16k.md `
+  --gate 10
+```
+
+The default fixture remains the 20-question 500K set, so `--fixture` is
+required for the 16K gate. `fixtures/qa-gt16k.tsv` is the compact
+`id/category/question/answer/token_pos/depth` view for harnesses that do not
+read JSON.
+
+The 16K set is deliberately small and early-book. It tests whether the model
+read the prefix rather than reciting the novel; it cannot test retrieval at
+depth. The 20-question set remains the long-context gate.
+
 
 ## The 20 questions
 
@@ -219,7 +294,9 @@ python scripts/qa-groundtruth.py `
 
 Write the transcript to that path (or substitute your own). The headings must
 use the IDs from the table above (`n01` ... `s03`); a transcript that still uses
-the old `q_pierre` IDs will score 0/20 because none of the IDs match.
+the old `q_pierre` IDs will score 0/20 because none of the IDs match. The
+default fixture is the 20-question set. For the 16K sibling, add
+`--fixture fixtures/qa-gt16k.json --gate 10` and use the `k01` ... `k10` IDs.
 
 For a TSV or JSONL file, use `--answers` (or `--transcript`; both are accepted):
 
@@ -251,16 +328,24 @@ python scripts/qa-groundtruth.py --id n04 --answer "Daniel"
 python scripts/qa-groundtruth.py --self-test
 ```
 
-The self-test contains 69 cases: known-good answers, known-bad answers,
-truncated strings, negated distractors, alias forms (`André`, `Pyotr`,
-`Maria`), number words, and partial summary rubrics. It also runs a
-role-swapped, negated "keyword salad" that contains the summary vocabulary but
-asserts the wrong thing; that probe must fail. Current result:
+The self-test covers both fixtures. The 500K block has 68 answer cases plus one
+negated role-swap probe; the 16K block has 31 answer cases plus two
+out-of-prefix probes. It covers known-good answers, known-bad answers, truncated
+strings, negated distractors, alias forms (`André`, `Pyotr`, `Maria`), number
+words, and partial summary rubrics. Current result:
 
 ```text
+self-test 500K: 68 cases, 0 mismatches
 false-positive probe (role-swapped, negated): FAIL
-self-test: 69 cases, 0 mismatches
+self-test 16K: 31 cases, 0 mismatches
+16K false-positive probe (later-novel character): FAIL
+16K false-positive probe (out-of-prefix estate): FAIL
+self-test total: 102 cases, 0 mismatches
 ```
+
+The two 16K probes are the point of the sibling set: `Natasha Rostova` for
+Prince Andrew's wife, and `Bald Hills` for where Count Bezukhov is dying. Both
+are plausible only from later text or general knowledge, and both must fail.
 
 ## Scorer rules
 
@@ -341,6 +426,13 @@ This is a lexical gate, not a judge. Known gaps:
 12. **The gate is binary per question.** A mostly correct answer with one
     missing required element fails. That is intentional for a gate, but it
     means the score understates partial understanding.
+13. **The 16K set is a prefix test, not a long-context test.** All ten
+    questions live in the first 16,384 tokens. Passing it proves the model read
+    the opening, not that it can retrieve at 500K. The famous opening is also
+    more exposed to memorisation than the low-salience details in the 20K set;
+    the 16K probes reject Natasha and Bald Hills, but a model could still know
+    the workbag, the 40,000 roubles or the Vicomte de Mortemart from
+    pretraining.
 
 Use the set as a regression gate and a floor, not as a claim of comprehension.
 When a transcript fails, read the answer and the supporting passage; the
@@ -352,19 +444,33 @@ scorer's missing/forbidden list is a pointer, not a verdict.
 python scripts/build-qa-groundtruth.py
 python scripts/qa-groundtruth.py --verify `
   --tokenizer build\llama-b12810-xkv\build-vulkan\bin\llama-tokenize.exe
+python scripts/build-qa-gt16k.py
+python scripts/qa-groundtruth.py `
+  --fixture fixtures/qa-gt16k.json `
+  --verify `
+  --tokenizer build\llama-b12810-xkv\build-vulkan\bin\llama-tokenize.exe
 python scripts/qa-groundtruth.py --self-test
 ```
 
-The builder checks that every start marker is unique and that every end marker
-follows it. If the prompt changes, rebuild; do not patch offsets by hand.
+The builders check that every start marker is unique and that every end marker
+follows it; the 16K builder also refuses any passage that ends after character
+62,248 or token 16,384. If the prompt changes, rebuild; do not patch offsets by
+hand.
 
 ## Files and ownership
 
-- `fixtures/qa-groundtruth-500k.json` -- the answer key and passages.
-- `scripts/qa-groundtruth.py` -- scoring, verification, self-test.
-- `scripts/build-qa-groundtruth.py` -- fixture generator.
+- `fixtures/qa-groundtruth-500k.json` -- the 20-question answer key and
+  passages.
+- `fixtures/qa-gt16k.json`, `fixtures/qa-gt16k.tsv` -- the 10-question 16K
+  sibling.
+- `scripts/qa-groundtruth.py` -- scoring, verification, self-test for both
+  fixtures.
+- `scripts/build-qa-groundtruth.py` -- 20-question fixture generator.
+- `scripts/build-qa-gt16k.py` -- 16K fixture and TSV generator.
 - `docs/qa-groundtruth.md` -- this document.
 
 No GPU was used. No model inference was run. The only executable dependency
 for exact token positions is the existing CPU `llama-tokenize` binary and the
-existing GGUF; `--verify` without `--tokenizer` does not need either.
+existing GGUF; `--verify` without `--tokenizer` does not need either, but the
+16K set still checks its stored `token_pos`/`token_end` against the 16,384
+bound.

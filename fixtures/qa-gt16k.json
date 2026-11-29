@@ -1,0 +1,318 @@
+{
+  "schema": "inkling-qa-groundtruth-v1",
+  "name": "war-and-peace-16k",
+  "created": "2026-11-29",
+  "prompt": "fixtures/prompt-500k.txt",
+  "prompt_chars": 1907817,
+  "prompt_tokens": 499995,
+  "token_bound": 16384,
+  "prefix_chars": 62248,
+  "prefix_tokens": 16384,
+  "scope": "First 16,384 tokens of fixtures/prompt-500k.txt (62,248 chars), the prefix used by unb16.",
+  "selection": {
+    "categories": {
+      "named-action": 3,
+      "place": 2,
+      "numeric": 2,
+      "relationship": 2,
+      "summary": 1
+    },
+    "method": "Every passage and every token position is inside the first 16,384 tokens.  Passages are located by unique start/end markers and copied verbatim.  Answers are stated outright in the prefix; no later-book facts.",
+    "why_10": "The first 16K covers Book One chapters I-VI and the start of VII.  It contains enough explicit places, numbers and relationships for 10 questions; later characters and events (Natasha, Bald Hills, the Rostov name day, Austerlitz) are outside the prefix and are not used.",
+    "anti_memorisation": "Favours low-salience prefix details (the workbag, Anatole's 40,000-ruble cost, Pierre's return at twenty, the Vicomte de Mortemart) over title-level facts.  The summary rubric is the weakest against a pretrained model."
+  },
+  "questions": [
+    {
+      "id": "k01",
+      "category": "named-action",
+      "question": "Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?",
+      "answer": "Anna Pavlovna Scherer",
+      "answer_rule": "The passage names Anna Pavlovna as the speaker who proposes the match and names Princess Mary Bolkonskaya.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "anna pavlovna",
+            "annette",
+            "scherer"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 15145,
+          "text": "Anna Pavlovna meditated.\n\n\"Have you never thought of marrying your prodigal son Anatole?\" she\nasked. \"They say old maids have a mania for matchmaking, and though I\ndon't feel that weakness in myself as yet, I know a little person who is\nvery unhappy with her father. She is a relation of yours, Princess Mary\nBolkonskaya.\"",
+          "token_pos": 3993,
+          "token_end": 4083
+        }
+      ],
+      "token_position": 3993,
+      "depth": 0.007938392413947459,
+      "prefix_fraction": 0.243300989590027
+    },
+    {
+      "id": "k02",
+      "category": "named-action",
+      "question": "Who fetched the little princess's workbag at Anna Pavlovna's soiree?",
+      "answer": "Prince Hippolyte",
+      "answer_rule": "The passage has the little princess say 'Fetch me my workbag', then says 'Prince Hippolyte, having brought the workbag...'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "hippolyte"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 29170,
+          "text": "\"Wait a moment, I'll get my work.... Now then, what are you thinking\nof?\" she went on, turning to Prince Hippolyte. \"Fetch me my workbag.\"\n\nThere was a general movement as the princess, smiling and talking\nmerrily to everyone at once, sat down and gaily arranged herself in her\nseat.\n\n\"Now I am all right,\" she said, and asking the vicomte to begin, she\ntook up her work.\n\nPrince Hippolyte, having brought the workbag, joined the circle and\nmoving a chair close to hers seated himself beside her.",
+          "token_pos": 7609,
+          "token_end": 7745
+        }
+      ],
+      "token_position": 7609,
+      "depth": 0.015289726425542912,
+      "prefix_fraction": 0.4686094332348027
+    },
+    {
+      "id": "k03",
+      "category": "place",
+      "question": "In which city was Count Bezukhov lying dying?",
+      "answer": "Moscow",
+      "answer_rule": "The passage says Count Bezukhov, the grandee of Catherine's time, 'now lay dying in Moscow'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "moscow"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 21371,
+          "text": "young man was an illegitimate son of Count Bezukhov, a well-known\ngrandee of Catherine's time who now lay dying in Moscow.",
+          "token_pos": 5645,
+          "token_end": 5678
+        }
+      ],
+      "token_position": 5645,
+      "depth": 0.011201808139879244,
+      "prefix_fraction": 0.34332026731782544
+    },
+    {
+      "id": "k04",
+      "category": "place",
+      "question": "In which city was Anna Pavlovna's drawing room, where the opening soiree takes place?",
+      "answer": "Petersburg",
+      "answer_rule": "The passage says 'The highest Petersburg society was assembled there' in Anna Pavlovna's drawing room.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "petersburg"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 17178,
+          "text": "Anna Pavlovna's drawing room was gradually filling. The highest\nPetersburg society was assembled there: people differing widely in age\nand character but alike in the social circle to which they belonged.",
+          "token_pos": 4558,
+          "token_end": 4604
+        }
+      ],
+      "token_position": 4558,
+      "depth": 0.009004008246073916,
+      "prefix_fraction": 0.27596067343529107
+    },
+    {
+      "id": "k05",
+      "category": "numeric",
+      "question": "How much did Anatole cost Prince Vasili each year?",
+      "answer": "40,000 rubles",
+      "answer_rule": "Prince Vasili says 'Anatole is costing me forty thousand rubles a year'.",
+      "match": {
+        "kind": "numeric",
+        "numeric": 40000,
+        "unit": "rubles"
+      },
+      "passages": [
+        {
+          "offset": 15662,
+          "text": "\"Do you know,\" he said at last, evidently unable to check the sad\ncurrent of his thoughts, \"that Anatole is costing me forty thousand\nrubles a year? And,\" he went on after a pause, \"what will it be in five\nyears, if he goes on like this?\"",
+          "token_pos": 4127,
+          "token_end": 4195
+        }
+      ],
+      "token_position": 4127,
+      "depth": 0.00820938276574745,
+      "prefix_fraction": 0.2516064773165403
+    },
+    {
+      "id": "k06",
+      "category": "numeric",
+      "question": "How old was Pierre when he returned to Moscow from abroad?",
+      "answer": "twenty",
+      "answer_rule": "The passage says Pierre was sent abroad at ten and 'had remained away till he was twenty. When he returned to Moscow...'.",
+      "match": {
+        "kind": "numeric",
+        "numeric": 20,
+        "unit": "years"
+      },
+      "passages": [
+        {
+          "offset": 58529,
+          "text": "Pierre at the age of ten had been sent abroad with an abbe as tutor, and\nhad remained away till he was twenty. When he returned to Moscow his\nfather dismissed the abbe",
+          "token_pos": 15393,
+          "token_end": 15433
+        }
+      ],
+      "token_position": 15393,
+      "depth": 0.030678518956482725,
+      "prefix_fraction": 0.9402551085978667
+    },
+    {
+      "id": "k07",
+      "category": "relationship",
+      "question": "Who was the illegitimate son of Count Bezukhov?",
+      "answer": "Pierre Bezukhov",
+      "answer_rule": "The passage describes the stout young man as 'an illegitimate son of Count Bezukhov' and then names him: 'when she saw Pierre enter'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "pierre"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 21164,
+          "text": "One of the next arrivals was a stout, heavily built young man with\nclose-cropped hair, spectacles, the light-colored breeches fashionable\nat that time, a very high ruffle, and a brown dress coat. This stout\nyoung man was an illegitimate son of Count Bezukhov, a well-known\ngrandee of Catherine's time who now lay dying in Moscow. The young man\nhad not yet entered either the military or civil service, as he had only\njust returned from abroad where he had been educated, and this was his\nfirst appearance in society. Anna Pavlovna greeted him with the nod she\naccorded to the lowest hierarchy in her drawing room. But in spite of\nthis lowest-grade greeting, a look of anxiety and fear, as at the sight\nof something too large and unsuited to the place, came over her face\nwhen she saw Pierre enter.",
+          "token_pos": 5589,
+          "token_end": 5792
+        }
+      ],
+      "token_position": 5589,
+      "depth": 0.011093307167301685,
+      "prefix_fraction": 0.33999485927258705
+    },
+    {
+      "id": "k08",
+      "category": "relationship",
+      "question": "Who was Prince Andrew Bolkonski's wife?",
+      "answer": "Lise (the little princess)",
+      "answer_rule": "The passage has Anna Pavlovna ask Bolkonski 'And Lise, your wife?' and he answers 'She will go to the country.'",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "lise",
+            "liza"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 34365,
+          "text": "\"General Kutuzov,\" said Bolkonski, speaking French and stressing the\nlast syllable of the general's name like a Frenchman, \"has been pleased\nto take me as an aide-de-camp....\"\n\n\"And Lise, your wife?\"\n\n\"She will go to the country.",
+          "token_pos": 8929,
+          "token_end": 8998
+        }
+      ],
+      "token_position": 8929,
+      "depth": 0.01801273392573816,
+      "prefix_fraction": 0.5520659298290708
+    },
+    {
+      "id": "k09",
+      "category": "named-action",
+      "question": "Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?",
+      "answer": "the Vicomte de Mortemart",
+      "answer_rule": "The first passage names 'le Vicomte de Mortemart' among the expected guests; the second says 'The vicomte told his tale very neatly' and summarizes the Duc d'Enghien anecdote.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "vicomte",
+            "mortemart"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 11297,
+          "text": "I am expecting\ntwo very interesting men tonight, le Vicomte de Mortemart, who is\nconnected with the Montmorencys through the Rohans, one of the best\nFrench families. He is one of the genuine emigres, the good ones.",
+          "token_pos": 2971,
+          "token_end": 3028
+        },
+        {
+          "offset": 31009,
+          "text": "The vicomte told his tale very neatly. It was an anecdote, then current,\nto the effect that the Duc d'Enghien had gone secretly to Paris to visit\nMademoiselle George; that at her house he came upon Bonaparte, who also\nenjoyed the famous actress' favors, and that in his presence Napoleon\nhappened to fall into one of the fainting fits to which he was subject,\nand was thus at the duc's mercy. The latter spared him, and this\nmagnanimity Bonaparte subsequently repaid by death.",
+          "token_pos": 8093,
+          "token_end": 8219
+        }
+      ],
+      "token_position": 2971,
+      "depth": 0.005921427474438062,
+      "prefix_fraction": 0.18148374244955662
+    },
+    {
+      "id": "k10",
+      "category": "summary",
+      "question": "Summarize the conversation between Prince Andrew and Pierre in Andrew's study.",
+      "answer": "Andrew asks Pierre about his career choice; Pierre has not decided. Pierre criticizes the war against Napoleon, and Andrew says he is going because the life he is leading here does not suit him.",
+      "answer_rule": "Rubric: Andrew, Pierre, war, career/profession/guardsman/diplomatist, and Andrew's dissatisfaction ('does not suit me'). All five must appear.",
+      "match": {
+        "kind": "rubric",
+        "all_of": [
+          [
+            "andrew"
+          ],
+          [
+            "pierre"
+          ],
+          [
+            "war"
+          ],
+          [
+            "career",
+            "profession",
+            "guardsman",
+            "diplomatist"
+          ],
+          [
+            "does not suit me",
+            "does not suit him",
+            "does not suit",
+            "dissatisfied",
+            "unhappy",
+            "restless"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 57297,
+          "text": "Pierre reaching the house first went into Prince Andrew's study like one\nquite at home, and from habit immediately lay down on the sofa, took\nfrom the shelf the first book that came to his hand (it was Caesar's\nCommentaries), and resting on his elbow, began reading it in the middle.\n\n\"What have you done to Mlle Scherer? She will be quite ill now,\" said\nPrince Andrew, as he entered the study, rubbing his small white hands.\n\nPierre turned his whole body, making the sofa creak. He lifted his eager\nface to Prince Andrew, smiled, and waved his hand.\n\n\"That abbe is very interesting but he does not see the thing in the\nright light.... In my opinion perpetual peace is possible but--I do not\nknow how to express it... not by a balance of political power....\"\n\nIt was evident that Prince Andrew was not interested in such abstract\nconversation.\n\n\"One can't everywhere say all one thinks, mon cher. Well, have you at\nlast decided on anything? Are you going to be a guardsman or a\ndiplomatist?\" asked Prince Andrew after a momentary silence.\n\nPierre sat up on the sofa, with his legs tucked under him.\n\n\"Really, I don't yet know. I don't like either the one or the other.\"\n\n\"But you must decide on something! Your father expects it.\"\n\nPierre at the age of ten had been sent abroad with an abbe as tutor, and\nhad remained away till he was twenty. When he returned to Moscow his\nfather dismissed the abbe and said to the young man, \"Now go to\nPetersburg, look round, and choose your profession. I will agree to\nanything. Here is a letter to Prince Vasili, and here is money. Write to\nme all about it, and I will help you in everything.\" Pierre had already\nbeen choosing a career for three months, and had not decided on\nanything. It was about this choice that Prince Andrew was speaking.\nPierre rubbed his forehead.\n\n\"But he must be a Freemason,\" said he, referring to the abbe whom he had\nmet that evening.\n\n\"That is all nonsense.\" Prince Andrew again interrupted him, \"let us\ntalk business. Have you been to the Horse Guards?\"\n\n\"No, I have not; but this is what I have been thinking and wanted to\ntell you. There is a war now against Napoleon. If it were a war for\nfreedom I could understand it and should be the first to enter the army;\nbut to help England and Austria against the greatest man in the world is\nnot right.\"\n\nPrince Andrew only shrugged his shoulders at Pierre's childish words. He\nput on the air of one who finds it impossible to reply to such nonsense,\nbut it would in fact have been difficult to give any other answer than\nthe one Prince Andrew gave to this naive question.\n\n\"If no one fought except on his own conviction, there would be no wars,\"\nhe said.\n\n\"And that would be splendid,\" said Pierre.\n\nPrince Andrew smiled ironically.\n\n\"Very likely it would be splendid, but it will never come about...\"\n\n\"Well, why are you going to the war?\" asked Pierre.\n\n\"What for? I don't know. I must. Besides that I am going...\" He paused.\n\"I am going because the life I am leading here does not suit me!",
+          "token_pos": 15072,
+          "token_end": 15854
+        }
+      ],
+      "token_position": 15072,
+      "depth": 0.030032754713895514,
+      "prefix_fraction": 0.9204633080580902
+    }
+  ]
+}

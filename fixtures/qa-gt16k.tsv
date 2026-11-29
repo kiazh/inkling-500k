@@ -1,0 +1,11 @@
+# id	category	question	answer	token_pos	depth
+k01	named-action	Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?	Anna Pavlovna Scherer	3993	0.007938
+k02	named-action	Who fetched the little princess's workbag at Anna Pavlovna's soiree?	Prince Hippolyte	7609	0.015290
+k03	place	In which city was Count Bezukhov lying dying?	Moscow	5645	0.011202
+k04	place	In which city was Anna Pavlovna's drawing room, where the opening soiree takes place?	Petersburg	4558	0.009004
+k05	numeric	How much did Anatole cost Prince Vasili each year?	40,000 rubles	4127	0.008209
+k06	numeric	How old was Pierre when he returned to Moscow from abroad?	twenty	15393	0.030679
+k07	relationship	Who was the illegitimate son of Count Bezukhov?	Pierre Bezukhov	5589	0.011093
+k08	relationship	Who was Prince Andrew Bolkonski's wife?	Lise (the little princess)	8929	0.018013
+k09	named-action	Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?	the Vicomte de Mortemart	2971	0.005921
+k10	summary	Summarize the conversation between Prince Andrew and Pierre in Andrew's study.	Andrew asks Pierre about his career choice; Pierre has not decided. Pierre criticizes the war against Napoleon, and Andrew says he is going because the life he is leading here does not suit him.	15072	0.030033
