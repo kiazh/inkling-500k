@@ -1,12 +1,15 @@
 # serve-500k: persistent 500K Q&A with a 4 GiB GPU expert bank
 
-Status: 2026-11-29. **Measured.** The 499,995-context decode runs at
-**10.98 tok/s** (p50 80 ms, p95 85 ms, 3 questions x 256 tokens), from 4.05
-tok/s (236 ms) before Task 2 and 3.13 tok/s (320 ms) at the start of the day.
-Device 8.31 GB, 4 GiB GPU expert bank, cold 42-72 MB/token, top-8 grouping on
-the GPU. **Gate 1 (>=9.4 tok/s) is met**; gate 2 (13.2 tok/s = 76 ms) is 15 ms
-away on the mean (80 ms p50). Attention is 26.1 ms of the token (the 20 ms gate
-is 6 ms away) and the non-attention visit graph is ~48 ms. No 50 claim.
+Status: 2026-11-29 (step 2/4). **Measured.** 499,995-context decode:
+**11.55 tok/s, p50 76 ms, p95 78 ms** (3 x 256 tokens), 5 GiB expert bank
+(3.60 GB pin + 30 tail slots/layer), device 9.39 GB, cold **12.8-18.7
+MB/token** (was 40.9-51.8). Attention 25.3 ms (block stats folded into pass A,
+cos 1.0). The visit graph is **not dispatch-bound**: repeating the router block
+5x costs 16 us/block, i.e. ~5 us per dispatch, so fusing the 3 router kernels
+buys at most 0.8 ms/token, and the 20 ms ablation delta for that phase was an
+artifact of the dependency chain. Gate 2 (13.2 tok/s / 76 ms) is met on p50
+(76 ms) but not on the mean (11.55). 25 tok/s needs a new visit representation,
+not more fusion in this graph. No 50 claim.
 
 ## Two-pass attention (Task 1)
 
@@ -124,6 +127,60 @@ unchanged: **fast2 vs fast1 max_abs 1.788e-5, cos 1.000000000** at 16K.
 Remaining 80 ms: attention 26, non-attention visits ~48 (router, ctrl, FFN,
 pre/post), head ~6. Next: fold the block-stats pass into pass A (removes a
 48 MB re-read, ~3 ms), then fuse the router/ctrl/pre dispatches per visit.
+
+## Step 1: block stats folded into pass A (measured)
+
+`attn_scores.comp` is now one 256-key block per workgroup: it writes the three
+query-head scores and reduces the per-head block max and sumexp in shared,
+writing the same `part` partials `attn_stats_reduce.comp` already consumed. The
+2048-key `attn_stats.comp` pass is gone (48 MB score re-read removed).
+
+- A latent race had to be fixed: after the max tree every thread reads `sm[0]`
+  as its block max and then overwrites `sm[0]` with its own weight; warps that
+  read late saw a weight (sumexp inflated 200x, cos 0.9386). One barrier
+  between the read and the overwrite fixes it.
+- Attention one visit 3.26 -> **3.16 ms**; 8 visits 26.1 -> **25.3 ms**
+  (gate 23 missed by 2.3). Pass A 1.30 -> 1.35, stats pass 0.31 -> 0, reduce
+  0.07 -> 0.10, V sum 1.50 -> 1.60.
+- 16K A/B: **fast2 vs fast1 max_abs 1.669e-5, cos 1.000000000**.
+- Token at this point: 11.04 tok/s, p50 80 ms.
+
+## Step 2: what the router block actually costs (measured)
+
+The ablation said the router block (ffnnorm + router GEMM + top-8) costs
+~20 ms/token. That is not its cost: repeating the block 5x per visit
+(`--repeat-router`) moved p50 from 81.3 to 84.3 ms, i.e. **16 us per block**
+(3 dispatches + 3 barriers, ~5 us each). Fusing the three kernels into one
+dispatch can therefore save at most ~0.8 ms/token. The ablation delta was the
+dependency chain (removing the block lets the next phase start earlier), not
+fusion headroom, so the fusion was not built and no regression was taken.
+
+The same number bounds step 3: 2112 dispatches at ~5 us is ~10 ms of launch
+overhead, so a complete pre/post fusion is worth ~5-7 ms, not 30.
+
+## Step 4: expert bank tail (measured)
+
+`TAIL_SLOTS` 16 -> 30 and `BANK_BUDGET` 4 -> 5 GiB (device 8.32 -> 9.39 GB,
+under the 9.88 GB budget):
+
+| bank | pin | tail | cold MB/token (q1/q2/q3) | tok/s | p50 | p95 |
+|---|---:|---:|---|---:|---:|---:|
+| 4 GiB, 16 slots | 3.35 GB | 0.94 GB | 51.8 / 46.6 / 40.9 | 11.04 | 80 | 84 |
+| 4 GiB, 30 slots | 2.52 GB | 1.77 GB | 35.1 / 29.8 / - | 11.28 | 78 | 81 |
+| **5 GiB, 30 slots** | **3.60 GB** | **1.77 GB** | **18.7 / 14.0 / 12.8** | **11.55** | **76** | **78** |
+
+Options with measured cold MB/token: 16 slots 40.9-51.8, 30 slots 12.8-18.7,
+and a 5.5 GiB bank is not available (9.39 GB device, 9.88 GB budget). Cold now
+costs ~4 ms/token, so the remaining visit time is not bank traffic.
+
+## Where the remaining 76 ms is
+
+attention 25.3, visits ~45, head ~6. The visits are ~1 ms each and are not
+dispatch-bound (5 us/dispatch), not router (16 us), not cold bank traffic
+(~4 ms/token). The next step is to repeat each remaining phase in-graph the
+way the router was measured (`--repeat-router` pattern) to find the real
+per-visit wall; a 25 tok/s representation (40 ms) needs attention <=20 and
+visits <=15, i.e. fewer and fatter visit kernels, not more launches.
 
 ## Measured
 

@@ -1,0 +1,46 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500846, decode 256, greedy
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy.
+
+CHAPTER XXVI
+The old prince BolBolkonski bol Prince Andrew's father, Princess MaryPrincess Mary PrinPrinmary PrinMaryprincess prinPrince VasVasvas vas Vasili Kuragin Kurasin KuraginKrin kuran: Prince vaso VasVasvaso vaso vasvasevaso Vasilevasi-Vasililar was a nobleman and old Count Bezuk beshe countBezuk Be behind the town, Anna Mikhaylovna DruDru PrinMaryPrin Maryprincess prinPrince Prinmaryprin MaryPrin Maryprincess prince prinprincePrince Vasili KuraginKurasin Kuran kuran: Prince vasoVas vasvasvasevaso Vasilevasi-Vasililar was old Count BeBecount be count beisCount Bezuk behind the town, Anna Mikhaylovna DruDruPrinMary Prinmaryprin PrinMary MaryPrin Maryprincess prince prinprincePrince Vasili KuraginKurasin Kuran kuran: Prince vasoVas vasvasvasevaso Vasilevasi-Vasililar was old Count BeBecount be count beisCount Bezuk behind the town, Anna Mikhaylovna DruDruPrinMary Prinmaryprin PrinMary MaryPrin Maryprincess prince prinprincePrince Vasili KuraginKurasin Kuran
+```
+
+- question 12 tokens, answer 256; TTFT 1085 ms
+- decode 22.60 s = 11.28 tok/s; p50 78 ms, p95 81 ms
+- cache: hits 98751, misses 4161, evictions 3441, cold 9432.97 MB (35.07 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 13.36 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+Prince BolBolbol bolPrince Andrew Bolkonski.
+
+CHAPTER XXVI
+Old Count Countess Rostova Rostov councountessCoun MaryRoRo ro-ro-ro count councount be behind the town, Anna MikhaylovnaDruPrinMary Prinmaryprin PrinMary Maryprincess prince prinprinceVas Vas vasvasvasevaso Prince vaso VasVasililar was old OldCount BeBecounts Count Bebehind the townAnnaMik Mika MikMikmik mik Mikmika Drudru druDruPrinmary prinPrince Prinprincessпринц Princeton princePrince KuraginKurasin Kuran kuran: Prince vasoVasaVasVasevasi-VasileVas vasvasvasa Vassvasevaso VasVasililar was old OldOldCount behind Count Bebehind the townAnnaMik DruDru Prin Maryprin MaryMaryMaryPrin prinpríncipe princeprince Vasvas vasvasa Vasil vasoВаvask ВаVasile ВасvassVasevaso_Prince kuran: Prince vasoVasaVasVasevasi-VassVasVasaVasVA VABasvasevas Vas vasvassals Was old OldOldCount behind Count Bebehind the town Anna MikMikmik mik DruDru Prin MaryPrinmaryprin prinprincessprince princeKuragin Kurasin Kurskur kuran vasovaso vasVasileVasililar wasold OldOldBe
+```
+
+- question 23 tokens, answer 256; TTFT 1941 ms
+- decode 22.46 s = 11.35 tok/s; p50 77 ms, p95 82 ms
+- cache: hits 103393, misses 3743, evictions 3743, cold 8333.80 MB (29.76 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 13.36 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+The plot of War and 1812 is set in Moscow, Russia. It follows the life of Prince Andrew BolBol bolPrince Andrew BolbolBolivarBolBoltboltPrince Vasili VasvasvaseVasVasevasi-VassvassvasaVasaВаvask Ваvas ВасVasVA vaso vasvaso vasVasileVasililar was old OldOldCount BeBecount be count behind Anna MikMikmik mik Dru druDru Prinmaryprin prin princeprince Prince KuraKurasin Kuran kuran: Prince vaso Vas Vasilvaso VasvaseVasevasi-VasVassvassvasaVasaВаvasvassals Was old OldOldbehind Count Bebehind townAnna MikMikmik DrudruPrin Maryprincess princePrince vas vasVasileVasVaseva Vasvasi Ваvaskvas ВасVassVA VABasvasevaso_Was old OldOld behind the town Anna Mik mikDru dru Prinmary prinMaryprin Prinprinc PrinceprinceKura Kurasin Kursk kuran: vasovasaVasaВаVasililar wasold BeBe Countbehind TownAnnaMik DrudruPrin Maryprincess princeVas vas VasVasevasvassVasilevasi-Vassvassals Was old OldCount behind behindTownAnnaMik Mikmik mikDru druPrinmary prinprin PrinsprinPrinceprince PrinceKura KurasinKursk kuran: vasovasaVasa Ва
+```
+
+- question 16 tokens, answer 256; TTFT 1348 ms
+- decode 22.43 s = 11.37 tok/s; p50 77 ms, p95 81 ms
+- cache: hits 101148, misses 3300, evictions 3300, cold 7350.50 MB (26.92 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 13.36 GB
+
