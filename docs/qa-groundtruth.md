@@ -82,6 +82,13 @@ boundary-edge ambiguity.
 
 Category counts: 3 named-action, 2 place, 2 numeric, 2 relationship, 1 summary.
 
+Memorisation risk is recorded per question in the fixture. Low: k02 (workbag),
+k05 (40,000 roubles), k06 (age twenty), k09 (Vicomte de Mortemart). Medium:
+k01, k03, k04, k10. High: k07 (Pierre's illegitimacy) and k08 (Lise as
+Andrew's wife), because both are central family facts a model could know from
+the novel. They are marked rather than dropped because the prefix states them
+outright; the low-risk questions are the stronger 16K evidence.
+
 The prefix is Book One chapters I-VI and the start of VII. Natasha, the Rostov
 name day, Bald Hills, Otradnoe, Austerlitz, Borodino and the epilogue are not in
 it, so no question asks about them. The two setting questions use Moscow (where

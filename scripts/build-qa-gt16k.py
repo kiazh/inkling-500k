@@ -147,6 +147,23 @@ QUESTIONS = [
 ]
 
 
+RISK = {
+    # id: (level, note).  Marked, not dropped: the fact is in the prefix, but a
+    # model that knows the novel could answer without reading it.
+    "k01": ("medium", "Anna Pavlovna's matchmaking is a well-known opening beat."),
+    "k02": ("low", "The workbag is a low-salience stage detail."),
+    "k03": ("medium", "Count Bezukhov's death is a central plot fact."),
+    "k04": ("medium", "Petersburg as the opening setting is widely known."),
+    "k05": ("low", "The 40,000-rouble annual cost is a specific number."),
+    "k06": ("low", "Pierre's return at twenty is a specific age."),
+    "k07": ("high", "Pierre's illegitimacy is a central family fact."),
+    "k08": ("high", "Lise as Andrew's wife is a central family fact."),
+    "k09": ("low", "The Vicomte de Mortemart is a low-salience guest."),
+    "k10": ("medium", "The opening conversation is famous, but the rubric "
+                      "requires specific details."),
+}
+
+
 def token_count(text: str) -> int:
     with tempfile.NamedTemporaryFile(
         "w", encoding="utf-8", suffix=".txt", delete=False, newline=""
@@ -254,6 +271,8 @@ def main() -> int:
             "token_pos": primary["token_pos"],
             "depth": depth,
             "prefix_fraction": primary["offset"] / PREFIX_CHARS,
+            "memorisation_risk": RISK[qid][0],
+            "memorisation_note": RISK[qid][1],
         })
         print(
             f"{qid:4} {category:14} offset={primary['offset']:>6,} "
