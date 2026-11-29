@@ -1,0 +1,12 @@
+kind,variant,visits,weights_MB,kv_dense_MB,total_MB,toks_255,toks_312,token_active_params_B,bpw
+student,1-pass same-width,24,1430.1,2327.6,3757.7,67.9,83.0,2.677,4.273
+student,2-pass same-width,36,2120.4,3491.4,5611.8,45.4,55.6,3.97,4.273
+train_cost,20B tokens,8,0.25,2.5,3.76,1805.0,642.55
+train_cost,20B tokens,16,0.3,2.5,1.57,1504.0,642.55
+train_cost,20B tokens,8,0.15,3.0,6.27,3609.0,642.55
+train_cost,50B tokens,8,0.25,2.5,9.4,4512.0,1606.37
+train_cost,50B tokens,16,0.3,2.5,3.92,3760.0,1606.37
+train_cost,50B tokens,8,0.15,3.0,15.67,9024.0,1606.37
+train_cost,100B tokens,8,0.25,2.5,18.8,9024.0,3212.74
+train_cost,100B tokens,16,0.3,2.5,7.83,7520.0,3212.74
+train_cost,100B tokens,8,0.15,3.0,31.33,18047.0,3212.74
