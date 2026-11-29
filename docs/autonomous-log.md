@@ -1719,3 +1719,10 @@ checkpoint. 16K 62.78 s/261.0; 32K 136.29/240.4; 64K 355.29/184.5; 128K 834.05/1
 Fixed 128K device-lost (constant-work submits) and vocab row overrun (token stream wraps).
 Caveat: wrapped tokens = max-context timing, not coherent text; decode/quality unmeasured.
 Commit 2745a86. No 50 decode claim.
+
+## 2026-11-29 - M18 ILP4: 2.68x Q2_0 down, 267.7 GB/s
+
+Q2_0 down 0.0698 -> 0.0260 ms (2.68x, 267.7 GB/s), bit-identical full 2304x8 output. ILP2
+2.07x; NVFP4 ILP2 -40%, LUT -22%, 128-thread -6%. ILP4 integrated 56-row; projected graph
+~23.8 ms = ~42 tok/s 1-key, not claimed until measured. M6 real-500K prefill owns GPU.
+M17 38.423/31.732 stands. No 50 claim.
