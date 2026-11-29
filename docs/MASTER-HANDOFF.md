@@ -671,11 +671,13 @@ bit-identical but neutral/Q2 -11%, not shipped; head staged scales slower, 2 row
 0.25 at 4096 = 18x slower**. Graph unchanged: **25.96 ms / 37.434 tok/s**, token/top5
 exact, cos 0.9999463; **31.51 ms / 31.732 at real 4K**.
 
-Why: the thread-per-block kernel already coalesces a warp over ~1.8 rows (640 B) with the
-36 B block in L1; lane-per-u32 adds a block-scale load per word and cuts ILP. The expert
-GEMVs are **codebook-bound** (IQ2 reads ~1 B/value for 0.29 B of weights). Next gate is a
-representation change: L1/shared codebook tile or a pre-dequantized hot-expert tile, not
-another mapping.
+M16: codebook profile shows IQ1_S 8.30 MB weights vs 42.47 MB lookups (5.1x), IQ2_XXS
+10.95/47.78 (4.4x), IQ2_XS 12.28/47.78 (3.9x), IQ2_S 13.60/47.78 (3.5x); Q2_0/NVFP4 none.
+But **shared codebook is 9% slower** (0.0791 vs 0.0724 ms) - it is already L1-resident;
+56 rows/WG is 17% slower; pre-dequant needs 570 GB/s (int8, 3.4x bytes) or 320 GB/s
+(4-bit, 1.9x), ruled out. Rate correction: IQ2_XS gate/up is **169.5 GB/s** in a dedicated
+window, Q2_0 down (no codebook) ~**100 GB/s**; the codebook is not the limiter. Graph
+remains **37.4-38.1 tok/s 1-key**, **31.732 real 4K**; clean marginals running.
 
 Commands:
 
@@ -708,9 +710,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
 3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**; profile
-   MoE 12.6 ms (82-118 GB/s). M15 refuted warp remap (2x slower), 28-row (neutral), 3Q/KV
-   (18x slower); head plateau 1.86 ms. M16: codebook/shared tile or pre-dequantized
-   hot-expert tile to attack the 12.6 ms expert cost. No 50 claim.
+   MoE 12.6 ms. M15 refuted warp/28-row/3Q; M16 refuted codebook (L1-resident, shared
+   slower) and pre-dequant (570/320 GB/s break-even); IQ2_XS 169.5 GB/s, Q2_0 ~100.
+   Clean marginals running. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
    projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share

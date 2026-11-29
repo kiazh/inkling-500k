@@ -1541,3 +1541,12 @@ bit-exact compare). ~13 MB buffers, fits beside desktop.
 Experiment B analysis: int8 pre-dequant is 3.4x more bytes than IQ2 and needs >3.4x GB/s to
 break even; 4-bit with block scale is 1.9x bytes and breaks even at ~220 GB/s. Not built
 unless A proves codebook dominance. Waiting GPU; no new tok/s; 31.732 real 4K stands.
+
+## 2026-11-28 - M16 refuted: codebook is L1-resident, not the limiter
+
+Lookup bytes are 3.5-5.1x weight bytes (IQ1_S 8.30 vs 42.47 MB/call; IQ2_XXS 10.95/47.78;
+IQ2_XS 12.28/47.78; IQ2_S 13.60/47.78; Q2/NVFP4 none), but shared codebook is 9% slower
+(0.0791 vs 0.0724 ms) and already L1-resident. 56 rows/WG is 17% slower. Pre-dequant needs
+570 GB/s (int8, 3.4x bytes) or 320 GB/s (4-bit, 1.9x), ruled out. Rate correction: IQ2_XS
+gate/up 169.5 GB/s dedicated, Q2_0 down ~100 GB/s. Codebook is not the limiter. Graph
+37.4-38.1 tok/s 1-key, 31.732 real 4K; clean marginals running. No 50 claim.
