@@ -55,6 +55,30 @@ expert PCIe streaming, host-side grouping 48x per token, and the prefill attenti
 instead of graph48's one-command-buffer fast-attention decode. The same engine already runs
 38.423 tok/s on the 1-key graph.
 
+**Superseded same day: integrated decode = 3.13 tok/s (14.4x).** All four causes were
+attacked in `serve-500k` (commit `6f8eb58`):
+
+- graph48 `attn_fast` + `attn_fast_combine` ported into the 48-slot decode, one command
+  buffer per token. A/B at 114,688 tokens: **1.75 -> 4.38 tok/s (2.50x)**; 16K fast vs slow
+  cos 1.000000000, max_abs 6.890e-5. Full 499,995: **3.13 tok/s, 320 ms/token, p50 319 ms**.
+- top-8 grouping on the GPU (`slot_lookup`, `expert_gather`); host recording **0.9-1.0
+  ms/token**, no router download.
+- 4 GiB hot-expert bank: 3.35 GB static pin + 16 LRU slots/layer = 4.29 GB; greedy 500K
+  **98.2-98.8% hit**, **11.0-16.6 MB/token** cold (gate 25 MB); sampled 0.7/0.9 only 93.3%
+  hit / **60.7 MB/token** because the 32K-trace pin does not cover sampled routing.
+- per-layer union: not a separate cache; the bank stores each expert once, so the three
+  passes re-read VRAM but never the host.
+
+Device **8.27 GB** (gate 9.5). Two real bugs fixed: the gu GEMV must read the
+RMS-normalised `dfn`, and the Q2_0 down bank must use graph48's 20-byte layout (payload at
+byte 2). Dynamic FFN now matches the validated prefill path at cos 1.0, max_abs 3.8e-6.
+
+**The gate is not met: 3.13 vs 25 tok/s.** Localised: `attn_fast` issues one
+`subgroupClusteredAdd` per key = **96M reductions/token** (8 global visits x 24 heads x
+499,995), which runs at ~20 GB/s and costs **~260 ms of the 320 ms token**. The 48-slot
+visit graph is the other ~60 ms. 25 tok/s needs a **reduction-free two-pass attention
+(~20 ms)** plus **graph48-style visit fusion (~20 ms)**; neither is in this binary.
+
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 
 The earlier "IQ1_S gate/up + Q2_0 down, 5.48 GB, 0.34 GB active" was wrong. The GGUF
@@ -869,9 +893,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    No 50 claim.
 4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** Corrected 500K prefill:
    **151.7 min / 54.9 tok/s, 8.63 GB**. The 16K/32K/64K/128K ladder is invalid (0a2).
-   Real 499,995-token decode measured: **0.218 tok/s**, p50 4.537 s, coherent but not
-   instruction-following; 128K on the same path 0.413. The gap is architectural: 48 visits,
-   per-token expert streaming, host grouping, prefill attention kernel. No 50 decode claim.
+   Real 499,995-token decode: **3.13 tok/s** after the integrated pass (was 0.218; 14.4x),
+   device 8.27 GB, expert-cache hit 98.2-98.8%, cold 11.0-16.6 MB/token. **Gate 25 not met**:
+   `attn_fast` is 96M clustered-add reductions/token, ~260 ms of the 320 ms token. Next:
+   reduction-free two-pass attention + visit fusion. No 50 decode claim.
 5. Sparse KV: real gate done. Per-head 25%: **49.36% union, 1.22% union error, 2.275 GB**;
    q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%.
    **Near-free selector FOUND: 8 B/key query-whitened PQ (pq88w).** 4.82% mean at
@@ -979,7 +1004,7 @@ attacks: adjacent-layer pairs, V-only sharing, or a trained query-conditioned sy
 and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/500,010
 (50.4%)** with a flat-memory device hang. But the **chunked engine completed 500K prefill**:
 **corrected 151.7 min / 54.9 tok/s, 8.63 GB** (the 16K/32K/64K/128K ladder is invalid, 0a2).
-All 48 visits cos 1.0. Real 500K decode: **0.218 tok/s**, coherent continuation.
+All 48 visits cos 1.0. Real 500K decode: **3.13 tok/s** (0.218 before the integrated pass).
 
 The Rust engine runs the true 48 visits; the **1-key graph is 38.423 tok/s** and the
 **real 4K timing graph is 31.732 tok/s**, with identical token/top5/logits. Q8_0 warp,

@@ -24,27 +24,36 @@ that is not on this page waits.
 Levers 1-3 are in. Levers 4-8 are measured elsewhere and not combined. That gap, not
 physics, is why the current 500K decode is 0.22 tok/s.
 
-## 2. Why 0.218 tok/s exists
+## 2. Where the decode path actually stands
 
-Measured end-to-end, 256 tokens on the real 499,995-token prompt: **0.218 tok/s**,
-p50 4.537 s, p95 5.044 s, GPU ~2.9 s/token, device 3.96 GB. At 128K the same path runs
-**0.413 tok/s**. The 1-key graph in the same engine runs **38.423 tok/s**.
+| Stage | 500K decode |
+|---|---:|
+| Before integration | 0.218 tok/s (4,587 ms/token) |
+| **After integration** | **3.13 tok/s (320 ms/token)** |
+| Gate | 25 tok/s (40 ms/token) |
 
-So the checkpoint/state decode is **176x slower than the engine's own fast path**. Four
-causes, all identified by measurement:
+The integration pass attacked all four causes and won **14.4x**:
 
-1. **Expert streaming.** ~1 GB/token of top-8 expert traffic over PCIe, every token.
-2. **Prefill attention kernel.** The decode path uses the prefill kernel, not graph48's
-   one-command-buffer fast-attention decode.
-3. **Host-side grouping.** Top-8 expert grouping runs on the host 48 times per token.
-4. **48 visits.** Every token pays all 48 loop visits.
+1. **Expert streaming** -> 4 GiB hot-expert bank, 98.2-98.8% hit, 11.0-16.6 MB/token cold.
+2. **Prefill attention kernel** -> graph48 `attn_fast` ported; A/B 1.75 -> 4.38 tok/s (2.50x).
+3. **Host-side grouping** -> on the GPU; host recording 0.9-1.0 ms/token.
+4. **48 visits** -> the bank stores each expert once, so the three passes never re-read host.
 
-Lever 4 addresses (1) and is already measured: a 4 GiB hot-expert cache covers ~96% of
-expert requests, cold replay 16.4 MB/token = 1.3 ms. Capacity: 4 GiB cache + 2.62 GB KV +
-~1 GB dense + stream buffer = **~7.6 GB of 10 GB**.
+Device 8.27 GB of 9.5. Verified at cos 1.000000000 against the slow path.
 
-Nothing else on this page matters until the decode path stops being the prefill path.
-0.218 -> ~30 is the single largest step available, and it is integration, not research.
+**The remaining bottleneck is one kernel.** `attn_fast` issues one
+`subgroupClusteredAdd` per key: 8 global visits x 24 heads x 499,995 keys =
+**96M reductions per token**, running at ~20 GB/s = **~260 ms of the 320 ms token**.
+The 48-slot visit graph is the other ~60 ms.
+
+So 25 tok/s needs two specific builds, both already proven in graph48:
+
+- **reduction-free two-pass attention**: write scores to a buffer, then a segmented
+  softmax + weighted sum. 96M keys x 4 B = 384 MB written and read back = ~3 ms of traffic
+  at 255 GB/s, versus 260 ms of serialised reductions.
+- **visit fusion**: graph48's one-command-buffer structure applied across the 48 visits.
+
+Target: ~20 ms attention + ~20 ms visits = 40 ms = **25 tok/s**. That is the gate.
 
 ## 3. The composite projection
 
