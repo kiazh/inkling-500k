@@ -28,6 +28,7 @@ pub struct Gpu {
     pub device: ash::Device,
     pub queue: vk::Queue,
     pub cmd: vk::CommandBuffer,
+    pub qfam: u32,
     mem_props: vk::PhysicalDeviceMemoryProperties,
     pub name: String,
     pub timestamp_period: f32,
@@ -136,7 +137,7 @@ impl Gpu {
             )?
         };
 
-        let mut s = Self { _entry: entry, instance, device, queue, cmd, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None };
+        let mut s = Self { _entry: entry, instance, device, queue, cmd, qfam, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None };
         s.staging = Some(s.create_buffer(256 << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
         Ok(s)
     }
