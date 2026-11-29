@@ -1590,3 +1590,12 @@ prefill-chain PID 17552, GPU 93.7%, started 20:22; writing 48-slot KV checkpoint
 (kv48-c0-s36..46, sh11/sh17) at 20:24. This is the SWA ring + 11/17 share + 48-slot
 checkpoint build. M17 final 38.423 tok/s 1-key / 31.732 real 4K stands. No new number; work
 active, no duplicate launched. No 50 claim.
+
+## 2026-11-28 - M17 final: 38.423 tok/s; graph at dispatch floor
+
+Control GFA bit-exact 0.0 (5.8 -> 3.5 us/direction), depth_mix3 direct outputs. Graph 25.28
+GPU/26.03 total = 38.423 tok/s, all logits identical, cos .9999463. But practical gain vs
+M16 is only 0.2-0.3 ms; barriers are 1-2 us (~1-2 ms total), not 5-7 (lost overlap). SiTU+
+down negative (1.5M redundant tanh, ~0.7 ms); router+route negative (redundant top-8 in 168
+gu WGs). Final warp-split full graph still queued due low-VRAM; lane assignment identical.
+Next: expert GEMV structure v2 (down 80-100, gate/up 169) -> M18. No 50 claim.
