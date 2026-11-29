@@ -1664,3 +1664,10 @@ output. NVFP4 ILP2 rejected (-40%, register pressure), LUT -22%, occupancy -6%. 
 was one dependent chain per thread. Expected graph ~1.0-1.2 ms saved on 17 Q2_0 layers ->
 ~24.1 ms = ~41.4 tok/s 1-key; graph check waits on the M5 lock. M17 38.423/31.732 stands
 until measured. No 50 claim.
+
+## 2026-11-28 - M18 ILP4 guard fixed; graph waits on M5 lock
+
+Q2_0 down is decisively latency-bound: two rows/thread gives 2.07x (198-207 GB/s),
+bit-identical. LUT/occupancy variants rule out instruction/occupancy limits; NVFP4 ILP2
+rejection shows ue4m3 decode is register-bound. ILP4 guard fixed/compiled; graph
+token/timing waits on .gpu-owner-m5. No new tok/s; 38.423 1-key / 31.732 real 4K stand.
