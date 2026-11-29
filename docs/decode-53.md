@@ -156,7 +156,47 @@ arithmetic:
 
 ## Measured after each step
 
-Filled from `results/raw/decode/*.err`; see `docs/autonomous-log.md`.
+All raw logs in `results/raw/decode/`. Protocol: real `srv30` 499,995-key
+checkpoint, 23-token question, greedy sampling disabled (temp 0.6, seed fixed),
+`--skip-fast-check`.
+
+### Baseline, clean HEAD in a git worktree, same protocol
+
+| run | decode | tok/s | p50 | p95 |
+|---|---:|---:|---:|---:|
+| `w1-base-decode` (1 q) | 64 | 12.827 | 65.9 | 67.8 |
+| `e2e-nohash` (3 q, 256) | 768 | **13.13 / 13.23 / 13.00** | 65 / 65 / 66 | 68 / 67 / 69 |
+
+The three-question protocol reproduces the recorded 13.26/13.31/13.30 within
+run-to-run spread, so 13.1-13.3 is the current number and the baseline is sound.
+
+### 1. Head: 2.190 ms in graph. Gate <= 2 ms: kernel met (1.78), phase not (2.19).
+
+| measure | ms | source |
+|---|---:|---|
+| gemv hot | 1.780 | `w1-bench-head.err` |
+| gemv after 128 MB L2 flush | 1.799 (+0.02) | `w1-bench-head.err` |
+| mix + norm + softcap + argmax | 0.227 | `w1-bench-head.err` |
+| 5 state copies + 2 barriers | ~0.18 | residual |
+| **in-graph marginal (`--bench-rpt`)** | **2.190** | `w1-bench-rpt.err` |
+| v2 scale-hoist + padded x | 2.026 (exact) | `head2-v123.txt` |
+| v3 4-wide row unroll | 2.054 (exact) | `head2-v123.txt` |
+
+### 4. Copies: 1195 -> ~270 commands, bit-identical, 0.0 ms.
+
+64 tokens, same seed: all 64 per-token FNV hashes of the 200,058-float logit
+vector are identical, all 64 answer ids identical, cold/miss counts identical.
+4.912 s vs 4.885 s (12.827 vs 12.897 tok/s): +0.55%, noise.
+
+### End to end, same protocol as the 13.30 baseline
+
+**13.13 / 13.23 / 13.00 tok/s, p50 65-66 ms** (`e2e-nohash.err`). Unchanged.
+Two of the four projected wins were phantoms; the two real ones (-2.5 padding,
+-1.1 scores) are byte cuts that are not landed here.
+
+Projection from the measured graph, not a claim:
+65 - 0.4 (head to floor) - 2.5 (72 B KV) - 1.1 (packed f16 scores) - 0.0 (copies)
+= **61 ms = 16.4 tok/s** [A].
 
 ## Appendix: the per-visit copy set after batching
 
