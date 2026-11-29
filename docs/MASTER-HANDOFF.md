@@ -127,17 +127,48 @@ the block max while others still read it; sumexp inflated 200x, cos 0.9386).
 - The whole dispatch floor is **2112 dispatches x ~5 us = ~10 ms**. Full pre/post fusion is
   therefore **~5-7 ms, not 30**. The visits' ~45 ms is not launch overhead.
 
-**Where the 40 ms must come from.** Attention is **bandwidth-bound**: 8 visits x 368 MB =
-**2.94 GB of KV reads per token** at ~120 GB/s = 25.3 ms. Kernel work can at most recover
-the gap to the 255 GB/s ceiling (2x). **Sparse KV is the only 4.3x lever** (23% union =
-0.68 GB, 4.82% output error; 49% union = 1.44 GB, 1.68%), and its union gather is still
-unbuilt with the only measured gather at 34 GB/s. The visits' ~45 ms has **no located
-culprit** — not dispatch, not router, not cold bank. Locating it (repeat each phase in-graph,
-the method that resolved the router) is the next measurement, not another fusion.
+**Phase table (`--bench-rpt`, slope method, 48 visits, real 499,995 checkpoint).** Baseline
+78.1 ms. Repeat one phase N times in-graph, read the (N=5 - N=1)/4 slope:
 
-Next representations named, not claimed: separate K/V planes if the 80 B/key interleave makes
-each pass read double what it uses (would explain 120 of 255 GB/s); half-precision
-block-scaled attention weights (-2.3 ms); fatter visit kernels that read each activation once.
+| phase | occ/tok | us/occ | ms/token |
+|---|---:|---:|---:|
+| global attention | 8 | 3024 | **24.2** |
+| **ctrl (pass>0)** | **24** | **492** | **11.8** |
+| gate/up (8 experts) | 48 | 100.9 | 4.8 |
+| down | 48 | 64.7 | 3.1 |
+| q GEMV (Q6_K 3072x2304) | 48 | 58.5 | 2.8 |
+| gate GEMV | 48 | 60.1 | 2.9 |
+| O GEMV | 48 | 39.7 | 1.9 |
+| SWA attention | 40 | 53.0 | 2.1 |
+| k / v / rel / sink | 48 | 13.9 / 11.8 / 5.9 / 1.3 | 0.67 / 0.57 / 0.29 / 0.06 |
+| router block | 48 | 15.6 | 0.75 |
+| norms | 64 | 13.5 | 0.86 |
+| lookup / append / hist | 48 | 9.0 / 7.1 / 3.5 | 0.43 / 0.34 / 0.17 |
+| situ, wsum, mix, sigmul+conv+add | 48 | <=2.3 each | <0.12 each |
+
+Sum ~75 ms against the 76 ms p50. The projection slopes overstate their token share because
+the six GEMVs run back-to-back with no barrier and overlap; everything else is serial.
+
+**Two of my own hypotheses were wrong and are corrected here:**
+- Attention is NOT at 120 GB/s and NOT interleaved. K and V are already separate planes
+  (`Attn2::new` binds the score pipe to `lcache`, V pipe to `vcache`). **NKV=8**, so a visit
+  reads 8 x 500K x 80 B of K plus the same of V = **640 MB in 3.16 ms = 202 GB/s of 255**.
+  The floor at peak is 2.5 ms/visit = **20.1 ms**, so attention can never go below ~20 ms
+  dense. The old 368 MB/visit and 120 GB/s figures were wrong.
+- The 40 SWA visits cost **2.1 ms total**, not 60 ms. The old 1.5 ms/visit number is void.
+
+**Where the 40 ms actually has to come from.** Attention 24.2 (floor 20.1) + ctrl 11.8 +
+projections 9.0 + FFN bank 8.1 + copies/barriers ~9 + head ~6 + O 1.9 + SWA 2.1 + rest 2.7.
+
+**Sparse KV buys only 5-8 ms, not 15-20**, because the selector scan is 2.02 ms x 8 = 16.2
+ms: pq88w at 23% union gives attention **18.1 ms** (vs 24.2 dense), at 49% union **20.2 ms**
+- and the union gather is still an unquantified risk that can erase the gain.
+
+**Verdict from the table:** 25 tok/s is not reachable by fusion or KV compression alone in
+this binary. If attention stays at its 20.1 ms floor, everything else must total **~20 ms**;
+it currently totals ~52. The next target is **ctrl at 11.8 ms** — 492 us per pass>0 visit, a
+chain of small dependent dispatches between the FFN mix and the expert gather, and the
+largest single non-attention item.
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 

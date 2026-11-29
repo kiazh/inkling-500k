@@ -2310,3 +2310,24 @@ selector, plus an unquantified union-gather cost. The rest has to come from
 ctrl 11.8, FFN 8.1, projections 9.0, o 1.9 and ~9 ms of copies/barriers.
 
 No 50 claim. Raw: results/raw/serve-500k/bench-rpt.txt.
+
+## 2026-11-29 - phase table: ctrl 11.8 ms is the largest non-attention item; two of my guesses wrong
+
+--bench-rpt slope method on the real 499,995 checkpoint, baseline 78.1 ms. Table (ms/token):
+global attention 24.2 (8 x 3024 us), **ctrl 11.8 (24 x 492 us)**, gate/up 4.8 (48 x 100.9),
+down 3.1 (64.7), q GEMV 2.8 (58.5), gate GEMV 2.9 (60.1), O 1.9 (39.7), SWA 2.1 (40 x 53),
+k/v/rel/sink 0.67/0.57/0.29/0.06, router 0.75, norms 0.86, lookup 0.43, append 0.34, hist
+0.17, rest <0.12 each. Sum ~75 vs 76 p50. Projections overlap (no barrier between them).
+
+CORRECTIONS TO MY OWN CLAIMS:
+- Attention is at **202 GB/s of 255**, not 120. K and V are already separate planes; 80 B/key
+  is one q4 vector; NKV=8 so a visit reads 8x500Kx80B K + same V = 640 MB in 3.16 ms. Floor
+  2.5 ms/visit = 20.1 ms. Attention can never go below ~20 ms dense.
+- The 40 SWA visits cost **2.1 ms total**, not ~60. Old 1.5 ms/visit number is void.
+- Sparse KV buys only 5-8 ms, not 15-20: the pq88w scan is 2.02 ms x 8 = 16.2 ms. 23% union
+  -> attention 18.1; 49% -> 20.2. Union gather still unquantified.
+
+VERDICT: 25 tok/s is not reachable by fusion or KV compression alone in this binary. With
+attention at its 20.1 ms floor, everything else must total ~20 ms and currently totals ~52.
+Next: ctrl (11.8, 492 us per pass>0 visit - a dependent chain between FFN mix and expert
+gather, 100x the dispatch floor), then projections 9.0 and copies/barriers ~9. No 50 claim.
