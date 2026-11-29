@@ -2530,3 +2530,22 @@ Sparse KV correction: the 2.02 ms selector scan covers all 8 visits (not x8). pq
 2.02 + 4.16 gather = 6.18 ms vs 25.3 dense, ~-18 ms; the 34 GB/s gather is the only risk.
 Next: 4K reference test - detok vs ids, prompt structure (raw prefix vs document wrapped in
 a user turn), and llama.cpp --jinja as ground truth on the same model. No claims.
+
+## 2026-11-30 - answer-path isolation: ids loop, llama.cpp CLI blocked
+
+Test 1 (ids): dumped the first 100 generated ids from the 4K q1 run
+(results/raw/serve-500k/qa4-4k-ids.txt). The forced end tokens
+200010,200001,200004 appear at ~index 95 and the next ids restart the same
+opening sequence (146875,149904,198,40,6,359,... vs the run's first
+146875,149904,68014,40,6,359,...). The repetition is in the id stream itself,
+not only in the rendered text. Cross-detokenizer comparison not completed.
+
+Test 3 (llama.cpp ground truth): NOT OBTAINED. This build (b12810) rejects
+-no-cnv and --no-conversation; -p starts conversation mode, and empty stdin
+exits after the prompt with no generation ("[ Prompt: 29.8 t/s | Generation:
+21.7 t/s ]" then "Exiting..."). Next: use --single-turn/-st, or pipe the
+question as a line to stdin, or llama-completion if present; re-run the same
+manual template (system effort + user + model/thinking) at 4K with temp 0.6,
+top_p 1.0.
+
+No answer quoted this round. No claims. Unbound untouched.
