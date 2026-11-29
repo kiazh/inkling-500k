@@ -1830,3 +1830,41 @@ cheating 1.443. Free verify cap 1.28x. Weight reads share 1.006-1.025x (M=1 vs M
 so per accepted token the pass is worse. Realistic 1.0-1.2x at 4K, <1x at 500K; merged
 verify not built. 100 needs a trained drafter >=2.3 tokens/step or a weight-byte cut.
 --verify-bench ready. Commits b962473, df03e68. No 50/100 claim.
+
+## 2026-11-29 - read-side selector: query-whitened 8 B/key PQ kills the q2 scan
+
+The q2 scan (36 B/key = 9.05 ms/token) was the read-side bottleneck. New analyzer
+attn-select2.rs on the same 128K il=5 dump (3,072 pairs) reproduces the anchors exactly
+(exact 25% = 1.22%/49.36%, q2 10% = 4.44%/23.06%) then measures non-q2 selectors.
+
+Key idea: the score is q.k, so code K in the metric Sigma_q = E[q q^T], not the identity.
+Per-KV-head whitening k~ = Sigma^{1/2}k, q~ = Sigma^{-1/2}q (exact, both from one Jacobi
+eigendecomposition, 64 KB/head) + 8 splits x 8 bit PQ on the centered k~ = 8 B/key. Score
+= 8 LUT lookups + mean + bias (~15 ALU/key vs q2's 128 MACs), so the scan is memory-bound.
+Sigma_q kv0: cond 3054, top-10 eigenvalues = 67.9% of trace.
+
+Measured (mean union-softmax error / union bytes):
+- pq88w f=10%: 4.82% / 23.05%, worst 27.8% (19,20), p99 16.7 -> scan 2.02 ms, attn 6.18 ms.
+- pq88w f=15%: 3.32% / 32.66%, scan 2.02, attn 7.92 ms.
+- pq88w f=25%: 1.80% / 49.25% (exact 1.22, q2 1.68).
+- pq84w (4 B) f=15%: 4.70% / 32.18%, scan 1.01, attn 6.82; but f=10% is 6.80% and the worst
+  pair is 82.6% -- 4-bit splits are not safe.
+- pq168w (16 B) f=10%: 4.06%, scan 4.03. 8 B is the knee.
+- raw pq88 (no whitening) f=10%: 6.50% -> whitening is worth 1.68 pt, more than doubling
+  bytes (16 B raw = 4.06%).
+- held-out (Sigma fit on even queries, eval on odd): pq88w f=10% 4.76%/23.24%, f=15%
+  3.29%/32.92%. Generalizes within 0.06 pt.
+
+Ruled out by measurement: (a) coarse-then-exact-q4-rerank: q4 K is 72 B/key, so a 15%/head
+candidate (32.7% union) costs 2.95 ms of K and totals ~6.1 ms for an 8.5% selection, worse
+than pq88w's 6.18 ms/4.82%; rerank only wins below ~5.5% candidates. (b) block means as a
+ranker: cand recall 0.31-0.39 at 20-25% budget (random 0.25), 14.6-17.8% error. (c)
+additive 4+4-bit at 8 B: 5.05%, worse than one 8-bit stage and inherits the 4-bit tail.
+
+Gate: target (<=5% at f=10-25%, <=2 ms scan) PASSES at pq88w f=10% (2.02 ms, 4.82%, union
+23.05%); the 8 ms attention gate is met on paper at f=15% (7.92 ms) but the 255 GB/s union
+gather is unbuilt (only measured sparse gather is 34 GB/s). 50 tok/s still needs attention
+<=3.75 ms = union <=19% at a free scan; the gap is now the KV read, not the selector.
+On the 16.25 ms floor: 22.43 ms (f=10%) / 24.17 ms (f=15%) IF the gather hits 255 GB/s --
+projection, not a measurement. No 40/50 claim. CPU only, GPU untouched.
+Docs/read-selector.md, raw CSV/logs, analyzer attn-select2.rs. Kernel plan K0-K4 written.

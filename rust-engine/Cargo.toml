@@ -77,6 +77,10 @@ name = "attn-readsel"
 path = "src/bin/attn-readsel.rs"
 
 [[bin]]
+name = "attn-select2"
+path = "src/bin/attn-select2.rs"
+
+[[bin]]
 name = "nvfp4-bench"
 path = "src/bin/nvfp4-bench.rs"
 

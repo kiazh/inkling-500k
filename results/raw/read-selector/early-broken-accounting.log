@@ -1,0 +1,73 @@
+dump: il=5 nt=128 n_kv_tensor=129280 valid_max=129152 scale=0.088388346 pairs=3072
+dequant K/V: 529.0 MB each
+training pq84 / pq88 ...
+  kv0 pq trained
+  kv1 pq trained
+  kv2 pq trained
+  kv3 pq trained
+  kv4 pq trained
+  kv5 pq trained
+  kv6 pq trained
+  kv7 pq trained
+block means built
+threads: 6
+# two-level / low-byte KV selectors: il=5 nt=128 valid_max=129152 scale=0.08838835
+# pairs per config = 128 x 24 = 3072
+# sel_ms = B/key x 8 heads x 500K keys x 8 visits at 127 GB/s
+# kv_ms: single-level = union x 4.608 GB/255; two-level = (cand_union + union) x 2.304 GB/255
+# cand = mean per-head candidate fraction; cand_union = union of the 3 heads' candidates (the q4 K read)
+
+## exact (selector 72.0 B/key) n=3072
+f=0.10: mass 0.858 rec 1.000 candrec 0.000 own 4.54% out 3.36% p90 7.67% p99 12.24% worst 21.77% (t=24,h=0) union 23.06% candU 100.00% cand 1.000 selB 72.0 scan 18.14ms kv 4.17ms total 22.31ms
+f=0.15: mass 0.901 rec 1.000 candrec 0.000 own 3.36% out 2.30% p90 5.51% p99 8.84% worst 15.89% (t=24,h=0) union 32.70% candU 100.00% cand 1.000 selB 72.0 scan 18.14ms kv 5.91ms total 24.05ms
+f=0.20: mass 0.929 rec 1.000 candrec 0.000 own 2.60% out 1.66% p90 4.11% p99 6.64% worst 12.04% (t=24,h=0) union 41.44% candU 100.00% cand 1.000 selB 72.0 scan 18.14ms kv 7.49ms total 25.63ms
+f=0.25: mass 0.949 rec 1.000 candrec 0.000 own 2.07% out 1.22% p90 3.10% p99 5.17% worst 9.28% (t=24,h=0) union 49.36% candU 100.00% cand 1.000 selB 72.0 scan 18.14ms kv 8.92ms total 27.06ms
+
+## q2 (selector 36.0 B/key) n=3072
+f=0.10: mass 0.789 rec 0.584 candrec 0.000 own 6.07% out 4.44% p90 8.46% p99 13.44% worst 24.40% (t=24,h=0) union 23.06% candU 100.00% cand 1.000 selB 36.0 scan 9.07ms kv 4.17ms total 13.24ms
+f=0.15: mass 0.849 rec 0.628 candrec 0.000 own 4.55% out 3.08% p90 6.22% p99 9.60% worst 18.13% (t=24,h=0) union 32.70% candU 100.00% cand 1.000 selB 36.0 scan 9.07ms kv 5.91ms total 14.98ms
+f=0.20: mass 0.889 rec 0.663 candrec 0.000 own 3.57% out 2.25% p90 4.73% p99 7.21% worst 14.00% (t=24,h=0) union 41.42% candU 100.00% cand 1.000 selB 36.0 scan 9.07ms kv 7.49ms total 16.56ms
+f=0.25: mass 0.917 rec 0.692 candrec 0.000 own 2.87% out 1.68% p90 3.68% p99 5.57% worst 11.00% (t=24,h=0) union 49.34% candU 100.00% cand 1.000 selB 36.0 scan 9.07ms kv 8.92ms total 17.99ms
+
+## pq84 (selector 4.0 B/key) n=3072
+f=0.10: mass 0.617 rec 0.360 candrec 0.000 own 15.10% out 10.99% p90 18.90% p99 39.65% worst 76.45% (t=60,h=10) union 23.24% candU 100.00% cand 1.000 selB 4.0 scan 1.01ms kv 4.20ms total 5.21ms
+f=0.15: mass 0.713 rec 0.421 candrec 0.000 own 11.52% out 7.88% p90 13.19% p99 30.18% worst 76.21% (t=60,h=10) union 32.93% candU 100.00% cand 1.000 selB 4.0 scan 1.01ms kv 5.95ms total 6.96ms
+f=0.20: mass 0.780 rec 0.471 candrec 0.000 own 9.12% out 5.90% p90 9.93% p99 21.61% worst 63.94% (t=45,h=10) union 41.67% candU 100.00% cand 1.000 selB 4.0 scan 1.01ms kv 7.53ms total 8.54ms
+f=0.25: mass 0.831 rec 0.515 candrec 0.000 own 7.40% out 4.48% p90 7.50% p99 15.71% worst 50.42% (t=33,h=1) union 49.60% candU 100.00% cand 1.000 selB 4.0 scan 1.01ms kv 8.96ms total 9.97ms
+
+## pq88 (selector 8.0 B/key) n=3072
+f=0.10: mass 0.726 rec 0.482 candrec 0.000 own 9.03% out 6.56% p90 11.10% p99 19.41% worst 40.91% (t=6,h=11) union 23.12% candU 100.00% cand 1.000 selB 8.0 scan 2.02ms kv 4.18ms total 6.19ms
+f=0.15: mass 0.801 rec 0.534 candrec 0.000 own 6.71% out 4.51% p90 8.00% p99 13.40% worst 24.10% (t=20,h=7) union 32.81% candU 100.00% cand 1.000 selB 8.0 scan 2.02ms kv 5.93ms total 7.94ms
+f=0.20: mass 0.852 rec 0.577 candrec 0.000 own 5.25% out 3.30% p90 6.07% p99 10.27% worst 18.82% (t=20,h=7) union 41.57% candU 100.00% cand 1.000 selB 8.0 scan 2.02ms kv 7.51ms total 9.53ms
+f=0.25: mass 0.889 rec 0.613 candrec 0.000 own 4.22% out 2.48% p90 4.69% p99 7.73% worst 14.62% (t=20,h=7) union 49.51% candU 100.00% cand 1.000 selB 8.0 scan 2.02ms kv 8.95ms total 10.96ms
+
+## pq84_r15 (selector 4.0 B/key) n=3072
+f=0.10: mass 0.692 rec 0.471 candrec 0.471 own 11.84% out 8.52% p90 14.37% p99 32.29% worst 76.15% (t=60,h=10) union 23.40% candU 5809260.94% cand 0.450 selB 4.0 scan 1.01ms kv 524885.93ms total 524886.93ms
+f=0.15: mass 0.785 rec 0.550 candrec 0.550 own 8.49% out 5.69% p90 9.50% p99 20.26% worst 53.25% (t=33,h=1) union 33.17% candU 8713764.84% cand 0.675 selB 4.0 scan 1.01ms kv 787317.28ms total 787318.29ms
+f=0.20: mass 0.847 rec 0.614 candrec 0.614 own 6.44% out 4.01% p90 6.86% p99 13.86% worst 42.23% (t=33,h=1) union 42.01% candU 11618219.53% cand 0.900 selB 4.0 scan 1.01ms kv 1049744.10ms total 1049745.11ms
+f=0.25: mass 0.892 rec 0.671 candrec 0.671 own 4.96% out 2.85% p90 5.04% p99 9.00% worst 39.67% (t=79,h=1) union 50.00% candU 14522700.00% cand 1.125 selB 4.0 scan 1.01ms kv 1312173.18ms total 1312174.18ms
+
+## pq84_r20 (selector 4.0 B/key) n=3072
+f=0.10: mass 0.737 rec 0.560 candrec 0.560 own 9.81% out 7.04% p90 11.91% p99 25.09% worst 63.87% (t=45,h=10) union 23.40% candU 7745578.12% cand 0.600 selB 4.0 scan 1.01ms kv 699837.88ms total 699838.89ms
+f=0.15: mass 0.826 rec 0.651 candrec 0.651 own 6.82% out 4.50% p90 7.86% p99 15.52% worst 41.99% (t=33,h=1) union 33.16% candU 11618250.00% cand 0.900 selB 4.0 scan 1.01ms kv 1049746.06ms total 1049747.06ms
+f=0.20: mass 0.883 rec 0.726 candrec 0.726 own 4.93% out 2.98% p90 5.49% p99 9.36% worst 39.59% (t=79,h=1) union 41.97% candU 15490860.94% cand 1.200 selB 4.0 scan 1.01ms kv 1399648.64ms total 1399649.65ms
+f=0.25: mass 0.921 rec 0.790 candrec 0.790 own 3.61% out 2.00% p90 3.99% p99 6.33% worst 20.58% (t=116,h=1) union 49.91% candU 19363500.00% cand 1.500 selB 4.0 scan 1.01ms kv 1749553.69ms total 1749554.69ms
+
+## pq88_r15 (selector 8.0 B/key) n=3072
+f=0.10: mass 0.779 rec 0.608 candrec 0.608 own 7.19% out 5.16% p90 9.35% p99 15.75% worst 28.09% (t=101,h=6) union 23.25% candU 5809260.94% cand 0.450 selB 8.0 scan 2.02ms kv 524885.91ms total 524887.93ms
+f=0.15: mass 0.849 rec 0.674 candrec 0.674 own 5.16% out 3.43% p90 6.60% p99 11.21% worst 19.36% (t=20,h=7) union 32.98% candU 8713764.84% cand 0.675 selB 8.0 scan 2.02ms kv 787317.26ms total 787319.28ms
+f=0.20: mass 0.894 rec 0.727 candrec 0.727 own 3.88% out 2.38% p90 4.90% p99 7.83% worst 13.61% (t=20,h=7) union 41.77% candU 11618219.53% cand 0.900 selB 8.0 scan 2.02ms kv 1049744.08ms total 1049746.10ms
+f=0.25: mass 0.925 rec 0.772 candrec 0.772 own 2.99% out 1.70% p90 3.69% p99 5.80% worst 12.39% (t=19,h=13) union 49.73% candU 14522700.00% cand 1.125 selB 8.0 scan 2.02ms kv 1312173.15ms total 1312175.17ms
+
+## blk64_c25 (selector 4.0 B/key) n=3072
+f=0.10: mass 0.465 rec 0.387 candrec 0.387 own 14.90% out 14.58% p90 28.32% p99 56.39% worst 108.00% (t=122,h=13) union 17.39% candU 25.02% cand 0.250 selB 4.0 scan 1.01ms kv 3.83ms total 4.84ms
+f=0.15: mass 0.585 rec 0.506 candrec 0.506 own 11.04% out 10.71% p90 20.26% p99 46.79% worst 106.88% (t=122,h=13) union 26.05% candU 37.52% cand 0.375 selB 4.0 scan 1.01ms kv 5.74ms total 6.75ms
+f=0.20: mass 0.690 rec 0.617 candrec 0.617 own 8.24% out 7.88% p90 14.09% p99 41.26% worst 106.23% (t=122,h=13) union 34.69% candU 50.01% cand 0.500 selB 4.0 scan 1.01ms kv 7.65ms total 8.66ms
+f=0.25: mass 0.779 rec 0.723 candrec 0.723 own 6.10% out 5.72% p90 9.93% p99 33.16% worst 105.94% (t=122,h=13) union 43.33% candU 62.51% cand 0.625 selB 4.0 scan 1.01ms kv 9.56ms total 10.57ms
+
+## blk128_c20 (selector 2.0 B/key) n=3072
+f=0.10: mass 0.383 rec 0.306 candrec 0.306 own 18.04% out 17.82% p90 33.93% p99 69.14% worst 109.97% (t=122,h=13) union 15.87% candU 20.00% cand 0.200 selB 2.0 scan 0.50ms kv 3.24ms total 3.74ms
+f=0.15: mass 0.487 rec 0.405 candrec 0.405 own 14.12% out 13.91% p90 26.33% p99 62.35% worst 108.02% (t=122,h=13) union 23.79% candU 30.02% cand 0.300 selB 2.0 scan 0.50ms kv 4.86ms total 5.37ms
+f=0.20: mass 0.581 rec 0.499 candrec 0.499 own 11.24% out 11.01% p90 21.06% p99 53.77% worst 107.50% (t=122,h=13) union 31.70% candU 40.03% cand 0.400 selB 2.0 scan 0.50ms kv 6.48ms total 6.99ms
+f=0.25: mass 0.667 rec 0.589 candrec 0.589 own 8.87% out 8.64% p90 15.93% p99 44.28% worst 106.79% (t=122,h=13) union 39.61% candU 50.04% cand 0.500 selB 2.0 scan 0.50ms kv 8.10ms total 8.60ms
+
