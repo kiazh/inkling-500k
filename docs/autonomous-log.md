@@ -2501,3 +2501,32 @@ against the fixture ids -- if they differ, the prompt is mangled before the
 model; (b) dump 32 generated ids and detokenize with chat::detokenize vs the
 serve Detok -- if they differ, a correct answer is being garbled by the
 streaming detokenizer. No 500K Unbound prefill. No Q&A claim.
+
+## 2026-11-29 - loop is not context-dependent: it reproduces at 4K. Lever audit: 50 not reachable
+
+CONFIG 2x2, 0/4 answers. Sampler was already 0.6/1.0 multinomial, fixed seed, no top_k.
+Effort 0.2 vs 0.9: no change. Forced end-of-thinking at 96: fires in all 4, still no answer.
+Output is echo-with-corruption of the question. Raw 4K run: same corruption at 4095 keys,
+17.7-17.9 tok/s, so the failure is NOT context length.
+
+LOG_SCALE EXONERATED: tau = 1 + 0.1*ln(max(1,(pos+1)/8192)), per query position, natural
+log, floor 8192 - implemented in attn_scores, attn_window and attn_prefill; EXTENT=1024,
+NREL=16, qk_clip/relative_clip as caps on q,k,r in head_norm mode 0 on both paths. Nothing
+missing, nothing single-path.
+
+LEVER AUDIT (4d31591). Cross-pass projection sharing is ILLEGAL: control() rewrites every
+Q/K/V/FFN input as x - tanh(Wf z)x + tanh(Wg z)m with m = mix(bank, Y_{p-1}, msg_query),
+so each pass feeds a different input. Deleted.
+50 AT 500K IS NOT REACHABLE: measured floors sum to 38.5 ms = 26.0 tok/s dense, 26.6 ms =
+37.6 tok/s with sparse KV; weights alone are 10.5 ms at 255 GB/s so the asymptote is 28.6 ms
+/ 35 tok/s. 50 would need 20.4 ms of tail phases inside 13.8 ms. The only 50+ path is the
+1-pass distilled student (3.76 GB -> 68 tok/s), which is training.
+PREFILL IS 93% ATTENTION: T = 29.8 s/chunk + 1.113 s/Mtoken history, R^2 0.953; last ten
+chunks 1.100 at R^2 0.9999. 141 of 151.7 min. FLOP bound = 114 min at the measured 1.795
+TFLOP/s, i.e. ~15% of FP32 peak. A 2x kernel efficiency saves 57-71 min.
+KV reads 160 B/key/visit (two 80 B planes) = 5.0 bits/value, not 2.5; 8 B of each 80 B is
+padding, so 10% of KV bytes are free and exact.
+Sparse KV correction: the 2.02 ms selector scan covers all 8 visits (not x8). pq88w 23% =
+2.02 + 4.16 gather = 6.18 ms vs 25.3 dense, ~-18 ms; the 34 GB/s gather is the only risk.
+Next: 4K reference test - detok vs ids, prompt structure (raw prefix vs document wrapped in
+a user turn), and llama.cpp --jinja as ground truth on the same model. No claims.

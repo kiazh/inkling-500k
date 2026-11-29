@@ -160,9 +160,11 @@ the six GEMVs run back-to-back with no barrier and overlap; everything else is s
 **Where the 40 ms actually has to come from.** Attention 24.2 (floor 20.1) + ctrl 11.8 +
 projections 9.0 + FFN bank 8.1 + copies/barriers ~9 + head ~6 + O 1.9 + SWA 2.1 + rest 2.7.
 
-**Sparse KV buys only 5-8 ms, not 15-20**, because the selector scan is 2.02 ms x 8 = 16.2
-ms: pq88w at 23% union gives attention **18.1 ms** (vs 24.2 dense), at 49% union **20.2 ms**
-- and the union gather is still an unquantified risk that can erase the gain.
+**Sparse KV is worth ~-18 ms, and my earlier "5-8 ms" was wrong by 8x.** The 2.02 ms
+selector scan already covers **all eight visits** (`read-selector.md:268`; `sparse-kv.md`
+independently gives 9.05 ms for q2 over 8 visits) — I had multiplied it by 8. Corrected:
+pq88w at 23% union = **2.02 scan + 4.16 gather = 6.18 ms vs 25.3 dense**. The 34 GB/s
+measured gather is now the entire risk on an 18 ms prize.
 
 **ctrl fixed: 11.8 -> 2.62 ms, decode 13.30 tok/s, p50 65 ms (`bd18671`).** Each
 `record_ctrl` is 8 dispatches / 6 barriers / 1 copy, 32 calls per token. The four
@@ -187,6 +189,32 @@ Copies are 1195/token at ~2.8 us = **3.3 ms**, not the 9 ms the ablation suggest
 **Remaining 65 ms:** attention 25.3 (202 GB/s of 255, floor 20.1), projections 9 (dense
 traffic), FFN 8.1, copies 3.3, O 1.9, head ~6. Next measured levers are cross-pass
 projection sharing (~4-5 ms) and the compressed-KV selector cost (16.2 ms), not porting.
+
+**The honest 50 ceiling at 500K (`4d31591`, `docs/lever-audit.md`).** Summing the measured
+floors: attention 18.07 + ctrl 2.62 + FFN 4.55 + projections 5.88 + copies 2.0 + head 0.44 +
+O 1.33 + SWA 2.1 + 1.5 = **38.5 ms = 26.0 tok/s dense**, and **26.6 ms = 37.6 tok/s with
+sparse KV**. Weights alone are 10.5 ms at 255 GB/s, so the absolute asymptote at 100%
+bandwidth and zero latency is 28.6 ms / 35 tok/s. 50 tok/s would need 20.4 ms of tail phases
+to fit in 13.8 ms. **50 tok/s is not reachable at 500K on this card with this model.** The
+only 50+ path is the **1-pass distilled student** (3.76 GB -> 68 tok/s), which is training,
+not inference.
+
+**Cross-pass projection sharing is ILLEGAL - deleted from the plan.** Each pass does reset
+`cur = X6`, but `control()` rewrites every Q/K/V/FFN input as
+`x - tanh(Wf z)*x + tanh(Wg z)*m` with `m = mix(bank, Y_{p-1}, msg_query)`. Different
+message per pass -> different z, gain, forget, x' -> all six GEMVs see a different input. The
+64-wide gate does not save it. The 1.5 GB/token of dense traffic stays 1.5 GB/token.
+
+**Prefill is 93% attention.** Fit on `run69`: `T = 29.8 s/chunk + 1.113 s per Mtoken of
+history`, R^2 0.953 (last ten chunks 1.100, R^2 0.9999). Attention is **141 of the 151.7
+min**; the FLOP lower bound (8 visits = 1.229e16 FLOP at 1.795 TFLOP/s = 114 min) forces
+75-93%. Attention is running at **~15% of the card's FP32 peak**, so a 2x kernel
+efficiency saves **57-71 min** -> 81-95 min. This is now the largest user-facing lever,
+bigger than any decode work.
+
+**KV padding is free bytes:** the engine reads 160 B/key/visit (two 80 B planes) =
+**5.0 bits/value, not 2.5**; 8 B of each 80 B is pure padding. **10% of KV bytes are free
+and exact.**
 
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 
