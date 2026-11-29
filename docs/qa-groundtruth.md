@@ -71,8 +71,8 @@ boundary-edge ambiguity.
 |---|---|---|---|---|---|
 | k01 | named-action | Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? | Anna Pavlovna Scherer | 3,993-4,083 | 0.79% |
 | k02 | named-action | Who fetched the little princess's workbag at Anna Pavlovna's soiree? | Prince Hippolyte | 7,609-7,745 | 1.53% |
-| k03 | place | In which city was Count Bezukhov lying dying? | Moscow | 5,645-5,678 | 1.12% |
-| k04 | place | In which city was Anna Pavlovna's drawing room, where the opening soiree takes place? | Petersburg | 4,558-4,604 | 0.90% |
+| k03 | place | In which city was Count Bezukhov dying? | Moscow | 5,645-5,678 | 1.12% |
+| k04 | place | In which city did Anna Pavlovna's opening soiree take place? | Petersburg | 4,558-4,604 | 0.90% |
 | k05 | numeric | How much did Anatole cost Prince Vasili each year? | 40,000 rubles | 4,127-4,195 | 0.82% |
 | k06 | numeric | How old was Pierre when he returned to Moscow from abroad? | twenty | 15,393-15,433 | 3.07% |
 | k07 | relationship | Who was the illegitimate son of Count Bezukhov? | Pierre Bezukhov | 5,589-5,792 | 1.11% |
