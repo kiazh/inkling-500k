@@ -1,0 +1,1576 @@
+warning: variable `have_budget` is assigned to, but never used
+  --> src\bin\..\gpu.rs:86:13
+   |
+86 |         let mut have_budget = false;
+   |             ^^^^^^^^^^^^^^^
+   |
+   = note: consider using `_have_budget` instead
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `have_budget` is never read
+  --> src\bin\..\gpu.rs:89:89
+   |
+89 |             if n == "VK_EXT_memory_budget" { want_exts.push(e.extension_name.as_ptr()); have_budget = true; }
+   |                                                                                         ^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `nkv`
+    --> src\bin\graph48.rs:1393:9
+     |
+1393 |     let nkv = cfg.n_head_kv * cfg.hd;
+     |         ^^^ help: if this is intentional, prefix it with an underscore: `_nkv`
+
+warning: unused variable: `nqrow`
+    --> src\bin\graph48.rs:1394:9
+     |
+1394 |     let nqrow = cfg.n_head * cfg.hd;
+     |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_nqrow`
+
+warning: unused variable: `blk`
+    --> src\bin\graph48.rs:2304:21
+     |
+2304 |                 let blk = if pass == 0 { 2 } else if pass == 1 { 4 } else { 6 };
+     |                     ^^^ help: if this is intentional, prefix it with an underscore: `_blk`
+
+warning: constant `Q6_K_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:36:7
+   |
+36 | const Q6_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
+   |       ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `Q8_0_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:37:7
+   |
+37 | const Q8_0_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `Q5_K_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:38:7
+   |
+38 | const Q5_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `Q4_K_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:39:7
+   |
+39 | const Q4_K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `IQ2XXS_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:41:7
+   |
+41 | const IQ2XXS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv.spv");
+   |       ^^^^^^^^^^^^^^^
+
+warning: constant `IQ2XS_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:42:7
+   |
+42 | const IQ2XS_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv.spv");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `IQ2S_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:43:7
+   |
+43 | const IQ2S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `NVFP4_OFF_SPV` is never used
+  --> src\bin\graph48.rs:44:7
+   |
+44 | const NVFP4_OFF_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_off.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `ATTN_FAST_B_SPV` is never used
+  --> src\bin\graph48.rs:51:7
+   |
+51 | const ATTN_FAST_B_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_b.spv");
+   |       ^^^^^^^^^^^^^^^
+
+warning: constant `REL_BIAS_TABLE_SPV` is never used
+  --> src\bin\graph48.rs:54:7
+   |
+54 | const REL_BIAS_TABLE_SPV: &[u8] = include_bytes!("../../shaders/rel_bias_table.spv");
+   |       ^^^^^^^^^^^^^^^^^^
+
+warning: constant `IQ1S_GEMV_SPV` is never used
+  --> src\bin\graph48.rs:58:7
+   |
+58 | const IQ1S_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `Q2_0_GEMV_OFF_SPV` is never used
+  --> src\bin\graph48.rs:59:7
+   |
+59 | const Q2_0_GEMV_OFF_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_off.spv");
+   |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `DEPTH_MIX_SPV` is never used
+  --> src\bin\graph48.rs:63:7
+   |
+63 | const DEPTH_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix2.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `ROUTER_SPV` is never used
+  --> src\bin\graph48.rs:68:7
+   |
+68 | const ROUTER_SPV: &[u8] = include_bytes!("../../shaders/router_top8.spv");
+   |       ^^^^^^^^^^
+
+warning: constant `IQ1S_DYN_SPV` is never used
+  --> src\bin\graph48.rs:70:7
+   |
+70 | const IQ1S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn.spv");
+   |       ^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_SPV` is never used
+  --> src\bin\graph48.rs:71:7
+   |
+71 | const Q2_0_DYN_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn.spv");
+   |       ^^^^^^^^^^^^
+
+warning: constant `IQ2XXS_DYN_SPV` is never used
+  --> src\bin\graph48.rs:72:7
+   |
+72 | const IQ2XXS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn.spv");
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `NVFP4_DYN_SPV` is never used
+  --> src\bin\graph48.rs:73:7
+   |
+73 | const NVFP4_DYN_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `IQ2XS_DYN_SPV` is never used
+  --> src\bin\graph48.rs:74:7
+   |
+74 | const IQ2XS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn.spv");
+   |       ^^^^^^^^^^^^^
+
+warning: constant `IQ2S_DYN_SPV` is never used
+  --> src\bin\graph48.rs:75:7
+   |
+75 | const IQ2S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn.spv");
+   |       ^^^^^^^^^^^^
+
+warning: constant `CONTROL_APPLY_SPV` is never used
+  --> src\bin\graph48.rs:76:7
+   |
+76 | const CONTROL_APPLY_SPV: &[u8] = include_bytes!("../../shaders/control_apply.spv");
+   |       ^^^^^^^^^^^^^^^^^
+
+warning: struct `FullRef` is never constructed
+   --> src\bin\graph48.rs:252:8
+    |
+252 | struct FullRef {
+    |        ^^^^^^^
+
+warning: struct `FullGpu` is never constructed
+   --> src\bin\graph48.rs:280:8
+    |
+280 | struct FullGpu {
+    |        ^^^^^^^
+
+warning: function `dot_f64` is never used
+   --> src\bin\graph48.rs:321:4
+    |
+321 | fn dot_f64(a: &[f32], b: &[f32]) -> f64 {
+    |    ^^^^^^^
+
+warning: function `ue4m3` is never used
+   --> src\bin\graph48.rs:330:4
+    |
+330 | fn ue4m3(b: u8) -> f64 {
+    |    ^^^^^
+
+warning: function `nvfp4_row_dot` is never used
+   --> src\bin\graph48.rs:338:4
+    |
+338 | fn nvfp4_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^^
+
+warning: function `iq2xxs_row_ref` is never used
+   --> src\bin\graph48.rs:357:4
+    |
+357 | fn iq2xxs_row_ref(w: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `iq2xs_row_ref` is never used
+   --> src\bin\graph48.rs:384:4
+    |
+384 | fn iq2xs_row_ref(w: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^^
+
+warning: function `iq2s_row_ref` is never used
+   --> src\bin\graph48.rs:415:4
+    |
+415 | fn iq2s_row_ref(w: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^
+
+warning: function `iq2_row_ref` is never used
+   --> src\bin\graph48.rs:445:4
+    |
+445 | fn iq2_row_ref(kind: u32, raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^
+
+warning: function `iq3_row_dot` is never used
+   --> src\bin\graph48.rs:472:4
+    |
+472 | fn iq3_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^
+
+warning: function `iq1s_row_dot` is never used
+   --> src\bin\graph48.rs:512:4
+    |
+512 | fn iq1s_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^
+
+warning: function `q2_0_row_dot` is never used
+   --> src\bin\graph48.rs:539:4
+    |
+539 | fn q2_0_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^
+
+warning: function `depth_mix_cpu` is never used
+   --> src\bin\graph48.rs:579:4
+    |
+579 | fn depth_mix_cpu(states: &[Vec<f32>], queries: &[f32], nq: usize, eps: f32) -> Vec<Vec<f32>> {
+    |    ^^^^^^^^^^^^^
+
+warning: function `depth_mix2_cpu` is never used
+   --> src\bin\graph48.rs:603:4
+    |
+603 | fn depth_mix2_cpu(s0: &[f32], s1: &[f32], q: &[f32], eps: f32, scale: f64) -> Vec<f32> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `control_cpu` is never used
+   --> src\bin\graph48.rs:629:4
+    |
+629 | fn control_cpu(
+    |    ^^^^^^^^^^^
+
+warning: function `f32_to_half` is never used
+   --> src\bin\graph48.rs:694:4
+    |
+694 | fn f32_to_half(v: f32) -> u16 {
+    |    ^^^^^^^^^^^
+
+warning: function `sigmoid` is never used
+   --> src\bin\graph48.rs:726:4
+    |
+726 | fn sigmoid(x: f64) -> f64 {
+    |    ^^^^^^^
+
+warning: function `q8_0_row_dot` is never used
+   --> src\bin\graph48.rs:743:4
+    |
+743 | fn q8_0_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^
+
+warning: function `q4k_row_dot` is never used
+   --> src\bin\graph48.rs:757:4
+    |
+757 | fn q4k_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^
+
+warning: function `q5k_row_dot` is never used
+   --> src\bin\graph48.rs:787:4
+    |
+787 | fn q5k_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^
+
+warning: function `q6k_row_dot` is never used
+   --> src\bin\graph48.rs:827:4
+    |
+827 | fn q6k_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^
+
+warning: function `bf16_row_dot` is never used
+   --> src\bin\graph48.rs:859:4
+    |
+859 | fn bf16_row_dot(raw: &[u8], x: &[f32]) -> f64 {
+    |    ^^^^^^^^^^^^
+
+warning: function `head_clip` is never used
+   --> src\bin\graph48.rs:909:4
+    |
+909 | fn head_clip(x: &[f32], scale: Option<&[f32]>, n_heads: usize, hd: usize, cap: f32) -> Vec<f32> {
+    |    ^^^^^^^^^
+
+warning: function `rms_head` is never used
+   --> src\bin\graph48.rs:932:4
+    |
+932 | fn rms_head(x: &[f32], n_heads: usize, hd: usize, eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^
+
+warning: function `conv_t0` is never used
+   --> src\bin\graph48.rs:948:4
+    |
+948 | fn conv_t0(x: &[f32], w: &[f32], inv_scale: f32) -> Vec<f32> {
+    |    ^^^^^^^
+
+warning: function `q4_quantize` is never used
+   --> src\bin\graph48.rs:955:4
+    |
+955 | fn q4_quantize(x: &[f32]) -> Vec<u8> {
+    |    ^^^^^^^^^^^
+
+warning: function `q4_dequant` is never used
+   --> src\bin\graph48.rs:986:4
+    |
+986 | fn q4_dequant(raw: &[u8]) -> Vec<f32> {
+    |    ^^^^^^^^^^
+
+warning: function `check` is never used
+    --> src\bin\graph48.rs:1001:4
+     |
+1001 | fn check(name: &str, got: &[f32], want: &[f64], tol_abs: f64, tol_rel: f64) -> bool {
+     |    ^^^^^
+
+warning: constant `IQ4XS_SPV` is never used
+    --> src\bin\graph48.rs:1037:7
+     |
+1037 | const IQ4XS_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv.spv");
+     |       ^^^^^^^^^
+
+warning: constant `IQ4XS_FAST_SPV` is never used
+    --> src\bin\graph48.rs:1038:7
+     |
+1038 | const IQ4XS_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_fast.spv");
+     |       ^^^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_FAST_SPV` is never used
+    --> src\bin\graph48.rs:1043:7
+     |
+1043 | const Q2_0_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_fast.spv");
+     |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_WARPS_SPV` is never used
+    --> src\bin\graph48.rs:1044:7
+     |
+1044 | const Q2_0_DYN_WARPS_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_warps.spv");
+     |       ^^^^^^^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_28_SPV` is never used
+    --> src\bin\graph48.rs:1045:7
+     |
+1045 | const Q2_0_DYN_28_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_fast28.spv");
+     |       ^^^^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_ILP2_SPV` is never used
+    --> src\bin\graph48.rs:1046:7
+     |
+1046 | const Q2_0_DYN_ILP2_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_ilp2.spv");
+     |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_LUT_SPV` is never used
+    --> src\bin\graph48.rs:1047:7
+     |
+1047 | const Q2_0_DYN_LUT_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_lut.spv");
+     |       ^^^^^^^^^^^^^^^^
+
+warning: constant `Q2_0_DYN_T128_SPV` is never used
+    --> src\bin\graph48.rs:1048:7
+     |
+1048 | const Q2_0_DYN_T128_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_t128.spv");
+     |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `NVFP4_DYN_28_SPV` is never used
+    --> src\bin\graph48.rs:1051:7
+     |
+1051 | const NVFP4_DYN_28_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast28.spv");
+     |       ^^^^^^^^^^^^^^^^
+
+warning: constant `Q8_FAST_SPV` is never used
+    --> src\bin\graph48.rs:1055:7
+     |
+1055 | const Q8_FAST_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_fast.spv");
+     |       ^^^^^^^^^^^
+
+warning: constant `Q8_FAST2_SPV` is never used
+    --> src\bin\graph48.rs:1056:7
+     |
+1056 | const Q8_FAST2_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_fast2.spv");
+     |       ^^^^^^^^^^^^
+
+warning: constant `Q4K_FAST21_SPV` is never used
+    --> src\bin\graph48.rs:1057:7
+     |
+1057 | const Q4K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast21.spv");
+     |       ^^^^^^^^^^^^^^
+
+warning: constant `Q5K_FAST21_SPV` is never used
+    --> src\bin\graph48.rs:1058:7
+     |
+1058 | const Q5K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast21.spv");
+     |       ^^^^^^^^^^^^^^
+
+warning: constant `Q6K_FAST21_SPV` is never used
+    --> src\bin\graph48.rs:1059:7
+     |
+1059 | const Q6K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast21.spv");
+     |       ^^^^^^^^^^^^^^
+
+warning: constant `Q8_FAST2_GATED_SPV` is never used
+    --> src\bin\graph48.rs:1063:7
+     |
+1063 | const Q8_FAST2_GATED_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_fast2_gated.spv");
+     |       ^^^^^^^^^^^^^^^^^^
+
+warning: constant `NVFP4_DYN_FAST_SPV` is never used
+    --> src\bin\graph48.rs:1066:7
+     |
+1066 | const NVFP4_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast.spv");
+     |       ^^^^^^^^^^^^^^^^^^
+
+warning: multiple fields are never read
+    --> src\bin\graph48.rs:1110:5
+     |
+1098 | struct LayerW {
+     |        ------ fields in this struct
+...
+1110 |     q_w: gpu::Buf,
+     |     ^^^
+1111 |     k_w: gpu::Buf,
+     |     ^^^
+1112 |     v_w: gpu::Buf,
+     |     ^^^
+1113 |     o_w: gpu::Buf,
+     |     ^^^
+1114 |     gate_w: gpu::Buf,
+     |     ^^^^^^
+1115 |     rel_w: gpu::Buf,
+     |     ^^^^^
+1116 |     sink_w: gpu::Buf,
+     |     ^^^^^^
+1117 |     norm_q: gpu::Buf,
+     |     ^^^^^^
+1118 |     norm_k: gpu::Buf,
+     |     ^^^^^^
+1119 |     norm_v: gpu::Buf,
+     |     ^^^^^^
+1120 |     q_clip: gpu::Buf,
+     |     ^^^^^^
+1121 |     rel_clip: gpu::Buf,
+     |     ^^^^^^^^
+1122 |     k_conv: gpu::Buf,
+     |     ^^^^^^
+1123 |     v_conv: gpu::Buf,
+     |     ^^^^^^
+1124 |     k_dyn_w: gpu::Buf,
+     |     ^^^^^^^
+1125 |     v_dyn_w: gpu::Buf,
+     |     ^^^^^^^
+1126 |     post_conv: gpu::Buf,
+     |     ^^^^^^^^^
+1127 |     rel_bias: gpu::Buf,
+     |     ^^^^^^^^
+1128 |     attn_resq: Option<gpu::Buf>,
+     |     ^^^^^^^^^
+1129 |     ffn_norm: gpu::Buf,
+     |     ^^^^^^^^
+1130 |     ffn_resq: gpu::Buf,
+     |     ^^^^^^^^
+1131 |     ffn_post: gpu::Buf,
+     |     ^^^^^^^^
+1132 |     router: gpu::Buf,
+     |     ^^^^^^
+...
+1137 |     gu_scale_all: gpu::Buf,
+     |     ^^^^^^^^^^^^
+1138 |     down_scale_all: gpu::Buf,
+     |     ^^^^^^^^^^^^^^
+1139 |     exp_bias: gpu::Buf,
+     |     ^^^^^^^^
+1140 |     msg_query: Option<gpu::Buf>,
+     |     ^^^^^^^^^
+1141 |     ctrl_wd: Vec<gpu::Buf>,
+     |     ^^^^^^^
+1142 |     ctrl_wg: Vec<gpu::Buf>,
+     |     ^^^^^^^
+1143 |     ctrl_wf: Vec<gpu::Buf>,
+     |     ^^^^^^^
+...
+1180 |     p_bt: Option<gpu::Pipe>,
+     |     ^^^^
+1181 |     kcache_full: Option<(gpu::Buf, gpu::Buf)>,
+     |     ^^^^^^^^^^^
+
+warning: multiple fields are never read
+    --> src\bin\graph48.rs:1190:5
+     |
+1184 | struct Act {
+     |        --- fields in this struct
+...
+1190 |     mix3: gpu::Buf,
+     |     ^^^^
+...
+1205 |     kc: gpu::Buf,
+     |     ^^
+1206 |     vr: gpu::Buf,
+     |     ^^
+1207 |     rc: gpu::Buf,
+1208 |     kcache: gpu::Buf,
+     |     ^^^^^^
+1209 |     vcache: gpu::Buf,
+     |     ^^^^^^
+1210 |     attn_part: gpu::Buf,
+1211 |     bias_tab: gpu::Buf,
+     |     ^^^^^^^^
+...
+1214 |     gated: gpu::Buf,
+     |     ^^^^^
+...
+1230 |     ones: gpu::Buf,
+     |     ^^^^
+...
+1234 |     ctrl_gain: Vec<gpu::Buf>,
+     |     ^^^^^^^^^
+1235 |     ctrl_forget: Vec<gpu::Buf>,
+     |     ^^^^^^^^^^^
+...
+1247 |     p_wsum: gpu::Pipe,
+     |     ^^^^^^
+1248 |     p_add: gpu::Pipe,
+1249 |     p_ffnadd: gpu::Pipe,
+     |     ^^^^^^^^
+
+warning: field `outmix` is never read
+    --> src\bin\graph48.rs:1255:5
+     |
+1253 | struct HeadW {
+     |        ----- field in this struct
+1254 |     head_w: gpu::Buf,
+1255 |     outmix: gpu::Buf,
+     |     ^^^^^^
+
+warning: unnecessary parentheses around function argument
+    --> src\bin\prefill-chain.rs:3792:143
+     |
+3792 | ...= "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
+     |                        ^                                                                                    ^
+     |
+     = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+     |
+3792 -     let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
+3792 +     let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), !args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw"), decode_any)?;
+     |
+
+warning: unused variable: `dummy`
+    --> src\bin\prefill-chain.rs:1216:9
+     |
+1216 |     let dummy = buf(gpu, 16)?;
+     |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_dummy`
+
+warning: unused variable: `max_keys`
+    --> src\bin\prefill-chain.rs:1654:59
+     |
+1654 | ...acts: &Acts, m: usize, max_keys: usize, cache_keys: usize, eps: f32, cap_q: f32, cap_r: f32, resident_ffn: bool) -> Result<Self> {
+     |                           ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_max_keys`
+
+warning: unused variable: `acts`
+    --> src\bin\prefill-chain.rs:1942:61
+     |
+1942 |     fn record_mix(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, n_states: u32) {
+     |                                                             ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `acts`
+    --> src\bin\prefill-chain.rs:1992:66
+     |
+1992 | ...u, cmd: vk::CommandBuffer, acts: &Acts, m: usize, q0: usize, max_keys: usize, ctl: bool, ring: bool, kv_ro: bool) {
+     |                               ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `f`
+    --> src\bin\prefill-chain.rs:2487:13
+     |
+2487 |         let f = self.specs[li].ffn.as_ref().unwrap();
+     |             ^ help: if this is intentional, prefix it with an underscore: `_f`
+
+warning: unused variable: `dk`
+    --> src\bin\prefill-chain.rs:2945:24
+     |
+2945 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                        ^^ help: if this is intentional, prefix it with an underscore: `_dk`
+
+warning: unused variable: `dv`
+    --> src\bin\prefill-chain.rs:2945:28
+     |
+2945 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                            ^^ help: if this is intentional, prefix it with an underscore: `_dv`
+
+warning: unused variable: `kconv`
+    --> src\bin\prefill-chain.rs:2945:32
+     |
+2945 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                                ^^^^^ help: if this is intentional, prefix it with an underscore: `_kconv`
+
+warning: unused variable: `vconv`
+    --> src\bin\prefill-chain.rs:2945:39
+     |
+2945 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_vconv`
+
+warning: unused variable: `gb`
+    --> src\bin\prefill-chain.rs:3496:14
+     |
+3496 |     let (eg, gb, sb) = make_gu_exp(gpu, f.gu.ty, &gu_w, &x, &gu)?;
+     |              ^^ help: if this is intentional, prefix it with an underscore: `_gb`
+
+warning: unused variable: `sb`
+    --> src\bin\prefill-chain.rs:3496:18
+     |
+3496 |     let (eg, gb, sb) = make_gu_exp(gpu, f.gu.ty, &gu_w, &x, &gu)?;
+     |                  ^^ help: if this is intentional, prefix it with an underscore: `_sb`
+
+warning: function `depth_mix2_cpu` is never used
+   --> src\bin\prefill-chain.rs:447:4
+    |
+447 | fn depth_mix2_cpu(s0: &[f32], s1: &[f32], q: &[f32], eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `wblocks` is never read
+    --> src\bin\prefill-chain.rs:1316:5
+     |
+1286 | struct Acts {
+     |        ---- field in this struct
+...
+1316 |     wblocks: u32,
+     |     ^^^^^^^
+
+warning: fields `finaln` and `logits` are never read
+    --> src\bin\prefill-chain.rs:1438:5
+     |
+1435 | struct HeadGpu {
+     |        ------- fields in this struct
+...
+1438 |     finaln: Buf,
+     |     ^^^^^^
+1439 |     logits: Buf,
+     |     ^^^^^^
+
+warning: field `window` is never read
+    --> src\bin\prefill-chain.rs:1589:5
+     |
+1586 | struct LayerGpu {
+     |        -------- field in this struct
+...
+1589 |     window: u32,
+     |     ^^^^^^
+
+warning: field `m` is never read
+    --> src\bin\prefill-chain.rs:2381:5
+     |
+2376 | struct Chain<'a> {
+     |        ----- field in this struct
+...
+2381 |     m: usize,
+     |     ^
+
+warning: calls to `std::mem::forget` with a value that implements `Copy` does nothing
+    --> src\bin\prefill-chain.rs:1801:37
+     |
+1801 |             if let Some(b) = gbuf { std::mem::forget(b); }
+     |                                     ^^^^^^^^^^^^^^^^^-^
+     |                                                      |
+     |                                                      argument has type `Buf`
+     |
+     = note: `#[warn(forgetting_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1801 -             if let Some(b) = gbuf { std::mem::forget(b); }
+1801 +             if let Some(b) = gbuf { let _ = b; }
+     |
+
+warning: calls to `std::mem::forget` with a value that implements `Copy` does nothing
+    --> src\bin\prefill-chain.rs:1802:37
+     |
+1802 |             if let Some(b) = sbuf { std::mem::forget(b); }
+     |                                     ^^^^^^^^^^^^^^^^^-^
+     |                                                      |
+     |                                                      argument has type `Buf`
+     |
+help: use `let _ = ...` to ignore the expression or result
+     |
+1802 -             if let Some(b) = sbuf { std::mem::forget(b); }
+1802 +             if let Some(b) = sbuf { let _ = b; }
+     |
+
+warning: unused variable: `kf`
+   --> src\bin\attn-coarse.rs:272:5
+    |
+272 |     kf: &[f32], vf: &[f32], valid: &[usize], nkv_t: usize, nmax: usize, scale: f32, ex: &Exact,
+    |     ^^ help: if this is intentional, prefix it with an underscore: `_kf`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `nb`
+  --> src\bin\attn-bias.rs:66:54
+   |
+66 | fn quality(sparse: &[f32], stot: f64, dense: &[f32], nb: f64) -> (f64, f64) {
+   |                                                      ^^ help: if this is intentional, prefix it with an underscore: `_nb`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `inkling-gguf` (bin "nvfp4-bench" test) generated 2 warnings
+warning: `inkling-gguf` (bin "graph48" test) generated 73 warnings (2 duplicates) (run `cargo fix --bin "graph48" -p inkling-gguf --tests` to apply 3 suggestions)
+warning: `inkling-gguf` (bin "prefill-chain" test) generated 21 warnings (2 duplicates) (run `cargo fix --bin "prefill-chain" -p inkling-gguf --tests` to apply 12 suggestions)
+warning: `inkling-gguf` (bin "ctrl-diff" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "expert-diff" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "attn-coarse" test) generated 1 warning (run `cargo fix --bin "attn-coarse" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "depth-test" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "attn-bias" test) generated 1 warning (run `cargo fix --bin "attn-bias" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "control-test" test) generated 2 warnings (2 duplicates)
+warning: unused variable: `nb`
+  --> src\bin\attn-q2.rs:78:54
+   |
+78 | fn quality(sparse: &[f32], stot: f64, dense: &[f32], nb: f64) -> (f64, f64) {
+   |                                                      ^^ help: if this is intentional, prefix it with an underscore: `_nb`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `frac` is never read
+  --> src\bin\attn-q2.rs:96:5
+   |
+95 | struct Row {
+   |        --- field in this struct
+96 |     frac: f64,
+   |     ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `f32_to_half` is never used
+   --> src\bin\prefill-chain.rs:301:4
+    |
+301 | fn f32_to_half(v: f32) -> u16 {
+    |    ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `sigmoid` is never used
+   --> src\bin\prefill-chain.rs:323:4
+    |
+323 | fn sigmoid(x: f64) -> f64 { 1.0 / (1.0 + (-x).exp()) }
+    |    ^^^^^^^
+
+warning: function `ue4m3` is never used
+   --> src\bin\prefill-chain.rs:325:4
+    |
+325 | fn ue4m3(b: u8) -> f64 {
+    |    ^^^^^
+
+warning: function `head_clip` is never used
+   --> src\bin\prefill-chain.rs:341:4
+    |
+341 | fn head_clip(x: &[f32], scale: Option<&[f32]>, n_heads: usize, hd: usize, cap: f32) -> Vec<f32> {
+    |    ^^^^^^^^^
+
+warning: function `rms_head` is never used
+   --> src\bin\prefill-chain.rs:360:4
+    |
+360 | fn rms_head(x: &[f32], n_heads: usize, hd: usize, eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^
+
+warning: function `conv_step` is never used
+   --> src\bin\prefill-chain.rs:372:4
+    |
+372 | fn conv_step(
+    |    ^^^^^^^^^
+
+warning: function `q4_quantize` is never used
+   --> src\bin\prefill-chain.rs:404:4
+    |
+404 | fn q4_quantize(x: &[f32]) -> Vec<u8> {
+    |    ^^^^^^^^^^^
+
+warning: function `decode_key` is never used
+   --> src\bin\prefill-chain.rs:429:4
+    |
+429 | fn decode_key(cache: &[u8], kv: usize, max_keys: usize, key: usize) -> Vec<f32> {
+    |    ^^^^^^^^^^
+
+warning: function `depth_mix2_cpu` is never used
+   --> src\bin\prefill-chain.rs:447:4
+    |
+447 | fn depth_mix2_cpu(s0: &[f32], s1: &[f32], q: &[f32], eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `depth_mix_cpu` is never used
+   --> src\bin\prefill-chain.rs:468:4
+    |
+468 | fn depth_mix_cpu(states: &[Vec<f32>], q: &[f32], eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^^^^^^
+
+warning: methods `cpu_dot` and `cpu_dot_at` are never used
+   --> src\bin\prefill-chain.rs:572:8
+    |
+571 | impl Mat {
+    | -------- methods in this implementation
+572 |     fn cpu_dot(&self, row: usize, x: &[f32]) -> f64 {
+    |        ^^^^^^^
+...
+576 |     fn cpu_dot_at(&self, base_byte: usize, row: usize, x: &[f32]) -> f64 {
+    |        ^^^^^^^^^^
+
+warning: fields `gu_raw_expert_bytes` and `down_raw_expert_bytes` are never read
+    --> src\bin\prefill-chain.rs:1007:5
+     |
+ 996 | struct FfnSpec {    gu: Mat,
+     |        ------- fields in this struct
+...
+1007 |     gu_raw_expert_bytes: usize,
+     |     ^^^^^^^^^^^^^^^^^^^
+1008 |     down_raw_expert_bytes: usize,
+     |     ^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `record_ffn_pre` is never used
+    --> src\bin\prefill-chain.rs:2252:8
+     |
+1941 | impl LayerGpu {
+     | ------------- method in this implementation
+...
+2252 |     fn record_ffn_pre(&self, gpu: &Gpu, cmd: vk::CommandBuffer, m: usize) {
+     |        ^^^^^^^^^^^^^^
+
+warning: field `bank` is never read
+    --> src\bin\prefill-chain.rs:2326:5
+     |
+2321 | struct Visit {
+     |        ----- field in this struct
+...
+2326 |     bank: Option<(usize, usize)>,
+     |     ^^^^
+     |
+     = note: `Visit` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `m` and `visits48` are never read
+    --> src\bin\prefill-chain.rs:2381:5
+     |
+2376 | struct Chain<'a> {
+     |        ----- fields in this struct
+...
+2381 |     m: usize,
+     |     ^
+...
+2385 |     visits48: bool,
+     |     ^^^^^^^^
+
+warning: methods `run_layer`, `run_chunk`, and `clear_hist` are never used
+    --> src\bin\prefill-chain.rs:2506:8
+     |
+2394 | impl<'a> Chain<'a> {
+     | ------------------ methods in this implementation
+...
+2506 |     fn run_layer(&mut self, gpu: &Gpu, li: usize, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
+     |        ^^^^^^^^^
+...
+2762 |     fn run_chunk(&mut self, gpu: &Gpu, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
+     |        ^^^^^^^^^
+...
+2785 |     fn clear_hist(&self, gpu: &Gpu) -> Result<()> {
+     |        ^^^^^^^^^^
+
+warning: struct `CpuStages` is never constructed
+    --> src\bin\prefill-chain.rs:2805:8
+     |
+2805 | struct CpuStages {
+     |        ^^^^^^^^^
+
+warning: struct `CpuCtrl` is never constructed
+    --> src\bin\prefill-chain.rs:2836:8
+     |
+2836 | struct CpuCtrl<'a> {
+     |        ^^^^^^^
+
+warning: struct `CpuVisit` is never constructed
+    --> src\bin\prefill-chain.rs:2844:8
+     |
+2844 | struct CpuVisit<'a> {
+     |        ^^^^^^^^
+
+warning: function `cpu_apply_ctrl` is never used
+    --> src\bin\prefill-chain.rs:2852:4
+     |
+2852 | fn cpu_apply_ctrl(cur: &[f32], msg: &[f32], cs: &CtrlSpec, eps: f32) -> Vec<f32> {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `cpu_chain` is never used
+    --> src\bin\prefill-chain.rs:2872:4
+     |
+2872 | fn cpu_chain(
+     |    ^^^^^^^^^
+
+warning: method `window` is never used
+    --> src\bin\prefill-chain.rs:3107:8
+     |
+3106 | impl Spec {
+     | --------- method in this implementation
+3107 |     fn window(&self) -> u32 { if self.is_swa { SWA } else { 0 } }
+     |        ^^^^^^
+
+warning: struct `GpuStages` is never constructed
+    --> src\bin\prefill-chain.rs:3113:8
+     |
+3113 | struct GpuStages {
+     |        ^^^^^^^^^
+
+warning: function `dl_f32` is never used
+    --> src\bin\prefill-chain.rs:3145:4
+     |
+3145 | fn dl_f32(gpu: &Gpu, b: &Buf, n: usize) -> Result<Vec<f32>> {
+     |    ^^^^^^
+
+warning: function `capture_layer` is never used
+    --> src\bin\prefill-chain.rs:3149:4
+     |
+3149 | fn capture_layer(gpu: &Gpu, chain: &Chain, li: usize, m: usize) -> Result<GpuStages> {
+     |    ^^^^^^^^^^^^^
+
+warning: function `src_k` is never used
+    --> src\bin\prefill-chain.rs:3205:4
+     |
+3205 | fn src_k(cache: &[u8], kv: usize, t: usize, i: usize) -> u8 {
+     |    ^^^^^
+
+warning: function `compare_chains` is never used
+    --> src\bin\prefill-chain.rs:3209:4
+     |
+3209 | fn compare_chains(gpu_st: &[GpuStages], cpu_st: &[CpuStages], specs: &[Spec]) -> usize {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `load_x` is never used
+    --> src\bin\prefill-chain.rs:3306:4
+     |
+3306 | fn load_x(g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], token0: usize, n: usize, eps: f32) -> Result<Vec<f32>> {
+     |    ^^^^^^
+
+warning: function `compact_kv` is never used
+    --> src\bin\prefill-chain.rs:3340:4
+     |
+3340 | fn compact_kv(cache: &[u8], n_keys: usize, max_keys: usize) -> Vec<u8> {
+     |    ^^^^^^^^^^
+
+warning: function `expand_kv` is never used
+    --> src\bin\prefill-chain.rs:3349:4
+     |
+3349 | fn expand_kv(compact: &[u8], n_keys: usize, max_keys: usize) -> Vec<u8> {
+     |    ^^^^^^^^^
+
+warning: function `load_parts` is never used
+    --> src\bin\prefill-chain.rs:3385:4
+     |
+3385 | fn load_parts(gpu: &Gpu, dir: &std::path::Path, name: &str, parts: &[&Buf]) -> Result<usize> {
+     |    ^^^^^^^^^^
+
+warning: function `checkpoint_header` is never used
+    --> src\bin\prefill-chain.rs:3402:4
+     |
+3402 | fn checkpoint_header(slot: u32, n_keys: usize, max_keys: usize, payload: &[u8]) -> Vec<u8> {
+     |    ^^^^^^^^^^^^^^^^^
+
+warning: function `parse_header` is never used
+    --> src\bin\prefill-chain.rs:3414:4
+     |
+3414 | fn parse_header(h: &[u8]) -> (u32, u32, u64, u64) {
+     |    ^^^^^^^^^^^^
+
+warning: function `cpu_attention_rows` is never used
+    --> src\bin\prefill-chain.rs:3436:4
+     |
+3436 | fn cpu_attention_rows(
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `test_ffn_layer` is never used
+    --> src\bin\prefill-chain.rs:3477:4
+     |
+3477 | fn test_ffn_layer(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `test_attn1` is never used
+    --> src\bin\prefill-chain.rs:3540:4
+     |
+3540 | fn test_attn1(gpu: &Gpu, g: &Gguf) -> Result<()> {
+     |    ^^^^^^^^^^
+
+warning: function `cpu_moe_token` is never used
+    --> src\bin\prefill-chain.rs:3592:4
+     |
+3592 | fn cpu_moe_token(f: &FfnSpec, dfn: &[f32], ids: &[u32], effw: &[f32]) -> Vec<f32> {
+     |    ^^^^^^^^^^^^^
+
+warning: function `test_ctrl` is never used
+    --> src\bin\prefill-chain.rs:3613:4
+     |
+3613 | fn test_ctrl(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
+     |    ^^^^^^^^^
+
+warning: function `test_mat` is never used
+    --> src\bin\prefill-chain.rs:3678:4
+     |
+3678 | fn test_mat(gpu: &Gpu, g: &Gguf, il: usize, which: &str) -> Result<()> {
+     |    ^^^^^^^^
+
+warning: function `main` is never used
+    --> src\bin\prefill-chain.rs:3713:4
+     |
+3713 | fn main() -> Result<()> {
+     |    ^^^^
+
+warning: unused variable: `fast3`
+   --> src\bin\attn4k-test.rs:201:9
+    |
+201 |     let fast3 = std::env::args().any(|a| a == "--fast3");
+    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_fast3`
+
+warning: constant `ATTN_FAST3_SPV` is never used
+  --> src\bin\attn4k-test.rs:22:7
+   |
+22 | const ATTN_FAST3_SPV: &[u8] = include_bytes!("../../shaders/attn_fast3.spv");
+   |       ^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `outname`
+   --> src\bin\attn-select2.rs:589:9
+    |
+589 |     let outname = env::var("OUTNAME").unwrap_or_else(|_| "twolevel".to_string());
+    |         ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_outname`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `split_odd`
+   --> src\bin\attn-select2.rs:590:9
+    |
+590 |     let split_odd = env::var("SPLIT").map(|v| v == "odd").unwrap_or(false);
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_split_odd`
+
+warning: value assigned to `cnf` is never read
+    --> src\bin\attn-select2.rs:1027:31
+     |
+1027 |                 let mut cnf = 0.0f64;
+     |                               ^^^^^^ this value is reassigned later and never used
+...
+1050 |                         cnf = 1.0;
+     |                         --------- `cnf` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `rotate` is never used
+   --> src\bin\attn-select2.rs:396:4
+    |
+396 | fn rotate(src: &[f32], out: &mut [f32], signs: &[f32]) {
+    |    ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `kv_ms` is never used
+   --> src\bin\attn-select2.rs:553:8
+    |
+530 | impl Acc {
+    | -------- method in this implementation
+...
+553 |     fn kv_ms(&self, fi: usize) -> f64 {
+    |        ^^^^^
+
+warning: field `best` is never read
+   --> src\bin\attn-select2.rs:575:5
+    |
+562 | struct Scratch {
+    |        ------- field in this struct
+...
+575 |     best: Vec<f32>,
+    |     ^^^^
+
+warning: variable does not need to be mutable
+    --> src\bin\vk-bench.rs:2571:9
+     |
+2571 |     let mut scores = vec![0.0f32; n_valid];
+     |         ----^^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `size` is never read
+  --> src\bin\vk-bench.rs:26:5
+   |
+23 | struct Buf {
+   |        --- field in this struct
+...
+26 |     size: u64,
+   |     ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `instance` is never read
+  --> src\bin\vk-bench.rs:37:5
+   |
+35 | struct Gpu {
+   |        --- field in this struct
+36 |     _entry: ash::Entry,
+37 |     instance: ash::Instance,
+   |     ^^^^^^^^
+
+warning: variable does not need to be mutable
+  --> src\bin\visit-plan.rs:61:9
+   |
+61 |     let mut push = |slot: usize, phys: usize, pass: i32, kind: &'static str, visits: &mut Vec<Visit>| {
+   |         ----^^^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `do_o`
+   --> src\bin\attn-kvrep.rs:467:83
+    |
+467 | fn analyze_kv(ctx: &Ctx, t: usize, kv: usize, do_a: bool, do_b: bool, do_h: bool, do_o: bool, delta: &[f32]) -> Vec<PairOut> {
+    |                                                                                   ^^^^ help: if this is intentional, prefix it with an underscore: `_do_o`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `f`
+   --> src\bin\attn-kvrep.rs:786:25
+    |
+786 |                     let f = BUDGETS[bi].min(n);
+    |                         ^ help: if this is intentional, prefix it with an underscore: `_f`
+
+warning: constant `GQA` is never used
+  --> src\bin\attn-kvrep.rs:33:7
+   |
+33 | const GQA: usize = 3;
+   |       ^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `cos` is never read
+   --> src\bin\attn-kvrep.rs:311:5
+    |
+307 | struct AMetric {
+    |        ------- field in this struct
+...
+311 |     cos: f32,
+    |     ^^^
+    |
+    = note: `AMetric` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `ck` and `cv` are never read
+   --> src\bin\attn-kvrep.rs:450:5
+    |
+438 | struct Ctx {
+    |        --- fields in this struct
+...
+450 |     ck: Vec<f32>,
+    |     ^^
+451 |     cv: Vec<f32>,
+    |     ^^
+
+warning: `inkling-gguf` (bin "attn-q2" test) generated 2 warnings (run `cargo fix --bin "attn-q2" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "prefill-attn" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "serve-500k" test) generated 59 warnings (19 duplicates)
+warning: `inkling-gguf` (bin "attn4k-test" test) generated 4 warnings (2 duplicates) (run `cargo fix --bin "attn4k-test" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "attn-select2" test) generated 6 warnings (run `cargo fix --bin "attn-select2" -p inkling-gguf --tests` to apply 2 suggestions)
+warning: `inkling-gguf` (bin "vk-bench" test) generated 3 warnings (run `cargo fix --bin "vk-bench" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "visit-plan" test) generated 1 warning (run `cargo fix --bin "visit-plan" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "attn-kvrep" test) generated 5 warnings (run `cargo fix --bin "attn-kvrep" -p inkling-gguf --tests` to apply 2 suggestions)
+warning: variable does not need to be mutable
+   --> src\bin\type-test.rs:407:13
+    |
+407 |         let mut dump_raw = |name: &str, raw: &[u8], dot: f64| -> Result<()> {
+    |             ----^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `down_scale` is never read
+   --> src\bin\layer-attn.rs:201:5
+    |
+194 | struct FullRef {
+    |        ------- field in this struct
+...
+201 |     down_scale: Vec<f32>,
+    |     ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `p_depth` is never read
+   --> src\bin\layer-attn.rs:245:5
+    |
+222 | struct FullGpu {
+    |        ------- field in this struct
+...
+245 |     p_depth: gpu::Pipe,
+    |     ^^^^^^^
+
+warning: unused variable: `p_q8f`
+  --> src\bin\dense-diff.rs:72:9
+   |
+72 |     let p_q8f = gpu.pipe(Q8F, 3, 8)?;
+   |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_p_q8f`
+
+warning: unused variable: `p_q8f2`
+  --> src\bin\dense-diff.rs:73:9
+   |
+73 |     let p_q8f2 = gpu.pipe(Q8F2, 3, 8)?;
+   |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_p_q8f2`
+
+warning: constant `PCIE_GBS` is never used
+ --> src\bin\budget.rs:4:7
+  |
+4 | const PCIE_GBS: f64 = 25.0;
+  |       ^^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `nb`
+  --> src\bin\attn-shared.rs:83:54
+   |
+83 | fn quality(sparse: &[f32], stot: f64, dense: &[f32], nb: f64) -> (f64, f64) {
+   |                                                      ^^ help: if this is intentional, prefix it with an underscore: `_nb`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `s`
+   --> src\bin\attn-shared.rs:256:13
+    |
+256 |         let s = &s_all[j3];
+    |             ^ help: if this is intentional, prefix it with an underscore: `_s`
+
+warning: field `npages` is never read
+   --> src\bin\attn-sparsity.rs:110:5
+    |
+ 92 | struct HeadStat {
+    |        -------- field in this struct
+...
+110 |     npages: usize,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `inkling-gguf` (bin "layer-test" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "type-test" test) generated 3 warnings (2 duplicates) (run `cargo fix --bin "type-test" -p inkling-gguf --tests` to apply 1 suggestion)
+warning: `inkling-gguf` (bin "layer-attn" test) generated 4 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "dense-diff" test) generated 4 warnings (2 duplicates) (run `cargo fix --bin "dense-diff" -p inkling-gguf --tests` to apply 2 suggestions)
+warning: `inkling-gguf` (bin "budget" test) generated 1 warning
+warning: `inkling-gguf` (bin "layer-seq" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "attn-shared" test) generated 2 warnings (run `cargo fix --bin "attn-shared" -p inkling-gguf --tests` to apply 2 suggestions)
+warning: `inkling-gguf` (bin "head-test" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "prefill-gemm" test) generated 2 warnings (2 duplicates)
+warning: `inkling-gguf` (bin "attn-sparsity" test) generated 1 warning
+warning: variable does not need to be mutable
+    --> src\bin\prefill-chunk.rs:1422:9
+     |
+1422 |     let mut stage = |name: &str, got: &[f32], want: &[f32], tol: f64, fail: &mut usize| {
+     |         ----^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `w` and `dummy` are never read
+   --> src\bin\prefill-chunk.rs:583:5
+    |
+582 | struct MatGpu {
+    |        ------ fields in this struct
+583 |     w: Buf,
+    |     ^
+584 |     y: Buf,
+585 |     dummy: Buf,
+    |     ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `dnq`, `dnk`, `dnv`, and `m` are never read
+   --> src\bin\prefill-chunk.rs:641:5
+    |
+629 | struct Layer {
+    |        ----- fields in this struct
+...
+641 |     dnq: Buf,
+    |     ^^^
+642 |     dnk: Buf,
+    |     ^^^
+643 |     dnv: Buf,
+    |     ^^^
+...
+673 |     m: usize,
+    |     ^
+
+warning: `inkling-gguf` (bin "prefill-chunk" test) generated 5 warnings (2 duplicates) (run `cargo fix --bin "prefill-chunk" -p inkling-gguf --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src\bin\attn-bias.rs (target\debug\deps\attn_bias-37e241d93818df13.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-coarse.rs (target\debug\deps\attn_coarse-f5b52a41aaee474c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-kvrep.rs (target\debug\deps\attn_kvrep-e73cb40571999593.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-q2.rs (target\debug\deps\attn_q2-9ff776573dee6fbd.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-readsel.rs (target\debug\deps\attn_readsel-8079ab27acca0119.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-select2.rs (target\debug\deps\attn_select2-b2fd621909150bdf.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-shared.rs (target\debug\deps\attn_shared-904f3a7d8850b81a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn-sparsity.rs (target\debug\deps\attn_sparsity-e287baf2ca9249ea.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\attn4k-test.rs (target\debug\deps\attn4k_test-959f7bc69697d55d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\budget.rs (target\debug\deps\budget-7a264492592b0d37.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\chat-plan.rs (target\debug\deps\chat_plan-3bcb59c9237e4110.exe)
+
+running 15 tests
+test chat::tests::budget_forcing_zero_one_fifty ... ok
+test chat::tests::effort_string_vs_float ... ok
+test chat::tests::budget_phase_transition_is_exact ... ok
+test chat::tests::max_tokens_ends_generation ... ok
+test chat::tests::byte_map_roundtrip ... ok
+test chat::tests::model_ends_thinking_on_its_own ... ok
+test chat::tests::stop_token_ends_generation ... ok
+test chat::tests::template_system_prefix_and_assistant_reasoning ... ok
+test chat::tests::sampler_greedy_warning_and_determinism ... ok
+test chat::tests::template_two_turns ... ok
+test chat::tests::detokenizer_and_stream_split ... ok
+test chat::tests::special_token_ids_are_200000_family ... ok
+test chat::tests::mixed_encoding_emits_control_tokens ... ok
+test chat::tests::encoder_matches_reference_ids ... ok
+test chat::tests::gguf_ids_match_measurement ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s
+
+     Running unittests src\bin\control-test.rs (target\debug\deps\control_test-4165c40de54e6c6f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\ctrl-diff.rs (target\debug\deps\ctrl_diff-df92d9f18629a735.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\ctx-plan.rs (target\debug\deps\ctx_plan-5dffe53c0ba21b23.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\dense-diff.rs (target\debug\deps\dense_diff-625017c90e76cd5c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\depth-test.rs (target\debug\deps\depth_test-9a8b59d80bc41918.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\expert-diff.rs (target\debug\deps\expert_diff-ca7197da5348dc82.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\gguf_dump-c63dfa7033fc0106.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\graph48.rs (target\debug\deps\graph48-1a8f43ff3da48021.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\head-test.rs (target\debug\deps\head_test-45a9ff81f1a24002.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\iq1s_table.rs (target\debug\deps\iq1s_table-06c55b417f2e284b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\iq2_tables.rs (target\debug\deps\iq2_tables-f2adf3171a6bb3ac.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\iq3_table.rs (target\debug\deps\iq3_table-accd67813fd9a330.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\layer-attn.rs (target\debug\deps\layer_attn-28e02a1f145197a6.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\layer-seq.rs (target\debug\deps\layer_seq-ecf74d4a474a9939.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\layer-test.rs (target\debug\deps\layer_test-91cd517bdacf9a32.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\nvfp4-bench.rs (target\debug\deps\nvfp4_bench-6bc73ab44dc717c0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\prefill-attn.rs (target\debug\deps\prefill_attn-6d18e9c0dafb2bb7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\prefill-chain.rs (target\debug\deps\prefill_chain-1744cae8f04401c3.exe)
+
+running 15 tests
+test chat::tests::budget_forcing_zero_one_fifty ... ok
+test chat::tests::effort_string_vs_float ... ok
+test chat::tests::budget_phase_transition_is_exact ... ok
+test chat::tests::max_tokens_ends_generation ... ok
+test chat::tests::model_ends_thinking_on_its_own ... ok
+test chat::tests::stop_token_ends_generation ... ok
+test chat::tests::sampler_greedy_warning_and_determinism ... ok
+test chat::tests::template_system_prefix_and_assistant_reasoning ... ok
+test chat::tests::template_two_turns ... ok
+test chat::tests::byte_map_roundtrip ... ok
+test chat::tests::detokenizer_and_stream_split ... ok
+test chat::tests::special_token_ids_are_200000_family ... ok
+test chat::tests::mixed_encoding_emits_control_tokens ... ok
+test chat::tests::encoder_matches_reference_ids ... ok
+test chat::tests::gguf_ids_match_measurement ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s
+
+     Running unittests src\bin\prefill-chunk.rs (target\debug\deps\prefill_chunk-535c2fbc5d5f80e1.exe)
+
+running 3 tests
+test tests::attention_submit_shrinks_with_prefix ... ok
+test tests::delta_header_roundtrip ... ok
+test tests::delta_sizes_match_the_runner ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\prefill-gemm.rs (target\debug\deps\prefill_gemm-3ca26acafc4f5135.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\prefill-plan.rs (target\debug\deps\prefill_plan-c013f953ed44303e.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\sample-stub.rs (target\debug\deps\sample_stub-12ef6c1dd22a0659.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\serve-500k.rs (target\debug\deps\serve_500k-2ac565140932b2d3.exe)
+
+running 15 tests
+test engine::chat::tests::budget_forcing_zero_one_fifty ... ok
+test engine::chat::tests::effort_string_vs_float ... ok
+test engine::chat::tests::max_tokens_ends_generation ... ok
+test engine::chat::tests::budget_phase_transition_is_exact ... ok
+test engine::chat::tests::model_ends_thinking_on_its_own ... ok
+test engine::chat::tests::byte_map_roundtrip ... ok
+test engine::chat::tests::stop_token_ends_generation ... ok
+test engine::chat::tests::template_two_turns ... ok
+test engine::chat::tests::template_system_prefix_and_assistant_reasoning ... ok
+test engine::chat::tests::sampler_greedy_warning_and_determinism ... ok
+test engine::chat::tests::detokenizer_and_stream_split ... ok
+test engine::chat::tests::special_token_ids_are_200000_family ... ok
+test engine::chat::tests::encoder_matches_reference_ids ... ok
+test engine::chat::tests::gguf_ids_match_measurement ... ok
+test engine::chat::tests::mixed_encoding_emits_control_tokens ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running unittests src\bin\type-test.rs (target\debug\deps\type_test-04888a48a6ddec3c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\visit-plan.rs (target\debug\deps\visit_plan-28b46d274ecf5ad1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\vk-bench.rs (target\debug\deps\vk_bench-824858501e201507.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

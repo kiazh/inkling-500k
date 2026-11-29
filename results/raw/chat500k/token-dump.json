@@ -1,0 +1,23 @@
+{
+  "<|message_user|>": [
+    200000
+  ],
+  "<|message_system|>": [
+    200002
+  ],
+  "<|message_model|>": [
+    200001
+  ],
+  "<|content_text|>": [
+    200004
+  ],
+  "<|content_thinking|>": [
+    200008
+  ],
+  "<|end_message|>": [
+    200010
+  ],
+  "<|content_model_end_sampling|>": [
+    200006
+  ]
+}

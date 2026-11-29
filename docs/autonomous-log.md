@@ -1905,3 +1905,24 @@ ms - 2.26 (head list) + 6.18 (pq88w) = 20.17 ms = 49.6 tok/s; with a 250 GB/s sc
 = 52.2. All projections, not runs. Build order: expert cache -> pq88w gather -> head list ->
 chat budget -> Unbound requant -> persistent server. Dropped: creative/roleplay deltas, the
 "3x" as a speed claim, exotic KV codecs, 1M. No 50 claim.
+
+## 2026-11-29 - chat/instruct support: exact encoder, effort message, thinking budget
+
+CPU-only track (GPU left to M6). `rust-engine/src/chat.rs` + `bin/chat-plan.rs`:
+GGUF control tokens resolved and asserted (user 200000, model 200001, system 200002,
+text 200004, model_end 200006, thinking 200008, end_message 200010; all type 3,
+exactly once). Template reproduced from `tokenizer.chat_template`: effort system
+message (name or 0.0-0.99, default 0.9) before the first non-system message; assistant
+turns repeat the role token per block and end with `<|content_model_end_sampling|>`;
+no add_generation_prompt, so the builder primes `<|message_model|><|content_thinking|>`.
+Encoder = llama.cpp INKLING pre-tokenizer regex + rank-greedy BPE + whole-fragment
+`ignore_merges` shortcut. Measured 499,995 / 499,995 ids identical to
+`fixtures/prompt-500k.ids`, 0.38 s (the shortcut matters: " voices" is one token 193067).
+Thinking budget counts sampled tokens after `<|content_thinking|>` and feeds the forced
+triple 200010/200001/200004 through the model (3 real steps); N=0 fires before the first
+sample. Decode default is now temp 0.6 / top_p 1.0 with a printed warning on `--temp 0`
+(author: greedy loops in thinking; graph48 argmax is not a chat harness). Detok +
+thinking/answer split wired to `--decode --chat-log`. `cargo test`: 15/15 pass, no GPU;
+also fixed a pre-existing format-string compile error in `serve-500k.rs` that broke
+`cargo test` for the whole crate. No generation run: quality of effort/budget unmeasured.
+Docs/chat-500k.md, raw logs in results/raw/chat500k/. No speed or quality claim.
