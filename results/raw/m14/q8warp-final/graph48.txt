@@ -1,6 +1,6 @@
-record_ms=0.753
-gpu_ms=25.961
-total_ms=26.714
-tok_s=37.4341
+record_ms=0.820
+gpu_ms=25.394
+total_ms=26.214
+tok_s=38.1477
 token=149877
 top5=[149877, 272, 1513, 3282, 916]
