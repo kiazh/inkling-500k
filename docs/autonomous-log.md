@@ -1893,3 +1893,15 @@ q4 rerank (72 B/key K), block means (recall 0.31-0.39), 1-bit sketch, Hadamard, 
 attention <=3.35 ms. Remaining: scan at >=250 GB/s (2.02 -> ~1.0) and 32K head list
 (-2.26 ms measured) -> ~19.2 ms / ~52 projected. Gather/top-k unbuilt; one-workgroup gather
 measured 34 GB/s, so this is an upper bound. Commits 7f23987, 3d8b872, 0b2b123. No 50 claim.
+
+## 2026-11-29 - integration phase: stop adding levers, combine the measured ones
+
+docs/integration-plan.md written. 8 levers with measured numbers: 3 are in the 500K decode
+(48-visit prefill, global KV share, M18 ILP4 built), 5 are measured elsewhere and NOT
+integrated (4 GiB expert cache, pq88w sparse KV, 32K head list, effort/thinking budget,
+Unbound v3). The 0.22 tok/s 500K decode is an integration gap: per-token FFN streaming with
+no cache, not a physics limit. Composite projection over measured components: floor 16.25
+ms - 2.26 (head list) + 6.18 (pq88w) = 20.17 ms = 49.6 tok/s; with a 250 GB/s scan 19.16 ms
+= 52.2. All projections, not runs. Build order: expert cache -> pq88w gather -> head list ->
+chat budget -> Unbound requant -> persistent server. Dropped: creative/roleplay deltas, the
+"3x" as a speed claim, exotic KV codecs, 1M. No 50 claim.
