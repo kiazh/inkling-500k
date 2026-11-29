@@ -3196,3 +3196,25 @@ Next attack: the engine's 512-key checkpoint run against
 position where top-1 diverges by more than 1 logit. Extend to 4096 tokens when a
 per-layer split is needed; that also activates the 18 SWA layers, which 512 does
 not.
+
+## 2026-11-29 - `--decode` NaN localised: checkpoint KV geometry, fix deferred to D1
+
+`prefill-chain --decode` returned all-NaN logits at ctx 64/256/1024/4096/499995
+while `serve-500k` on the same `HeadGpu` measures `nan=0/200058`
+(`results/raw/decode/e2e-nohash.err:23`). Localised to the `--decode` entry
+point, not the head or the norm: the 48-slot checkpoint fixes the KV width
+(c30: 500,507 = 499,995 + 512 spare), but `--decode` sized its caches from
+`--ctx`, and `load_parts` only checks the payload hash. `hist_post`/`hist_ffn`
+were then filled from raw q4 KV bytes read as f32. CPU proof
+(`scripts/ckpt-nan-proof.py`, `nanfix-hist-proof.txt`): 0 non-finite history
+words at the checkpoint width, 22 at 499,995, 28 at `2*--chunk`. The softcap
+maps NaN to `+30` on this driver (hence the flat 30.0000 top5) and the sampler
+then draws uniformly, so a NaN run cannot produce prose.
+
+The engine fix (read the width from the checkpoint, reject a disagreeing
+`--max-keys`, exact-length loads) is designed but **not applied**: the Q/K/V
+norm-aliasing correctness fix owns `prefill-chain.rs` in the D1 track, and this
+is a follow-up in the same `fn main`. Nothing serve calls changes. The 0.218
+tok/s 500K decode and its War-and-Peace continuation are geometry-matched runs
+(run71 finite top5, ids detokenize to `decode500-fixed.txt`), so neither
+historical number came from this path. Details: `docs/decode-opt.md`.

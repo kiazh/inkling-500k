@@ -503,3 +503,93 @@ never appeared. All profile numbers here are isolated dispatches or ablations.
 
 One GPU job at a time. All runs above were taken with no llama/prefill process
 resident (checked against `GPU Adapter Memory\\Dedicated Usage` before each batch).
+
+## 2026-11-29 - `--decode` all-NaN: the KV geometry, not the head
+
+Symptom (reported): `prefill-chain --decode` gave `raw nan 200058 inf 0`,
+`finaln nan 2304/2304` and `logits top5: 0:30.0000 1:30.0000 ... 4:30.0000` at
+ctx 64, 256, 1024, 4096 and 499995, while `serve-500k` on the same module's
+`HeadGpu` measured `nan=0/200058` (`results/raw/decode/e2e-nohash.err:23`).
+The head was never the problem; it was being fed.
+
+### Cause: the checkpoint fixes the KV width, `--decode` ignored it
+
+The 48-slot checkpoint stores, per global (non-shared) layer,
+`[kcache, vcache, hist_k, hist_v, hist_post, hist_ffn]` and records no
+geometry. For `c30` the payload of `kv48-c30-s05.bin` is 640,728,832 B, which
+fixes the cache at **500,507 keys** - 499,995 document positions plus the 512
+spare that make room for decoding. `--max-keys 500507` was a *manual*
+requirement, documented only in prose; the code sized the caches from
+`--ctx` (`max_keys = max(--ctx, 2*--chunk)`), i.e. 32,768 for the small-ctx
+sweep and 499,995 for the 500K one.
+
+`load_parts` checks the payload FNV but not that the target buffers sum to the
+payload length. With a narrower cache the six parts of a global layer land at
+the wrong offsets: `kcache`/`vcache` take a prefix of q4 KV data (finite by
+construction), while `hist_k`, `hist_v`, `hist_post` and `hist_ffn` are filled
+from raw q4 bytes and read back as f32.
+
+CPU-only measurement (`scripts/ckpt-nan-proof.py`,
+`results/raw/prefill-chain/nanfix-hist-proof.txt`):
+
+| geometry | load B | payload B | non-finite f32 words in the four history buffers |
+|---|---:|---:|---:|
+| checkpoint width 500,507 | 640,728,832 | 640,728,832 | **0** |
+| `--ctx 499995`, no `--max-keys` (499,995) | 640,073,472 | 640,728,832 | **22** (3+5+8+6) |
+| `--ctx 64/256/1024/4096` (2*chunk = 32,768) | 42,022,912 | 640,728,832 | **28** (8+3+11+6) |
+
+One NaN in `hist_post` is enough: it enters the FFN depth mix, the softmax
+score goes NaN, and the mixed row is NaN for all 2,304 dims. `outmix` and
+`finaln` are then NaN, hence all 200,058 logits.
+
+Why the capped top5 printed `30.0000` and not NaN: `softcap.comp` computes
+`e = exp(2*min(abs(v/cap), 20))`, and on this driver `min(NaN, 20)` returns 20,
+so `t -> 1`, `v < 0` is false, and `y = cap = 30.0` for every NaN. The sampler
+then sees a flat 30.0 vector, which makes `exp(x-mx) = 1` everywhere: the
+poisoned path is **uniform random over 200,058 ids**, not a constant token. It
+cannot produce 256 tokens of prose, but a lucky single id can look like a word.
+
+Why serve never saw it: serve has its own loader (`load_ckpt` /
+`load_slot_resized` in `serve-500k.rs`) that reads the source stride from
+`s05` and re-strides each KV head into its target, printing
+`source stride 500507, target stride 500317` (`e2e-nohash.err:20`). The
+`--decode` entry point had no equivalent.
+
+This also explains why the 2K/16K probes looked fine: the `c1`/`unb16` tags are
+exactly 32,768 keys wide, which is what `2*--chunk` produces, so those runs were
+accidentally exact. Only a checkpoint with spare keys (the 500K tags, 500,507 or
+500,846) or a `--ctx` above 32,768 hits the mismatch.
+
+### Fix designed, not applied (file owned by the D1 track)
+
+The decode entry point needs three things, all inside `fn main` so serve's
+loader and the head stay byte-identical:
+
+* read the saved width from the global-layer slot payload
+  (`keys = ((total - 79872) / 2) / (NKV*80)`, cross-checked on slots 5 and 23)
+  and allocate `Chain` to it instead of to `--ctx`;
+* make an explicit `--max-keys` that disagrees a hard error, and bail when
+  `--ctx + --decode` runs past the cache;
+* load every decode part through an exact-length check, so a future drift is a
+  message rather than NaN.
+
+This is **not in the tree**: `--decode` still sizes from `--ctx` at HEAD. The
+change is parked because the Q/K/V norm-aliasing fix (20 of 48 visits build K/V
+from the Q-gated state) owns `prefill-chain.rs` and is the higher-priority
+correctness bug. The NaN fix is a follow-up in the same function.
+
+### What this says about the record
+
+* The **0.218 tok/s 500K decode is real**, and its **War-and-Peace
+  continuation is real**. `run71-decode256-500k-fixed.txt` at ctx 499995
+  printed finite logits (`68014:27.2005 198:26.5228 220:25.5501 ...`), and its
+  256 ids in `decode500-500k-ids.txt` detokenize (via
+  `scripts/detok_inkling.py`) to `decode500-fixed.txt` ("CHAPTER XI / Princess
+  Mary had gone out to the garden..."). It passed the matching geometry
+  explicitly, so its top-8 was fed by real logits.
+* The all-NaN sweep is the **flagless** invocation of the same binary. Its
+  output is uniform random, not prose. The id 171838 that one such run wrote to
+  `decode500-ids.txt` is not evidence of anything the model said.
+* So neither historical number came from NaN. What was wrong was the *entry
+  point*: a required flag the code did not enforce, with a silent misload as
+  the failure mode.
