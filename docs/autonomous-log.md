@@ -2685,3 +2685,28 @@ layers 0-19 have 40, layers 20-23 already default; [lookup] 692 hard requests
 resolve, 60 optional absent; test 1 passed 0 failed in 0.04s. No GPU, no
 inference, prefill-chain.rs untouched. Artifacts bf16sink-manifest.{json,tsv},
 bf16sink-{surgery,load-test}.log, bf16sink-inventory.json.
+
+
+## 2026-11-30 - 500K fixed-prompt run: TTFT 2.1-3.1 s, 13.2 tok/s, answers still loop
+
+Detokenizer test (Task 1): chat::detokenize and serve Detok produce identical
+bytes on the first 64 France ids. The "?????" runs were console-unrenderable
+Unicode: the model says "Paris Paris باريس paris Paris Париж París PARISPARS
+PARS Parparis Парижпариparspar..." -- a multilingual repetition loop of the
+right answer, not corruption. Outcome (c): decodings agree, ids repeat, only
+the model/budget can fix it.
+
+500K four questions with the segment prompt, effort high, budgets 0/32/96,
+decode 320 (12 runs). TTFT 3037/2339/2401/2131 ms at budget 0 (prompt 42/33/34/30
+tokens), 13.1-13.3 tok/s, p50 65, p95 68, forced end at 32/96 as configured,
+device 9.39 GB, pos 499,995 per question. Quotes (verbatim):
+- b0 Austerlitz: "The user asks where Prince Andrei Rostov RoNatasha and the
+  description of his wound, etc. This is a book excerpt from LeoTolstoy's War
+  and Peace (181AusterausterAusterlitz)."
+- b96 Rostov: "The user is asking a factNatasha Sonnatasha's PetyPjetP? ...
+  Count Ilya RostovsRostop ???Rostov count counts his only child son and
+  daughter Princess MaryPrin..."
+- b32 Rostov: "he has three children:" then garbles (wrong: four).
+No answer stands as an answer; gate 0/2. The engine/template/detokenizer are
+exonerated by measurement; the loop is the IQ2_XXS model (matched by
+llama.cpp's 2x repeat on a plain prompt). Unbound untouched this round.

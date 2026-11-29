@@ -1,0 +1,74 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500389, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+The Anna PavlovAnna's soi, Pierre Bezukhov is a man of his society in Petersburg. He PierreBezer bezukhov? I need to know the exact role and action at Anna Pavlovian Natasha scene. Let me recall Prince VasVasili vas Kuragin's daughter Princess HelHel Helene BolBol bol BolkonskiPrincess Mary Princess MaryPrinsessMary, etc.. AnnaPavlovAnna Scherer in Petersanna Pav<|end_message|><|message_model|><|content_text|>The user asks: "In Volume I, the first time we see Pierre Bezukhov at a party or reception Anna Pavonna's soiree.
+
+I need to recall the text of this1808? The original text is "WTolstoy Leo TolTolstoyLeoTolstoy 1811-1812 war and peace WWar War and Peace by Leo Tolstoi; translation from Russian Wwar, war Russia vsNapoleon Bonaparte - Wikipedia... Let me reconstruct Anna Pavonna's receptionAnnaPaving the first time we see Pierre Bezukhov at a party or reception Anna Mary Princess Natasha: The plot in this chapter (CHAPTER I) is Prince Vas Kuragin vas BolBol bol BolKBol bolbol and HelHel helene, etc.
+
+We need to answer accurately from Leo TolTolstoyLeoTolstoy's WWar War war and peace Wby leo Tol Leo tolstolLeoTolTolstoy's translation by...? The user asks "In Volume I, the first time we see Pierre Bezukhov atAnna Pav Anna Mary Princess Helene Bol
+```
+
+- question 42 tokens, answer 320; TTFT 3034 ms
+- decode 24.29 s = 13.13 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 134910, misses 4098, evictions 3380, cold 9490.95 MB (26.15 MB/tok)
+- KV +0.93 MB, end pos 500357; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+The Prince Andrew BolAusterlitz. But not exactly: on the retreating army KutKutuzKutkut Kut kut kut Rostov isRostov RostoRosn rosk Rostok rosk Crostov Anatole Kuragin, and Dolok_Dolok do lokDoLok do Lok Doloki (or "the bear-hunting old soldier in the woods"; I'd keep it that way.
+What happened to Prince BolBolBol Bol Andrei<|end_message|><|message_model|><|content_text|>Prince Andrew bolbolized not atAusterlitz but KutKutkut kutKut kut Kutkut Kutskut cut with all his forces and so on, which he will be doing during a long pause: the war is over (that's what happens when you are told that the army retreats in order to Napoleon BonNapoleonBonnapoleon.
+
+That was Prince Andrew BolBolbol Bol bolbols to him not atAusterlitz but KutKut kutkut Kutkut kutskut cut with all his forces and so on, which he will do during a long pause: the war is over (that's what happens when you are told that Napoleon BonNapoleonBonnapoleon.
+
+That was Prince AndrewBolbol Bol bolbols to him not atAusterlitz but KutKut kutkut Kutkut kutskut cut with all his wounded and... I know this," said PierrePierrePierrepierre Pierre Rostov RoRosn rosk Crostov KuraginDolok Do lok do Lok Doloki (or "the bear-hunting old soldier in the woods").
+
+That was Prince Andrew
+```
+
+- question 33 tokens, answer 320; TTFT 2334 ms
+- decode 24.23 s = 13.16 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 132325, misses 3227, evictions 3225, cold 7349.42 MB (20.76 MB/tok)
+- KV +0.90 MB, end pos 500348; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user is asking a factNatasha Sonnatasha's PetyPjetP? The question: How many children does CountIlya Rostov have, and their names?
+Count Ilya RostovsRostop РосRostov count counts his only child son and daughter Princess MaryPrin PrinMary Mary prinprincessPrin Prince BolBol bolbol Bolkinski VasVasVasil vasvasVasili Kuragin.
+
+Let's recall the text: "the old Count BeBe<|end_message|><|message_model|><|content_text|>Based on the book, Nicholas RostovsRostov count; he is CountIlya Rostov. He has two children Princess Mary and Nicolas Prince BolBol bolbol BolBol bolboltPrince VasVasil vasVasK Kuragin VasvasVasili Kuraitonski? Wait: 'Old old Prinzo BolbolsPrinprincessMary Mary," "the old princes of the family RostovsRostovsRostov Count Ilya Rostov.
+
+Their names are Princess Mary and Nicolas (Nicholas) BolBol bolboltPrince vasVasil VasKuragin' KuraginsVasvas Vas Kraitonski PrinceVasili vasVasilVasvasVasa vasoVasileKurasvasoVasileKurasbasilvasek uragin, but the text says "Old old prince BolboldbolboltPrince BoltBolbolsPrin PrinMary Mary prinprincess Mary PrinPrinmary? The prince bolbolus's name is not mentioned.
+
+Let me check the original passage: "old Prince VasVasil vasvasVas KuraKurasvasoVasileVasileK uragin KuraginsVasvasek k
+```
+
+- question 34 tokens, answer 320; TTFT 2405 ms
+- decode 24.22 s = 13.17 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 132547, misses 3389, evictions 3389, cold 7710.56 MB (21.72 MB/tok)
+- KV +0.91 MB, end pos 500349; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user wants a three-181 War and Napoleon BonNapoleon Bonnapoleon—not that war this time, but the First1800s French Revolution's Emperor bonBonaparte. The novel is Prince Bol AndrewBolAndrew Bol bol bold with his father oldBolbol bold none of which I trust not to write down Chapter XXII: 'NoI would never kill a man in self-justification...the last, "he said softly and meaningfully.<|end_message|><|message_model|><|content_text|>War War 1812 was the first campaign KutNapoleon BonNapoleonBonnapoleon bonbon Bonaparte's French army defeatedKut KutKutuz kut+kutt
+
+The war began with a military engagement between Russia (Barclay de TRostov RostoRostopchin, Prince BolBolbol boldPrince Andrew bol Prince Bol. "My dear Natasha--for the sake of him you must not tell me... I love my mother and SonSon son's old friends; but all of them are good people!" she said with tears in her eyes;Natasha natasha's face flushed red, as if terrified by a fire that had been lit on the house walls. Princess MaryPrinPrincessMary prin Prin Mary prinprincessMary and SonSon Son son PetyaP PetyaP ety
+Natasha natasha was not afraid of anybody but she was sad.
+
+Napoleon BonBonnapoleon bonbon BonNapoleonBon bonbon Invasion1812 Russia MoscowMoscow MoscowMoscou empire as theEmperor AlexanderalexanderAlexanderAlex Alexsander, so Prince Bol AndrewBol
+```
+
+- question 30 tokens, answer 320; TTFT 2129 ms
+- decode 24.19 s = 13.19 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 131129, misses 3271, evictions 3271, cold 7514.81 MB (21.41 MB/tok)
+- KV +0.90 MB, end pos 500345; allocated 13.36 GB
+

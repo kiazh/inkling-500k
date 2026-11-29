@@ -1,0 +1,69 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500389, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+The Anna PavlovAnna's soi, Pierre Bezukhov is a man of his society in Petersburg. He PierreBezer bezukhov? I need to know the exact role and action at Anna Pavlovian Natasha scene. Let me recall Prince VasVasili vas Kuragin's daughter Princess HelHel Helene BolBol bol BolkonskiPrincess Mary Princess MaryPrinsessMary, etc.. AnnaPavlovAnna Scherer in Petersanna Pavanna of herself, the littleprincess Marie Prinzenbolonsky (Anatole and her sister-in-law's husband Prince Andrew). The conversation at Anna Pavlovna's drawing room: "the old noble lady who came from another drawing room as soon she had been introduced to a stranger in Petersburg was not told of the importance of the Count BezukBekus be Bezukhov, and he PierrePierre bebeBebbeu-her maid Anna PavlovianAnna pavanna's name. The littleprincess Marie Prin BolBol bolBolbol BolkonskiPrinbolt konsonik Prinбол konskonov Prince Andrew: "the old noble lady who came from another drawing room as soon she had been introduced to a stranger in Petersburg was not told about the Emperor Alexander, nor did he say anything else. Anna PavlovianAnna pavanna's "well-behaved daughter HeleneHelhel Helene BolkonskiPrinBol bol kon Bolbolkonsk Prinбол KonskonKonBolonson Konbols] Prince Andrew: The old noble lady who
+```
+
+- question 42 tokens, answer 320; TTFT 3037 ms
+- decode 24.12 s = 13.23 tok/s; p50 65 ms, p95 67 ms
+- cache: hits 135610, misses 3398, evictions 2681, cold 7810.01 MB (21.52 MB/tok)
+- KV +0.93 MB, end pos 500357; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+The user asks where Prince Andrei Rostov RoNatasha and the description of his wound, etc. This is a book excerpt from LeoTolstoy's War and Peace (181AusterausterAusterlitz).
+
+This is an1806-1812 Napoleonic war novelLeo Leo Prince Bolkonski bolBolbol Bol Andrew bolBol Andrew Peterbolt Princess MaryPrinPrin Mary PrincessMary and the sphere of Peters/Ro Rostovs. The user's question: "Where did Pierre Pierre DoDolokhov?" Wait, actually they ask where Prince Rostov (Nicholas Rostov Natasha SonSonya) is wounded, and which battle he was in-1812 warNapoleon BonNapoleonBon Bonnapoleon1810-1806/1809.
+
+Let's recall the text: The narrator narrates Pierre BeBesBe bePierre Bebe bePrince Bol Andrew Prince bolBol BolAndrew Rostov RoRostovs. He is wounded in his leg, and Dolokhov isDolok Do lokDo Lok do LokLok doLokdo rosseredrother Do lokher wife's loDololok
+"the old count Count BezukBe bePierre PierreBebe Bebe bePrince Bol Andrew Prince bolBol BolAndrew Andrew Rostov RoRostovs.
+
+Let me recall the text: The narrator narrates Pierre Bebeks, but a little later he is wounded in his leg Do lokDo Lok doLok dolok lokdo Lok
+all told about him and how famous he was for doing everything well
+```
+
+- question 33 tokens, answer 320; TTFT 2339 ms
+- decode 24.21 s = 13.17 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 132096, misses 3456, evictions 3453, cold 7912.69 MB (22.35 MB/tok)
+- KV +0.90 MB, end pos 500348; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The Princess MaryPrincess MaryPrincessMary's NatashaSonNatasha Natnatasha natNatnatnatasha natNAT NATNatnatNatasha Sonya Sonya, etc.
+
+So the RoRostovs CountIlyaRostov Countess PetyPety/NicholasNicholasRostov son of count, he is a young husshussarofficer DenisDenis DenisDolok DoDo lok do Lok doLok Do loklok his wife Marya Ivanovna'sMary MaryAnnaMik Mik Anna mikanna mikanna Mik Мих AnnaMikAnnamik annamann mikAnnamik AnnmikAnn Annannul annul annmicann mic ANN MicMic MicMicmiche micMIC MICmic MICmichemike? I need more careful Natasha SonyaSon Son, etc.
+
+So the RoRostovs councount CountIlyaRostovCountess PetyP P etyety ety'sNicholasNicholasRostov son of count he is huhussar DenisDenis DolokDo lok do Lok lokDoLok Dolok Lokdoloki doLoklok his wife Mary Anna MikAnnaMik Mic MicMicAnn Ann mik ann MIC Мих micmicMIC.
+
+I need to answer how many children CountIlya Countess PetyP ety ety'sNicholasNicholasRostov son of count he is huhussNatashaSon Son, etc.
+
+So the RoRostovs councountCountIlyaRostov counCouncounCount Count COUNTCOUNT counts? Let Princess MaryPrinnatnatasha natNat Nat NATNatnatNatasha Sonya SonSon ElenaHel Hel helHEL helichel HELHelic helperhelic helphelphelhelperhell
+```
+
+- question 34 tokens, answer 320; TTFT 2401 ms
+- decode 24.11 s = 13.23 tok/s; p50 65 ms, p95 67 ms
+- cache: hits 133260, misses 2676, evictions 2676, cold 6010.45 MB (16.93 MB/tok)
+- KV +0.91 MB, end pos 500349; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user asks for a summary of War1812 and the ending, though some detail. I did this in my thinking only; now need final answer three sentences. Need ensure accuracy: War1812 NapoleonNapoleon Bonnapoleon BonapAusterAuster1808-10 war (Russia Alexander RussiaAlexander Alexander Aleksandr Nevsky's son PetyaRostov Natasha Son SonSonsonya, Prince BolBolAndrew bol AndrewBolAndrew Andrewbolbols Bolbolt?"The old prince Vas vasVasvasVas Vasvaso KuraginKuragins; families RoRostovs and the Princess MaryPrincessMaryPrincessmary prin Prinprincess Mari Mary "Prince NNicholas PetyPety SonSonsonNatasha Natasha,Countess VerVerVer Ver vera countess ververa countess Vera"I do not use Napoleon's name now? The user War1812 war1808-1810 and endings. I need three sentences:The plot of War and "War Chapter XXII in the story Prince AndrewBolAndrew Bol Andrew,Prince VasVas Vas vaso KuraK KuraginKVas vasvaso vasoVasevas Vasil ВаvasВа Вас Kvasek? The user's prompt wants a summary three sentences. Need Threethree three sentences: The plot of War and "War Chapter XXII in the story Prince AndrewBolAndrew Bol Andrew,Prince Vas vasVasvaso Vas vasoVasaVasil vasiVaseKVas vasvasVase vasoVasaVasil ВаVasileВа Вас Kvasek? No user's prompt asks summaries like chapter X.
+
+Threethree
+```
+
+- question 30 tokens, answer 320; TTFT 2131 ms
+- decode 24.38 s = 13.09 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 131237, misses 3163, evictions 3163, cold 7321.05 MB (20.86 MB/tok)
+- KV +0.90 MB, end pos 500345; allocated 13.36 GB
+

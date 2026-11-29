@@ -2090,6 +2090,17 @@ mod engine {
             return Ok(());
         }
         let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
+        if let Some(csv) = arg_val(&args, "--detok-ids") {
+            let cv = chat::Vocab::load(&path)?;
+            let ids: Vec<u32> = csv.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            eprintln!("ids {}: {:?}", ids.len(), ids);
+            eprintln!("chat::detokenize: {:?}", chat::detokenize(&cv, &ids));
+            let mut dt = Detok::new(Path::new(&path))?;
+            let mut out = String::new();
+            for &i in &ids { out.push_str(&dt.push(i)); }
+            eprintln!("Detok: {:?}", out);
+            return Ok(());
+        }
         let ckpt_dir = PathBuf::from(arg_val(&args, "--ckpt-dir").unwrap_or_else(|| r"..\results\raw\prefill-chain".into()));
         let ckpt_tag = arg_val(&args, "--ckpt-tag").unwrap_or_else(|| "c30".into());
         let ctx: usize = arg_val(&args, "--ctx").unwrap_or_else(|| "499995".into()).parse()?;

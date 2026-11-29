@@ -1,0 +1,64 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500389, decode 320, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+The Anna PavlovAnna's soi, Pierre Bezukhov is a man of his society in Petersburg. He PierreBezer bezukhov? I<|end_message|><|message_model|><|content_text|>In the scene at Anna Pavlovia Scherer's soirée, Prince Vas Vas BolBol BolVasili Kuragin and Princess HelHelhelene Hel helPrin Mary PrinMary MaryPrinmaryPrinprincess NatashaNatasha Pety SonSonSonson Sonya VerVerison Vermthe little princler ("Countess Rostova countess councountethered?)... Wait, I need to be careful.
+
+The Anna PavloviaAnna's soi the scene is AnnaPavlovna SchererAnna's drawing room Natasha Pety SonSonSon Sonya VerVerson Verison veration of a young girl (Princess Mary PrinMary Prinprincess MaryPrinmary?)... The narration: "the little old lady who was sitting by the table with her arms folded, Anna Pavlovia had said to the Prince Vas Kuragin's son Anatole. SheAnna Pava Natasha SonSon Pety SonSonya VerVerison veration of a young girl Prinprincess MaryPrinmary?" I need be careful not to invent facts beyond the text AnnaPavlovna's soi The scene at Anna PavloviaAnna's party is countessCountessa Bezukhov'th: Prince Vasili Kuragin Natasha Pety SonSon Sonya VerVerison Verisoping with overcoat and coat.
+
+The narrative nar
+```
+
+- question 42 tokens, answer 320; TTFT 3065 ms
+- decode 24.33 s = 13.11 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 135322, misses 3686, evictions 2966, cold 8495.62 MB (23.40 MB/tok)
+- KV +0.93 MB, end pos 500357; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+The user asks where Prince BolAndreiBolbol bol BolbolBol BOLHBOLBole Andrew Andrei? LetAusterlitz, his wife Princess MaryPrin<|end_message|><|message_model|><|content_text|>Prince AndreAndrew (the old prince's son, Prince Nicholas bol Wenold/Petersburg) was w1812 and the war of1809-10. But for this user question: The Potock BolbolBol Bolbos bolBolBolshevik..." wait—The user asks "where is Prince Andrew Andrei, or his wife Princess MaryPrin PrincessMary?
+
+This seems like a trick/Natasha's SonyaSonSon Son son PetyaP Pety Nicholas SRostov RostovsRoRothe old counCountess Rostova. The story in the book: "Prince BolBolbol bol BolbolBolBolshevik, Prince Andrew is wounded at the battle ofAusterlitz (181Auster1806). He was wounded on a bridge over EnEns EN en Danube?"Let me recall from text: I have read some parts CHAPTER IXCHAPTER III told about prince afterwards, and Rostov's story DenisDenis DenisDenis DolokDo Do do Lok lokLokdolok LokdoLok lokLokiDolo doloko.
+
+The user asks where Prince Andrew BolbolBol bol BolBolshevik is wounded in the battleAusterlitz? Wait: The text CHAPTER IX of CHAPTER 1CHAPTER III, "Prince Andrew's homeBald Hill bald hills balbald hillBaldHill BalbaldHillBalbalhill BAL-BALHILL Bal Бал balance
+```
+
+- question 33 tokens, answer 320; TTFT 2363 ms
+- decode 24.40 s = 13.07 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 131980, misses 3572, evictions 3572, cold 8211.46 MB (23.20 MB/tok)
+- KV +0.90 MB, end pos 500348; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user asks: How many children countIlyaRostov have their names their usual... No wait the Natasha RostoNatashaRostovs and Son PetyP<|end_message|><|message_model|><|content_text|>Based on the text Princess MaryPrinprincessMaryPrin Princess BouriBourieB B's sister, Count Count Ilya RostRostov oldCountcount role of countess; he has three children:
+
+Nicholas (Boris? no, Natasha is a girlRostovs and Son SonP PetyP P etySonya/Natasha natnatnatasha rosimrostole the count Rostovs have Princess MaryPrinprincessMary Prin BouriB B's sister, CountIlyaRostov oldcount countess childrens "Countess RostRostov. Nicholas (Boris? no the) and each d Son PetyP P etySonya/Natasha natnatnatasha rosimrostole..." I should answer from text: count Ilya Rostovs have three children names Mary Princess MaryPrinprincessMary Prin BouriB B's sister, Count[Count IlyRostRostov old councountess childrens "Countess Rostovs and Son PetyP P etySon Sonya.
+
+Natasha (natnatasha rosimrostole the count Rostovs have NicholasBoris? No wait: natNatasha natNATNat Nat NATNAT Nat NATnati a girlRosoPrincess Mary Prin BouriB B's sister, CountIlyaRostov old councountess childrens "Countess Rostovs and Son PetyP P etySonya/natnatasha
+```
+
+- question 34 tokens, answer 320; TTFT 2398 ms
+- decode 24.12 s = 13.23 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 132775, misses 3161, evictions 3161, cold 7167.11 MB (20.19 MB/tok)
+- KV +0.91 MB, end pos 500349; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user is asking for a three-1812 Napoleonic1801810? Let's not overthink. Need central events of War and Peace:<|end_message|><|message_model|><|content_text|>War War war, in which Prince Andrew BolAnatole Kuragin's attempt toNatasha RoRostova wedding Natasha Rostrov PrinceBol Bolbolus bolbolBol VasVasPrincevas vas princevaso VasVasVase K vas vasoVasa vasovasaVasВа ВаVasilK. The narration follows Princess MaryPrin PrinMary prinprincessPrin Maryprin prins l the old, and Prince Andrew's love forNatasha SonSon natasha Rostov RostoRoNatasha "Sonia sonSon Sonson Sonssonicsonsonn sonsonya her father prince BolBol VasPrince vasvasVasVase K vas vasovasa VasVasilK. Then Princess PrinMaryPrinprincessPrinmaryprin prin Maryprin Mary...I will stop thinking and answer directly. The user's request: BOOK NINE chapter summary three sentences War and181War war, in which Prince Andrew bolprince Andrew BolBol BolAndrew "Prince Andrew
+Prince vasVasVase Kvas vasovasa VasVasilK. I cannot continue after first sentence? Need three sentences exactly Three central events of the novel War and Peace (1801810 Napoleonic Russia at Moscow 1809-1812): The war is set in the year beforeAuster AustAusterNapoleon BonBon BonBon bonNapoNapoleonnapoleon napNapopo Nappoleon NapNapNapnap napnapapnapoleon bones were on his own property for Princess Maryprinprincess prinPrinmaryprinMary
+```
+
+- question 30 tokens, answer 320; TTFT 2120 ms
+- decode 24.19 s = 13.18 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 131227, misses 3173, evictions 3173, cold 7341.95 MB (20.92 MB/tok)
+- KV +0.90 MB, end pos 500345; allocated 13.36 GB
+
