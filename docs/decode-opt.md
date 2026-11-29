@@ -113,13 +113,16 @@ Layer 0 (IQ1_S gate/up, Q2_0 down): gate/up 0.1090 (76.1 GB/s), down 0.0686
 After the warp Q8_0 and control changes the graph is 25.96 ms. The isolated Q8_0
 kernels improved 1.75x, which accounts for ~2.2 ms of dense, and the control barrier
 count fell by 8 per pass>0 visit (~0.9 ms). The remaining split is approximately:
-moe 12.6, dense 4.5, attention 3.2, control 2.4, head 1.9 ms. (The ablation rows in
+moe 12.6, dense 4.5, attention 3.2, control 2.4, head 2.7 ms. (The ablation rows in
 the previous section were measured on the 27.5-28.5 ms build; these are the measured
-kernel deltas applied to it, not a new ablation.)
+kernel deltas applied to it, except head, which was re-measured on the final build:
+`abl3-head.txt` 23.22 ms vs 25.96, marginal 2.74 ms.)
 
 The head is not in this table because it is one 201024-row dispatch, not a per-layer
-pipe. Its marginal in-graph cost is the `--skip head` difference: **1.0-1.9 ms** for
-246 MB, i.e. 130-250 GB/s. The old 28-row kernel was ~6 ms of the 32 ms graph.
+pipe. Its marginal in-graph cost is the `--skip head` difference: **1.0-2.7 ms** for
+246 MB, i.e. 91-250 GB/s (noisy across builds; the final build measured 2.74 ms,
+`abl3-head.txt`). The old 28-row kernel was ~6 ms of the 32 ms graph. Next lever for
+it is rows/WG and shared-staged block scales; at 300 GB/s the floor is 0.8 ms.
 
 ## Changes
 
