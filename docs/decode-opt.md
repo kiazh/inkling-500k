@@ -1,4 +1,4 @@
-# Decode optimization: 23.37 -> 35.0 tok/s at the M11 graph shape
+# Decode optimization: 23.37 -> 37.43 tok/s at the M11 graph shape
 
 Track M14 (decode). Date 2026-11-28. Owner: decode subagent.
 
@@ -14,14 +14,14 @@ Track M14 (decode). Date 2026-11-28. Owner: decode subagent.
 | same graph, repeat batch | 0.84 | 28.54 | 29.38 | 34.04 | 149877, same top5 |
 | + control interleave + warp Q8_0 | 0.75 | 25.96 | 26.71 | **37.434** | 149877, same top5 |
 | real 4K attention, same build (timing graph, synthetic KV) | 0.86 | 30.65 | 31.51 | **31.732** | 105407 (timing only) |
-| real 4K attention in-graph (timing graph, synthetic KV) | 0.83 | 32.24 | 33.07 | **30.24** | 105407 (timing only) |
+| real 4K, pre-Q8-warp build (timing graph) | 0.83 | 32.24 | 33.07 | 30.24 | 105407 (timing only) |
 | same 4K graph, second run | 1.02 | 32.53 | 33.55 | 29.81 | 105407 (timing only) |
 
 The 4K row is the same 48-visit graph with `--ctx 4096`: per-layer q4 KV caches and
 `attn_fast` + combine replace the one-key stub. The caches are zero-filled, so the
 token is not meaningful; the *timing* is, because the kernels read the same bytes from
 the same layout. It does not model the per-token q4 append (2 dispatches, ~3 us/visit,
-~0.15 ms/token). The delta over the stub graph is **3.7 ms**, not the 9.6 ms the
+~0.15 ms/token). On the final build the delta over the stub graph is **4.7 ms**; it was 3.7 ms before the Q8_0 warp change, not the 9.6 ms the
 isolated `attn4k-test` numbers suggest: those are best-of-5 around `queue_submit` +
 `wait_idle`, and on this driver submit/teardown dominates a 0.2 ms kernel. Warm,
 back-to-back inside one command buffer, the same attention costs ~77 us per visit
@@ -30,7 +30,7 @@ back-to-back inside one command buffer, the same attention costs ~77 us per visi
 Validated on the real GGUF, one token, the true 48-visit order (prelude 0-5, core
 6-17 pass 0/1/2, postlude 18-23), output mix, norm, 201024-row IQ4_XS head, softcap,
 argmax. `results/raw/m14/fused2.txt` is the run; `results/raw/m14/fused2/` has the
-state dump.
+state dump; `results/raw/m14/final-q8warp-1key.txt` is the final run and `q8warp-final/` its dump.
 
 Quality: the final norm vs the M11 corrected-host reference
 (`results/raw/m11/final_norm_ref.bin`) is max_abs 0.186, rel 1.05%, **cos 0.9999463**
@@ -43,7 +43,7 @@ byte-identical, and the router rewrite did not change any expert id.
 Caveat that must travel with these numbers: the validated token/top5 graph still uses
 the **one-key token-0 attention stub** (`attn_t0_q4`). The `--ctx 4096` timing graph
 has real per-layer 4K KV caches and real `attn_fast`, but zero-filled KV, so it measures
-**30.2 tok/s** without validating a 4K token. That is the honest state: 30+ at 4K is
+**31.7 tok/s** without validating a 4K token. That is the honest state: 30+ at 4K is
 measured as a timing result, not as a quality-validated 4K decode.
 
 ## What was actually slow
@@ -63,10 +63,11 @@ separate runs, so they do not sum exactly to the baseline (variance is ~1 ms):
 | skip head | 25.56 | ~1.9 ms | 7% |
 | `--no-barriers` (timing only, races) | 20.45 | ~7 ms sync | 25% |
 
-The control is more expensive than its kernel bytes (0.9 ms of kernels, 226/170 GB/s)
+The control was more expensive than its kernel bytes (0.9 ms of kernels, 232/201 GB/s on the final bench)
 because 24 of the 48 visits run 22 barriers of control bookkeeping. That is the next
-target: fuse the four control directions (q/k/v/ffn) into four dispatches instead of
-16-24. An earlier 0.9 ms control reading came from a mislabeled raw file and is
+target; the interleave in change 6 cuts 8 barriers per pass>0 visit. A full
+four-direction fusion (repacked control weights, 4 dispatches total) would cut the
+remaining ~10. An earlier 0.9 ms control reading came from a mislabeled raw file and is
 superseded by the saved `abl2-ctrl.txt` (25.22 ms).
 
 The single largest per-kernel finding was not bandwidth: the router's top-8 selection was **one thread doing 8 x 128
