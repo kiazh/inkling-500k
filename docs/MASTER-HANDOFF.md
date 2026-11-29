@@ -126,6 +126,20 @@ full top-256 chain 1.393 ms/layer = 11.14 ms/8. 128K real top-256 0.602 ms/layer
 per-head 25% ~15 ms; 50% shared ~17 ms with 2.5% error. The per-block 32-candidate cap
 gives top-256 recall 0.036 on real data; a global-threshold selector is required.
 
+**Read-side correction (real 128K dump, 3,072 query-head pairs).** The 58% union was the
+independent-set value; measured GQA union at per-head 25% is **49.36%** (flat 49.2-49.4%
+across 8K-129K windows). Per-head exact 25%: own-set 2.07%, **union-softmax 1.22%**,
+**2.275 GB/token**. A byte-feasible 2-bit selector at **10% per head**: **4.44% mean / 24.4%
+worst, 23.06% union = 1.063 GB/token** (4.3x fewer KV bytes). Per-KV-head allocation at a
+3% target: **32.39% union, 2.99% mean, worst 18.1%**. Shared 25% q2 is 5.65%.
+
+Time is **scan-bound**: q2 scan 9.05 ms/8 visits. Attention at 10% = 13.24 ms (KV 4.17 +
+scan 9.05) vs 18.07 dense; 25% = 17.99 (a wash); 5% allocation = 12.73. On the 33.8 ms
+floor: ~33.9 tok/s at 10%, ~29.2 at 25%, ~34.5 at the 5% allocation; an optimistic 1-bit
+5% = 9.48 ms -> ~38.9. **50 needs attention <=3.75 ms, i.e. a union near 20% and a
+near-free scan.** The union gather and per-head global top-k are unbuilt; the measured
+one-workgroup gather is 34 GB/s, so 13.24 ms is an upper-bound projection.
+
 ## 0e. Early exit rejected on quality
 
 `--override-kv inkling2_loop.loop.count=int:2` works: 36 visits, KV drops 25%, decode
@@ -769,8 +783,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    16K 261, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
    Real 499,995-token War and Peace prompt prefilling now; decode path built (256 tokens,
    512 spare KV, expert streaming). First real 500K decode pending. No 50 decode claim.
-5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
-   Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
+5. Sparse KV: real gate done. Per-head 25%: **49.36% union, 1.22% union error, 2.275 GB**;
+   q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%. Scan
+   9.05 ms is the bottleneck (attention 13.24/17.99/12.73 -> 33.9/29.2/34.5 tok/s).
+   Next: near-free selector (hash/bias-prior) to hit attention <=3.75 ms; no 50 claim.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
    low-rank K/V is high-rank (rank-64 residual 35%); bias clamps for 128k/129k keys.
 7. Early exit **rejected** (+72.8% PPL); llama.cpp spec **parked** (0.136x); llama.cpp
