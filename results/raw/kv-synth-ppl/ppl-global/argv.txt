@@ -1,0 +1,2 @@
+tag=ppl-global share=global synth= start=2026-11-28T18:38:39.4616519-05:00
+elapsed_s=239.8

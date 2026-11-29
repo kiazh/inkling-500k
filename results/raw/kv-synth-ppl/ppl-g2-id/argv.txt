@@ -1,0 +1,2 @@
+tag=ppl-g2-id share=global2 synth=C:\Users\kiash\inkling-500k\results\raw\kv4-dump-32k\corr-g2-id.bin start=2026-11-28T18:58:36.7876581-05:00
+elapsed_s=340.6 contended=True

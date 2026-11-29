@@ -1,0 +1,2 @@
+tag=kv-synth-ppl/ppl-g2-r4 share=global2 synth=results\raw\kv4-dump-32k\corr-g2-r4.bin ctx=4096 chunks=4 n_cpu_moe=0
+exit=0 elapsed_s=330.6

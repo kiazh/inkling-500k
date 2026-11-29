@@ -1,0 +1,2 @@
+tag=ppl-g2-plain2 share=global2 synth= start=2026-11-28T18:53:51.1805259-05:00
+elapsed_s=265.5 contended=True

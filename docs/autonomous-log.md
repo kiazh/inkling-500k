@@ -1614,3 +1614,33 @@ ILP2 (2 rows/thread) is a genuine 2.07x win on Q2_0 down, bit-identical. NVFP4 s
 test running before integration (old kernel is the bench reference). If NVFP4 lands 1.8-2x:
 Q2_0 down ~1.0 ms + NVFP4 ~1.3 ms saved -> graph ~23 ms = ~43 tok/s 1-key, MoE 12.6 -> 10.3.
 No 50 claim; waiting GPU.
+
+## 2026-11-28 - Cross-layer KV synthesis fails the gate; the cut is VRAM only
+
+Track: share K/V between the four global layers (11/17, then all four -> 5),
+with a per-head least-squares map fitted on a fresh 4-layer 32K dump. The map is
+applied exactly by folding K into Q (q.M^T.k = (M q).k) and V into the attention
+output (sum p (C v + d) = C out + d), so there is no extra KV traffic or storage
+in the corrected path and the measurement is the map, not the plumbing. The
+model has no RoPE, so the fold has no rotation caveat.
+
+PPL, 4K ctx / 16,384 tokens: unshared 8.3848, cross-pass global 8.9100, 11/17
+plain 10.8074 (+28.9%), identity map 10.7941, rank-4 10.2848 (+22.7%). Gate 9.2.
+The rank-8 and all-four cases are queued: the Track M4 owner started a 500K
+chunked prefill at 21:07 and its launcher kills llama-perplexity when it takes
+the card. The verdict does not depend on them (the fit error is monotone and
+global1 corrupts three layers). Fit: full-rank K relerr 0.787 mean / 0.872 worst
+head (38% of target variance), rank 8 0.904, rank 4 0.941; V full 0.930. So the
+linear map is the ceiling, not the implementation.
+
+KV at 500K, measured geometry: global2 = 1,706.6 MiB (saves 550.1), global1 =
+606.4 MiB (saves 1,650.4) of 2,256.75. But the per-token stream does not change:
+decode reads 8 global visits x 576 MB = 4,608 MB either way. The 32K cross-pass
+delta (+2.3% decode for 8 -> 4 slots) is ~7x below the +16% a read halving
+predicts, so the 5.16 GB/token slot model is not a read model. Cross-layer
+sharing buys VRAM and headroom, not tok/s. No 40/50 claim.
+
+Patch patches/kv-synthesis-b12810.patch (applies on top of the cross-pass patch),
+docs/kv-synthesis.md, dump+fit+raw under results/raw/kv4-dump-32k and
+results/raw/kv-synth-ppl. Next: adjacent-layer pairs, V-only sharing, and a
+query-conditioned (trained) synthesizer.
