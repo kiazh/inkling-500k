@@ -1868,3 +1868,14 @@ gather is unbuilt (only measured sparse gather is 34 GB/s). 50 tok/s still needs
 On the 16.25 ms floor: 22.43 ms (f=10%) / 24.17 ms (f=15%) IF the gather hits 255 GB/s --
 projection, not a measurement. No 40/50 claim. CPU only, GPU untouched.
 Docs/read-selector.md, raw CSV/logs, analyzer attn-select2.rs. Kernel plan K0-K4 written.
+
+## 2026-11-29 - 100 tok/s study: requires a 1-pass student, not runtime tricks
+
+Budget 2,550 MB at 255 / 3,120 at 312 vs current 7,466 = 2.93x cut. Dense q4 KV for 4
+global visits is 2,304 MB, 90% of the 255 budget; 100 is KV-first. Expert pruning is fit-only
+(8 experts/token stays 920 MB; top-6 690 MB; 50% prune 9.82 GB all-resident, ~1 tok/s).
+Head 32K candidate list 40.1 MB saves 2.26 ms current, 0.8 ms on 100. 1-pass same-width
+student 1,430 MB/72.3 tok/s. Modeled 100+: 1-pass + 32K head + 5% 1-bit selector
+104.8/115.4; +top6 110/120.6; or 2 global layers dense KV 106.2/129.9. Training 20-100B
+tokens, 8-16 H100, $5k-25k with overhead; local 605 GPU-days. 25% sparse is a time wash
+because scan costs the read. Commit 1d8b6cc. No 50/100 claim.

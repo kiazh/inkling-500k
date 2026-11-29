@@ -396,6 +396,33 @@ ratio 0.024, 6-gram repeated 236x, ending "Cha Cha Cha...". The corrected `run69
 was still running. The 128K 19.76 run is treated as a speed/settings reference, not a
 quality baseline, because it did not answer these questions.
 
+## 0j. 100 tok/s requires a smaller/1-pass model
+
+100 tok/s = **2,550 MB/token at 255 GB/s** or **3,120 MB at 312**. Current traffic is
+**7,466 MB** (weights 2,811 + KV 4,655), so 100 needs a **2.93x cut**. Dense q4 KV for the
+four global visits is 2,304 MB = 90% of the 255 budget: **100 is a KV problem first**.
+
+Expert pruning is a **fit win, not a bandwidth win**: a token still reads 8 experts, so
+bytes/token stay 920 MB; only top-6 cuts it to 690 MB. Pruning the coldest 50% removes
+3,640 MB of store at 3.51% selection loss and makes 500K all-resident at 9.82 GB, but buys
+only ~1 tok/s by deleting the cold path.
+
+Head: 246 MB; a 32K candidate list is 40.1 MB and saves 2.26 ms at 91 GB/s (38.4 -> 42.1 on
+the current graph), only 0.8 ms on the 100 path.
+
+Loop: the 3-pass fixed point is trained; 2-pass is +72.8% PPL, 4-pass +68.1%. A 1-pass
+same-width student reads **1,430 MB** (1,224 with 32K head), 2.63B token-active params, and
+tops out at **72.3 tok/s** with four global layers and dense KV.
+
+Modeled 100+ configurations: 1-pass + 32K head + 5% 1-bit selector = **104.8/115.4 tok/s**
+(at 255/312); + top-6 = 110.0/120.6; or 2 global layers + dense KV = 106.2/129.9. Training:
+20-100B tokens on 8-16 H100s, **$1.5k-18k raw / $5k-25k with overhead**; local is 605
+GPU-days on a card that cannot hold the model.
+
+Sharp negative: 25% sparse KV halves bytes but is a **time wash** (17.99 vs 18.07 ms at 8
+visits) because the q2 scan costs what the read saves. **The selector's cost, not its
+sparsity, gates 100.**
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -825,6 +852,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
     do not pin all 3x core. This supports a ~30 tok/s ceiling, not 40/50.
 12. Native verify: suffix cap **1.28 tokens/step**; 100 needs **2.29x**. Not built;
     trained drafter >=2.3 tokens/step or weight cut required. No 50/100 claim.
+13. 100 tok/s study: current 7,466 MB vs 2,550/3,120 budget (2.93x cut). Expert pruning
+    is fit-only; top-6 690 MB. 1-pass student 1,430 MB/72.3 tok/s; 100 needs 1-pass + 32K
+    head + 5% selector (104.8/115.4) or 2 global layers. Training $5k-25k, 8-16 H100s;
+    local 605 GPU-days. Selector cost gates 100. No 50/100 claim.
 
 ## 8. Budget, constraints, do-not-claims
 
