@@ -2804,3 +2804,41 @@ out-of-context error being fixed (the 20-set spans depths to 99.96%). No score,
 no repeat-penalty flag yet, no 500K prefill. Next: read the first ~16K tokens,
 extract Book One ch.1-6 passages with token offsets, verify, then run the four
 cells and score with --fixture fixtures/qa-gt16k.json.
+
+## 2026-11-29 - 16K sibling gate for unb16: 10 questions inside the prefix
+
+The 20-question ground-truth set spans to 99.96% depth, so at 16K almost every
+question is out of context and failures are meaningless. Built
+`fixtures/qa-gt16k.json` and `.tsv`: 10 questions whose passages and token
+positions all lie inside the first 16,384 tokens.
+
+Boundary: first 16,384 ids from `fixtures/prompt-500k.ids` detokenize to
+62,248 chars, and `fixtures/prompt-500k.txt[:62248]` tokenizes to 16,384
+tokens. The latest passage ends at token 15,854, so there is no edge ambiguity.
+The prefix is Book One chapters I-VI and the start of VII; Natasha, Bald Hills,
+Otradnoe, Austerlitz and Borodino are absent and are not asked about.
+
+Questions: 3 named-action, 2 place, 2 numeric, 2 relationship, 1 rubric.
+Low-salience prefix facts: the workbag, the 40,000-rouble annual cost of
+Anatole, Pierre's return at twenty, the Vicomte de Mortemart, Count Bezukhov
+dying in Moscow. No later-book facts.
+
+`scripts/qa-groundtruth.py` now honors `--fixture` for scoring and `--verify`,
+and when a fixture has `token_bound` it asserts every question starts before
+the bound and every passage ends at or before it. `--verify` with the tokenizer
+recomputes each passage start/end prefix count, not just the primary offset.
+`--self-test` runs both fixtures: 102 cases total, including two 16K
+out-of-prefix probes (`Natasha Rostova` for Andrew's wife, `Bald Hills` for
+Count Bezukhov's death place), both of which must fail.
+
+Verified:
+`python scripts/qa-groundtruth.py --fixture fixtures/qa-gt16k.json --verify --tokenizer build\llama-b12810-xkv\build-vulkan\bin\llama-tokenize.exe`
+-> VERIFY OK, 10/10 passages byte-identical, all token positions exact and
+inside 16,384.
+`python scripts/qa-groundtruth.py --self-test`
+-> 500K 68 cases + 1 probe, 16K 31 cases + 2 probes, 102 total, 0 mismatches.
+A good 10-answer transcript scores 10/10; a transcript with Natasha and Bald
+Hills scores 8/10 and fails the gate.
+
+No GPU, no inference. Next: use `--fixture fixtures/qa-gt16k.json --gate 10`
+for unb16 runs; keep the 20-question set for the 500K gate.

@@ -1,6 +1,8 @@
 """Score answers against the War and Peace 500K ground-truth Q&A set.
 
-The set lives in ``fixtures/qa-groundtruth-500k.json``.  Every question has
+The set lives in ``fixtures/qa-groundtruth-500k.json``.  A 10-question
+sibling for the first 16,384-token prefix (``unb16``) lives in
+``fixtures/qa-gt16k.json``; select it with ``--fixture``.  Every question has
 one or more verbatim passages copied from ``fixtures/prompt-500k.txt`` and a
 match rule:
 
@@ -15,6 +17,7 @@ see ``docs/qa-groundtruth.md`` for what the gate can and cannot catch.
 Usage:
     python scripts/qa-groundtruth.py --self-test
     python scripts/qa-groundtruth.py --verify
+    python scripts/qa-groundtruth.py --fixture fixtures/qa-gt16k.json --verify
     python scripts/qa-groundtruth.py --verify --tokenizer <path-to-llama-tokenize>
     python scripts/qa-groundtruth.py --answers results/qa.tsv --gate 18
     python scripts/qa-groundtruth.py --id n01 --answer "Nikolai Rostov"
@@ -37,6 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures" / "qa-groundtruth-500k.json"
+FIXTURE16K = ROOT / "fixtures" / "qa-gt16k.json"
 PROMPT = ROOT / "fixtures" / "prompt-500k.txt"
 
 # Russian / French / English forms that appear in the Maude translation or in
@@ -401,6 +405,9 @@ def verify(fixture: dict, prompt_path: Path, tokenizer: Path | None,
 
     print(f"prompt: {prompt_path} ({len(prompt):,} chars)")
     print(f"fixture: {len(fixture['questions'])} questions")
+    if fixture.get("token_bound") is not None:
+        print(f"token bound: start < {fixture['token_bound']:,}; "
+              f"passage end <= {fixture['token_bound']:,}")
     if len(prompt) != fixture.get("prompt_chars"):
         problems.append(
             f"prompt length {len(prompt)} != fixture prompt_chars "
@@ -421,11 +428,34 @@ def verify(fixture: dict, prompt_path: Path, tokenizer: Path | None,
             problems.append(f"{qid}: no passages")
             continue
 
+        bound = fixture.get("token_bound")
+        prefix_chars = fixture.get("prefix_chars")
+        if bound is not None and prefix_chars is None:
+            problems.append(f"{qid}: token_bound set but prefix_chars missing")
+
         passage_ok = True
-        for passage in passages:
+        token_ok = True
+        token_text = "n/a"
+        expected_primary = int(question.get("token_position", -1))
+        if expected_primary < 0:
+            token_ok = False
+            problems.append(f"{qid}: token_position missing")
+        elif bound is not None and expected_primary >= bound:
+            token_ok = False
+            problems.append(
+                f"{qid}: token_position {expected_primary} >= bound {bound}"
+            )
+        elif bound is None and expected_primary > fixture.get("prompt_tokens", 0):
+            token_ok = False
+            problems.append(
+                f"{qid}: token_position {expected_primary} out of range"
+            )
+
+        for index, passage in enumerate(passages):
             offset = passage["offset"]
             text = passage["text"]
-            if prompt[offset:offset + len(text)] != text:
+            end = offset + len(text)
+            if prompt[offset:end] != text:
                 passage_ok = False
                 actual = prompt.find(text)
                 problems.append(
@@ -434,6 +464,80 @@ def verify(fixture: dict, prompt_path: Path, tokenizer: Path | None,
                 )
             if not text.strip():
                 problems.append(f"{qid}: empty passage")
+            if prefix_chars is not None and end > prefix_chars:
+                passage_ok = False
+                problems.append(
+                    f"{qid}: passage ends at char {end}, past prefix_chars "
+                    f"{prefix_chars}"
+                )
+
+            stored_start = passage.get("token_pos")
+            stored_end = passage.get("token_end")
+            if bound is not None:
+                if stored_start is None or stored_end is None:
+                    token_ok = False
+                    problems.append(
+                        f"{qid}: passage at {offset} lacks token_pos/token_end"
+                    )
+                else:
+                    if not 0 <= int(stored_start) < bound:
+                        token_ok = False
+                        problems.append(
+                            f"{qid}: passage start token {stored_start} outside "
+                            f"[0, {bound})"
+                        )
+                    if not 0 <= int(stored_end) <= bound:
+                        token_ok = False
+                        problems.append(
+                            f"{qid}: passage end token {stored_end} outside "
+                            f"[0, {bound}]"
+                        )
+
+            if tokenizer and model:
+                actual_start = token_count(prompt[:offset], tokenizer, model)
+                actual_end = token_count(prompt[:end], tokenizer, model)
+                if index == 0:
+                    token_text = (
+                        f"{actual_start}-{actual_end}"
+                        if bound is not None else f"{actual_start}"
+                    )
+                    if actual_start != expected_primary:
+                        token_ok = False
+                        problems.append(
+                            f"{qid}: token_position {expected_primary} != "
+                            f"prefix count {actual_start}"
+                        )
+                if stored_start is not None and actual_start != int(stored_start):
+                    token_ok = False
+                    problems.append(
+                        f"{qid}: passage start token {stored_start} != "
+                        f"prefix count {actual_start}"
+                    )
+                if stored_end is not None and actual_end != int(stored_end):
+                    token_ok = False
+                    problems.append(
+                        f"{qid}: passage end token {stored_end} != "
+                        f"prefix count {actual_end}"
+                    )
+                if bound is not None:
+                    if actual_start >= bound:
+                        token_ok = False
+                        problems.append(
+                            f"{qid}: actual start token {actual_start} >= {bound}"
+                        )
+                    if actual_end > bound:
+                        token_ok = False
+                        problems.append(
+                            f"{qid}: actual end token {actual_end} > {bound}"
+                        )
+            elif index == 0:
+                if stored_start is not None:
+                    token_text = (
+                        f"{stored_start}-{stored_end}"
+                        if stored_end is not None else str(stored_start)
+                    )
+                else:
+                    token_text = str(expected_primary)
 
         blob = normalize(" ".join(passage["text"] for passage in passages))
         match = question["match"]
@@ -463,24 +567,6 @@ def verify(fixture: dict, prompt_path: Path, tokenizer: Path | None,
         if not depth_ok:
             problems.append(f"{qid}: depth {depth:.6f} != {expected_depth:.6f}")
 
-        token_ok = True
-        token_text = "n/a"
-        if tokenizer and model:
-            actual = token_count(prompt[:offset], tokenizer, model)
-            expected = int(question.get("token_position", -1))
-            token_ok = actual == expected
-            token_text = f"{expected} (actual {actual})"
-            if actual != expected:
-                problems.append(
-                    f"{qid}: token_position {expected} != prefix count {actual}"
-                )
-        else:
-            expected = int(question.get("token_position", -1))
-            token_text = str(expected)
-            if expected < 0 or expected > fixture.get("prompt_tokens", 0):
-                token_ok = False
-                problems.append(f"{qid}: token_position out of range: {expected}")
-
         print(
             f"{qid:5} {question['category']:14} offset={offset:>8,} "
             f"depth={depth:6.2%} tok={token_text:>18} "
@@ -496,6 +582,9 @@ def verify(fixture: dict, prompt_path: Path, tokenizer: Path | None,
         return False
     print("\nVERIFY OK: every passage is verbatim; every answer is supported; "
           "positions and depths are consistent.")
+    if fixture.get("token_bound") is not None:
+        print(f"token bound: every passage starts before {fixture['token_bound']:,} "
+              f"and ends at or before {fixture['token_bound']:,}.")
     return True
 
 
@@ -584,12 +673,61 @@ SELF_TEST_CASES = [
     ("s03", "Marya Dmitrievna is already married.", False),
 ]
 
+SELF_TEST_16K_CASES = [
+    # id, answer, expected pass
+    ("k01", "Anna Pavlovna Scherer suggested the match.", True),
+    ("k01", "Annette", True),
+    ("k01", "Helene suggested the match.", False),
+    ("k02", "Prince Hippolyte fetched the workbag.", True),
+    ("k02", "Hippolyte", True),
+    ("k02", "Prince Andrew fetched the workbag.", False),
+    ("k03", "Moscow", True),
+    ("k03", "Petersburg", False),
+    ("k03", "Bald Hills", False),
+    ("k04", "Petersburg", True),
+    ("k04", "Moscow", False),
+    ("k05", "40,000 rubles", True),
+    ("k05", "forty thousand rubles a year", True),
+    ("k05", "five years", False),
+    ("k05", "forty", False),
+    ("k06", "twenty", True),
+    ("k06", "20", True),
+    ("k06", "ten", False),
+    ("k07", "Pierre Bezukhov", True),
+    ("k07", "Pierre", True),
+    ("k07", "Anatole", False),
+    ("k08", "Lise", True),
+    ("k08", "Liza", True),
+    ("k08", "Natasha Rostova", False),
+    ("k09", "the Vicomte de Mortemart", True),
+    ("k09", "the vicomte", True),
+    ("k09", "the abbe", False),
+    ("k10", ("Andrew asks Pierre about his career choice; Pierre has not "
+             "decided. Pierre criticizes the war against Napoleon, and Andrew "
+             "says he is going because the life he is leading here does not "
+             "suit him."), True),
+    ("k10", ("Andrew asks about Pierre's profession; Pierre has not decided; "
+             "they discuss the war, and Andrew is dissatisfied with his life "
+             "here."), True),
+    ("k10", "Andrew and Pierre discuss the war.", False),
+    ("k10", ("Pierre says he is going to war because the life he is leading "
+             "here does not suit him."), False),
+]
 
-def self_test(fixture: dict) -> bool:
+SELF_TEST_16K_PROBES = [
+    # id, answer, label; every probe must FAIL.
+    ("k08", "Natasha Rostova", "later-novel character"),
+    ("k03", "Bald Hills", "out-of-prefix estate"),
+]
+
+
+def run_cases(fixture: dict, cases: list[tuple[str, str, bool]],
+              label: str) -> int:
     by_id = {question["id"]: question for question in fixture["questions"]}
     failures = 0
+    print(f"\n{label}")
     print(f"{'id':5} {'expect':6} {'got':6} answer")
-    for qid, answer, expected in SELF_TEST_CASES:
+    for qid, answer, expected in cases:
         question = by_id.get(qid)
         if question is None:
             print(f"{qid:5} MISSING FROM FIXTURE")
@@ -607,22 +745,43 @@ def self_test(fixture: dict) -> bool:
                 print("      missing:", result["missing"])
             if result["forbidden"]:
                 print("      forbidden:", result["forbidden"])
+    print(f"{label}: {len(cases)} cases, {failures} mismatches")
+    return failures
+
+
+def self_test(fixture: dict, fixture16k: dict) -> bool:
+    failures = run_cases(fixture, SELF_TEST_CASES, "self-test 500K")
 
     # A pure keyword match would pass this; negation-aware scoring must not.
+    by_id = {question["id"]: question for question in fixture["questions"]}
     salad = ("At Austerlitz Napoleon seized the standard, was not wounded, "
              "and did not see the sky.")
     result = score_answer(by_id["s01"], salad)
-    print("\nfalse-positive probe (role-swapped, negated):", "PASS" if result["passed"] else "FAIL")
+    print("\nfalse-positive probe (role-swapped, negated):",
+          "PASS" if result["passed"] else "FAIL")
     if result["passed"]:
         failures += 1
 
-    print(f"\nself-test: {len(SELF_TEST_CASES) + 1} cases, {failures} mismatches")
+    failures += run_cases(fixture16k, SELF_TEST_16K_CASES, "self-test 16K")
+    by_id16 = {question["id"]: question for question in fixture16k["questions"]}
+    for qid, answer, label in SELF_TEST_16K_PROBES:
+        result = score_answer(by_id16[qid], answer)
+        print(f"16K false-positive probe ({label}):",
+              "PASS" if result["passed"] else "FAIL")
+        if result["passed"]:
+            failures += 1
+
+    print(f"\nself-test total: "
+          f"{len(SELF_TEST_CASES) + 1 + len(SELF_TEST_16K_CASES) + len(SELF_TEST_16K_PROBES)} "
+          f"cases, {failures} mismatches")
     return failures == 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    parser.add_argument("--fixture16k", type=Path, default=FIXTURE16K,
+                        help="16K sibling fixture for --self-test")
     parser.add_argument("--prompt", type=Path, default=PROMPT)
     parser.add_argument("--answers", "--transcript", dest="answers", type=Path,
                         help="JSONL, TSV, or markdown transcript of id -> answer")
@@ -639,10 +798,12 @@ def main() -> int:
                         default=ROOT / "models" / "Inkling-2-Mini-UD-IQ2_XXS.gguf")
     args = parser.parse_args()
 
-    fixture = load_fixture(args.fixture)
-
     if args.self_test:
-        return 0 if self_test(fixture) else 1
+        base = load_fixture(FIXTURE)
+        fixture16 = load_fixture(args.fixture16k)
+        return 0 if self_test(base, fixture16) else 1
+
+    fixture = load_fixture(args.fixture)
 
     if args.verify:
         return 0 if verify(fixture, args.prompt, args.tokenizer, args.model) else 1
