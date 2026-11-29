@@ -1,0 +1,28 @@
+#version 450
+
+// Copy the missed experts from the host-visible packed store into the GPU slot
+// bank. One workgroup dimension selects the miss (0..7), the other walks the
+// expert's packed bytes in 16-byte units. Runs on the GPU so the host is not
+// in the token loop.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer SRC { uvec4 src[]; };
+layout(binding = 1) readonly buffer OFF { uint off[]; };
+layout(binding = 2) readonly buffer MISS { uint miss[]; };
+layout(binding = 3) writeonly buffer DST { uvec4 dst[]; };
+
+layout(push_constant) uniform P {
+    uint words4; // expert size in 16-byte units
+} p;
+
+void main() {
+    uint k = gl_WorkGroupID.y;
+    if (k >= miss[0]) { return; }
+    uint id = miss[1u + k];
+    uint slot = miss[9u + k];
+    uint o = off[id];
+    if (o == 0xFFFFFFFFu) { return; }
+    uint i = gl_WorkGroupID.x * gl_WorkGroupSize.x + gl_LocalInvocationID.x;
+    if (i >= p.words4) { return; }
+    dst[slot * p.words4 + i] = src[o + i];
+}
