@@ -1752,3 +1752,12 @@ Real 499,995-token prompt prefilling; chunk 13/31 at last check. Decode engine i
 top-8 expert streaming, IQ4_XS head/softcap/argmax, per-token conv history, one-query
 attention attn_prefill_1.spv (WG=16/QPT=1). 256-token decode starts when the checkpoint
 lands. No new tok/s; 38.423 1-key / 31.732 real 4K stand. No 50 claim.
+
+## 2026-11-29 - first real 500K decode: 0.22-0.24 tok/s (in progress)
+
+run58-decode256-real500k at ctx 499995 from the real War and Peace checkpoint:
+0.22-0.24 tok/s, 2.9-3.0 s GPU / 4.2-4.6 s wall per token on tokens 0-6, 3.96 GB device,
+per-layer expert streaming. 256 tokens at this rate is ~19 min. This is the first real 500K
+decode; it is far from 50. The prefill is 56.2 tok/s, so the new bottleneck is the decode
+weight-streaming path, not prefill or KV. M18 remains 2.68x Q2_0 bit-exact (projected 42
+1-key) but its timing is blocked by this run. No 50 claim.
