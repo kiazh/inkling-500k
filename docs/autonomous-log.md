@@ -1804,3 +1804,11 @@ dense 18.07; 25% 17.99 (wash); 5% alloc 12.73. On 33.8 ms floor: 33.9/29.2/34.5 
 optimistic 1-bit 5% 9.48 ms -> 38.9. 50 needs attention <=3.75 ms + near-free scan.
 Gather/top-k unbuilt; measured gather 34 GB/s vs 255 ceiling. Commits fd4d44f, c74f421.
 Near-free selector agent launched. No 50 claim.
+
+## 2026-11-29 - 500K quality harness: run58 pre-fix FAIL, run69 pending
+
+Five facts at 5/25/50/75/95% depth, 18 questions, coherence prompts, scoring, and GPU
+guard. Probe 500,313 + 256 = 500,569, max-keys 500736; same-facts 128K 129,737 and 32K
+32,857. Landed run58 diagnostic (pre-tail-fix): FAIL - unique ratio .024, 6-gram repeated
+236x, ending Cha Cha. Corrected run69 decode pending. 19.76 is a speed/settings reference,
+not a quality baseline. Commits a83be0d, 13589a8, 9775a3f. No 50 claim.
