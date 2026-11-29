@@ -1,0 +1,114 @@
+#version 450
+
+// IQ4_XS output head, MLP experiment: identical to iq4xs_gemv_warp.comp except
+// the row loop is unrolled four ways and the four `w[]` loads are issued before
+// any is consumed. The first version's ~10-iteration loop can only have one
+// 128 B row load in flight per lane, so its 138 GB/s is a latency/MLP ceiling,
+// not a bandwidth or dequant ceiling: hoisting the block scales into shared and
+// padding the shared x array (iq4xs_head2.comp) both measured *slower*, and
+// warp1 vs warp4 are bit-identical, so nothing about the arithmetic was the
+// limit. Same products, same per-lane order, same 32-lane tree -> the output is
+// bit-identical to the shipped kernel.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+const uint LUT4[4] = uint[4](0xBFAD9881u, 0xF6EADDCFu, 0x26190D01u, 0x71594535u);
+const uint ROWS_PER_WG = 8u;
+const uint BLOCK_U32 = 34u;
+
+shared float xs[2304];
+shared float red[256];
+
+float iq4(uint q) {
+    uint b = (LUT4[q >> 2u] >> ((q & 3u) * 8u)) & 0xFFu;
+    return float(int(b) - int((b & 0x80u) << 1u));
+}
+
+uint g_row_base;
+uint g_nu;
+
+#define HEAD_STEP(Q, BLK, OFF, U, ACC)                                        \
+    if ((U) < g_nu && (OFF) >= 2u) {                                          \
+        uint boff_ = (OFF) - 2u;                                              \
+        uint ib_ = boff_ >> 2u;                                               \
+        uint j_ = boff_ & 3u;                                                 \
+        uint bbase_ = g_row_base + (BLK) * BLOCK_U32;                         \
+        uint dsc_ = w[bbase_];                                                \
+        float d_ = unpackHalf2x16(dsc_).x;                                    \
+        uint sh_ = dsc_ >> 16u;                                               \
+        uint sl_ = w[bbase_ + 1u];                                            \
+        uint lsb_ = (sl_ >> (8u * (ib_ >> 1u))) & 0xFFu;                      \
+        uint ls_ = ((lsb_ >> (4u * (ib_ & 1u))) & 0xFu) | (((sh_ >> (2u * ib_)) & 3u) << 4u); \
+        float dl_ = d_ * (float(ls_) - 32.0);                                 \
+        uint q_ = (Q);                                                        \
+        uint xb_ = (BLK) * 256u + ib_ * 32u + j_ * 4u;                        \
+        (ACC) += dl_ * iq4(q_ & 0xFu)          * xs[xb_];                     \
+        (ACC) += dl_ * iq4((q_ >> 8u) & 0xFu)  * xs[xb_ + 1u];                \
+        (ACC) += dl_ * iq4((q_ >> 16u) & 0xFu) * xs[xb_ + 2u];                \
+        (ACC) += dl_ * iq4((q_ >> 24u) & 0xFu) * xs[xb_ + 3u];                \
+        (ACC) += dl_ * iq4((q_ >> 4u) & 0xFu)  * xs[xb_ + 16u];               \
+        (ACC) += dl_ * iq4((q_ >> 12u) & 0xFu) * xs[xb_ + 17u];               \
+        (ACC) += dl_ * iq4((q_ >> 20u) & 0xFu) * xs[xb_ + 18u];               \
+        (ACC) += dl_ * iq4(q_ >> 28u)          * xs[xb_ + 19u];               \
+    }
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint nx = p.n_blocks * 256u;
+    for (uint i = tid; i < nx; i += 256u) { xs[i] = x[i]; }
+    barrier();
+
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+    float acc = 0.0;
+    if (row < p.n_rows) {
+        g_row_base = row * p.n_blocks * BLOCK_U32;
+        g_nu = p.n_blocks * BLOCK_U32;
+        uint off = lane;
+        uint blk = 0u;
+        for (uint u = lane; u < g_nu; u += 128u) {
+            uint a0 = min(u, g_nu - 1u);
+            uint a1 = min(u + 32u, g_nu - 1u);
+            uint a2 = min(u + 64u, g_nu - 1u);
+            uint a3 = min(u + 96u, g_nu - 1u);
+            // four independent 128 B row loads in flight
+            uint q0 = w[g_row_base + a0];
+            uint q1 = w[g_row_base + a1];
+            uint q2 = w[g_row_base + a2];
+            uint q3 = w[g_row_base + a3];
+            uint o0 = off, b0 = blk;
+            off += 32u; if (off >= BLOCK_U32) { off -= BLOCK_U32; blk += 1u; }
+            uint o1 = off, b1 = blk;
+            off += 32u; if (off >= BLOCK_U32) { off -= BLOCK_U32; blk += 1u; }
+            uint o2 = off, b2 = blk;
+            off += 32u; if (off >= BLOCK_U32) { off -= BLOCK_U32; blk += 1u; }
+            uint o3 = off, b3 = blk;
+            off += 32u; if (off >= BLOCK_U32) { off -= BLOCK_U32; blk += 1u; }
+            HEAD_STEP(q0, b0, o0, u, acc)
+            HEAD_STEP(q1, b1, o1, u + 32u, acc)
+            HEAD_STEP(q2, b2, o2, u + 64u, acc)
+            HEAD_STEP(q3, b3, o3, u + 96u, acc)
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) { s += red[rb + i]; }
+            y[r] = s;
+        }
+    }
+}

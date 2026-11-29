@@ -43,10 +43,25 @@ row. It was never re-measured in the 65 ms graph.
 The rate is structural, not a mapping accident: warp1 (1 row per warp) and
 warp4 (4 rows per warp) differ by 3.7% in time and are **bit-identical**
 (`max_abs 0.000e0`, `graph48-health.txt:33`), so no row/workgroup remap buys
-throughput. The gap to the 1.23 ms bandwidth floor is the IQ4 dequant
-instruction count per 136 B block, and every uint in a block re-reads and
-re-decodes that block's scale word ([A] 32x redundant per block, fixable by
-hoisting 36 scales per row into shared, ~-0.4 ms).
+throughput.
+
+**Three rewrites, all bit-identical, all slower.** `--bench-head2` runs two
+candidate SPVs on the real weights and row, compares all 201,024 logits to the
+shipped kernel, then times hot and after a 128 MB L2 flush:
+
+| variant | what changed | logits | hot ms | GB/s |
+|---|---|---|---:|---:|
+| v1 shipped | warp/row, packed LUT | - | **1.789** | **137.5** |
+| v2 | 72 block scales decoded once into shared; `xs` padded to 33 floats/group (kills the 8-way LDS conflict) | **0 differing rows, max_abs 0** | 2.026 | 121.5 |
+| v3 | row loop unrolled 4x, four 128 B row loads in flight (attn_vsum got 42->121 GB/s from the same move) | **0 differing rows, max_abs 0** | 2.054 | 119.8 |
+
+Cold is not the issue either: the shipped kernel measures 1.79-1.92 ms after a
+128 MB flush, +0.02..0.13 ms over hot. So the head is at a real ceiling for this
+access pattern - 246 MB of 136 B blocks each carrying 32 uints of packed nibbles
+- and the gap to the 1.23 ms floor is not scale decode, not LDS conflicts, not
+MLP and not row mapping. Beating it needs a different representation (e.g. an
+L1-resident dequantized tile for a hot row set), which is not exact. **Win 1
+ends at -0.4 ms (2.19 -> ~1.8 in graph), not -4.**
 
 **Measured in-graph** (this round, `--bench-rpt` with a new `head` phase that
 repeats the whole head block - mix, norm, 201024-row gemv, softcap, argmax -

@@ -3006,3 +3006,34 @@ f16 scores) - 0.0 (copies) = **~61 ms = 16.4 tok/s** [A]. The 53 ms / 19 tok/s
 projection assumed -4 (head), -4.3 (attention rate) and -1.3 (copies) that the
 measurements do not support. No 50 claim; still no number above 13.30 measured.
 Next: head scale hoist (2.19 -> ~1.6, gate <=2), then packed f16 scores.
+
+## 2026-11-29 - head closed: three bit-identical rewrites, all slower than shipped
+
+`--bench-head2` (new) runs candidate head SPVs on the real 201,024 x 2,304
+IQ4_XS weights and one row, compares all 201,024 logits bit-for-bit, then times
+hot and after a 128 MB L2 flush:
+
+| variant | change | logits | hot ms | GB/s |
+|---|---|---|---:|---:|
+| v1 shipped | warp/row, packed LUT | - | 1.789 | 137.5 |
+| v2 | 72 block scales decoded once into shared; xs padded 33/group (no 8-way LDS conflict) | 0 rows differ, max_abs 0 | 2.026 | 121.5 |
+| v3 | row loop unrolled 4x, four 128 B loads in flight | 0 rows differ, max_abs 0 | 2.054 | 119.8 |
+
+So the head's 137 GB/s is not scale decode, not shared bank conflicts, not
+memory-level parallelism and not the row mapping (warp1 vs warp4 identical).
+Cold adds only 0.02-0.13 ms (1.79-1.92 ms after a 128 MB flush), so the
+in-graph 2.190 ms stands with 1.78 gemv + 0.227 tail + ~0.18 copies. Win 1 is
+**-0.4 ms at most**; there is no -4. The 1.23 ms floor needs a different
+representation (L1-resident dequant tile for a hot row set), which is not exact.
+Raw: results/raw/decode/head2-*.txt, shaders iq4xs_head2/3 (kept as evidence,
+not wired in).
+
+## 2026-11-29 - why the copy win was 0: the 2.8 us figure was submit-bound
+
+The phase table's "1195 copies x 2.8 us" came from the per-visit bench, where
+each visit is its own submission and every command pays the submit. In the real
+one-command-buffer token, replacing 930 commands (1195 -> ~270) changed nothing:
+12.827 -> 12.897 tok/s (+0.55%), p50 65.9 -> 66.1, with all 64 logits hashes
+identical. A copy in-graph costs ~0.3 us or less, and --bench-rpt agrees: the
+whole hist block repeated 5x measures -0.25 ms (noise). Barrier/submit cost is
+real, copy count is not. Recorded so the -1.3 ms is not counted again.
