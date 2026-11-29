@@ -341,11 +341,11 @@ This is a measured diagnostic of the landed decode, not a retrieval result and
 not the harness's official coherence run (different sampler settings). It says
 the current 256-token path degenerates on the summary prompt; it does not say
 the 500K KV is empty. **run58 predates the tail fix reported in
-`docs/autonomous-log.md`** (the corrected 500K prefill, `run69`, is in progress
-and has no decode yet), so this is a scoring-path demonstration, not a current
-quality verdict. The next measurement is the corrected 500K prefill/decode,
-then the retrieval probe with the harness's near-greedy setting, then a
-true-argmax/no-repeat sampler comparison.
+`docs/autonomous-log.md`** (the corrected 500K prefill, `run69`, was in
+progress at the time of this commit and had no decode yet), so this is a
+scoring-path demonstration, not a current quality verdict. The next measurement
+is the corrected 500K prefill/decode, then the retrieval probe with the
+harness's near-greedy setting, then a true-argmax/no-repeat sampler comparison.
 
 ## What is not claimed
 
