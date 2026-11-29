@@ -1060,6 +1060,8 @@ const NVFP4_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_f
 const NVFP4_DYN_FAST2_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast2.spv");
 const IQ2XXS_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
 const IQ2XS_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn_fast.spv");
+const IQ2XS_DYN_56_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn_fast56.spv");
+const IQ2XS_DYN_SG_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn_fast_sg.spv");
 const IQ2S_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn_fast.spv");
 const ARGMAX_SPV: &[u8] = include_bytes!("../../shaders/argmax.spv");
 
@@ -1122,6 +1124,8 @@ struct LayerW {
     ffn_post: gpu::Buf,
     router: gpu::Buf,
     gu_w: gpu::Buf,
+    gu_grid: gpu::Buf,
+    gu_signs: Option<gpu::Buf>,
     down_w: gpu::Buf,
     gu_scale_all: gpu::Buf,
     down_scale_all: gpu::Buf,
@@ -1573,7 +1577,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     gpu.bind(&p_router, &[&router, &act.fnn, &act.logits]);
     let p_route = gpu.pipe(ROUTER_PAR_SPV, 7, 12)?;
     gpu.bind(&p_route, &[&act.logits, &exp_bias, &gu_scale_all, &down_scale_all, &act.ids, &act.eff_w, &act.gu_w_sel]);
-    let (p_gu, p_down) = match gu_kind {
+    let (p_gu, p_down, gu_grid_b, gu_signs_b) = match gu_kind {
         19 => {
             let g = mk((IQ1S_GRID.len() * 8) as u64)?;
             gpu.upload(&g, bytemuck::cast_slice(&IQ1S_GRID))?;
@@ -1583,7 +1587,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
                 42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => bail!("unsupported down kind {down_kind}"),
             };
-            (p, d)
+            (p, d, g, None)
         }
         16 => {
             let g = mk((256 * 8) as u64)?; let sg = mk(128)?;
@@ -1595,7 +1599,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
                 42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => { let q = gpu.pipe(NVFP4_DYN_FAST2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
-            (p, d)
+            (p, d, g, Some(sg))
         }
         17 => {
             let g = mk((512 * 8) as u64)?; let sg = mk(128)?;
@@ -1607,7 +1611,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
                 42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => { let q = gpu.pipe(NVFP4_DYN_FAST2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
-            (p, d)
+            (p, d, g, Some(sg))
         }
         _ => {
             let g = mk((1024 * 8) as u64)?; let sg = mk(128)?;
@@ -1619,7 +1623,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
                 42 => { let q = gpu.pipe(Q2_0_DYN_FAST_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
                 _ => { let q = gpu.pipe(NVFP4_DYN_FAST2_SPV, 4, 16)?; gpu.bind(&q, &[&down_w, &act.actv, &act.down_y, &act.ids]); q }
             };
-            (p, d)
+            (p, d, g, Some(sg))
         }
     };
     let p_ffnpost = gpu.pipe(CONV_T0_SPV, 3, 8)?;
@@ -1681,6 +1685,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
         norm_q, norm_k, norm_v, q_clip, rel_clip, k_conv, v_conv, k_dyn_w: k_dyn_buf, v_dyn_w: v_dyn_buf,
         post_conv, rel_bias, attn_resq, ffn_norm, ffn_resq, ffn_post, router,
         gu_w, down_w, gu_scale_all, down_scale_all, exp_bias,
+        gu_grid: gu_grid_b, gu_signs: gu_signs_b,
         msg_query, ctrl_wd, ctrl_wg, ctrl_wf,
         p_q, p_k, p_v, p_r, p_o, p_gate, p_bf16,
         p_norm_q0, p_norm_k0, p_norm_v0, p_norm_qc, p_norm_kc, p_norm_vc,
@@ -2049,6 +2054,32 @@ fn bench_layer(gpu: &Gpu, cfg: &Cfg, act: &Act, lw: &LayerW, visits: u32, ctrl_v
     let kv = cfg.n_head_kv * cfg.hd;
     let inv5 = 1.0 / 5.0f32.sqrt();
     let mut items: Vec<(&str, &gpu::Pipe, Vec<u8>, (u32, u32, u32), u64, u32)> = Vec::new();
+    let gu56: Option<gpu::Pipe> = if lw.gu_kind == 17 {
+        let p = gpu.pipe(IQ2XS_DYN_56_SPV, 6, 16).unwrap();
+        gpu.bind(&p, &[&lw.gu_w, &lw.gu_grid, lw.gu_signs.as_ref().unwrap(), &act.fnn, &act.gu_y, &act.ids]);
+        Some(p)
+    } else { None };
+    let gusg: Option<(gpu::Pipe, gpu::Buf)> = if lw.gu_kind == 17 {
+        let usage2 = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_DST | vk::BufferUsageFlags::TRANSFER_SRC;
+        let ys = gpu.create_buffer((cfg.n_used * 2 * cfg.n_ff * 4) as u64, usage2, false).unwrap();
+        let p = gpu.pipe(IQ2XS_DYN_SG_SPV, 6, 16).unwrap();
+        gpu.bind(&p, &[&lw.gu_w, &lw.gu_grid, lw.gu_signs.as_ref().unwrap(), &act.fnn, &ys, &act.ids]);
+        Some((p, ys))
+    } else { None };
+    if let Some((psg, ys)) = &gusg {
+        let gu_rows = (2 * cfg.n_ff) as u32;
+        let push = DynPush { n_rows: gu_rows, n_blocks: 9, rows_per_expert: gu_rows, x_stride: 0 };
+        gpu.run(|cmd| {
+            gpu.dispatch(cmd, &lw.p_gu, bytemuck::bytes_of(&push), ((gu_rows + 111) / 112, cfg.n_used as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, psg, bytemuck::bytes_of(&push), ((gu_rows + 111) / 112, cfg.n_used as u32, 1));
+        }).unwrap();
+        let a = bytes_to_f32(&gpu.download(&act.gu_y, (cfg.n_used * 2 * cfg.n_ff * 4) as u64).unwrap());
+        let b = bytes_to_f32(&gpu.download(ys, (cfg.n_used * 2 * cfg.n_ff * 4) as u64).unwrap());
+        let mut m = 0.0f64; let mut pk = 0.0f64;
+        for i in 0..a.len() { m = m.max((a[i] as f64 - b[i] as f64).abs()); pk = pk.max((a[i] as f64).abs()); }
+        println!("gate/up shared-codebook vs buffer: max_abs={m:.3e} rel={:.3e}", m / pk.max(1e-12));
+    }
 
     // dense
     items.push(("Q", &lw.p_q, bytemuck::bytes_of(&GemvPush { n_rows: nqrow as u32, n_blocks: if lw.q_kind == 8 { 72 } else { 9 } }).to_vec(), (gemv_grid(lw.q_kind, nqrow as u32), 1, 1), kind_block_bytes(lw.q_kind) * (if lw.q_kind == 8 { 72 } else { 9 }) * nqrow as u64, visits));
@@ -2072,6 +2103,12 @@ fn bench_layer(gpu: &Gpu, cfg: &Cfg, act: &Act, lw: &LayerW, visits: u32, ctrl_v
     let gu_grid = if lw.gu_kind == 19 { (gu_rows + 27) / 28 } else { (gu_rows + 111) / 112 };
     items.push(("gate/up", &lw.p_gu, bytemuck::bytes_of(&DynPush { n_rows: gu_rows, n_blocks: 9, rows_per_expert: gu_rows, x_stride: 0 }).to_vec(), (gu_grid, cfg.n_used as u32, 1), kind_block_bytes(lw.gu_kind) * 9 * gu_rows as u64 * cfg.n_used as u64, visits));
     let n_total = (cfg.n_used * cfg.n_ff) as u32;
+    if let Some((psg, _)) = &gusg {
+        items.push(("gate/up_sg", psg, bytemuck::bytes_of(&DynPush { n_rows: gu_rows, n_blocks: 9, rows_per_expert: gu_rows, x_stride: 0 }).to_vec(), ((gu_rows + 111) / 112, cfg.n_used as u32, 1), kind_block_bytes(lw.gu_kind) * 9 * gu_rows as u64 * cfg.n_used as u64, visits));
+    }
+    if let Some(p56) = &gu56 {
+        items.push(("gate/up56", p56, bytemuck::bytes_of(&DynPush { n_rows: gu_rows, n_blocks: 9, rows_per_expert: gu_rows, x_stride: 0 }).to_vec(), ((gu_rows + 55) / 56, cfg.n_used as u32, 1), kind_block_bytes(lw.gu_kind) * 9 * gu_rows as u64 * cfg.n_used as u64, visits));
+    }
     items.push(("situ", &act.p_situ, bytemuck::bytes_of(&SituPush { n_ff: cfg.n_ff as u32, n_total, n_experts: cfg.n_used as u32, beta: cfg.situ_beta as f32, lb: cfg.situ_lb as f32 }).to_vec(), ((n_total + 63) / 64, 1, 1), 0, visits));
     items.push(("down", &lw.p_down, bytemuck::bytes_of(&DynPush { n_rows: ne as u32, n_blocks: 18, rows_per_expert: ne as u32, x_stride: cfg.n_ff as u32 }).to_vec(), ((ne as u32 + 13) / 14, cfg.n_used as u32, 1), kind_block_bytes(lw.down_kind) * 18 * ne as u64 * cfg.n_used as u64, visits));
     items.push(("wsum", &lw.p_wsum, bytemuck::bytes_of(&SumPostPush { n_experts: cfg.n_used as u32, n_embd: ne as u32, inv_scale: inv5 }).to_vec(), ((ne as u32 + 255) / 256, 1, 1), 0, visits));

@@ -108,7 +108,9 @@ Layer 18 (Q4_K q, Q5_K k, Q6_K O): Q 0.0567, K 0.0181, V 0.0180, gate 0.0383,
 O 0.0474, gate/up 0.0738 (148.3 GB/s), down 0.1431 (83.4 GB/s).
 Layer 0 (IQ1_S gate/up, Q2_0 down): gate/up 0.1090 (76.1 GB/s), down 0.0686
 (99.0 GB/s). The Q8_0 numbers above are the warp kernels; the K-type dense kernels
-(Q4_K/Q5_K/Q6_K) are unchanged.
+(Q4_K/Q5_K/Q6_K) are unchanged. M16 re-measured IQ2_XS gate/up at 0.0724 ms /
+169.5 GB/s in a dedicated window; the 0.104 / 118.1 row above appears to include
+contention (see M16).
 
 After the warp Q8_0 and control changes the graph is 25.96 ms. The isolated Q8_0
 kernels improved 1.75x, which accounts for ~2.2 ms of dense, and the control barrier
@@ -260,6 +262,64 @@ issued K/V bytes 3x. It is numerically correct (rel 2.1e-6) but **18x slower**:
 4.60-4.88 ms vs 0.25 at 4096, 1.30-1.62 ms vs 0.17-0.19 at 1024. The per-head state
 arrays and three `subgroupClusteredAdd`s per key serialize the loop; the current
 one-head, four-cluster kernel is the right shape. Raw: `results/raw/m15/attn-fast3.txt`.
+
+## M16: expert codebook profile and representation tests
+
+Per-call codebook vs weight bytes, computed from the block formats and the kernel
+lookup rates. gate/up = 2304 rows x 2304 values x 8 experts = 42.47M values; down =
+2304 x 1152 x 8 = 21.23M values.
+
+| type | block | weight B/value | weights/call | codebook per 8 values | codebook/call | ratio |
+|---|---:|---:|---:|---:|---:|---:|
+| IQ1_S (19) | 50 B/256 | 0.195 | 8.30 MB | 8 B (one u64) | 42.47 MB | 5.1x |
+| IQ2_XXS (16) | 66 B/256 | 0.258 | 10.95 MB | 8 B grid + 1 B signs | 47.78 MB | 4.4x |
+| IQ2_XS (17) | 74 B/256 | 0.289 | 12.28 MB | 8 B grid + 1 B signs | 47.78 MB | 3.9x |
+| IQ2_S (22) | 82 B/256 | 0.320 | 13.60 MB | 8 B grid + 1 B signs | 47.78 MB | 3.5x |
+| Q2_0 (42, down) | 18 B/64 | 0.281 | 5.97 MB | none | 0 | 0 |
+| NVFP4 (40, down) | 36 B/64 | 0.563 | 11.94 MB | none (packed in registers) | 0 | 0 |
+
+The codebook is 3.5-5.1x the weight bytes for the IQ types, but it is table data
+(2-16 KiB) and should be L1-resident. Two measurements argue against "codebook-bound"
+as the whole story: Q2_0 down has **no codebook at all** and runs at 100 GB/s, while
+IQ2_XS gate/up with a 4 KiB codebook runs at 118 GB/s; IQ1_S with a 16 KiB codebook is
+the slowest at 76 GB/s. Two tests follow: (A) stage the codebook in shared memory so it
+cannot be evicted by the weight stream, and (B) an occupancy/tail test on gate/up,
+which launches only 168 workgroups at 112 rows/WG.
+
+Results (measured):
+
+| variant | layer 11 ms | layer 17 ms | GB/s (l11) | verdict |
+|---|---:|---:|---:|---|
+| shipped, 112 rows/WG | 0.0724 | 0.0730 | 169.5 | reference |
+| shared codebook + signs | 0.0791 | 0.0803 | 155.2 | **9% slower**, bit-identical (max_abs 0.0) |
+| 56 rows/WG | 0.0867 | 0.0842 | 141.6 | **17% slower** |
+
+Both hypotheses are refuted. The codebook is already L1-resident (staging it in
+shared adds 4 KiB per workgroup and the copy, and is slower), and gate/up is not
+tail-bound by its 168 workgroups (halving rows/WG makes it worse; the 112-row
+workgroup amortises the x stage and launch overhead better).
+
+The measurement also corrects the rate: in a dedicated window IQ2_XS gate/up is
+**169-170 GB/s**, not the 118 GB/s recorded in the M14 table (that sample was taken in
+a busier window). The M16-relative comparisons are back-to-back in one run, so they
+are reliable; absolute rates move 20-40% between windows on this box.
+
+**Experiment B (pre-dequantized hot-expert tile) is ruled out by arithmetic.** The
+tile must store more bytes per value than IQ2: int8 = 1.0 B/value (3.4x), 4-bit with a
+per-32 block scale = 0.56 B/value (1.9x). To break even it would have to run 3.4x
+(int8) or 1.9x (4-bit) faster than the 169 GB/s IQ2 kernel, i.e. 570 or 320 GB/s. The
+first exceeds the card; the second is at the DRAM ceiling the dense kernels reach only
+with 8x larger rows. Since Experiment A also shows the codebook is not the limiter,
+there is no byte budget in which the tile wins. It was not built.
+
+M16 conclusion: the expert GEMVs are **not codebook-bound**. They run at 80 GB/s
+(NVFP4 down, 4.5 bits/value plus a 4-scale decode) to 170 GB/s (IQ2_XS gate/up), which
+is 60-75% of the dense warp kernels' 224-280 GB/s. The remaining MoE time is the GEMV
+bytes plus ~3-4 ms of routing, FFN norm/mix and barrier overhead. Representation
+changes that add bytes/value lose by arithmetic; the open directions are (a) cutting
+the small-kernel/barrier overhead (router/route/situ/wsum fusion), or (b) a vectorized
+block load (pad IQ2 76 B blocks to 80 B, five uvec4 loads instead of 25 scalar loads)
+if a load-bound gate can be shown.
 
 ## Reproduce
 

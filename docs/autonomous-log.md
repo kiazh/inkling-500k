@@ -1408,6 +1408,16 @@ M15 attention: 3 Q heads per KV-head workgroup (attn_fast3) is numerically corre
 1024). Per-head state arrays plus three clustered reductions per key serialize it.
 The one-head, four-cluster attn_fast stays. Raw: results/raw/m15/attn-fast3.txt.
 
+M16: the expert GEMV is NOT codebook-bound. Profile: IQ2 reads 8 B grid + 1 B signs
+per 8 values (1.125 B/value) against 0.29 B/value of weights (3.9x), but staging the
+4 KiB codebook in shared is 9% slower (bit-identical, max_abs 0.0) and halving rows/WG
+is 17% slower. Q2_0 down, which has no codebook at all, runs at ~100 GB/s while IQ2_XS
+gate/up runs at 169.5 GB/s in a dedicated window. A pre-dequantized tile is ruled out by
+arithmetic: int8 is 3.4x the bytes, 4-bit 1.9x, so break-even needs 570 / 320 GB/s.
+No tok/s change; graph stays 37.4-38.1 tok/s 1-key and 31.732 at 4K. Next: cut the
+routing/norm/barrier overhead, or prove a load-bound gate before vectorizing blocks.
+Raw: results/raw/m16/.
+
 ## 2026-11-28 - decode M14: 34.995 tok/s on the attention stub
 
 One-buffer 48 visits: 28.58 ms = 34.995 tok/s; token 149877, top5 identical, final-norm
