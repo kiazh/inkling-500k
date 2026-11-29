@@ -2581,8 +2581,8 @@ instead of falling through to Q8_0/IQ2_S/NVFP4, and graph48/layer-attn/layer-seq
 k/v conv_proj are BF16 before reading them as BF16 rows. The base manifest types all
 pass the new predicates; `cargo check --bin graph48 --bin layer-attn --bin layer-seq`
 is clean. The main serve path remains blocked because `prefill-chain.rs` is off-limits;
-the immediate unblock is to rewrite those 32 tensors as BF16 in a derived GGUF (~3.8 MB,
-within the 54.9 MB headroom), not to synthesize scales.
+the immediate unblock is to rewrite those 32 tensors as BF16 in a derived GGUF (3.83 MB
+total, about 1.8 MB net growth, within the 54.9 MB headroom), not to synthesize scales.
 
 No GPU run, no tok/s, no quality claim.
 
