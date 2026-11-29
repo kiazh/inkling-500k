@@ -2044,3 +2044,28 @@ one-command-buffer fast path. The same engine runs 38.423 tok/s on the 1-key gra
 MASTER-HANDOFF corrected (0a2) and integration-plan updated. Decode agent retargeted at the
 four causes in order: fast-attention port, GPU grouping, expert cache, per-layer union
 across the 3 passes. No 50 claim.
+
+## 2026-11-29 - Unbound v3 500K requant DONE: 8.3451 GB, 704 tensors, 704/704 verified
+
+Source Unbound v3 Q8_0 (27.82 GB, SHA-256 verified) + ggml-org public imatrix.gguf (392
+entries, 1770 chunks, dataset inkling2-loop-calibration-v6.txt). Recipe: attn Q8_0, gate/up
+IQ2_XS, down Q2_0, token/output IQ4_XS, all 534 others at source type. Output 8,345,097,152
+bytes = 8.3451 GB, 54.9 MB under the 8.4 limit, 13.0 min, peak private commit 1.48 GB.
+
+THE 1152-ROW TRAP: ffn_down_exps rows are 1152 wide; IQ2_XS/XXS/S and all K-quants need a
+256 block and 1152 % 256 = 128, so llama-quantize silently falls back to IQ4_NL (4.5 bpw).
+That is why IQ2_M's down experts are IQ4_NL and why our engine had no kernel for it. The
+only sub-4-bit type that divides 1152 is Q2_0 (block 64, 2.25 bpw) - the type M18
+accelerated. The speed kernel became the load-bearing compatibility choice.
+
+Verification 14/14: 704 names/dims/offset order identical to source; per-tensor types match
+the plan; **654 preserved tensors byte-identical**; metadata identical except general.name,
+general.file_type and four quantize.imatrix keys; full 200,058-token and 424,413-merge
+arrays compared. 704 vs 744 confirmed: base 744, source 704, common 704, 0 shape
+mismatches. Missing only 40 ffn_{down,gate_up}_exps.scale for layers 0-19 (20,480 B);
+no fake scales synthesized. Main paths already default missing scales to 1.0; the one
+hard-required read (layer-test.rs:454) patched, cargo check passes.
+
+NOT MEASURED: base-equal logits (queued, GPU owned by decode work), PPL/KL, refusal,
+thinking tokens, engine load, tok/s. IQ2_M's GSM8K 94.0 / HumanEval 100.0 at 3.4235 bpw
+does not transfer to 2.5571 bpw. No Unbound 500K claim. Commit b3ed443.
