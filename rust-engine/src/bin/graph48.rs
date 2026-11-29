@@ -2176,6 +2176,10 @@ fn main() -> Result<()> {
     let token: u64 = args.iter().position(|a| a == "--token").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(1000);
     let dump = args.iter().position(|a| a == "--dump").and_then(|i| args.get(i + 1)).cloned();
     let host_weights = args.iter().any(|a| a == "--host-weights");
+    // Validation-only: put layers >= N in host-visible memory so the device footprint
+    // fits while another track owns the card. Timing is then PCIe-bound and meaningless.
+    let host_tail: Option<usize> = args.iter().position(|a| a == "--val-host-tail")
+        .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok());
     let gguf = Gguf::open(&model)?;
     let n_phys = gguf.meta_u32("inkling2_loop.block_count").unwrap_or(24) as usize;
     let swa = match gguf.meta("inkling2_loop.attention.sliding_window_pattern") {
@@ -2331,7 +2335,8 @@ fn main() -> Result<()> {
     let mut layers = Vec::with_capacity(n_phys);
     for l in 0..n_phys {
         let t = Instant::now();
-        layers.push(build_layer_w(&gpu, &gguf, &cfg, &act, l, host_weights)?);
+        let hw = host_weights || host_tail.map_or(false, |n| l >= n);
+        layers.push(build_layer_w(&gpu, &gguf, &cfg, &act, l, hw)?);
         println!("layer {l} weights {:.2} s", t.elapsed().as_secs_f64());
     }
     let head = build_head(&gpu, &gguf, &cfg, &act)?;
