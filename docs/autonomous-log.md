@@ -2868,3 +2868,54 @@ is NOT supported (caveat: raw at budget 96 not run; both fail regardless).
 k01 regressed (missing anna pavlovna), k06 still no 40000, k10 rubric miss.
 Hypothesis B (repeat penalty / low effort / budget cells) not run: the flag is
 not implemented. No 500K prefill launch: low-risk 1/4 < 4/6.
+
+## 2026-11-29 - Prefill attention analysis: the 152 min is 90% global attention, at 35% of its own issue ceiling
+
+CPU only; the GPU is owned by serve15/serve16. No speedup claim; no GPU run.
+
+Re-derived the run69 chunk times (`scripts/prefill_attn_arith.py`): the late
+slope is **1.0964 s/Ktoken (R2 = 0.99995, chunks 21-29)**, which is **1.611
+TFLOP and 7.86 GB per Ktoken of history** -> **1.469 TFLOP/s = 12.8% of the
+11.5 peak at 7.17 GB/s = 2.8% of the 255 GB/s card**. The kernel is not
+bandwidth bound (it would need 52 TFLOP/s to be). Whole run: 12.6 PFLOP of
+attention, 61.4 TB of KV issued, 1.477 TFLOP/s. Late-regime split: **91.2% of
+c8-29 chunk time is the global-attention slope** (4042 of 4433 s), so 90% of
+the 8,502 GPU-seconds, and halving it takes the 151.7 min prefill to 86-88 min.
+
+Cross-checked the fitted rate against the isolated bench `prefill-attn/run9.txt`:
+**1.795 TFLOP/s measured** at M=256/BQ=64 and 0.950 at M=64/BQ=64 (same shape
+repeated with a 2x spread, so it is a 1.5-1.8 band). The 1.795 is no longer
+inference-only.
+
+Then the part that changes the plan: the kernel issues **55 instructions per
+(queries,key) pair per lane for 16 useful FMAs** (extract 9.5, dot 8, PV extract
+9.5, PV acc 8, clustered reduce 8, softmax 7, guards 3, loop 2), so its **issue
+ceiling is 29% of peak**, and it runs at 12.8% = **44% of that ceiling**. More
+than half the issue slots are empty -> the kernel is **stall bound**. Occupancy is
+capped at ~25% by ~112 VGPR and 24.6 KB LDS, which is the first suspect.
+
+Task-2 findings: the relative-bias dot is a **16-iteration serial loop on lane 0
+inside the per-key loop** (attn_prefill.comp:232, attn_window.comp:229), the key
+tile is dequantized **16x per workgroup** (once per cluster), and host BQ=64 is
+an unchecked duplicate of the shader constant (both .spv verified -DQPT=4 today).
+Bigger tiles, split-K, keeping K in shared across blocks, and a dequantized
+per-visit KV cache were each ruled out by arithmetic in the doc.
+
+Built, not run: `rust-engine/shaders/attn_prefill2.comp` (QPT/BK/DEQ/VFOLD/
+SPLIT/KEYS2 switches, same bindings and math contract), 8 compiled variants,
+`src/bin/prefill-attn2.rs` (old-vs-new at 16K/128K, cos+max_abs vs the old
+kernel, TFLOP/s, GB/s, schedule projection, block-count sweep, and
+`--cpu-selftest`/`--plan` modes that need no device), and
+`scripts/bench-prefill-attn2.ps1` (one command; aborts on `.gpu-owner-*`).
+CPU checks today: segment proof over 924M (query,key) pairs, 16-lane dim map
+bit-exact against the full 128-dim dot, nibble-space dot bit-exact, bias scale
+fold 3.2e-8; all 8 variants pass spirv-val; attn_prefill_64.spv reproduces
+byte-identically from source.
+
+Modelled expectation is **1.08-1.83x**: the instruction arm (QPT=4, nibble dot,
+VFOLD, split key range) is 1.12x, the occupancy arm (QPT=2 + BK=64 + VFOLD) is
+1.67-1.83x, and the rest of the 2x lives in the stall term (ILP via KEYS2 and
+occupancy), which the run measures. If it lands at 1.2-1.5x the next path is
+packed fp16 dot2 (2 FLOP per lane-op, ceiling 68%) or cutting far-field FLOPs,
+not a better schedule of this loop. Raw: `docs/prefill-attn-analysis.md`. Next:
+`powershell -File scripts\bench-prefill-attn2.ps1 -Run` when the card is free.

@@ -1,0 +1,382 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+#extension GL_EXT_control_flow_attributes : require
+
+// Prefill global attention, v2: same math as attn_prefill.comp, different
+// instruction, occupancy and ILP budget.  Global layers only (window == 0).
+//
+// Why v2 exists (docs/prefill-attn-analysis.md; CPU-side analysis only, the GPU
+// run has not happened yet):
+//   * the 500K fit puts global attention at 1.469 TFLOP/s on the marginal work,
+//     i.e. 12.8% of the 11.5 TFLOP/s peak, while its KV rate is 7.2 GB/s
+//     (2.8% of the card).  Not bandwidth bound.
+//   * v1 issues ~44 instructions per 16 useful FMAs, so the *issue* ceiling is
+//     ~36% of peak.  Being at 12.8% means two thirds of the issue slots are
+//     empty: the kernel is stall bound, not instruction bound.  That is why v2
+//     carries an ILP switch (KEYS2) and not only instruction trims.
+//   * v1 also keeps ~92 live floats (qreg 32 + acc 32 + mx/lx/tau 12 +
+//     kvv/vvv 16) plus addresses, ~112 VGPR, and BK=128 costs 24.6 KB of LDS
+//     (2 workgroups/CU).  Both cap occupancy at ~25%.
+//
+// v2 switches, all compile time so one bench run can attribute the delta:
+//   QPT  : queries per 16-lane cluster (2 halves the live floats)
+//   BK   : keys staged per tile (64 halves the LDS)
+//   DEQ  : 1 = nibble-space dot: dot = d*(sum q*n - 8*sum q), one op less per
+//          dim than materializing d*(n-8).  Changes the rounding order only.
+//          0 = exactly v1's dequant, which is the bench's plumbing control.
+//   VFOLD: 1 = fold the -8 and d out of the PV accumulate into one correction
+//          accumulator per query.  Off by default: it cancels ~15:1, costing
+//          about one decimal digit of f32.
+//   SPLIT: 1 = split the key range into [0, qbase-extent) with no guard and no
+//          bias, [qbase-extent, qbase) with the bias test only, and
+//          [qbase, qlast] with bias + causal.  At 475K of history the first
+//          segment is 99.8% of the work.
+//   KEYS2: 1 = two keys per inner iteration in that guard-free segment.  Same
+//          instruction count, twice the independent chains in flight.
+//
+// The relative bias is computed across the 16 lanes (one rbt*sr term each,
+// summed by the same clustered add as the dot) instead of serially on lane 0,
+// and sr is staged pre-divided by scale so the term is one FMA.
+//
+// Correctness contract unchanged:
+//   score = (dot(q,k)/sqrt(128) + rel_bias[16*(pos-key)+j] . r) * tau
+//   tau   = 1 + 0.1*ln(max(1,(pos+1)/8192)) for a global layer
+//   sink  = an extra logit in the softmax denominator
+//   causal: key <= query position
+//
+// Dim mapping per lane (matches the 20-byte block [d:f16][qs:16][pad:2]):
+//   blk = lane/4, g = lane%4.  The 4 qs bytes 4g..4g+3 hold the low-nibble dims
+//   32*blk + 4g + j and the high-nibble dims 32*blk + 16 + 4g + j.
+//
+// Compile (scripts/bench-prefill-attn2.ps1 builds all of these):
+//   glslc --target-env=vulkan1.3 -O -DWG=256 -DQPT=2 -DBK=64 -DDEQ=1
+//         shaders/attn_prefill2.comp -o shaders/attn_prefill2_q2d1.spv
+
+#ifndef WG
+#define WG 256
+#endif
+#ifndef QPT
+#define QPT 2
+#endif
+#ifndef BK
+#define BK 64
+#endif
+#ifndef DEQ
+#define DEQ 1
+#endif
+#ifndef VFOLD
+#define VFOLD 0
+#endif
+#ifndef SPLIT
+#define SPLIT 1
+#endif
+#ifndef KEYS2
+#define KEYS2 0
+#endif
+
+layout(local_size_x = WG) in;
+
+layout(binding = 0) readonly buffer QBuf { float qv[]; };
+layout(binding = 1) readonly buffer KBuf { uint kc[]; };
+layout(binding = 2) readonly buffer VBuf { uint vc[]; };
+layout(binding = 3) readonly buffer RBuf { float rq[]; };
+layout(binding = 4) readonly buffer RBBuf { float rbt[]; };
+layout(binding = 5) readonly buffer SBuf { float sinkv[]; };
+layout(binding = 6) writeonly buffer OBuf { float ov[]; };
+
+layout(push_constant) uniform PC {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint extent;
+    uint window;        // 0 = global, else SWA width
+    uint q0;
+    uint n_q;
+    float scale;
+    float tau_alpha;
+    uint tau_floor;
+    uint r_stride;      // 0: one R per head; else per query, qi*r_stride
+    uint sink_stride;   // 0: one sink per head; else per query, qi*sink_stride
+    uint qblk0;         // first query block of this dispatch (multi-submit chunks)
+} p;
+
+const uint KW = 20u;              // 4 blocks x 5 u32 per key
+const uint NCL = WG / 16u;        // 16-lane clusters
+const uint BQ = NCL * QPT;        // queries per workgroup (host grid.y uses this)
+
+shared uint sk[BK * KW];
+shared uint sv[BK * KW];
+// Per-query R rows for this workgroup, pre-divided by scale (see the header).
+shared float sr[BQ * 16u];
+
+// One key: the lane's 4 qs bytes and the shared block scale.
+void fetch_k(uint sb, uint lane, out uint b4, out float d) {
+    uint blk = lane >> 2u;
+    uint g = lane & 3u;
+    uint w = sb + 5u * blk;
+    d = unpackHalf2x16(sk[w]).x;
+    b4 = (sk[w + g] >> 16u) | (sk[w + g + 1u] << 16u);
+}
+
+void fetch_v(uint sb, uint lane, out uint b4, out float d) {
+    uint blk = lane >> 2u;
+    uint g = lane & 3u;
+    uint w = sb + 5u * blk;
+    d = unpackHalf2x16(sv[w]).x;
+    b4 = (sv[w + g] >> 16u) | (sv[w + g + 1u] << 16u);
+}
+
+// v1 form: materialize d*(n-8) per dim.
+void deq8(uint b4, float d, out float v[8]) {
+    v[0] = d * float(int(b4 & 0xFu) - 8);
+    v[1] = d * float(int((b4 >> 4u) & 0xFu) - 8);
+    v[2] = d * float(int((b4 >> 8u) & 0xFu) - 8);
+    v[3] = d * float(int((b4 >> 12u) & 0xFu) - 8);
+    v[4] = d * float(int((b4 >> 16u) & 0xFu) - 8);
+    v[5] = d * float(int((b4 >> 20u) & 0xFu) - 8);
+    v[6] = d * float(int((b4 >> 24u) & 0xFu) - 8);
+    v[7] = d * float(int((b4 >> 28u) & 0xFu) - 8);
+}
+
+// One key for all QPT queries of this cluster.  LK is the tile-local key index,
+// KK the absolute key (only needed by MODE 1/2), MODE a literal:
+//   0 no guards, 1 bias test only, 2 bias test + causal.
+// The 8 nibbles are decoded to float once per key, outside the query loop: the
+// whole point of QPT is to reuse that work across queries.
+#define KEY_WORK(LK, KK, MODE)                                                \
+    {                                                                         \
+        uint sb = (LK) * KW;                                                  \
+        uint b4k; float dk;                                                   \
+        uint b4v; float dv;                                                   \
+        fetch_k(sb, lane, b4k, dk);                                           \
+        fetch_v(sb, lane, b4v, dv);                                           \
+        float nk[8];                                                          \
+        float nv[8];                                                          \
+        if (DEQ != 0 || VFOLD != 0) {                                         \
+            nk[0] = float(b4k & 0xFu);                                        \
+            nk[1] = float((b4k >> 4u) & 0xFu);                                \
+            nk[2] = float((b4k >> 8u) & 0xFu);                                \
+            nk[3] = float((b4k >> 12u) & 0xFu);                               \
+            nk[4] = float((b4k >> 16u) & 0xFu);                               \
+            nk[5] = float((b4k >> 20u) & 0xFu);                               \
+            nk[6] = float((b4k >> 24u) & 0xFu);                               \
+            nk[7] = float((b4k >> 28u) & 0xFu);                               \
+        }                                                                     \
+        if (VFOLD != 0) {                                                     \
+            nv[0] = float(b4v & 0xFu);                                        \
+            nv[1] = float((b4v >> 4u) & 0xFu);                                \
+            nv[2] = float((b4v >> 8u) & 0xFu);                                \
+            nv[3] = float((b4v >> 12u) & 0xFu);                               \
+            nv[4] = float((b4v >> 16u) & 0xFu);                               \
+            nv[5] = float((b4v >> 20u) & 0xFu);                               \
+            nv[6] = float((b4v >> 24u) & 0xFu);                               \
+            nv[7] = float((b4v >> 28u) & 0xFu);                               \
+        }                                                                     \
+        [[unroll]]                                                            \
+        for (int t = 0; t < QPT; ++t) {                                       \
+            if ((MODE) == 2) {                                                \
+                if ((KK) > qbase + cl * uint(QPT) + uint(t)) { continue; }    \
+            }                                                                 \
+            float bias = 0.0;                                                 \
+            if ((MODE) >= 1) {                                                \
+                uint dd = (qbase + cl * uint(QPT) + uint(t)) - (KK);          \
+                if (dd < p.extent) {                                          \
+                    bias = rbt[16u * dd + lane]                               \
+                         * sr[(cl * uint(QPT) + uint(t)) * 16u + lane];       \
+                }                                                             \
+            }                                                                 \
+            float dot;                                                        \
+            if (DEQ != 0) {                                                   \
+                float a = 0.0;                                                \
+                a = fma(nk[0], qreg[t][0], a);                                \
+                a = fma(nk[1], qreg[t][1], a);                                \
+                a = fma(nk[2], qreg[t][2], a);                                \
+                a = fma(nk[3], qreg[t][3], a);                                \
+                a = fma(nk[4], qreg[t][4], a);                                \
+                a = fma(nk[5], qreg[t][5], a);                                \
+                a = fma(nk[6], qreg[t][6], a);                                \
+                a = fma(nk[7], qreg[t][7], a);                                \
+                dot = dk * (a - 8.0 * sqv[t]);                                \
+            } else {                                                          \
+                float kvv[8];                                                 \
+                deq8(b4k, dk, kvv);                                           \
+                dot = qreg[t][0] * kvv[0] + qreg[t][1] * kvv[1]               \
+                    + qreg[t][2] * kvv[2] + qreg[t][3] * kvv[3]               \
+                    + qreg[t][4] * kvv[4] + qreg[t][5] * kvv[5]               \
+                    + qreg[t][6] * kvv[6] + qreg[t][7] * kvv[7];              \
+            }                                                                 \
+            float s = subgroupClusteredAdd(dot + bias, 16u);                  \
+            float score = s * p.scale * tauv[t];                              \
+            float m = mx[t];                                                  \
+            float pnew;                                                       \
+            if (score > m) {                                                  \
+                float corr = exp(m - score);                                  \
+                lx[t] = lx[t] * corr + 1.0;                                   \
+                [[unroll]]                                                    \
+                for (int j = 0; j < 8; ++j) { acc[t][j] *= corr; }            \
+                if (VFOLD != 0) { acorr[t] *= corr; }                         \
+                mx[t] = score;                                                \
+                pnew = 1.0;                                                   \
+            } else {                                                          \
+                pnew = exp(score - m);                                        \
+                lx[t] += pnew;                                                \
+            }                                                                 \
+            if (VFOLD != 0) {                                                 \
+                float pd = pnew * dv;                                         \
+                acorr[t] += pd;                                               \
+                acc[t][0] = fma(nv[0], pd, acc[t][0]);                        \
+                acc[t][1] = fma(nv[1], pd, acc[t][1]);                        \
+                acc[t][2] = fma(nv[2], pd, acc[t][2]);                        \
+                acc[t][3] = fma(nv[3], pd, acc[t][3]);                        \
+                acc[t][4] = fma(nv[4], pd, acc[t][4]);                        \
+                acc[t][5] = fma(nv[5], pd, acc[t][5]);                        \
+                acc[t][6] = fma(nv[6], pd, acc[t][6]);                        \
+                acc[t][7] = fma(nv[7], pd, acc[t][7]);                        \
+            } else {                                                          \
+                float vvv[8];                                                 \
+                deq8(b4v, dv, vvv);                                           \
+                [[unroll]]                                                    \
+                for (int j = 0; j < 8; ++j) { acc[t][j] += pnew * vvv[j]; }   \
+            }                                                                 \
+        }                                                                     \
+    }
+
+// Stage [K0,K1) in BK tiles and run the key body over each tile.
+#define SEGMENT(K0, K1, MODE)                                                 \
+    for (uint kt = (K0); kt < (K1); kt += BK) {                               \
+        uint kend = min(kt + BK, (K1));                                       \
+        uint nw = (kend - kt) * KW;                                           \
+        uint gbase = kvbase + kt * KW;                                        \
+        for (uint i = tid; i < nw; i += WG) {                                 \
+            sk[i] = kc[gbase + i];                                            \
+            sv[i] = vc[gbase + i];                                            \
+        }                                                                     \
+        barrier();                                                            \
+        uint n = kend - kt;                                                   \
+        if ((MODE) == 0 && KEYS2 != 0) {                                      \
+            uint i = 0u;                                                      \
+            for (; i + 2u <= n; i += 2u) {                                    \
+                KEY_WORK(i, 0u, 0)                                            \
+                KEY_WORK(i + 1u, 0u, 0)                                       \
+            }                                                                 \
+            for (; i < n; ++i) { KEY_WORK(i, 0u, 0) }                         \
+        } else {                                                              \
+            for (uint i = 0u; i < n; ++i) { KEY_WORK(i, kt + i, MODE) }       \
+        }                                                                     \
+        barrier();                                                            \
+    }
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint lane = tid & 15u;
+    uint cl = tid >> 4u;
+    uint head = gl_WorkGroupID.x;
+    uint qblk = gl_WorkGroupID.y + p.qblk0;
+
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = head / n_rep;
+    uint qbase = p.q0 + qblk * BQ;
+    uint qend = min(p.q0 + p.n_q, qbase + BQ);
+    if (qbase >= qend) {
+        return;
+    }
+    uint qlast = qend - 1u;
+
+    uint blk = lane >> 2u;
+    uint g = lane & 3u;
+    uint dim_lo = 32u * blk + 4u * g;
+    uint dim_hi = dim_lo + 16u;
+    uint hd = p.hd;
+
+    float qreg[QPT][8];
+    float acc[QPT][8];
+    float acorr[QPT];
+    float sqv[QPT];
+    float mx[QPT];
+    float lx[QPT];
+    float tauv[QPT];
+
+    [[unroll]]
+    for (int t = 0; t < QPT; ++t) {
+        uint qi = qbase + cl * uint(QPT) + uint(t);
+        mx[t] = (p.sink_stride == 0u) ? sinkv[head]
+                                      : sinkv[(qi - p.q0) * p.sink_stride + head];
+        lx[t] = 1.0;
+        tauv[t] = 1.0;
+        acorr[t] = 0.0;
+        sqv[t] = 0.0;
+        [[unroll]]
+        for (int j = 0; j < 8; ++j) {
+            acc[t][j] = 0.0;
+            qreg[t][j] = 0.0;
+        }
+        if (qi < qend) {
+            uint qr = ((qi - p.q0) * p.n_heads + head) * hd;
+            qreg[t][0] = qv[qr + dim_lo + 0u];
+            qreg[t][1] = qv[qr + dim_hi + 0u];
+            qreg[t][2] = qv[qr + dim_lo + 1u];
+            qreg[t][3] = qv[qr + dim_hi + 1u];
+            qreg[t][4] = qv[qr + dim_lo + 2u];
+            qreg[t][5] = qv[qr + dim_hi + 2u];
+            qreg[t][6] = qv[qr + dim_lo + 3u];
+            qreg[t][7] = qv[qr + dim_hi + 3u];
+            // sum of the lane's 8 q dims, for the nibble-space dot
+            sqv[t] = qreg[t][0] + qreg[t][1] + qreg[t][2] + qreg[t][3]
+                   + qreg[t][4] + qreg[t][5] + qreg[t][6] + qreg[t][7];
+            float posp1 = float(qi + 1u);
+            if (posp1 > float(p.tau_floor)) {
+                tauv[t] = 1.0 + p.tau_alpha * log(posp1 / float(p.tau_floor));
+            }
+        }
+    }
+
+    float inv_scale = 1.0 / p.scale;
+    for (uint i = tid; i < BQ * 16u; i += WG) {
+        uint qq = i / 16u;
+        uint j = i % 16u;
+        uint qi = qbase + qq;
+        float v = 0.0;
+        if (qi < qend) {
+            uint rb = (p.r_stride == 0u) ? 0u : (qi - p.q0) * p.r_stride;
+            v = rq[rb + head * 16u + j] * inv_scale;
+        }
+        sr[i] = v;
+    }
+    barrier();
+
+    uint kvbase = (kv * p.max_keys) * KW;
+    uint nk = min(p.n_keys, qlast + 1u);
+
+#if SPLIT
+    // A key needs the relative bias only when some query in this block is
+    // closer than p.extent, and the causal test only from the block start on.
+    uint kA = (qbase > p.extent) ? min(qbase - p.extent, nk) : 0u;
+    uint kB = min(qbase, nk);
+    SEGMENT(0u, kA, 0)
+    SEGMENT(kA, kB, 1)
+    SEGMENT(kB, nk, 2)
+#else
+    SEGMENT(0u, nk, 2)
+#endif
+
+    [[unroll]]
+    for (int t = 0; t < QPT; ++t) {
+        uint qi = qbase + cl * uint(QPT) + uint(t);
+        if (qi < qend) {
+            float inv = 1.0 / lx[t];
+            float c = (VFOLD != 0) ? 8.0 * acorr[t] : 0.0;
+            uint orow = ((qi - p.q0) * p.n_heads + head) * hd;
+            ov[orow + dim_lo + 0u] = (acc[t][0] - c) * inv;
+            ov[orow + dim_hi + 0u] = (acc[t][1] - c) * inv;
+            ov[orow + dim_lo + 1u] = (acc[t][2] - c) * inv;
+            ov[orow + dim_hi + 1u] = (acc[t][3] - c) * inv;
+            ov[orow + dim_lo + 2u] = (acc[t][4] - c) * inv;
+            ov[orow + dim_hi + 2u] = (acc[t][5] - c) * inv;
+            ov[orow + dim_lo + 3u] = (acc[t][6] - c) * inv;
+            ov[orow + dim_hi + 3u] = (acc[t][7] - c) * inv;
+        }
+    }
+}
