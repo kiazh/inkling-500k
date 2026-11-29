@@ -1,0 +1,9 @@
+name,kind,pruned_entries,removed_MB,store_after_MB,selection_share_removed,visits_with_a_pruned_expert,visits_untouched,mean_survivors_of_top8,visits_ge6_survivors,visits_ge4_survivors,core_entries,outer_entries
+global_cold_25_by_count,global,768,1813.74,5437.569,0.002654,0.020504,0.979496,7.9788,1.0,1.0,359,409
+global_cold_25_by_count_per_byte,global_density,768,1866.077,5385.232,0.002654,0.020042,0.979958,7.9788,1.0,1.0,372,396
+layer_cold_25,per_layer,768,1812.827,5438.482,0.003305,0.02558,0.97442,7.9736,0.9999,1.0,384,384
+core_cold_25,core_only,384,931.794,6319.514,0.001368,0.010549,0.989451,7.9891,0.9999,1.0,384,0
+global_cold_50_by_count,global,1536,3640.253,3611.056,0.035148,0.209784,0.790216,7.7188,0.9866,0.9976,653,883
+global_cold_50_by_count_per_byte,global_density,1536,3681.31,3569.999,0.035675,0.211168,0.788832,7.7146,0.9855,0.9977,665,871
+layer_cold_50,per_layer,1536,3625.654,3625.654,0.0417,0.255934,0.744066,7.6664,0.9856,0.9987,768,768
+core_cold_50,core_only,768,1883.91,5367.399,0.025621,0.167722,0.832278,7.795,0.9942,0.9997,768,0

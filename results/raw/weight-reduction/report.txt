@@ -1,0 +1,117 @@
+Inkling 2 Mini 500K weight-reduction analysis (CPU only)
+==================================================================
+trace tokens 316, visits/token 48, selections/token 384
+GGUF: 26.07B params total, 3.14B active, 2.21B active-no-head
+GGUF bytes 8.474 GB, bpw total 2.600, bpw active 4.273
+weights/token from visit accounting: 2810.7 MB
+
+100 tok/s byte budget: 2550 MB at 255 GB/s, 3120 MB at 312 GB/s
+
+per-layer expert traffic (full 48-visit model)
+layer  visits  distinct  exp_MiB  share_sel  share_bytes  MB/token  top64
+    0       1        98     1.70     0.0208       0.0155     14.27  0.9723
+    1       1       102     1.70     0.0208       0.0155     14.27  0.9604
+    2       1       110     1.70     0.0208       0.0155     14.27  0.9237
+    3       1       116     1.70     0.0208       0.0155     14.27  0.9272
+    4       1       115     1.70     0.0208       0.0155     14.27  0.9150
+    5       1       110     2.73     0.0208       0.0249     22.89  0.9545
+    6       3       114     1.70     0.0625       0.0465     42.80  0.9314
+    7       3       110     2.02     0.0625       0.0552     50.76  0.9586
+    8       3       110     2.73     0.0625       0.0746     68.68  0.9702
+    9       3        99     2.89     0.0625       0.0789     72.66  0.9765
+   10       3       106     2.18     0.0625       0.0595     54.74  0.9655
+   11       3       112     2.89     0.0625       0.0789     72.66  0.9694
+   12       3       104     2.02     0.0625       0.0552     50.76  0.9528
+   13       3       100     2.02     0.0625       0.0552     50.76  0.9760
+   14       3       106     2.02     0.0625       0.0552     50.76  0.9655
+   15       3       112     2.18     0.0625       0.0595     54.74  0.9694
+   16       3       104     2.33     0.0625       0.0638     58.72  0.9528
+   17       3       100     2.89     0.0625       0.0789     72.66  0.9760
+   18       1        98     2.73     0.0208       0.0249     22.89  0.9723
+   19       1       102     3.05     0.0208       0.0278     25.55  0.9604
+   20       1       110     2.33     0.0208       0.0213     19.57  0.9237
+   21       1       116     2.33     0.0208       0.0213     19.57  0.9272
+   22       1       115     2.18     0.0208       0.0198     18.25  0.9150
+   23       1       110     2.33     0.0208       0.0213     19.57  0.9545
+
+prune plans
+plan                                    cuts    rm_MB    store  sel_loss untouched  mean_sv   >=6sv  core outer
+global_cold_25_by_count                  768   1813.7   5437.6    0.0027    0.9795     7.98   1.000   359   409
+global_cold_25_by_count_per_byte         768   1866.1   5385.2    0.0027    0.9800     7.98   1.000   372   396
+layer_cold_25                            768   1812.8   5438.5    0.0033    0.9744     7.97   1.000   384   384
+core_cold_25                             384    931.8   6319.5    0.0014    0.9895     7.99   1.000   384     0
+global_cold_50_by_count                 1536   3640.3   3611.1    0.0351    0.7902     7.72   0.987   653   883
+global_cold_50_by_count_per_byte        1536   3681.3   3570.0    0.0357    0.7888     7.71   0.985   665   871
+layer_cold_50                           1536   3625.7   3625.7    0.0417    0.7441     7.67   0.986   768   768
+core_cold_50                             768   1883.9   5367.4    0.0256    0.8323     7.80   0.994   768     0
+  rank histogram of pruned selections, global_cold_50_by_count: {'0': 135, '1': 148, '2': 263, '3': 339, '4': 484, '5': 719, '6': 995, '7': 1182}
+  layers touched: {'0': 85, '1': 74, '2': 71, '3': 70, '4': 68, '5': 78, '6': 41, '7': 49, '8': 63, '9': 62, '10': 53, '11': 58, '12': 48, '13': 60, '14': 53, '15': 58, '16': 48, '17': 60, '18': 83, '19': 74, '20': 66, '21': 68, '22': 68, '23': 78}
+  rank histogram of pruned selections, global_cold_50_by_count_per_byte: {'0': 140, '1': 157, '2': 292, '3': 350, '4': 482, '5': 714, '6': 1009, '7': 1185}
+  layers touched: {'0': 80, '1': 72, '2': 61, '3': 64, '4': 59, '5': 85, '6': 40, '7': 47, '8': 69, '9': 67, '10': 53, '11': 60, '12': 47, '13': 58, '14': 51, '15': 58, '16': 49, '17': 66, '18': 87, '19': 77, '20': 71, '21': 69, '22': 68, '23': 78}
+  rank histogram of pruned selections, layer_cold_50: {'0': 116, '1': 188, '2': 344, '3': 428, '4': 602, '5': 878, '6': 1183, '7': 1321}
+  layers touched: {'0': 64, '1': 64, '2': 64, '3': 64, '4': 64, '5': 64, '6': 64, '7': 64, '8': 64, '9': 64, '10': 64, '11': 64, '12': 64, '13': 64, '14': 64, '15': 64, '16': 64, '17': 64, '18': 64, '19': 64, '20': 64, '21': 64, '22': 64, '23': 64}
+  rank histogram of pruned selections, core_cold_50: {'0': 37, '1': 69, '2': 214, '3': 249, '4': 369, '5': 594, '6': 708, '7': 869}
+  layers touched: {'6': 50, '7': 63, '8': 71, '9': 70, '10': 68, '11': 61, '12': 59, '13': 70, '14': 68, '15': 61, '16': 58, '17': 69}
+
+head
+  candidate_list k/clusters=8192       10.03 MB   0.110 ms@91  0.039 ms@255
+  candidate_list k/clusters=16384      20.05 MB   0.220 ms@91  0.079 ms@255
+  candidate_list k/clusters=32768      40.11 MB   0.441 ms@91  0.157 ms@255
+  candidate_list k/clusters=65536      80.21 MB   0.881 ms@91  0.315 ms@255
+  candidate_list k/clusters=100000    122.40 MB   1.345 ms@91  0.480 ms@255
+  hierarchy      k/clusters=512         4.47 MB   0.049 ms@91  0.018 ms@255
+  hierarchy      k/clusters=1024        3.18 MB   0.035 ms@91  0.012 ms@255
+  hierarchy      k/clusters=2048        3.47 MB   0.038 ms@91  0.014 ms@255
+
+measured-attention time model (scan-inclusive attention per global visit)
+ ps visits         kv     w_MB   attn_ms   tok255   tok312
+  3     48      dense   2810.7     18.07     34.4     36.9
+  2     36      dense   2120.4     13.55     45.7     49.1
+  1     24      dense   1430.1      9.04     68.3     73.4
+  2     36    union10   2120.4      9.93     54.8     59.8
+  2     36    union25   2120.4     13.49     45.9     49.3
+  1     24    union10   1430.1      6.62     81.8     89.3
+  1     24    union25   1430.1      8.99     68.5     73.6
+  1     24    union10   1224.1      6.62     87.6     94.8
+  1     24     union5   1224.1      6.36     89.6     97.3
+  1     24 union5_1bit   1224.1      4.74    104.8    115.4
+  2     36    union10   1914.4      9.93     57.3     62.2
+
+head candidate-list prior on the real 499,995-token prompt: {'8192': {'covered': 0.9826638266382663, 'distinct': 14448}, '16384': {'covered': 1.0, 'distinct': 14448}, '32768': {'covered': 1.0, 'distinct': 14448}, '65536': {'covered': 1.0, 'distinct': 14448}, '100000': {'covered': 1.0, 'distinct': 14448}, 'n_tokens': 499995}
+
+training cost model (6ND student + 2ND teacher forward, H100 989 TFLOP/s)
+   20B tok   8 GPUs  MFU 25%     3.8 wall days  $   1805
+   20B tok  16 GPUs  MFU 30%     1.6 wall days  $   1504
+   20B tok   8 GPUs  MFU 15%     6.3 wall days  $   3609
+   50B tok   8 GPUs  MFU 25%     9.4 wall days  $   4512
+   50B tok  16 GPUs  MFU 30%     3.9 wall days  $   3760
+   50B tok   8 GPUs  MFU 15%    15.7 wall days  $   9024
+  100B tok   8 GPUs  MFU 25%    18.8 wall days  $   9024
+  100B tok  16 GPUs  MFU 30%     7.8 wall days  $   7520
+  100B tok   8 GPUs  MFU 15%    31.3 wall days  $  18047
+
+ladder (255 GB/s byte model + measured attention for sparse steps)
+  current 3-pass, dense KV, full head        w=  2810.7  attn=18.07 ms  total= 29.09 ms   34.4 /  36.9 tok/s
+  + 32K head candidate list                  w=  2604.7  attn=18.07 ms  total= 28.28 ms   35.4 /  37.9 tok/s
+  + top-6 experts (prune 50%)                w=  2374.7  attn=18.07 ms  total= 27.38 ms   36.5 /  38.9 tok/s
+  1-pass student, dense KV                   w=  1224.1  attn= 9.04 ms  total= 13.84 ms   72.3 /  77.2 tok/s
+  1-pass + 25% per-head sparse KV            w=  1224.1  attn= 8.99 ms  total= 13.80 ms   72.5 /  77.4 tok/s
+  1-pass + 10% q2 sparse KV                  w=  1224.1  attn= 6.62 ms  total= 11.42 ms   87.6 /  94.8 tok/s
+  1-pass + 5% 1-bit selector                 w=  1224.1  attn= 4.74 ms  total=  9.54 ms  104.8 / 115.4 tok/s
+loop model (pure byte ceiling, no scan cost; see the time model above)
+ ps visits      w_MB     kv_MB    variant  total_MB   tok255   tok312
+  3     48    2810.7    4655.2      dense    7465.9     34.2     41.8
+  2     36    2120.4    3491.4      dense    5611.8     45.4     55.6
+  1     24    1430.1    2327.6      dense    3757.7     67.9     83.0
+  2     36    2120.4     805.1    union10    2925.5     87.2    106.6
+  2     36    2120.4    1723.4    union25    3843.7     66.3     81.2
+  2     36    2120.4     707.0     union5    2827.4     90.2    110.3
+  2     36    2120.4     954.5 union5_1bit    3074.9     82.9    101.5
+  1     24    1430.1     536.7    union10    1966.8    129.7    158.6
+  1     24    1430.1    1148.9    union25    2579.0     98.9    121.0
+  1     24    1430.1     471.3     union5    1901.4    134.1    164.1
+  1     24    1430.1     636.4 union5_1bit    2066.4    123.4    151.0
+  2     36    1914.4    3491.4    head32k    5405.8     47.2     57.7
+  2     36    1914.4     805.1 head32k+union10    2719.6     93.8    114.7
+  1     24    1224.1    2327.6    head32k    3551.7     71.8     87.8
+  1     24    1224.1     536.7 head32k+union10    1760.9    144.8    177.2
