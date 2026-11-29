@@ -848,6 +848,93 @@ mod engine {
         states: Buf,
     }
 
+    /// Two pre-allocated command buffers so the next token's recording overlaps
+    /// the current token's GPU execution. The input embedding is written only
+    /// after the previous token's argmax is known, just before submission.
+    struct TokPipe {
+        pool: ash::vk::CommandPool,
+        cmds: [vk::CommandBuffer; 2],
+        x0h: [Buf; 2],
+        idxh: [Buf; 2],
+        cnth: [Buf; 2],
+        cur: usize,
+        pending: Option<usize>,
+        rec_ms: [f64; 2],
+        submitted: [Option<Instant>; 2],
+    }
+
+    impl TokPipe {
+        fn new(gpu: &Gpu) -> Result<Self> {
+            let pool = unsafe {
+                gpu.device.create_command_pool(
+                    &ash::vk::CommandPoolCreateInfo::default()
+                        .queue_family_index(gpu.qfam)
+                        .flags(ash::vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER), None)?
+            };
+            let cmds = unsafe {
+                gpu.device.allocate_command_buffers(
+                    &ash::vk::CommandBufferAllocateInfo::default()
+                        .command_pool(pool)
+                        .level(ash::vk::CommandBufferLevel::PRIMARY)
+                        .command_buffer_count(2))?
+            };
+            let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER
+                | ash::vk::BufferUsageFlags::TRANSFER_SRC
+                | ash::vk::BufferUsageFlags::TRANSFER_DST;
+            let x0h = [gpu.create_buffer(9216, usage, true)?, gpu.create_buffer(9216, usage, true)?];
+            let idxh = [gpu.create_buffer(4, usage, true)?, gpu.create_buffer(4, usage, true)?];
+            let cnth = [gpu.create_buffer(16, usage, true)?, gpu.create_buffer(16, usage, true)?];
+            Ok(Self { pool, cmds: [cmds[0], cmds[1]], x0h, idxh, cnth, cur: 0,
+                pending: None, rec_ms: [0.0; 2], submitted: [None; 2] })
+        }
+
+        #[allow(clippy::too_many_arguments)]
+        fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
+            p_fast: &[Option<Pipe>], p_comb: &Pipe, head: &HeadStatic,
+            q0: usize, token_idx: usize, use_fast: bool) -> Result<()> {
+            let i = self.cur;
+            let t = Instant::now();
+            unsafe {
+                gpu.device.begin_command_buffer(self.cmds[i],
+                    &ash::vk::CommandBufferBeginInfo::default()
+                        .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
+            }
+            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, head,
+                &self.x0h[i], &self.idxh[i], &self.cnth[i], q0, token_idx, use_fast);
+            unsafe { gpu.device.end_command_buffer(self.cmds[i])?; }
+            self.rec_ms[i] = t.elapsed().as_secs_f64() * 1e3;
+            Ok(())
+        }
+
+        fn commit(&mut self, gpu: &Gpu, xs: &[f32]) -> Result<()> {
+            let i = self.cur;
+            map_write(gpu, &self.x0h[i], &f32_bytes(xs))?;
+            unsafe {
+                let submit = ash::vk::SubmitInfo::default().command_buffers(std::slice::from_ref(&self.cmds[i]));
+                gpu.device.queue_submit(gpu.queue, &[submit], ash::vk::Fence::null())?;
+            }
+            self.submitted[i] = Some(Instant::now());
+            self.pending = Some(i);
+            self.cur ^= 1;
+            Ok(())
+        }
+
+        fn wait(&mut self, gpu: &Gpu) -> Result<(u32, [u32; 4], f64, f64)> {
+            let i = self.pending.ok_or_else(|| anyhow::anyhow!("no pending token"))?;
+            unsafe { gpu.device.queue_wait_idle(gpu.queue)?; }
+            let wall = self.submitted[i].map(|t| t.elapsed().as_secs_f64() * 1e3).unwrap_or(0.0);
+            self.submitted[i] = None;
+            let out = u32::from_le_bytes(map_read(gpu, &self.idxh[i], 4)?.try_into().unwrap());
+            let c = map_read(gpu, &self.cnth[i], 16)?;
+            let cnt = [u32::from_le_bytes(c[0..4].try_into().unwrap()),
+                u32::from_le_bytes(c[4..8].try_into().unwrap()),
+                u32::from_le_bytes(c[8..12].try_into().unwrap()),
+                u32::from_le_bytes(c[12..16].try_into().unwrap())];
+            self.pending = None;
+            Ok((out, cnt, self.rec_ms[i], wall))
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn record_token(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, head: &HeadStatic,
@@ -1148,70 +1235,76 @@ mod engine {
         for (qi, q) in questions.iter().enumerate() {
             let kv_before = pos as u64 * (4 * NKV as u64 * 80);
             eprintln!("\n== q{}/{} {}: {} ({} tokens, pos {pos}) ==", qi + 1, questions.len(), q.id, q.text, q.ids.len());
-            let mut run_one = |tok: u32| -> Result<(u32, f64, f64, [u32; 4])> {
-                let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
-                map_write(&gpu, &x0h, &f32_bytes(&xs))?;
-                let (rec, gpu_ms) = gpu.run_timed(|cmd| {
-                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &head,
-                        &x0h, &idxh, &cnth, pos, token_idx, use_fast);
-                })?;
-                let out = u32::from_le_bytes(map_read(&gpu, &idxh, 4)?.try_into().unwrap());
-                let c = map_read(&gpu, &cnth, 16)?;
-                let cnt = [u32::from_le_bytes(c[0..4].try_into().unwrap()),
-                    u32::from_le_bytes(c[4..8].try_into().unwrap()),
-                    u32::from_le_bytes(c[8..12].try_into().unwrap()),
-                    u32::from_le_bytes(c[12..16].try_into().unwrap())];
-                pos += 1; token_idx += 1;
-                Ok((out, rec, gpu_ms, cnt))
-            };
+            let base_pos = pos;
+            let base_tok = token_idx;
+            let total_steps = q.ids.len() + decode_n; // q prefill + decode + flush
+            let mut tp = TokPipe::new(&gpu)?;
+            let mut ctot = [0u64; 4];
             let t_start = Instant::now();
             let mut first = 0u32;
-            let mut recs = Vec::new();
-            let mut gpus = Vec::new();
-            let mut ctot = [0u64; 4];
-            for (i, &id) in q.ids.iter().enumerate() {
-                let (out, rec, gms, c) = run_one(id)?;
-                recs.push(rec); gpus.push(gms);
-                for k in 0..4 { ctot[k] += c[k] as u64; }
-                if i + 1 == q.ids.len() { first = out; }
-            }
-            let ttft = t_start.elapsed().as_secs_f64() * 1e3;
-            eprintln!("  question prefill {} tok: TTFT {:.0} ms, first answer tok {first}", q.ids.len(), ttft);
-            let mut out_ids = vec![first];
+            let mut ttft = 0.0f64;
+            let mut out_ids: Vec<u32> = Vec::new();
             let mut text = String::new();
-            if let Some(d) = stream.as_mut() {
-                let piece = d.push(first); print!("{piece}");
-                use std::io::Write as _; let _ = std::io::stdout().flush();
-                text.push_str(&piece);
-            } else { println!("TOKEN {first}"); }
-            let t_dec = Instant::now();
-            let mut dec_ms = Vec::new();
-            for s in 1..decode_n {
-                let (out, rec, gms, c) = run_one(out_ids[s - 1])?;
-                recs.push(rec); gpus.push(gms);
-                for k in 0..4 { ctot[k] += c[k] as u64; }
-                dec_ms.push((rec + gms) as f64);
-                out_ids.push(out);
-                if let Some(d) = stream.as_mut() {
-                    let piece = d.push(out); print!("{piece}");
-                    use std::io::Write as _; let _ = std::io::stdout().flush();
-                    text.push_str(&piece);
-                } else { println!("TOKEN {out}"); }
-                if s % 32 == 0 {
-                    eprintln!("  decode {s}/{decode_n}: {:.1} ms last, {:.2} tok/s mean, cold {:.1} MB/tok",
-                        rec + gms, s as f64 / t_dec.elapsed().as_secs_f64(),
-                        ctot[3] as f64 * 4.0 / 1e6 / (s + 1) as f64);
+            let mut t_dec = Instant::now();
+            let mut dec_ms: Vec<f64> = Vec::new();
+            let mut dec_wall = 0.0f64;
+            {
+                let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
+                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &head,
+                    base_pos, base_tok, use_fast)?;
+                tp.commit(&gpu, &xs)?;
+            }
+            for step in 0..total_steps {
+                let next = step + 1;
+                if next < total_steps {
+                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &head,
+                        base_pos + next, base_tok + next, use_fast)?;
+                }
+                let (out, cnt, rec, wall) = tp.wait(&gpu)?;
+                for k in 0..4 { ctot[k] += cnt[k] as u64; }
+                if step == q.ids.len() - 1 {
+                    first = out;
+                    ttft = t_start.elapsed().as_secs_f64() * 1e3;
+                    out_ids.push(first);
+                    if let Some(d) = stream.as_mut() {
+                        let piece = d.push(first); print!("{piece}");
+                        use std::io::Write as _; let _ = std::io::stdout().flush();
+                        text.push_str(&piece);
+                    } else { println!("TOKEN {first}"); }
+                    eprintln!("  question prefill {} tok: TTFT {:.0} ms, first answer tok {first}",
+                        q.ids.len(), ttft);
+                    t_dec = Instant::now();
+                } else if step > q.ids.len() - 1 {
+                    if step < total_steps - 1 {
+                        out_ids.push(out);
+                        dec_ms.push(wall);
+                        if let Some(d) = stream.as_mut() {
+                            let piece = d.push(out); print!("{piece}");
+                            use std::io::Write as _; let _ = std::io::stdout().flush();
+                            text.push_str(&piece);
+                        } else { println!("TOKEN {out}"); }
+                    }
+                    if step % 32 == 0 || step + 1 == total_steps - 1 {
+                        eprintln!("  decode {}/{decode_n}: {:.1} ms, rec {:.1} ms, {:.2} tok/s mean, cold {:.1} MB/tok",
+                            out_ids.len().saturating_sub(1), wall, rec,
+                            out_ids.len().saturating_sub(1) as f64 / t_dec.elapsed().as_secs_f64().max(1e-9),
+                            ctot[3] as f64 * 4.0 / 1e6 / (q.ids.len() + out_ids.len()) as f64);
+                    }
+                    if step + 1 == total_steps - 1 { dec_wall = t_dec.elapsed().as_secs_f64(); }
+                }
+                if next < total_steps {
+                    let next_in = if next < q.ids.len() { q.ids[next] } else { out };
+                    let xs = load_x_ids(&g, t_embd, &tok_norm, &[next_in], eps)?;
+                    tp.commit(&gpu, &xs)?;
                 }
             }
+            pos = base_pos + total_steps;
+            token_idx = base_tok + total_steps;
             if let Some(d) = stream.as_mut() {
                 let piece = d.flush(); print!("{piece}");
                 use std::io::Write as _; let _ = std::io::stdout().flush();
                 text.push_str(&piece);
             }
-            let last = *out_ids.last().unwrap();
-            let (_, _, _, cf) = run_one(last)?;
-            for k in 0..4 { ctot[k] += cf[k] as u64; }
-            let dec_wall = t_dec.elapsed().as_secs_f64();
             let n_dec = out_ids.len();
             let tok_s = (n_dec - 1) as f64 / dec_wall;
             let kv_after = pos as u64 * (4 * NKV as u64 * 80);
@@ -1219,13 +1312,13 @@ mod engine {
             eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
                 n_dec as f64 - 1.0, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95));
             eprintln!("  cache: hits {} misses {} evictions {} cold {:.2} MB ({:.2} MB/tok)",
-                ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len()) as f64);
+                ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64);
             transcript.push_str(&format!("## {} — {}\n\n```\n{}\n```\n\n", q.id, q.text, text.trim()));
             transcript.push_str(&format!("- question {} tokens, answer {n_dec}; TTFT {ttft:.0} ms\n", q.ids.len()));
             transcript.push_str(&format!("- decode {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms\n",
                 pct(&dec_ms, 0.5), pct(&dec_ms, 0.95)));
             transcript.push_str(&format!("- cache: hits {}, misses {}, evictions {}, cold {:.2} MB ({:.2} MB/tok)\n",
-                ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len()) as f64));
+                ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64));
             transcript.push_str(&format!("- KV +{:.2} MB, end pos {pos}; allocated {:.2} GB\n\n",
                 (kv_after - kv_before) as f64 / 1e6,
                 gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9));
