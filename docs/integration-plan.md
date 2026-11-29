@@ -29,31 +29,36 @@ physics, is why the current 500K decode is 0.22 tok/s.
 | Stage | 500K decode |
 |---|---:|
 | Before integration | 0.218 tok/s (4,587 ms/token) |
-| **After integration** | **3.13 tok/s (320 ms/token)** |
+| After integration pass | 3.13 tok/s (320 ms/token) |
+| **After two-pass attention** | **4.05 tok/s (236 ms/token)** |
 | Gate | 25 tok/s (40 ms/token) |
 
-The integration pass attacked all four causes and won **14.4x**:
+The integration pass attacked all four causes and won **14.4x**: expert bank (98.2-98.8%
+hit, 11.0-16.6 MB/token cold), graph48 `attn_fast` ported (2.50x A/B), top-8 grouping on
+GPU (host 0.9-1.0 ms/token), one expert copy per layer. Device 8.31 GB of 9.5.
 
-1. **Expert streaming** -> 4 GiB hot-expert bank, 98.2-98.8% hit, 11.0-16.6 MB/token cold.
-2. **Prefill attention kernel** -> graph48 `attn_fast` ported; A/B 1.75 -> 4.38 tok/s (2.50x).
-3. **Host-side grouping** -> on the GPU; host recording 0.9-1.0 ms/token.
-4. **48 visits** -> the bank stores each expert once, so the three passes never re-read host.
+Two-pass attention then cut attention **260 -> 44.8 ms** at cos 1.000000000:
 
-Device 8.27 GB of 9.5. Verified at cos 1.000000000 against the slow path.
+| Pass | ms | What it does |
+|---|---:|---|
+| A `attn_scores` | **1.32** | one thread per (kv head, key), 3 Q-head scores per q4 key |
+| B1 `attn_stats` + B2 reduce | 0.41 | block max/sumexp, per-head reduce + sink |
+| B3 `attn_vsum` | **3.78** | 2 kv heads x 8192-key chunks, 2 dims/thread |
+| B4 reduce | 0.10 | |
+| **8 visits** | **44.8** | gate was 40 |
 
-**The remaining bottleneck is one kernel.** `attn_fast` issues one
-`subgroupClusteredAdd` per key: 8 global visits x 24 heads x 499,995 keys =
-**96M reductions per token**, running at ~20 GB/s = **~260 ms of the 320 ms token**.
-The 48-slot visit graph is the other ~60 ms.
+**The bottleneck has moved to the visit graph: ~190 ms of the 236 ms token.** That is
+~4.0 ms per visit, against graph48's **0.53 ms per visit** (25.28 ms for all 48 visits).
+A 7.5x per-visit gap is the next lever, and it is worth more than attention now.
 
-So 25 tok/s needs two specific builds, both already proven in graph48:
+| Fix | Now | Target | Token | tok/s |
+|---|---:|---:|---:|---:|
+| Visit fusion | 190 ms | 30 ms | 76 ms | 13.2 |
+| + attention V-sum | 45 ms | 20 ms | 51 ms | 19.6 |
+| + both at target | 20 + 20 | 40 ms | **25.0** |
 
-- **reduction-free two-pass attention**: write scores to a buffer, then a segmented
-  softmax + weighted sum. 96M keys x 4 B = 384 MB written and read back = ~3 ms of traffic
-  at 255 GB/s, versus 260 ms of serialised reductions.
-- **visit fusion**: graph48's one-command-buffer structure applied across the 48 visits.
-
-Target: ~20 ms attention + ~20 ms visits = 40 ms = **25 tok/s**. That is the gate.
+Attention alone is no longer enough; visits alone are no longer enough. Both land at the
+gate, which is exactly why they were paired in the plan.
 
 ## 3. The composite projection
 

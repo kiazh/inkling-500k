@@ -79,6 +79,20 @@ byte 2). Dynamic FFN now matches the validated prefill path at cos 1.0, max_abs 
 visit graph is the other ~60 ms. 25 tok/s needs a **reduction-free two-pass attention
 (~20 ms)** plus **graph48-style visit fusion (~20 ms)**; neither is in this binary.
 
+**Two-pass attention built (`a80f7c5`): 260 -> 44.8 ms/token, decode 4.05 tok/s.**
+Per visit (best of 5 at 499,995 keys): `attn_scores` **1.32 ms** (one thread per
+(kv-head, key), 3 Q-head scores per 80 B q4 key); `attn_stats` 0.32 (block max/sumexp);
+`attn_stats_reduce` 0.09 + sink; `attn_vsum` **3.78 ms** (128-thread WG per 2 kv x 8192-key
+chunk, 2 dims/thread, 512 weights in shared); `attn_vsum_reduce` 0.10. One visit 5.60 ms,
+**8 global visits 44.8 ms** - misses the 40 ms gate by 12%. Correctness: `fast2 vs fast1`
+**max_abs 5.186e-5, cos 1.000000000**. Integrated full 499,995 decode: **4.05 tok/s,
+236 ms/token** (p50 236, p95 241), device 8.31 GB.
+
+**The bottleneck has moved: the visit graph is now ~190 ms of the 236 ms token**, i.e.
+~4.0 ms per visit against graph48's **0.53 ms per visit** (25.28 ms for 48 visits). That
+7.5x per-visit gap, not attention, is the next lever. Attention's remaining 4.8 ms gap is
+the V sum at ~85 GB/s for 320 MB of q4 V.
+
 ## 0b. CRITICAL CORRECTION: the experts are mixed-type
 
 The earlier "IQ1_S gate/up + Q2_0 down, 5.48 GB, 0.34 GB active" was wrong. The GGUF
@@ -893,10 +907,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    No 50 claim.
 4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** Corrected 500K prefill:
    **151.7 min / 54.9 tok/s, 8.63 GB**. The 16K/32K/64K/128K ladder is invalid (0a2).
-   Real 499,995-token decode: **3.13 tok/s** after the integrated pass (was 0.218; 14.4x),
-   device 8.27 GB, expert-cache hit 98.2-98.8%, cold 11.0-16.6 MB/token. **Gate 25 not met**:
-   `attn_fast` is 96M clustered-add reductions/token, ~260 ms of the 320 ms token. Next:
-   reduction-free two-pass attention + visit fusion. No 50 decode claim.
+   Real 499,995-token decode: **4.05 tok/s** (0.218 -> 3.13 -> 4.05), device 8.31 GB,
+   expert-cache hit 98.2-98.8%, cold 11.0-16.6 MB/token. Two-pass attention: 260 -> 44.8
+   ms/8 visits, cos 1.000000000. **Gate 25 not met.** The 236 ms token is now ~190 ms visit
+   graph (4.0 ms/visit vs graph48's 0.53) + 45 ms attention. Next: visit fusion. No 50 claim.
 5. Sparse KV: real gate done. Per-head 25%: **49.36% union, 1.22% union error, 2.275 GB**;
    q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%.
    **Near-free selector FOUND: 8 B/key query-whitened PQ (pq88w).** 4.82% mean at
