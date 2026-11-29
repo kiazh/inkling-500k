@@ -50,7 +50,9 @@
       "token_position": 3993,
       "token_pos": 3993,
       "depth": 0.007938392413947459,
-      "prefix_fraction": 0.243300989590027
+      "prefix_fraction": 0.243300989590027,
+      "memorisation_risk": "medium",
+      "memorisation_note": "Anna Pavlovna's matchmaking is a well-known opening beat."
     },
     {
       "id": "k02",
@@ -78,7 +80,9 @@
       "token_position": 7609,
       "token_pos": 7609,
       "depth": 0.015289726425542912,
-      "prefix_fraction": 0.4686094332348027
+      "prefix_fraction": 0.4686094332348027,
+      "memorisation_risk": "low",
+      "memorisation_note": "The workbag is a low-salience stage detail."
     },
     {
       "id": "k03",
@@ -106,7 +110,9 @@
       "token_position": 5645,
       "token_pos": 5645,
       "depth": 0.011201808139879244,
-      "prefix_fraction": 0.34332026731782544
+      "prefix_fraction": 0.34332026731782544,
+      "memorisation_risk": "medium",
+      "memorisation_note": "Count Bezukhov's death is a central plot fact."
     },
     {
       "id": "k04",
@@ -134,7 +140,9 @@
       "token_position": 4558,
       "token_pos": 4558,
       "depth": 0.009004008246073916,
-      "prefix_fraction": 0.27596067343529107
+      "prefix_fraction": 0.27596067343529107,
+      "memorisation_risk": "medium",
+      "memorisation_note": "Petersburg as the opening setting is widely known."
     },
     {
       "id": "k05",
@@ -158,7 +166,9 @@
       "token_position": 4127,
       "token_pos": 4127,
       "depth": 0.00820938276574745,
-      "prefix_fraction": 0.2516064773165403
+      "prefix_fraction": 0.2516064773165403,
+      "memorisation_risk": "low",
+      "memorisation_note": "The 40,000-rouble annual cost is a specific number."
     },
     {
       "id": "k06",
@@ -182,7 +192,9 @@
       "token_position": 15393,
       "token_pos": 15393,
       "depth": 0.030678518956482725,
-      "prefix_fraction": 0.9402551085978667
+      "prefix_fraction": 0.9402551085978667,
+      "memorisation_risk": "low",
+      "memorisation_note": "Pierre's return at twenty is a specific age."
     },
     {
       "id": "k07",
@@ -210,7 +222,9 @@
       "token_position": 5589,
       "token_pos": 5589,
       "depth": 0.011093307167301685,
-      "prefix_fraction": 0.33999485927258705
+      "prefix_fraction": 0.33999485927258705,
+      "memorisation_risk": "high",
+      "memorisation_note": "Pierre's illegitimacy is a central family fact."
     },
     {
       "id": "k08",
@@ -239,7 +253,9 @@
       "token_position": 8929,
       "token_pos": 8929,
       "depth": 0.01801273392573816,
-      "prefix_fraction": 0.5520659298290708
+      "prefix_fraction": 0.5520659298290708,
+      "memorisation_risk": "high",
+      "memorisation_note": "Lise as Andrew's wife is a central family fact."
     },
     {
       "id": "k09",
@@ -274,7 +290,9 @@
       "token_position": 2971,
       "token_pos": 2971,
       "depth": 0.005921427474438062,
-      "prefix_fraction": 0.18148374244955662
+      "prefix_fraction": 0.18148374244955662,
+      "memorisation_risk": "low",
+      "memorisation_note": "The Vicomte de Mortemart is a low-salience guest."
     },
     {
       "id": "k10",
@@ -322,7 +340,9 @@
       "token_position": 15072,
       "token_pos": 15072,
       "depth": 0.030032754713895514,
-      "prefix_fraction": 0.9204633080580902
+      "prefix_fraction": 0.9204633080580902,
+      "memorisation_risk": "medium",
+      "memorisation_note": "The opening conversation is famous, but the rubric requires specific details."
     }
   ]
 }
