@@ -2732,3 +2732,28 @@ Harness defect exposed: decode continues after content_model_end_sampling and
 starts a second thinking turn; stop-at-end is a one-line fix.
 Next: 16K Unbound prefill (~5 min) then the four questions at budgets 0/32/96,
 before any 151.7-minute 500K Unbound run. No 500K Unbound claim.
+
+## 2026-11-29 - Unbound v3 loads and answers: clean Paris in 10 tokens, 20.53 tok/s
+
+BF16sink file (8,346,894,272 B) runs. Gate A: --dense-info builds every layer, no blk.0,
+type detection covers Unbound's different packing (L0 q is Q8_0, w=7,962,624, base Q6_K), no
+tensor skipped, first token 371. Gate B (France, 29-id prompt, ctx=1): model emits a proper
+answer turn <|content_text|>Paris<|end_message|><|content_model_end_sampling|> in 10 tokens,
+no translation loop. Base on the same prompt loops through Paris/باريس/Париж. Gate C:
+Unbound 20.53 tok/s, p50 38, p95 41, TTFT 1320 ms vs base 18.67 / 43 / 45 / 1478 - the
+704-tensor file with 40 absent scales is FASTER, not slower.
+
+Two harness bugs found: our decode loop ignores content_model_end_sampling (so the model
+starts a second thinking turn, and a one-line stop fixes it), and the streaming detokenizer
+needs a per-turn reset.
+
+SEPARATELY: I found the loop is ALSO a sampler issue on base. llama.cpp with
+--repeat-penalty 1.15 on the same 17-token France prompt reaches "The capital of France is
+Paris... Paris [end of text]" and terminates; without it, it drifts. The model author's card
+says not to use DRY sampling - DRY is a specific sampler, not standard repeat penalty. That
+conflation cost most of a day. Base file verified pristine (sha256
+2f953a44...07c544 exactly matches the official Unsloth UD-IQ2_XXS, 8,486,237,632 B).
+
+Next: fix the two harness bugs, 16K Unbound prefill + four questions at budgets 0/32/96
+(gate 2/4 verifiable; Rostov answer is FOUR children plus Sonya as ward), then the 500K
+Unbound prefill with trace capture. No 500K Unbound claim, no Q&A claim, no 50 claim.
