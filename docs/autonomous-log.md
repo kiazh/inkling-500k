@@ -1768,3 +1768,26 @@ The decode tail bug is fixed and the 2K decode is coherent. The corrected real 4
 prefill is running now; after it finishes, 16-token validation + 256-token decode. The
 earlier 0.22 tok/s run was on the buggy tail, so it is not the final speed/quality result.
 No new 500K number yet; no 50 claim.
+
+## 2026-11-29 - read-side KV selector: union 49.4%, gate pass at 23%, scan-bound
+
+Offline CPU on the real 128K dump (il=5, 3,072 pairs). The old 58% GQA union at per-head
+25% was the independent-set expectation 1-0.75^3=57.8%, not a measurement. Measured union
+is 49.36% (last query 49.86%), flat at 49.21-49.36% over 8K-129K windows. Per-head exact
+25% union output (exact weights over the union) is 1.22% vs 2.07% own-set, 94.86% union
+mass, 2.275 GB/token: the 50% ideal is met. Byte-feasible q2 per-head 10% is 4.44% mean /
+24.4% worst / p90 8.46 / p99 13.44 at 23.06% union (1.063 GB/token): gate (<=5%, <=60%)
+and 50% ideal pass, 4.3x fewer KV bytes than dense. q2 25% is 1.68% / 11.0% / 49.34%.
+Shared q2 reproduces 5.65% at 25%; shared needs 30% for 4.76%. Per-head allocation (greedy
+within 0.4 pts of exact DP): 3% target 32.39% union / 2.99% / worst 18.1; 5% target 20.25%
+union / 4.97% but kv0/1/5/7 at 5.48/6.43/5.46/6.17 mean (mean-only, not safe); 2% target
+42.57% / 2.00%. The q2 scan is now the bottleneck: 10% per-head attention = 13.24 ms
+(KV 4.17 + scan 9.05) vs 18.07 dense, 25% = 17.99 (a wash), 5% alloc = 12.73. These
+assume an unbuilt 255 GB/s union gather; the only measured sparse gather is 34 GB/s
+(one workgroup, 25% contiguous), so they are a ceiling, not a measurement. On the
+33.8 ms kernel floor that is ~33.9 tok/s at 10%, ~29.2 at 25%, ~34.5 at the 5% alloc; the
+optimistic byte-proportional 1-bit selector at the 5% alloc (27.34% union, 9.48 ms) is
+~38.9. No 50 claim; 50 needs attention <=3.75 ms, i.e. a union near 20% AND a near-free
+scan (or faster experts/dense). CPU only, no GPU job;
+the 500K decode was not touched. Docs/read-sparse.md, raw CSV/JSON, analyzer
+attn-readsel.

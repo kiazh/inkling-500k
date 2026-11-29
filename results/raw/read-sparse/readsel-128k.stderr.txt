@@ -1,0 +1,7 @@
+dump: il=5 nt=128 n_kv_tensor=129280 valid_max=129152 scale=0.088388346 pairs=3072
+dequantized K/V: 529.0 MB each
+search copies built: q2 529.0 MB, q1 529.0 MB
+threads: 6
+union check t=0 kv=0 f=0.25: stamp=66009 hashset=66009 expected_frac=0.51160
+analysis done: 128 queries
+wrote ..\results\raw\read-sparse/{perhead-exact.csv,perhead-q2.csv,shared.csv,kv-curve.csv,allocation.csv,read-sparse.json}

@@ -73,6 +73,10 @@ name = "head-test"
 path = "src/bin/head-test.rs"
 
 [[bin]]
+name = "attn-readsel"
+path = "src/bin/attn-readsel.rs"
+
+[[bin]]
 name = "nvfp4-bench"
 path = "src/bin/nvfp4-bench.rs"
 
