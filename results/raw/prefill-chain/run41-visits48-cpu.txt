@@ -1,0 +1,186 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.26 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 24 layer specs ...
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 1.66 s
+  device memory in use: 1.49 GB
+
+== validation: 16 tokens through 24 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 388.59 ms
+  blk.1 GPU 287.42 ms
+  blk.2 GPU 408.51 ms
+  blk.3 GPU 556.54 ms
+  blk.4 GPU 623.86 ms
+  blk.5 GPU 665.36 ms
+  blk.6 GPU 344.54 ms
+  blk.7 GPU 381.98 ms
+  blk.8 GPU 506.52 ms
+  blk.9 GPU 873.92 ms
+  blk.10 GPU 349.09 ms
+  blk.11 GPU 355.99 ms
+  blk.12 GPU 321.96 ms
+  blk.13 GPU 274.80 ms
+  blk.14 GPU 245.10 ms
+  blk.15 GPU 271.09 ms
+  blk.16 GPU 273.74 ms
+  blk.17 GPU 362.90 ms
+  blk.18 GPU 408.40 ms
+  blk.19 GPU 507.94 ms
+  blk.20 GPU 388.99 ms
+  blk.21 GPU 382.30 ms
+  blk.22 GPU 354.10 ms
+  blk.23 GPU 298.82 ms
+  blk.0  attn self-check max_abs=2.861e-6 rel=3.033e-7 cos=1.000000000
+  blk.0 MoE ids mismatches=0 weight_max=3.783e-10 cos=1.000000000
+  blk.0  worst attn   max_abs=1.645e-5
+  blk.1  attn self-check max_abs=4.530e-6 rel=5.186e-7 cos=1.000000000
+  blk.1 q4 bytes vs CPU pipeline mismatches=2
+  blk.1 MoE ids mismatches=0 weight_max=8.440e-9 cos=1.000000000
+  blk.1  worst attn   max_abs=1.226e-3
+  blk.2  attn self-check max_abs=2.146e-6 rel=2.536e-7 cos=1.000000000
+  blk.2 MoE ids mismatches=0 weight_max=3.129e-10 cos=1.000000000
+  blk.2  worst sink   max_abs=2.766e-5
+  blk.3 attn   n=49152  max_abs=1.687e-2 rel=2.299e-3 cos=0.999999878  FAIL
+  blk.3 gated  n=49152  max_abs=8.691e-3 rel=1.189e-3 cos=0.999999688  FAIL
+  blk.3 O      n=36864  max_abs=1.374e-3 rel=8.082e-4 cos=0.999999755  FAIL
+  blk.3 post   n=36864  max_abs=1.927e-2 rel=4.899e-4 cos=0.999999874  FAIL
+  blk.3 out    n=36864  max_abs=1.477e-2 rel=1.152e-4 cos=0.999999989  FAIL
+  blk.3 ffin   n=36864  max_abs=8.084e-3 rel=3.776e-4 cos=0.999999985  FAIL
+  blk.3 ffn_norm n=36864  max_abs=3.267e-3 rel=7.836e-4 cos=0.999999975  FAIL
+  blk.3 flogits n=2048   max_abs=2.363e-3 rel=3.692e-4 cos=0.999999998  FAIL
+  blk.3 fmoe   n=36864  max_abs=5.048e-3 rel=8.417e-4 cos=0.999999941  FAIL
+  blk.3 fmoe2  n=36864  max_abs=6.010e-3 rel=2.693e-4 cos=0.999999955  FAIL
+  blk.3  attn self-check max_abs=3.219e-6 rel=4.385e-7 cos=1.000000000
+  blk.3 q4 bytes vs CPU pipeline mismatches=2
+  blk.3 MoE ids mismatches=0 weight_max=5.693e-8 cos=0.999999992
+  blk.3  worst post   max_abs=1.927e-2
+  blk.4  attn self-check max_abs=2.503e-6 rel=3.747e-7 cos=1.000000000
+  blk.4 MoE ids mismatches=0 weight_max=3.201e-10 cos=1.000000000
+  blk.4  worst out    max_abs=6.104e-5
+  blk.5  attn self-check max_abs=3.815e-6 rel=3.388e-7 cos=1.000000000
+  blk.5 MoE ids mismatches=0 weight_max=2.183e-10 cos=1.000000000
+  blk.5  worst attn   max_abs=5.531e-5
+  blk.6  attn self-check max_abs=3.338e-6 rel=3.391e-7 cos=1.000000000
+  blk.6 MoE ids mismatches=0 weight_max=1.892e-10 cos=1.000000000
+  blk.6  worst attn   max_abs=3.672e-5
+  blk.7  attn self-check max_abs=1.930e-6 rel=2.182e-7 cos=1.000000000
+  blk.7 q4 bytes vs CPU pipeline mismatches=1
+  blk.7 MoE ids mismatches=0 weight_max=3.187e-9 cos=1.000000000
+  blk.7  worst attn   max_abs=1.037e-3
+  blk.8  attn self-check max_abs=2.384e-6 rel=2.790e-7 cos=1.000000000
+  blk.8 MoE ids mismatches=0 weight_max=3.783e-10 cos=1.000000000
+  blk.8  worst post   max_abs=2.289e-5
+  blk.9  attn self-check max_abs=2.384e-6 rel=2.481e-7 cos=1.000000000
+  blk.9 q4 bytes vs CPU pipeline mismatches=2
+  blk.9 MoE ids mismatches=0 weight_max=2.408e-9 cos=1.000000000
+  blk.9  worst attn   max_abs=9.799e-4
+  blk.10 attn self-check max_abs=1.907e-6 rel=2.291e-7 cos=1.000000000
+  blk.10 q4 bytes vs CPU pipeline mismatches=3
+  blk.10 MoE ids mismatches=0 weight_max=1.834e-9 cos=1.000000000
+  blk.10 worst attn   max_abs=5.821e-4
+  blk.11 attn self-check max_abs=6.676e-6 rel=6.053e-7 cos=1.000000000
+  blk.11 MoE ids mismatches=0 weight_max=4.075e-10 cos=1.000000000
+  blk.11 worst fmoe2  max_abs=8.011e-5
+  blk.12 attn self-check max_abs=7.153e-6 rel=7.547e-7 cos=1.000000000
+  blk.12 q4 bytes vs CPU pipeline mismatches=3
+  blk.12 MoE ids mismatches=0 weight_max=4.187e-9 cos=1.000000000
+  blk.12 worst attn   max_abs=3.381e-4
+  blk.13 attn self-check max_abs=2.861e-6 rel=2.848e-7 cos=1.000000000
+  blk.13 q4 bytes vs CPU pipeline mismatches=1
+  blk.13 MoE ids mismatches=0 weight_max=2.590e-9 cos=1.000000000
+  blk.13 worst attn   max_abs=1.990e-3
+  blk.14 attn self-check max_abs=2.861e-6 rel=2.725e-7 cos=1.000000000
+  blk.14 q4 bytes vs CPU pipeline mismatches=1
+  blk.14 MoE ids mismatches=0 weight_max=1.673e-9 cos=1.000000000
+  blk.14 worst attn   max_abs=2.842e-4
+  blk.15 attn self-check max_abs=1.907e-6 rel=1.963e-7 cos=1.000000000
+  blk.15 MoE ids mismatches=0 weight_max=1.746e-10 cos=1.000000000
+  blk.15 worst attn   max_abs=1.860e-5
+  blk.16 attn self-check max_abs=1.907e-6 rel=2.082e-7 cos=1.000000000
+  blk.16 MoE ids mismatches=0 weight_max=1.237e-10 cos=1.000000000
+  blk.16 worst out    max_abs=6.866e-5
+  blk.17 attn self-check max_abs=2.384e-6 rel=3.259e-7 cos=1.000000000
+  blk.17 q4 bytes vs CPU pipeline mismatches=1
+  blk.17 MoE ids mismatches=0 weight_max=2.328e-10 cos=1.000000000
+  blk.17 worst attn   max_abs=5.546e-4
+  blk.18 attn self-check max_abs=1.907e-6 rel=2.217e-7 cos=1.000000000
+  blk.18 MoE ids mismatches=0 weight_max=2.183e-10 cos=1.000000000
+  blk.18 worst fmoe   max_abs=2.861e-5
+  blk.19 attn self-check max_abs=1.431e-6 rel=1.955e-7 cos=1.000000000
+  blk.19 q4 bytes vs CPU pipeline mismatches=1
+  blk.19 MoE ids mismatches=0 weight_max=1.601e-9 cos=1.000000000
+  blk.19 worst attn   max_abs=7.182e-4
+  blk.20 attn self-check max_abs=1.431e-6 rel=2.008e-7 cos=1.000000000
+  blk.20 q4 bytes vs CPU pipeline mismatches=2
+  blk.20 MoE ids mismatches=0 weight_max=8.225e-6 cos=1.000000000
+  blk.20 worst attn   max_abs=1.880e-4
+  blk.21 attn self-check max_abs=1.669e-6 rel=2.024e-7 cos=1.000000000
+  blk.21 q4 bytes vs CPU pipeline mismatches=2
+  blk.21 MoE ids mismatches=0 weight_max=1.955e-5 cos=1.000000000
+  blk.21 worst attn   max_abs=9.751e-4
+  blk.22 attn self-check max_abs=2.384e-6 rel=2.824e-7 cos=1.000000000
+  blk.22 q4 bytes vs CPU pipeline mismatches=1
+  blk.22 MoE ids mismatches=0 weight_max=2.444e-6 cos=1.000000000
+  blk.22 worst out    max_abs=3.433e-5
+  blk.23 attn self-check max_abs=2.384e-6 rel=2.981e-7 cos=1.000000000
+  blk.23 MoE ids mismatches=0 weight_max=2.086e-6 cos=1.000000000
+  blk.23 worst out    max_abs=4.196e-5
+WARNING: 10 chain stage(s) above the strict tolerance (see above)
+  visit  0 blk.0  p0 CPU: max_abs=1.144e-5 rel=7.728e-7 cos=1.000000000 ids_bad=0
+  visit  1 blk.1  p0 CPU: max_abs=3.057e-4 rel=9.415e-6 cos=1.000000000 ids_bad=0
+  visit  2 blk.2  p0 CPU: max_abs=2.289e-5 rel=3.059e-7 cos=1.000000000 ids_bad=0
+  visit  3 blk.3  p0 CPU: max_abs=1.477e-2 rel=1.152e-4 cos=0.999999989 ids_bad=0
+  visit  4 blk.4  p0 CPU: max_abs=6.104e-5 rel=3.403e-7 cos=1.000000000 ids_bad=0
+  visit  5 blk.5  p0 CPU: max_abs=5.341e-5 rel=2.686e-7 cos=1.000000000 ids_bad=0
+  visit  6 blk.6  p0 CPU: max_abs=9.537e-6 rel=3.787e-7 cos=1.000000000 ids_bad=0
+  visit  7 blk.7  p0 CPU: max_abs=1.869e-4 rel=5.351e-6 cos=1.000000000 ids_bad=0
+  visit  8 blk.8  p0 CPU: max_abs=1.240e-5 rel=2.829e-7 cos=1.000000000 ids_bad=0
+  visit  9 blk.9  p0 CPU: max_abs=2.670e-5 rel=3.836e-7 cos=1.000000000 ids_bad=0
+  visit 10 blk.10 p0 CPU: max_abs=2.289e-5 rel=1.940e-7 cos=1.000000000 ids_bad=0
+  visit 11 blk.11 p0 CPU: max_abs=3.815e-5 rel=1.990e-7 cos=1.000000000 ids_bad=0
+  visit 12 blk.12 p0 CPU: max_abs=3.815e-6 rel=5.071e-7 cos=1.000000000 ids_bad=0
+  visit 13 blk.13 p0 CPU: max_abs=5.484e-5 rel=5.093e-6 cos=1.000000000 ids_bad=0
+  visit 14 blk.14 p0 CPU: max_abs=6.676e-6 rel=3.791e-7 cos=1.000000000 ids_bad=0
+  visit 15 blk.15 p0 CPU: max_abs=9.537e-6 rel=3.463e-7 cos=1.000000000 ids_bad=0
+  visit 16 blk.16 p0 CPU: max_abs=3.815e-5 rel=4.925e-7 cos=1.000000000 ids_bad=0
+  visit 17 blk.17 p0 CPU: max_abs=3.662e-4 rel=1.714e-6 cos=1.000000000 ids_bad=0
+  visit 18 blk.6  p1 CPU: max_abs=1.907e-5 rel=5.631e-7 cos=1.000000000 ids_bad=0
+  visit 19 blk.7  p1 CPU: max_abs=2.775e-4 rel=6.012e-6 cos=1.000000000 ids_bad=0
+  visit 20 blk.8  p1 CPU: max_abs=1.240e-5 rel=2.376e-7 cos=1.000000000 ids_bad=0
+  visit 21 blk.9  p1 CPU: max_abs=6.037e-4 rel=9.115e-6 cos=1.000000000 ids_bad=0
+  visit 22 blk.10 p1 CPU: max_abs=3.052e-5 rel=3.288e-7 cos=1.000000000 ids_bad=0
+  visit 23 blk.11 p1 CPU: max_abs=6.104e-5 rel=3.849e-7 cos=1.000000000 ids_bad=0
+  visit 24 blk.12 p1 CPU: max_abs=9.537e-6 rel=1.082e-6 cos=1.000000000 ids_bad=0
+  visit 25 blk.13 p1 CPU: max_abs=2.074e-5 rel=1.588e-6 cos=1.000000000 ids_bad=0
+  visit 26 blk.14 p1 CPU: max_abs=8.583e-6 rel=4.621e-7 cos=1.000000000 ids_bad=0
+  visit 27 blk.15 p1 CPU: max_abs=1.116e-4 rel=3.296e-6 cos=1.000000000 ids_bad=0
+  visit 28 blk.16 p1 CPU: max_abs=1.831e-4 rel=2.906e-6 cos=1.000000000 ids_bad=0
+  visit 29 blk.17 p1 CPU: max_abs=9.155e-5 rel=4.980e-7 cos=1.000000000 ids_bad=0
+  visit 30 blk.6  p2 CPU: max_abs=1.335e-5 rel=3.993e-7 cos=1.000000000 ids_bad=0
+  visit 31 blk.7  p2 CPU: max_abs=9.346e-5 rel=1.993e-6 cos=1.000000000 ids_bad=0
+  visit 32 blk.8  p2 CPU: max_abs=1.907e-5 rel=3.066e-7 cos=1.000000000 ids_bad=0
+  visit 33 blk.9  p2 CPU: max_abs=3.815e-5 rel=4.437e-7 cos=1.000000000 ids_bad=0
+  visit 34 blk.10 p2 CPU: max_abs=2.704e-4 rel=2.457e-6 cos=1.000000000 ids_bad=0
+  visit 35 blk.11 p2 CPU: max_abs=9.632e-5 rel=6.941e-7 cos=1.000000000 ids_bad=0
+  visit 36 blk.12 p2 CPU: max_abs=5.722e-6 rel=6.665e-7 cos=1.000000000 ids_bad=0
+  visit 37 blk.13 p2 CPU: max_abs=7.153e-6 rel=4.219e-7 cos=1.000000000 ids_bad=0
+  visit 38 blk.14 p2 CPU: max_abs=1.721e-4 rel=7.500e-6 cos=1.000000000 ids_bad=0
+  visit 39 blk.15 p2 CPU: max_abs=7.278e-5 rel=2.057e-6 cos=1.000000000 ids_bad=0
+  visit 40 blk.16 p2 CPU: max_abs=6.523e-4 rel=1.322e-5 cos=1.000000000 ids_bad=0
+  visit 41 blk.17 p2 CPU: max_abs=8.392e-5 rel=1.093e-6 cos=1.000000000 ids_bad=0
+  visit 42 blk.18 p0 CPU: max_abs=8.982e-5 rel=6.353e-6 cos=1.000000000 ids_bad=0
+  visit 43 blk.19 p0 CPU: max_abs=2.193e-5 rel=1.033e-6 cos=1.000000000 ids_bad=0
+  visit 44 blk.20 p0 CPU: max_abs=1.144e-5 rel=3.546e-7 cos=1.000000000 ids_bad=0
+  visit 45 blk.21 p0 CPU: max_abs=1.621e-5 rel=4.269e-7 cos=1.000000000 ids_bad=0
+  visit 46 blk.22 p0 CPU: max_abs=1.907e-5 rel=4.285e-7 cos=1.000000000 ids_bad=0
+  visit 47 blk.23 p0 CPU: max_abs=4.196e-5 rel=3.792e-7 cos=1.000000000 ids_bad=0
+  48-visit CPU check: worst max_abs=1.477e-2, id mismatches=0
+  48-visit smoke: 48 visits, nonfinite=0
+
+--small: validation passed

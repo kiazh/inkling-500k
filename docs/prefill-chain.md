@@ -34,8 +34,9 @@ per-upload host allocations.
 Activation savings that made the 24-layer run fit: the SWA norm buffer aliases
 the Q norm buffer (-151 MB), and grouped-expert workspaces are sized to
 `m/8` rows (2,048 at 16K) with any larger expert tile split into several
-gather/GEMM/scatter batches (-396 MB). Peak measured use is **6.97 GB**; the
-observed allocation ceiling on this desktop is ~7.32 GB (DWM holds ~4 GB).
+gather/GEMM/scatter batches (-396 MB). Peak measured use is **6.97 GB**; an idle
+card reports a 9.26 GB Vulkan budget (the 7.32 GB failures were a concurrent
+process holding 1.7-2.1 GB, not the card limit).
 
 Weight streaming costs **11.2 s per 16K chunk** (7.2 GB at ~0.65 GB/s), which is
 why wall time exceeds the GPU sum by that amount. This is the main M4 speed
@@ -68,17 +69,60 @@ Checkpoint: **21.05 MB/slot, 24 slots 505.23 MB**, write 3,710.6 ms, reload
 1,064.4 ms; append-only chunk-1 boundary **1.05e-5, cos 1.0**. Raw:
 `results/raw/prefill-chain/run33-moe24-small.txt`, `run34-moe24-16k.txt`.
 
-### 48-visit edge (not landed)
+### 48-visit order: 261 tok/s at 16K, fully CPU-validated at 16 tokens
 
-The true order is prelude 0-5, core 6-17 pass 0/1/2, postlude 18-23, with
-controlled Q/K/V/FFN inputs, a 4-query message mix, and 48 per-visit KV/conv
-slots. None of that is in this host yet; only the pass-0 depth order is.
+The scheduler is behind `--visits48`: prelude 0-5, core 6-17 pass 0/1/2,
+postlude 18-23, 48 slots (24 physical slots plus 24 extra KV/conv slots),
+`reset_prev`, block-bank outputs, and the true block-start FFN mix (which adds
+the just-pushed `inpSA`; the 24-layer pass-0 chain above predates this
+correction and is not the loop graph).
 
-The first hard number: 48 slots at the current 32K-key sizing is **2.01 GB** of
-KV versus 0.505 GB now (+1.50 GB), on top of the measured 6.97 GB peak. Even
-ring-buffering the 40 SWA slots to 1,088 keys (KV 392 MB) plus the two extra
-global-bank states and the 2n control buffer (+~0.6 GB) leaves under 0.4 GB
-headroom. No 48-visit tok/s is claimed.
+Loop-control path: message mix over the pass bank with the real `loop_msg_query`,
+pair RMS of `[cur; msg]`, the 4x `ctrl_down` (split into cur/msg halves),
+`ctrl_gain`/`ctrl_forget`, and `control_apply_inv`. The standalone control op
+matches f64 at **max_abs 7.5e-6 / 7.9e-6, cos 1.0** for Q and FFN.
+
+16-token validation (`--chunk 16 --visits48 --small`, CPU f64 for every visit):
+- **all 48 visits cos 1.000000000**, worst `max_abs` **1.477e-2** (the known
+  blk.3 q4 cluster), **top-8 id mismatches 0**;
+- prelude 0-5 are bit-identical to the validated pass-0 path;
+- pass-1/2 controlled Q/K/V/FFN, both bank sets, `reset_prev`, and the
+  postlude banks all match.
+
+16K chunk 0, true 48 visits, full MoE:
+
+| | 24-layer pass-0 | 48 visits |
+|---|---:|---:|
+| wall | 36,476.8 ms = 449 tok/s | **62,718.3 ms = 261 tok/s** |
+| GPU sum | 25,225.4 ms | 51,430.2 ms |
+| device memory | 6.97 GB | 8.40 GB |
+
+The 48-visit graph is 1.72x the pass-0 wall time. Chunk-0 SWA boundary
+**1.05e-5**. The 48-slot checkpoint writer and chunk 1 are not implemented, so
+this is a chunk-0 measurement (raw `run42-visits48-16k-final.txt`,
+validation `run41-visits48-cpu.txt`).
+
+### 64K/128K/500K projection (48-visit graph)
+
+A single 64K/128K chunk cannot run: activations scale with m (64K needs ~18 GB).
+From the 48-visit 16K point and the 24-layer global-attention slope (4.69 s per
+extra 16K key block for 4 global visits, doubled to 9.38 s for the 8 global
+visits), `wall_c = 53.34 + 9.38*(c+1)` s per 16K chunk:
+
+| tokens | chunks | projected wall | tok/s |
+|---:|---:|---:|---:|
+| 64K | 4 | 307 s | 213 |
+| 128K | 8 | 764 s | 171 |
+| 500K | 31 | 6,306 s (105 min) | 79 |
+
+These are **projections**, not runs. The 500K byte edge is concrete: 8 global
+slots at 500K are **5.24 GB** of KV and 40 full SWA slots would be **26.2 GB**,
+versus the 9.26 GB idle budget. Ring-buffering the 40 SWA slots to 1,088 keys
+(56 MB) and using the requested global share (pass 1/2 layers 11/17 read the
+pass-0 slot, 8 -> 4 global slots = 2.62 GB) gives 2.68 GB KV; with 4.6 GB of
+activations, 0.3 GB control and 0.4 GB streaming that is **~8.0 GB**, which
+fits. The share + SWA ring are the next two kernels; without them 500K does not
+fit. No 40/50 claim.
 
 ### 64K/128K/500K projection (24-layer pass-0 chain only)
 
