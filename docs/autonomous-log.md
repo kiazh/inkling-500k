@@ -2632,3 +2632,23 @@ repetition loop, not the template.
 Next: detokenize the same ids with chat::detokenize and with Detok and compare
 (the ??? runs and Par?s are multi-byte UTF-8 split across tokens); then re-run
 the four 500K questions at budget 0/32/96.
+
+## 2026-11-29 - Unbound load unblocked: derived BF16-sink GGUF (8.3469 GB)
+
+The audit b7fc7d9 identified the real blocker: 32 BF16-only tensors were Q8_0
+in the 500K file (24 blk.{0..23}.attn_sink_proj [2304,24], 8
+blk.{5,11,17,23}.attn_{k,v}_conv_proj [2304,32]); the 40 missing scales were
+already optional. Built ...-BF16sink.gguf by targeted surgery in
+scripts/gguf_bf16_surgery.py: patch 32 type words Q8_0->BF16 and 687 offset
+words, dequantize only those 32 (Q8_0 -> BF16, gcc-style ggml rounding), copy
+the other 672 payloads byte-for-byte including padding, metadata untouched.
+Result 8,346,894,272 bytes = 8.3469 GB = 7.7737 GiB, +1,797,120 B, 53.1 MB
+under 8.4; sha256 3fd0e93c06f8e4ed8405c19e272bf51644d5a9e26fa26b7627c7b80c60cff083.
+Verify: 704 names/shapes/order, 32 BF16 + 672 types unchanged, 672 payload
+SHA-256 identical, full metadata identical (63 keys), offsets aligned and
+non-overlapping, payload ends at EOF. CPU load audit on the derived file PASS:
+[type contract] every hard tensor accepted; [scale inventory] 0 present, base
+layers 0-19 have 40, layers 20-23 already default; [lookup] 692 hard requests
+resolve, 60 optional absent; test 1 passed 0 failed in 0.04s. No GPU, no
+inference, prefill-chain.rs untouched. Artifacts bf16sink-manifest.{json,tsv},
+bf16sink-{surgery,load-test}.log, bf16sink-inventory.json.
