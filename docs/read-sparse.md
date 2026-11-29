@@ -167,6 +167,23 @@ The 5% q2 row is mean-only: kv0/1/5/7 sit at 5.48/6.43/5.46/6.17% mean, paid dow
 the recommended allocation if per-head quality matters. The exact-selection 5% row is
 worse: kv0/2/5/7 at 7.55/5.92/7.35/8.49% mean. It is not a safe design.
 
+## Gate
+
+| Gate | Requirement | Best measured point | Result |
+|---|---|---|---|
+| Mean gate | <=5% mean, <=60% union (<=2.8 GB) | q2 10%: 4.44% mean, 23.06% union, 1.063 GB | **PASS** |
+| Ideal | <=50% union (<=2.3 GB), <=5% mean | q2 10%: 23.06%, 4.44%, 1.063 GB; q2 25%: 49.34%, 1.68%, 2.273 GB | **PASS** |
+| 1-bit gate | <=5% mean, <=60% union | q1 15%: 4.08%, 32.66%, 1.505 GB | PASS (scan time speculative) |
+| 8 ms attention | <=8 ms attention | ~12.7 ms (q2 5% alloc) or ~9.5 ms (q1 5% alloc, projected) | **NOT MET** |
+| 50 tok/s | <=20 ms token | ~33.9 tok/s floor at q2 10% | **NOT CLAIMED** |
+
+The 2.3 GB ideal is met on the mean at q2 25% (2.273 GB). At the last query the q2 union
+is 50.02% = 2.305 GB, 1 MB over the 2.3 GB ideal; the exact-selection last query is 49.86%
+= 2.298 GB. Quality does **not** require >=80% union: the 5% mean is reached at 23.06%
+(q2) and 32.66% (q1). The full 5-50% curve is in `perhead-exact.csv`, `perhead-q2.csv`,
+`perhead-q1.csv`, and `shared.csv`; the >=80% region is only needed for a worst-pair bound
+near 2-3%. The 50% per-head point (78.86% union) has a 2.85% worst pair.
+
 ## Union scaling toward 500K
 
 The 500K union cannot be measured without a 500K dump. The probe selects each head's
