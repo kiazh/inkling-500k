@@ -4,7 +4,7 @@ Status: 2026-11-29. **Measured.** The integrated 500K decode runs at
 **3.13 tok/s** (320 ms/token), **14.4x** the 0.218 tok/s M6 baseline. Device
 8.27 GB (gate 9.5), fast attention bit-identical to the validated prefill
 kernel, top-8 grouping entirely on the GPU (0.9-1.0 ms record/token), 4 GiB
-bank with a steady **16.6 MB/token** cold tail on the greedy trajectory. The
+bank with **11.0-16.6 MB/token** cold on the greedy trajectory. The
 25 tok/s gate is **not met**: the split-K attention kernel is reduction-bound at
 ~20 GB/s and consumes ~260 ms of the 320 ms token. No 50 claim.
 
@@ -14,7 +14,7 @@ bank with a steady **16.6 MB/token** cold tail on the greedy trajectory. The
 |---|---:|---:|---:|---:|---:|---:|---|
 | M6 baseline `run71` | 499,995 | 256 | 0.218 | 4,537 ms | 3.96 GB | 920 MB/tok | War and Peace prose, drifts |
 | M6 baseline (128K) | 128K | 256 | 0.413 | - | 3.96 GB | - | - |
-| **serve-500k greedy** | 499,995 | 256 | **3.13** | 319 ms | **8.27 GB** | **16.6 MB/tok** | q_author starts `Leo Tolstoy.`, then loops |
+| **serve-500k greedy** | 499,995 | 256 | **3.13** | 319 ms | **8.27 GB** | **11.0-16.6 MB/tok** | q_author starts `Leo Tolstoy.`, then loops |
 | **serve-500k sampled** | 499,995 | 256 | **2.99** | 324 ms | 8.27 GB | 60.7 MB/tok | correct author sentence, then invented Q&A |
 | **serve-500k sampled** | 114,688 | 128 | **4.38** | 218 ms | 8.27 GB | 73.5 MB/tok | coherent War and Peace detail |
 
@@ -39,7 +39,7 @@ point to the 128K step-1 gate. It is **10.6x** the 0.413 tok/s M6 128K baseline.
 3. **4 GiB hot-expert bank.** 3.35 GB pin (from the MCT1 trace plan) + 16 LRU
    tail slots/layer = 4.29 GB; unpinned experts live in a 4.21 GB host-visible
    store. Greedy 500K: **102,572 hits / 1,876 misses / 1,876 evictions**,
-   4,542 MB cold over 257 tokens = **16.64 MB/token** (under the 25 MB gate).
+   4,542 MB cold over 257 tokens = **16.64 MB/token**; the three questions are 11.43, 11.05 and 16.64 MB/token, all under the 25 MB gate.
    The sampled trajectory explores more experts: 97,483 / 6,965, 60.7 MB/token.
    `dmoe` from the dynamic FFN matches the validated prefill_gemm/scatter path
    on the same layer-23 input to **cos 1.000000000, max_abs 3.8e-6**.
@@ -67,7 +67,7 @@ would close this gap.
 |---|---:|---:|---|
 | decode at 499,995 | >=25 tok/s | 3.13 | **FAIL** |
 | device-local | <=9.5 GB | 8.27 | PASS |
-| cold bytes/token | <=25 MB | 16.6 greedy / 60.7 sampled | PASS greedy, FAIL sampled |
+| cold bytes/token | <=25 MB | 11.0-16.6 greedy / 60.7 sampled | PASS greedy, FAIL sampled |
 | 256 coherent tokens | coherent | `Leo Tolstoy.` then repetition | **partial** |
 
 The speed failure is diagnosed, not a mystery: the attention kernel's
