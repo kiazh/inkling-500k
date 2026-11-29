@@ -55,7 +55,7 @@ QUESTIONS = [
     ),
     (
         "k03", "place",
-        "In which city was Count Bezukhov lying dying?",
+        "In which city was Count Bezukhov dying?",
         "Moscow",
         ("The passage says Count Bezukhov, the grandee of Catherine's time, "
         "'now lay dying in Moscow'."),
@@ -65,8 +65,7 @@ QUESTIONS = [
     ),
     (
         "k04", "place",
-        ("In which city was Anna Pavlovna's drawing room, where the opening "
-        "soiree takes place?"),
+        "In which city did Anna Pavlovna's opening soiree take place?",
         "Petersburg",
         ("The passage says 'The highest Petersburg society was assembled "
         "there' in Anna Pavlovna's drawing room."),
