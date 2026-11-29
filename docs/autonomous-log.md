@@ -1726,3 +1726,12 @@ Q2_0 down 0.0698 -> 0.0260 ms (2.68x, 267.7 GB/s), bit-identical full 2304x8 out
 2.07x; NVFP4 ILP2 -40%, LUT -22%, 128-thread -6%. ILP4 integrated 56-row; projected graph
 ~23.8 ms = ~42 tok/s 1-key, not claimed until measured. M6 real-500K prefill owns GPU.
 M17 38.423/31.732 stands. No 50 claim.
+
+## 2026-11-29 - M18 complete: 2.68x Q2_0 down, full-output bit-exact
+
+Q2_0 down 0.0698 -> 0.0260 ms (2.68x, 267.7 GB/s), bit-identical over full 2304x8 output.
+LUT -22%, 128-thread -6%, NVFP4 ILP2 -40%. ILP4 integrated 56-row. Host-tail validation
+(--val-host-tail 3): token 149877, top5 exact, every logit identical to M17, cos
+.999946347 (646 ms PCIe, not timing). AMD timing blocked by M6 500K prefill; projection
+~1.6 ms/token -> ~42 tok/s 1-key. Last measured 38.423/31.732. Commits 0de26e4, 1114100,
+3b30a72, 23e3282, 5a2ca4d, e788735. No 50 claim.

@@ -711,12 +711,16 @@ warp-split binary is bit-exact but its own full-graph run is still queued. Next 
 ~12 ms MoE GEMV bytes (down 80-100 GB/s, gate/up 169) or the 3.7 ms 4K attention - both
 need a different kernel structure, not more fusion. No 50 claim.
 
-M18: **Q2_0 down is latency-bound.** ILP2 2.07x (206.8 GB/s), **ILP4 2.68x (0.0698 ->
-0.0260 ms, 267.7 GB/s)**, both bit-identical over the full 2304x8 output. ILP4 is
-integrated (56-row grid); NVFP4 ILP2 rejected (-40%, register pressure), LUT -22%,
-128-thread -6%. Projected graph ~23.8 ms = **~42 tok/s 1-key**, not claimed until the run
-lands; the M6 real-500K prefill holds the GPU. M17 38.423/31.732 stands until measured.
-No 50 claim.
+M18 complete: **Q2_0 down is latency-bound.** ILP2 2.07x (206.8 GB/s); **ILP4 2.68x
+(0.0698 -> 0.0260 ms, 267.7 GB/s), bit-identical over the full 2304x8 output**. Shared LUT
+-22%, 128-thread -6%, NVFP4 ILP2 -40% (register pressure). ILP4 integrated (56-row grid).
+End-to-end correctness proven with `--val-host-tail 3`: token **149877**, top5
+`[149877,272,1513,3282,916]`, **every logit identical** to M17, final-norm cos
+0.999946347; its 646 ms is PCIe-bound and not a timing. AMD timing is still blocked by the
+M5/M6 500K prefill (OOM at 4.82 GB; iGPU fails at 7.58 GB). Projection from measured
+per-visit cost: ~1.6 ms/token -> ~23.7 ms, **~42 tok/s**; not claimed. Last measured graph
+**25.28 ms / 38.423 1-key**, **31.732 real 4K**. Commits `0de26e4`, `1114100`, `3b30a72`,
+`23e3282`, `5a2ca4d`, `e788735`. No 50 claim.
 
 Commands:
 
@@ -748,9 +752,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M18 Q2_0 down ILP4 **2.68x / 267.7 GB/s, bit-identical**, integrated
-   56-row; projected graph ~23.8 ms / ~42 tok/s 1-key, run waiting on M6 500K prefill.
-   M17 38.423/31.732 stands. No 50 claim.
+3. Engine Track E: M18 Q2_0 down ILP4 **2.68x / 267.7 GB/s, bit-identical full output**;
+   host-tail validation token 149877, all logits identical, cos .999946347. AMD timing
+   blocked by M6 500K prefill; projection ~42 tok/s 1-key. M17 38.423/31.732 stands.
+   No 50 claim.
 4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** 48-visit chunked prefill:
    16K 261, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
    All 48 visits cos 1.0, 0 top-8 mismatches; token stream wrapped (timing, not coherent
