@@ -408,6 +408,65 @@ at 7.58 GB). Arithmetic from the measured per-visit costs: ~36 Q2_0 down visits 
 a projection and is not claimed as a measurement. The last measured full graph remains
 25.28 ms / 38.423 tok/s (M17 build).
 
+## M19: native multi-token verification — arithmetically capped at 1.28x
+
+The task was to beat the llama.cpp spec result (0.136x, killed by 67 Vulkan graph
+reallocations) with a native verify pass: one KV read for K+1 queries, batched
+projections, prefix truncation, no reallocations. The engineering gate is real, but
+the measured acceptance makes the targets unreachable before any of it is built.
+
+**1. Acceptance caps the multiplier.** The 128K suffix oracle (spec-decode.md,
+most-recent and frequency selectors, exact token repeats) gives:
+
+| K | fire rate | accepted per verification pass | **tokens per step** |
+|---:|---:|---:|---:|
+| 2 | 57.5% | 1.466 | 1.268 |
+| 4 | 57.5% | 1.490 | 1.282 |
+| 8 | 57.7% | 1.497 | 1.286 |
+
+Throughput is tokens per *step*, because 42.5% of steps find no match and are plain
+decodes. A verification pass that costs one plain token therefore gives at most
+**1.28x**; a free pass gives 1.28x, and any real pass cost multiplies by P0/Ps < 1.
+The "cheating" selector with future knowledge reaches 1.443/step, still below 1.5. So
+**1.5x is not reachable by any suffix drafter on this workload**, and 100 tok/s at
+500K (which needs ~2.3x over the 43.6 tok/s no-spec projection) is further out.
+
+**2. Projections do amortize.** `prefill-gemm` already benches M=1 vs M=8 on real
+weights (`results/raw/prefill-gemm/run1.txt`). M=8 costs 1.006-1.025x M=1:
+
+| matrix | M=1 | M=8 | ratio |
+|---|---:|---:|---:|
+| Q8_0 attn_output | 0.460 ms | 0.468 ms | 1.017 |
+| Q6_K attn_output | 0.483 ms | 0.486 ms | 1.006 |
+| Q4_K | 0.443 ms | 0.454 ms | 1.025 |
+| IQ1_S expert | 0.284 ms | 0.290 ms | 1.021 |
+
+So the weight read is fully shared across the verify batch. That is the part the
+native engine would fix and it is already fast.
+
+**3. Attention does not amortize at 500K.** The decode attention is already close to
+compute-bound at M=1: 8 global visits x 24 heads x 500K x 128 x 2 = 24.6 GFLOP at the
+measured 1.77 TFLOP/s is ~14 ms against an 18 ms read. At M=4 the dots are 4x while
+the KV read is unchanged: the pass attention is ~55 ms versus 18 ms plain. Per
+accepted token (1.28) that is worse than plain decode. Sparse KV moves the read down
+but not the 4x dot cost.
+
+**4. Consequence.** A native verify pass costs at least one plain token (projections
+1.02x, attention/elementwise extra) and produces 1.28 tokens per step, so the realistic
+multiplier is 1.0-1.2x at 4K and below 1.0 at 500K. The measured llama.cpp best-case
+intrinsic was already 0.67-0.81x, consistent. The 100 tok/s path needs a better drafter
+(the cheating suffix ceiling is 1.44x; mainline DSpark reports 1.1-1.2x), not more
+verification engineering.
+
+**5. What was built and left ready.** `prefill-chain --verify-bench --draft K` loads a
+48-slot checkpoint and times `run_chunk(m)` for m = 1, K/2, K+1 with the chain sized
+for K+1, reporting the pass-cost ratio. It was not run: the 500K prefill owned the card
+for the whole window (0.62 tok/s streamed decode, chunk 14/30 at 58 tok/s). It is the
+right instrument if the lever is revisited with a trained drafter or a shorter context.
+
+No 50/100 claim is made, and the lever is not integrated: its arithmetic ceiling is
+below the 1.15x keep gate once a pass costs more than a plain token.
+
 ## Reproduce
 
 ```powershell
