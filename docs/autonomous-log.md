@@ -1558,3 +1558,11 @@ Codebook bytes 3.5-5.1x weights, but shared staging 9% slower (L1-resident); 56 
 Q2_0 ~100. Final graph 25.39 GPU/26.21 total = 38.148 tok/s 1-key, token 149877, top5
 exact, logits identical; 31.732 real 4K. Commits 4f5dd69, cac8e61. M17: fuse router+route
 and SiTU+down to cut 3-4 ms overhead. No 50 claim.
+
+## 2026-11-28 - M17 fusions wired, waiting validation
+
+control_gfa.comp: gain+forget+apply in one workgroup/row, bit-exact 16-partial tree, same
+apply expression; saves 4 barriers + 8 dispatches per pass>0 visit. depth_mix3.comp writes
+attn_in/k_in/v_in directly, removing the mix3 copy group and one barrier/visit. Build clean;
+waiting ctrl-diff exactness, 1-key token/timing, 4K timing. No new tok/s; 38.148 1-key /
+31.732 real 4K stand.

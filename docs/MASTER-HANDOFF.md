@@ -678,9 +678,11 @@ But **shared codebook is 9% slower** (0.0791 vs 0.0724 ms) - it is already L1-re
 (4-bit, 1.9x), ruled out. Rate correction: IQ2_XS gate/up is **169.5 GB/s** in a dedicated
 window, Q2_0 down (no codebook) ~**100 GB/s**; the codebook is not the limiter. Final
 M16 graph: **25.39 ms GPU / 26.21 ms total = 38.148 tok/s**, token 149877, top5 exact,
-logits identical; **31.732 real 4K**. Commits `4f5dd69`, `cac8e61`. Next: fuse router+route
-and SiTU+down to cut the ~3-4 ms small-kernel/barrier overhead; vectorized block loads only
-if load-bound; the bigger 500K lever is the loop/KV side.
+logits identical; **31.732 real 4K**. Commits `4f5dd69`, `cac8e61`. M17: `control_gfa.comp` fuses gain+forget+apply in one workgroup per row (bit-exact
+16-partial tree, same apply expression), saving **4 barriers + 8 dispatches** per pass>0
+visit; `depth_mix3.comp` writes `attn_in`/`k_in`/`v_in` directly, removing the mix3 copy
+group and one barrier per visit. Build clean; waiting on `ctrl-diff` exactness, 1-key
+token/timing, and 4K timing. No 50 claim.
 
 Commands:
 
