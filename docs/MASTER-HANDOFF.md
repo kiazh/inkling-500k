@@ -632,16 +632,12 @@ top-8 (92 us -> 7.8 us/visit, 4.4 ms/token saved). Timestamps are dead on this d
 (`timestampValidBits=0`), so the profile uses isolated dispatches/ablation; `gpu.rs` now
 detects it instead of hanging.
 
-M14 update (`76f5deb`): the **real `--ctx 4096` timing graph is 30.24 / 29.81 tok/s**;
-the 1-key graph is 34.0-35.0 with exact token/top5. Precomputed bias table (correct, 1.5x
-slower) and 64-key shared-memory K/V tiles (correct, neutral) are rejected. The
-warp-coalesced Q8_0 kernel is **validated and faster** on real rows: gate 160 -> **280
-GB/s**, O 130 -> **235**, K 127 -> **224**, V 139 -> **236**, Q 159 -> **269**; ~1.75x lower
-ms/call, correctness 2.4e-7 to 3.6e-7, zero bad rows. Control-chain interleaving remains
-12 -> 4 barriers on the 24 pass>0 visits. Full-graph token/timing validation is queued.
-
-The graph's attention is still the one-key token-0 stub for the 34-35 number; the 30.24 is
-the real 4K timing graph. No 50 claim.
+M14 final build: **1-key 25.96 ms GPU / 26.71 ms total = 37.434 tok/s** (token 149877,
+top5 exact, cos 0.9999463); **real `--ctx 4096` timing graph 30.65 / 31.51 ms = 31.732
+tok/s**. Rejected on measurement: bias table, smem K/V tiles, compute-only barrier, NVFP4
+packed codebook, 64 MB staging. Kept: Q8_0 warp dense (1.75x, <=3.6e-7) and control
+interleave (12 -> 4 barriers per pass>0 visit). The ablation hunter is refreshing the final
+profile table. No 50 claim.
 
 Commands:
 
@@ -673,9 +669,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M14 **real 4K timing graph 30.24/29.81 tok/s** (1-key 34-35 exact);
-   bias-table and 64-key smem rejected. Pending control-chain interleaving + warp-coalesced
-   Q8_0 GEMV; then the new 4K number and 50 path.
+3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**; Q8_0 warp
+   1.75x + control interleave 12->4 barriers kept; five speculative changes rejected.
+   Ablation profile refresh running. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 4-layer full MoE 16K = 4,495 tok/s; 24-layer attention-only 1,389. The
    24-layer MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
@@ -753,7 +749,7 @@ and raises 32K decode to 31.14 tok/s. llama.cpp 500K still fails at **251,904/50
 FFN/MoE at 16K = **4,495 tok/s** (top-8 exact); 24-layer attention-only 1,389. The 24-layer
 MoE edge is IQ2_XXS/NVFP4 prefill GEMM on layer 4; then 48 visits/loop control.
 
-The Rust engine runs the true 48 visits; the **real 4K timing graph is 30.24/29.81
-tok/s**, and the 1-key graph is 34-35 with exact token/top5. Pending control-chain
-interleaving and warp-coalesced Q8_0 GEMV. The verified external result remains **128K at
-19.76 tok/s**.
+The Rust engine runs the true 48 visits; the **1-key graph is 37.434 tok/s** and the
+**real 4K timing graph is 31.732 tok/s**, with exact token/top5. Q8_0 warp and control
+interleaving are kept; five speculative changes were rejected on measurement. The verified
+external result remains **128K at 19.76 tok/s**.
