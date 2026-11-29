@@ -2855,3 +2855,16 @@ Failures: k02 missing hippolyte, k04 missing petersburg, k05 missing 40000,
 k06 missing 20, k07 missing pierre, k08 missing lise|liza, k10 summary rubric
 miss. Budget 32/96 and the 1.15 penalty cell were not run; the 500K Unbound
 prefill is NOT launched. No claims beyond 3/10.
+
+## 2026-11-30 - Hypothesis A tested: wrapped 16K document does NOT fix it (2/10)
+
+Built a wrapped prefix: [system][text][effort 0.9][end][user][text] + 16384
+doc ids + [end] = 16399 ids, prefill 61 s (tag unb16w, 44 slots 226.99 MB,
+reload PASS). Ran the 10-question 16K set, budget 96, effort high, temp 0.6
+top_p 1.0: TTFT 1470 ms, 19.20 tok/s, p50 41 p95 44. Score 2/10 (k03, k09);
+low-risk 1/4 (k09 only). Raw prefix budget 0 was 3/10, low-risk 1/4 (k09).
+So wrapping the document in a user turn does not unlock answers -- Hypothesis A
+is NOT supported (caveat: raw at budget 96 not run; both fail regardless).
+k01 regressed (missing anna pavlovna), k06 still no 40000, k10 rubric miss.
+Hypothesis B (repeat penalty / low effort / budget cells) not run: the flag is
+not implemented. No 500K prefill launch: low-risk 1/4 < 4/6.
