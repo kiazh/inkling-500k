@@ -363,6 +363,15 @@ row overrun past the 201K vocab.
 Caveat: the timing run wraps the token stream, so it is a **max-context timing run, not a
 coherent 500K document**. Decode at 500K is still unmeasured.
 
+M6 real-prompt run (in progress): War and Peace tokenized to **499,995 tokens** (starts at
+"The Project Gutenberg EBook..." and ends with the appended instruction), saved as
+`fixtures/prompt-500k.ids` with SHA-256; prefill accepts `--ids` and wraps only past the
+vocab, not the document. **512 spare KV positions** (`--max-keys 500507`) so 256 decode
+steps can append after the 499,995 prefill. The decode path is built in `target-m6`: m=1
+48 visits, top-8 expert streaming, IQ4_XS head, softcap/argmax, per-token conv shift,
+checkpoint loading. Fixed a cross-chunk 11/17 conv-history edge (K/V history from pass 0,
+post/FFN from pass 2). Real prefill running; first real decode pending.
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -758,8 +767,8 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    No 50 claim.
 4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** 48-visit chunked prefill:
    16K 261, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
-   All 48 visits cos 1.0, 0 top-8 mismatches; token stream wrapped (timing, not coherent
-   text). Next: real 500K prompt + decode, then quality. No 50 decode claim.
+   Real 499,995-token War and Peace prompt prefilling now; decode path built (256 tokens,
+   512 spare KV, expert streaming). First real 500K decode pending. No 50 decode claim.
 5. Sparse KV: real gate done. Shared 25% q2 = 5.65% error / ~13.4 ms/8; <=8 ms not met.
    Next global-threshold selector, 1-bit scan, 50% shared fallback, 128K needle/PPL.
 6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;

@@ -1735,3 +1735,13 @@ LUT -22%, 128-thread -6%, NVFP4 ILP2 -40%. ILP4 integrated 56-row. Host-tail val
 .999946347 (646 ms PCIe, not timing). AMD timing blocked by M6 500K prefill; projection
 ~1.6 ms/token -> ~42 tok/s 1-key. Last measured 38.423/31.732. Commits 0de26e4, 1114100,
 3b30a72, 23e3282, 5a2ca4d, e788735. No 50 claim.
+
+## 2026-11-29 - real 499,995-token prompt prefilling; decode path built
+
+War and Peace tokenized to 499,995 coherent tokens (starts "The Project Gutenberg EBook..."
+and ends with the appended instruction); fixtures/prompt-500k.ids + SHA. Prefill accepts
+--ids and wraps only past vocab. --max-keys 500507 gives 512 spare KV for 256 decode.
+Decode path in target-m6: m=1 48 visits, top-8 expert streaming, IQ4_XS head, softcap/
+argmax, per-token conv shift, checkpoint load. Fixed cross-chunk 11/17 conv history (K/V
+from pass 0, post/FFN from pass 2). Real prefill running (~148 min); first real 500K decode
+pending. No 50 claim.
