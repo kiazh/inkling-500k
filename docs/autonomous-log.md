@@ -1656,3 +1656,11 @@ Critical correction: sharing cuts **storage**, not **reads**. At 500K, 8 global 
 MB = 4.608 GB/token still read; 32K decode +2.3% (not +16%) confirms. Read traffic remains
 7.466 GB/token = 34.2 tok/s at 255, not 49.4. The 50 path needs read reduction (adjacent
 pairs, V-only, trained query-conditioned synthesizer), not slots. Commit 6e513b3.
+
+## 2026-11-28 - M18 Q2_0 ILP2 integrated: 2.07x, 206.8 GB/s
+
+Q2_0 down 0.0698 -> 0.0337 ms (2.07x, 206.8 GB/s), bit-identical over the full 2304x8 expert
+output. NVFP4 ILP2 rejected (-40%, register pressure), LUT -22%, occupancy -6%. The limit
+was one dependent chain per thread. Expected graph ~1.0-1.2 ms saved on 17 Q2_0 layers ->
+~24.1 ms = ~41.4 tok/s 1-key; graph check waits on the M5 lock. M17 38.423/31.732 stands
+until measured. No 50 claim.
