@@ -3140,3 +3140,59 @@ b12810 (`llama-graph.cpp:2024,2039-2046`) and false for `llama-master`, which
 has no `get_w_scale` call in that path. Not edited there; noted in the new doc.
 
 No engine code touched, no GPU used.
+
+## 2026-11-29 - ground-truth logits: llama.cpp b12810 CPU, 512 tokens, raw float32
+
+Read-only on llama.cpp, no engine edits, no GPU. New doc: `docs/ref-logits.md`;
+artifacts in `results/ref-logits/`; dumper at `scripts/ref-logits-dump.cpp`
+(120 lines, links the prebuilt `llama.dll`); one-command regen at
+`scripts/ref-logits-dump.ps1`.
+
+Why: every correctness check so far compared the engine to itself. A NaN logits
+bug survived `cos 1.0` comparisons because both sides were the same code. Text is
+a lossy projection, so the external llama.cpp reference was also only compared as
+text. This lands the numbers.
+
+Finding on the flag hunt. b12810 has **no** raw-logits dump flag:
+`llama-completion`, `llama-cli`, `llama-server`, `llama-bench`, `llama-results`
+expose nothing; only `llama-perplexity --save-all-logits` writes logits, and its
+format (`tools/perplexity/perplexity.cpp:79-107`) is 16-bit quantized log-probs
+over a 16-logit window (step 2.44e-4 here) covering positions `n_ctx/2..n_ctx-2`
+only - the position that predicts the next token is not written. `-bf` is raw
+prompt bytes, not token ids. So we link the shipped DLL instead of patching
+llama.cpp: `ggml_backend_load_all_from_path`, one `llama_process(DECODE)` with a
+`llama_batch_ext` of 512 tokens, `llama_get_logits_ith(511)`.
+
+Dump facts. Model `Inkling-2-Mini-UD-IQ2_XXS.gguf` (sha256 `2f953a44...c544`),
+n_ctx 512, n_batch 512, no BOS (`add_bos_token=false`), CPU-only build
+`build/b12810-cpu-quant`, 12 threads, ~10 s compute, ~45 s wall with the 7.9 GiB
+load. llama.cpp reports n_vocab **200058**, not the engine's 201024; the last 966
+rows are padding and must be sliced before any comparison.
+
+Sanity. Prefix ends `CHAPTER V`, `CHAPTER VI`, `CHAPTER`; top-1 at position 511
+is id **198495 `" VII"` at 23.6216**, then `" VI"` 17.4506, `" V"` 17.3861.
+Top-32 all distinct, no NaN/Inf, min -12.115, max 23.622, under the 30.0 softcap.
+The 512-row series reconstructs `CHAPTER III/IV/V/VI` at positions 499-510 with
+margins 2.8-8.9, which is the check that the run is not garbage.
+
+Cross-validation against llama.cpp's own tool: `llama-perplexity -c 512
+--chunks 1 --save-all-logits` re-tokenizes to the exact same 512 ids and its
+dequantized argmax agrees **255/255** with our FA dump, 254/255 with the non-FA
+dump. The single miss is position 366 (id 21 at 27.9546 vs id 20 at 27.8982,
+margin 0.056 = 231 quant ticks), a real FA-vs-noFA kernel difference, not
+quantization noise.
+
+Determinism: 6 threads vs 12 threads -> byte-identical `logits.f32` (0 ULP).
+
+Most useful number for the bisect: **stock flash-attn on vs off in llama.cpp,
+same weights, same ids, spans `max|d| = 1.17`, `cos = 0.9983`, top-32 overlap
+30/32** (`results/ref-logits/fa-vs-nofa.txt`). That is the reference floor. Any
+engine comparison against a different kernel path should target `cos >= 0.999`
+and top-32 overlap >= 30, not bit equality; `cos 1.0` vs this file is only
+possible on the identical attention path.
+
+Next attack: the engine's 512-key checkpoint run against
+`llama-b12810-cpu-fa.logits.f32` with the gate above, then bisect on the first
+position where top-1 diverges by more than 1 logit. Extend to 4096 tokens when a
+per-layer split is needed; that also activates the 18 SWA layers, which 512 does
+not.

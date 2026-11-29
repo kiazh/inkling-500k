@@ -1,0 +1,14 @@
+llama.cpp b12810 CPU, 512-token prefix, logits at position 511 (predicts token 512)
+
+flash-attn auto (stock default) vs flash-attn off, same weights, same ids, same threads
+
+max_abs_diff   1.172821
+mean_abs_diff  0.207427
+cosine         0.998300406
+top32_overlap  30 of 32
+fa   top8 ids: [198495, 198353, 149975, 220, 68014, 199084, 198566, 50]
+nofa top8 ids: [198495, 198353, 220, 149975, 68014, 198566, 199084, 198393]
+n_vocab 200058
+
+Read this as the reference floor: two llama.cpp CPU kernels for the same model differ by this much.
+An engine that matches one of them to cos 0.999 is not broken; it is on the other attention path.
