@@ -315,9 +315,12 @@ there is no byte budget in which the tile wins. It was not built.
 M16 conclusion: the expert GEMVs are **not codebook-bound**. They run at 80 GB/s
 (NVFP4 down, 4.5 bits/value plus a 4-scale decode) to 170 GB/s (IQ2_XS gate/up), which
 is 60-75% of the dense warp kernels' 224-280 GB/s. The remaining MoE time is the GEMV
-bytes plus ~3-4 ms of routing, FFN norm/mix and barrier overhead. Representation
-changes that add bytes/value lose by arithmetic; the open directions are (a) cutting
-the small-kernel/barrier overhead (router/route/situ/wsum fusion), or (b) a vectorized
+bytes plus an estimated 3-4 ms of routing, FFN norm/mix and barrier overhead (from the
+per-kernel bench; a fresh `--skip moe` ablation could not be taken - every attempt hit
+the allocation lottery on this contended card). If gate/up is 169 GB/s rather than 118,
+the M14 MoE marginal is closer to ~11 ms than 12.6, unverified. Representation changes
+that add bytes/value lose by arithmetic; the open directions are (a) cutting the
+small-kernel/barrier overhead (router/route/situ/wsum fusion), or (b) a vectorized
 block load (pad IQ2 76 B blocks to 80 B, five uvec4 loads instead of 25 scalar loads)
 if a load-bound gate can be shown.
 
