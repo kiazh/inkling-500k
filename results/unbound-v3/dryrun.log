@@ -1,0 +1,983 @@
+load_backend: loaded RPC backend from C:\Users\kiash\inkling-500k\build\b12810-cpu-quant\ggml-rpc.dll
+load_backend: loaded CPU backend from C:\Users\kiash\inkling-500k\build\b12810-cpu-quant\ggml-cpu-haswell.dll
+version: 1.1.0-dev (build 12810, commit ca123ba76)
+built with Clang 22.1.8 for Windows x86_64
+llama_quantize: calculating quantization size for 'models\Inkling-2-Mini-Unbound-v3-Q8_0.gguf' as IQ2_XS using 4 threads
+llama_model_loader: loaded meta data with 59 key-value pairs and 704 tensors from models\Inkling-2-Mini-Unbound-v3-Q8_0.gguf (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = inkling2_loop
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                     general.sampling.top_k i32              = 50
+llama_model_loader: - kv   3:                     general.sampling.top_p f32              = 1.000000
+llama_model_loader: - kv   4:                     general.sampling.min_p f32              = 0.000000
+llama_model_loader: - kv   5:                      general.sampling.temp f32              = 1.000000
+llama_model_loader: - kv   6:                               general.name str              = Inkling-2-Mini-Unbound-v3
+llama_model_loader: - kv   7:                           general.basename str              = Inkling-2-Mini
+llama_model_loader: - kv   8:                         general.size_label str              = 128x1.8B
+llama_model_loader: - kv   9:                  inkling2_loop.block_count u32              = 24
+llama_model_loader: - kv  10:               inkling2_loop.context_length u32              = 1048576
+llama_model_loader: - kv  11:             inkling2_loop.embedding_length u32              = 2304
+llama_model_loader: - kv  12:          inkling2_loop.feed_forward_length u32              = 1152
+llama_model_loader: - kv  13:         inkling2_loop.attention.head_count arr[i32,24]      = [24, 24, 24, 24, 24, 24, 24, 24, 24, ...
+llama_model_loader: - kv  14:      inkling2_loop.attention.head_count_kv arr[i32,24]      = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, ...
+llama_model_loader: - kv  15: inkling2_loop.attention.layer_norm_rms_epsilon f32              = 0.000001
+llama_model_loader: - kv  16:                 inkling2_loop.expert_count u32              = 128
+llama_model_loader: - kv  17:            inkling2_loop.expert_used_count u32              = 8
+llama_model_loader: - kv  18:         inkling2_loop.attention.key_length u32              = 128
+llama_model_loader: - kv  19:       inkling2_loop.attention.value_length u32              = 128
+llama_model_loader: - kv  20:                   inkling2_loop.vocab_size u32              = 201024
+llama_model_loader: - kv  21:          inkling2_loop.vocab_size_unpadded u32              = 200058
+llama_model_loader: - kv  22:   inkling2_loop.expert_feed_forward_length u32              = 1152
+llama_model_loader: - kv  23:     inkling2_loop.attention.key_length_swa u32              = 128
+llama_model_loader: - kv  24:   inkling2_loop.attention.value_length_swa u32              = 128
+llama_model_loader: - kv  25:         inkling2_loop.rope.dimension_count u32              = 0
+llama_model_loader: - kv  26:     inkling2_loop.attention.sliding_window u32              = 1024
+llama_model_loader: - kv  27: inkling2_loop.attention.sliding_window_pattern arr[bool,24]     = [true, true, true, true, true, false,...
+llama_model_loader: - kv  28:            inkling2_loop.shortconv.l_cache u32              = 4
+llama_model_loader: - kv  29:         inkling2_loop.expert_weights_scale f32              = 8.000000
+llama_model_loader: - kv  30:         inkling2_loop.activation.situ_beta f32              = 4.000000
+llama_model_loader: - kv  31:  inkling2_loop.activation.situ_linear_beta f32              = 25.000000
+llama_model_loader: - kv  32:          inkling2_loop.attn_res.block_size u32              = 6
+llama_model_loader: - kv  33:      inkling2_loop.final_logit_softcapping f32              = 30.000000
+llama_model_loader: - kv  34:    inkling2_loop.attention.relative_length u32              = 16
+llama_model_loader: - kv  35:    inkling2_loop.attention.relative_extent u32              = 1024
+llama_model_loader: - kv  36:            inkling2_loop.attention.qk_clip f32              = 22.627417
+llama_model_loader: - kv  37:      inkling2_loop.attention.relative_clip f32              = 8.000000
+llama_model_loader: - kv  38:    inkling2_loop.attention.log_scale_floor u32              = 8192
+llama_model_loader: - kv  39:    inkling2_loop.attention.log_scale_alpha f32              = 0.100000
+llama_model_loader: - kv  40:                   inkling2_loop.loop.start u32              = 6
+llama_model_loader: - kv  41:                     inkling2_loop.loop.end u32              = 18
+llama_model_loader: - kv  42:                   inkling2_loop.loop.count u32              = 3
+llama_model_loader: - kv  43:               inkling2_loop.loop.gate_rank u32              = 64
+llama_model_loader: - kv  44:                 inkling2_loop.loop.varying bool             = false
+llama_model_loader: - kv  45:                       tokenizer.ggml.model str              = gpt2
+llama_model_loader: - kv  46:                         tokenizer.ggml.pre str              = inkling2
+llama_model_loader: - kv  47:                      tokenizer.ggml.tokens arr[str,200058]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+llama_model_loader: - kv  48:                  tokenizer.ggml.token_type arr[i32,200058]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+llama_model_loader: - kv  49:                      tokenizer.ggml.merges arr[str,424413]  = ["i n", "e r", "t h", "a n", "o n", "...
+llama_model_loader: - kv  50:                tokenizer.ggml.eos_token_id u32              = 200006
+llama_model_loader: - kv  51:            tokenizer.ggml.padding_token_id u32              = 199999
+llama_model_loader: - kv  52:                tokenizer.ggml.eot_token_id u32              = 200006
+llama_model_loader: - kv  53:               tokenizer.ggml.add_bos_token bool             = false
+llama_model_loader: - kv  54:               tokenizer.ggml.add_eos_token bool             = false
+llama_model_loader: - kv  55:                    tokenizer.chat_template str              = {%- set effort_map = {"none": 0.0, "m...
+llama_model_loader: - kv  56:                tokenizer.ggml.clean_spaces bool             = false
+llama_model_loader: - kv  57:               general.quantization_version u32              = 2
+llama_model_loader: - kv  58:                          general.file_type u32              = 7
+llama_model_loader: - type  f32:  478 tensors
+llama_model_loader: - type q8_0:  226 tensors
+validate_override: Using metadata override (  str) 'general.name' = Inkling-2-Mini-Unbound-v3-IQ2_XS-500K
+llama_model_quantize_impl: have importance matrix data with 392 entries - 392 activations and 392 statistics
+llama_tensor_get_type: output.weight                        - applying manual override: iq2_xs -> iq4_xs
+llama_tensor_get_type: token_embd.weight                    - applying manual override: iq2_xs -> iq4_xs
+llama_tensor_get_type: blk.0.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.0.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.1.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.1.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.2.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.2.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.3.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.3.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.4.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.4.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.5.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_k_conv_proj.weight        - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.attn_v_conv_proj.weight        - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.5.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.6.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.6.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.7.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.7.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.8.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.8.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.9.attn_gate.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.attn_k.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.attn_output.weight             - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.attn_q.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.attn_rel.weight                - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.attn_sink_proj.weight          - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.attn_v.weight                  - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.9.ffn_down_exps.weight           - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.10.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.10.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.11.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_k_conv_proj.weight       - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.attn_v_conv_proj.weight       - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.11.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.12.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.12.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.13.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.13.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.14.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.14.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.15.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.15.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.16.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.16.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.17.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_k_conv_proj.weight       - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.attn_v_conv_proj.weight       - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.17.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.18.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.18.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.19.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.19.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.20.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.20.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.21.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.21.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.22.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.22.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+llama_tensor_get_type: blk.23.attn_gate.weight              - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_k.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_k_conv_proj.weight       - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_output.weight            - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_q.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_rel.weight               - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_sink_proj.weight         - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_v.weight                 - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.attn_v_conv_proj.weight       - applying manual override: iq2_xs -> q8_0
+llama_tensor_get_type: blk.23.ffn_down_exps.weight          - applying manual override: iq2_xs -> q2_0
+[   1/ 704] output.weight                        - [  2304, 201024,      1,      1], type =   q8_0, size = 469.31 MiB -> 234.65 MiB (iq4_xs)
+[   2/ 704] output_norm.weight                   - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[   3/ 704] output_res_query.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[   4/ 704] token_embd.weight                    - [  2304, 201024,      1,      1], type =   q8_0, size = 469.31 MiB -> 234.65 MiB (iq4_xs)
+[   5/ 704] token_embd_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[   6/ 704] blk.0.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[   7/ 704] blk.0.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[   8/ 704] blk.0.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[   9/ 704] blk.0.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  10/ 704] blk.0.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[  11/ 704] blk.0.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  12/ 704] blk.0.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  13/ 704] blk.0.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[  14/ 704] blk.0.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[  15/ 704] blk.0.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[  16/ 704] blk.0.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[  17/ 704] blk.0.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[  18/ 704] blk.0.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  19/ 704] blk.0.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  20/ 704] blk.0.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  21/ 704] blk.0.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[  22/ 704] blk.0.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[  23/ 704] blk.0.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[  24/ 704] blk.0.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  25/ 704] blk.0.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  26/ 704] blk.0.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  27/ 704] blk.1.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  28/ 704] blk.1.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  29/ 704] blk.1.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  30/ 704] blk.1.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  31/ 704] blk.1.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[  32/ 704] blk.1.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  33/ 704] blk.1.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  34/ 704] blk.1.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[  35/ 704] blk.1.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[  36/ 704] blk.1.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[  37/ 704] blk.1.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[  38/ 704] blk.1.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  39/ 704] blk.1.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[  40/ 704] blk.1.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  41/ 704] blk.1.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  42/ 704] blk.1.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  43/ 704] blk.1.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[  44/ 704] blk.1.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[  45/ 704] blk.1.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[  46/ 704] blk.1.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  47/ 704] blk.1.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  48/ 704] blk.1.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  49/ 704] blk.2.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  50/ 704] blk.2.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  51/ 704] blk.2.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  52/ 704] blk.2.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  53/ 704] blk.2.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[  54/ 704] blk.2.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  55/ 704] blk.2.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  56/ 704] blk.2.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[  57/ 704] blk.2.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[  58/ 704] blk.2.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[  59/ 704] blk.2.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[  60/ 704] blk.2.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  61/ 704] blk.2.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[  62/ 704] blk.2.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  63/ 704] blk.2.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  64/ 704] blk.2.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  65/ 704] blk.2.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[  66/ 704] blk.2.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[  67/ 704] blk.2.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[  68/ 704] blk.2.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  69/ 704] blk.2.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  70/ 704] blk.2.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  71/ 704] blk.3.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  72/ 704] blk.3.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  73/ 704] blk.3.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  74/ 704] blk.3.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  75/ 704] blk.3.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[  76/ 704] blk.3.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  77/ 704] blk.3.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  78/ 704] blk.3.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[  79/ 704] blk.3.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[  80/ 704] blk.3.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[  81/ 704] blk.3.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[  82/ 704] blk.3.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  83/ 704] blk.3.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[  84/ 704] blk.3.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  85/ 704] blk.3.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  86/ 704] blk.3.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  87/ 704] blk.3.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[  88/ 704] blk.3.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[  89/ 704] blk.3.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[  90/ 704] blk.3.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  91/ 704] blk.3.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  92/ 704] blk.3.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  93/ 704] blk.4.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[  94/ 704] blk.4.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[  95/ 704] blk.4.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[  96/ 704] blk.4.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  97/ 704] blk.4.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[  98/ 704] blk.4.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[  99/ 704] blk.4.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 100/ 704] blk.4.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 101/ 704] blk.4.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 102/ 704] blk.4.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 103/ 704] blk.4.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 104/ 704] blk.4.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 105/ 704] blk.4.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 106/ 704] blk.4.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 107/ 704] blk.4.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 108/ 704] blk.4.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 109/ 704] blk.4.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 110/ 704] blk.4.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 111/ 704] blk.4.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 112/ 704] blk.4.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 113/ 704] blk.4.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 114/ 704] blk.4.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 115/ 704] blk.5.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 116/ 704] blk.5.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 117/ 704] blk.5.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 118/ 704] blk.5.attn_k_conv_proj.weight        - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 119/ 704] blk.5.attn_k_inp_norm.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 120/ 704] blk.5.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 121/ 704] blk.5.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 122/ 704] blk.5.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 123/ 704] blk.5.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 124/ 704] blk.5.attn_q_inp_norm.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 125/ 704] blk.5.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 126/ 704] blk.5.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 127/ 704] blk.5.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 128/ 704] blk.5.attn_res_query.weight          - [  2304,      3,      1,      1], type =    f32, size = 0.03 MiB
+[ 129/ 704] blk.5.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 130/ 704] blk.5.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 131/ 704] blk.5.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 132/ 704] blk.5.attn_v_conv_proj.weight        - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 133/ 704] blk.5.attn_v_inp_norm.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 134/ 704] blk.5.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 135/ 704] blk.5.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 136/ 704] blk.5.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 137/ 704] blk.5.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 138/ 704] blk.5.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 139/ 704] blk.5.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 140/ 704] blk.5.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 141/ 704] blk.6.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 142/ 704] blk.6.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 143/ 704] blk.6.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 144/ 704] blk.6.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 145/ 704] blk.6.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 146/ 704] blk.6.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 147/ 704] blk.6.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 148/ 704] blk.6.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 149/ 704] blk.6.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 150/ 704] blk.6.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 151/ 704] blk.6.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 152/ 704] blk.6.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 153/ 704] blk.6.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 154/ 704] blk.6.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 155/ 704] blk.6.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 156/ 704] blk.6.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 157/ 704] blk.6.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 158/ 704] blk.6.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 159/ 704] blk.6.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 160/ 704] blk.6.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 161/ 704] blk.6.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 162/ 704] blk.6.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 163/ 704] blk.6.loop_ffn_ctrl_down.weight      - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 164/ 704] blk.6.loop_ffn_ctrl_forget.weight    - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 165/ 704] blk.6.loop_ffn_ctrl_gain.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 166/ 704] blk.6.loop_k_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 167/ 704] blk.6.loop_k_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 168/ 704] blk.6.loop_k_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 169/ 704] blk.6.loop_msg_query.weight          - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 170/ 704] blk.6.loop_q_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 171/ 704] blk.6.loop_q_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 172/ 704] blk.6.loop_q_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 173/ 704] blk.6.loop_v_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 174/ 704] blk.6.loop_v_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 175/ 704] blk.6.loop_v_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 176/ 704] blk.7.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 177/ 704] blk.7.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 178/ 704] blk.7.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 179/ 704] blk.7.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 180/ 704] blk.7.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 181/ 704] blk.7.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 182/ 704] blk.7.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 183/ 704] blk.7.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 184/ 704] blk.7.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 185/ 704] blk.7.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 186/ 704] blk.7.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 187/ 704] blk.7.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 188/ 704] blk.7.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 189/ 704] blk.7.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 190/ 704] blk.7.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 191/ 704] blk.7.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 192/ 704] blk.7.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 193/ 704] blk.7.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 194/ 704] blk.7.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 195/ 704] blk.7.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 196/ 704] blk.7.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 197/ 704] blk.7.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 198/ 704] blk.7.loop_ffn_ctrl_down.weight      - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 199/ 704] blk.7.loop_ffn_ctrl_forget.weight    - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 200/ 704] blk.7.loop_ffn_ctrl_gain.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 201/ 704] blk.7.loop_k_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 202/ 704] blk.7.loop_k_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 203/ 704] blk.7.loop_k_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 204/ 704] blk.7.loop_msg_query.weight          - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 205/ 704] blk.7.loop_q_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 206/ 704] blk.7.loop_q_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 207/ 704] blk.7.loop_q_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 208/ 704] blk.7.loop_v_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 209/ 704] blk.7.loop_v_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 210/ 704] blk.7.loop_v_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 211/ 704] blk.8.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 212/ 704] blk.8.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 213/ 704] blk.8.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 214/ 704] blk.8.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 215/ 704] blk.8.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 216/ 704] blk.8.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 217/ 704] blk.8.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 218/ 704] blk.8.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 219/ 704] blk.8.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 220/ 704] blk.8.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 221/ 704] blk.8.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 222/ 704] blk.8.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 223/ 704] blk.8.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 224/ 704] blk.8.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 225/ 704] blk.8.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 226/ 704] blk.8.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 227/ 704] blk.8.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 228/ 704] blk.8.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 229/ 704] blk.8.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 230/ 704] blk.8.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 231/ 704] blk.8.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 232/ 704] blk.8.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 233/ 704] blk.8.loop_ffn_ctrl_down.weight      - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 234/ 704] blk.8.loop_ffn_ctrl_forget.weight    - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 235/ 704] blk.8.loop_ffn_ctrl_gain.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 236/ 704] blk.8.loop_k_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 237/ 704] blk.8.loop_k_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 238/ 704] blk.8.loop_k_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 239/ 704] blk.8.loop_msg_query.weight          - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 240/ 704] blk.8.loop_q_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 241/ 704] blk.8.loop_q_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 242/ 704] blk.8.loop_q_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 243/ 704] blk.8.loop_v_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 244/ 704] blk.8.loop_v_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 245/ 704] blk.8.loop_v_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 246/ 704] blk.9.attn_gate.weight               - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 247/ 704] blk.9.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 248/ 704] blk.9.attn_k_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 249/ 704] blk.9.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 250/ 704] blk.9.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 251/ 704] blk.9.attn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 252/ 704] blk.9.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 253/ 704] blk.9.attn_q_clip.weight             - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 254/ 704] blk.9.attn_rel.weight                - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 255/ 704] blk.9.attn_rel_bias.weight           - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 256/ 704] blk.9.attn_rel_clip.weight           - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 257/ 704] blk.9.attn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 258/ 704] blk.9.attn_sink_proj.weight          - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 259/ 704] blk.9.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 260/ 704] blk.9.attn_v_conv.weight             - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 261/ 704] blk.9.exp_probs_b.bias               - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 262/ 704] blk.9.ffn_down_exps.weight           - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 263/ 704] blk.9.ffn_gate_inp.weight            - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 264/ 704] blk.9.ffn_gate_up_exps.weight        - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 265/ 704] blk.9.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 266/ 704] blk.9.ffn_post_conv.weight           - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 267/ 704] blk.9.ffn_res_query.weight           - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 268/ 704] blk.9.loop_ffn_ctrl_down.weight      - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 269/ 704] blk.9.loop_ffn_ctrl_forget.weight    - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 270/ 704] blk.9.loop_ffn_ctrl_gain.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 271/ 704] blk.9.loop_k_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 272/ 704] blk.9.loop_k_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 273/ 704] blk.9.loop_k_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 274/ 704] blk.9.loop_msg_query.weight          - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 275/ 704] blk.9.loop_q_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 276/ 704] blk.9.loop_q_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 277/ 704] blk.9.loop_q_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 278/ 704] blk.9.loop_v_ctrl_down.weight        - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 279/ 704] blk.9.loop_v_ctrl_forget.weight      - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 280/ 704] blk.9.loop_v_ctrl_gain.weight        - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 281/ 704] blk.10.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 282/ 704] blk.10.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 283/ 704] blk.10.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 284/ 704] blk.10.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 285/ 704] blk.10.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 286/ 704] blk.10.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 287/ 704] blk.10.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 288/ 704] blk.10.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 289/ 704] blk.10.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 290/ 704] blk.10.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 291/ 704] blk.10.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 292/ 704] blk.10.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 293/ 704] blk.10.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 294/ 704] blk.10.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 295/ 704] blk.10.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 296/ 704] blk.10.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 297/ 704] blk.10.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 298/ 704] blk.10.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 299/ 704] blk.10.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 300/ 704] blk.10.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 301/ 704] blk.10.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 302/ 704] blk.10.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 303/ 704] blk.10.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 304/ 704] blk.10.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 305/ 704] blk.10.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 306/ 704] blk.10.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 307/ 704] blk.10.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 308/ 704] blk.10.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 309/ 704] blk.10.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 310/ 704] blk.10.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 311/ 704] blk.10.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 312/ 704] blk.10.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 313/ 704] blk.10.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 314/ 704] blk.10.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 315/ 704] blk.10.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 316/ 704] blk.11.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 317/ 704] blk.11.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 318/ 704] blk.11.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 319/ 704] blk.11.attn_k_conv_proj.weight       - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 320/ 704] blk.11.attn_k_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 321/ 704] blk.11.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 322/ 704] blk.11.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 323/ 704] blk.11.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 324/ 704] blk.11.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 325/ 704] blk.11.attn_q_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 326/ 704] blk.11.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 327/ 704] blk.11.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 328/ 704] blk.11.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 329/ 704] blk.11.attn_res_query.weight         - [  2304,      3,      1,      1], type =    f32, size = 0.03 MiB
+[ 330/ 704] blk.11.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 331/ 704] blk.11.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 332/ 704] blk.11.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 333/ 704] blk.11.attn_v_conv_proj.weight       - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 334/ 704] blk.11.attn_v_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 335/ 704] blk.11.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 336/ 704] blk.11.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 337/ 704] blk.11.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 338/ 704] blk.11.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 339/ 704] blk.11.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 340/ 704] blk.11.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 341/ 704] blk.11.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 342/ 704] blk.11.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 343/ 704] blk.11.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 344/ 704] blk.11.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 345/ 704] blk.11.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 346/ 704] blk.11.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 347/ 704] blk.11.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 348/ 704] blk.11.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 349/ 704] blk.11.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 350/ 704] blk.11.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 351/ 704] blk.11.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 352/ 704] blk.11.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 353/ 704] blk.11.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 354/ 704] blk.11.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 355/ 704] blk.12.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 356/ 704] blk.12.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 357/ 704] blk.12.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 358/ 704] blk.12.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 359/ 704] blk.12.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 360/ 704] blk.12.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 361/ 704] blk.12.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 362/ 704] blk.12.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 363/ 704] blk.12.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 364/ 704] blk.12.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 365/ 704] blk.12.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 366/ 704] blk.12.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 367/ 704] blk.12.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 368/ 704] blk.12.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 369/ 704] blk.12.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 370/ 704] blk.12.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 371/ 704] blk.12.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 372/ 704] blk.12.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 373/ 704] blk.12.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 374/ 704] blk.12.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 375/ 704] blk.12.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 376/ 704] blk.12.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 377/ 704] blk.12.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 378/ 704] blk.12.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 379/ 704] blk.12.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 380/ 704] blk.12.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 381/ 704] blk.12.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 382/ 704] blk.12.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 383/ 704] blk.12.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 384/ 704] blk.12.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 385/ 704] blk.12.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 386/ 704] blk.12.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 387/ 704] blk.12.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 388/ 704] blk.12.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 389/ 704] blk.12.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 390/ 704] blk.13.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 391/ 704] blk.13.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 392/ 704] blk.13.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 393/ 704] blk.13.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 394/ 704] blk.13.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 395/ 704] blk.13.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 396/ 704] blk.13.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 397/ 704] blk.13.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 398/ 704] blk.13.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 399/ 704] blk.13.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 400/ 704] blk.13.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 401/ 704] blk.13.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 402/ 704] blk.13.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 403/ 704] blk.13.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 404/ 704] blk.13.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 405/ 704] blk.13.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 406/ 704] blk.13.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 407/ 704] blk.13.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 408/ 704] blk.13.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 409/ 704] blk.13.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 410/ 704] blk.13.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 411/ 704] blk.13.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 412/ 704] blk.13.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 413/ 704] blk.13.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 414/ 704] blk.13.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 415/ 704] blk.13.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 416/ 704] blk.13.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 417/ 704] blk.13.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 418/ 704] blk.13.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 419/ 704] blk.13.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 420/ 704] blk.13.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 421/ 704] blk.13.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 422/ 704] blk.13.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 423/ 704] blk.13.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 424/ 704] blk.13.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 425/ 704] blk.14.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 426/ 704] blk.14.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 427/ 704] blk.14.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 428/ 704] blk.14.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 429/ 704] blk.14.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 430/ 704] blk.14.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 431/ 704] blk.14.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 432/ 704] blk.14.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 433/ 704] blk.14.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 434/ 704] blk.14.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 435/ 704] blk.14.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 436/ 704] blk.14.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 437/ 704] blk.14.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 438/ 704] blk.14.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 439/ 704] blk.14.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 440/ 704] blk.14.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 441/ 704] blk.14.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 442/ 704] blk.14.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 443/ 704] blk.14.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 444/ 704] blk.14.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 445/ 704] blk.14.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 446/ 704] blk.14.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 447/ 704] blk.14.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 448/ 704] blk.14.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 449/ 704] blk.14.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 450/ 704] blk.14.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 451/ 704] blk.14.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 452/ 704] blk.14.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 453/ 704] blk.14.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 454/ 704] blk.14.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 455/ 704] blk.14.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 456/ 704] blk.14.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 457/ 704] blk.14.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 458/ 704] blk.14.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 459/ 704] blk.14.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 460/ 704] blk.15.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 461/ 704] blk.15.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 462/ 704] blk.15.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 463/ 704] blk.15.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 464/ 704] blk.15.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 465/ 704] blk.15.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 466/ 704] blk.15.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 467/ 704] blk.15.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 468/ 704] blk.15.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 469/ 704] blk.15.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 470/ 704] blk.15.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 471/ 704] blk.15.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 472/ 704] blk.15.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 473/ 704] blk.15.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 474/ 704] blk.15.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 475/ 704] blk.15.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 476/ 704] blk.15.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 477/ 704] blk.15.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 478/ 704] blk.15.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 479/ 704] blk.15.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 480/ 704] blk.15.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 481/ 704] blk.15.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 482/ 704] blk.15.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 483/ 704] blk.15.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 484/ 704] blk.15.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 485/ 704] blk.15.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 486/ 704] blk.15.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 487/ 704] blk.15.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 488/ 704] blk.15.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 489/ 704] blk.15.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 490/ 704] blk.15.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 491/ 704] blk.15.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 492/ 704] blk.15.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 493/ 704] blk.15.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 494/ 704] blk.15.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 495/ 704] blk.16.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 496/ 704] blk.16.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 497/ 704] blk.16.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 498/ 704] blk.16.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 499/ 704] blk.16.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 500/ 704] blk.16.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 501/ 704] blk.16.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 502/ 704] blk.16.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 503/ 704] blk.16.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 504/ 704] blk.16.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 505/ 704] blk.16.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 506/ 704] blk.16.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 507/ 704] blk.16.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 508/ 704] blk.16.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 509/ 704] blk.16.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 510/ 704] blk.16.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 511/ 704] blk.16.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 512/ 704] blk.16.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 513/ 704] blk.16.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 514/ 704] blk.16.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 515/ 704] blk.16.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 516/ 704] blk.16.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 517/ 704] blk.16.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 518/ 704] blk.16.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 519/ 704] blk.16.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 520/ 704] blk.16.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 521/ 704] blk.16.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 522/ 704] blk.16.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 523/ 704] blk.16.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 524/ 704] blk.16.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 525/ 704] blk.16.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 526/ 704] blk.16.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 527/ 704] blk.16.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 528/ 704] blk.16.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 529/ 704] blk.16.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 530/ 704] blk.17.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 531/ 704] blk.17.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 532/ 704] blk.17.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 533/ 704] blk.17.attn_k_conv_proj.weight       - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 534/ 704] blk.17.attn_k_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 535/ 704] blk.17.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 536/ 704] blk.17.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 537/ 704] blk.17.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 538/ 704] blk.17.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 539/ 704] blk.17.attn_q_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 540/ 704] blk.17.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 541/ 704] blk.17.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 542/ 704] blk.17.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 543/ 704] blk.17.attn_res_query.weight         - [  2304,      3,      1,      1], type =    f32, size = 0.03 MiB
+[ 544/ 704] blk.17.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 545/ 704] blk.17.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 546/ 704] blk.17.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 547/ 704] blk.17.attn_v_conv_proj.weight       - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 548/ 704] blk.17.attn_v_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 549/ 704] blk.17.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 550/ 704] blk.17.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 551/ 704] blk.17.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 552/ 704] blk.17.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 553/ 704] blk.17.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 554/ 704] blk.17.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 555/ 704] blk.17.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 556/ 704] blk.17.loop_ffn_ctrl_down.weight     - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 557/ 704] blk.17.loop_ffn_ctrl_forget.weight   - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 558/ 704] blk.17.loop_ffn_ctrl_gain.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 559/ 704] blk.17.loop_k_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 560/ 704] blk.17.loop_k_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 561/ 704] blk.17.loop_k_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 562/ 704] blk.17.loop_msg_query.weight         - [  2304,      4,      1,      1], type =    f32, size = 0.04 MiB
+[ 563/ 704] blk.17.loop_q_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 564/ 704] blk.17.loop_q_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 565/ 704] blk.17.loop_q_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 566/ 704] blk.17.loop_v_ctrl_down.weight       - [  4608,     64,      1,      1], type =    f32, size = 1.12 MiB
+[ 567/ 704] blk.17.loop_v_ctrl_forget.weight     - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 568/ 704] blk.17.loop_v_ctrl_gain.weight       - [    64,   2304,      1,      1], type =    f32, size = 0.56 MiB
+[ 569/ 704] blk.18.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 570/ 704] blk.18.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 571/ 704] blk.18.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 572/ 704] blk.18.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 573/ 704] blk.18.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 574/ 704] blk.18.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 575/ 704] blk.18.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 576/ 704] blk.18.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 577/ 704] blk.18.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 578/ 704] blk.18.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 579/ 704] blk.18.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 580/ 704] blk.18.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 581/ 704] blk.18.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 582/ 704] blk.18.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 583/ 704] blk.18.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 584/ 704] blk.18.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 585/ 704] blk.18.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 586/ 704] blk.18.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 587/ 704] blk.18.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 588/ 704] blk.18.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 589/ 704] blk.18.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 590/ 704] blk.18.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 591/ 704] blk.19.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 592/ 704] blk.19.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 593/ 704] blk.19.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 594/ 704] blk.19.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 595/ 704] blk.19.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 596/ 704] blk.19.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 597/ 704] blk.19.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 598/ 704] blk.19.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 599/ 704] blk.19.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 600/ 704] blk.19.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 601/ 704] blk.19.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 602/ 704] blk.19.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 603/ 704] blk.19.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 604/ 704] blk.19.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 605/ 704] blk.19.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 606/ 704] blk.19.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 607/ 704] blk.19.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 608/ 704] blk.19.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 609/ 704] blk.19.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 610/ 704] blk.19.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 611/ 704] blk.19.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 612/ 704] blk.19.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 613/ 704] blk.20.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 614/ 704] blk.20.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 615/ 704] blk.20.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 616/ 704] blk.20.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 617/ 704] blk.20.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 618/ 704] blk.20.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 619/ 704] blk.20.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 620/ 704] blk.20.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 621/ 704] blk.20.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 622/ 704] blk.20.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 623/ 704] blk.20.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 624/ 704] blk.20.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 625/ 704] blk.20.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 626/ 704] blk.20.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 627/ 704] blk.20.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 628/ 704] blk.20.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 629/ 704] blk.20.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 630/ 704] blk.20.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 631/ 704] blk.20.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 632/ 704] blk.20.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 633/ 704] blk.20.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 634/ 704] blk.20.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 635/ 704] blk.21.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 636/ 704] blk.21.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 637/ 704] blk.21.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 638/ 704] blk.21.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 639/ 704] blk.21.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 640/ 704] blk.21.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 641/ 704] blk.21.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 642/ 704] blk.21.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 643/ 704] blk.21.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 644/ 704] blk.21.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 645/ 704] blk.21.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 646/ 704] blk.21.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 647/ 704] blk.21.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 648/ 704] blk.21.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 649/ 704] blk.21.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 650/ 704] blk.21.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 651/ 704] blk.21.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 652/ 704] blk.21.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 653/ 704] blk.21.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 654/ 704] blk.21.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 655/ 704] blk.21.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 656/ 704] blk.21.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 657/ 704] blk.22.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 658/ 704] blk.22.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 659/ 704] blk.22.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 660/ 704] blk.22.attn_norm.weight              - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 661/ 704] blk.22.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 662/ 704] blk.22.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 663/ 704] blk.22.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 664/ 704] blk.22.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 665/ 704] blk.22.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 666/ 704] blk.22.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 667/ 704] blk.22.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 668/ 704] blk.22.attn_res_query.weight         - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 669/ 704] blk.22.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 670/ 704] blk.22.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 671/ 704] blk.22.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 672/ 704] blk.22.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 673/ 704] blk.22.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 674/ 704] blk.22.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 675/ 704] blk.22.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 676/ 704] blk.22.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 677/ 704] blk.22.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 678/ 704] blk.22.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 679/ 704] blk.23.attn_gate.weight              - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 680/ 704] blk.23.attn_k.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 681/ 704] blk.23.attn_k_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 682/ 704] blk.23.attn_k_conv_proj.weight       - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 683/ 704] blk.23.attn_k_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 684/ 704] blk.23.attn_output.weight            - [  3072,   2304,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 685/ 704] blk.23.attn_post_conv.weight         - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 686/ 704] blk.23.attn_q.weight                 - [  2304,   3072,      1,      1], type =   q8_0, size = 7.17 MiB
+[ 687/ 704] blk.23.attn_q_clip.weight            - [   128,     24,      1,      1], type =    f32, size = 0.01 MiB
+[ 688/ 704] blk.23.attn_q_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 689/ 704] blk.23.attn_rel.weight               - [  2304,    384,      1,      1], type =   q8_0, size = 0.90 MiB
+[ 690/ 704] blk.23.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 691/ 704] blk.23.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 692/ 704] blk.23.attn_res_query.weight         - [  2304,      3,      1,      1], type =    f32, size = 0.03 MiB
+[ 693/ 704] blk.23.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   q8_0, size = 0.06 MiB
+[ 694/ 704] blk.23.attn_v.weight                 - [  2304,   1024,      1,      1], type =   q8_0, size = 2.39 MiB
+[ 695/ 704] blk.23.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 696/ 704] blk.23.attn_v_conv_proj.weight       - [  2304,     32,      1,      1], type =   q8_0, size = 0.07 MiB
+[ 697/ 704] blk.23.attn_v_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 698/ 704] blk.23.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 699/ 704] blk.23.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   q8_0, size = 344.25 MiB -> 91.12 MiB (q2_0)
+[ 700/ 704] blk.23.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 701/ 704] blk.23.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   q8_0, size = 688.50 MiB -> 187.31 MiB (iq2_xs)
+[ 702/ 704] blk.23.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 703/ 704] blk.23.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 704/ 704] blk.23.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+llama_model_quantize_impl: model size  = 26519.89 MiB ( 8.5332 BPW)
+llama_model_quantize_impl: quant size  =  7947.08 MiB ( 2.5571 BPW)
+load_imatrix: imatrix datasets=['scratch/imatrix-data/rendered/inkling2-loop-calibration-v6.txt']
+load_imatrix: loaded 392 importance matrix entries from models\imatrix-Inkling-2-Mini.gguf computed on 1770 chunks
+
+llama_quantize: quantize time =   233.49 ms
+llama_quantize:    total time =   233.49 ms

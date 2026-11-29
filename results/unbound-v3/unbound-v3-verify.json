@@ -1,0 +1,185 @@
+{
+ "source": "models\\Inkling-2-Mini-Unbound-v3-Q8_0.gguf",
+ "source_size": 27820099264,
+ "output": "models\\Inkling-2-Mini-Unbound-v3-IQ2_XS-500K.gguf",
+ "output_size": 8345097152,
+ "output_gb": 8.345097152,
+ "output_gib": 7.771977365016937,
+ "max_gb": 8.4,
+ "fits": true,
+ "n_tensors": 704,
+ "types_used": [
+  "F32",
+  "IQ2_XS",
+  "IQ4_XS",
+  "Q2_0",
+  "Q8_0"
+ ],
+ "histogram": {
+  "IQ4_XS": {
+   "tensors": 2,
+   "bytes": 492106752
+  },
+  "F32": {
+   "tensors": 478,
+   "bytes": 147523584
+  },
+  "Q8_0": {
+   "tensors": 176,
+   "bytes": 686380032
+  },
+  "Q2_0": {
+   "tensors": 24,
+   "bytes": 2293235712
+  },
+  "IQ2_XS": {
+   "tensors": 24,
+   "bytes": 4713873408
+  }
+ },
+ "checks": [
+  {
+   "check": "tensor count equals source",
+   "ok": true,
+   "detail": "704 vs 704"
+  },
+  {
+   "check": "tensor count is 704",
+   "ok": true,
+   "detail": "704"
+  },
+  {
+   "check": "tensor names and order identical",
+   "ok": true,
+   "detail": "order and names match"
+  },
+  {
+   "check": "dims identical",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "check": "every output name exists in the base model",
+   "ok": true,
+   "detail": "0 outside, e.g. []"
+  },
+  {
+   "check": "every output shape equals the base shape",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "check": "output-only names: none",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "omitted base tensors are only ffn_*_exps.scale",
+   "ok": true,
+   "detail": "40 omitted"
+  },
+  {
+   "check": "per-tensor types match plan",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "all types in engine kernel list",
+   "ok": true,
+   "detail": "used ['F32', 'IQ2_XS', 'IQ4_XS', 'Q2_0', 'Q8_0']"
+  },
+  {
+   "check": "metadata keys identical (allow-list ignored)",
+   "ok": true,
+   "detail": "only-source [] only-output []"
+  },
+  {
+   "check": "metadata values identical (allow-list ignored)",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "check": "preserved tensors byte-identical",
+   "ok": true,
+   "detail": "654 tensors, 0 differ"
+  },
+  {
+   "check": "size <= 8.4 GB",
+   "ok": true,
+   "detail": "8,345,097,152 bytes = 8.3451 GB = 7.7720 GiB"
+  }
+ ],
+ "ok": true,
+ "preserved_tensors": 654,
+ "preserved_hash_mismatches": [],
+ "base": "models\\Inkling-2-Mini-UD-IQ2_XXS.gguf",
+ "base_n_tensors": 744,
+ "omitted_base_tensors": [
+  "blk.0.ffn_down_exps.scale",
+  "blk.0.ffn_gate_up_exps.scale",
+  "blk.1.ffn_down_exps.scale",
+  "blk.1.ffn_gate_up_exps.scale",
+  "blk.10.ffn_down_exps.scale",
+  "blk.10.ffn_gate_up_exps.scale",
+  "blk.11.ffn_down_exps.scale",
+  "blk.11.ffn_gate_up_exps.scale",
+  "blk.12.ffn_down_exps.scale",
+  "blk.12.ffn_gate_up_exps.scale",
+  "blk.13.ffn_down_exps.scale",
+  "blk.13.ffn_gate_up_exps.scale",
+  "blk.14.ffn_down_exps.scale",
+  "blk.14.ffn_gate_up_exps.scale",
+  "blk.15.ffn_down_exps.scale",
+  "blk.15.ffn_gate_up_exps.scale",
+  "blk.16.ffn_down_exps.scale",
+  "blk.16.ffn_gate_up_exps.scale",
+  "blk.17.ffn_down_exps.scale",
+  "blk.17.ffn_gate_up_exps.scale",
+  "blk.18.ffn_down_exps.scale",
+  "blk.18.ffn_gate_up_exps.scale",
+  "blk.19.ffn_down_exps.scale",
+  "blk.19.ffn_gate_up_exps.scale",
+  "blk.2.ffn_down_exps.scale",
+  "blk.2.ffn_gate_up_exps.scale",
+  "blk.3.ffn_down_exps.scale",
+  "blk.3.ffn_gate_up_exps.scale",
+  "blk.4.ffn_down_exps.scale",
+  "blk.4.ffn_gate_up_exps.scale",
+  "blk.5.ffn_down_exps.scale",
+  "blk.5.ffn_gate_up_exps.scale",
+  "blk.6.ffn_down_exps.scale",
+  "blk.6.ffn_gate_up_exps.scale",
+  "blk.7.ffn_down_exps.scale",
+  "blk.7.ffn_gate_up_exps.scale",
+  "blk.8.ffn_down_exps.scale",
+  "blk.8.ffn_gate_up_exps.scale",
+  "blk.9.ffn_down_exps.scale",
+  "blk.9.ffn_gate_up_exps.scale"
+ ],
+ "metadata_changes": {
+  "general.file_type": {
+   "source": 7,
+   "output": 20
+  },
+  "general.name": {
+   "source": "Inkling-2-Mini-Unbound-v3",
+   "output": "Inkling-2-Mini-Unbound-v3-IQ2_XS-500K"
+  },
+  "quantize.imatrix.chunks_count": {
+   "source": null,
+   "output": 1770
+  },
+  "quantize.imatrix.dataset": {
+   "source": null,
+   "output": "inkling2-loop-calibration-v6.txt"
+  },
+  "quantize.imatrix.entries_count": {
+   "source": null,
+   "output": 392
+  },
+  "quantize.imatrix.file": {
+   "source": null,
+   "output": "imatrix-Inkling-2-Mini.gguf"
+  }
+ }
+}

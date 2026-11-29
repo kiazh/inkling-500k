@@ -1992,3 +1992,34 @@ head is IQ3_S (we have IQ3_XXS, a different format). So the requant is required 
 compatibility, not only size. Target: attn Q8_0, experts IQ2_XS/XXS, embd/output IQ4_XS,
 all with existing kernels. Evidence: results/raw/unbound-compat/. M6 prefill at chunk 24/31,
 33 tok/s, ~1 h to finish.
+
+## 2026-11-29 - Unbound v3 500K requant: 8.345 GB, 704 tensors, verified
+
+Downloaded Unbound v3 Q8_0 (27,820,099,264 B, sha256 a497670d...efd2a) and the
+official ggml-org Inkling-2-Mini imatrix (90,752,032 B, sha256 553662ef...452a,
+392 entries / 1770 chunks, dataset inkling2-loop-calibration-v6.txt). The
+imatrix is public, not missing.
+
+Recipe: attn q/k/v/output/gate Q8_0; ffn_gate_up_exps IQ2_XS; ffn_down_exps
+Q2_0; token_embd/output IQ4_XS; everything else copied at source type. The down
+experts cannot be IQ2_XS: ne[0]=1152 is not divisible by the 256 block
+(1152 % 256 = 128). Q2_0 is block 64, 2.25 bpw, and already has a kernel
+(graph48 down_kind 42, prefill-chain 18->20 packing). Dry-run gate: 7,947.08
+MiB payload, 2.5571 bpw. Output: 8,345,097,152 B = 8.3451 GB = 7.7720 GiB,
+54.9 MB under 8.4. Quantize 779 s (13.0 min), 4 threads, 1 GiB buffer, source
+Q8_0 -> IQ2_XS double quantization (quality unmeasured).
+
+704 tensors, not 744. v3 omits the 40 per-expert scales for layers 0-19
+(blk.N.ffn_{down,gate_up}_exps.scale, 1D F32). Base=744, source=704, common=704,
+0 shape mismatches, 0 source-only names. Verify PASS: names/dims/offset order
+identical, per-tensor types match the generated plan, 654 preserved tensors
+byte-identical (SHA-256), metadata equal outside general.name/file_type and the
+four quantize.imatrix keys, all types in gguf.rs::type_layout (F32, Q8_0,
+IQ2_XS, IQ4_XS, Q2_0), 8.3451 GB <= 8.4. No inference, no GPU compute; initial
+stock-build dry-run enumerated Vulkan devices, then all quantizer runs used a
+Vulkan-less CPU hardlink copy. Peak private commit 1.48 GB; the 27.8 GB mmap
+pushed working set to 10.0 GB of evictable file cache and free RAM to 313 MiB,
+trimmed every 10 s back to ~10 GB free. layer-test's hard scale read patched to
+default 1.0; base-equal hidden-state test queued for the GPU. docs/unbound.md,
+scripts/unbound-v3-{fetch,requant,memsample}.ps1, scripts/trim-ws.ps1,
+scripts/{gguf_inventory,unbound_v3_rules,unbound_v3_verify}.py.
