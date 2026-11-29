@@ -1942,3 +1942,20 @@ git archive. Decode-loop wiring (~100 lines) is applied in the working tree but 
 committed: bin/prefill-chain.rs holds another track's uncommitted sampling work. Saved as
 patches/chat-500k-decode-wiring.patch (6853 B) to merge when that lands. Blocker is
 coordination, not code.
+
+## 2026-11-29 - Unbound IQ2_M verified; 704/744 tensor compat proven
+
+SHA256 PASS for models\Inkling-2-Mini-Unbound-v3-IQ2_M.gguf (11,156,525,856 bytes,
+1147d02a...e4382e, matches MANIFEST.tsv). Tensor diff vs base: A=744 B=704 common=704
+onlyB=0 shapeDiff=0. Every Unbound tensor exists in base with identical name and shape.
+The 40 missing are exactly blk.N.ffn_down_exps.scale and blk.N.ffn_gate_up_exps.scale
+(128,) for all 24 layers: Unsloth UD per-expert scales, absent from ggml-org's quant.
+Engine fix required: optional scale defaulting to 1.0, with a base-model logits-identical
+test.
+
+Constraint: IQ2_M cannot run in our engine as shipped. Experts are 24x IQ4_NL (no kernel;
+IQ4_NL appears only as the table inside the IQ4_XS shader) and 24x IQ2_S (kernel exists);
+head is IQ3_S (we have IQ3_XXS, a different format). So the requant is required for TYPE
+compatibility, not only size. Target: attn Q8_0, experts IQ2_XS/XXS, embd/output IQ4_XS,
+all with existing kernels. Evidence: results/raw/unbound-compat/. M6 prefill at chunk 24/31,
+33 tok/s, ~1 h to finish.
