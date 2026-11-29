@@ -1436,6 +1436,7 @@ struct HeadGpu {
     resq: Buf,
     outmix: Buf,
     finaln: Buf,
+    head_w: Buf,
     logits: Buf,
     capped: Buf,
     idx: Buf,
@@ -1481,7 +1482,7 @@ impl HeadGpu {
         gpu.bind(&p_soft, &[&logits, &capped]);
         let p_arg = gpu.pipe(ARGMAX_SPV, 2, 4)?;
         gpu.bind(&p_arg, &[&capped, &idx]);
-        Ok(Self { resq: resq_b, outmix, finaln, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg,
+        Ok(Self { resq: resq_b, outmix, finaln, head_w, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg,
             n_vocab: n_vocab as u32, n_unpadded: n_unpadded as u32, softcap })
     }
 
@@ -1504,6 +1505,14 @@ impl HeadGpu {
 
     fn logits(&self, gpu: &Gpu) -> Result<Vec<f32>> {
         Ok(bytes_to_f32(&gpu.download(&self.capped, (self.n_unpadded * 4) as u64)?))
+    }
+
+    fn raw_logits(&self, gpu: &Gpu) -> Result<Vec<f32>> {
+        Ok(bytes_to_f32(&gpu.download(&self.logits, (self.n_unpadded * 4) as u64)?))
+    }
+
+    fn finaln_dump(&self, gpu: &Gpu) -> Result<Vec<f32>> {
+        Ok(bytes_to_f32(&gpu.download(&self.finaln, (2304 * 4) as u64)?))
     }
 
     fn probe(&self, gpu: &Gpu, states: [&Buf; 5], row: usize, eps: f32) -> Result<Vec<f32>> {
@@ -3965,6 +3974,13 @@ fn main() -> Result<()> {
             let gms = chain.run_chunk(&gpu, 1, q0, q0 + 1, true)?;
             chain.head.as_ref().unwrap().step(&gpu, eps)?;
             let lg = chain.head.as_ref().unwrap().logits(&gpu)?;
+            let rawl = match chain.head.as_ref().unwrap().raw_logits(&gpu) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    eprintln!("  raw dump error: {e}");
+                    None
+                }
+            };
             let forced = pending.pop_front();
             let nt = match forced {
                 Some(q) => q,
@@ -3995,6 +4011,41 @@ fn main() -> Result<()> {
                 top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
                 let s: Vec<String> = top[..5].iter().map(|&i| format!("{i}:{:.4}", lg[i])).collect();
                 println!("  logits top5: {}", s.join(" "));
+                if let Some(r) = rawl.as_ref() {
+                    let n_nan = r.iter().filter(|v| v.is_nan()).count();
+                    let n_inf = r.iter().filter(|v| v.is_infinite()).count();
+                    let mut fin: Vec<f32> = r.iter().cloned().filter(|v| v.is_finite()).collect();
+                    fin.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                    let (mn, mx, med) = if fin.is_empty() {
+                        (0.0f32, 0.0f32, 0.0f32)
+                    } else {
+                        (fin[0], *fin.last().unwrap(), fin[fin.len() / 2])
+                    };
+                    let mut ti: Vec<usize> = (0..r.len()).filter(|&i| r[i].is_finite()).collect();
+                    ti.sort_by(|&a, &b| r[b].partial_cmp(&r[a]).unwrap());
+                    let s2: Vec<String> = ti[..8.min(ti.len())]
+                        .iter()
+                        .map(|&i| format!("{i}:{:.3}/{:.3}", r[i], lg[i]))
+                        .collect();
+                    println!(
+                        "  raw nan {n_nan} inf {n_inf} min {mn:.3} max {mx:.3} med {med:.3} | top8 finite id:raw/capped {}",
+                        s2.join(" ")
+                    );
+                    let nan_ids: Vec<usize> =
+                        (0..r.len()).filter(|&i| r[i].is_nan()).take(12).collect();
+                    println!("  first nan ids: {:?}", nan_ids);
+                    if let Ok(f) = chain.head.as_ref().unwrap().finaln_dump(&gpu) {
+                        let f_nan = f.iter().filter(|v| v.is_nan()).count();
+                        let mut ff: Vec<f32> = f.iter().cloned().filter(|v| v.is_finite()).collect();
+                        ff.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                        let (fmn, fmx) = if ff.is_empty() {
+                            (0.0f32, 0.0f32)
+                        } else {
+                            (ff[0], *ff.last().unwrap())
+                        };
+                        println!("  finaln nan {f_nan}/2304 min {fmn:.4} max {fmx:.4}");
+                    }
+                }
             }
             if let Some((_, st)) = chat_vocab.as_ref() {
                 if forced.is_none() && nt == st.model_end_sampling {

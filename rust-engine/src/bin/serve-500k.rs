@@ -41,7 +41,9 @@ mod engine {
     const SITU_SPV: &[u8] = include_bytes!("../../shaders/situ.spv");
     const ROUTER_PAR_SPV: &[u8] = include_bytes!("../../shaders/router_top8_par.spv");
     const COPY_SPV: &[u8] = include_bytes!("../../shaders/copy_ranges.spv");
-    const HIST_STEP_SPV: &[u8] = include_bytes!("../../shaders/hist_step.spv");    const Q8_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
+    const HIST_STEP_SPV: &[u8] = include_bytes!("../../shaders/hist_step.spv");
+    const HEAD2_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head2.spv");
+    const HEAD3_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head3.spv");    const Q8_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
     const F32_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
     const Q6K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
     const Q5K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
@@ -1753,6 +1755,73 @@ mod engine {
         Ok(())
     }
 
+    /// Head kernel A/B: same weights, same input row, two SPVs. Reports the
+    /// bitwise difference of the 201,024 logits and hot/cold ms for each.
+    fn bench_head2(gpu: &Gpu, chain: &Chain, n: u32) -> Result<()> {
+        let h = chain.head.as_ref().unwrap();
+        let hv = HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 };
+        let grid = ((h.n_vocab + 7) / 8, 1, 1);
+        let p2 = gpu.pipe(HEAD2_SPV, 3, 8)?;
+        gpu.bind(&p2, &[&h.head_w, &h.finaln, &h.logits]);
+        let p3 = gpu.pipe(HEAD3_SPV, 3, 8)?;
+        gpu.bind(&p3, &[&h.head_w, &h.finaln, &h.logits]);
+        let bytes = (h.n_vocab as u64) * 9 * 136;
+        let flush = gpu.create_buffer(128 << 20, vk::BufferUsageFlags::TRANSFER_DST, true)?;
+
+        // same input for both: one deterministic finaln
+        let x: Vec<f32> = (0..2304).map(|i| ((i as f32) * 0.001).sin()).collect();
+        gpu.upload(&h.finaln, &f32_bytes(&x))?;
+
+        let mut ref_v = Vec::new();
+        for (label, p) in [("v1", &h.p_head), ("v2", &p2), ("v3", &p3)] {
+            gpu.run(|cmd| {
+                gpu.dispatch(cmd, p, bytemuck::bytes_of(&hv), grid);
+            })?;
+            let v = dl_f32(gpu, &h.logits, h.n_vocab as usize)?;
+            if label == "v1" {
+                ref_v = v;
+            } else {
+                let mut max_abs = 0.0f32;
+                let mut diff = 0usize;
+                for (a, b) in ref_v.iter().zip(v.iter()) {
+                    if a.to_bits() != b.to_bits() { diff += 1; }
+                    max_abs = max_abs.max((a - b).abs());
+                }
+                eprintln!("head2 exact: differing_rows {diff} / {} max_abs {max_abs:.3e}",
+                    h.n_vocab);
+            }
+            // hot
+            gpu.run(|cmd| {
+                for _ in 0..n { gpu.dispatch(cmd, p, bytemuck::bytes_of(&hv), grid); }
+            })?;
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..n { gpu.dispatch(cmd, p, bytemuck::bytes_of(&hv), grid); }
+            })?;
+            let hot = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            // cold
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..n {
+                    unsafe { gpu.device.cmd_fill_buffer(cmd, flush.buffer, 0, flush.size, 0) };
+                    gpu.dispatch(cmd, p, bytemuck::bytes_of(&hv), grid);
+                }
+            })?;
+            let tot = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..n {
+                    unsafe { gpu.device.cmd_fill_buffer(cmd, flush.buffer, 0, flush.size, 0) };
+                }
+            })?;
+            let fill = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            eprintln!("head2 {label}: hot {hot:7.3} ms ({:.1} GB/s)  cold net {:.3} ms ({:.1} GB/s)",
+                bytes as f64 / (hot * 1e6), tot - fill, bytes as f64 / ((tot - fill) * 1e6));
+        }
+        gpu.destroy_buffer(&flush);
+        Ok(())
+    }
+
     /// Head in isolation, hot and cold. "hot" repeats the dispatch so the tail of
     /// the 246 MB weight buffer stays in Infinity Cache; "cold" evicts with a
     /// 400 MB fill before every call, which is the state the head actually sees
@@ -2739,6 +2808,10 @@ mod engine {
         }
         if let Some(n) = arg_val(&args, "--bench-head").and_then(|v| v.parse::<u32>().ok()) {
             bench_head(&gpu, &chain, n.max(1))?;
+            return Ok(());
+        }
+        if let Some(n) = arg_val(&args, "--bench-head2").and_then(|v| v.parse::<u32>().ok()) {
+            bench_head2(&gpu, &chain, n.max(1))?;
             return Ok(());
         }
         if flag(&args, "--bench-rpt") {

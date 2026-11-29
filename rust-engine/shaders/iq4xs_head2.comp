@@ -1,0 +1,110 @@
+#version 450
+
+// IQ4_XS output head, second generation. Same contract as iq4xs_gemv_warp.comp
+// (one warp per row, lane l reads uint l, l+32, ... so a warp load touches
+// 128 B contiguous), with the two costs that keep the first version at
+// 138 GB/s instead of ~200 removed:
+//
+//  1. The block scale was re-decoded for every one of the 32 data uints in a
+//     block: two global loads (w[bbase], w[bbase+1]) plus ~10 ALU each, 32x
+//     redundant. Here the 36 sub-block scales of a row (9 blocks x 4) are
+//     decoded once into shared by the first 36 lanes of the owning warp.
+//  2. `xs[i]` mapped the eight 32-value groups of a block onto identical
+//     shared banks (group stride 32 floats = 32 banks), so each LDS was
+//     8-way conflicted. The staging array is padded to 33 floats per group,
+//     which makes group g start at bank g.
+//
+// The arithmetic per output row is unchanged: same products, same order per
+// lane, same 32-lane tree - the output is bit-identical to the first version.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+const uint LUT4[4] = uint[4](0xBFAD9881u, 0xF6EADDCFu, 0x26190D01u, 0x71594535u);
+const uint ROWS_PER_WG = 8u;
+const uint BLOCK_U32 = 34u;
+const uint NGROUPS = 72u;      // 2304 / 32
+
+shared float xs[NGROUPS * 33u];
+shared float dls[ROWS_PER_WG * 72u];
+shared float red[256];
+
+float iq4(uint q) {
+    uint b = (LUT4[q >> 2u] >> ((q & 3u) * 8u)) & 0xFFu;
+    return float(int(b) - int((b & 0x80u) << 1u));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+
+    for (uint i = tid; i < p.n_blocks * 256u; i += 256u) {
+        xs[(i >> 5u) * 33u + (i & 31u)] = x[i];
+    }
+    // 36 sub-block scales per row: 9 blocks x [d:f16 | sh:8 | sl:8] + sl word.
+    if (row < p.n_rows) {
+        for (uint t = lane; t < 72u; t += 32u) {
+            uint blk = t >> 3u;
+            uint ib = t & 7u;
+            uint bbase = row * p.n_blocks * BLOCK_U32 + blk * BLOCK_U32;
+            uint dsc = w[bbase];
+            float d = unpackHalf2x16(dsc).x;
+            uint sh = dsc >> 16u;
+            uint sl = w[bbase + 1u];
+            uint lsb = (sl >> (8u * (ib >> 1u))) & 0xFFu;
+            uint ls = ((lsb >> (4u * (ib & 1u))) & 0xFu) | (((sh >> (2u * ib)) & 3u) << 4u);
+            dls[warp * 72u + t] = d * (float(ls) - 32.0);
+        }
+    }
+    barrier();
+
+    float acc = 0.0;
+    if (row < p.n_rows) {
+        uint row_base = row * p.n_blocks * BLOCK_U32;
+        uint n_u = p.n_blocks * BLOCK_U32;
+        uint blk = 0u;
+        uint off = lane;
+        for (uint u = lane; u < n_u; u += 32u) {
+            if (off >= 2u) {
+                uint boff = off - 2u;
+                uint ib = boff >> 2u;
+                uint j = boff & 3u;
+                uint g = blk * 8u + ib;
+                float dl = dls[warp * 72u + blk * 8u + ib];
+                uint q = w[row_base + u];
+                uint xb = g * 33u + j * 4u;
+                acc += dl * iq4(q & 0xFu)          * xs[xb];
+                acc += dl * iq4((q >> 8u) & 0xFu)  * xs[xb + 1u];
+                acc += dl * iq4((q >> 16u) & 0xFu) * xs[xb + 2u];
+                acc += dl * iq4((q >> 24u) & 0xFu) * xs[xb + 3u];
+                acc += dl * iq4((q >> 4u) & 0xFu)  * xs[xb + 16u];
+                acc += dl * iq4((q >> 12u) & 0xFu) * xs[xb + 17u];
+                acc += dl * iq4((q >> 20u) & 0xFu) * xs[xb + 18u];
+                acc += dl * iq4(q >> 28u)          * xs[xb + 19u];
+            }
+            off += 32u;
+            if (off >= BLOCK_U32) { off -= BLOCK_U32; blk += 1u; }
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) { s += red[rb + i]; }
+            y[r] = s;
+        }
+    }
+}
