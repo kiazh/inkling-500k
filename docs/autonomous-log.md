@@ -2710,3 +2710,25 @@ device 9.39 GB, pos 499,995 per question. Quotes (verbatim):
 No answer stands as an answer; gate 0/2. The engine/template/detokenizer are
 exonerated by measurement; the loop is the IQ2_XXS model (matched by
 llama.cpp's 2x repeat on a plain prompt). Unbound untouched this round.
+
+
+## 2026-11-30 - Unbound v3 BF16sink: Gates A and B pass on France, C passes
+
+File present at models/Inkling-2-Mini-Unbound-v3-IQ2_XS-500K-BF16sink.gguf,
+8,346,894,272 bytes. Gate A: --dense-info loads every layer, no blk.0; L0 q is
+Q8_0 (w 7,962,624) where base was Q6_K -- the type detection covers it.
+Gate B (same 29-id France prompt, c0 at ctx=1, temp 0.6/1.0, effort high,
+budget off, 64 tokens), verbatim:
+"The user asks for the capital of France, one word. The answer is Paris. Need
+final one word only. Ensure no extra words.<|end_message|><|message_model|>
+<|content_text|>Paris<|end_message|><|content_model_end_sampling|><|message_model|>
+<|content_thinking|>The user wants the capital of France in one word: Paris
+Paris... Actually French capital is "Paris" (France) - but user"
+Clean answer turn, no multilingual loop, versus base's
+"Paris Paris باريس paris Paris Париж París PARISPARS...".
+Gate C: 20.53 tok/s, p50 38 ms, p95 41, TTFT 1320 ms vs base 18.67 tok/s,
+p50 43, TTFT 1478 -- Unbound is not slower (704 tensors, no regression).
+Harness defect exposed: decode continues after content_model_end_sampling and
+starts a second thinking turn; stop-at-end is a one-line fix.
+Next: 16K Unbound prefill (~5 min) then the four questions at budgets 0/32/96,
+before any 151.7-minute 500K Unbound run. No 500K Unbound claim.
