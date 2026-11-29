@@ -1745,3 +1745,10 @@ Decode path in target-m6: m=1 48 visits, top-8 expert streaming, IQ4_XS head, so
 argmax, per-token conv shift, checkpoint load. Fixed cross-chunk 11/17 conv history (K/V
 from pass 0, post/FFN from pass 2). Real prefill running (~148 min); first real 500K decode
 pending. No 50 claim.
+
+## 2026-11-29 - real 500K prefill chunk 13/31; decode engine ready
+
+Real 499,995-token prompt prefilling; chunk 13/31 at last check. Decode engine in target-m6:
+top-8 expert streaming, IQ4_XS head/softcap/argmax, per-token conv history, one-query
+attention attn_prefill_1.spv (WG=16/QPT=1). 256-token decode starts when the checkpoint
+lands. No new tok/s; 38.423 1-key / 31.732 real 4K stand. No 50 claim.
