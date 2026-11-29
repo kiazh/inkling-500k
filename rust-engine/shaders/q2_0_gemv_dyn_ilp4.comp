@@ -56,14 +56,13 @@ void main() {
         uint baseB = ((wrow + rowB) * p.n_blocks + b) * BLOCK_U32;
         uint baseC = ((wrow + rowC) * p.n_blocks + b) * BLOCK_U32;
         uint baseD = ((wrow + rowD) * p.n_blocks + b) * BLOCK_U32;
-        uint A0 = vA ? w[baseA] : 0u, A1 = vA ? w[baseA+1u] : 0u, A2 = vA ? w[baseA+2u] : 0u, A3 = vA ? w[baseA+3u] : 0u, A4 = vA ? w[baseA+4u] : 0u;
-        uint B0 = vB ? w[baseB] : 0u, B1 = vB ? w[baseB+1u] : 0u, B2 = vB ? w[baseB+2u] : 0u, B3 = vB ? w[baseB+3u] : 0u, B4 = vB ? w[baseB+4u] : 0u;
-        uint C0 = vC ? w[baseC] : 0u, C1 = vC ? w[baseC+1u] : 0u, C2 = vC ? w[baseC+2u] : 0u, C3 = vC ? w[baseC+3u] : 0u, C4 = vC ? w[baseC+4u] : 0u;
-        uint D0 = vD ? w[baseD] : 0u, D1 = vD ? w[baseD+1u] : 0u, D2 = vD ? w[baseD+2u] : 0u, D3 = vD ? w[baseD+3u] : 0u, D4 = vD ? w[baseD+4u] : 0u;
-        float dA = unpackHalf2x16(A0).x;
-        float dB = unpackHalf2x16(B0).x;
-        float dC = unpackHalf2x16(C0).x;
-        float dD = unpackHalf2x16(D0).x;
+        uint A0=0u,A1=0u,A2=0u,A3=0u,A4=0u, B0=0u,B1=0u,B2=0u,B3=0u,B4=0u;
+        uint C0=0u,C1=0u,C2=0u,C3=0u,C4=0u, D0=0u,D1=0u,D2=0u,D3=0u,D4=0u;
+        float dA=0.0, dB=0.0, dC=0.0, dD=0.0;
+        if (vA) { A0=w[baseA]; dA=unpackHalf2x16(A0).x; A1=w[baseA+1u]; A2=w[baseA+2u]; A3=w[baseA+3u]; A4=w[baseA+4u]; }
+        if (vB) { B0=w[baseB]; dB=unpackHalf2x16(B0).x; B1=w[baseB+1u]; B2=w[baseB+2u]; B3=w[baseB+3u]; B4=w[baseB+4u]; }
+        if (vC) { C0=w[baseC]; dC=unpackHalf2x16(C0).x; C1=w[baseC+1u]; C2=w[baseC+2u]; C3=w[baseC+3u]; C4=w[baseC+4u]; }
+        if (vD) { D0=w[baseD]; dD=unpackHalf2x16(D0).x; D1=w[baseD+1u]; D2=w[baseD+2u]; D3=w[baseD+3u]; D4=w[baseD+4u]; }
         uint xb = b * 64u;
         for (uint bi = 0u; bi < 16u; ++bi) {
             uint xo = xb + bi * 4u;
