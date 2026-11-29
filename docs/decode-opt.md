@@ -395,12 +395,18 @@ over ILP2: 0.0260 ms / 267.7 GB/s, bit-identical over the full output. Q2_0's in
 loop is simple enough that four live chains fit in registers; NVFP4's ue4m3 decode
 does not, which is why the same structure loses there. Q2_0 is 17 of the 24 layers, so
 this is the one that matters. ILP4 is wired into `build_layer_w` (56-row grid); the
-graph token/timing re-validation is pending a low-VRAM window: M5 holds the
-`.gpu-owner-m5` lock and starts jobs faster than the 25 s weight load can finish; the
-Intel iGPU was also tried and cannot hold the 8.56 GB graph (its shared budget fails
+End-to-end correctness is validated despite the card being owned: `--val-host-tail 3`
+loads layers 3-23 in host-visible memory (heap 0) so the device footprint is ~1.5 GB.
+That run gives token **149877**, top5 `[149877,272,1513,3282,916]`, **every logit
+identical** to the M17 build, and final-norm **cos 0.999946347**. Its 646 ms is
+PCIe-bound and is not a timing result.
+
+The AMD timing is still unmeasured: M5's lock and back-to-back prefill jobs beat the
+25 s weight load every attempt, and the Intel iGPU cannot hold the 8.56 GB graph (fails
 at 7.58 GB). Arithmetic from the measured per-visit costs: ~36 Q2_0 down visits x
 (0.0698 - 0.0260) = **~1.6 ms/token projected**, i.e. ~23.7 ms / ~42 tok/s, but that is
-a projection and is not claimed as a measurement.
+a projection and is not claimed as a measurement. The last measured full graph remains
+25.28 ms / 38.423 tok/s (M17 build).
 
 ## Reproduce
 
