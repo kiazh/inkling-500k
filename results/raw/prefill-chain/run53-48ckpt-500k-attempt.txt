@@ -1,0 +1,34 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+loading 24 layer specs ...
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 2.11 s
+  device memory in use: 8.63 GB
+
+== chunk 0: 16384 tokens through 24 layer(s) ==
+  GPU sum 51378.7 ms, wall 65226.2 ms (251 tok/s wall for this chain)
+  48-slot checkpoint: 44 slots, 2619.22 MB in 14910.8 ms
+  ring boundary blk.0 8 queries @ 16376: max_abs=7.153e-6 cos=1.000000000  PASS
+  48-slot checkpoint reloaded in 4758.1 ms
+  chunk 1: 16384 tokens, GPU 62653.1 ms, wall 74301.9 ms (221 tok/s)
+  chunk 2: 16384 tokens, GPU 73202.2 ms, wall 85066.9 ms (193 tok/s)
+  chunk 3: 16384 tokens, GPU 85442.5 ms, wall 98314.6 ms (167 tok/s)
+  chunk 4: 16384 tokens, GPU 95858.6 ms, wall 107697.2 ms (152 tok/s)
+  chunk 5: 16384 tokens, GPU 111977.9 ms, wall 123805.3 ms (132 tok/s)
+  chunk 6: 16384 tokens, GPU 119201.4 ms, wall 133170.3 ms (123 tok/s)
+  chunk 7: 16384 tokens, GPU 139530.7 ms, wall 151418.5 ms (108 tok/s)
+  checkpoint c7: 2619.06 MB in 13835.6 ms
+  chunk 8: 16384 tokens, GPU 154549.6 ms, wall 166356.7 ms (98 tok/s)
+  chunk 9: 16384 tokens, GPU 155519.2 ms, wall 167322.5 ms (98 tok/s)
+  chunk 10: 16384 tokens, GPU 188822.4 ms, wall 200646.6 ms (82 tok/s)
+  chunk 11: 16384 tokens, GPU 202990.8 ms, wall 214821.4 ms (76 tok/s)
+Error: token_embd rows 197608+16384 of 201024
+
+Caused by:
+    read_rows out of range

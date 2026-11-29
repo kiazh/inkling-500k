@@ -2,7 +2,8 @@
 
 // Append n_tokens token vectors to the engine q4_0 KV cache.
 // X: [n_tokens][n_heads*128]. Cache: [head][max_keys][4 blocks][5 u32],
-// block = [d:f16][qs:16][pad:2]. Token t is written at key key0 + t.
+// block = [d:f16][qs:16][pad:2]. Token t of this dispatch is read from X at
+// p.tok0 + t and written at key key0 + t (mod max_keys when ring != 0).
 // One invocation per (token, head, block of 32 values).
 layout(local_size_x = 64) in;
 
@@ -14,6 +15,8 @@ layout(push_constant) uniform P {
     uint max_keys;
     uint key0;
     uint n_tokens;
+    uint tok0;
+    uint ring;
 } p;
 
 // Explicit round-to-nearest-even f16, identical to q4_append.comp / q4_build.
@@ -60,7 +63,7 @@ void main() {
     uint r = b % per_tok;
     uint head = r / 4u;
     uint blk = r % 4u;
-    uint xb = t * p.n_heads * 128u + head * 128u + blk * 32u;
+    uint xb = (p.tok0 + t) * p.n_heads * 128u + head * 128u + blk * 32u;
 
     float amax = 0.0;
     float mx = 0.0;
@@ -82,10 +85,14 @@ void main() {
         qs[j] = uint(q0) | (uint(q1) << 4);
     }
 
-    uint ob = ((head * p.max_keys + p.key0 + t) * 4u + blk) * 5u;
+    uint key = p.key0 + t;
+    if (p.ring != 0u) {
+        key = key % p.max_keys;
+    }
+    uint ob = ((head * p.max_keys + key) * 4u + blk) * 5u;
     c[ob + 0u] = f16_rne(d) | (qs[0] << 16u) | (qs[1] << 24u);
-    c[ob + 1u] = qs[2] | (qs[3] << 8u) | (qs[4] << 16u) | (qs[5] << 24u);
-    c[ob + 2u] = qs[6] | (qs[7] << 8u) | (qs[8] << 16u) | (qs[9] << 24u);
-    c[ob + 3u] = qs[10] | (qs[11] << 8u) | (qs[12] << 16u) | (qs[13] << 24u);
-    c[ob + 4u] = qs[14] | (qs[15] << 8u);
+    c[ob + 1u] = qs[2] | (qs[3] << 8) | (qs[4] << 16) | (qs[5] << 24);
+    c[ob + 2u] = qs[6] | (qs[7] << 8) | (qs[8] << 16) | (qs[9] << 24);
+    c[ob + 3u] = qs[10] | (qs[11] << 8) | (qs[12] << 16) | (qs[13] << 24);
+    c[ob + 4u] = qs[14] | (qs[15] << 8);
 }

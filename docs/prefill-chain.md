@@ -1,4 +1,78 @@
-# Chunked prefill M2/M3/M4: 4/24-layer chain, SWA fixed, full MoE
+# Chunked prefill M2-M5: 48 visits, ring SWA, 11/17 sharing, 500K
+
+## M5 addendum (2026-11-29): 500K prefill at 56.2 tok/s
+
+### SWA ring buffer
+
+The 40 SWA visits now use a **1,088-key ring** per slot (window 1024 + one
+64-query block), not a 2*chunk cache. `q4_append_rows` writes at
+`(key0+t) % 1088`; `window_copy` copies the block window from
+`(start+j) % 1088`. Because the ring is smaller than a 16K chunk, the append
+and window copy are interleaved per 64-token block: append the block, copy its
+window plane, then advance. The planes are still per-query-block and are read
+later by `attn_window`. 40 SWA slots cost **55.7 MB** instead of 26.2 GB at
+500K.
+
+### Global 11/17 sharing
+
+Pass-1/2 visits of the two global core layers 11 and 17 map to the pass-0 slot
+(`slot = 11/17`). A shared visit skips K/V projection, dynamic conv, K/V
+append, and window copy; attention reads the pass-0 cache at the same
+positions. Q, R, sinks, gate, O, post-conv, FFN, and the loop controls still
+run every pass. Conv history is shared with store-last semantics: a per-layer
+snapshot is restored at the start of each shared visit and written back only by
+pass 2, so all three visits read the chunk-start history and the next chunk gets
+the pass-2 end history. The 8 global visits (5, 11x3, 17x3, 23) become
+**4 global KV slots**: 2.56 GB at 500K plus 56 MB of SWA rings = **2.62 GB**.
+
+### 48-slot checkpoint and chunk continuation
+
+The writer saves 44 used slots (24 physical + 20 extra core slots; 11/17 share
+the physical slot) plus the two shared-history snapshots. The header stores the
+cache byte count and an FNV-1a payload hash; payload is `kc,vc,hk,hv,hp,hf`.
+Chunk 0 writes the checkpoint, the ring boundary reruns visit 0, and chunk 1
+reloads the checkpoint and continues. Measured:
+
+| context | device | checkpoint | write | reload |
+|---:|---:|---:|---:|---:|
+| 16K (ctx 32K) | 6.61 GB | 226.99 MB | 1,095 ms | 363 ms |
+| 128K | 6.74 GB | 730.15 MB | 3,763 ms | 1,147 ms |
+| 500K | 8.63 GB | 2,619.06 MB | 13,816 ms | - |
+
+The 16K ring boundary (8 queries at 16,374) is **7.153e-6, cos 1.0**.
+
+### Measured chunked prefill
+
+All runs use 16K chunks, the true 48-visit order, full MoE, ring SWA, and
+11/17 sharing. Checkpoint writes are excluded from tok/s. Final 16-token CPU
+check on this code path: **all 48 visits cos 1.0, 0 top-8 id mismatches**,
+worst `max_abs` 1.477e-2 (blk.3 q4 cluster).
+
+| context | chunks | wall | tok/s | device |
+|---:|---:|---:|---:|---:|
+| 16K | 1 | 62.78 s | 261.0 | 6.61 GB |
+| 32K | 2 | 136.29 s | 240.4 | 6.61 GB |
+| 64K | 4 | 355.29 s | 184.5 | 6.78 GB |
+| 128K | 8 | 834.05 s | 157.2 | 6.74 GB |
+| **500K** | **31** | **8,903.65 s (148.4 min)** | **56.2** | **8.63 GB** |
+
+500K GPU sum 8,504.84 s. The last chunk is 8,480 tokens. Chunk times grow with
+context: 62.8 s at 16K, 151.0 s at 128K, 575.7 s at chunk 29 (475K); the
+four global visits dominate late-context prefill. The actual 500K wall is 1.41x
+the 105-minute projection (56.2 vs 79 tok/s): the projection used a linear
+global-attention slope, while the measured late chunks grow faster (chunk 21
+jumps 300 -> 433 s). This is a measured prefill number, **not decode**; no
+40/50 decode claim.
+
+### Validation and raw
+
+- 16-token CPU: all 48 visits, 0 id mismatches, worst 1.477e-2; ring boundary
+  7.15e-6; final smoke nonfinite=0.
+- Raw: `run44-ring-share-cpu.txt`, `run47-48ckpt-32k-noval.txt`,
+  `run48-48ckpt-64k.txt`, `run52-48ckpt-128k.txt`,
+  `run54-48ckpt-500k.txt`, `run55-final-48-cpu.txt`.
+
+---
 
 ## M4 addendum (2026-11-28): 24-layer full MoE at 449 tok/s
 
