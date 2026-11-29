@@ -140,6 +140,19 @@ floor: ~33.9 tok/s at 10%, ~29.2 at 25%, ~34.5 at the 5% allocation; an optimist
 near-free scan.** The union gather and per-head global top-k are unbuilt; the measured
 one-workgroup gather is 34 GB/s, so 13.24 ms is an upper-bound projection.
 
+**Selector solved (pq88w), 2026-11-29.** 8 B/key **query-whitened product quantisation**:
+decode each K in the metric the score actually uses, `k~ = Sigma^(1/2) k`, `q~ =
+Sigma^(-1/2) q` (per-KV-head Jacobi, 64 KB/head), then 8x8-bit PQ on the centred `k~`.
+Same 23.05% union (1.063 GB) as q2-10% but **4.82% mean error** (q2: 4.44%) and **scan
+9.05 -> 2.02 ms**. Held-out (fit on even queries, scored on odd) 4.76% / 23.24%: not a fit
+artifact. Attention falls **13.24 -> 6.18 ms**; on the 16.25 ms floor that is **~44.6
+tok/s projected**, and f=15% (3.32% error) is 7.92 ms / ~41.4. Whitening is worth 1.68
+points at equal bytes. 4 B/key fails the gate (6.80% at f=10). Ruled out: coarse->exact q4
+rerank (q4 K is 72 B/key, 18x the sketch), block means (recall 0.31-0.39), 1-bit sign
+sketch, Hadamard rotation, additive 4+4-bit. 50 still needs attention <=3.35 ms; the two
+remaining levers are scan throughput (127 -> 250 GB/s, 2.02 -> ~1.0 ms) and the measured
+32K head candidate list (-2.26 ms), which together project ~19.2 ms / ~52 tok/s.
+
 ## 0e. Early exit rejected on quality
 
 `--override-kv inkling2_loop.loop.count=int:2` works: 36 visits, KV drops 25%, decode
@@ -830,9 +843,18 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    Real 499,995-token War and Peace prompt prefilling now; decode path built (256 tokens,
    512 spare KV, expert streaming). First real 500K decode pending. No 50 decode claim.
 5. Sparse KV: real gate done. Per-head 25%: **49.36% union, 1.22% union error, 2.275 GB**;
-   q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%. Scan
-   9.05 ms is the bottleneck (attention 13.24/17.99/12.73 -> 33.9/29.2/34.5 tok/s).
-   Next: near-free selector (hash/bias-prior) to hit attention <=3.75 ms; no 50 claim.
+   q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%.
+   **Near-free selector FOUND: 8 B/key query-whitened PQ (pq88w).** 4.82% mean at
+   **23.05% union / 1.063 GB**, scan **9.05 -> 2.02 ms**, attention **13.24 -> 6.18 ms**.
+   Held-out 4.76%/23.24%. Whitening K in the q-quadratic metric (per-head Jacobi, 64 KB)
+   is worth 1.68 points over unwhitened PQ at the same bytes. 4 B/key fails (6.80%).
+   Coarse->exact q4 rerank, block means, 1-bit sketch, Hadamard: all dominated by pq88w.
+   On the 16.25 ms floor (experts 9.25 + dense 7.0): 6.18 ms -> **~44.6 tok/s projected**;
+   f=15% (3.32% err) 7.92 ms -> ~41.4. **50 needs attention <=3.35 ms.** Union gather and
+   per-head global top-k are unbuilt; measured one-workgroup gather is 34 GB/s vs 255
+   ceiling, so 6.18 ms is an upper bound, not a run. Remaining levers: scan at >=250 GB/s
+   (2.02 -> ~1.0 ms) and the 32K head candidate list (-2.26 ms measured) -> ~19.2 ms,
+   ~52 tok/s projected at 4.82% error. No 50 claim.
 6. Novel KV codec: **CLOSED.** Best hybrid 2.90% mean / 22.7% worst at 68.5 B/key;
    low-rank K/V is high-rank (rank-64 residual 35%); bias clamps for 128k/129k keys.
 6b. Quality harness: 18 questions at 5/25/50/75/95% depth, 500K/128K/32K probes,
