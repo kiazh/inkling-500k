@@ -2476,3 +2476,28 @@ Ranked legal levers, incremental from 65 ms: pq88w gather -17.4, head 32K -5.0 (
 -2.26 measured on M17), FFN bank to 202 GB/s -3.55, K/V repack + uvec4 -7.2 (if sparse
 fails), projections -3.1. Realistic target ~25.6 tok/s; stretch 37.6 only if every floor
 is hit simultaneously.
+
+
+## 2026-11-30 - 500K answer failure is not context length: 4K degenerates the same
+
+Audit of the length-scaling knobs: EXTENT 1024 (relative_extent), NREL 16
+(relative_length), TAU_FLOOR 8192 (log_scale_floor), TAU_ALPHA 0.1
+(log_scale_alpha) are compile-time constants equal to the metadata;
+qk_clip 22.627 and relative_clip 8.0 are read from the GGUF into cap_q/cap_r
+and applied by head_norm mode 0 (L2-norm clip) to q, k and r. tau is applied
+in attn_scores (two-pass), attn_window and attn_prefill as
+1 + alpha*ln(max(1,(pos+1)/floor)). No path is missing the scaling; units are
+positions, floor 8192, natural log. No bug found.
+
+Decisive rung: c0 at 4095 keys, same four questions, effort high, budget 96,
+temp 0.6 / top_p 1.0, decode 160. TTFT 3.8-4.5 s, 17.7-17.9 tok/s, forced end
+fired, and the output is the same corruption at 4K: "We need answer question
+about 1812 Russia chap chapter CHAPTER II ... Where is Prince
+BolAndreiBolbol bolBol Bol bolBoltbol boldi?". So the failure is NOT
+log_scale_floor 8192; it reproduces with 4K of history.
+
+Next suspects (cheap, decisive): (a) compare chat::Vocab::encode of the question
+against the fixture ids -- if they differ, the prompt is mangled before the
+model; (b) dump 32 generated ids and detokenize with chat::detokenize vs the
+serve Detok -- if they differ, a correct answer is being garbled by the
+streaming detokenizer. No 500K Unbound prefill. No Q&A claim.

@@ -1,0 +1,70 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c0`, document 4095 tokens
+- max_keys 4377, decode 160, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+CHAPTER I
+
+I'll think chapter CHAPTER 1 CHAPTER III: 1812 Chapter. Let me look at the text chapters chapterCHAPTER IX, and chapters XI to XIV of this bookchapter XIIChapter XIII Chapter XXXIIIchapter XV and so on. The protagonists are Anna BezukAnna AnnaBeanna beAnna-be beBE ANNA BEZAN BE ANNA
+
+The plot is about a new Napoleonic War that begins with the Battle Of Water1812<|end_message|><|message_model|><|content_text|>CHAPTER I
+I'll think chapter CHAPTER IX Chapter IX: XI to XIV of this book chapters. Let me look at the text as well as in depthCHAPTER XIIChapter XIII Chapter XXXIIIchapter XV etc...
+
+I can't tell you how much Tolstoy Anna BeAnna be-be AN
+```
+
+- question 90 tokens, answer 160; TTFT 4520 ms
+- decode 8.86 s = 17.95 tok/s; p50 45 ms, p95 48 ms
+- cache: hits 92882, misses 3118, evictions 2398, cold 7417.18 MB (29.55 MB/tok)
+- KV +0.64 MB, end pos 4345; allocated 10.76 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+We need answer question about 1812 Russia chap chapter CHAPTER II, and then CHAPTER ICHAPTER IX. It seems like a detailed reading of the text with no external research needed. We need answer question: "Where is Prince BolAndreiBolbol bolBol Bol bolBoltbol boldi?
+
+"I can't imagine how to Tolstoy's War and The EBook by Leo Tolstoi, but maybe CHAPTER IXCHAPTER XIII CHAPTER ICHAPTER XVI chapter XIV (or end<|end_message|><|message_model|><|content_text|>The user asked for the answer to a question about Prince Andrei BolBol. But wait - this is weirdly specific. Let me think carefully about what "Prince Bolbol bolBolt boldi" means... The user's message: Where Prince Vas bolbolt?
+
+Actually, I know Leo Tol
+```
+
+- question 81 tokens, answer 160; TTFT 4003 ms
+- decode 8.90 s = 17.87 tok/s; p50 45 ms, p95 49 ms
+- cache: hits 89508, misses 3036, evictions 3036, cold 7162.71 MB (29.60 MB/tok)
+- KV +0.62 MB, end pos 4336; allocated 10.76 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The CountIlya Chapter CHAPTER XXVCHAPTER XIX chapterCHAPTER XII annotated  CHAPTER XXVI (Chapter XI</content_thinking|><message_user|>How many children does Count IlyaRostov chchapter chapters of the novel Schapters not includ chapter which is a large part of the story, and how manychildrenCount Chapter XXVCHAPTER XIXChapter XII annotated < CHAPTER bold="no#? I don't know enough.
+
+I<|end_message|><|message_model|><|content_text|>Let me think about this carefully. The user asks: "How does Tolstoy describe the narrative structure (structure) of War and novels like a serious work of art chapter by Vasill Chapter XXVI CHAPTER XIXChapter XII annotated < CHAPTER bold="no#? I don't know enough
+```
+
+- question 82 tokens, answer 160; TTFT 4041 ms
+- decode 8.97 s = 17.73 tok/s; p50 46 ms, p95 49 ms
+- cache: hits 89648, misses 3280, evictions 3280, cold 7736.52 MB (31.84 MB/tok)
+- KV +0.62 MB, end pos 4337; allocated 10.76 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user is asking for three sentences summarizing the central events of Leo TolTolstoy war 1810CHAPTER II
+
+I think you are right, PrinceVas Vas vasPrincevas prince PrinceVasprince Vasprince vasoprince vaso prince vaspríncipevaso: he was quite in his mood and there was no need to be afraid of him. The well-known Anna AnnaAnnaanna Pavlovna Scherer had been invited by the DowEmpress MaryMarymary MaryMaryCHAPTER CHAPTER II
+
+I<|end_message|><|message_model|><|content_text|>The events chapter is a brief summary of Prince VasVas prince vasoPrincevaso vaspríncipevasprince VasPrincevasiVasprincess ... Princess, and her reaction to his Princevasa prince vaspríncipevaso princessPrinprincess PrincipeVaspr PrvasPr prprin
+
+ Actually the user asked for three sentences
+```
+
+- question 78 tokens, answer 160; TTFT 3815 ms
+- decode 8.86 s = 17.94 tok/s; p50 45 ms, p95 48 ms
+- cache: hits 88750, misses 2642, evictions 2642, cold 6216.98 MB (26.01 MB/tok)
+- KV +0.61 MB, end pos 4333; allocated 10.76 GB
+
