@@ -2665,6 +2665,7 @@ mod engine {
                     }
                     if step + 1 == total_steps - 1 { dec_wall = t_dec.elapsed().as_secs_f64(); }
                 }
+                if out == 200006u32 { break; }
                 if next < total_steps {
                     let next_in = if next < q.ids.len() { q.ids[next] } else { out };
                     let xs = load_x_ids(&g, t_embd, &tok_norm, &[next_in], eps)?;
