@@ -450,6 +450,13 @@ def verify(fixture: dict, prompt_path: Path, tokenizer: Path | None,
             problems.append(
                 f"{qid}: token_position {expected_primary} out of range"
             )
+        if question.get("token_pos") is not None:
+            if int(question["token_pos"]) != expected_primary:
+                token_ok = False
+                problems.append(
+                    f"{qid}: token_pos {question['token_pos']} != "
+                    f"token_position {expected_primary}"
+                )
 
         for index, passage in enumerate(passages):
             offset = passage["offset"]

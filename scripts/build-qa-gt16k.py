@@ -251,6 +251,7 @@ def main() -> int:
             "match": match,
             "passages": passages,
             "token_position": primary["token_pos"],
+            "token_pos": primary["token_pos"],
             "depth": depth,
             "prefix_fraction": primary["offset"] / PREFIX_CHARS,
         })
