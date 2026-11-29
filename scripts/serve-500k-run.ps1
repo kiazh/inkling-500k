@@ -81,9 +81,15 @@ $common = @($Model,
     '--decode', '256')
 
 Log-Wait "load-only check"
-& $Exe @common --load-only *> $LoadLog
-if ($LASTEXITCODE -ne 0) {
-    Log-Wait "load-only FAILED (exit $LASTEXITCODE); see run70-load.txt"
+# Native stderr is normal for this binary (all metrics go to stderr). Do not use
+# `*>` with ErrorActionPreference=Stop: PowerShell turns the first stderr line
+# into a terminating NativeCommandError and kills the job before it starts.
+$loadOut = Join-Path $Raw 'run70-load.out'
+$loadErr = $Raw + '\run70-load.txt'
+$p = Start-Process -FilePath $Exe -ArgumentList ($common + '--load-only') -NoNewWindow -Wait -PassThru `
+    -RedirectStandardOutput $loadOut -RedirectStandardError $loadErr
+if ($p.ExitCode -ne 0) {
+    Log-Wait "load-only FAILED (exit $($p.ExitCode)); see run70-load.txt"
     exit 1
 }
 Log-Wait "load-only ok; starting the full run after a 10 s driver settle"
@@ -93,7 +99,9 @@ $runArgs = $common + @(
     '--out', (Join-Path $Raw 'transcript.txt'),
     '--jsonl', (Join-Path $Raw 'run70.jsonl'),
     '--save-tag', 'srv70')
-& $Exe @runArgs *> $RunLog
-$code = $LASTEXITCODE
+$textOut = Join-Path $Raw 'run70-text.txt'
+$p = Start-Process -FilePath $Exe -ArgumentList $runArgs -NoNewWindow -Wait -PassThru `
+    -RedirectStandardOutput $textOut -RedirectStandardError $RunLog
+$code = $p.ExitCode
 Log-Wait "full run exit $code"
 exit $code

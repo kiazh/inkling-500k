@@ -1,0 +1,40 @@
+  bank: 20 / 24 layers, host store 3.40 GB, 9 s
+  bank: 24 / 24 layers, host store 4.21 GB, 11 s
+  bank ready: 4.21 GB host store written, 11 s
+  total setup 13.3 s, allocated 12.48 GB
+== fast attention A/B on the real 16K c0 checkpoint (token 120383) ==
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 6.0 s
+  slow#1: rec 2.8 ms gpu 259.8 ms tok 220
+  dump x0         min      -8.6221 max      11.3788 nonfinite 0 first [-0.520034, 0.62573963, 0.12393279, 0.85119]
+  dump blocks0    min     -30.4743 max      44.1474 nonfinite 0 first [-1.6422204, 0.58613133, 2.0203562, 0.20544699]
+  dump blocks1    min     -79.8423 max      54.4205 nonfinite 0 first [-1.7362559, 10.740062, 5.897206, -3.727446]
+  dump blocks2    min     -94.3573 max     111.0660 nonfinite 0 first [-1.6840932, 1.2875392, 1.7511563, -3.256246]
+  dump res        min     -15.3130 max      21.4545 nonfinite 0 first [0.45160666, 1.0009701, -0.7143747, -0.3096338]
+  dump dpost      min     -11.8345 max       6.7485 nonfinite 0 first [-0.41868123, 0.1904695, -0.05902427, 0.42959476]
+  dump dattn      min      -1.5458 max       6.6375 nonfinite 0 first [0.121644855, -0.030195037, 0.012609542, 0.013849048]
+  dump dfin       min      -2.4900 max       2.2113 nonfinite 0 first [0.53151155, -0.72994554, -0.28158003, -1.1198885]
+  dump dfn        min      -4.7116 max       3.8812 nonfinite 0 first [0.13916947, 0.6908749, -0.2523102, -0.3365719]
+  dump dgu        min      -7.8230 max       4.6349 nonfinite 0 first [0.79159534, -0.2896862, -0.48373875, -0.2656525]
+  dump dact       min      -3.2547 max       3.0814 nonfinite 0 first [-0.7387889, 0.11077181, 0.0775098, 0.13830118]
+  dump ddn        min      -1.0859 max       1.0928 nonfinite 0 first [0.42575562, -0.2193084, 0.23513478, -0.6593125]
+  dump dmoe       min      -2.4900 max       2.2113 nonfinite 0 first [0.53151155, -0.72994554, -0.28158003, -1.1198885]
+  dump dmoe2      min      -4.8294 max       4.8802 nonfinite 0 first [0.30343142, -0.45349112, -0.2315277, -0.806878]
+  dump dffnout    min     -14.8353 max      20.8576 nonfinite 0 first [0.7550381, 0.54747903, -0.9459024, -1.1165118]
+  dump prev       min     -14.8353 max      20.8576 nonfinite 0 first [0.7550381, 0.54747903, -0.9459024, -1.1165118]
+  dump outmix     min      -8.7019 max      11.6294 nonfinite 0 first [0.3539905, 0.40054137, -0.46844232, -0.74383265]
+  dump finaln     min     -32.6759 max      27.9143 nonfinite 0 first [2.3967361, 2.420805, -2.634079, -4.8085847]
+  dump rawlogits  min       6.6851 max      36.2072 nonfinite 0 first [15.732132, 19.453632, 6.6851287, 8.550786]
+  dump dids       min       0.0000 max       0.0000 nonfinite 0 first [6e-45, 9.4e-44, 1.28e-43, 1.5e-44]
+  dump deffw      min       0.5194 max       1.8994 nonfinite 0 first [1.8994316, 1.3407685, 0.804774, 1.2023826]
+  dump dguw [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 4.2 s
+  slow#2: rec 0.9 ms gpu 233.4 ms tok 220
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 4.0 s
+  fast: rec 0.9 ms gpu 186.3 ms tok 220
+  slow repeat: max_abs 0.000e0 cos 1.000000000
+  fast vs slow: max_abs 4.451e0 cos 0.992355111
+  WARN: fast attention mismatch; using attn_prefill_1
+--check-only: done

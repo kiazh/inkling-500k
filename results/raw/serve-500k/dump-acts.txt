@@ -1,0 +1,48 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 9 s
+  bank: 24 / 24 layers, host store 4.21 GB, 11 s
+  bank ready: 4.21 GB host store written, 11 s
+  total setup 13.4 s, allocated 12.48 GB
+== fast attention A/B on the real 16K c0 checkpoint (token 120383) ==
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 6.0 s
+  slow#1: rec 2.4 ms gpu 266.8 ms tok 0
+  dump dfin       min       0.0000 max       0.0000 nonfinite 0 first [0.0, 0.0, 0.0, 0.0]
+  dump dfn        min       0.0000 max       0.0000 nonfinite 0 first [0.0, 0.0, 0.0, 0.0]
+  dump dgu        min       0.0000 max       0.0000 nonfinite 0 first [0.0, 0.0, 0.0, 0.0]
+  dump dact       min       0.0000 max       0.0000 nonfinite 0 first [0.0, 0.0, 0.0, 0.0]
+  dump ddn        min       0.0000 max       0.0000 nonfinite 0 first [0.0, 0.0, 0.0, 0.0]
+  dump dmoe       min       0.0000 max       0.0000 nonfinite 0 first [0.0, 0.0, 0.0, 0.0]
+  dump dmoe2      min      -0.1716 max       1.3385 nonfinite 0 first [-0.028047517, 0.046372507, -0.01509169, -0.01846298]
+  dump dffnout    min     -23.4790 max      63.4510 nonfinite 0 first [-0.62953454, 1.6751319, 1.5587215, -0.2651432]
+  dump prev       min     -23.4790 max      63.4510 nonfinite 0 first [-0.62953454, 1.6751319, 1.5587215, -0.2651432]
+  dump outmix     min          inf max         -inf nonfinite 2304 first [NaN, NaN, NaN, NaN]
+  dump finaln     min          inf max         -inf nonfinite 2304 first [NaN, NaN, NaN, NaN]
+  dump rawlogits  min          inf max         -inf nonfinite 16 first [NaN, NaN, NaN, NaN]
+  dump dids       min       0.0000 max       0.0000 nonfinite 0 first [1.74e-43, 9.5e-44, 3.9e-44, 6.7e-44]
+  dump deffw      min       1.0000 max       1.0000 nonfinite 0 first [1.0, 1.0, 1.0, 1.0]
+  dump dguw [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 4.1 s
+  slow#2: rec 1.2 ms gpu 232.3 ms tok 0
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 4.0 s
+  fast: rec 1.0 ms gpu 185.6 ms tok 0
+  slow repeat: max_abs 0.000e0 cos 1.000000000
+  fast vs slow: max_abs 0.000e0 cos 1.000000000
+--check-only: done

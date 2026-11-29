@@ -1,0 +1,7 @@
+serve-500k.exe : == serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+At C:\Users\kiash\inkling-500k\scripts\serve-500k-run.ps1:84 char:1
++ & $Exe @common --load-only *> $LoadLog
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (== serve-500k: ..., decode 256 ==:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

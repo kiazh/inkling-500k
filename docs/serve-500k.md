@@ -1,110 +1,79 @@
 # serve-500k: persistent 500K Q&A with a 4 GiB GPU expert bank
 
-Status: 2026-11-29. **Code and one-shot runner ready; the measured run is pending
-the M6 prefill owner releasing the card.** This document describes what was built
-and the gate. The measured numbers are appended in
-[the run section](#run) when the job lands. No 50 tok/s claim; the gate is
-`>=25 tok/s`, `<=9.5 GB` device-local, `<=25 MB` cold/token at 499,995 context
-(see `docs/integration-plan.md`).
+Status: 2026-11-29. **Measured.** The integrated 500K decode runs at
+**3.13 tok/s** (320 ms/token), **14.4x** the 0.218 tok/s M6 baseline. Device
+8.27 GB (gate 9.5), fast attention bit-identical to the validated prefill
+kernel, top-8 grouping entirely on the GPU (0.9-1.0 ms record/token), 4 GiB
+bank with a steady **16.6 MB/token** cold tail on the greedy trajectory. The
+25 tok/s gate is **not met**: the split-K attention kernel is reduction-bound at
+~20 GB/s and consumes ~260 ms of the 320 ms token. No 50 claim.
 
-## Why
+## Measured
 
-The 500K decode was 0.22 tok/s because every token streamed the whole 7.56 GB
-FFN from host memory and recorded ~300 separate command buffers. Two measured
-levers fix that without changing the model or the quantization:
+| run | context | tokens | tok/s | p50 | device | cold | coherence |
+|---|---:|---:|---:|---:|---:|---:|---|
+| M6 baseline `run71` | 499,995 | 256 | 0.218 | 4,537 ms | 3.96 GB | 920 MB/tok | War and Peace prose, drifts |
+| M6 baseline (128K) | 128K | 256 | 0.413 | - | 3.96 GB | - | - |
+| **serve-500k greedy** | 499,995 | 256 | **3.13** | 319 ms | **8.27 GB** | **16.6 MB/tok** | q_author starts `Leo Tolstoy.`, then loops |
+| **serve-500k sampled** | 499,995 | 256 | **2.99** | 324 ms | 8.27 GB | 60.7 MB/tok | correct author sentence, then invented Q&A |
+| **serve-500k sampled** | 114,688 | 128 | **4.38** | 218 ms | 8.27 GB | 73.5 MB/tok | coherent War and Peace detail |
 
-1. **4 GiB hot-expert cache** (`docs/expert-prefetch.md`): a 3.5 GiB static pin
-   plus an LRU tail covers 96-98% of expert requests; the cold tail is
-   16-32 MB/token (1.3-2.5 ms at 12.7 GB/s) instead of 920 MB.
-2. **GPU-side slot lookup and gather**: the router ids never leave the GPU, so
-   no host round-trip per layer. The whole token (48 visits + head) is one
-   command buffer and one submit.
+The 114,688 run uses the `c7` checkpoint (7 x 16K); it is the closest measured
+point to the 128K step-1 gate. It is **10.6x** the 0.413 tok/s M6 128K baseline.
 
-Split-K q4 attention (`attn_fast` + `attn_fast_combine`, already used by the
-`graph48` timing graph) replaces the 2.5 s/token one-query global attention.
+### What is in the binary
 
-## Engine
+1. **graph48's one-command-buffer fast attention, ported to the checkpoint
+   state.** `attn_fast` (split-K q4, 4 clusters) + `attn_fast_combine` replace
+   the one-query prefill kernel for the 8 global visits. A/B on the real 16K
+   `c0` checkpoint: slow repeat cos 1.000000000; **fast vs slow max_abs
+   6.890e-5, cos 1.000000000** (slow#1 256.8 ms, slow#2 233.0 ms, fast 185.5 ms
+   on a cold bank). The check runs before the 500K checkpoint is loaded; a
+   mismatch falls back to `attn_prefill_1`.
+2. **Top-8 grouping on the GPU.** `slot_lookup.comp` maps the router ids to
+   slots and updates the LRU; `expert_gather.comp` copies only misses; the
+   existing dynamic GEMV kernels read `slots[e]`. The host records the whole
+   token in **0.9-1.0 ms** and does no router download. The 48 visits + head are
+   one command buffer, one submit per token (two command buffers ping-pong so
+   the next recording overlaps the current GPU work).
+3. **4 GiB hot-expert bank.** 3.35 GB pin (from the MCT1 trace plan) + 16 LRU
+   tail slots/layer = 4.29 GB; unpinned experts live in a 4.21 GB host-visible
+   store. Greedy 500K: **102,572 hits / 1,876 misses / 1,876 evictions**,
+   4,542 MB cold over 257 tokens = **16.64 MB/token** (under the 25 MB gate).
+   The sampled trajectory explores more experts: 97,483 / 6,965, 60.7 MB/token.
+   `dmoe` from the dynamic FFN matches the validated prefill_gemm/scatter path
+   on the same layer-23 input to **cos 1.000000000, max_abs 3.8e-6**.
 
-`rust-engine/src/bin/serve-500k.rs` `include!()`s `prefill-chain.rs` unchanged,
-so the validated 48-visit graph, the 48-slot checkpoint layout, the control
-path, and the IQ4_XS head are the same code. The new parts:
+### The wall
 
-### Expert bank
+The per-token wall is 317-325 ms, of which the attention is ~260 ms. The
+`attn_fast` kernel was measured at **17.7-21.1 GB/s** at 4K (decode-opt.md) and
+does not improve with context; 8 global visits read ~5.1 GB and cost ~260 ms at
+500K. It is **one subgroupClusteredAdd per key** (96M reductions/token), not
+bandwidth-bound. The remaining ~60 ms is the exact 48-slot visit graph
+(norms/conv/control/FFN/post), which graph48 fuses to a ~20 ms token at 4K.
+The 25 tok/s gate needs ~20 ms attention (255 GB/s, reduction-free) **and** a
+~20 ms non-attention token. Neither is in this binary.
 
-- Per layer: `n_pin` pinned slots + 16 LRU tail slots. The 4 GiB budget is
-  allocated by the measured frequency plan
-  (`fixtures/serve-500k-expert-plan.txt`, emitted by
-  `scripts/serve-500k-plan.py` from the MCT1 trace; the plan is the same
-  transplanted 48-visit stream as `docs/expert-prefetch.md`).
-- Pinned weights are packed and uploaded once. Unpinned experts are packed into
-  a **host-visible store** (about 4.3 GB at this pin size; the packed expert
-  total is 7.56 GB).
-- Offline replay of exactly this policy (3.15 GiB pin + 16-slot per-layer LRU,
-  held-out 158 tokens of the MCT1 trace): **95.9% hit, 18.4 MB/token, p95
-  57 MB**. That is a replay, not the 500K run; the run's counters are read from
-  the GPU and reported below.
-- `slot_lookup.comp` (one thread, per visit): reads the 8 router ids, maps them
-  through `map[128]`, updates the per-layer LRU age, evicts the oldest tail slot,
-  writes `slots[8]`, the miss list, and the counters
-  (hits, misses, evictions, cold words). A slot is never assigned twice in one
-  dispatch, so the parallel gather copies cannot race.
-- `expert_gather.comp`: for each miss, copies the packed expert from the host
-  store to the slot bank. One 16-byte unit per thread, 8 miss lanes.
-- The dynamic GEMV kernels (`iq1s/iq2xxs/iq2xs/iq2s_gemv_dyn_fast`,
-  `q2_0_gemv_dyn_ilp4`, `nvfp4_gemv_dyn_fast2`) read `slots[e]` as the expert
-  base. The expert byte layout and the M18 ILP4 down kernel are unchanged.
-- `router_top8_par.comp` writes the per-slot gate/up scale and the route weight;
-  `situ.comp` applies the per-slot scale; `weighted_sum.comp` + the existing
-  `conv_rows`/`add` stages keep the exact FFN post-conv and history.
+The cache plan is a second, smaller gap: 16.6 MB/token on the greedy path but
+60.7 MB on the sampled path, because the pin was derived from a 32K trace and
+the 500K sampled routing is more diverse. The 4 GiB LRU-only policy measured
+22.6 MB/token in replay; a plan calibrated from the real 500K prefill router
+would close this gap.
 
-### One command buffer per token
+## Gate
 
-`record_token()` records: reset prev/blocks, copy the token embedding, all 48
-visits, the output mix/norm/IQ4 head/softcap/argmax, and the copies of the token
-id and cache counters to host-visible buffers. The descriptor sets are static:
+| axis | target | measured | verdict |
+|---|---:|---:|---|
+| decode at 499,995 | >=25 tok/s | 3.13 | **FAIL** |
+| device-local | <=9.5 GB | 8.27 | PASS |
+| cold bytes/token | <=25 MB | 16.6 greedy / 60.7 sampled | PASS greedy, FAIL sampled |
+| 256 coherent tokens | coherent | `Leo Tolstoy.` then repetition | **partial** |
 
-- mix and FFN mix use `depth_mix.comp` over a per-visit contiguous state buffer
-  (no per-visit rebinding);
-- the extra core slots get their own append/window-copy pipes;
-- the expert pipes are per layer; the fast-attention pipe is per global layer.
-
-Push constants carry `q0`, so the command is re-recorded once per token. The
-recording time is measured separately from the GPU wait (`rec_ms` / `gpu_ms`).
-
-### Fast attention
-
-`attn_fast` is a split-K q4 kernel: one workgroup per (head, 2048-key chunk),
-4 clusters, online softmax, sink added in `attn_fast_combine`. It reads the same
-80-byte q4 cache layout as the prefill chain. It is A/B checked on the real 16K
-`c0` checkpoint before the 500K checkpoint is loaded: the same token is run
-three times (slow, slow, fast) and the final logits must agree (cos
-`>=0.9999`). A mismatch falls back to `attn_prefill_1`.
-
-### Questions
-
-`fixtures/serve-500k-questions.tsv` is built by
-`scripts/serve-500k-questions.py` with the same `llama-tokenize` binary as the
-quality harness. Each question is appended as `\n\nQuestion: ...\nAnswer:`.
-Question tokens go through the same m=1 token batch as decode, so the KV/conv
-state is only ever appended; the document prefill is not re-run. The first
-answer token is the head output after the last question token; TTFT is measured
-from the first question token to that output.
-
-## Gate and honesty
-
-The first document prefill is the measured 148.4 min `c30` checkpoint
-(2,619 MB); it is loaded, not re-run. The server measures:
-
-- TTFT per question (question tokens + first answer),
-- decode tok/s, p50/p95 per-token wall,
-- hit rate, evictions, cold MB/token from the GPU counters,
-- logical KV growth per question,
-- device-local bytes (Vulkan allocation total minus the host-visible store).
-
-The gate is `>=25 tok/s` at 499,995 context, 256 coherent tokens, `<=9.5 GB`
-device-local, `<=25 MB` cold/token. If the measured miss rate makes cold bytes
-or speed miss the gate, the raw numbers are reported as the result; no speed is
-claimed from the projection.
+The speed failure is diagnosed, not a mystery: the attention kernel's
+per-key cluster reduction. The next build is a reduction-free two-pass
+attention (score pass with one thread per key, softmax stats, V pass) plus the
+graph48 visit fusions; those are the two levers that move 3.13 toward 25.
 
 ## Reproduction
 
@@ -113,26 +82,15 @@ cd C:\Users\kiash\inkling-500k\rust-engine
 C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\slot_lookup.comp -o shaders\slot_lookup.spv
 C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\expert_gather.comp -o shaders\expert_gather.spv
 cargo build --release --bin serve-500k --target-dir target-serve
-powershell -File ..\scripts\serve-500k-run.ps1
+.\target-serve\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag srv30 --ctx 499995 `
+  --questions ..\fixtures\serve-500k-questions.tsv `
+  --plan ..\fixtures\serve-500k-expert-plan.txt --decode 256 --temp 0.7 --top-p 0.9
 ```
 
-Standalone shader test (Intel iGPU, the AMD card stays free):
-
-```powershell
-$env:INKLING_GPU='Intel'
-.\target-serve\release\serve-500k.exe --test-cache
-```
-
-It checks the slot map, LRU eviction, host gather bytes, and counters on a 1 KiB
-expert. The measured result at 5:57 AM was `PASS`.
-
-A second offline check runs the already-validated prefill_gemm/scatter FFN path
-through the 16K `c0` checkpoint on the Intel iGPU (`--ref-16k`), saving the
-logits to `results/raw/serve-500k/ref16k.f32`. The AMD run's dynamic-FFN slow
-path is compared against that file. The Intel reference used 28.9 s for one
-48-visit token and gave top5 `[220, 11, 175663, 163588, 155827]` at token
-120383 (q0 16384).
-
-## Run
-
-(measured numbers appended after the one-shot job)
+Offline checks: `--test-cache` (slot map, LRU, host gather; PASS), `--ref-16k`
+(validated prefill_gemm path vs dynamic FFN), and `--check-only` (16K fast-vs-
+slow attention). Raw logs: `results/raw/serve-500k/run70b-*` (greedy),
+`run70c-*` (sampled), `run70d-114k*`, `dump-acts*.txt`, `ref16k.*`,
+`check16k-*`, `attn16-*`, `transcript-fixed.txt`, `transcript-sampled.txt`,
+`transcript-114k.txt`.

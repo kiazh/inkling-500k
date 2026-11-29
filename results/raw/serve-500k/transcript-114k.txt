@@ -1,0 +1,29 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c7`, document 114688 tokens
+- max_keys 114860, decode 128, greedy
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy
+Question: What was the name of Prince Andrew's sister Princess Mary?
+Answer: The little Princess.
+
+CHAPTER XXIII
+
+
+Prinz von Bolenberg, princely title and estates of a branch (princely);
+of the House of Hohenzollern-Hohenembach. In 1805 Russian Kut KutuzKutuzski's army at Zutrakten to cross the Enns near Krems [Enns][En].
+
+Prince Andrew BolBolbol Bolonkul Prince, princely title and
+the estates of a branch (princely)
+```
+
+- question 12 tokens, answer 128; TTFT 2700 ms
+- decode 29.02 s = 4.38 tok/s; p50 218 ms, p95 223 ms
+- cache: hits 49359, misses 4401, evictions 4017, cold 10368.91 MB (73.54 MB/tok)
+- KV +0.36 MB, end pos 114828; allocated 10.50 GB
+

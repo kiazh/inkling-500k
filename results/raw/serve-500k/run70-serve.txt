@@ -1,0 +1,73 @@
+== serve-500k: 3 questions, doc 499995, max_keys 500846, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.35 GB, tail 16 slots/layer 0.94 GB, host store 4.21 GB
+  bank: 4 / 24 layers, host store 0.60 GB, 1 s
+  bank: 8 / 24 layers, host store 1.22 GB, 3 s
+  bank: 12 / 24 layers, host store 1.96 GB, 6 s
+  bank: 16 / 24 layers, host store 2.53 GB, 7 s
+  bank: 20 / 24 layers, host store 3.40 GB, 10 s
+  bank: 24 / 24 layers, host store 4.21 GB, 12 s
+  bank ready: 4.21 GB host store written, 12 s
+  total setup 14.2 s, allocated 12.48 GB
+== fast attention A/B on the real 16K c0 checkpoint (token 120383) ==
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 6.0 s
+  slow#1: rec 3.0 ms gpu 271.4 ms tok 0
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 4.1 s
+  slow#2: rec 0.9 ms gpu 232.8 ms tok 0
+  checkpoint c0: source stride 500507, target stride 500846, n_keys 16384
+  checkpoint c0: 2621.82 MB in 4.0 s
+  fast: rec 1.1 ms gpu 184.5 ms tok 0
+  slow repeat: max_abs 0.000e0 cos 1.000000000
+  fast vs slow: max_abs 0.000e0 cos 1.000000000
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500846, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  allocated 12.48 GB total; host store 4.21 GB; device-local ~8.27 GB
+
+== q1/3 q_author: Who wrote War and Peace? (12 tokens, pos 499995) ==
+  question prefill 12 tok: TTFT 3823 ms, first answer tok 0
+  decode 21/256: 317.5 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.2 MB/tok
+  decode 53/256: 316.4 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.1 MB/tok
+  decode 85/256: 317.0 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.1 MB/tok
+  decode 117/256: 317.3 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.1 MB/tok
+  decode 149/256: 316.7 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 181/256: 316.9 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 213/256: 316.5 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 245/256: 316.6 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 255/256: 317.5 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  answer 256 tok (255 decode after the first) in 81.08 s = 3.14 tok/s; p50 317 ms p95 318 ms
+  cache: hits 102909 misses 3 evictions 0 cold 6.88 MB (0.03 MB/tok)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (23 tokens, pos 500263) ==
+  question prefill 23 tok: TTFT 7297 ms, first answer tok 0
+  decode 10/256: 317.7 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 42/256: 315.9 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 74/256: 317.0 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 106/256: 316.5 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 138/256: 317.2 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 170/256: 317.4 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 202/256: 316.7 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 234/256: 317.2 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 255/256: 316.2 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  answer 256 tok (255 decode after the first) in 80.95 s = 3.15 tok/s; p50 317 ms p95 318 ms
+  cache: hits 107136 misses 0 evictions 0 cold 0.00 MB (0.00 MB/tok)
+
+== q3/3 q_summary: Summarize the central events of the novel. (16 tokens, pos 500542) ==
+  question prefill 16 tok: TTFT 5077 ms, first answer tok 0
+  decode 17/256: 316.2 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 49/256: 316.0 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 81/256: 317.3 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 113/256: 316.4 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 145/256: 317.7 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 177/256: 316.1 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 209/256: 316.9 ms, rec 0.9 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 241/256: 316.5 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  decode 255/256: 317.0 ms, rec 1.0 ms, 3.15 tok/s mean, cold 0.0 MB/tok
+  answer 256 tok (255 decode after the first) in 80.94 s = 3.15 tok/s; p50 317 ms p95 318 ms
+  cache: hits 104448 misses 0 evictions 0 cold 0.00 MB (0.00 MB/tok)
+transcript: ..\results\raw\serve-500k\transcript.txt
+saved checkpoint srv70: 2623.55 MB (n_keys 500814)

@@ -1,0 +1,93 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500846, decode 256, greedy
+- fast attention: checked at 16K: slow-repeat cos 1.000000000, fast-vs-slow max_abs 6.890e-5 cos 1.000000000
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy.
+
+CHAPTER I
+
+The Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna
+```
+
+- question 12 tokens, answer 256; TTFT 3942 ms
+- decode 81.55 s = 3.13 tok/s; p50 319 ms, p95 321 ms
+- cache: hits 101654, misses 1258, evictions 969, cold 3074.24 MB (11.43 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 12.48 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+Prince Andrew Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol Bol
+```
+
+- question 23 tokens, answer 256; TTFT 7492 ms
+- decode 81.40 s = 3.13 tok/s; p50 318 ms, p95 320 ms
+- cache: hits 105852, misses 1284, evictions 1284, cold 3093.81 MB (11.05 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 12.48 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+The novel is about the Napoleonic Wars and the Russian
+ Napoleonic Wars.
+
+CHAPTER I
+
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna Anna
+Anna Anna Anna Anna Anna Anna Anna
+```
+
+- question 16 tokens, answer 256; TTFT 5216 ms
+- decode 81.57 s = 3.13 tok/s; p50 319 ms, p95 325 ms
+- cache: hits 102572, misses 1876, evictions 1876, cold 4542.51 MB (16.64 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 12.48 GB
+
