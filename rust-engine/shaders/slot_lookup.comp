@@ -1,0 +1,76 @@
+#version 450
+
+// GPU-side LRU slot lookup for the 4 GiB hot-expert bank.
+//
+// One thread per layer/visit. The router's 8 ids are mapped to bank slots:
+// pinned experts live at fixed slots; an unpinned expert takes the least
+// recently used tail slot. Misses are appended to the per-layer gather list so
+// the next dispatch can stream only those experts from the host store. A slot
+// is never assigned twice in one dispatch, because the gather copies run in
+// parallel and two copies to the same slot would race.
+//
+// All state is persistent GPU memory, so the host is not on the token path.
+layout(local_size_x = 1) in;
+
+layout(binding = 0) buffer MAP { uint map[]; };          // 128: expert -> slot
+layout(binding = 1) buffer AGE { uint age[]; };          // n_slots
+layout(binding = 2) buffer SE { uint slot_expert[]; };   // n_slots
+layout(binding = 3) readonly buffer IDS { uint ids[]; }; // 8
+layout(binding = 4) writeonly buffer SLOTS { uint slots[]; }; // 8
+layout(binding = 5) buffer MISS { uint miss[]; };        // [count][ids 8][slots 8]
+layout(binding = 6) buffer CNT { uint cnt[]; };          // hits, misses, evictions, cold_words
+
+layout(push_constant) uniform P {
+    uint n_used;
+    uint n_slots;
+    uint n_pin;
+    uint clock;
+    uint expert_words;
+} p;
+
+const uint INVALID = 0xFFFFFFFFu;
+
+void main() {
+    uint nmiss = 0u;
+    uint hits = 0u;
+    uint misses = 0u;
+    uint evict = 0u;
+    uint cold = 0u;
+    uint taken[8];
+    for (uint i = 0u; i < 8u; ++i) { taken[i] = INVALID; }
+    for (uint k = 0u; k < p.n_used; ++k) {
+        uint id = ids[k];
+        uint s = map[id];
+        if (s != INVALID) {
+            hits += 1u;
+            age[s] = p.clock;
+            slots[k] = s;
+        } else {
+            uint best = INVALID;
+            for (uint t = p.n_pin; t < p.n_slots; ++t) {
+                bool used = false;
+                for (uint i = 0u; i < k; ++i) { if (taken[i] == t) { used = true; } }
+                if (used) { continue; }
+                if (best == INVALID || age[t] < age[best]) { best = t; }
+            }
+            if (best == INVALID) { best = p.n_pin; }
+            uint old = slot_expert[best];
+            if (old != INVALID) { map[old] = INVALID; evict += 1u; }
+            map[id] = best;
+            slot_expert[best] = id;
+            age[best] = p.clock;
+            slots[k] = best;
+            taken[k] = best;
+            miss[1u + nmiss] = id;
+            miss[9u + nmiss] = best;
+            nmiss += 1u;
+            misses += 1u;
+            cold += p.expert_words;
+        }
+    }
+    miss[0] = nmiss;
+    atomicAdd(cnt[0], hits);
+    atomicAdd(cnt[1], misses);
+    atomicAdd(cnt[2], evict);
+    atomicAdd(cnt[3], cold);
+}
