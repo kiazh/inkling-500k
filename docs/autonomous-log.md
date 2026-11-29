@@ -2946,3 +2946,63 @@ top-8 diff. Plan: ids[0..4096] of prompt-500k.ids, prefix
 [system,text,effort,end,user,text,DOC,end], question turn, model,thinking;
 detokenise to text, feed llama.cpp -f with --no-display-prompt -c 8192 -n 32,
 assert its token count equals ours, then compare step-0 argmax and top-8.
+
+## 2026-11-29 - decode four wins: head is 2.19 ms not 6, copies are free, two of four are phantoms
+
+CPU audit + one GPU pass (`results/raw/decode/`, `docs/decode-53.md`). Baseline
+re-measured on a clean HEAD worktree with the same 23-token question, decode 64:
+p50 65.9 ms, 12.827 tok/s. No end-to-end number above 13.30 stands.
+
+**Win 1, head: MEASURED 2.19 ms, not ~6. Gate <= 2 ms is 0.19 ms away.**
+- The kernel was never a one-workgroup grid: `((n_vocab+7)/8,1,1)` = 25,128
+  workgroups x 256 threads, one warp per row (`prefill-chain.rs:1405`).
+- Isolated, three independent measurements: 1.789/1.855 ms 137.6 GB/s
+  (`graph48-health.txt:30`), 1.890 ms (`bench-mats.txt:50`, serve graph), and
+  this round `--bench-head`: **hot 1.780 ms / 138.2 GB/s**.
+- Cold is not the problem: flushing 128 MB through L2 before every call gives
+  **net 1.799 ms** (+0.019 ms). The phase table's "head ~6" is the superseded
+  28-row kernel (`decode-opt.md:126`), inherited into a sum line only.
+- In-graph slope (`--bench-rpt`, new `head` phase, N=5-N=1 / 4): **8.76 ms for
+  4 extra head blocks = 2.190 ms/block**. Tail (mix+norm+softcap+argmax) 0.227
+  ms, five state copies ~0.18 ms, gemv 1.78. warp1 vs warp4 are bit-identical
+  (`max_abs 0.000e0`), so no remap buys rate; the 1.23 ms floor needs fewer
+  instructions per 136 B block (32x redundant scale decode).
+- So the -4 ms in the projection is **-0.4 ms at best**, not -4.
+
+**Win 4, copies: MEASURED 0.0 ms. 1195 -> ~270 commands, bit-identical.**
+- Took out the depth-mix and FFN-mix staging (408 copies) by binding the five
+  states directly to `depth_mix_rows` (same reduction, same order), replaced
+  the 12-per-visit conv history (`record_hist_step`, 576 copies) with one
+  `hist_step` workgroup per buffer, and batched history-in / prev / block_out /
+  history-out into one `copy_ranges` dispatch per group.
+- `hist_step` also removes a real defect: `record_hist_step` issued two
+  *overlapping* `vkCmdCopyBuffer`s inside one buffer (`h,rb -> h,2rb` then
+  `h,0 -> h,rb`), which is undefined by the Vulkan spec.
+- A/B, clean HEAD vs this tree, same seed and question, 64 tokens: **all 64
+  per-token 200,058-float logits hashes identical, all 64 answer ids identical,
+  cold/miss counts identical**; 4.912 s vs 4.885 s, 12.827 vs 12.897 tok/s,
+  p50 65.9 vs 66.1. That is +0.55%, i.e. noise.
+- The 2.8 us/copy figure came from the submit-per-visit bench; in the real
+  one-command-buffer token a copy is ~0.3 us or less. `--bench-rpt` agrees:
+  repeating the whole `hist` block 5x measures -0.25 ms (noise).
+- Verdict: the work is kept (fewer commands, defined aliasing, same output) but
+  it is **not a speed win**. Do not count -1.3 ms again.
+
+**Win 3, attention: 232 GB/s, not 202. The 21 ms gate needs bytes, not rate.**
+202 GB/s divides K+V only (5.11 GB). Each visit also writes and reads the
+48.1 MB score buffer, so 8 visits move 5.90 GB in 25.3 ms = **233 GB/s = 91% of
+255**. Dense floor at 80 B/key is 640+96 MB per visit = 23.1 ms, above the gate.
+Reachable decode-local cut: pack the 3 q-head scores of a (kv-head, key) into
+2 u32 instead of 3 f32 (48.1 -> 32.1 MB) = -1.1 ms, precision-gated.
+
+**Win 2, padding: real, -2.5 ms, migration not a stride tweak.** 2 B of each
+20 B block is unused (`c[ob+4] = qs[14] | qs[15]<<8`), 160 -> 144 B/key = 5.11
+-> 4.60 GB = 22.8 ms. 18 B is not 4-byte aligned, so the record must split into
+a 64 B nibble plane and an 8 B f16-scale plane; 10 shaders + the checkpoint +
+a 151.7 min prefill re-validation. Not landed this round.
+
+**Corrected budget.** 65 - 0.4 (head kernel) - 2.5 (72 B KV) - 1.1 (packed
+f16 scores) - 0.0 (copies) = **~61 ms = 16.4 tok/s** [A]. The 53 ms / 19 tok/s
+projection assumed -4 (head), -4.3 (attention rate) and -1.3 (copies) that the
+measurements do not support. No 50 claim; still no number above 13.30 measured.
+Next: head scale hoist (2.19 -> ~1.6, gate <=2), then packed f16 scores.

@@ -1,0 +1,44 @@
+#version 450
+
+// One-shot history shift + insert for the 3-tap K/V/post/FFN conv state.
+// Replaces the 12 small copies per visit (2 in-buffer moves + 1 insert, x4)
+// with one workgroup per buffer. The in-buffer moves the copy version issued
+// (h, rb -> h, 2rb and h, 0 -> h, rb) overlap inside one buffer, which is
+// undefined for vkCmdCopyBuffer; here every thread loads both old rows into
+// registers before the barrier and writes after it, so the result is defined:
+//
+//   row0 <- new (when insert != 0), row1 <- old row0, row2 <- old row1.
+//
+// rows is the words per row (1024 for K/V, 2304 for post/FFN).
+layout(local_size_x = 256) in;
+
+layout(binding = 0) buffer H { uint h[]; };
+layout(binding = 1) readonly buffer S { uint s[]; };
+
+layout(push_constant) uniform P {
+    uint rows;
+    uint insert;
+} p;
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint a[9];
+    uint b[9];
+    uint nv[9];
+    for (uint it = 0u; it < 9u; ++it) {
+        uint i = tid + it * 256u;
+        bool ok = i < p.rows;
+        a[it] = ok ? h[i] : 0u;
+        b[it] = ok ? h[p.rows + i] : 0u;
+        nv[it] = ok ? s[i] : 0u;
+    }
+    barrier();
+    for (uint it = 0u; it < 9u; ++it) {
+        uint i = tid + it * 256u;
+        if (i < p.rows) {
+            if (p.insert != 0u) { h[i] = nv[it]; }
+            h[p.rows + i] = a[it];
+            h[2u * p.rows + i] = b[it];
+        }
+    }
+}

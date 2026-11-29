@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500114, decode 64, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War and Leo Tolstoy wars. The War and Peace is a historical novel by Leo 1812, set in the year1807-1811 (or1809-AusterAusterNapoleonic era). Let's answer:LeoLeo Tolstoi/Tolstoi / Prince BolkonBol
+```
+
+- question 23 tokens, answer 64; TTFT 1726 ms
+- decode 4.88 s = 12.90 tok/s; p50 66 ms, p95 68 ms
+- cache: hits 31947, misses 1461, evictions 751, cold 3462.50 MB (39.35 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 13.35 GB
+

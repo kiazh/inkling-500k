@@ -1,0 +1,43 @@
+2026-11-29T14:29:06.7542293-05:00 busy: llama-completion:14820
+2026-11-29T14:29:26.7969610-05:00 busy: llama-completion:14820
+2026-11-29T14:29:46.8288562-05:00 busy: llama-completion:14820
+2026-11-29T14:30:06.8618425-05:00 busy: llama-completion:14820
+2026-11-29T14:30:26.8915031-05:00 busy: llama-completion:14820
+2026-11-29T14:30:46.9205060-05:00 busy: llama-completion:14820
+2026-11-29T14:31:07.9082808-05:00 busy: llama-completion:14820
+2026-11-29T14:31:27.9509659-05:00 busy: llama-completion:14820
+2026-11-29T14:33:08.0263190-05:00 claimed C:\Users\kiash\inkling-500k\.gpu-owner-decode-w1
+2026-11-29T14:33:13.0480837-05:00 run w1-base-decode
+2026-11-29T14:33:33.3284361-05:00   w1-base-decode exit 1 in 20.3 s
+2026-11-29T14:33:33.3314059-05:00 run w1-new-decode
+2026-11-29T14:33:49.7823171-05:00   w1-new-decode exit 1 in 16.4 s
+2026-11-29T14:33:49.7852595-05:00 run w1-bench-head
+2026-11-29T14:34:05.9286361-05:00   w1-bench-head exit 1 in 16.1 s
+2026-11-29T14:34:05.9316360-05:00 run w1-bench-rpt
+2026-11-29T14:34:22.0859840-05:00   w1-bench-rpt exit 1 in 16.2 s
+2026-11-29T14:34:22.0935550-05:00 released C:\Users\kiash\inkling-500k\.gpu-owner-decode-w1
+2026-11-29T14:34:22.0955210-05:00 done
+2026-11-29T14:37:48.7451635-05:00 busy: prefill-chain:5584
+2026-11-29T14:39:28.8393986-05:00 claimed C:\Users\kiash\inkling-500k\.gpu-owner-decode-w1
+2026-11-29T14:39:33.8544930-05:00 run w1-base-decode (cwd C:\Users\kiash\inkling-base\rust-engine)
+2026-11-29T14:39:51.0681722-05:00   w1-base-decode exit 1 in 17.2 s
+2026-11-29T14:39:51.0721740-05:00 run w1-new-decode (cwd C:\Users\kiash\inkling-500k\rust-engine)
+2026-11-29T14:40:20.3666192-05:00   w1-new-decode exit 0 in 29.3 s
+2026-11-29T14:40:20.3701262-05:00 run w1-bench-head (cwd C:\Users\kiash\inkling-500k\rust-engine)
+2026-11-29T14:40:33.4803520-05:00   w1-bench-head exit 1 in 13.1 s
+2026-11-29T14:40:33.4840021-05:00 run w1-bench-rpt (cwd C:\Users\kiash\inkling-500k\rust-engine)
+2026-11-29T14:41:24.9505341-05:00   w1-bench-rpt exit 0 in 51.5 s
+2026-11-29T14:41:24.9610234-05:00 released C:\Users\kiash\inkling-500k\.gpu-owner-decode-w1
+2026-11-29T14:41:24.9640217-05:00 done
+2026-11-29T14:43:06.1158315-05:00 busy: serve-500k:14044
+2026-11-29T14:44:46.2318031-05:00 claimed C:\Users\kiash\inkling-500k\.gpu-owner-decode-w1
+2026-11-29T14:44:51.2537411-05:00 run w1-base-decode (cwd C:\Users\kiash\inkling-base\rust-engine)
+2026-11-29T14:45:20.4622333-05:00   w1-base-decode exit 0 in 29.2 s
+2026-11-29T14:45:20.4652337-05:00 run w1-new-decode (cwd C:\Users\kiash\inkling-500k\rust-engine)
+2026-11-29T14:45:49.6792144-05:00   w1-new-decode exit 0 in 29.2 s
+2026-11-29T14:45:49.6826582-05:00 run w1-bench-head (cwd C:\Users\kiash\inkling-500k\rust-engine)
+2026-11-29T14:46:12.8780451-05:00   w1-bench-head exit 0 in 23.2 s
+2026-11-29T14:46:12.8815022-05:00 run w1-bench-rpt (cwd C:\Users\kiash\inkling-500k\rust-engine)
+2026-11-29T14:47:00.2221448-05:00   w1-bench-rpt exit 0 in 47.3 s
+2026-11-29T14:47:00.2306548-05:00 released C:\Users\kiash\inkling-500k\.gpu-owner-decode-w1
+2026-11-29T14:47:00.2326565-05:00 done
