@@ -1,0 +1,22 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 1 s
+  bank: 8 / 24 layers, host store 1.14 GB, 3 s
+  bank: 12 / 24 layers, host store 1.85 GB, 5 s
+  bank: 16 / 24 layers, host store 2.37 GB, 7 s
+  bank: 20 / 24 layers, host store 3.18 GB, 9 s
+  bank: 24 / 24 layers, host store 3.97 GB, 12 s
+  bank ready: 3.97 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.6 s, allocated 13.35 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+head-check hot      1.780 ms  138.2 GB/s
+head-check cold   total  20.123 ms fill  18.324 ms -> net 1.799 ms  136.8 GB/s
+head-check tail   mix+norm+soft+argmax 0.227 ms/token

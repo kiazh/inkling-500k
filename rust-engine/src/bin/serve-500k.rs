@@ -1486,6 +1486,11 @@ mod engine {
         }
         let h = chain.head.as_ref().unwrap();
         for _ in 0..rn(R_HEAD) {
+        // serve's head mix is DEPTH_MIX over one 5-state buffer (HeadGpu's own
+        // 7-binding p_mix is not used here), so this gather is load-bearing.
+        for (i, src) in [&acts.x0, &acts.blocks[0], &acts.blocks[1], &acts.blocks[2], &acts.prev].iter().enumerate() {
+            gpu.cmd_copy(cmd, src, 0, &head.states, (i * 9216) as u64, 9216);
+        }
         gpu.barrier(cmd);
         let eps = chain.layers[0].eps;
         gpu.dispatch(cmd, &head.mix,
@@ -1756,9 +1761,10 @@ mod engine {
         let h = chain.head.as_ref().unwrap();
         let eps = chain.layers[0].eps;
         let head_bytes = (h.n_vocab as u64) * 9 * 136;
-        // 128 MB: larger than the 80 MB Infinity Cache, small enough to fit the
-        // ~0.49 GB of device-local headroom the 9.39 GB graph leaves.
-        let flush = gpu.create_buffer(128 << 20, vk::BufferUsageFlags::TRANSFER_DST, false)?;
+        // Host-visible: the 9.39 GB graph has no device-local headroom left
+        // (a 128 MiB device-local alloc fails). Writes still pass through L2 and
+        // evict the 80 MB Infinity Cache, which is all this needs to do.
+        let flush = gpu.create_buffer(128 << 20, vk::BufferUsageFlags::TRANSFER_DST, true)?;
         let mut one = |label: &str, cold: bool| -> Result<()> {
             // one warm-up
             gpu.run(|cmd| {
@@ -2803,6 +2809,16 @@ mod engine {
                         base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
+                if step == 0 {
+                    if let Some(h) = chain.head.as_ref() {
+                        let raw = h.raw_logits(&gpu)?;
+                        let fin = h.finaln_dump(&gpu)?;
+                        let nn = raw.iter().filter(|v| !v.is_finite()).count();
+                        let fnn = fin.iter().filter(|v| !v.is_finite()).count();
+                        eprintln!("serve step0: logits nan={nn}/{} finaln nan={fnn}/2304 argmax={argmax}",
+                            raw.len());
+                    }
+                }
                 if logits_hash {
                     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
                     for &x in &lg {

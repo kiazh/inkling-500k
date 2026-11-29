@@ -1,0 +1,58 @@
+#version 450
+
+// Batched tiny copies. The decode token makes ~1000 copies of 4-30 KB each;
+// on this driver a vkCmdCopyBuffer of that size costs ~2.8 us regardless of
+// size, so the command count, not the bytes, is the cost. One workgroup copies
+// one range: a dispatch replaces up to six commands. Binding sets are 6 sources
+// and 6 destinations; a range names a (src, dst) pair plus word offsets, so the
+// 4-column history staging, the residual->prev move and the block-out write
+// all go in one dispatch.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer S0 { uint s0[]; };
+layout(binding = 1) readonly buffer S1 { uint s1[]; };
+layout(binding = 2) readonly buffer S2 { uint s2[]; };
+layout(binding = 3) readonly buffer S3 { uint s3[]; };
+layout(binding = 4) readonly buffer S4 { uint s4[]; };
+layout(binding = 5) readonly buffer S5 { uint s5[]; };
+layout(binding = 6) writeonly buffer D0 { uint d0[]; };
+layout(binding = 7) writeonly buffer D1 { uint d1[]; };
+layout(binding = 8) writeonly buffer D2 { uint d2[]; };
+layout(binding = 9) writeonly buffer D3 { uint d3[]; };
+layout(binding = 10) writeonly buffer D4 { uint d4[]; };
+layout(binding = 11) writeonly buffer D5 { uint d5[]; };
+
+layout(push_constant) uniform P {
+    uint n_ranges;
+    uint r[30];   // per range: src, dst, src_off_words, dst_off_words, n_words
+} p;
+
+uint src_at(uint sel, uint i) {
+    if (sel == 0u) return s0[i];
+    if (sel == 1u) return s1[i];
+    if (sel == 2u) return s2[i];
+    if (sel == 3u) return s3[i];
+    if (sel == 4u) return s4[i];
+    return s5[i];
+}
+
+void dst_at(uint sel, uint i, uint v) {
+    if (sel == 0u) { d0[i] = v; return; }
+    if (sel == 1u) { d1[i] = v; return; }
+    if (sel == 2u) { d2[i] = v; return; }
+    if (sel == 3u) { d3[i] = v; return; }
+    if (sel == 4u) { d4[i] = v; return; }
+    d5[i] = v;
+}
+
+void main() {
+    uint rng = gl_WorkGroupID.x;
+    if (rng >= p.n_ranges) { return; }
+    uint o = rng * 5u;
+    uint src = p.r[o], dst = p.r[o + 1u];
+    uint so = p.r[o + 2u], dof = p.r[o + 3u], nw = p.r[o + 4u];
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < nw; i += 256u) {
+        dst_at(dst, dof + i, src_at(src, so + i));
+    }
+}
