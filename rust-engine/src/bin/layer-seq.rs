@@ -522,7 +522,7 @@ fn main() -> Result<()> {
         bail!("attn_k/v/o must be Q8_0");
     }
     if t_sink.ggml_type != 30 {
-        bail!("attn_sink_proj must be BF16");
+        bail!("attn_sink_proj must be BF16 (got type {})", t_sink.ggml_type);
     }
     let q_kind = t_q.ggml_type;
     let gate_kind = t_gate.ggml_type;
@@ -553,14 +553,20 @@ fn main() -> Result<()> {
         if is_swa {
             (vec![format!("{p}attn_norm.weight")], None, None)
         } else {
+            let t_kd = gguf.tensor_required(&format!("{p}attn_k_conv_proj.weight"))?;
+            let t_vd = gguf.tensor_required(&format!("{p}attn_v_conv_proj.weight"))?;
+            if t_kd.ggml_type != 30 || t_vd.ggml_type != 30 {
+                bail!("attn_k/v_conv_proj must be BF16, got {}/{}; bf16_row_dot reads them as BF16 rows",
+                    t_kd.ggml_type, t_vd.ggml_type);
+            }
             (
                 vec![
                     format!("{p}attn_q_inp_norm.weight"),
                     format!("{p}attn_k_inp_norm.weight"),
                     format!("{p}attn_v_inp_norm.weight"),
                 ],
-                Some(gguf.read_tensor(gguf.tensor_required(&format!("{p}attn_k_conv_proj.weight"))?)?),
-                Some(gguf.read_tensor(gguf.tensor_required(&format!("{p}attn_v_conv_proj.weight"))?)?),
+                Some(gguf.read_tensor(t_kd)?),
+                Some(gguf.read_tensor(t_vd)?),
             )
         };
     let norm_w: Vec<Vec<f32>> = norm_names

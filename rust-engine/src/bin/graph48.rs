@@ -1406,7 +1406,7 @@ fn build_layer_w(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act, layer: usize, hos
     let o_kind = t_o.ggml_type;
     let gate_kind = t_gate.ggml_type;
     let rel_kind = t_rel.ggml_type;
-    if t_sink.ggml_type != 30 { bail!("sink not BF16"); }
+    if t_sink.ggml_type != 30 { bail!("sink not BF16 (got type {})", t_sink.ggml_type); }
     // The repack chains below silently treat an unknown dense type as Q8_0.
     // Reject anything the chains do not actually implement instead of reading
     // a different block layout as if it were Q8_0.
