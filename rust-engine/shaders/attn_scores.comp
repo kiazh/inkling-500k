@@ -1,0 +1,78 @@
+#version 450
+
+// Pass A of the reduction-free 500K decode attention.
+// One thread per (kv head, key): loads the 80 B q4 key block once and computes
+// the three query-head scores. No cross-key reduction is performed; scores are
+// written to a 24 x max_keys f32 buffer.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer R { float r[]; };
+layout(binding = 3) readonly buffer RB { float rb[]; };
+layout(binding = 4) writeonly buffer S { float s[]; };
+
+layout(push_constant) uniform P {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint extent;
+    float scale;
+    float tau;
+    uint query_pos;
+    uint n_rep;
+} p;
+
+shared float qs[3 * 128];
+
+void main() {
+    uint kv = gl_WorkGroupID.y;
+    uint key = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+    for (uint i = gl_LocalInvocationID.x; i < 3u * 128u; i += 256u) {
+        uint h = kv * 3u + i / 128u;
+        uint d = i % 128u;
+        qs[i] = q[h * 128u + d];
+    }
+    barrier();
+    if (key >= p.n_keys) { return; }
+
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
+    uint base = (kv * p.max_keys + key) * 20u;
+    for (uint blk = 0u; blk < 4u; ++blk) {
+        uint b = base + blk * 5u;
+        uint w0 = k[b], w1 = k[b + 1u], w2 = k[b + 2u], w3 = k[b + 3u], w4 = k[b + 4u];
+        float d = unpackHalf2x16(w0).x;
+        for (uint j = 0u; j < 16u; ++j) {
+            uint byte;
+            if (j < 2u) { byte = (w0 >> (16u + 8u * j)) & 0xFFu; }
+            else if (j < 6u) { byte = (w1 >> (8u * (j - 2u))) & 0xFFu; }
+            else if (j < 10u) { byte = (w2 >> (8u * (j - 6u))) & 0xFFu; }
+            else if (j < 14u) { byte = (w3 >> (8u * (j - 10u))) & 0xFFu; }
+            else { byte = (w4 >> (8u * (j - 14u))) & 0xFFu; }
+            float vlo = d * float(int(byte & 15u) - 8);
+            float vhi = d * float(int(byte >> 4u) - 8);
+            uint qi = blk * 32u + j;
+            a0 += qs[qi] * vlo + qs[qi + 16u] * vhi;
+            a1 += qs[128u + qi] * vlo + qs[128u + qi + 16u] * vhi;
+            a2 += qs[256u + qi] * vlo + qs[256u + qi + 16u] * vhi;
+        }
+    }
+    uint dd = p.query_pos - key;
+    float b0 = 0.0, b1 = 0.0, b2 = 0.0;
+    if (dd < p.extent) {
+        uint ro = (kv * 3u) * 16u;
+        for (uint j = 0u; j < 16u; ++j) {
+            float bb = rb[16u * dd + j];
+            b0 += bb * r[ro + j];
+            b1 += bb * r[ro + 16u + j];
+            b2 += bb * r[ro + 32u + j];
+        }
+    }
+    uint h0 = kv * 3u;
+    // bias is a logit, not a dot: score = (dot*scale + bias) * tau.
+    s[(h0 + 0u) * p.max_keys + key] = (a0 * p.scale + b0) * p.tau;
+    s[(h0 + 1u) * p.max_keys + key] = (a1 * p.scale + b1) * p.tau;
+    s[(h0 + 2u) * p.max_keys + key] = (a2 * p.scale + b2) * p.tau;
+}

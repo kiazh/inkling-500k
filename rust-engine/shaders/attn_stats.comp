@@ -1,0 +1,54 @@
+#version 450
+
+// Pass B1: per (head, 2048-key block) local max and sumexp.
+// One workgroup per block, 256 threads, 8 scores per thread. Writes one
+// (max, sum) partial per block.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer S { float s[]; };
+layout(binding = 1) writeonly buffer P { float part[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint block_keys;
+    uint n_blocks;
+} p;
+
+shared float red[256];
+
+void main() {
+    uint idx = gl_WorkGroupID.x;
+    if (idx >= p.n_heads * p.n_blocks) { return; }
+    uint tid = gl_LocalInvocationID.x;
+    uint h = idx / p.n_blocks;
+    uint b = idx % p.n_blocks;
+    uint k0 = b * p.block_keys;
+    uint k1 = min(k0 + p.block_keys, p.n_keys);
+    float m = -1.0e30;
+    for (uint k = k0 + tid; k < k1; k += 256u) {
+        m = max(m, s[h * p.max_keys + k]);
+    }
+    red[tid] = m;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) { red[tid] = max(red[tid], red[tid + st]); }
+        barrier();
+    }
+    m = red[0];
+    float sum = 0.0;
+    for (uint k = k0 + tid; k < k1; k += 256u) {
+        sum += exp(s[h * p.max_keys + k] - m);
+    }
+    red[tid] = sum;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) { red[tid] += red[tid + st]; }
+        barrier();
+    }
+    if (tid == 0u) {
+        part[idx * 2u] = m;
+        part[idx * 2u + 1u] = red[0];
+    }
+}

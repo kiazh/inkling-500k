@@ -1,12 +1,36 @@
 # serve-500k: persistent 500K Q&A with a 4 GiB GPU expert bank
 
-Status: 2026-11-29. **Measured.** The integrated 500K decode runs at
-**3.13 tok/s** (320 ms/token), **14.4x** the 0.218 tok/s M6 baseline. Device
-8.27 GB (gate 9.5), fast attention bit-identical to the validated prefill
-kernel, top-8 grouping entirely on the GPU (0.9-1.0 ms record/token), 4 GiB
-bank with **11.0-16.6 MB/token** cold on the greedy trajectory. The
-25 tok/s gate is **not met**: the split-K attention kernel is reduction-bound at
-~20 GB/s and consumes ~260 ms of the 320 ms token. No 50 claim.
+Status: 2026-11-29. **Measured.** Two decode paths are in the binary:
+the original one-call split-K attention (**3.13 tok/s**, 320 ms/token) and the
+new reduction-free two-pass attention (**4.05 tok/s**, 236 ms/token, p50
+236 ms). The M6 baseline is 0.218 tok/s. Device 8.31 GB, expert cache 11.0-16.6
+MB/token greedily, top-8 grouping on the GPU (0.9-1.0 ms record/token).
+The two-pass attention gate is **44.8 ms/token vs 40** (pass A 1.32, pass B
+4.28; V sum 3.78). The 25 tok/s end-to-end gate is **not met**; the attention is
+no longer the majority, the 48-visit graph is ~190 ms. No 50 claim.
+
+## Two-pass attention (Task 1)
+
+Replaces the per-key subgroupClusteredAdd with:
+- **Pass A** ttn_scores.comp: one thread per (kv head, key), 3 Q-head scores
+  per 80 B q4 key, bias and tau included. 48.1 MB score buffer. **1.32 ms**.
+- **Pass B1** ttn_stats.comp: one 256-thread WG per (head, 2048-key block),
+  block max/sumexp partials. **0.32 ms**. Reduce ttn_stats_reduce.comp
+  (sink included) **0.09 ms**.
+- **Pass B3** ttn_vsum.comp: one 128-thread WG per (2 kv heads, 8192-key
+  chunk), 2 dims per thread; 512 weights staged in shared; q4 V read once per
+  kv head. **3.78 ms** (best of the 1/2/4-dim variants: 5.07 / 3.78 / 3.88).
+  Reduce ttn_vsum_reduce.comp **0.10 ms**.
+- One visit **5.60 ms**, **8 visits 44.8 ms/token**.
+- Correctness at 16K on the real c0 checkpoint: **fast2 vs fast1 max_abs
+  5.186e-5, cos 1.000000000**; fast1 vs slow 6.89e-5. Both above the >=0.99999
+  gate.
+
+The remaining 4.8 ms over the gate is the V sum (3.78 ms at 85 GB/s; 320 MB of
+q4 V per visit). The next representations are a sparse/top-k V sum (the
+softmax is concentrated) or a V layout that issues one load per dim, then a
+fused score+V pass. The end-to-end 236 ms token is now ~190 ms visit graph +
+~45 ms attention; Task 2 (visit fusion) is the larger lever.
 
 ## Measured
 
