@@ -2107,7 +2107,16 @@ mod engine {
 
         let questions = load_questions(Path::new(&qpath))?;
         let plan = load_plan(&plan_path)?;
-        let max_keys = ctx + questions.iter().map(|q| q.ids.len() + decode_n).sum::<usize>() + 32;
+        let mut questions = questions;
+        {
+            let cv = chat::Vocab::load(&path)?;
+            let cc = chat::ChatConfig::default();
+            for q in questions.iter_mut() {
+                let prompt = chat::render(&[chat::Message::user(q.text.clone())], &cc);
+                q.ids = cv.encode(&prompt);
+            }
+        }
+        let max_keys = ctx + questions.iter().map(|q| q.ids.len() + decode_n).max().unwrap_or(0) + 32;
         eprintln!("== serve-500k: {} questions, doc {ctx}, max_keys {max_keys}, decode {decode_n} ==", questions.len());
 
         let gpu = Gpu::new()?;
@@ -2540,6 +2549,7 @@ mod engine {
         let mut recent: Vec<u32> = Vec::new();
 
         for (qi, q) in questions.iter().enumerate() {
+            pos = ctx;
             let kv_before = pos as u64 * (4 * NKV as u64 * 80);
             eprintln!("\n== q{}/{} {}: {} ({} tokens, pos {pos}) ==", qi + 1, questions.len(), q.id, q.text, q.ids.len());
             let base_pos = pos;

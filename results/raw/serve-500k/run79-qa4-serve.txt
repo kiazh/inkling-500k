@@ -1,0 +1,68 @@
+== serve-500k: 4 questions, doc 499995, max_keys 500309, decode 192 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 1 s
+  bank: 8 / 24 layers, host store 1.14 GB, 3 s
+  bank: 12 / 24 layers, host store 1.85 GB, 5 s
+  bank: 16 / 24 layers, host store 2.37 GB, 7 s
+  bank: 20 / 24 layers, host store 3.18 GB, 10 s
+  bank: 24 / 24 layers, host store 3.97 GB, 12 s
+  bank ready: 3.97 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.8 s, allocated 13.35 GB
+== loading c30 (499995 tokens) ==
+  checkpoint c30: source stride 500507, target stride 500309, n_keys 499995
+  checkpoint c30: 2621.82 MB in 6.6 s
+  allocated 13.35 GB total; host store 3.97 GB; device-local ~9.39 GB
+
+== q1/4 q_pierre: In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree? (90 tokens, pos 499995) ==
+  question prefill 90 tok: TTFT 6367 ms, first answer tok 1003
+  decode 7/192: 68.6 ms, rec 1.3 ms, 12.68 tok/s mean, cold 45.7 MB/tok
+  decode 39/192: 64.9 ms, rec 1.3 ms, 13.01 tok/s mean, cold 40.1 MB/tok
+  decode 71/192: 66.7 ms, rec 1.4 ms, 13.05 tok/s mean, cold 36.6 MB/tok
+  decode 103/192: 63.5 ms, rec 1.4 ms, 13.12 tok/s mean, cold 32.9 MB/tok
+  decode 135/192: 65.0 ms, rec 1.4 ms, 13.14 tok/s mean, cold 31.2 MB/tok
+  decode 167/192: 64.3 ms, rec 1.3 ms, 13.17 tok/s mean, cold 28.9 MB/tok
+  decode 191/192: 64.6 ms, rec 1.4 ms, 13.18 tok/s mean, cold 27.9 MB/tok
+  answer 192 tok (191 decode after the first) in 14.49 s = 13.18 tok/s; p50 65 ms p95 68 ms
+  cache: hits 104906 misses 3382 evictions 2662 cold 7871.39 MB (27.81 MB/tok)
+
+== q2/4 q_austerlitz: Where is Prince Andrei Bolkonsky wounded, and in which battle? (81 tokens, pos 499995) ==
+  question prefill 81 tok: TTFT 5662 ms, first answer tok 371
+  decode 16/192: 64.7 ms, rec 1.5 ms, 13.04 tok/s mean, cold 35.8 MB/tok
+  decode 48/192: 69.5 ms, rec 1.3 ms, 12.99 tok/s mean, cold 35.4 MB/tok
+  decode 80/192: 65.8 ms, rec 1.3 ms, 13.02 tok/s mean, cold 34.0 MB/tok
+  decode 112/192: 66.7 ms, rec 1.4 ms, 13.00 tok/s mean, cold 33.8 MB/tok
+  decode 144/192: 64.8 ms, rec 1.3 ms, 13.05 tok/s mean, cold 31.5 MB/tok
+  decode 176/192: 67.8 ms, rec 1.4 ms, 13.06 tok/s mean, cold 30.6 MB/tok
+  decode 191/192: 66.9 ms, rec 1.5 ms, 13.06 tok/s mean, cold 30.3 MB/tok
+  answer 192 tok (191 decode after the first) in 14.63 s = 13.06 tok/s; p50 66 ms p95 69 ms
+  cache: hits 101260 misses 3572 evictions 3572 cold 8306.01 MB (30.31 MB/tok)
+
+== q3/4 q_rostov: How many children does Count Ilya Rostov have, and what are their names? (82 tokens, pos 499995) ==
+  question prefill 82 tok: TTFT 5736 ms, first answer tok 371
+  decode 15/192: 65.1 ms, rec 1.3 ms, 12.96 tok/s mean, cold 37.5 MB/tok
+  decode 47/192: 64.8 ms, rec 1.3 ms, 13.08 tok/s mean, cold 34.2 MB/tok
+  decode 79/192: 67.4 ms, rec 1.3 ms, 13.08 tok/s mean, cold 32.6 MB/tok
+  decode 111/192: 64.8 ms, rec 1.3 ms, 13.15 tok/s mean, cold 29.6 MB/tok
+  decode 143/192: 65.2 ms, rec 1.4 ms, 13.17 tok/s mean, cold 27.8 MB/tok
+  decode 175/192: 65.2 ms, rec 1.4 ms, 13.17 tok/s mean, cold 26.9 MB/tok
+  decode 191/192: 64.4 ms, rec 1.3 ms, 13.18 tok/s mean, cold 26.2 MB/tok
+  answer 192 tok (191 decode after the first) in 14.49 s = 13.18 tok/s; p50 65 ms p95 68 ms
+  cache: hits 102120 misses 3096 evictions 3096 cold 7198.38 MB (26.18 MB/tok)
+
+== q4/4 q_summary: Summarize the central events of War and Peace in three sentences. (78 tokens, pos 499995) ==
+  question prefill 78 tok: TTFT 5443 ms, first answer tok 371
+  decode 19/192: 66.4 ms, rec 1.3 ms, 12.84 tok/s mean, cold 37.0 MB/tok
+  decode 51/192: 64.7 ms, rec 1.3 ms, 13.03 tok/s mean, cold 33.6 MB/tok
+  decode 83/192: 63.7 ms, rec 1.3 ms, 13.07 tok/s mean, cold 31.7 MB/tok
+  decode 115/192: 68.3 ms, rec 1.4 ms, 13.13 tok/s mean, cold 29.2 MB/tok
+  decode 147/192: 65.3 ms, rec 1.3 ms, 13.14 tok/s mean, cold 28.3 MB/tok
+  decode 179/192: 65.5 ms, rec 1.3 ms, 13.16 tok/s mean, cold 26.7 MB/tok
+  decode 191/192: 65.8 ms, rec 1.3 ms, 13.15 tok/s mean, cold 26.7 MB/tok
+  answer 192 tok (191 decode after the first) in 14.52 s = 13.15 tok/s; p50 65 ms p95 68 ms
+  cache: hits 100534 misses 3146 evictions 3146 cold 7259.76 MB (26.79 MB/tok)
+transcript: ..\results\raw\serve-500k\transcript-qa4.txt

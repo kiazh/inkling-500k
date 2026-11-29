@@ -2378,3 +2378,22 @@ Remaining 65 ms: attention 25.3 (202 GB/s, floor 20.1), projections 9, FFN 8.1, 
 O 1.9, head ~6. Next: persistent server from the 2,621.66 MB checkpoint (answer time at 500K
 is 151.7 min prefill + 19 s decode, so reuse beats more tok/s), then cross-pass projection
 sharing and a prefill attention-share measurement. No 50 claim.
+
+
+## 2026-11-30 - serve-500k resident Q&A: TTFT 5.7-6.4 s, answers not coherent yet
+
+Load c30 once, render each question through chat::render (Message::user +
+ChatConfig default = thinking primed, effort default), encode with
+chat::Vocab, prefill against the resident KV, truncate pos back to 499,995 per
+question (KV does not grow; the recurrent activations are rebuilt from x0 each
+token, and reads are causal so stale KV beyond pos is never read). Four
+verifiable War and Peace questions (Pierre at the soiree, Andrei wounded,
+Rostov children, summary).
+
+Measured: prompt 81-90 tokens, TTFT 5662/5736/6367 ms for q1/q2/q3 (seconds,
+not minutes), pos 499995 every question, decode 13.3 tok/s, device 9.39 GB.
+Quality: FAILS. All four transcripts are thinking-loop fragments (no
+Austerlitz, no four children, no clean summary); 192 decode tokens are spent
+inside the primed reasoning turn and the model never reaches the answer. Next:
+force_end_of_thinking at the budget or prime_thinking=false/low effort, then
+re-judge. No Q&A-works claim.
