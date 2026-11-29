@@ -1462,3 +1462,11 @@ pass, zero bad rows. Isolated layer 11: gate 160 -> 280 GB/s, O 130 -> 235, K 12
 V 139 -> 236, Q 159 -> 269; ~1.75x lower ms/call. Control ops unchanged in isolation; the
 barrier interleave (12 -> 4 on 24 pass>0 visits) is the control win. Full-graph 1-key/4K
 check queued behind the GPU hunter. No new tok/s yet; 30.24 stands. No 50 claim.
+
+## 2026-11-28 - M14 final: 37.434 tok/s 1-key, 31.732 real 4K
+
+1-key 25.96 ms GPU / 26.71 total = 37.434 tok/s; token 149877, top5 exact, cos .9999463.
+Real --ctx 4096 timing graph 30.65/31.51 ms = 31.732 tok/s. Kept Q8_0 warp dense (1.75x,
+<=3.6e-7) and control interleave (12 -> 4 barriers per pass>0). Rejected on measurement:
+bias table, smem K/V tiles, compute-only barrier, NVFP4 packed codebook, 64 MB staging.
+Ablation profile refresh running. No 50 claim.
