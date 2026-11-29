@@ -1,0 +1,81 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500846, decode 256, greedy
+- fast attention: checked at 16K: slow-repeat cos 1.000000000, fast-vs-slow max_abs 6.890e-5 cos 1.000000000
+
+## q_author — Who wrote War and Peace?
+
+```
+Leo Tolstoy.
+
+Question: Who is the main character in War and Princess Mary
+Answer: The protagonists of this book are Prince Andrew Bolskoi, Pierre Bezukhov, and Anna Anna Mikhaylovna Dru DruDru; Princess Helene Helene; Prince Vasili Kuragin's son Hip HipHip Anatole [the young prince].
+
+Question: What is the setting in War and Peace
+Answer: The narrative takes place at a time period during the war between Russia, France, Austria and Poland that took place from 1806-1812. This book tells us about Anna Mikhaylovna Dru Princess Helene Helene; Prince Vasili Kuragin's son Hip HipHip Anatole [the young prince].
+
+Question: What is the plot of War and Peace
+Answer: The main theme of this novel is war, the effects on society from a Russian perspective during Russia's war with France1812-1813). It has been said that Leo Tolstoy wrote this book to understand its meaning, or to know why it was written in what way?
+
+CHAPTER IX
+
+
+
+
+Prince Vasili Kuragin and Prince Andrew BolBolskoi are the protagonists of
+this
+```
+
+- question 12 tokens, answer 256; TTFT 3970 ms
+- decode 85.41 s = 2.99 tok/s; p50 324 ms, p95 329 ms
+- cache: hits 95608, misses 7304, evictions 7015, cold 17227.80 MB (64.04 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 12.48 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+Princess Mary Princess BouriennePrincess HeleneHelene.
+
+
+The plot is very complex as the novel consists of several subplots, which include:
+
+CHAPTER I CHAPTER II CHAPTER III The Anna Anna Mikhaylovna DruPrinces in charge of this character's household and family are their names (Anna
+and her husband Prince Vas
+Prince Kuragin) and who they are all friends with. Princess Helene is a Princess Natasha Rostova's daughter, whom she married at the end of the novel.
+
+The time period in which this story takes place during war between France1812-1813): Warfare as well as its consequences for Russia and other European countries Napoleon Bonapranthe
+CHAPTER II CHAPTER III Anna Anna Mikhaylovna Dru Princess Helene
+Princess Bourienne is the main character of this novel. She is the narrator's companion, who narrates their story together in a first-person narrative style.
+
+The setting of War and Peace: The 1812 war between France (Napoleon Bonapranthe) and Russia (Russia) occurred during
+this time period; however, the two countries were already at peace for several years beforehand. In this
+```
+
+- question 23 tokens, answer 256; TTFT 7554 ms
+- decode 85.28 s = 2.99 tok/s; p50 324 ms, p95 328 ms
+- cache: hits 99866, misses 7270, evictions 7270, cold 17290.01 MB (61.75 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 12.48 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+Anna Mikhaylovna Princess HelenePrinces is one of the main characters in this book's plot, who does not want to see her Natasha Rostova again after their marriage.
+
+The setting of War and Peace: The story takes place during the time period between France (Napoleon Bonapranthe)
+and Russia1812-1813). This is a novel that follows Princess Helene's journey in search for her beloved husband, who was killed in battle during the Napoleonic wars.
+
+The plot of this story is about Anna Mikhaylovna DruPrinces and their families' fate after they are separated by war1812-1813)
+during the French Revolution War1806-1807). The main theme is that love for family, friends, and homeland has to be sacrificed in favor of Napoleon Bonapranthe's rule over Europe.
+
+The plot of this novel is not very clear as there are several subplots within it which makes the story complex:
+CHAPTER III CHAPTER IV CHAPTER V The Anna Mikhaylovna Dru Princess HelenePrinces main characters have to be overcome by her family and friends, who she is in love with.
+They must
+```
+
+- question 16 tokens, answer 256; TTFT 5256 ms
+- decode 85.27 s = 2.99 tok/s; p50 323 ms, p95 329 ms
+- cache: hits 97483, misses 6965, evictions 6965, cold 16562.67 MB (60.67 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 12.49 GB
+

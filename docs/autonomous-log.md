@@ -2069,3 +2069,41 @@ hard-required read (layer-test.rs:454) patched, cargo check passes.
 NOT MEASURED: base-equal logits (queued, GPU owned by decode work), PPL/KL, refusal,
 thinking tokens, engine load, tok/s. IQ2_M's GSM8K 94.0 / HumanEval 100.0 at 3.4235 bpw
 does not transfer to 2.5571 bpw. No Unbound 500K claim. Commit b3ed443.
+
+## 2026-11-29 - serve-500k: 4 GiB GPU bank, GPU top-8, fast attention; 3.13 tok/s at 500K
+
+One binary (`rust-engine/src/bin/serve-500k.rs`) now carries the four decode
+changes: graph48's one-command-buffer split-K attention, GPU-side top-8 slot
+lookup/gather, a 4 GiB pin+LRU expert bank, and a one-submit token. The document
+prefill is the measured c30 checkpoint (loaded, not re-run).
+
+Measured 499,995 context, 256 tokens: **3.13 tok/s greedy** (p50 319 ms, p95
+325 ms, device 8.27 GB), **2.99 tok/s sampled** (0.7/0.9, p50 324 ms). The M6
+baseline is 0.218 tok/s (14.4x). At the c7 114,688 checkpoint, 128 tokens:
+**4.38 tok/s** (10.6x the 0.413 tok/s M6 128K baseline).
+
+Fast attention is bit-identical: at 16K c0, slow repeat cos 1.0; fast vs slow
+max_abs 6.890e-5, cos 1.000000000. The dynamic FFN (slot bank + `_dyn_fast`
+GEMVs) matches the validated prefill_gemm/scatter path on the same layer-23
+input: cos 1.0, max_abs 3.8e-6. Two layout bugs were found and fixed on the
+way: the gu GEMV must read the RMS-normalised `dfn` (not `dfin`), and the Q2_0
+down bank must use graph48's 20-byte layout (payload at byte 2), not the
+prefill_gemm layout (payload at 4).
+
+Cache: 3.35 GB pin + 16 LRU slots/layer + 4.21 GB host store. Greedy 500K
+102,572 hits / 1,876 misses / 1,876 evictions = **16.64 MB/token** (under the
+25 MB gate). Sampled: 60.7 MB/token (the 32K-trace pin does not cover the
+sampled 500K routing). Host recording is 0.9-1.0 ms/token; the router never
+leaves the GPU.
+
+The wall is attention: `attn_fast` is one subgroupClusteredAdd per key
+(96M reductions/token) and runs at ~20 GB/s, ~260 ms of the 320 ms token; the
+exact 48-slot visit graph is another ~60 ms. The 25 tok/s gate needs a
+reduction-free two-pass attention (~20 ms) and graph48-style visit fusions
+(~20 ms). Coherence is partial: q_author starts `Leo Tolstoy.` then repeats;
+the sampled 114K text is coherent War and Peace detail. No 50 claim.
+
+Binary: `target-serve/release/serve-500k.exe`. Raw: `results/raw/serve-500k/`
+(run70b greedy, run70c sampled, run70d-114k, ref16k, check16k, attn16, dumps,
+transcripts). Gate report: `scripts/serve-500k-report.py`. Doc:
+`docs/serve-500k.md`.

@@ -1,0 +1,40 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500846, decode 256, greedy
+- fast attention: checked at 16K: slow-repeat cos 1.000000000, fast-vs-slow max_abs 0.000e0 cos 1.000000000
+
+## q_author — Who wrote War and Peace?
+
+```
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+```
+
+- question 12 tokens, answer 256; TTFT 3823 ms
+- decode 81.08 s = 3.14 tok/s; p50 317 ms, p95 318 ms
+- cache: hits 102909, misses 3, evictions 0, cold 6.88 MB (0.03 MB/tok)
+- KV +0.69 MB, end pos 500263; allocated 12.48 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+```
+
+- question 23 tokens, answer 256; TTFT 7297 ms
+- decode 80.95 s = 3.15 tok/s; p50 317 ms, p95 318 ms
+- cache: hits 107136, misses 0, evictions 0, cold 0.00 MB (0.00 MB/tok)
+- KV +0.71 MB, end pos 500542; allocated 12.48 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+```
+
+- question 16 tokens, answer 256; TTFT 5077 ms
+- decode 80.94 s = 3.15 tok/s; p50 317 ms, p95 318 ms
+- cache: hits 104448, misses 0, evictions 0, cold 0.00 MB (0.00 MB/tok)
+- KV +0.70 MB, end pos 500814; allocated 12.48 GB
+
