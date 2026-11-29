@@ -137,6 +137,8 @@ mod engine {
                 if et == 8 {
                     for _ in 0..len { let n = read_u64_io(&mut r)?; r.seek(SeekFrom::Current(n as i64))?; }
                 } else { r.seek(SeekFrom::Current((gguf_type_size(et)? * len) as i64))?; }
+            } else if t == 8 {
+                let _ = read_str_io(&mut r)?;
             } else { r.seek(SeekFrom::Current(gguf_type_size(t)? as i64))?; }
         }
         bail!("no tokenizer.ggml.tokens in {}", path.display())
@@ -1115,6 +1117,11 @@ mod engine {
     pub fn serve_main() -> Result<()> {
         let args: Vec<String> = std::env::args().collect();
         if args.iter().any(|a| a == "--test-cache") { return test_cache(); }
+        if args.iter().any(|a| a == "--test-tokens") {
+            let d = Detok::new(Path::new(args.get(1).map(|s| s.as_str()).unwrap_or(r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf")))?;
+            eprintln!("tokens {}: first {:?} last {:?}", d.toks.len(), d.toks.get(0), d.toks.last());
+            return Ok(());
+        }
         let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
         let ckpt_dir = PathBuf::from(arg_val(&args, "--ckpt-dir").unwrap_or_else(|| r"..\results\raw\prefill-chain".into()));
         let ckpt_tag = arg_val(&args, "--ckpt-tag").unwrap_or_else(|| "c30".into());
@@ -1145,6 +1152,39 @@ mod engine {
         let cap_r = g.meta_f32("inkling2_loop.attention.relative_clip").unwrap_or(8.0);
         let tok_norm = read_f32(&g, "token_embd_norm.weight")?;
         let t_embd = g.tensor_required("token_embd.weight")?;
+
+        // Reference token through the already-validated prefill_gemm/scatter FFN
+        // path at 16K (top8 off, full 128-expert stream). Used to check that the
+        // slot-bank dynamic FFN produces the same logits.
+        if flag(&args, "--ref-16k") {
+            let doc: Vec<u32> = {
+                let b = std::fs::read("../fixtures/prompt-500k.ids")?;
+                b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
+            };
+            let tok = doc[16384];
+            let mut c = Chain::new(&gpu, &g, 24, 2, 16385, eps, cap_q, cap_r, true, true, false, true)?;
+            load_ckpt(&gpu, &c, &ckpt_dir, "c0", 16384)?;
+            c.top8 = false;
+            if let Some(sf) = c.stream.as_mut() { sf.loaded = None; }
+            let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
+            gpu.upload(&c.acts.x0, &f32_bytes(&xs))?;
+            c.zero_state(&gpu, 1)?;
+            let t = Instant::now();
+            for vi in 0..c.visits.len() { c.run_visit(&gpu, vi, 1, 16384, 16385, false)?; }
+            let lg = c.head.as_ref().unwrap().probe(&gpu,
+                [&c.acts.x0, &c.acts.blocks[0], &c.acts.blocks[1], &c.acts.blocks[2], &c.acts.prev], 0, eps)?;
+            let dir = Path::new(r"..\results\raw\serve-500k");
+            fs::create_dir_all(dir)?;
+            fs::write(dir.join("ref16k.f32"), f32_bytes(&lg))?;
+            let mut top: Vec<usize> = (0..lg.len()).collect();
+            top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
+            fs::write(dir.join("ref16k.txt"),
+                format!("token {tok} at q0 16384\ntop5 {:?}\n{:?}\nwall {:.1} ms\n",
+                    &top[..5], &top[..5].iter().map(|&i| lg[i]).collect::<Vec<_>>(),
+                    t.elapsed().as_secs_f64() * 1e3))?;
+            eprintln!("ref-16k: token {tok} top5 {:?} wall {:.1} ms", &top[..5], t.elapsed().as_secs_f64() * 1e3);
+            return Ok(());
+        }
 
         let t0 = Instant::now();
         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
@@ -1205,6 +1245,10 @@ mod engine {
             let fast = if use_fast { Some(run(true, "fast")?) } else { None };
             let (m12, _, c12) = chain_diff(&slow1, &slow2);
             eprintln!("  slow repeat: max_abs {m12:.3e} cos {c12:.9}");
+            let dir = Path::new(r"..\results\raw\serve-500k");
+            fs::create_dir_all(dir)?;
+            fs::write(dir.join("check16k-slow.f32"), f32_bytes(&slow1))?;
+            if let Some(f) = &fast { let _ = fs::write(dir.join("check16k-fast.f32"), f32_bytes(f)); }
             if let Some(f) = &fast {
                 let (mf, _, cf) = chain_diff(f, &slow1);
                 eprintln!("  fast vs slow: max_abs {mf:.3e} cos {cf:.9}");
