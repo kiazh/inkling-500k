@@ -324,6 +324,45 @@ small-kernel/barrier overhead (router/route/situ/wsum fusion), or (b) a vectoriz
 block load (pad IQ2 76 B blocks to 80 B, five uvec4 loads instead of 25 scalar loads)
 if a load-bound gate can be shown.
 
+## M17: dependent-stage fusions and the real barrier cost
+
+The no-barriers ablation (20.45 vs 25.96 ms) suggested ~5-7 ms of sync, which implies
+~4.7 us per pipeline barrier across ~1100 barriers. M17 tested that model with two
+bit-exact fusions:
+
+1. **Control gain/forget/apply -> one kernel** (`control_gfa.comp`). One workgroup per
+   row computes both 64-value dots and applies
+   `cur - tanh(forget)*cur + tanh(gain)*msg`. Gain runs in warp 0 and forget in warp 1
+   so the two dots issue concurrently (the old pair overlapped as separate dispatches),
+   and the 16 vec4 partials are reduced in the same binary tree as `f32_gemv.comp`, so
+   it is bit-exact (`ctrl-diff`: max_abs 0.0).
+   It replaces 3 dispatches and 2 barriers with 1 and 1, for each of the 4 control
+   directions per pass>0 visit: 8 dispatches and 4 barriers removed per visit.
+2. **Attention mix writes its destinations directly** (`depth_mix3.comp`). The mix
+   used to write a packed `mix3` and then copy to `attn_in`/`k_in`/`v_in` with another
+   barrier; the direct-output variant removes the copy group and one barrier per visit.
+
+Result: the graph is numerically identical (token 149877, top5 and all logits
+unchanged) at **25.28 ms GPU / 26.03 total = 38.423 tok/s**, versus 25.39 / 26.21 =
+38.148 before. That is a 0.1 ms sample difference, inside the +-0.3 ms run-to-run
+variance. The barrier-cost model overestimates by ~4x here: the remaining ~1030
+barriers cost ~1-2 us each, not 4.7, because most of the "sync" in the no-barriers run
+was lost overlap rather than barrier instructions.
+
+The other two requested fusions are rejected by arithmetic, not by measurement:
+
+- **SiTU + down**: down launches 1320 workgroups per visit; recomputing SiTU in each
+  would be 1320*1152 = 1.5M tanh/exp evaluations against 9K today (~0.7 ms of extra
+  ALU) to save one ~5 us dispatch + barrier. Negative.
+- **Router + route**: the router is 128 single-row workgroups, so route can only merge
+  into `gu` by recomputing the top-8 in all 168 `gu` workgroups (~0.1 ms of redundant
+  selection) to save one ~5 us dispatch + barrier. Negative.
+
+Only fusions that remove a barrier without redundant work pay: the two above, plus the
+not-built `ffn_in`-as-mix-input (0.2 ms) and mix+norm for pass 0 (0.12 ms). Real 4K
+was not re-measured (no low-VRAM window; 41 attempts failed at 5.6-7.1 GB); neither
+fusion touches the attention path, so the committed 31.732 stands.
+
 ## Reproduce
 
 ```powershell

@@ -1,0 +1,79 @@
+#version 450
+
+// General depth mix with the query outputs going straight to their destination
+// buffers (attn_in, k_in, v_in) instead of a packed mix3 + a copy group + a barrier.
+// Same math and order as depth_mix.comp; one workgroup per query.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer S { float s[]; };
+layout(binding = 1) readonly buffer Q { float q[]; };
+layout(binding = 2) writeonly buffer O0 { float o0[]; };
+layout(binding = 3) writeonly buffer O1 { float o1[]; };
+layout(binding = 4) writeonly buffer O2 { float o2[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    uint n_states;
+    uint n_queries;
+    float eps;
+    float scale;
+} p;
+
+shared float red[256];
+shared float inv[8];
+shared float sc[8];
+shared float prob[8];
+
+void main() {
+    uint qi = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    if (qi >= p.n_queries) {
+        return;
+    }
+    for (uint k = 0u; k < p.n_states; ++k) {
+        float n2 = 0.0;
+        float dt = 0.0;
+        for (uint i = tid; i < p.n; i += 256u) {
+            float v = s[k * p.n + i];
+            n2 += v * v;
+            dt += v * q[qi * p.n + i];
+        }
+        red[tid] = n2;
+        barrier();
+        for (uint st = 128u; st > 0u; st >>= 1u) {
+            if (tid < st) { red[tid] += red[tid + st]; }
+            barrier();
+        }
+        if (tid == 0u) {
+            inv[k] = 1.0 / sqrt(red[0] / float(p.n) + p.eps);
+        }
+        barrier();
+        red[tid] = dt;
+        barrier();
+        for (uint st = 128u; st > 0u; st >>= 1u) {
+            if (tid < st) { red[tid] += red[tid + st]; }
+            barrier();
+        }
+        if (tid == 0u) {
+            sc[k] = red[0] * inv[k] * p.scale;
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        float m = sc[0];
+        for (uint k = 1u; k < p.n_states; ++k) { m = max(m, sc[k]); }
+        float den = 0.0;
+        for (uint k = 0u; k < p.n_states; ++k) { den += exp(sc[k] - m); }
+        for (uint k = 0u; k < p.n_states; ++k) { prob[k] = exp(sc[k] - m) / den; }
+    }
+    barrier();
+    for (uint i = tid; i < p.n; i += 256u) {
+        float acc = 0.0;
+        for (uint k = 0u; k < p.n_states; ++k) {
+            acc += prob[k] * s[k * p.n + i] * inv[k];
+        }
+        if (qi == 0u) { o0[i] = acc; }
+        else if (qi == 1u) { o1[i] = acc; }
+        else { o2[i] = acc; }
+    }
+}
