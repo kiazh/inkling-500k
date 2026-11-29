@@ -86,6 +86,32 @@ mod engine {
     fn abl(b: u32) -> bool { ABL.load(std::sync::atomic::Ordering::Relaxed) & b != 0 }
 
     static RPT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    static RPT_BIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+    const R_NORMS: u32 = 0; const R_Q: u32 = 1; const R_K: u32 = 2; const R_V: u32 = 3;
+    const R_REL: u32 = 4; const R_SINK: u32 = 5; const R_GATE: u32 = 6; const R_HEADQR: u32 = 7;
+    const R_CONV: u32 = 8; const R_APPEND: u32 = 9; const R_O: u32 = 10; const R_FFNPOST: u32 = 11;
+    const R_GU: u32 = 12; const R_SITU: u32 = 13; const R_DN: u32 = 14; const R_WSUM: u32 = 15;
+    const R_CTRL: u32 = 16; const R_ATTNG: u32 = 17; const R_ATTNS: u32 = 18;
+    const R_LOOKUP: u32 = 19; const R_MIX: u32 = 20; const R_FFNMIX: u32 = 21; const R_HIST: u32 = 22;
+    const R_ROUTER: u32 = 23;
+
+    fn rn(bit: u32) -> u32 {
+        if RPT_BIT.load(std::sync::atomic::Ordering::Relaxed) == bit {
+            RPT.load(std::sync::atomic::Ordering::Relaxed).max(1)
+        } else { 1 }
+    }
+    fn rpt_bit(name: &str) -> Option<u32> {
+        Some(match name {
+            "norms" => R_NORMS, "q" => R_Q, "k" => R_K, "v" => R_V, "rel" => R_REL,
+            "sink" => R_SINK, "gate" => R_GATE, "headqr" => R_HEADQR, "conv" => R_CONV,
+            "append" => R_APPEND, "o" => R_O, "ffnpost" => R_FFNPOST, "gu" => R_GU,
+            "situ" => R_SITU, "dn" => R_DN, "wsum" => R_WSUM, "ctrl" => R_CTRL,
+            "attng" => R_ATTNG, "attns" => R_ATTNS, "lookup" => R_LOOKUP, "mix" => R_MIX,
+            "ffnmix" => R_FFNMIX, "hist" => R_HIST, "router" => R_ROUTER,
+            _ => return None,
+        })
+    }
 
     fn abl_name(name: &str) -> Option<u32> {
         Some(match name {
@@ -797,12 +823,15 @@ mod engine {
     fn record_post_v(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, dv: &DenseV,
         acts: &Acts, m: usize, p_add: &Pipe) {
         let sp = StorePush { n: (m * NQ_ROWS) as u32 };
+        for _ in 0..rn(R_FFNPOST) {
         gpu.dispatch(cmd, &l.p_sigmul, bytemuck::bytes_of(&sp), grid64(m * NQ_ROWS));
         gpu.barrier(cmd);
-        dense_or_old(gpu, cmd, &dv.o, &l.o, m);
+        }
+        for _ in 0..rn(R_O) { dense_or_old(gpu, cmd, &dv.o, &l.o, m); }
         gpu.barrier(cmd);
         let cp = ConvPush { n_ch: 2304, n_heads: 0, n_tokens: m as u32,
             inv_scale: 1.0 / 5.0f32.sqrt(), has_dyn: 0 };
+        for _ in 0..rn(R_FFNPOST) {
         gpu.dispatch(cmd, &l.p_conv_post, bytemuck::bytes_of(&cp), conv_grid(m * 2304));
         gpu.barrier(cmd);
         let n = (m * 2304 * 4) as u64;
@@ -811,6 +840,7 @@ mod engine {
         } else {
             let ap = StorePush { n: (m * 2304) as u32 };
             gpu.dispatch(cmd, p_add, bytemuck::bytes_of(&ap), grid64(m * 2304));
+        }
         }
         gpu.barrier(cmd);
         if m >= 3 {
@@ -892,6 +922,7 @@ mod engine {
     fn pre_rest_v(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, acts: &Acts, m: usize,
         q0: usize, max_keys: usize, ctl: bool, ring: bool, kv_ro: bool,
         ak: &Pipe, av: &Pipe, wc: Option<&Pipe>, skip_norms: bool, dv: &DenseV) {
+        for _ in 0..rn(R_NORMS) {
         if skip_norms { /* ablation: leave normed buffers stale */ }
         else if l.is_swa {
             let rp = RmsPush { n: 2304, eps: l.eps, row0: 0 };
@@ -912,11 +943,13 @@ mod engine {
             }
         }
         gpu.barrier(cmd);
-        dense_or_old(gpu, cmd, &dv.q, &l.q, m);
-        if !kv_ro { dense_or_old(gpu, cmd, &dv.k, &l.k, m); dense_or_old(gpu, cmd, &dv.v, &l.v, m); }
-        dense_or_old(gpu, cmd, &dv.rel, &l.rel, m);
-        dense_or_old(gpu, cmd, &dv.sink, &l.sink, m);
-        dense_or_old(gpu, cmd, &dv.gate, &l.gate, m);
+        }
+        for _ in 0..rn(R_Q) { dense_or_old(gpu, cmd, &dv.q, &l.q, m); }
+        for _ in 0..rn(R_K) { if !kv_ro { dense_or_old(gpu, cmd, &dv.k, &l.k, m); } }
+        for _ in 0..rn(R_V) { if !kv_ro { dense_or_old(gpu, cmd, &dv.v, &l.v, m); } }
+        for _ in 0..rn(R_REL) { dense_or_old(gpu, cmd, &dv.rel, &l.rel, m); }
+        for _ in 0..rn(R_SINK) { dense_or_old(gpu, cmd, &dv.sink, &l.sink, m); }
+        for _ in 0..rn(R_GATE) { dense_or_old(gpu, cmd, &dv.gate, &l.gate, m); }
         if !kv_ro {
             if let Some(d) = &l.dynk { d.dispatch(gpu, cmd, m); }
             if let Some(d) = &l.dynv { d.dispatch(gpu, cmd, m); }
@@ -924,14 +957,18 @@ mod engine {
         gpu.barrier(cmd);
         let qp = HeadPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0 };
         let rp2 = HeadPush { n_heads: NH as u32, hd: NREL as u32, cap: l.cap_r, eps: l.eps, mode: 0 };
+        for _ in 0..rn(R_HEADQR) {
         gpu.dispatch(cmd, &l.p_head_q, bytemuck::bytes_of(&qp), (m as u32, NH as u32, 1));
         gpu.dispatch(cmd, &l.p_head_r, bytemuck::bytes_of(&rp2), (m as u32, NH as u32, 1));
+        }
         if kv_ro { gpu.barrier(cmd); return; }
         let cp = ConvPush { n_ch: NKV_ROWS as u32, n_heads: NKV as u32, n_tokens: m as u32,
             inv_scale: if l.is_swa { 1.0 / 5.0f32.sqrt() } else { 1.0 / 3.0 },
             has_dyn: if l.is_swa { 0 } else { 1 } };
+        for _ in 0..rn(R_CONV) {
         gpu.dispatch(cmd, &l.p_conv_k, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
         gpu.dispatch(cmd, &l.p_conv_v, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
+        }
         gpu.barrier(cmd);
         let kp = HeadPush { n_heads: NKV as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0 };
         let vp = HeadPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: l.eps, mode: 1 };
@@ -941,6 +978,7 @@ mod engine {
         if ring {
             let nblocks = (m + BQ - 1) / BQ;
             let z = ((WINDOW_CAP * 20) as u32 + 255) / 256;
+            for _ in 0..rn(R_APPEND) {
             for b in 0..nblocks {
                 let nb = (m - b * BQ).min(BQ);
                 let ap = AppendPush { n_heads: NKV as u32, max_keys: max_keys as u32,
@@ -956,12 +994,15 @@ mod engine {
                     gpu.barrier(cmd);
                 }
             }
+            }
             return;
         }
         let ap = AppendPush { n_heads: NKV as u32, max_keys: max_keys as u32,
             key0: q0 as u32, n_tokens: m as u32, tok0: 0, ring: 0 };
+        for _ in 0..rn(R_APPEND) {
         gpu.dispatch(cmd, ak, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
         gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
+        }
         gpu.barrier(cmd);
         if let Some(pc) = wc {
             let wp = WCopyPush { n_q: m as u32, n_kv_heads: NKV as u32,
@@ -1017,13 +1058,15 @@ mod engine {
             gpu.barrier(cmd);
             let mp = MixPush5 { n: 2304, n_states: vp.mix_srcs.len() as u32,
                 n_queries: l.nq as u32, eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
-            gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (l.nq as u32, 1, 1));
+            for _ in 0..rn(R_MIX) { gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (l.nq as u32, 1, 1)); }
             gpu.barrier(cmd);
         }
         }
         if v.pass > 0 && !abl(A_CTRL) {
             let js: &[usize] = if l.is_swa { &[0] } else { &[0, 1, 2] };
+            for _ in 0..rn(R_CTRL) {
             for &j in js { l.record_ctrl(gpu, cmd, acts, 1, j, v.pass); }
+            }
             gpu.barrier(cmd);
         }
         let mkeys = extra.map(|s| (s.kc.size / (NKV as u64 * 80)) as usize)
@@ -1038,12 +1081,12 @@ mod engine {
         if !abl(A_ATTN) {
         if l.is_swa {
             if let Some(w) = attn2.win.as_deref() {
-                w.dispatch(gpu, cmd, li, q0, n_keys);
+                for _ in 0..rn(R_ATTNS) { w.dispatch(gpu, cmd, li, q0, n_keys); }
             } else {
                 l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
             }
         } else if attn_mode == 2 {
-            attn2.dispatch(gpu, cmd, li, q0, n_keys);
+            for _ in 0..rn(R_ATTNG) { attn2.dispatch(gpu, cmd, li, q0, n_keys); }
         } else if attn_mode == 1 {
             let p = p_fast[li].as_ref().expect("fast pipe");
             let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
@@ -1075,13 +1118,13 @@ mod engine {
                 gpu.barrier(cmd);
                 let mp = MixPush5 { n: 2304, n_states: vp.ffn_srcs.len() as u32,
                     n_queries: 1, eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
-                gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (1, 1, 1));
+                for _ in 0..rn(R_FFNMIX) { gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (1, 1, 1)); }
                 gpu.barrier(cmd);
             }
             if v.pass > 0 && !abl(A_CTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
             }
             if !abl(A_ROUTER) {
-            for _ in 0..RPT.load(std::sync::atomic::Ordering::Relaxed) {
+            for _ in 0..rn(R_ROUTER) {
             gpu.dispatch(cmd, l.p_ffnnorm.as_ref().unwrap(),
                 bytemuck::bytes_of(&RmsPush { n: 2304, eps: l.eps, row0: 0 }), (1, 1, 1));
             gpu.barrier(cmd);
@@ -1093,6 +1136,7 @@ mod engine {
             }
             }
             if !abl(A_LOOKUP) {
+            for _ in 0..rn(R_LOOKUP) {
             gpu.dispatch(cmd, &bank.p_slot,
                 bytemuck::bytes_of(&SlotPush { n_used: 8, n_slots: bank.n_slots,
                     n_pin: bank.n_pin, clock, expert_words: bank.gu_words4 * 4 + bank.dn_words4 * 4 }),
@@ -1104,28 +1148,33 @@ mod engine {
                 ((bank.dn_words4 + 255) / 256, 8, 1));
             gpu.barrier(cmd);
             }
+            }
             if !abl(A_GU) {
-            gpu.dispatch(cmd, &bank.p_gu,
+            for _ in 0..rn(R_GU) { gpu.dispatch(cmd, &bank.p_gu,
                 bytemuck::bytes_of(&DynPush4 { n_rows: 2304, n_blocks: 9, rows_per_expert: 2304, x_stride: 0 }),
                 (bank.gu_grid, 8, 1));
             gpu.barrier(cmd);
             }
+            }
             if !abl(A_SITU) {
-            gpu.dispatch(cmd, &bank.p_situ,
+            for _ in 0..rn(R_SITU) { gpu.dispatch(cmd, &bank.p_situ,
                 bytemuck::bytes_of(&SituPush5 { n_ff: 1152, n_total: 8 * 1152, n_experts: 8, beta: 4.0, lb: 25.0 }),
                 ((8 * 1152 + 63) / 64, 1, 1));
             gpu.barrier(cmd);
             }
+            }
             if !abl(A_DN) {
-            gpu.dispatch(cmd, &bank.p_dn,
+            for _ in 0..rn(R_DN) { gpu.dispatch(cmd, &bank.p_dn,
                 bytemuck::bytes_of(&DynPush4 { n_rows: 2304, n_blocks: 18, rows_per_expert: 2304, x_stride: 1152 }),
                 (bank.dn_grid, 8, 1));
             gpu.barrier(cmd);
             }
+            }
             if !abl(A_WSUM) {
-            gpu.dispatch(cmd, &bank.p_wsum,
+            for _ in 0..rn(R_WSUM) { gpu.dispatch(cmd, &bank.p_wsum,
                 bytemuck::bytes_of(&SumPush { n_experts: 8, n_embd: 2304 }), ((2304 + 255) / 256, 1, 1));
             gpu.barrier(cmd);
+            }
             }
             if !abl(A_FFNPOST) {
             gpu.dispatch(cmd, l.p_ffnconv.as_ref().unwrap(),
@@ -1141,7 +1190,7 @@ mod engine {
             gpu.cmd_copy(cmd, &acts.res, 0, &acts.prev, 0, nb);
         }
         if !abl(A_HIST) {
-        l.record_hist_step(gpu, cmd, acts, v.shared);
+        for _ in 0..rn(R_HIST) { l.record_hist_step(gpu, cmd, acts, v.shared); }
         if let Some(bo) = v.block_out {
             let dst = l.state_buf(acts, bo);
             let src = if has_ffn { &acts.dffnout } else { &acts.res };
@@ -1546,6 +1595,56 @@ mod engine {
                 c as f64 / (n + 2) as f64);
         }
         ABL.store(0, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// In-graph phase slope: repeat one phase N times inside the recorded token
+    /// and read the p50 slope. This is the method that resolved the router.
+    #[allow(clippy::too_many_arguments)]
+    fn bench_rpt(gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
+        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
+        g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
+        doc_ids: &[u32], ctx: usize) -> Result<()> {
+        let phases: [(&str, u32, u32); 24] = [
+            ("norms", R_NORMS, 64), ("q", R_Q, 48), ("k", R_K, 48), ("v", R_V, 48),
+            ("rel", R_REL, 48), ("sink", R_SINK, 48), ("gate", R_GATE, 48),
+            ("headqr", R_HEADQR, 48), ("conv", R_CONV, 48), ("append", R_APPEND, 48),
+            ("o", R_O, 48), ("ffnpost", R_FFNPOST, 48), ("gu", R_GU, 48),
+            ("situ", R_SITU, 48), ("dn", R_DN, 48), ("wsum", R_WSUM, 48),
+            ("ctrl", R_CTRL, 24), ("attng", R_ATTNG, 8), ("attns", R_ATTNS, 40),
+            ("lookup", R_LOOKUP, 48), ("mix", R_MIX, 48), ("ffnmix", R_FFNMIX, 48),
+            ("hist", R_HIST, 48), ("router", R_ROUTER, 48),
+        ];
+        let tok = doc_ids[ctx - 1];
+        let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
+        let mut run = |bit: u32, n: u32, pos: usize| -> Result<f64> {
+            RPT_BIT.store(bit, std::sync::atomic::Ordering::Relaxed);
+            RPT.store(n, std::sync::atomic::Ordering::Relaxed);
+            let mut walls = Vec::new();
+            for s in 0..7usize {
+                let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, pos + s, s, 2)?;
+                tp.commit(gpu, &xs)?;
+                let (_, _, _, _, wall) = tp.wait(gpu)?;
+                if s >= 2 { walls.push(wall); }
+            }
+            walls.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            Ok(walls[walls.len() / 2])
+        };
+        let base = run(u32::MAX, 1, ctx)?;
+        eprintln!("rpt baseline {base:7.2} ms/token");
+        let mut tot = 0.0f64;
+        for (name, bit, occ) in phases {
+            let m1 = run(bit, 1, ctx)?;
+            let m5 = run(bit, 5, ctx)?;
+            let slope = m5 - m1;
+            let us = slope * 1000.0 / (4.0 * occ as f64);
+            tot += slope;
+            eprintln!("rpt {name:8} occ {occ:3} n1 {m1:7.2} n5 {m5:7.2} slope {slope:7.2} ms/tok  {us:7.2} us/occ");
+        }
+        RPT_BIT.store(u32::MAX, std::sync::atomic::Ordering::Relaxed);
+        RPT.store(1, std::sync::atomic::Ordering::Relaxed);
+        eprintln!("rpt sum of slopes {tot:.2} ms/token");
         Ok(())
     }
 
@@ -2346,6 +2445,11 @@ mod engine {
         }
         if flag(&args, "--bench-mats") {
             bench_mats(&gpu, &chain, &bank, ctx)?;
+            return Ok(());
+        }
+        if flag(&args, "--bench-rpt") {
+            bench_rpt(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
             return Ok(());
         }
         if flag(&args, "--bench-vseg") {
