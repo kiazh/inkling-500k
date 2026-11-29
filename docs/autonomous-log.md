@@ -1880,3 +1880,16 @@ student 1,430 MB/72.3 tok/s. Modeled 100+: 1-pass + 32K head + 5% 1-bit selector
 104.8/115.4; +top6 110/120.6; or 2 global layers dense KV 106.2/129.9. Training 20-100B
 tokens, 8-16 H100, $5k-25k with overhead; local 605 GPU-days. 25% sparse is a time wash
 because scan costs the read. Commit 1d8b6cc. No 50/100 claim.
+
+## 2026-11-29 - KV selector solved: 8 B/key query-whitened PQ, scan 9.05 -> 2.02 ms
+
+pq88w: per-KV-head whitening (k~=Sigma^1/2 k, q~=Sigma^-1/2 q, one Jacobi, 64 KB/head)
+plus 8x8-bit PQ on centred k~. 4.82% mean error at 23.05% union (1.063 GB), same union as
+q2-10% but 4.44% -> 4.82% error is the price. Scan 9.05 -> 2.02 ms; attention 13.24 ->
+6.18 ms. Held-out 4.76%/23.24% (not a fit artifact). f=15% gives 3.32% error at 7.92 ms.
+Whitening worth 1.68 points at equal bytes. 4 B/key fails (6.80%). Ruled out: coarse->exact
+q4 rerank (72 B/key K), block means (recall 0.31-0.39), 1-bit sketch, Hadamard, additive
+4+4-bit. On the 16.25 ms floor: 6.18 -> ~44.6 tok/s projected; f=15% -> ~41.4. 50 needs
+attention <=3.35 ms. Remaining: scan at >=250 GB/s (2.02 -> ~1.0) and 32K head list
+(-2.26 ms measured) -> ~19.2 ms / ~52 projected. Gather/top-k unbuilt; one-workgroup gather
+measured 34 GB/s, so this is an upper bound. Commits 7f23987, 3d8b872, 0b2b123. No 50 claim.
