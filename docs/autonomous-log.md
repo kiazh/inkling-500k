@@ -3087,3 +3087,56 @@ the 16K A/B compared 16,399 vs 15,802 ids (the log's own retraction); the 500K
 evidence is run58, pre-tail-fix; and the engine half of the A/B ran Unbound v3
 while llama16k-base-gen.txt does not name its model. No 40/50 tok/s claim, no
 quality claim, no 500K claim.
+
+## 2026-11-29 - llama.cpp reference diff: the loop matches, the state fan-out does not
+
+Read-only, CPU only. New doc: `docs/llama-ref-diff.md`. Reference is
+`build/llama-b12810` (the only copy with the `INKLING_STOP_PASS` hooks and the
+`get_w_scale` per-expert `.scale` path); `llama-master` is a near-identical
+sibling, `llama-b12810-xkv` is a local KV-synthesis prototype and is excluded.
+
+Result: **all nine architectural items match** - 3-pass loop and its 48 visits,
+what `cur` resets to, the depth-mix state set per layer and per pass, joint
+`[x;m]` RMS and the control formula, relative bias index/ clamp/ pad, tau
+argument and base, the two norm clips, the SWA boundary (1024 keys including the
+current one), the 4-tap conv order, SiTU, the final norm/head/single softcap, and
+top-8 routing with the `1e-20` renormalisation, the 8.0 scale and the per-expert
+`.scale`. All 20 GGUF hyperparameters match the hardcoded constants. So the gap
+is not in any single formula, which is why every previous formula-level check
+came back clean.
+
+What differs is persistent state and control fan-out:
+
+1. **D1** SWA layers in passes 1-2 dispatch only the Q control
+   (`serve-500k.rs:1238-1244`, `prefill-chain.rs:2647-2652`). llama applies
+   `control(x, msg_q/k/v)` separately and then normalises three different
+   vectors (`inkling2.cpp:330-340`). Ours normalises `dnq` once and Q/K/V all
+   read it because `dnorm` aliases `dnq` (`prefill-chain.rs:1367-1368`).
+   20 of 48 visits compute K and V from the Q-gated state.
+2. **D2** layers 11 and 17 share one KV cache and one conv state across all
+   three passes (`shared` in `prefill-chain.rs:2368-2369`, `kv_read_only` at
+   `serve-500k.rs:1251`). llama gives every (pass, layer) its own slot
+   (`inkling2-loop.cpp:26,32,112`). Those two layers are the only full-prefix
+   readers inside the loop, so passes 1-2 do long-range retrieval with pass-0
+   K/V.
+3. **D3** the KV cache is q4_0 for K and V (`q4_append_rows.comp:78-97`);
+   llama keeps the cache type, F16 by default.
+4. **D4** the shortconv history is not advanced for a 2-token chunk
+   (`if m == 1` at `prefill-chain.rs:2703`, `if m >= 3` at `:2191,:2321`).
+5. **D5** sampler: temp 0.6 default plus a 1.1 repetition penalty over the last
+   64 emitted tokens (`prefill-chain.rs:1545-1552`), pointed at exactly the
+   content words a document answer needs.
+6. **D6** top-8 tie-break (lowest index vs `std::sort` with no index
+   comparator); no practical effect.
+
+Ranked by likelihood of "fluent but contentless": D1, D2, D3, D4, D5, D6.
+D1 and D2 are the only differences that touch how the loop re-reads the prefix,
+which is the capability the failing runs are missing; D3 and D5 are cheaper to
+test and can be controlled in one run each (`--temp 0` / a q8_0 append kernel).
+
+Also corrected a stale claim: `docs/engine-graph.md:75-80` says llama applies the
+per-expert scales via `build_lora_mm_id -> ggml_mul(res, s)`. That is true for
+b12810 (`llama-graph.cpp:2024,2039-2046`) and false for `llama-master`, which
+has no `get_w_scale` call in that path. Not edited there; noted in the new doc.
+
+No engine code touched, no GPU used.
