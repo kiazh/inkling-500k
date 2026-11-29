@@ -1,0 +1,14 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+kind=42 blk.0 dims=[1152, 2304, 128] n_blocks=18
+  kind=42 expert 3: 14row-vs-28row max_abs=0.000e0 rel=0.000e0
+  kind=42 expert 77: 14row-vs-28row max_abs=0.000e0 rel=0.000e0
+  kind=42 expert 120: 14row-vs-28row max_abs=0.000e0 rel=0.000e0
+kind=40 blk.5 dims=[1152, 2304, 128] n_blocks=18
+  kind=40 expert 3: 14row-vs-28row max_abs=0.000e0 rel=0.000e0
+  kind=40 expert 77: 14row-vs-28row max_abs=0.000e0 rel=0.000e0
+  kind=40 expert 120: 14row-vs-28row max_abs=0.000e0 rel=0.000e0

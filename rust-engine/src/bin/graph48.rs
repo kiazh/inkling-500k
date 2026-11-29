@@ -1035,8 +1035,13 @@ const SOFTCAP_SPV: &[u8] = include_bytes!("../../shaders/softcap.spv");
 const IQ4XS_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv.spv");
 const IQ4XS_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_fast.spv");
 const IQ4XS_WARP_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_warp.spv");
+const IQ4XS_WARP2_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_warp2.spv");
+const IQ4XS_WARP4_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_warp4.spv");
 const IQ1S_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn_fast.spv");
 const Q2_0_DYN_FAST_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_fast.spv");
+const Q2_0_DYN_WARPS_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_warps.spv");
+const Q2_0_DYN_28_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_fast28.spv");
+const NVFP4_DYN_28_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast28.spv");
 const Q4K_FAST_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast.spv");
 const Q5K_FAST_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast.spv");
 const Q6K_FAST_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast.spv");
@@ -1235,6 +1240,7 @@ struct Act {
 }
 
 struct HeadW {
+    head_w: gpu::Buf,
     outmix: gpu::Buf,
     finaln: gpu::Buf,
     logits: gpu::Buf,
@@ -1720,7 +1726,7 @@ fn build_head(gpu: &Gpu, gguf: &Gguf, cfg: &Cfg, act: &Act) -> Result<HeadW> {
     gpu.bind(&p_soft, &[&logits, &capped]);
     let p_arg = gpu.pipe(ARGMAX_SPV, 2, 4)?;
     gpu.bind(&p_arg, &[&capped, &idx]);
-    Ok(HeadW { outmix, finaln, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg })
+    Ok(HeadW { head_w, outmix, finaln, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg })
 }
 
 #[repr(C)]
@@ -2043,6 +2049,7 @@ fn bench_layer(gpu: &Gpu, cfg: &Cfg, act: &Act, lw: &LayerW, visits: u32, ctrl_v
     let kv = cfg.n_head_kv * cfg.hd;
     let inv5 = 1.0 / 5.0f32.sqrt();
     let mut items: Vec<(&str, &gpu::Pipe, Vec<u8>, (u32, u32, u32), u64, u32)> = Vec::new();
+
     // dense
     items.push(("Q", &lw.p_q, bytemuck::bytes_of(&GemvPush { n_rows: nqrow as u32, n_blocks: if lw.q_kind == 8 { 72 } else { 9 } }).to_vec(), (gemv_grid(lw.q_kind, nqrow as u32), 1, 1), kind_block_bytes(lw.q_kind) * (if lw.q_kind == 8 { 72 } else { 9 }) * nqrow as u64, visits));
     items.push(("K", &lw.p_k, bytemuck::bytes_of(&GemvPush { n_rows: kv as u32, n_blocks: if lw.k_kind == 8 { 72 } else { 9 } }).to_vec(), (gemv_grid(lw.k_kind, kv as u32), 1, 1), kind_block_bytes(lw.k_kind) * (if lw.k_kind == 8 { 72 } else { 9 }) * kv as u64, visits));
@@ -2154,6 +2161,36 @@ fn main() -> Result<()> {
             let visits: u32 = if (6..=17).contains(&l) { 3 } else { 1 };
             let ctrl_visits: u32 = if (6..=17).contains(&l) { 2 } else { 0 };
             bench_layer(&gpu, &cfg, &act, &lw, visits, ctrl_visits, n);
+        }
+        if args.iter().any(|a| a == "--bench-head") {
+            let head = build_head(&gpu, &gguf, &cfg, &act)?;
+            let push = GemvPush { n_rows: cfg.n_vocab as u32, n_blocks: 9 };
+            let grid = (((cfg.n_vocab as u32) + 7) / 8, 1, 1);
+            let ms = bench_pipe(&gpu, &head.p_head, bytemuck::bytes_of(&push), grid, n, true);
+            let ms_nb = bench_pipe(&gpu, &head.p_head, bytemuck::bytes_of(&push), grid, n, false);
+            let bytes = 201024.0 * 9.0 * 136.0;
+            println!("head warp1 rows={} barrier {:.4} ms  nb {:.4} ms  {:.1} GB/s", cfg.n_vocab, ms, ms_nb, bytes / (ms / 1e3) / 1e9);
+            let p2 = gpu.pipe(IQ4XS_WARP2_SPV, 3, 8)?;
+            gpu.bind(&p2, &[&head.head_w, &head.finaln, &head.logits]);
+            let ms2 = bench_pipe(&gpu, &p2, bytemuck::bytes_of(&push), grid, n, true);
+            let ms2nb = bench_pipe(&gpu, &p2, bytemuck::bytes_of(&push), grid, n, false);
+            println!("head warp2 rows={} barrier {:.4} ms  nb {:.4} ms  {:.1} GB/s", cfg.n_vocab, ms2, ms2nb, bytes / (ms2 / 1e3) / 1e9);
+            let usage2 = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_DST | vk::BufferUsageFlags::TRANSFER_SRC;
+            let logits4 = gpu.create_buffer((cfg.n_vocab * 4) as u64, usage2, false)?;
+            let p4 = gpu.pipe(IQ4XS_WARP4_SPV, 3, 8)?;
+            gpu.bind(&p4, &[&head.head_w, &head.finaln, &logits4]);
+            let grid4 = (((cfg.n_vocab as u32) + 15) / 16, 1, 1);
+            let ms4 = bench_pipe(&gpu, &p4, bytemuck::bytes_of(&push), grid4, n, true);
+            let ms4nb = bench_pipe(&gpu, &p4, bytemuck::bytes_of(&push), grid4, n, false);
+            println!("head warp4 rows={} barrier {:.4} ms  nb {:.4} ms  {:.1} GB/s", cfg.n_vocab, ms4, ms4nb, bytes / (ms4 / 1e3) / 1e9);
+            gpu.run(|cmd| { gpu.dispatch(cmd, &head.p_head, bytemuck::bytes_of(&push), grid); })?;
+            let a = bytes_to_f32(&gpu.download(&head.logits, (cfg.n_vocab * 4) as u64)?);
+            gpu.run(|cmd| { gpu.dispatch(cmd, &p4, bytemuck::bytes_of(&push), grid4); })?;
+            let b = bytes_to_f32(&gpu.download(&logits4, (cfg.n_vocab * 4) as u64)?);
+            let mut m = 0.0f64;
+            let mut pk = 0.0f64;
+            for i in 0..cfg.n_vocab { m = m.max((a[i] as f64 - b[i] as f64).abs()); pk = pk.max((a[i] as f64).abs()); }
+            println!("head warp1-vs-warp4: max_abs={m:.3e} rel={:.3e}", m / pk.max(1e-12));
         }
         return Ok(());
     }

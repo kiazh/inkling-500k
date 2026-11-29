@@ -1,0 +1,106 @@
+#version 450
+
+// IQ4_XS head, warp-per-row, with per-row block scales staged in shared memory.
+// v1 re-read w[block*34] and w[block*34+1] for every data word (2 extra global loads
+// per 8 values) and did 8 scalar shared loads. Here the 72 (block, sub-block) scales
+// per row are computed once into shared (2.3 KB) and x is read as vec4 (2 LDS per
+// word instead of 8). 8 rows / 256 threads.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+shared vec4 xs4[576];
+shared float dls[576];      // [row_local][block][ib] = d * (ls - 32)
+shared float red[256];
+
+const uint LUT4[4] = uint[4](0xBFAD9881u, 0xF6EADDCFu, 0x26190D01u, 0x71594535u);
+const uint ROWS_PER_WG = 8u;
+const uint BLOCK_U32 = 34u;
+const uint NB = 9u;
+
+float iq4(uint q) {
+    uint b = (LUT4[q >> 2u] >> ((q & 3u) * 8u)) & 0xFFu;
+    return float(int(b) - int((b & 0x80u) << 1u));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint nx = p.n_blocks * 256u;
+    barrier();
+    for (uint i = tid; i < 576u; i += 256u) {
+        vec4 v;
+        v.x = x[i * 4u]; v.y = x[i * 4u + 1u]; v.z = x[i * 4u + 2u]; v.w = x[i * 4u + 3u];
+        xs4[i] = v;
+    }
+    // 8 rows * 9 blocks * 8 sub-blocks = 576 scales.
+    for (uint i = tid; i < 576u; i += 256u) {
+        uint rl = i / 72u;
+        uint rem = i - rl * 72u;
+        uint blk = rem >> 3u;
+        uint ib = rem & 7u;
+        uint row = wg * ROWS_PER_WG + rl;
+        float dl = 0.0;
+        if (row < p.n_rows && blk < p.n_blocks) {
+            uint bbase = row * p.n_blocks * BLOCK_U32 + blk * BLOCK_U32;
+            uint dsc = w[bbase];
+            float d = unpackHalf2x16(dsc).x;
+            uint sh = dsc >> 16u;
+            uint sl = w[bbase + 1u];
+            uint lsb = (sl >> (8u * (ib >> 1u))) & 0xFFu;
+            uint ls = ((lsb >> (4u * (ib & 1u))) & 0xFu) | (((sh >> (2u * ib)) & 3u) << 4u);
+            dl = d * (float(ls) - 32.0);
+        }
+        dls[i] = dl;
+    }
+    barrier();
+
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+    float acc = 0.0;
+    if (row < p.n_rows) {
+        uint row_base = row * p.n_blocks * BLOCK_U32;
+        uint n_u = p.n_blocks * BLOCK_U32;
+        uint dbase = warp * 72u;
+        for (uint u = lane; u < n_u; u += 32u) {
+            uint blk = u / BLOCK_U32;
+            uint off = u - blk * BLOCK_U32;
+            if (off < 2u) { continue; }
+            uint boff = off - 2u;
+            uint ib = boff >> 2u;
+            uint j = boff & 3u;
+            float dl = dls[dbase + blk * 8u + ib];
+            uint q = w[row_base + u];
+            uint xb = blk * 256u + ib * 32u + j * 4u;
+            vec4 x0 = xs4[xb >> 2u];
+            vec4 x1 = xs4[(xb + 16u) >> 2u];
+            acc += dl * (iq4(q & 0xFu)        * x0.x
+                       + iq4((q >> 8u) & 0xFu)  * x0.y
+                       + iq4((q >> 16u) & 0xFu) * x0.z
+                       + iq4((q >> 24u) & 0xFu) * x0.w
+                       + iq4((q >> 4u) & 0xFu)  * x1.x
+                       + iq4((q >> 12u) & 0xFu) * x1.y
+                       + iq4((q >> 20u) & 0xFu) * x1.z
+                       + iq4(q >> 28u)          * x1.w);
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) { s += red[rb + i]; }
+            y[r] = s;
+        }
+    }
+}
