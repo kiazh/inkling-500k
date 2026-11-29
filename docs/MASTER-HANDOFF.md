@@ -691,6 +691,11 @@ warp-split binary is bit-exact but its own full-graph run is still queued. Next 
 ~12 ms MoE GEMV bytes (down 80-100 GB/s, gate/up 169) or the 3.7 ms 4K attention - both
 need a different kernel structure, not more fusion. No 50 claim.
 
+M18: **ILP2 (2 rows/thread) is a genuine 2.07x win on Q2_0 down, bit-identical**. The same
+structure is being tested on NVFP4 before integration (the old kernel is the reference).
+If NVFP4 lands ~1.8-2x: Q2_0 down ~1.0 ms + NVFP4 down ~1.3 ms saved -> graph ~23 ms =
+**~43 tok/s 1-key**, MoE 12.6 -> ~10.3 ms. No 50 claim.
+
 Commands:
 
 ```powershell
@@ -721,9 +726,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M17 **1-key 38.423 tok/s** (25.28 GPU/26.03 total, logits identical),
-   real 4K 31.732. Fusions bit-exact but only 0.2-0.3 ms; graph at dispatch floor. Next:
-   MoE GEMV structure (down 80-100, gate/up 169) or 3.7 ms 4K attention. No 50 claim.
+3. Engine Track E: M17 **1-key 38.423 tok/s**, real 4K 31.732. M18 ILP2 Q2_0 down
+   **2.07x bit-identical**; NVFP4 same-structure test running. If 1.8-2x, graph ~23 ms /
+   ~43 tok/s 1-key, MoE ~10.3 ms. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
    projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share
