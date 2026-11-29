@@ -386,6 +386,16 @@ steps can append after the 499,995 prefill. The decode path is built in `target-
 checkpoint loading. Fixed a cross-chunk 11/17 conv-history edge (K/V history from pass 0,
 post/FFN from pass 2). Real prefill running; first real decode pending.
 
+**500K quality harness built.** Five facts at 5/25/50/75/95% depth, 18 questions
+(single-needle, numeric, entity, multi-hop, hard distractors, document anchors), coherence
+prompts, scoring, and a GPU guard. Probe: 500,313 tokens + 256 = 500,569, `--max-keys
+500736`; same-facts baselines 129,737 (128K) and 32,857 (32K).
+
+Landed diagnostic on the old `run58` decode (pre-tail-fix): **FAIL** — 250 words, unique
+ratio 0.024, 6-gram repeated 236x, ending "Cha Cha Cha...". The corrected `run69` prefill
+was still running. The 128K 19.76 run is treated as a speed/settings reference, not a
+quality baseline, because it did not answer these questions.
+
 ## 1. Hardware and model
 
 | Item | Value |
@@ -787,8 +797,11 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
    q2 10%: **23.06% union, 4.44% mean, 1.063 GB**; per-KV 3%: 32.39% union/2.99%. Scan
    9.05 ms is the bottleneck (attention 13.24/17.99/12.73 -> 33.9/29.2/34.5 tok/s).
    Next: near-free selector (hash/bias-prior) to hit attention <=3.75 ms; no 50 claim.
-6. Novel KV codec: **CLOSED.** Best hybrid is 2.90% mean / 22.7% worst at 68.5 B/key;
+6. Novel KV codec: **CLOSED.** Best hybrid 2.90% mean / 22.7% worst at 68.5 B/key;
    low-rank K/V is high-rank (rank-64 residual 35%); bias clamps for 128k/129k keys.
+6b. Quality harness: 18 questions at 5/25/50/75/95% depth, 500K/128K/32K probes,
+   coherence scoring, GPU guard. Old run58 (pre-tail-fix) FAIL: unique .024, 6-gram 236x,
+   Cha Cha. Corrected run69 decode pending; then score vs 128K/32K. No 50 claim.
 7. Early exit **rejected** (+72.8% PPL); llama.cpp spec **parked** (0.136x); llama.cpp
    controls **done, neutral**. The 128K 19.76 tok/s baseline stands.
 8. End-to-end 500K/1M cold run only after the chunked prefill and 48-visit order work.
