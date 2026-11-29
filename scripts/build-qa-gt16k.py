@@ -80,7 +80,7 @@ QUESTIONS = [
         ("Prince Vasili says 'Anatole is costing me forty thousand rubles a "
         "year'."),
         {"kind": "numeric", "numeric": 40000, "unit": "rubles"},
-        [('"Do you know," he said at last', "if he goes on like this?\"")],
+        [("Prince Vasili did not reply", "if he goes on like this?\"")],
     ),
     (
         "k06", "numeric",
@@ -109,7 +109,8 @@ QUESTIONS = [
         ("The passage has Anna Pavlovna ask Bolkonski 'And Lise, your wife?' "
         "and he answers 'She will go to the country.'"),
         {"kind": "text", "all_of": [["lise", "liza"]], "none_of": []},
-        [('"General Kutuzov," said Bolkonski', "She will go to the country.")],
+        [("Just then another visitor entered the drawing room: Prince Andrew",
+          "She will go to the country.")],
     ),
     (
         "k09", "named-action",

@@ -157,16 +157,16 @@
       },
       "passages": [
         {
-          "offset": 15662,
-          "text": "\"Do you know,\" he said at last, evidently unable to check the sad\ncurrent of his thoughts, \"that Anatole is costing me forty thousand\nrubles a year? And,\" he went on after a pause, \"what will it be in five\nyears, if he goes on like this?\"",
-          "token_pos": 4127,
+          "offset": 15469,
+          "text": "Prince Vasili did not reply, though, with the quickness of memory and\nperception befitting a man of the world, he indicated by a movement of\nthe head that he was considering this information.\n\n\"Do you know,\" he said at last, evidently unable to check the sad\ncurrent of his thoughts, \"that Anatole is costing me forty thousand\nrubles a year? And,\" he went on after a pause, \"what will it be in five\nyears, if he goes on like this?\"",
+          "token_pos": 4084,
           "token_end": 4195
         }
       ],
-      "token_position": 4127,
-      "token_pos": 4127,
-      "depth": 0.00820938276574745,
-      "prefix_fraction": 0.2516064773165403,
+      "token_position": 4084,
+      "token_pos": 4084,
+      "depth": 0.00810822002319929,
+      "prefix_fraction": 0.24850597609561753,
       "memorisation_risk": "low",
       "memorisation_note": "The 40,000-rouble annual cost is a specific number."
     },
@@ -244,16 +244,16 @@
       },
       "passages": [
         {
-          "offset": 34365,
-          "text": "\"General Kutuzov,\" said Bolkonski, speaking French and stressing the\nlast syllable of the general's name like a Frenchman, \"has been pleased\nto take me as an aide-de-camp....\"\n\n\"And Lise, your wife?\"\n\n\"She will go to the country.",
-          "token_pos": 8929,
+          "offset": 33556,
+          "text": "Just then another visitor entered the drawing room: Prince Andrew\nBolkonski, the little princess' husband. He was a very handsome young\nman, of medium height, with firm, clearcut features. Everything about\nhim, from his weary, bored expression to his quiet, measured step,\noffered a most striking contrast to his quiet, little wife. It was\nevident that he not only knew everyone in the drawing room, but had\nfound them to be so tiresome that it wearied him to look at or listen to\nthem. And among all these faces that he found so tedious, none seemed to\nbore him so much as that of his pretty wife. He turned away from her\nwith a grimace that distorted his handsome face, kissed Anna Pavlovna's\nhand, and screwing up his eyes scanned the whole company.\n\n\"You are off to the war, Prince?\" said Anna Pavlovna.\n\n\"General Kutuzov,\" said Bolkonski, speaking French and stressing the\nlast syllable of the general's name like a Frenchman, \"has been pleased\nto take me as an aide-de-camp....\"\n\n\"And Lise, your wife?\"\n\n\"She will go to the country.",
+          "token_pos": 8724,
           "token_end": 8998
         }
       ],
-      "token_position": 8929,
-      "token_pos": 8929,
-      "depth": 0.01801273392573816,
-      "prefix_fraction": 0.5520659298290708,
+      "token_position": 8724,
+      "token_pos": 8724,
+      "depth": 0.0175886890618964,
+      "prefix_fraction": 0.5390695283382598,
       "memorisation_risk": "high",
       "memorisation_note": "Lise as Andrew's wife is a central family fact."
     },
