@@ -207,9 +207,9 @@ rejected on speed:
   vs 0.248-0.297, within noise. It is retained in `attn4k-test --smem`, not wired into
   the graph.
 
-Remaining attention ideas, not built: one workgroup per (KV head, chunk) computing all
-3 Q heads from one K/V load (cuts issued K/V 3x), and reusing the prefill tile kernel
-at M=1. Neither is needed to clear 30 at 4K; they are where the next 2-3 ms live.
+Remaining attention ideas: one workgroup per (KV head, chunk) computing all 3 Q heads
+was built and is 18x slower (see M15 below); the useful direction is the prefill tile
+kernel at M=1, which stages K/V tiles once for all heads. Not built.
 
 
 ## M15: expert warp remap refuted; head pinned at 132 GB/s
@@ -253,6 +253,13 @@ is not coalescing, x staging or the block-scale re-reads; it is something struct
 Net M15: **no tok/s change**. The graph remains 25.96 ms / 37.434 tok/s and 31.51 ms /
 31.732 tok/s at 4K. The expert GEMVs need a different representation (fewer codebook
 loads per value, or an L1-resident dequantized tile / hot-expert cache), not a remap.
+
+Also attempted and rejected: **3 Q heads per KV-head workgroup** (`attn_fast3.comp`).
+One workgroup per (KV head, chunk) loads K/V once and computes all 3 heads, cutting
+issued K/V bytes 3x. It is numerically correct (rel 2.1e-6) but **18x slower**:
+4.60-4.88 ms vs 0.25 at 4096, 1.30-1.62 ms vs 0.17-0.19 at 1024. The per-head state
+arrays and three `subgroupClusteredAdd`s per key serialize the loop; the current
+one-head, four-cluster kernel is the right shape. Raw: `results/raw/m15/attn-fast3.txt`.
 
 ## Reproduce
 
