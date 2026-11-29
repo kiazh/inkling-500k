@@ -23,21 +23,22 @@ known blk.3 q4-flip cluster. 16K chunk: **chunk 0 36,476.8 ms = 449 tok/s**
 adds 13.4 s GPU. Checkpoint 505.23 MB for 24 slots, 1.06 s reload, boundary
 1.05e-5.
 
-48 visits: the scheduler, 48 slots, true block-start FFN mix, and the loop
-control op are now in the host behind `--visits48`. The control op matches f64
-at 7.5e-6/7.9e-6 cos 1.0; prelude visits 0-5 are bit-identical to the validated
-pass-0 chain; pass-0 visits 0-13 match CPU at cos 1.0 with top-8 exact (visit 6,
-the true block-start mix, 9.5e-6); the full 48-visit sequence is finite at 16
-tokens. Not yet validated: pass-1/2 controlled-layer CPU reference and the
-48-slot checkpoint. The 16K 48-visit run was not measured (another GPU job was
-resident); no 48-visit tok/s. The idle budget is 9.26 GB and the 48 config uses
-~8.6 GB; the earlier 7.32 GB failures were a concurrent graph48 process.
+48 visits landed behind `--visits48`: prelude 0-5, core 6-17 x3, postlude
+18-23, 48 slots, reset_prev/block banks, the true block-start FFN mix, and the
+full loop-control path (msg mix, pair RMS, split ctrl_down, gain/forget,
+control_apply_inv). 16-token CPU check: **all 48 visits cos 1.0, top-8 id
+mismatches 0**, worst max_abs 1.477e-2 (blk.3 q4 cluster). 16K chunk 0:
+**62,718.3 ms wall = 261 tok/s** (GPU 51,430.2 ms), 8.40 GB. The 48-visit graph
+is 1.72x the 24-layer pass-0 wall. Raw `run41-visits48-cpu.txt`,
+`run42-visits48-16k-final.txt`.
 
-Projection for the 24-layer pass-0 chain from the measured chunk slope
-`31.786 + 4.691*(c+1)` s: 64K 174 s (376 tok/s), 128K 423 s (310), 500K 3,312 s
-(55 min, 151). A 48-visit extrapolation is ~6,620 s (110 min, ~76 tok/s). Not
-the model's 48-visit prefill; no 40/50 or decode claim. Raw:
-`run33-moe24-small.txt`, `run34-moe24-16k.txt`.
+Projection from the measured 48-visit 16K point plus the doubled global slope
+`53.34 + 9.38*(c+1)` s/chunk: 64K 307 s (213 tok/s), 128K 764 s (171), 500K
+6,306 s (105 min, 79). Projections only. 500K needs two more kernels: SWA ring
+slots (40 x 1,088 keys = 56 MB) and the global share (8 -> 4 slots), which
+brings KV from 31.4 GB to 2.68 GB and the total to ~8.0 GB. No 40/50 or decode
+claim. Raw: `run33-moe24-small.txt`, `run34-moe24-16k.txt`,
+`run41-visits48-cpu.txt`, `run42-visits48-16k-final.txt`.
 
 ## 2026-11-28 M3: 4-layer MoE at 4,495 tok/s; 24-layer edge is IQ2/NVFP4
 

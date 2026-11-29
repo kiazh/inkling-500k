@@ -263,6 +263,31 @@ impl Gpu {
         Ok(())
     }
 
+    pub fn upload_range(&self, dst: &Buf, offset: u64, data: &[u8]) -> Result<()> {
+        assert!(offset + data.len() as u64 <= dst.size);
+        let reuse = data.len() as u64 <= (256 << 20);
+        let staging = if reuse {
+            self.staging.unwrap()
+        } else {
+            self.create_buffer(data.len() as u64, vk::BufferUsageFlags::TRANSFER_SRC, true)?
+        };
+        unsafe {
+            let ptr = self.device.map_memory(staging.memory, 0, data.len() as u64, vk::MemoryMapFlags::empty())?;
+            std::ptr::copy_nonoverlapping(data.as_ptr(), ptr as *mut u8, data.len());
+            self.device.unmap_memory(staging.memory);
+        }
+        self.run(|cmd| unsafe {
+            self.device.cmd_copy_buffer(
+                cmd,
+                staging.buffer,
+                dst.buffer,
+                &[vk::BufferCopy::default().dst_offset(offset).size(data.len() as u64)],
+            );
+        })?;
+        if !reuse { self.destroy_buffer(&staging); }
+        Ok(())
+    }
+
     pub fn download_range(&self, src: &Buf, offset: u64, size: u64) -> Result<Vec<u8>> {
         let reuse = size <= (256 << 20);
         let staging = if reuse {
@@ -535,3 +560,4 @@ pub fn bytes_to_f32(b: &[u8]) -> Vec<f32> {
         .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
         .collect()
 }
+

@@ -65,6 +65,9 @@ const Q4_ROWS_SPV: &[u8] = include_bytes!("../../shaders/q4_append_rows.spv");
 const SIGMUL_SPV: &[u8] = include_bytes!("../../shaders/sigmoid_mul.spv");
 const MIX_ROWS_SPV: &[u8] = include_bytes!("../../shaders/depth_mix_rows.spv");
 const ADD_SPV: &[u8] = include_bytes!("../../shaders/add.spv");
+const PAIR_INV_SPV: &[u8] = include_bytes!("../../shaders/pair_inv_rows.spv");
+const ADD_ROWS_SPV: &[u8] = include_bytes!("../../shaders/add_rows.spv");
+const CONTROL_INV_SPV: &[u8] = include_bytes!("../../shaders/control_apply_inv.spv");
 
 const NH: usize = 24;
 const NKV: usize = 8;
@@ -144,6 +147,21 @@ struct AppendPush {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct StorePush {
     n: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct PairInvPush {
+    n: u32,
+    n_tokens: u32,
+    eps: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CtrlApplyPush {
+    n: u32,
+    n_tokens: u32,
 }
 
 #[repr(C)]
@@ -893,8 +911,19 @@ fn grid64(total: usize) -> (u32, u32, u32) {
 
 // ---------------------------------------------------------------- layer spec
 
-struct FfnSpec {
-    gu: Mat,
+struct CtrlSpec {
+    down_cur: Mat,
+    down_msg: Mat,
+    gain: Mat,
+    forget: Mat,
+}
+
+struct LoopSpec {
+    msg_query: Mat,
+    ctrl: [CtrlSpec; 4], // q, k, v, ffn
+}
+
+struct FfnSpec {    gu: Mat,
     down: Mat,
     router: Mat,
     gu_scale: Vec<f32>,
@@ -933,6 +962,7 @@ struct Spec {
     rel_bias: Vec<f32>,
     resq: Option<Vec<f32>>,
     ffn: Option<FfnSpec>,
+    loop_: Option<LoopSpec>,
 }
 
 fn load_ffn(g: &Gguf, il: usize, load_weights: bool) -> Result<Option<FfnSpec>> {
@@ -994,7 +1024,41 @@ fn load_ffn(g: &Gguf, il: usize, load_weights: bool) -> Result<Option<FfnSpec>> 
     }))
 }
 
-fn load_spec(g: &Gguf, il: usize, with_ffn: bool, ffn_weights: bool) -> Result<Spec> {
+fn f32_mat(v: &[f32], n_rows: usize, k: usize) -> Mat {
+    let bytes = f32_bytes(v);
+    Mat { ty: TYPE_F32, n_rows, k, raw: bytes.clone(), raw_row_bytes: k * 4, packed: bytes }
+}
+
+fn load_loop(g: &Gguf, il: usize) -> Result<Option<LoopSpec>> {
+    let p = format!("blk.{il}.");
+    if g.tensor(&format!("{p}loop_msg_query.weight")).is_none() {
+        return Ok(None);
+    }
+    let mq = read_f32(g, &format!("{p}loop_msg_query.weight"))?;
+    let msg_query = f32_mat(&mq, 4, 2304);
+    let mut ctrl = Vec::new();
+    for c in ["q", "k", "v", "ffn"] {
+        let wd = read_f32(g, &format!("{p}loop_{c}_ctrl_down.weight"))?;
+        let wg = read_f32(g, &format!("{p}loop_{c}_ctrl_gain.weight"))?;
+        let wf = read_f32(g, &format!("{p}loop_{c}_ctrl_forget.weight"))?;
+        let mut cur = Vec::with_capacity(64 * 2304);
+        let mut msg = Vec::with_capacity(64 * 2304);
+        for r in 0..64 {
+            cur.extend_from_slice(&wd[r * 4608..r * 4608 + 2304]);
+            msg.extend_from_slice(&wd[r * 4608 + 2304..(r + 1) * 4608]);
+        }
+        ctrl.push(CtrlSpec {
+            down_cur: f32_mat(&cur, 64, 2304),
+            down_msg: f32_mat(&msg, 64, 2304),
+            gain: f32_mat(&wg, 2304, 64),
+            forget: f32_mat(&wf, 2304, 64),
+        });
+    }
+    let ctrl: [CtrlSpec; 4] = ctrl.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?;
+    Ok(Some(LoopSpec { msg_query, ctrl }))
+}
+
+fn load_spec(g: &Gguf, il: usize, with_ffn: bool, ffn_weights: bool, with_loop: bool) -> Result<Spec> {
     let p = format!("blk.{il}.");
     let is_swa = il % 6 != 5;
     let nq = if is_swa { 1 } else { 3 };
@@ -1037,6 +1101,7 @@ fn load_spec(g: &Gguf, il: usize, with_ffn: bool, ffn_weights: bool) -> Result<S
         rel_bias: read_f32(g, &format!("{p}attn_rel_bias.weight"))?,
         resq,
         ffn: if with_ffn { load_ffn(g, il, ffn_weights)? } else { None },
+        loop_: if with_ffn && with_loop { load_loop(g, il)? } else { None },
     })
 }
 
@@ -1198,10 +1263,15 @@ struct Acts {
     doffs: Buf,
     dummy: Buf,
     gcap: usize,
+    state4: Option<Buf>,
+    state5: Option<Buf>,
+    dctrld: Option<Buf>,
+    dctrld2: Option<Buf>,
+    dinv: Option<Buf>,
 }
 
 impl Acts {
-    fn new(gpu: &Gpu, m: usize, n_embd: usize) -> Result<Self> {
+    fn new(gpu: &Gpu, m: usize, n_embd: usize, with_loop: bool) -> Result<Self> {
         let n = (m * n_embd * 4) as u64;
         let q = (m * NQ_ROWS * 4) as u64;
         let kv = (m * NKV_ROWS * 4) as u64;
@@ -1265,11 +1335,28 @@ impl Acts {
             doffs: buf(gpu, (129 * 4) as u64)?,
             dummy: buf(gpu, 256)?,
             gcap,
+            state4: if with_loop { Some(buf(gpu, n)?) } else { None },
+            state5: if with_loop { Some(buf(gpu, n)?) } else { None },
+            dctrld: if with_loop { Some(buf(gpu, (m * 64 * 4) as u64)?) } else { None },
+            dctrld2: if with_loop { Some(buf(gpu, (m * 64 * 4) as u64)?) } else { None },
+            dinv: if with_loop { Some(buf(gpu, (m * 4) as u64)?) } else { None },
         })
     }
 }
 
 // ---------------------------------------------------------------- layer GPU
+
+struct CtrlGpu {
+    down_cur: [MatGpu; 4],
+    down_msg: [MatGpu; 4],
+    add: Pipe,
+    gain: [MatGpu; 4],
+    forget: [MatGpu; 4],
+    pair: Pipe,
+    apply: [Pipe; 4],
+    msg_p1: [Pipe; 4],
+    msg_p2: [Pipe; 4],
+}
 
 struct LayerGpu {
     il: usize,
@@ -1288,6 +1375,10 @@ struct LayerGpu {
     p_norm_k: Pipe,
     p_norm_v: Pipe,
     p_norm_swa: Pipe,
+    p_norm_qc: Pipe,
+    p_norm_kc: Pipe,
+    p_norm_vc: Pipe,
+    p_norm_swac: Pipe,
     p_head_q: Pipe,
     p_head_r: Pipe,
     p_head_k: Pipe,
@@ -1315,6 +1406,7 @@ struct LayerGpu {
     ex_dn: Option<ExpGemm>,
     _gu_w: Option<Buf>,
     _dn_w: Option<Buf>,
+    loop_gpu: Option<CtrlGpu>,
     gu_words: u32,
     dn_words: u32,
     hist_ffn: Buf,
@@ -1324,6 +1416,8 @@ struct LayerGpu {
     hist_v: Buf,
     hist_post: Buf,
     rel_bias: Buf,
+    mix_q: Buf,
+    ffn_q: Buf,
     cap_q: f32,
     cap_r: f32,
     eps: f32,
@@ -1379,6 +1473,14 @@ impl LayerGpu {
         // SWA uses one normed input for Q/K/V; the GEMMs were bound to dnorm.
         let p_norm_swa = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_swa, &[mix_src, &norm_w_q, &acts.dnorm]);
+        let p_norm_qc = gpu.pipe(RMS_W_SPV, 3, 12)?;
+        gpu.bind(&p_norm_qc, &[&acts.dnq, &norm_w_q, &acts.dnq]);
+        let p_norm_kc = gpu.pipe(RMS_W_SPV, 3, 12)?;
+        gpu.bind(&p_norm_kc, &[&acts.dnk, &norm_w_k, &acts.dnk]);
+        let p_norm_vc = gpu.pipe(RMS_W_SPV, 3, 12)?;
+        gpu.bind(&p_norm_vc, &[&acts.dnv, &norm_w_v, &acts.dnv]);
+        let p_norm_swac = gpu.pipe(RMS_W_SPV, 3, 12)?;
+        gpu.bind(&p_norm_swac, &[&acts.dnq, &norm_w_q, &acts.dnq]);
 
         let p_head_q = gpu.pipe(HEAD_ROWS_SPV, 3, 20)?;
         gpu.bind(&p_head_q, &[&acts.dq, &q_clip, &acts.dqc]);
@@ -1415,9 +1517,11 @@ impl LayerGpu {
         gpu.upload(&hist_ffn, &vec![0u8; 3 * 2304 * 4])?;
         let mut ffn_pipes: (Option<Pipe>, Option<Pipe>, Option<Pipe>, Option<Pipe>, Option<Pipe>, Option<Pipe>, Option<Pipe>, Option<Pipe>, Option<MatGpu>, Option<ExpGemm>, Option<ExpGemm>, Option<Buf>, Option<Buf>) = (None, None, None, None, None, None, None, None, None, None, None, None, None);
         let mut p_zero = None;
+        let mut ffn_q = acts.dummy;
         if let Some(f) = &spec.ffn {
             let norm_b = buf(gpu, (f.norm.len() * 4) as u64)?;
             let resq_b = buf(gpu, (f.resq.len() * 4) as u64)?;
+            ffn_q = resq_b;
             let post_b = buf(gpu, (f.post.len() * 4) as u64)?;
             let gus_b = buf(gpu, (f.gu_scale.len() * 4) as u64)?;
             let dns_b = buf(gpu, (f.down_scale.len() * 4) as u64)?;
@@ -1472,6 +1576,62 @@ impl LayerGpu {
             if let Some(b) = sbuf { std::mem::forget(b); }
             ffn_pipes = (Some(pmix), Some(pnorm), Some(ptop), Some(pg), Some(ps), Some(psitu), Some(pconv), Some(padd), Some(router), ex_gu, ex_dn, gu_w, dn_w);
         }
+        let loop_gpu = if let (Some(lp), Some(dctrld), Some(dctrld2), Some(dinv)) =
+            (&spec.loop_, &acts.dctrld, &acts.dctrld2, &acts.dinv)
+        {
+            let mut down_cur = Vec::new();
+            let mut down_msg = Vec::new();
+            let mut gain = Vec::new();
+            let mut forget = Vec::new();
+            for j in 0..4 {
+                down_cur.push(MatGpu::new(gpu, &lp.ctrl[j].down_cur, &acts.dfin, dctrld, &acts.dummy)?);
+                down_msg.push(MatGpu::new(gpu, &lp.ctrl[j].down_msg, &acts.dpost, dctrld2, &acts.dummy)?);
+                gain.push(MatGpu::new(gpu, &lp.ctrl[j].gain, dctrld, &acts.dfn, &acts.dummy)?);
+                forget.push(MatGpu::new(gpu, &lp.ctrl[j].forget, dctrld, &acts.dffnout, &acts.dummy)?);
+            }
+            let add = gpu.pipe(ADD_ROWS_SPV, 3, 4)?;
+            gpu.bind(&add, &[dctrld, dctrld2, dctrld]);
+            let pair = gpu.pipe(PAIR_INV_SPV, 3, 12)?;
+            gpu.bind(&pair, &[&acts.dfin, &acts.dpost, dinv]);
+            let mut apply = Vec::new();
+            for out in [&acts.dnq, &acts.dnk, &acts.dnv, &acts.dfin] {
+                let p = gpu.pipe(CONTROL_INV_SPV, 6, 8)?;
+                gpu.bind(&p, &[&acts.dfin, &acts.dpost, &acts.dfn, &acts.dffnout, dinv, out]);
+                apply.push(p);
+            }
+            let mut msg_rows = Vec::new();
+            for j in 0..4 {
+                let b = buf(gpu, (2304 * 4) as u64)?;
+                gpu.upload(&b, &lp.msg_query.raw[j * 2304 * 4..(j + 1) * 2304 * 4])?;
+                msg_rows.push(b);
+            }
+            let mk_msg = |a: &Buf, b: &Buf, q: &Buf| -> Result<Pipe> {
+                let p = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+                gpu.bind(&p, &[a, b, &acts.dummy, &acts.dummy, &acts.dummy, q, &acts.dpost]);
+                Ok(p)
+            };
+            let s2 = &acts.blocks[1];
+            let s3 = &acts.blocks[2];
+            let s4 = acts.state4.as_ref().unwrap();
+            let s5 = acts.state5.as_ref().unwrap();
+            let mut msg_p1 = Vec::new();
+            let mut msg_p2 = Vec::new();
+            for j in 0..4 {
+                msg_p1.push(mk_msg(s3, s2, &msg_rows[j])?);
+                msg_p2.push(mk_msg(s5, s4, &msg_rows[j])?);
+            }
+            Some(CtrlGpu {
+                down_cur: down_cur.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                down_msg: down_msg.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                add,
+                gain: gain.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                forget: forget.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                pair,
+                apply: apply.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                msg_p1: msg_p1.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                msg_p2: msg_p2.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+            })
+        } else { None };
         let (p_attn, p_wcopy) = if spec.is_swa {
             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
@@ -1486,6 +1646,7 @@ impl LayerGpu {
         let p_sigmul = gpu.pipe(SIGMUL_SPV, 3, 4)?;
         gpu.bind(&p_sigmul, &[&acts.dattn, &acts.dgate, &acts.dgated]);
 
+        let mut mix_q = acts.dummy;
         let p_mix = if spec.il == 0 {
             None
         } else {
@@ -1496,6 +1657,7 @@ impl LayerGpu {
             let b3 = if count >= 4 { &acts.blocks[2] } else { &acts.dummy };
             let qbuf = buf(gpu, (spec.resq.as_ref().unwrap().len() * 4) as u64)?;
             gpu.upload(&qbuf, &f32_bytes(spec.resq.as_ref().unwrap()))?;
+            mix_q = qbuf;
             gpu.bind(&p, &[&acts.x0, &acts.prev, b1, b2, b3, &qbuf, &acts.dmix]);
             Some(p)
         };
@@ -1505,6 +1667,7 @@ impl LayerGpu {
             window: if spec.is_swa { SWA } else { 0 },
             q, k, v, o, gate, rel, sink, dynk, dynv,
             p_norm_q, p_norm_k, p_norm_v, p_norm_swa,
+            p_norm_qc, p_norm_kc, p_norm_vc, p_norm_swac,
             p_head_q, p_head_r, p_head_k, p_head_v,
             p_conv_k, p_conv_v, p_conv_post,
             p_append_k, p_append_v, p_attn, p_wcopy, p_sigmul, p_mix,
@@ -1522,10 +1685,12 @@ impl LayerGpu {
             ex_dn: ffn_pipes.10,
             _gu_w: ffn_pipes.11,
             _dn_w: ffn_pipes.12,
+            loop_gpu,
             gu_words: spec.ffn.as_ref().map(|f| (f.gu_expert_bytes / 4) as u32).unwrap_or(0),
             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
             hist_ffn,
             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
+            mix_q, ffn_q,
             cap_q, cap_r, eps, nq: spec.nq,
         })
     }
@@ -1543,12 +1708,11 @@ impl LayerGpu {
 }
 
 impl LayerGpu {
-    fn record_pre(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, q0: usize) {
+    fn record_mix(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, n_states: u32) {
         if self.il > 0 {
-            let count = if self.il == 0 { 1 } else { 1 + (self.il - 1) / 6 };
             let mp = MixPush {
                 n: 2304,
-                n_states: (count + 1) as u32,
+                n_states,
                 n_queries: self.nq as u32,
                 n_tokens: m as u32,
                 eps: self.eps,
@@ -1557,9 +1721,53 @@ impl LayerGpu {
             gpu.dispatch(cmd, self.p_mix.as_ref().unwrap(), bytemuck::bytes_of(&mp), (m as u32, self.nq as u32, 1));
             gpu.barrier(cmd);
         }
+    }
+
+    fn rebind_mix(&self, gpu: &Gpu, acts: &Acts, extras: &[usize], prev: &Buf) -> Result<()> {
+        let p = self.p_mix.as_ref().expect("mix");
+        let e0 = extras.first().map(|&i| self.state_buf(acts, i)).unwrap_or(&acts.dummy);
+        let e1 = extras.get(1).map(|&i| self.state_buf(acts, i)).unwrap_or(&acts.dummy);
+        let e2 = extras.get(2).map(|&i| self.state_buf(acts, i)).unwrap_or(&acts.dummy);
+        gpu.bind(p, &[&acts.x0, prev, e0, e1, e2, &self.mix_q, &acts.dmix]);
+        Ok(())
+    }
+
+    fn state_buf<'b>(&self, acts: &'b Acts, i: usize) -> &'b Buf {
+        match i {
+            0 => &acts.x0,
+            1 => &acts.blocks[0],
+            2 => &acts.blocks[1],
+            3 => &acts.blocks[2],
+            4 => acts.state4.as_ref().unwrap(),
+            5 => acts.state5.as_ref().unwrap(),
+            6 => &acts.blocks[1],
+            7 => &acts.blocks[2],
+            _ => &acts.prev,
+        }
+    }
+
+    fn rebind_ffnmix(&self, gpu: &Gpu, acts: &Acts, extras: &[usize], prev: Option<usize>) -> Result<u32> {
+        let p = self.p_ffnmix.as_ref().expect("ffn mix");
+        let mut b: Vec<&Buf> = vec![&acts.x0];
+        for &i in extras { b.push(self.state_buf(acts, i)); }
+        if let Some(i) = prev { b.push(self.state_buf(acts, i)); }
+        b.push(&acts.res);
+        let n_states = b.len() as u32;
+        while b.len() < 5 { b.push(&acts.dummy); }
+        gpu.bind(p, &[b[0], b[1], b[2], b[3], b[4], &self.ffn_q, &acts.dfin]);
+        Ok(n_states)
+    }
+
+    fn record_pre_rest(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, q0: usize, max_keys: usize, ctl: bool) {
         if self.is_swa {
             let rp = RmsPush { n: 2304, eps: self.eps, row0: 0 };
-            gpu.dispatch(cmd, &self.p_norm_swa, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
+            let p = if ctl { &self.p_norm_swac } else { &self.p_norm_swa };
+            gpu.dispatch(cmd, p, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
+        } else if ctl {
+            let rp = RmsPush { n: 2304, eps: self.eps, row0: 0 };
+            gpu.dispatch(cmd, &self.p_norm_qc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
+            gpu.dispatch(cmd, &self.p_norm_kc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
+            gpu.dispatch(cmd, &self.p_norm_vc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
         } else {
             for (p, row0) in [(&self.p_norm_q, 0u32), (&self.p_norm_k, m as u32), (&self.p_norm_v, 2 * m as u32)] {
                 let rp = RmsPush { n: 2304, eps: self.eps, row0 };
@@ -1601,7 +1809,7 @@ impl LayerGpu {
 
         let ap = AppendPush {
             n_heads: NKV as u32,
-            max_keys: (self.kcache.size / (NKV as u64 * 80)) as u32,
+            max_keys: max_keys as u32,
             key0: q0 as u32,
             n_tokens: m as u32,
         };
@@ -1609,7 +1817,7 @@ impl LayerGpu {
         gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
         gpu.barrier(cmd);
         if let Some(pc) = &self.p_wcopy {
-            let wp = WCopyPush { n_q: m as u32, n_kv_heads: NKV as u32, window_cap: WINDOW_CAP as u32, max_keys: (self.kcache.size / (NKV as u64 * 80)) as u32, q0: q0 as u32 };
+            let wp = WCopyPush { n_q: m as u32, n_kv_heads: NKV as u32, window_cap: WINDOW_CAP as u32, max_keys: max_keys as u32, q0: q0 as u32 };
             let nblocks = ((m + BQ - 1) / BQ) as u32;
             let z = ((WINDOW_CAP * 20) as u32 + 255) / 256;
             gpu.dispatch(cmd, pc, bytemuck::bytes_of(&wp), (nblocks, NKV as u32, z));
@@ -1707,12 +1915,44 @@ impl LayerGpu {
         }
     }
 
-    fn record_ffn_pre(&self, gpu: &Gpu, cmd: vk::CommandBuffer, m: usize) {
-        if self.p_ffnmix.is_none() { return; }
-        let count = if self.il == 0 { 1 } else { 1 + (self.il - 1) / 6 };
+    fn record_ctrl(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, j: usize, pass: i32) {
+        let cg = self.loop_gpu.as_ref().expect("loop control");
         let mp = MixPush {
             n: 2304,
-            n_states: (count + 1) as u32,
+            n_states: 2,
+            n_queries: 1,
+            n_tokens: m as u32,
+            eps: self.eps,
+            scale: 1.0 / (2304.0f32).sqrt(),
+        };
+        let msg_pipe = if pass == 1 { &cg.msg_p1[j] } else { &cg.msg_p2[j] };
+        gpu.dispatch(cmd, msg_pipe, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
+        gpu.barrier(cmd);
+        if j < 3 {
+            gpu.cmd_copy(cmd, &acts.dmix, (j * m * 2304 * 4) as u64, &acts.dfin, 0, (m * 2304 * 4) as u64);
+            gpu.barrier(cmd);
+        }
+        let pp = PairInvPush { n: 2304, n_tokens: m as u32, eps: self.eps };
+        gpu.dispatch(cmd, &cg.pair, bytemuck::bytes_of(&pp), (m as u32, 1, 1));
+        gpu.barrier(cmd);
+        cg.down_cur[j].dispatch(gpu, cmd, m);
+        cg.down_msg[j].dispatch(gpu, cmd, m);
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &cg.add, bytemuck::bytes_of(&StorePush { n: (m * 64) as u32 }), grid64(m * 64));
+        gpu.barrier(cmd);
+        cg.gain[j].dispatch(gpu, cmd, m);
+        cg.forget[j].dispatch(gpu, cmd, m);
+        gpu.barrier(cmd);
+        let ap = CtrlApplyPush { n: 2304, n_tokens: m as u32 };
+        gpu.dispatch(cmd, &cg.apply[j], bytemuck::bytes_of(&ap), grid64(m * 2304));
+        gpu.barrier(cmd);
+    }
+
+    fn record_ffnmix(&self, gpu: &Gpu, cmd: vk::CommandBuffer, m: usize, n_states: u32) {
+        if self.p_ffnmix.is_none() { return; }
+        let mp = MixPush {
+            n: 2304,
+            n_states,
             n_queries: 1,
             n_tokens: m as u32,
             eps: self.eps,
@@ -1720,6 +1960,10 @@ impl LayerGpu {
         };
         gpu.dispatch(cmd, self.p_ffnmix.as_ref().unwrap(), bytemuck::bytes_of(&mp), (m as u32, 1, 1));
         gpu.barrier(cmd);
+    }
+
+    fn record_ffn_after(&self, gpu: &Gpu, cmd: vk::CommandBuffer, m: usize) {
+        if self.p_ffnmix.is_none() { return; }
         gpu.dispatch(cmd, self.p_ffnnorm.as_ref().unwrap(), bytemuck::bytes_of(&RmsPush { n: 2304, eps: self.eps, row0: 0 }), (m as u32, 1, 1));
         gpu.barrier(cmd);
         self.router.as_ref().unwrap().dispatch(gpu, cmd, m);
@@ -1729,8 +1973,14 @@ impl LayerGpu {
         gpu.barrier(cmd);
     }
 
-    fn record_ffn_experts(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, offsets: &[u32], ex_gu: &ExpGemm, ex_dn: &ExpGemm) {
-        let zp = StorePush { n: (m * 2304) as u32 };
+    fn record_ffn_pre(&self, gpu: &Gpu, cmd: vk::CommandBuffer, m: usize) {
+        if self.p_ffnmix.is_none() { return; }
+        let count = if self.il == 0 { 1 } else { 1 + (self.il - 1) / 6 };
+        self.record_ffnmix(gpu, cmd, m, (count + 1) as u32);
+        self.record_ffn_after(gpu, cmd, m);
+    }
+
+    fn record_ffn_experts(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, offsets: &[u32], ex_gu: &ExpGemm, ex_dn: &ExpGemm) {        let zp = StorePush { n: (m * 2304) as u32 };
         gpu.dispatch(cmd, self.p_zero.as_ref().unwrap(), bytemuck::bytes_of(&zp), grid64(m * 2304));
         gpu.barrier(cmd);
         for e in 0..128usize {
@@ -1771,6 +2021,60 @@ impl LayerGpu {
     }
 }
 
+#[derive(Clone)]
+struct Visit {
+    slot: usize,
+    phys: usize,
+    pass: i32,
+    extras: Vec<usize>,
+    bank: Option<(usize, usize)>,
+    reset_prev: Option<usize>,
+    block_out: Option<usize>,
+}
+
+struct SlotState {
+    kc: Buf,
+    vc: Buf,
+    hk: Buf,
+    hv: Buf,
+    hp: Buf,
+    hf: Buf,
+}
+
+fn make_visits() -> Vec<Visit> {
+    let mut v = Vec::new();
+    for il in 0..6 {
+        v.push(Visit { slot: il, phys: il, pass: 0, extras: vec![], bank: None, reset_prev: None,
+            block_out: if il == 5 { Some(1) } else { None } });
+    }
+    for pass in 0..3i32 {
+        for il in 6..18usize {
+            let extras = if il >= 13 {
+                vec![1, if pass == 0 { 2 } else if pass == 1 { 4 } else { 6 }]
+            } else if il >= 7 { vec![1] } else { vec![] };
+            let bank = if pass == 1 { Some((3, 2)) } else if pass == 2 { Some((5, 4)) } else { None };
+            let block_out = match (il, pass) {
+                (11, 0) => Some(2), (17, 0) => Some(3),
+                (11, 1) => Some(4), (17, 1) => Some(5),
+                (11, 2) => Some(6), (17, 2) => Some(7),
+                _ => None,
+            };
+            let slot = if pass == 0 { il } else { 24 + (pass as usize - 1) * 12 + (il - 6) };
+            v.push(Visit {
+                slot, phys: il, pass, extras, bank,
+                reset_prev: if il == 6 { Some(1) } else { None },
+                block_out,
+            });
+        }
+    }
+    for il in 18..24 {
+        let extras = if il == 18 { vec![1, 6] } else { vec![1, 6, 7] };
+        v.push(Visit { slot: il, phys: il, pass: 0, extras, bank: None,
+            reset_prev: if il == 18 { Some(7) } else { None }, block_out: None });
+    }
+    v
+}
+
 struct Chain<'a> {
     g: &'a Gguf,
     specs: Vec<Spec>,
@@ -1780,13 +2084,16 @@ struct Chain<'a> {
     max_keys: usize,
     p_add: Pipe,
     stream: Option<StreamFfn>,
+    visits48: bool,
+    visits: Vec<Visit>,
+    slots: Vec<SlotState>,
 }
 
 impl<'a> Chain<'a> {
-    fn new(gpu: &Gpu, g: &'a Gguf, n_layers: usize, m: usize, max_keys: usize, eps: f32, cap_q: f32, cap_r: f32) -> Result<Self> {
+    fn new(gpu: &Gpu, g: &'a Gguf, n_layers: usize, m: usize, max_keys: usize, eps: f32, cap_q: f32, cap_r: f32, visits48: bool) -> Result<Self> {
         let mut specs = Vec::new();
         for il in 0..n_layers {
-            specs.push(load_spec(g, il, true, false).with_context(|| format!("blk.{il}"))?);
+            specs.push(load_spec(g, il, true, false, visits48).with_context(|| format!("blk.{il}"))?);
         }
         let total_ffn: usize = specs.iter().filter_map(|s| s.ffn.as_ref())
             .map(|f| 128 * (f.gu_expert_bytes + f.down_expert_bytes)).sum();
@@ -1796,11 +2103,28 @@ impl<'a> Chain<'a> {
                 if s.ffn.is_some() { s.ffn = load_ffn(g, il, true)?; }
             }
         }
-        let acts = Acts::new(gpu, m, 2304)?;
+        let acts = Acts::new(gpu, m, 2304, visits48)?;
         let mut layers = Vec::new();
         for s in &specs {
             layers.push(LayerGpu::new(gpu, s, &acts, m, max_keys, eps, cap_q, cap_r, resident)?);
         }
+        let mut slots = Vec::new();
+        if visits48 {
+            for _ in 24..48 {
+                let kc = buf(gpu, (NKV * max_keys * 80) as u64)?;
+                let vc = buf(gpu, (NKV * max_keys * 80) as u64)?;
+                let hk = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
+                let hv = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
+                let hp = buf(gpu, (3 * 2304 * 4) as u64)?;
+                let hf = buf(gpu, (3 * 2304 * 4) as u64)?;
+                gpu.upload(&hk, &vec![0u8; 3 * NKV_ROWS * 4])?;
+                gpu.upload(&hv, &vec![0u8; 3 * NKV_ROWS * 4])?;
+                gpu.upload(&hp, &vec![0u8; 3 * 2304 * 4])?;
+                gpu.upload(&hf, &vec![0u8; 3 * 2304 * 4])?;
+                slots.push(SlotState { kc, vc, hk, hv, hp, hf });
+            }
+        }
+        let visits = if visits48 { make_visits() } else { Vec::new() };
         let stream = if resident { None } else {
             let mut gu_types: Vec<u32> = Vec::new();
             let mut dn_types: Vec<u32> = Vec::new();
@@ -1819,12 +2143,20 @@ impl<'a> Chain<'a> {
             if resident { "resident" } else { "streamed per layer" });
         let p_add = gpu.pipe(ADD_SPV, 3, 4)?;
         gpu.bind(&p_add, &[&acts.prev, &acts.dpost, &acts.res]);
-        Ok(Self { g, specs, layers, acts, m, max_keys, p_add, stream })
+        Ok(Self { g, specs, layers, acts, m, max_keys, p_add, stream, visits48, visits, slots })
     }
 
     fn ensure_ffn(&mut self, gpu: &Gpu, li: usize) -> Result<()> {
         let Some(sf) = &mut self.stream else { return Ok(()) };
         if sf.loaded == Some(li) { return Ok(()); }
+        if let Some(prev) = sf.loaded {
+            if prev != li {
+                if let Some(f) = self.specs[prev].ffn.as_mut() {
+                    f.gu.raw = Vec::new();
+                    f.down.raw = Vec::new();
+                }
+            }
+        }
         let f = self.specs[li].ffn.as_ref().unwrap();
         let gu = load_quant_mat(self.g, &format!("blk.{li}.ffn_gate_up_exps.weight"))?;
         let dn = load_quant_mat(self.g, &format!("blk.{li}.ffn_down_exps.weight"))?;
@@ -1845,10 +2177,18 @@ impl<'a> Chain<'a> {
         let l = &self.layers[li];
         let mut total = 0.0f64;
         if timed {
-            let (_, ms) = gpu.run_timed(|cmd| l.record_pre(gpu, cmd, &self.acts, m, q0))?;
+            let (_, ms) = gpu.run_timed(|cmd| {
+                let count = if li == 0 { 1 } else { 1 + (li - 1) / 6 };
+                l.record_mix(gpu, cmd, &self.acts, m, (count + 1) as u32);
+                l.record_pre_rest(gpu, cmd, &self.acts, m, q0, self.max_keys, false);
+            })?;
             total += ms;
         } else {
-            gpu.run(|cmd| l.record_pre(gpu, cmd, &self.acts, m, q0))?;
+            let count = if li == 0 { 1 } else { 1 + (li - 1) / 6 };
+            gpu.run(|cmd| {
+                l.record_mix(gpu, cmd, &self.acts, m, (count + 1) as u32);
+                l.record_pre_rest(gpu, cmd, &self.acts, m, q0, self.max_keys, false);
+            })?;
         }
         let nblk = (m + BQ - 1) / BQ;
         if l.is_swa {
@@ -1913,6 +2253,114 @@ impl<'a> Chain<'a> {
         Ok(total)
     }
 
+    fn run_visit(&mut self, gpu: &Gpu, vi: usize, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
+        let li = self.visits[vi].phys;
+        self.ensure_ffn(gpu, li)?;
+        let v = &self.visits[vi];
+        let l = &self.layers[li];
+        let extra = if v.slot != li { Some(&self.slots[v.slot - 24]) } else { None };
+        if let Some(s) = extra {
+            gpu.run(|cmd| {
+                gpu.cmd_copy(cmd, &s.hk, 0, &l.hist_k, 0, (3 * NKV_ROWS * 4) as u64);
+                gpu.cmd_copy(cmd, &s.hv, 0, &l.hist_v, 0, (3 * NKV_ROWS * 4) as u64);
+                gpu.cmd_copy(cmd, &s.hp, 0, &l.hist_post, 0, (3 * 2304 * 4) as u64);
+                gpu.cmd_copy(cmd, &s.hf, 0, &l.hist_ffn, 0, (3 * 2304 * 4) as u64);
+                gpu.barrier(cmd);
+            })?;
+            l.rebind_kv(gpu, &self.acts, &s.kc, &s.vc);
+        }
+        let n = (m * 2304 * 4) as u64;
+        if let Some(src) = v.reset_prev {
+            let sb = l.state_buf(&self.acts, src);
+            gpu.run(|cmd| {
+                gpu.cmd_copy(cmd, sb, 0, &self.acts.prev, 0, n);
+                gpu.barrier(cmd);
+            })?;
+        }
+        if li > 0 {
+            l.rebind_mix(gpu, &self.acts, &v.extras, &self.acts.prev)?;
+        }
+        let mix_states = (1 + v.extras.len() + 1) as u32;
+        let mut total = 0.0f64;
+        let stage = |timed: bool, total: &mut f64, f: &dyn Fn(&Gpu, vk::CommandBuffer)| -> Result<()> {
+            if timed {
+                let (_, ms) = gpu.run_timed(|cmd| f(gpu, cmd))?;
+                *total += ms;
+            } else {
+                gpu.run(|cmd| f(gpu, cmd))?;
+            }
+            Ok(())
+        };
+        stage(timed, &mut total, &|g, cmd| {
+            l.record_mix(g, cmd, &self.acts, m, mix_states);
+        })?;
+        if v.pass > 0 {
+            let js: &[usize] = if l.is_swa { &[0] } else { &[0, 1, 2] };
+            for &j in js {
+                stage(timed, &mut total, &|g, cmd| l.record_ctrl(g, cmd, &self.acts, m, j, v.pass))?;
+            }
+        }
+        stage(timed, &mut total, &|g, cmd| {
+            l.record_pre_rest(g, cmd, &self.acts, m, q0,
+                if extra.is_some() { self.max_keys } else { (l.kcache.size / (NKV as u64 * 80)) as usize },
+                v.pass > 0);
+        })?;
+        // attention
+        let nblk = (m + BQ - 1) / BQ;
+        if l.is_swa {
+            stage(timed, &mut total, &|g, cmd| l.record_attn(g, cmd, &self.acts, m, q0, n_keys, 0, nblk, true))?;
+        } else {
+            let step = 64usize;
+            let mut b = 0usize;
+            while b < nblk {
+                let nb = (nblk - b).min(step);
+                let last = b + nb == nblk;
+                stage(timed, &mut total, &|g, cmd| l.record_attn(g, cmd, &self.acts, m, q0, n_keys, b, nb, last))?;
+                b += nb;
+            }
+        }
+        stage(timed, &mut total, &|g, cmd| l.record_post(g, cmd, &self.acts, m, &self.p_add))?;
+        let has_ffn = l.p_ffnmix.is_some();
+        if has_ffn {
+            let block_start = li % 6 == 0;
+            let prev = if block_start && li > 0 { Some(8usize) } else { None };
+            let ns = l.rebind_ffnmix(gpu, &self.acts, &v.extras, prev)?;
+            stage(timed, &mut total, &|g, cmd| l.record_ffnmix(g, cmd, m, ns))?;
+            if v.pass > 0 {
+                stage(timed, &mut total, &|g, cmd| l.record_ctrl(g, cmd, &self.acts, m, 3, v.pass))?;
+            }
+            stage(timed, &mut total, &|g, cmd| l.record_ffn_after(g, cmd, m))?;
+            let offs = self.build_groups(gpu, m)?;
+            let (eg, ed) = if let Some(sf) = &self.stream {
+                let f = self.specs[li].ffn.as_ref().unwrap();
+                (sf.gu(f.gu.ty), sf.dn(f.down.ty))
+            } else {
+                (l.ex_gu.as_ref().unwrap(), l.ex_dn.as_ref().unwrap())
+            };
+            stage(timed, &mut total, &|g, cmd| l.record_ffn_experts(g, cmd, &self.acts, m, &offs, eg, ed))?;
+        } else {
+            gpu.run(|cmd| gpu.cmd_copy(cmd, &self.acts.res, 0, &self.acts.prev, 0, n))?;
+        }
+        if let Some(bo) = v.block_out {
+            let src = if has_ffn { &self.acts.dffnout } else { &self.acts.res };
+            let dst = l.state_buf(&self.acts, bo);
+            gpu.run(|cmd| {
+                gpu.cmd_copy(cmd, src, 0, dst, 0, n);
+                gpu.barrier(cmd);
+            })?;
+        }
+        if let Some(s) = extra {
+            gpu.run(|cmd| {
+                gpu.cmd_copy(cmd, &l.hist_k, 0, &s.hk, 0, (3 * NKV_ROWS * 4) as u64);
+                gpu.cmd_copy(cmd, &l.hist_v, 0, &s.hv, 0, (3 * NKV_ROWS * 4) as u64);
+                gpu.cmd_copy(cmd, &l.hist_post, 0, &s.hp, 0, (3 * 2304 * 4) as u64);
+                gpu.cmd_copy(cmd, &l.hist_ffn, 0, &s.hf, 0, (3 * 2304 * 4) as u64);
+                gpu.barrier(cmd);
+            })?;
+        }
+        Ok(total)
+    }
+
     fn build_groups(&self, gpu: &Gpu, m: usize) -> Result<Vec<u32>> {
         let ids = bytes_to_u32(&gpu.download(&self.acts.dids, (m * 8 * 4) as u64)?);
         let ew = bytes_to_f32(&gpu.download(&self.acts.deffw, (m * 8 * 4) as u64)?);
@@ -1944,8 +2392,14 @@ impl<'a> Chain<'a> {
 
     fn run_chunk(&mut self, gpu: &Gpu, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
         let mut total = 0.0;
-        for li in 0..self.layers.len() {
-            total += self.run_layer(gpu, li, m, q0, n_keys, timed)?;
+        if self.visits48 {
+            for vi in 0..self.visits.len() {
+                total += self.run_visit(gpu, vi, m, q0, n_keys, timed)?;
+            }
+        } else {
+            for li in 0..self.layers.len() {
+                total += self.run_layer(gpu, li, m, q0, n_keys, timed)?;
+            }
         }
         Ok(total)
     }
@@ -1965,6 +2419,12 @@ impl<'a> Chain<'a> {
             gpu.upload(&l.hist_v, &vec![0u8; 3 * NKV_ROWS * 4])?;
             gpu.upload(&l.hist_post, &vec![0u8; 3 * 2304 * 4])?;
             gpu.upload(&l.hist_ffn, &vec![0u8; 3 * 2304 * 4])?;
+        }
+        for s in &self.slots {
+            gpu.upload(&s.hk, &vec![0u8; 3 * NKV_ROWS * 4])?;
+            gpu.upload(&s.hv, &vec![0u8; 3 * NKV_ROWS * 4])?;
+            gpu.upload(&s.hp, &vec![0u8; 3 * 2304 * 4])?;
+            gpu.upload(&s.hf, &vec![0u8; 3 * 2304 * 4])?;
         }
         Ok(())
     }
@@ -2004,9 +2464,45 @@ struct CpuStages {
     vcache: Vec<u8>,
 }
 
+struct CpuCtrl<'a> {
+    pass: i32,
+    bank_a: Vec<f32>,
+    bank_b: Vec<f32>,
+    msg_query: &'a Mat,
+    ctrl: &'a [CtrlSpec; 4],
+}
+
+struct CpuVisit<'a> {
+    extras: &'a [Vec<f32>],
+    prev: &'a [f32],
+    ffn_prev: Option<&'a [f32]>,
+    ctrl: Option<&'a CpuCtrl<'a>>,
+}
+
+fn cpu_apply_ctrl(cur: &[f32], msg: &[f32], cs: &CtrlSpec, eps: f32) -> Vec<f32> {
+    let n = cur.len();
+    let mut n2 = 0.0f64;
+    for i in 0..n {
+        n2 += (cur[i] as f64) * (cur[i] as f64) + (msg[i] as f64) * (msg[i] as f64);
+    }
+    let inv = 1.0 / (n2 / (2.0 * n as f64) + eps as f64).sqrt();
+    let mut d = vec![0.0f32; 64];
+    for r in 0..64 {
+        d[r] = (cs.down_cur.cpu_dot(r, cur) + cs.down_msg.cpu_dot(r, msg)) as f32;
+    }
+    let mut out = vec![0.0f32; n];
+    for i in 0..n {
+        let g = (inv * cs.gain.cpu_dot(i, &d)).tanh();
+        let f = (inv * cs.forget.cpu_dot(i, &d)).tanh();
+        out[i] = (cur[i] as f64 - f * cur[i] as f64 + g * msg[i] as f64) as f32;
+    }
+    out
+}
+
 fn cpu_chain(
     specs: &[Spec], xs: &[Vec<f32>], m: usize, eps: f32, cap_q: f32, cap_r: f32,
-    prevs: &[Vec<f32>], blocks: &[Vec<Vec<f32>>], off: usize,
+    prevs: &[Vec<f32>], blocks: &[Vec<Vec<f32>>], off: usize, true_block_mix: bool,
+    visit: Option<&CpuVisit>,
 ) -> Vec<CpuStages> {
     let mut out = Vec::new();
     for (i, sp) in specs.iter().enumerate() {
@@ -2020,7 +2516,21 @@ fn cpu_chain(
         let mut cache_v = vec![0u8; NKV * m * 80];
         let mut mix_planes: Vec<Vec<f32>> = vec![Vec::new(); sp.nq];
         for t in 0..m {
-            let planes: Vec<Vec<f32>> = if li == 0 {
+            let mut planes: Vec<Vec<f32>> = if let Some(vs) = visit {
+                if li == 0 {
+                    vec![xs[t].clone()]
+                } else {
+                    let mut states = vec![xs[t].clone()];
+                    states.push(vs.prev[t * 2304..(t + 1) * 2304].to_vec());
+                    for e in vs.extras {
+                        states.push(e[t * 2304..(t + 1) * 2304].to_vec());
+                    }
+                    (0..sp.nq).map(|q| {
+                        let qv = &sp.resq.as_ref().unwrap()[q * 2304..(q + 1) * 2304];
+                        depth_mix_cpu(&states, qv, eps)
+                    }).collect()
+                }
+            } else if li == 0 {
                 vec![xs[t].clone()]
             } else {
                 let count = if li == 0 { 1 } else { 1 + (li - 1) / 6 };
@@ -2032,6 +2542,21 @@ fn cpu_chain(
                     depth_mix_cpu(&states, qv, eps)
                 }).collect()
             };
+            if let Some(vs) = visit {
+                if let Some(cs) = vs.ctrl {
+                    if cs.pass > 0 && li > 0 {
+                        let js = if sp.is_swa { 1 } else { sp.nq };
+                        let ba = &cs.bank_a[t * 2304..(t + 1) * 2304];
+                        let bb = &cs.bank_b[t * 2304..(t + 1) * 2304];
+                        for j in 0..js {
+                            let qv: Vec<f32> = cs.msg_query.raw[j * 2304 * 4..(j + 1) * 2304 * 4]
+                                .chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+                            let msg = depth_mix_cpu(&[ba.to_vec(), bb.to_vec()], &qv, eps);
+                            planes[j] = cpu_apply_ctrl(&planes[j], &msg, &cs.ctrl[j], eps);
+                        }
+                    }
+                }
+            }
             let nq = rms_norm(&planes[0], &sp.norm_q, eps);
             let nk = if sp.is_swa { nq.clone() } else {
                 rms_norm(&planes[1], &sp.norm_k, eps)
@@ -2102,9 +2627,32 @@ fn cpu_chain(
             let mut layerout = res.clone();
             if let Some(f) = &sp.ffn {
                 let count = if li == 0 { 1 } else { 1 + (li - 1) / 6 };
-                let mut states: Vec<Vec<f32>> = blocks.iter().take(count).map(|b| b[t].clone()).collect();
+                let mut states: Vec<Vec<f32>> = if let Some(vs) = visit {
+                    let mut s = vec![xs[t].clone()];
+                    for e in vs.extras { s.push(e[t * 2304..(t + 1) * 2304].to_vec()); }
+                    if let Some(fp) = vs.ffn_prev { s.push(fp[t * 2304..(t + 1) * 2304].to_vec()); }
+                    s
+                } else {
+                    let mut s: Vec<Vec<f32>> = blocks.iter().take(count).map(|b| b[t].clone()).collect();
+                    if true_block_mix && li % 6 == 0 && li > 0 {
+                        s.push(prevs[i][t * 2304..(t + 1) * 2304].to_vec());
+                    }
+                    s
+                };
                 states.push(res.clone());
-                let dfin = depth_mix_cpu(&states, &f.resq, eps);
+                let mut dfin = depth_mix_cpu(&states, &f.resq, eps);
+                if let Some(vs) = visit {
+                    if let Some(cs) = vs.ctrl {
+                        if cs.pass > 0 {
+                            let ba = &cs.bank_a[t * 2304..(t + 1) * 2304];
+                            let bb = &cs.bank_b[t * 2304..(t + 1) * 2304];
+                            let qv: Vec<f32> = cs.msg_query.raw[3 * 2304 * 4..4 * 2304 * 4]
+                                .chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+                            let msg = depth_mix_cpu(&[ba.to_vec(), bb.to_vec()], &qv, eps);
+                            dfin = cpu_apply_ctrl(&dfin, &msg, &cs.ctrl[3], eps);
+                        }
+                    }
+                }
                 let dfn = rms_norm(&dfin, &f.norm, eps);
                 let mut logits = vec![0.0f64; 128];
                 for r in 0..128 {
@@ -2551,8 +3099,73 @@ fn test_ffn_layer(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
     Ok(())
 }
 
+fn test_ctrl(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
+    let m = 16usize;
+    let eps = 1e-6f32;
+    let acts = Acts::new(gpu, m, 2304, true)?;
+    let spec = load_spec(g, il, true, false, true)?;
+    let layer = LayerGpu::new(gpu, &spec, &acts, m, 64, eps, 22.627417, 8.0, false)?;
+    let lp = spec.loop_.as_ref().ok_or_else(|| anyhow::anyhow!("blk.{il}: no loop weights"))?;
+    let mut s: u64 = 0x243f_6a88_85a3_08d3;
+    let mut rnd = |n: usize| -> Vec<f32> {
+        let mut v = Vec::with_capacity(n);
+        for _ in 0..n {
+            s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+            v.push((((s >> 40) & 0xFFFF) as f32 / 32768.0 - 1.0) * 1.5);
+        }
+        v
+    };
+    let cur0 = rnd(m * 2304);
+    let msgin = rnd(m * 2304);
+    let st2 = rnd(m * 2304);
+    let st3 = rnd(m * 2304);
+    gpu.upload(&acts.blocks[1], &f32_bytes(&st2))?;
+    gpu.upload(&acts.blocks[2], &f32_bytes(&st3))?;
+    let qraw = &lp.msg_query.raw;
+    let query = |j: usize| -> Vec<f32> {
+        qraw[j * 2304 * 4..(j + 1) * 2304 * 4].chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect()
+    };
+    for j in [0usize, 3] {
+        if j < 3 {
+            gpu.upload_range(&acts.dmix, (j * m * 2304 * 4) as u64, &f32_bytes(&cur0))?;
+        } else {
+            gpu.upload(&acts.dfin, &f32_bytes(&cur0))?;
+        }
+        gpu.upload(&acts.dpost, &f32_bytes(&msgin))?;
+        gpu.run(|cmd| layer.record_ctrl(gpu, cmd, &acts, m, j, 1))?;
+        let out_buf = if j == 3 { &acts.dfin } else { &acts.dnq };
+        let got = dl_f32(gpu, out_buf, m * 2304)?;
+        let q = query(j);
+        let mut want = vec![0.0f32; m * 2304];
+        for t in 0..m {
+            let sts = vec![st3[t * 2304..(t + 1) * 2304].to_vec(), st2[t * 2304..(t + 1) * 2304].to_vec()];
+            let msg = depth_mix_cpu(&sts, &q, eps);
+            let c = &cur0[t * 2304..(t + 1) * 2304];
+            let mut n2 = 0.0f64;
+            for i in 0..2304 { n2 += (c[i] as f64) * (c[i] as f64) + (msg[i] as f64) * (msg[i] as f64); }
+            let inv = 1.0 / (n2 / (2.0 * 2304.0) + eps as f64).sqrt();
+            let mut d = vec![0.0f32; 64];
+            for r in 0..64 {
+                d[r] = (lp.ctrl[j].down_cur.cpu_dot(r, c) + lp.ctrl[j].down_msg.cpu_dot(r, &msg)) as f32;
+            }
+            for i in 0..2304 {
+                let gg = lp.ctrl[j].gain.cpu_dot(i, &d);
+                let ff = lp.ctrl[j].forget.cpu_dot(i, &d);
+                let g = (inv * gg).tanh();
+                let f = (inv * ff).tanh();
+                want[t * 2304 + i] = (c[i] as f64 - f * c[i] as f64 + g * msg[i] as f64) as f32;
+            }
+        }
+        let (ma, rel, cos) = chain_diff(&got, &want);
+        println!("  ctrl j={j} max_abs={:.3e} rel={:.3e} cos={:.9}", ma, rel, cos);
+        if cos < 0.99999 { anyhow::bail!("control test failed j={j}"); }
+    }
+    Ok(())
+}
+
 fn test_mat(gpu: &Gpu, g: &Gguf, il: usize, which: &str) -> Result<()> {
-    let sp = load_spec(g, il, false, false)?;
+    let sp = load_spec(g, il, false, false, false)?;
     let mat = match which {
         "q" => &sp.q, "k" => &sp.k, "v" => &sp.v, "o" => &sp.o,
         "gate" => &sp.gate, "rel" => &sp.rel,
@@ -2594,6 +3207,7 @@ fn main() -> Result<()> {
     let chunk: usize = args.iter().position(|a| a == "--chunk")
         .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(16_384);
     let small = args.iter().any(|a| a == "--small");
+    let visits48 = args.iter().any(|a| a == "--visits48");
     let no_reload = args.iter().any(|a| a == "--no-reload");
     if n_layers == 0 || n_layers > 24 { bail!("--layers 1..24"); }
 
@@ -2608,7 +3222,7 @@ fn main() -> Result<()> {
     }
     if args.iter().any(|a| a == "--types") {
         for il in 0..24 {
-            let s = load_spec(&g, il, false, false)?;
+            let s = load_spec(&g, il, false, false, false)?;
             println!("blk.{il:2} q={} k={} v={} o={} gate={} rel={}", s.q.ty, s.k.ty, s.v.ty, s.o.ty, s.gate.ty, s.rel.ty);
         }
         return Ok(());
@@ -2617,6 +3231,11 @@ fn main() -> Result<()> {
         let il: usize = args.get(pos + 1).and_then(|s| s.parse().ok()).unwrap_or(20);
         let which = args.get(pos + 2).cloned().unwrap_or_else(|| "q".to_string());
         test_mat(&gpu, &g, il, &which)?;
+        return Ok(());
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--test-ctrl") {
+        let il: usize = args.get(pos + 1).and_then(|s| s.parse().ok()).unwrap_or(6);
+        test_ctrl(&gpu, &g, il)?;
         return Ok(());
     }
     let eps = g.meta_f32("inkling2_loop.attention.layer_norm_rms_epsilon").unwrap_or(1e-6);
@@ -2628,7 +3247,7 @@ fn main() -> Result<()> {
     let t0 = Instant::now();
     println!("loading {n_layers} layer specs ...");
     let max_keys = 2 * chunk;
-    let mut chain = Chain::new(&gpu, &g, n_layers, chunk, max_keys, eps, cap_q, cap_r)?;
+    let mut chain = Chain::new(&gpu, &g, n_layers, chunk, max_keys, eps, cap_q, cap_r, visits48)?;
     println!("  weights+layer buffers ready in {:.2} s", t0.elapsed().as_secs_f64());
     println!("  device memory in use: {:.2} GB", gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
 
@@ -2652,7 +3271,7 @@ fn main() -> Result<()> {
         println!("  blk.{li} GPU {:.2} ms", t.elapsed().as_secs_f64() * 1e3);
         // CPU reference for this layer while its raw expert rows are resident.
         let mut c = cpu_chain(&chain.specs[li..li + 1], &xrows, val_m, eps, cap_q, cap_r,
-            &[prevs[li].clone()], &blocks_host, li);
+            &[prevs[li].clone()], &blocks_host, li, false, None);
         cpu_st.append(&mut c);
         if let Some(f) = chain.specs[li].ffn.as_mut() {
             f.gu.raw = Vec::new();
@@ -2665,6 +3284,64 @@ fn main() -> Result<()> {
     }
     let fail = compare_chains(&gpu_st, &cpu_st, &chain.specs);
     if fail > 0 { println!("WARNING: {fail} chain stage(s) above the strict tolerance (see above)"); }
+    if visits48 {
+        gpu.upload(&chain.acts.x0, &f32_bytes(&xs_val))?;
+        chain.zero_state(&gpu, val_m)?;
+        chain.clear_hist(&gpu)?;
+        let mut hstate: Vec<Option<Vec<f32>>> = vec![None; 9];
+        hstate[0] = Some(xrows.iter().flat_map(|r| r.iter().copied()).collect());
+        let mut tblocks: Vec<Vec<Vec<f32>>> = vec![xrows.clone()];
+        let mut worst = 0.0f64;
+        let mut id_total = 0usize;
+        for vi in 0..chain.visits.len() {
+            let v = chain.visits[vi].clone();
+            let phys = v.phys;
+            let pass = v.pass;
+            let mut prev = dl_f32(&gpu, &chain.acts.prev, val_m * 2304)?;
+            if let Some(src) = v.reset_prev { prev = hstate[src].clone().unwrap(); }
+            hstate[8] = Some(prev.clone());
+            let extras: Vec<Vec<f32>> = v.extras.iter().map(|&i| hstate[i].clone().unwrap()).collect();
+            let ffn_prev = if phys % 6 == 0 && phys > 0 { hstate[8].clone() } else { None };
+            chain.run_visit(&gpu, vi, val_m, 0, val_m, false)?;
+            let got = dl_f32(&gpu, &chain.acts.prev, val_m * 2304)?;
+            if let Some(bo) = v.block_out { hstate[bo] = Some(got.clone()); }
+            let lp = chain.specs[phys].loop_.as_ref();
+            let ctrl = if pass > 0 {
+                let (a, b) = v.bank.unwrap();
+                Some(CpuCtrl {
+                    pass,
+                    bank_a: hstate[a].clone().unwrap(),
+                    bank_b: hstate[b].clone().unwrap(),
+                    msg_query: &lp.unwrap().msg_query,
+                    ctrl: &lp.unwrap().ctrl,
+                })
+            } else { None };
+            let cv = CpuVisit {
+                extras: &extras,
+                prev: &prev,
+                ffn_prev: ffn_prev.as_deref(),
+                ctrl: ctrl.as_ref(),
+            };
+            let c = cpu_chain(&chain.specs[phys..phys + 1], &xrows, val_m, eps, cap_q, cap_r,
+                &[prev.clone()], &tblocks, phys, false, Some(&cv));
+            let (ma, rel, cos) = chain_diff(&got, &c[0].out);
+            if ma > worst { worst = ma; }
+            let gids = bytes_to_u32(&gpu.download(&chain.acts.dids, (val_m * 8 * 4) as u64)?);
+            let mut idbad = 0usize;
+            for i in 0..gids.len() { if gids[i] != c[0].fids[i] { idbad += 1; } }
+            id_total += idbad;
+            println!("  visit {vi:2} blk.{phys:<2} p{pass} CPU: max_abs={ma:.3e} rel={rel:.3e} cos={cos:.9} ids_bad={idbad}");
+            if [5usize, 11, 17].contains(&phys) && pass == 0 {
+                tblocks.push((0..val_m).map(|t| got[t * 2304..(t + 1) * 2304].to_vec()).collect());
+            }
+        }
+        println!("  48-visit CPU check: worst max_abs={worst:.3e}, id mismatches={id_total}");
+
+        let out = dl_f32(&gpu, &chain.acts.prev, val_m * 2304)?;
+        let bad = out.iter().filter(|v| !v.is_finite()).count();
+        println!("  48-visit smoke: {} visits, nonfinite={}", chain.visits.len(), bad);
+        if bad != 0 { anyhow::bail!("48-visit smoke produced non-finite values"); }
+    }
     if small {
         println!("\n--small: validation passed");
         return Ok(());
@@ -2713,6 +3390,11 @@ fn main() -> Result<()> {
             if q0 == 16376 { last_ok = ok; }
         }
         if !last_ok { bail!("chunk-0 SWA boundary failed"); }
+    }
+
+    if visits48 {
+        println!("\nNOTE: 48-visit chunk 0 measured; the 48-slot checkpoint writer is not implemented.");
+        return Ok(());
     }
 
     // ------------------------------------------------------------ checkpoint
@@ -2833,6 +3515,8 @@ fn main() -> Result<()> {
     println!("loop are excluded. No end-to-end or 40/50 claim.");
     Ok(())
 }
+
+
 
 
 

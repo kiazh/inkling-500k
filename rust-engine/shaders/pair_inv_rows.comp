@@ -1,0 +1,38 @@
+#version 450
+
+// inv[t] = rsqrt((sum_i cur[i]^2 + sum_i msg[i]^2) / (2*n) + eps)
+// One workgroup per token, 256 threads over n=2304 (two buffers).
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer C { float cur[]; };
+layout(binding = 1) readonly buffer M { float msg[]; };
+layout(binding = 2) writeonly buffer O { float inv[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    uint n_tokens;
+    float eps;
+} p;
+
+shared float red[256];
+
+void main() {
+    uint t = gl_WorkGroupID.x;
+    if (t >= p.n_tokens) { return; }
+    uint tid = gl_LocalInvocationID.x;
+    float a = 0.0;
+    for (uint i = tid; i < p.n; i += 256u) {
+        float x = cur[t * p.n + i];
+        float y = msg[t * p.n + i];
+        a += x * x + y * y;
+    }
+    red[tid] = a;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) { red[tid] += red[tid + st]; }
+        barrier();
+    }
+    if (tid == 0u) {
+        inv[t] = 1.0 / sqrt(red[0] / float(2u * p.n) + p.eps);
+    }
+}
