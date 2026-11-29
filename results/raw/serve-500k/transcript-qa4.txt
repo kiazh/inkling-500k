@@ -1,0 +1,67 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500309, decode 192, greedy
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+We need answer based on AnnaPavlovna's soi so she Aunt and the rest. Pierre Bezukhov enters? Let me recall Anna Pavanna Scherer, with whom Prince Vas Kuragin (Vas vas VasKvashe?)
+
+Anna Пав pav Павanna Natasha Sonnatasha: The story is in Petersburg AnnaPavlovna's drawing room at a ball AnnaPavlovna's daughter Princess HelHelhel Hel hel heli helic Helheli helic헬 HELHELヘhelicHelicHelperHel heliHeli helper Helper helpless Help to find the plot of Prince Vas Kuragin and Pierre Bezukhov.
+
+The sceneAnna Scherer Anna Павanna pav PavPavpav Pav PavelPav pavpavPavlov? The story is in Peters Anna ПавPavlov, who presumably has a daughter Princess Helheli helicHELHel heli HELHelicHelperHel heliHeli helper Helper helpless Help to find the plot of Prince Vas Kuragin and Pierre
+```
+
+- question 90 tokens, answer 192; TTFT 6367 ms
+- decode 14.49 s = 13.18 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 104906, misses 3382, evictions 2662, cold 7871.39 MB (27.81 MB/tok)
+- KV +0.72 MB, end pos 500277; allocated 13.36 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+The user asks: "Where is BolAndreiBol Bol bolbolboltBolbolBolt 1st-century Rostov in the Battle?<|end_message|></message_user|><|end_message|><|message_model|><|content_thinking|>We need answer question. The user asks: Where does Prince Andrew (Prince Andrew of the bold prince VasVas Vas vasVasil Kuragin, and later Bol bolboltBolbolBolt 2nd...) Intriguing role in Russian War1812?
+
+Let's parse. The story is LeoTolstoy "War and Rostov-Rostov" maybe War Old Russia: Prince BolAndrei (Prince Andrew Bolkonski Princess Mary Princess MaryPrinmary, and the love triangle with SonSonNatasha RoRostova, etc. Natasha Rostova PetyPetya? Let's recall names of characters in LeoTolstoy "War and Peace)" The main protagonist is Prince VasVasVasil Kuragin
+```
+
+- question 81 tokens, answer 192; TTFT 5662 ms
+- decode 14.63 s = 13.06 tok/s; p50 66 ms, p95 69 ms
+- cache: hits 101260, misses 3572, evictions 3572, cold 8306.01 MB (30.31 MB/tok)
+- KV +0.70 MB, end pos 500268; allocated 13.36 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user asks: "Rostov countIlya Rostov family names children CountIlya — the requested information about childcount: I know Princess Mary Princess Mary, VerVer PNatasha Natasha Sonya SonSon son's name. Let me think carefully and recall exact facts from this text.
+
+The old RostoRoles Ro roles have been mentioned many times in the story Prince Andrew BolBol Prince Andrew bolbolPrince VasVas vasvasVasil KuraKuragin Kuras: Princess Mary PrincessMary PrinprincessMary Mary, VerVer SonNatasha SonSon Natasha Son son's name.
+
+The old RostovsRoles count CountIlya RoRostov CountIlya"I know the names of their children and roles from the text. I must be careful about exact details Prince VasVasVasil KuraKuras: Princess MaryPrinMary, Ver? The countess countess Countess Natasha SonSon Son son'
+```
+
+- question 82 tokens, answer 192; TTFT 5736 ms
+- decode 14.49 s = 13.18 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 102120, misses 3096, evictions 3096, cold 7198.38 MB (26.18 MB/tok)
+- KV +0.70 MB, end pos 500269; allocated 13.36 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user wants a three-sentence summary War and1809 war Russia againstNapoleon BonNapoleonBonnapoleon Bonaparte, in the context of Russian history.
+
+War and Peace is LeoTolstoyLeoLeo Leo TolTolstoy Tolstoi (1810-1806) author of "Resurrection Natasha Prince BolkonBolBolprince Vasilia KuraginVasPrinceVasPrince Vas vas vas PrinvasPrinvas Prinvasi Kuragins's daughter, the littleprincess Bol Bol princesses bol bol princesses Mary and Countess Rostova."
+
+The plot War of1812 Russia againstNapoleon BonaparteBonnapoleon BonNapoleonBon bonbonauple 1805-1810) war in Moscow afterward Russian victory on French army under Napoléon I (Emperor AlexanderAlexanderAlexandre Alexandre Prince VasPrinceVasPrinvas Prinvasi K Bol princesses and the son Pierre BeBezukhov."
+
+The ending is a bittersweet resolution
+```
+
+- question 78 tokens, answer 192; TTFT 5443 ms
+- decode 14.52 s = 13.15 tok/s; p50 65 ms, p95 68 ms
+- cache: hits 100534, misses 3146, evictions 3146, cold 7259.76 MB (26.79 MB/tok)
+- KV +0.69 MB, end pos 500265; allocated 13.36 GB
+
