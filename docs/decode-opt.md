@@ -373,6 +373,7 @@ expert base, all compared against the shipped kernel on the full layer output:
 |---|---:|---:|---|
 | shipped (14 rows/WG, one row per thread) | 0.0698 ms / 99.9 GB/s | 0.1446 ms / 82.6 GB/s | reference |
 | **ILP2: 28 rows/WG, two rows per thread** | **0.0337 ms / 206.8 GB/s** | 0.2020 ms / 59.1 GB/s | **Q2_0 2.07x, NVFP4 -40%** |
+| **ILP4: 56 rows/WG, four rows per thread** | **0.0260 ms / 267.7 GB/s** | - | **Q2_0 2.68x vs M17, bit-identical** |
 | shared 256-entry dequant LUT | 0.0839 ms / 83.0 GB/s | - | -22% |
 | 128 threads / 7 rows (occupancy probe) | 0.0736 ms / 94.7 GB/s | - | -6% |
 
@@ -389,9 +390,17 @@ NVFP4 is the exception: the same ILP2 structure is 40% slower. Its inner loop ca
 the ue4m3 scale decode and the codebook lookups, so doubling the rows per thread
 doubles the live registers and the serialized per-row work; the shipped fast2 stays.
 
-Q2_0 is 17 of the 24 layers, so this is the one that matters. It is wired into
-`build_layer_w` (28-row grid); the graph token/timing re-validation is pending the next
-low-VRAM window (M5 holds the new `.gpu-owner-m5` lock).
+ILP4 extends the same idea to four rows per thread (56 rows/WG) and is another 1.30x
+over ILP2: 0.0260 ms / 267.7 GB/s, bit-identical over the full output. Q2_0's inner
+loop is simple enough that four live chains fit in registers; NVFP4's ue4m3 decode
+does not, which is why the same structure loses there. Q2_0 is 17 of the 24 layers, so
+this is the one that matters. ILP4 is wired into `build_layer_w` (56-row grid); the
+graph token/timing re-validation is pending a low-VRAM window: M5 holds the
+`.gpu-owner-m5` lock and starts jobs faster than the 25 s weight load can finish; the
+Intel iGPU was also tried and cannot hold the 8.56 GB graph (its shared budget fails
+at 7.58 GB). Arithmetic from the measured per-visit costs: ~36 Q2_0 down visits x
+(0.0698 - 0.0260) = **~1.6 ms/token projected**, i.e. ~23.7 ms / ~42 tok/s, but that is
+a projection and is not claimed as a measurement.
 
 ## Reproduce
 
