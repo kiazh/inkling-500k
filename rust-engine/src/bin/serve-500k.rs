@@ -315,7 +315,7 @@ mod engine {
 
     struct Bank {
         layers: Vec<LayerBank>,
-        host_store: Buf,
+        stores: Vec<Buf>,
         host_bytes: u64,
         counters: Buf,
         _tables: Vec<Buf>,
@@ -363,20 +363,15 @@ mod engine {
                 pinned[l].insert(e);
             }
         }
-        let mut host_bytes = 0u64;
-        for l in 0..n_layers { host_bytes += (128 - pin[l].len() as u64) * per[l]; }
-        let host_store = gpu.create_buffer(host_bytes.max(16),
-            ash::vk::BufferUsageFlags::STORAGE_BUFFER | ash::vk::BufferUsageFlags::TRANSFER_SRC, true)?;
+        let total_host: u64 = (0..n_layers).map(|l| (128 - pin[l].len() as u64) * per[l]).sum();
         eprintln!("  bank plan: pin {:.2} GB, tail {} slots/layer {:.2} GB, host store {:.2} GB",
             (BANK_BUDGET - tail_bytes - pin_budget) as f64 / 1e9, TAIL_SLOTS,
-            tail_bytes as f64 / 1e9, host_bytes as f64 / 1e9);
-        let ptr = unsafe { gpu.device.map_memory(host_store.memory, 0, host_bytes.max(16),
-            ash::vk::MemoryMapFlags::empty())? as *mut u8 };
-        let mut cursor = 0usize;
+            tail_bytes as f64 / 1e9, total_host as f64 / 1e9);
 
         let counters = buf(gpu, 16)?;
         gpu.upload(&counters, &[0u8; 16])?;
-        let mut tables: Vec<Buf> = Vec::new();
+        let mut stores: Vec<Buf> = Vec::new();
+        let mut host_bytes = 0u64;
         let mut grid19: Option<Buf> = None;
         let mut grid16: Option<Buf> = None;
         let mut grid17: Option<Buf> = None;
@@ -389,6 +384,14 @@ mod engine {
             let f = chain.specs[l].ffn.as_ref().unwrap();
             let n_pin = pin[l].len();
             let n_slots = n_pin + TAIL_SLOTS;
+            // One host-visible store per layer keeps each allocation far below
+            // maxMemoryAllocationSize and bounds the mapped window.
+            let layer_host = (128 - n_pin) * per[l] as usize;
+            let store = gpu.create_buffer(layer_host.max(16) as u64,
+                ash::vk::BufferUsageFlags::STORAGE_BUFFER | ash::vk::BufferUsageFlags::TRANSFER_SRC, true)?;
+            let ptr = unsafe { gpu.device.map_memory(store.memory, 0, layer_host.max(16) as u64,
+                ash::vk::MemoryMapFlags::empty())? as *mut u8 };
+            let mut cursor = 0usize;
             let gu = buf(gpu, (n_slots * gu_eb[l]) as u64)?;
             let dn = buf(gpu, (n_slots * dn_eb[l]) as u64)?;
             let t_gu = g.tensor_required(&format!("blk.{l}.ffn_gate_up_exps.weight"))?;
@@ -454,9 +457,9 @@ mod engine {
             let p_slot = gpu.pipe(SLOT_SPV, 7, 20)?;
             gpu.bind(&p_slot, &[&map, &age, &se, &acts.dids, &slots, &miss, &counters]);
             let p_gather_gu = gpu.pipe(EXP_GATHER_SPV, 4, 4)?;
-            gpu.bind(&p_gather_gu, &[&host_store, &off_gu_b, &miss, &gu]);
+            gpu.bind(&p_gather_gu, &[&store, &off_gu_b, &miss, &gu]);
             let p_gather_dn = gpu.pipe(EXP_GATHER_SPV, 4, 4)?;
-            gpu.bind(&p_gather_dn, &[&host_store, &off_dn_b, &miss, &dn]);
+            gpu.bind(&p_gather_dn, &[&store, &off_dn_b, &miss, &dn]);
             let p_situ = gpu.pipe(SITU_SPV, 3, 20)?;
             gpu.bind(&p_situ, &[&acts.dgu, &acts.dact, &acts.dguw]);
             let p_wsum = gpu.pipe(WEIGHTED_SUM_SPV, 3, 8)?;
@@ -520,8 +523,8 @@ mod engine {
                 (p, (2304 + 13) / 14)
             };
             if l % 4 == 3 {
-                eprintln!("  bank: {} / {} layers, {:.2} GB pinned+tail, {:.2} GB store, {:.0} s",
-                    l + 1, n_layers, (cursor as f64) / 1e9, host_bytes as f64 / 1e9,
+                eprintln!("  bank: {} / {} layers, host store {:.2} GB, {:.0} s",
+                    l + 1, n_layers, (host_bytes + cursor as u64) as f64 / 1e9,
                     t0.elapsed().as_secs_f64());
             }
             layers.push(LayerBank {
@@ -532,10 +535,12 @@ mod engine {
                 gu_words4: (gu_eb[l] / 16) as u32, dn_words4: (dn_eb[l] / 16) as u32,
                 gu_grid, dn_grid,
             });
+            unsafe { gpu.device.unmap_memory(store.memory); }
+            host_bytes += cursor as u64;
+            stores.push(store);
         }
-        unsafe { gpu.device.unmap_memory(host_store.memory); }
-        eprintln!("  bank ready: {:.2} GB host store written, {:.0} s", cursor as f64 / 1e9, t0.elapsed().as_secs_f64());
-        Ok(Bank { layers, host_store, host_bytes, counters, _tables: tables })
+        eprintln!("  bank ready: {:.2} GB host store written, {:.0} s", host_bytes as f64 / 1e9, t0.elapsed().as_secs_f64());
+        Ok(Bank { layers, stores, host_bytes, counters, _tables: Vec::new() })
     }
 
     // ---------------------------------------------------------------- visit pipes
