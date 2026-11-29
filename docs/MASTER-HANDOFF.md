@@ -711,12 +711,12 @@ warp-split binary is bit-exact but its own full-graph run is still queued. Next 
 ~12 ms MoE GEMV bytes (down 80-100 GB/s, gate/up 169) or the 3.7 ms 4K attention - both
 need a different kernel structure, not more fusion. No 50 claim.
 
-M18: **Q2_0 down ILP2 is integrated: 0.0698 -> 0.0337 ms (2.07x, 206.8 GB/s),
-bit-identical** over the full 2304x8 expert output. NVFP4 ILP2 is rejected (-40%, register
-pressure), LUT -22%, occupancy probe -6%. The limit was one dependent chain per thread, not
-bytes/instructions/occupancy. Expected graph effect if the token holds: ~1.0-1.2 ms/token
-saved on the 17 Q2_0 layers -> ~24.1 ms = **~41.4 tok/s 1-key**; the graph check is waiting
-on the M5 lock. No 50 claim.
+M18: **Q2_0 down is latency-bound.** ILP2 2.07x (206.8 GB/s), **ILP4 2.68x (0.0698 ->
+0.0260 ms, 267.7 GB/s)**, both bit-identical over the full 2304x8 output. ILP4 is
+integrated (56-row grid); NVFP4 ILP2 rejected (-40%, register pressure), LUT -22%,
+128-thread -6%. Projected graph ~23.8 ms = **~42 tok/s 1-key**, not claimed until the run
+lands; the M6 real-500K prefill holds the GPU. M17 38.423/31.732 stands until measured.
+No 50 claim.
 
 Commands:
 
@@ -748,9 +748,9 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M18 Q2_0 down ILP2 integrated **2.07x / 206.8 GB/s, bit-identical**;
-   NVFP4/LUT/occupancy rejected. Expected ~24.1 ms / ~41.4 tok/s 1-key, graph check waiting
-   on M5 lock. M17 38.423/31.732 stands until measured. No 50 claim.
+3. Engine Track E: M18 Q2_0 down ILP4 **2.68x / 267.7 GB/s, bit-identical**, integrated
+   56-row; projected graph ~23.8 ms / ~42 tok/s 1-key, run waiting on M6 500K prefill.
+   M17 38.423/31.732 stands. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win; 500K prefill DONE.** 48-visit chunked prefill:
    16K 261, 32K 240.4, 64K 184.5, 128K 157.2, **500K 148.4 min / 56.2 tok/s, 8.63 GB**.
    All 48 visits cos 1.0, 0 top-8 mismatches; token stream wrapped (timing, not coherent
