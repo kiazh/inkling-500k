@@ -73,10 +73,10 @@ token 15,854, so there is no boundary-edge ambiguity.
 | k02 | named-action | Who fetched the little princess's workbag at Anna Pavlovna's soiree? | Prince Hippolyte | 7,609-7,745 | 1.53% |
 | k03 | place | In which city was Count Bezukhov dying? | Moscow | 5,645-5,678 | 1.12% |
 | k04 | place | In which city did Anna Pavlovna's opening soiree take place? | Petersburg | 4,558-4,604 | 0.90% |
-| k05 | numeric | How much did Anatole cost Prince Vasili each year? | 40,000 rubles | 4,127-4,195 | 0.82% |
+| k05 | numeric | How much did Anatole cost Prince Vasili each year? | 40,000 rubles | 4,084-4,195 | 0.81% |
 | k06 | numeric | How old was Pierre when he returned to Moscow from abroad? | twenty | 15,393-15,433 | 3.07% |
 | k07 | relationship | Who was the illegitimate son of Count Bezukhov? | Pierre Bezukhov | 5,589-5,792 | 1.11% |
-| k08 | relationship | Who was Prince Andrew Bolkonski's wife? | Lise (the little princess) | 8,929-8,998 | 1.80% |
+| k08 | relationship | Who was Prince Andrew Bolkonski's wife? | Lise (the little princess) | 8,724-8,998 | 1.76% |
 | k09 | named-action | Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? | the Vicomte de Mortemart | 2,971-3,028; 8,093-8,219 | 0.59% |
 | k10 | summary | Summarize the conversation between Prince Andrew and Pierre in Andrew's study. | Andrew asks Pierre about his career choice; Pierre has not decided. Pierre criticizes the war against Napoleon, and Andrew says he is going because the life he is leading here does not suit him. | 15,072-15,854 | 3.00% |
 
