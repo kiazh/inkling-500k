@@ -664,11 +664,18 @@ compute-only barrier, NVFP4 codebook, 64 MB staging.
 dequant types, dynamic expert base; Q2_0 down first), head rows/WG + shared block scales
 (floor 0.8 ms), and 3-Q-heads-per-KV attention. No 50 claim.
 
-M15 status: `q2_0/nvfp4_dyn_fast28` (28 rows/WG in two 14-row batches, same dequant) is
-**bit-identical** (max_abs 0.0) and halves the per-WG x re-stage; waiting for the GPU to
-measure. The Q2_0 warp remap is correct (1.5e-7) but **2x slower**, so it is rejected and
-not extended. Head variants are 1.79-1.99 ms; 2-row/warp is 3.7% faster, not shipped; the
-head is pinned at **~1.86 ms / 132 GB/s**.
+M15 measured (all refuted except head plateau): expert warp remap 0.134 ms vs 0.069
+shipped (52 vs 100 GB/s, correct 1.5-1.9e-7) -> **2x slower**; 28-row down batches
+bit-identical but neutral/Q2 -11%, not shipped; head staged scales slower, 2 rows/warp
+1.790 vs 1.858 ms (+3.7%, not worth a kernel); **3 Q heads per KV head 4.60-4.88 ms vs
+0.25 at 4096 = 18x slower**. Graph unchanged: **25.96 ms / 37.434 tok/s**, token/top5
+exact, cos 0.9999463; **31.51 ms / 31.732 at real 4K**.
+
+Why: the thread-per-block kernel already coalesces a warp over ~1.8 rows (640 B) with the
+36 B block in L1; lane-per-u32 adds a block-scale load per word and cuts ILP. The expert
+GEMVs are **codebook-bound** (IQ2 reads ~1 B/value for 0.29 B of weights). Next gate is a
+representation change: L1/shared codebook tile or a pre-dequantized hot-expert tile, not
+another mapping.
 
 Commands:
 
@@ -700,10 +707,10 @@ The GGUF parser confirmed: 24 layers, 24 Q / 8 KV heads, 4 full-attention layers
 
 1. NVFP4: **DONE** 2.66e-3, 45.3 GB/s. All expert/dense types have kernels.
 2. ~~Overlap~~ **DONE: negative, no overlap.** Concurrent 27.07 ms vs serial 27.01 ms.
-3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**. Profile:
-   MoE 12.6 ms (82-118 GB/s), dense 4.5, attention 4.7, control 2.4, head 2.74,
-   barrier/sync ~7. M15: fast28 expert batches bit-identical, Q2_0 warp remap 2x slower
-   (rejected), head ~1.86 ms; waiting GPU for fast28 timing. No 50 claim.
+3. Engine Track E: M14 final **1-key 37.434 tok/s**, **real 4K 31.732 tok/s**; profile
+   MoE 12.6 ms (82-118 GB/s). M15 refuted warp remap (2x slower), 28-row (neutral), 3Q/KV
+   (18x slower); head plateau 1.86 ms. M16: codebook/shared tile or pre-dequantized
+   hot-expert tile to attack the 12.6 ms expert cost. No 50 claim.
 4. **Global cross-pass KV sharing: 32K win, 500K llama.cpp hangs at 50.4%.** **Chunked
    prefill:** 24-layer full MoE 16K = 449 tok/s; **48 visits 16K = 261 tok/s**; 500K
    projection **105 min / 79 tok/s**. Remaining: SWA ring 1,088 keys + global 11/17 share

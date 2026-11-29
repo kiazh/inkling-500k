@@ -1512,3 +1512,12 @@ shipped; head pinned ~1.86 ms / 132 GB/s. No new tok/s; 31.732 real 4K stands.
 3-Q-heads-per-KV attention kernel compiles; waiting for a window to validate vs CPU and
 time it. If it wins, only the --ctx path changes (3x fewer K/V bytes); the validated 1-key
 graph is untouched. No new tok/s; 31.732 real 4K / 37.434 1-key stand. Work active.
+
+## 2026-11-28 - M15 refuted the easy expert wins; M16 targets the codebook
+
+Expert warp remap 0.134 vs 0.069 ms (52 vs 100 GB/s, correct 1.5-1.9e-7) = 2x slower;
+28-row down batches neutral/Q2 -11%, not shipped; head staged scales slower, 2 rows/warp
+1.790 vs 1.858 (+3.7%) not worth; 3 Q/KV 4.60-4.88 vs 0.25 ms = 18x slower. Graph unchanged:
+25.96 ms/37.434 tok/s 1-key, 31.51/31.732 real 4K. Diagnosis: expert GEMV is codebook-bound
+(IQ2 ~1 B/value for 0.29 B weights); warp remap cuts ILP. M16: shared codebook tile or
+pre-dequantized hot-expert tile. Commits 47968a7, 23ba856. No 50 claim.
