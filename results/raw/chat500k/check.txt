@@ -1,0 +1,22 @@
+   Compiling inkling-gguf v0.1.0 (C:\Users\kiash\inkling-500k\rust-engine)
+    Finished `release` profile [optimized] target(s) in 1.45s
+     Running `target\release\chat-plan.exe --check`
+vocab 200058 tokens, model=gpt2 pre=inkling2, loaded in 0.18 s
+PASS special-tokens SpecialTokens { message_user: 200000, message_model: 200001, message_system: 200002, content_text: 200004, content_thinking: 200008, end_message: 200010, model_end_sampling: 200006 }
+PASS encode "Hello world" -> [32269, 150770] (want [32269, 150770])
+PASS encode "HelloWorld" -> [32269, 3402] (want [32269, 3402])
+PASS encode " voices" -> [193067] (want [193067])
+PASS encode "Gutenberg" -> [48686, 4309] (want [48686, 4309])
+PASS encode "The Project Gutenberg eBook" -> [371, 153020, 220, 48686, 4309, 149888, 3890] (want [371, 153020, 220, 48686, 4309, 149888, 3890])
+PASS encode "x=1;y=2" -> [87, 28, 16, 26, 88, 28, 17] (want [87, 28, 16, 26, 88, 28, 17])
+PASS encode "a  b" -> [64, 220, 149963] (want [64, 220, 149963])
+PASS template-2-turn 368 chars
+PASS effort-name Ok(0.7)
+PASS effort-float Ok(0.7)
+PASS budget budget 0: think_before=0 forced=[200010, 200001, 200004]
+PASS budget budget 1: think_before=1 forced=[200010, 200001, 200004]
+PASS budget budget 50: think_before=50 forced=[200010, 200001, 200004]
+PASS stop-token [1000, 1000, 200006]
+PASS detok "Hi,  OK"
+PASS sampling-defaults temp=0.6 top_p=1
+all chat checks PASS

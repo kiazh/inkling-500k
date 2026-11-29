@@ -1,0 +1,127 @@
+diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
+index 2f9d77e..a8e3375 100644
+--- a/rust-engine/src/bin/prefill-chain.rs
++++ b/rust-engine/src/bin/prefill-chain.rs
+@@ -27,6 +27,8 @@ use std::time::Instant;
+ mod gguf;
+ #[path = "../gpu.rs"]
+ mod gpu;
++#[path = "../chat.rs"]
++mod chat;
+ #[path = "iq3_table.rs"]
+ mod iq3_table;
+ #[path = "iq2_tables.rs"]
+@@ -3915,12 +3917,45 @@ fn main() -> Result<()> {
+         let mut tok = ids[ctx - 1];
+         let mut q0 = ctx;
+         let mut gen: Vec<u32> = Vec::new();
++        // Recommended settings for this model family. Greedy decoding (temp 0)
++        // makes it loop inside its thinking; it stays available as an escape
++        // hatch for deterministic debugging only.
+         let temp: f32 = args.iter().position(|a| a == "--temp")
+-            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(0.7);
++            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
++            .unwrap_or(chat::DEFAULT_TEMP);
+         let top_p: f32 = args.iter().position(|a| a == "--top-p")
+-            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(0.9);
++            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
++            .unwrap_or(chat::DEFAULT_TOP_P);
++        if let Some(w) = chat::Sampler::greedy_warning(temp) {
++            println!("{w}");
++        }
++        // Optional chat turn control: the prompt ids must end with
++        // <|message_model|><|content_thinking|> (chat-plan writes exactly that).
++        let think_budget: Option<usize> = args.iter().position(|a| a == "--think-budget")
++            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok());
++        let chat_log = args.iter().any(|a| a == "--chat-log");
++        let mut chat_vocab: Option<(chat::Vocab, chat::SpecialTokens)> = None;
++        if think_budget.is_some() || chat_log {
++            let v = chat::Vocab::load(&g.path).context("load tokenizer vocab for chat decode")?;
++            let st = chat::SpecialTokens::from_vocab(&v).map_err(|e| anyhow::anyhow!(e))?;
++            println!("  chat tokens: think {} end {} text {} model_end {}",
++                st.content_thinking, st.end_message, st.content_text, st.model_end_sampling);
++            chat_vocab = Some((v, st));
++        }
++        let mut pending: std::collections::VecDeque<u32> = Default::default();
++        let mut budget = think_budget.map(|n| chat::ThinkBudget::new(Some(n)));
++        let mut in_thinking = budget.is_some();
++        if let (Some(b), Some((_, st))) = (budget.as_mut(), chat_vocab.as_ref()) {
++            b.enter_turn();
++            if b.budget == Some(0) {
++                pending.extend(st.force_end_of_thinking());
++                in_thinking = false;
++                println!("  thinking budget 0: forcing end-of-thinking before the first sample");
++            }
++        }
+         let mut rng: u64 = 0x9e37_79b9_7f4a_7c15;
+         let mut recent: Vec<u32> = Vec::new();
++        let mut stop_tok: Option<u32> = None;
+         let t_all = Instant::now();
+         for step in 0..decode_n {
+             let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
+@@ -3930,16 +3965,45 @@ fn main() -> Result<()> {
+             let gms = chain.run_chunk(&gpu, 1, q0, q0 + 1, true)?;
+             chain.head.as_ref().unwrap().step(&gpu, eps)?;
+             let lg = chain.head.as_ref().unwrap().logits(&gpu)?;
+-            let nt = sample_logits(&lg, &mut rng, &mut recent, temp, top_p);
++            let forced = pending.pop_front();
++            let nt = match forced {
++                Some(q) => q,
++                None => {
++                    let t = sample_logits(&lg, &mut rng, &mut recent, temp, top_p);
++                    if in_thinking {
++                        if let (Some(b), Some((_, st))) = (budget.as_mut(), chat_vocab.as_ref()) {
++                            if b.observe_thinking_token(st).is_some() {
++                                pending.extend(st.force_end_of_thinking());
++                                in_thinking = false;
++                                println!("  thinking budget {think_budget:?} reached at step {step}: forcing end-of-thinking");
++                            }
++                        }
++                    } else if let Some((_, st)) = chat_vocab.as_ref() {
++                        if t == st.end_message {
++                            in_thinking = false;
++                        }
++                    }
++                    t
++                }
++            };
+             let wall = tw.elapsed().as_secs_f64() * 1e3;
+-            println!("  decode {step:3}: tok {nt:6} GPU {gms:8.1} ms wall {wall:8.1} ms ({:.2} tok/s)",
++            println!("  decode {step:3}: tok {nt:6}{} GPU {gms:8.1} ms wall {wall:8.1} ms ({:.2} tok/s)",
++                if forced.is_some() { " (forced)" } else { "" },
+                 1e3 / wall.max(0.001));
+-            if step == 0 || step % 32 == 0 {
++            if forced.is_none() && (step == 0 || step % 32 == 0) {
+                 let mut top: Vec<usize> = (0..lg.len()).collect();
+                 top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
+                 let s: Vec<String> = top[..5].iter().map(|&i| format!("{i}:{:.4}", lg[i])).collect();
+                 println!("  logits top5: {}", s.join(" "));
+             }
++            if let Some((_, st)) = chat_vocab.as_ref() {
++                if forced.is_none() && nt == st.model_end_sampling {
++                    gen.push(nt);
++                    stop_tok = Some(nt);
++                    println!("  stop token <|content_model_end_sampling|> at step {step}");
++                    break;
++                }
++            }
+             gen.push(nt);
+             tok = nt;
+             q0 += 1;
+@@ -3947,7 +4011,15 @@ fn main() -> Result<()> {
+         let wall = t_all.elapsed().as_secs_f64();
+         std::fs::write(dir48.join("decode500-ids.txt"),
+             gen.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("\n"))?;
+-        println!("== decode {decode_n} tokens: {wall:.1} s = {:.2} tok/s ==", decode_n as f64 / wall);
++        println!("== decode {} tokens: {wall:.1} s = {:.2} tok/s ==",
++            gen.len(), gen.len() as f64 / wall.max(1e-9));
++        if let Some((v, st)) = chat_vocab.as_ref() {
++            let (thinking, answer, control) = chat::split_thinking(v, st, &gen);
++            println!("----- thinking ({} tokens) -----\n{}", control.len(), thinking);
++            println!("----- answer -----\n{answer}");
++            println!("----- raw detok -----\n{}", chat::detokenize(v, &gen));
++            let _ = stop_tok;
++        }
+         return Ok(());
+     }
+ 

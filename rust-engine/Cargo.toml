@@ -12,6 +12,10 @@ name = "budget"
 path = "src/bin/budget.rs"
 
 [[bin]]
+name = "chat-plan"
+path = "src/bin/chat-plan.rs"
+
+[[bin]]
 name = "vk-bench"
 path = "src/bin/vk-bench.rs"
 

@@ -1,0 +1,5 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running `target\release\chat-plan.exe --encode-file ..\fixtures\prompt-500k.txt --encode-check ..\fixtures\prompt-500k.ids`
+vocab 200058 tokens, model=gpt2 pre=inkling2, loaded in 0.18 s
+encoded ..\fixtures\prompt-500k.txt: 1907817 chars -> 499995 ids in 0.38 s
+ENCODE-CHECK PASS: 499995 / 499995 ids identical to ..\fixtures\prompt-500k.ids
