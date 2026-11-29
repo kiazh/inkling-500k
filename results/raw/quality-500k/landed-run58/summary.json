@@ -1,0 +1,21 @@
+{
+  "prompt_id": "summary",
+  "kind": "summary",
+  "n_words": 250,
+  "unique_word_ratio": 0.024,
+  "max_6gram_repeats": 236,
+  "distinct_6gram_ratio": 0.04081632653061224,
+  "nonprintable_ratio": 0.0,
+  "ascii_ratio": 1.0,
+  "named_entities": [],
+  "named_entity_coverage": 0.0,
+  "verdict": "FAIL",
+  "reasons": [
+    "low unique-word ratio (0.024)",
+    "repeated 6-gram (236x)"
+  ],
+  "text": "\n\nThe the the the\nThe Baemella State University System\nCha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha Cha",
+  "text_sha256": "6a40cce4d57937b8444502c681f31b8b26d577a600c1ee99d3caef8249f6fd91",
+  "n_generated_tokens": 256,
+  "source": "results\\raw\\prefill-chain\\run58-decode256-real500k.txt"
+}

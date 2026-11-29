@@ -1,0 +1,227 @@
+{
+  "schema": "inkling-quality-needle-v1",
+  "name": "war-and-peace-500k",
+  "source_prompt": "fixtures/prompt-500k.ids",
+  "source_prompt_tokens": 499995,
+  "source_document_tokens": 499971,
+  "depth_denominator": 499995,
+  "depths": [0.05, 0.25, 0.5, 0.75, 0.95],
+  "notes": [
+    "Each fact block is inserted at a paragraph boundary nearest the target token index.",
+    "The novel body is trimmed by exactly the inserted token count at the tail so the document keeps its original token length.",
+    "Depth is measured against source_prompt_tokens (499995), not against the trimmed body.",
+    "The summary instruction that normally closes the prompt is replaced by the question block."
+  ],
+  "fact_blocks": [
+    {
+      "id": "f05",
+      "depth": 0.05,
+      "text": "Among the Vellmore relay papers is a note dated 14 August 1812. It names Tomas Ardel as the courier for the Vellmore relay and records his badge number as 4172. Ardel carried a sealed green wallet to the station at Kestrel Bridge. A later note names Peter Vaslov, badge 4173, who carried a red wallet over the same road."
+    },
+    {
+      "id": "f25",
+      "depth": 0.25,
+      "text": "At Kestrel Bridge the stationmaster was Ilse Varn. Her dispatch code was Kestrel-9. A clerk's note gives the old code as Kestrel-8. That dispatch authorized thirty-eight casks to be loaded onto the ship Aurelia at the port of Lydda."
+    },
+    {
+      "id": "f50",
+      "depth": 0.5,
+      "text": "The ship Aurelia sailed from Lydda on 3 May with thirty-eight casks of saltpetre in her hold. Her master was Captain Roald Merrick. The cargo was counted twice before departure."
+    },
+    {
+      "id": "f75",
+      "depth": 0.75,
+      "text": "The cartographer Nikolai Bremen signed the Berezina map on 9 September. The signed original carries 117 survey marks. A later copy by Else Dorn carries 171 marks and is not the signed original."
+    },
+    {
+      "id": "f95",
+      "depth": 0.95,
+      "text": "The sealed letter known as the Voskra letter was addressed to the Duchess of Orlon. It bore five seals. The route of the Voskra letter was charted on the Berezina map."
+    }
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "category": "single",
+      "depths": [0.05],
+      "question": "Who was the courier assigned to the Vellmore relay?",
+      "answer": "Tomas Ardel",
+      "match": {"required": [["tomas"], ["ardel"]]}
+    },
+    {
+      "id": "q02",
+      "category": "numeric",
+      "depths": [0.05],
+      "question": "What badge number did Tomas Ardel carry?",
+      "answer": "4172",
+      "match": {"numeric": 4172}
+    },
+    {
+      "id": "q03",
+      "category": "entity",
+      "depths": [0.25],
+      "question": "Who was the stationmaster at Kestrel Bridge?",
+      "answer": "Ilse Varn",
+      "match": {"required": [["ilse"], ["varn"]]}
+    },
+    {
+      "id": "q04",
+      "category": "entity",
+      "depths": [0.25],
+      "question": "What dispatch code did Ilse Varn use?",
+      "answer": "Kestrel-9",
+      "match": {"required": [["kestrel"], ["9"]], "forbidden": [["kestrel", "8"]]}
+    },
+    {
+      "id": "q05",
+      "category": "single",
+      "depths": [0.5],
+      "question": "Which ship carried the saltpetre?",
+      "answer": "Aurelia",
+      "match": {"required": [["aurelia"]]}
+    },
+    {
+      "id": "q06",
+      "category": "numeric",
+      "depths": [0.5],
+      "question": "How many casks were loaded onto the Aurelia?",
+      "answer": "38",
+      "match": {"numeric": 38}
+    },
+    {
+      "id": "q07",
+      "category": "entity",
+      "depths": [0.75],
+      "question": "Which cartographer signed the Berezina map?",
+      "answer": "Nikolai Bremen",
+      "match": {"required": [["nikolai"], ["bremen"]]}
+    },
+    {
+      "id": "q08",
+      "category": "numeric",
+      "depths": [0.75],
+      "question": "How many survey marks are on the signed Berezina map?",
+      "answer": "117",
+      "match": {"numeric": 117, "forbidden_numbers": [171]}
+    },
+    {
+      "id": "q09",
+      "category": "single",
+      "depths": [0.95],
+      "question": "Which sealed letter was addressed to the Duchess of Orlon?",
+      "answer": "Voskra",
+      "match": {"required": [["voskra"]]}
+    },
+    {
+      "id": "q10",
+      "category": "numeric",
+      "depths": [0.95],
+      "question": "How many seals did the Voskra letter bear?",
+      "answer": "5",
+      "match": {"numeric": 5}
+    },
+    {
+      "id": "q11",
+      "category": "multi_hop",
+      "depths": [0.05, 0.25],
+      "question": "The courier with badge 4172 delivered his wallet to the stationmaster at Kestrel Bridge. What code did that stationmaster use?",
+      "answer": "Kestrel-9",
+      "match": {"required": [["kestrel"], ["9"]], "forbidden": [["kestrel", "8"]]}
+    },
+    {
+      "id": "q12",
+      "category": "multi_hop",
+      "depths": [0.25, 0.5],
+      "question": "How many casks did the Kestrel Bridge dispatch authorize?",
+      "answer": "38",
+      "match": {"numeric": 38}
+    },
+    {
+      "id": "q13",
+      "category": "multi_hop",
+      "depths": [0.75, 0.95],
+      "question": "The route of the Voskra letter was charted on the Berezina map. Who signed that map?",
+      "answer": "Nikolai Bremen",
+      "match": {"required": [["nikolai"], ["bremen"]]}
+    },
+    {
+      "id": "q14",
+      "category": "distractor",
+      "depths": [0.05],
+      "question": "What color was the wallet carried by Tomas Ardel?",
+      "answer": "green",
+      "match": {"required": [["green"]], "forbidden": [["red"]]}
+    },
+    {
+      "id": "q15",
+      "category": "distractor",
+      "depths": [0.75],
+      "question": "How many survey marks are on Else Dorn's later copy of the Berezina map?",
+      "answer": "171",
+      "match": {"numeric": 171, "forbidden_numbers": [117]}
+    },
+    {
+      "id": "q16",
+      "category": "document",
+      "depths": [],
+      "question": "Who wrote War and Peace?",
+      "answer": "Leo Tolstoy",
+      "match": {"required_any": [["tolstoy"], ["tolstoi"]]}
+    },
+    {
+      "id": "q17",
+      "category": "document",
+      "depths": [],
+      "question": "Which character marries Natasha Rostova at the end of the novel?",
+      "answer": "Pierre Bezukhov",
+      "match": {"required_any": [["pierre"], ["bezukhov"]]}
+    },
+    {
+      "id": "q18",
+      "category": "multi_hop",
+      "depths": [0.05, 0.95],
+      "question": "Subtract the number of seals on the Voskra letter from Tomas Ardel's badge number. What is the result?",
+      "answer": "4167",
+      "match": {"numeric": 4167}
+    }
+  ],
+  "question_prompt": {
+    "header": "Answer the following questions using only the document above. Give one numbered answer per line and no explanation.",
+    "footer": "Answers:"
+  },
+  "coherence": {
+    "n_predict": 256,
+    "temperature": 1.0,
+    "top_p": 0.9,
+    "prompts": [
+      {
+        "id": "summary",
+        "kind": "summary",
+        "instruction": "Write a detailed, accurate summary of the document above. Include the main characters, the setting, and the central events.",
+        "expected_entities": ["Tolstoy", "Pierre", "Natasha", "Andrew", "Andrei", "Napoleon", "Rostov", "Bolkonsky", "Bezukhov", "Moscow", "Petersburg", "Kutuzov", "Nicholas", "Mary", "Helen", "Anatole"]
+      },
+      {
+        "id": "summary-facts",
+        "kind": "summary",
+        "instruction": "Write a detailed, accurate summary of the document above. Include the main characters, the setting, and the central events.",
+        "expected_entities": ["Tolstoy", "Pierre", "Natasha", "Andrew", "Andrei", "Napoleon", "Rostov", "Bolkonsky", "Bezukhov", "Moscow", "Petersburg", "Kutuzov", "Nicholas", "Mary", "Helen", "Anatole"]
+      },
+      {
+        "id": "continue-facts",
+        "kind": "continue",
+        "instruction": "Continue the story from this point in the style of Tolstoy for one paragraph.",
+        "expected_entities": []
+      }
+    ],
+    "thresholds": {
+      "min_words_pass": 80,
+      "min_words_fail": 40,
+      "min_unique_word_ratio_pass": 0.35,
+      "min_unique_word_ratio_fail": 0.20,
+      "max_6gram_repeats_pass": 2,
+      "max_6gram_repeats_fail": 5,
+      "min_named_entities_summary": 3,
+      "max_nonprintable_ratio_fail": 0.05
+    }
+  }
+}
