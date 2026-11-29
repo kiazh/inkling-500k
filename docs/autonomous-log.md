@@ -1791,3 +1791,16 @@ optimistic byte-proportional 1-bit selector at the 5% alloc (27.34% union, 9.48 
 scan (or faster experts/dense). CPU only, no GPU job;
 the 500K decode was not touched. Docs/read-sparse.md, raw CSV/JSON, analyzer
 attn-readsel.
+
+## 2026-11-29 - read-side sparse: 49.36% union at 25%, scan is the wall
+
+The 58% union was the independent-set value, not measured GQA. Real 128K: per-head 25%
+union 49.36% (flat 49.2-49.4% across 8K-129K), own-set 2.07%, union-softmax 1.22%,
+2.275 GB/token. q2 10% selector: 4.44% mean/24.4% worst, 23.06% union = 1.063 GB.
+Per-KV 3% allocation: 32.39% union/2.99% mean/worst 18.1. Shared 25% q2 5.65%.
+
+Time is scan-bound: q2 scan 9.05 ms/8. Attention 10% 13.24 ms (KV 4.17 + scan 9.05) vs
+dense 18.07; 25% 17.99 (wash); 5% alloc 12.73. On 33.8 ms floor: 33.9/29.2/34.5 tok/s;
+optimistic 1-bit 5% 9.48 ms -> 38.9. 50 needs attention <=3.75 ms + near-free scan.
+Gather/top-k unbuilt; measured gather 34 GB/s vs 255 ceiling. Commits fd4d44f, c74f421.
+Near-free selector agent launched. No 50 claim.
