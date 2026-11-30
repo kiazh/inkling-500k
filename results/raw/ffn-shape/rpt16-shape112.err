@@ -1,0 +1,27 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16695, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 5.2 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 7 s
+  bank: 8 / 24 layers, host store 1.14 GB, 9 s
+  bank: 12 / 24 layers, host store 1.85 GB, 12 s
+  bank: 16 / 24 layers, host store 2.39 GB, 16 s
+  bank: 20 / 24 layers, host store 3.21 GB, 22 s
+  bank: 24 / 24 layers, host store 4.00 GB, 28 s
+  bank ready: 4.00 GB host store written, 28 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 32.8 s, allocated 10.58 GB
+== loading q16d1 (16384 tokens) ==
+  checkpoint q16d1: source stride 32768, target stride 16695, n_keys 16384
+  checkpoint q16d1: 226.99 MB in 1.6 s
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt baseline   46.07 ms/token
+rpt gu       occ  48 n1   49.31 n5   69.88 slope   20.57 ms/tok   107.12 us/occ
+rpt dn       occ  48 n1   43.94 n5   61.10 slope   17.16 ms/tok    89.35 us/occ
+rpt sum of slopes 37.72 ms (raw 5x delta; /4 = 9.43 ms/token)
+rpt this sum is HOT-repeat marginal: each phase is read 5x back-to-back, so dense/expert phases are L2-resident on repeats 2..5

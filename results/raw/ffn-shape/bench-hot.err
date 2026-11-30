@@ -1,0 +1,16 @@
+  diag-nog: first diff at row 0: -1.9437192e3 vs 1.1901706e6
+  diag-nox: first diff at row 0: -1.9437192e3 vs -4.948953e3
+  diag-nogx: first diff at row 0: -1.9437192e3 vs 9.904509e5
+  gu-i4a28: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-i4a56: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-i4a112: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-m28o: first diff at row 2: 3.765201e4 vs 2.122557e4
+  gu-m56o: first diff at row 2: 3.765201e4 vs 2.122557e4
+  gu-m14o: first diff at row 2: 3.765201e4 vs 2.122557e4
+  gu-r2: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-r2p: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-r1: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-r1p: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-r4p: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-r4p56: first diff at row 0: -1.9437192e3 vs -1.9437212e3
+  gu-r2p56: first diff at row 0: -1.9437192e3 vs -1.9437212e3

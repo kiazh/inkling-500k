@@ -4968,3 +4968,13 @@ The layout ceiling arithmetic decides the next move: 0.945 GB/token at the
 135 GB/s cold ceiling is 7.0 ms, and the gate is 6.5 ms = 145 GB/s. The in-token
 FFN is at 126 GB/s = 93% of the ceiling, so instruction work is finished here;
 only fewer wasted sectors (1.41x today) or fewer bytes can pass the gate.
+
+COALESCED STAGING, judged at last: `gu-smem56` (56-row slab of uvec4 lanes into
+20 KB of LDS, same 86k threads) was never measured cold before. It is 103.6 GB/s
+ts at 180 MB vs 135.0 for the direct-read 28-row kernel - 23% SLOWER, and it was
+28% slower hot. So the 1.41x sector amplification of 68-byte blocks at 4-byte
+alignment is NOT the cold term: perfect coalescing of the same bytes buys
+nothing. What tracks the cold rate instead is request depth per thread (17
+independent 4-byte loads per 68-byte window vs 4 wide ones). The next probe is a
+depth experiment with the bit-exact structure, not a layout rewrite. Recorded
+because it kills my own previous next-step.

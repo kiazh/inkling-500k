@@ -1,0 +1,44 @@
+layer 7: 128 experts, gu 1.410 MB/expert, dn 0.829 MB/expert
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+== gate/up IQ2_XXS, 180.49 MB
+gu-shipped   hot    1.722 ms  104.8 GB/s   ts   1.695 ms  106.5 GB/s   diffbits 0 max_abs 0.000e0
+gu-s112      hot    2.539 ms   71.1 GB/s   ts   1.582 ms  114.1 GB/s   diffbits 0 max_abs 0.000e0
+gu-s56       hot    1.378 ms  130.9 GB/s   ts   1.350 ms  133.7 GB/s   diffbits 0 max_abs 0.000e0
+gu-s28       hot    3.551 ms   50.8 GB/s   ts   1.337 ms  135.0 GB/s   diffbits 0 max_abs 0.000e0
+gu-s14       hot    2.279 ms   79.2 GB/s   ts   1.352 ms  133.5 GB/s   diffbits 0 max_abs 0.000e0
+gu-lut112    hot    4.064 ms   44.4 GB/s   ts   2.358 ms   76.6 GB/s   diffbits 0 max_abs 0.000e0
+gu-lut56     hot    2.261 ms   79.8 GB/s   ts   2.244 ms   80.4 GB/s   diffbits 0 max_abs 0.000e0
+gu-lut28     hot    2.118 ms   85.2 GB/s   ts   1.470 ms  122.8 GB/s   diffbits 0 max_abs 0.000e0
+gu-lut16     hot    2.001 ms   90.2 GB/s   ts   1.964 ms   91.9 GB/s   diffbits 0 max_abs 0.000e0
+diag-nog     hot    1.413 ms  127.7 GB/s   ts   1.369 ms  131.9 GB/s   diffbits 294912 max_abs 1.439e6
+diag-nox     hot    1.489 ms  121.2 GB/s   ts   1.397 ms  129.2 GB/s   diffbits 294912 max_abs 2.723e4
+diag-nogx    hot    2.032 ms   88.8 GB/s   ts   1.311 ms  137.7 GB/s   diffbits 294912 max_abs 1.223e6
+gu-i4a28     hot    3.974 ms   45.4 GB/s   ts   2.323 ms   77.7 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-i4a56     hot    2.127 ms   84.8 GB/s   ts   2.024 ms   89.2 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-i4a112    hot    2.081 ms   86.7 GB/s   ts   2.040 ms   88.5 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-m28o      hot    1.450 ms  124.5 GB/s   ts   1.397 ms  129.2 GB/s   diffbits 42492 max_abs 3.724e4
+gu-m56o      hot    1.732 ms  104.2 GB/s   ts   1.685 ms  107.1 GB/s   diffbits 42752 max_abs 3.433e4
+gu-m14o      hot    1.410 ms  128.0 GB/s   ts   1.324 ms  136.3 GB/s   diffbits 42240 max_abs 3.724e4
+gu-lds28     hot    1.997 ms   90.4 GB/s   ts   1.472 ms  122.6 GB/s   diffbits 0 max_abs 0.000e0
+gu-lds56     hot    8.242 ms   21.9 GB/s   ts   1.797 ms  100.4 GB/s   diffbits 0 max_abs 0.000e0
+gu-par28     hot    2.568 ms   70.3 GB/s   ts   1.926 ms   93.7 GB/s   diffbits 0 max_abs 0.000e0
+gu-ldsp28    hot    3.505 ms   51.5 GB/s   ts   1.495 ms  120.7 GB/s   diffbits 0 max_abs 0.000e0
+gu-r2        hot    2.105 ms   85.7 GB/s   ts   1.864 ms   96.8 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-r2p       hot    2.019 ms   89.4 GB/s   ts   1.839 ms   98.2 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-r1        hot    1.825 ms   98.9 GB/s   ts   1.796 ms  100.5 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-r1p       hot    1.931 ms   93.5 GB/s   ts   1.791 ms  100.8 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-r4p       hot    2.714 ms   66.5 GB/s   ts   2.639 ms   68.4 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-r4p56     hot   12.045 ms   15.0 GB/s   ts   2.282 ms   79.1 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-r2p56     hot    1.983 ms   91.0 GB/s   ts   1.945 ms   92.8 GB/s   diffbits 85772 max_abs 1.562e-2
+gu-smem56    hot    1.848 ms   97.7 GB/s   ts   1.743 ms  103.6 GB/s   diffbits 0 max_abs 0.000e0
+== down Q2_0, 106.17 MB
+dn-shipped   hot    1.786 ms   59.5 GB/s   ts   0.768 ms  138.3 GB/s   diffbits 0 max_abs 0.000e0
+dn-s56       hot    5.074 ms   20.9 GB/s   ts   0.771 ms  137.7 GB/s   diffbits 0 max_abs 0.000e0
+dn-s28       hot    5.570 ms   19.1 GB/s   ts   0.743 ms  142.8 GB/s   diffbits 0 max_abs 0.000e0
+dn-lut56     hot    0.811 ms  130.9 GB/s   ts   0.781 ms  135.9 GB/s   diffbits 0 max_abs 0.000e0
+dn-lut28     hot    0.991 ms  107.1 GB/s   ts   0.838 ms  126.7 GB/s   diffbits 0 max_abs 0.000e0

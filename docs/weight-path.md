@@ -371,12 +371,19 @@ On the **hot** slice the two load classes are the whole story: removing both is
 2.4x, and the pure weight stream then runs at 403-453 GB/s, above the 362 GB/s
 the recorded `stream_sum` reaches. On the **cold** 180 MB sweep every variant
 converges to ~116-138 GB/s, and removing both load classes changes nothing.
-Cold, the kernel is limited by the weight-read *pattern*, not by the decode, the
-gather or the shared-memory reads they hide under: each thread reads its own
-68-byte block (2.1 sectors of 32 B, 68 not a multiple of 32), which is 1.41x
-sector amplification, and 135 GB/s is 43% of the 312 GB/s DRAM stream. That is
-the term to attack next, and it is a byte-layout change, not an instruction
-change.
+Cold, the kernel is limited by the weight-read *path*, not by the decode, the
+gather or the shared-memory reads they hide under. Two candidate mechanisms,
+and one is now excluded:
+
+- *Sector amplification* (68-byte blocks at 4-byte alignment = 1.41x): excluded
+  by measurement. `iq2xxs_gemv_dyn_smem` stages the same bytes through shared
+  memory with perfectly coalesced `uvec4` lanes and reads 103.6 GB/s cold
+  (vs 135.0 for the direct-read 28-row kernel, same 86k threads). Perfectly
+  coalesced is 23% *slower*, so the DRAM system is already handling the strided
+  68-byte reads.
+- *Request depth per thread* is what is left: the 28-row kernel issues 17
+  independent 4-byte loads per row-block into a 68-byte window, the staging
+  kernel issues 4 wide loads. Depth, not coalescing, tracks the cold rate.
 
 This also re-reads section 2's conclusion: "dequant + cold DRAM" was right about
 cold DRAM, but the dequant half is not arithmetic — it is the read pattern.
@@ -395,6 +402,7 @@ cold DRAM, but the dequant half is not arithmetic — it is the read pattern.
 | gu-par28 (parity sign, no table) | 97.2-98.2 | **-26%** |
 | gu-ldsp28 (both) | 121.2-121.8 | -9% |
 | gu-r2/r2p/r4p (rows x parity) | 66-100 | -25..-50%, not bit-exact |
+| **gu-smem56 (coalesced uvec4 staging, first cold measurement)** | **103.6** | **-23%** |
 | dn-shipped | 137.0 | - |
 | dn-s28 | **141.6** | +3% (dn-s56 137.7) |
 
@@ -510,12 +518,12 @@ tables, parity sign, 1/2/4 rows per thread) is neutral or worse at 180 MB, while
 the shipped kernel sits at 135 GB/s of a 312 GB/s stream because a thread reads
 68 bytes at a 4-byte-aligned offset (1.41x sector amplification).
 
-1. **Coalesced staging, measured cold.** `iq2xxs_gemv_dyn_smem.spv` (56-row slab
-   to shared with `uvec4` lanes) was 28% slower *hot* and has never been
-   measured at 180 MB. If a perfectly coalesced read of the same bytes beats 135
-   GB/s cold, staging becomes the shipping form and the decode moves to LDS; if
-   it does not, the amplification argument is wrong and the next measurement is
-   a sector counter, not a kernel.
+1. **Coalesced staging: measured cold at 103.6 GB/s, i.e. 23% slower than the
+   direct read. Rejected in both regimes (it was 28% slower hot). The
+   amplification argument for it is dead: perfect coalescing of the same bytes
+   buys nothing, so the cold term is request depth per thread, not sector waste.
+   The next probe is therefore a *depth* experiment (two blocks or two rows per
+   thread with the bit-exact structure), not a layout rewrite.
 2. **A 16-byte-aligned qs/d split.** The block is 68 B = 4 B `d` + 64 B `qs`, so
    splitting `qs` into its own array is byte-neutral (68 -> 64+4) and makes every
    block 16-byte aligned: 4 `uvec4` loads instead of 17 scalar ones per 68 bytes,
