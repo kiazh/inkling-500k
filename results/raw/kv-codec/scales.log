@@ -1,2 +1,12 @@
 per-channel 1bit WHT         n= 3072 mean  41.641%  p90  64.244%  p99  81.081%  worst 100.301%  coef 32 B
     margin gate: entropy 7.096->8.917 (+25.66%)  top10 0.2772->0.1345 (-51.47%)  maxp 0.15759->0.08054 (-48.89%)  top1-top2 0.12434->0.06614  MARGIN LOSS +46.80%
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\scales.py", line 63, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\scales.py", line 52, in main
+    Kq, bK = q2_channel(Kx); Vq, bV = q2_channel(Vx)
+             ^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\scales.py", line 36, in q2_channel
+    d = np.abs(X[:, :, None] - L[None, :, :])
+               ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 252. MiB for an array with shape (129280, 128, 4) and data type float32

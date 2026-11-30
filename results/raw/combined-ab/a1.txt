@@ -11,8 +11,8 @@
 The user asks who War War and Peace War and Peace by Leo Tolstoy. Need answer who War and Peace was written by. War and War and Peace is Leo Tolstoy Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo
 ```
 
-- question 23 tokens, answer 64; TTFT 2212 ms
-- decode 5.31 s = 11.87 tok/s; p50 79 ms, p95 85 ms
-- cache: hits 32199, misses 1209, evictions 585, cold 2904.95 MB (33.01 MB/tok)
-- KV +0.22 MB, end pos 500082; allocated 13.12 GB
+- question 23 tokens, answer 64; TTFT 1984 ms
+- decode 5.10 s = 12.34 tok/s; p50 78 ms, p95 82 ms
+- cache: hits 32077, misses 1331, evictions 947, cold 3228.43 MB (36.69 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 12.53 GB
 

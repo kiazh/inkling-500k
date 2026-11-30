@@ -3,16 +3,10 @@ answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] t
 == serve-500k: 8 questions, doc 499995, max_keys 500197, decode 128 ==
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
-  chain ready 3.1 s, allocated 3.96 GB
+  chain ready 3.3 s, allocated 3.70 GB
   bank plan: pin 3.83 GB, tail 26 slots/layer 1.54 GB, host store 3.73 GB
   bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
-  bank: 4 / 24 layers, host store 0.55 GB, 7 s
-  bank: 8 / 24 layers, host store 1.07 GB, 9 s
-  bank: 12 / 24 layers, host store 1.74 GB, 12 s
-  bank: 16 / 24 layers, host store 2.23 GB, 15 s
-  bank: 20 / 24 layers, host store 3.02 GB, 18 s
-  bank: 24 / 24 layers, host store 3.73 GB, 37 s
-  bank ready: 3.73 GB host store written, 37 s
-  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
-  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
-Error: allocate 16 B (0 MiB) on type 0 (in use 13.10 GB, 1513 live) failed: A device memory allocation has failed
+  bank: 4 / 24 layers, host store 0.55 GB, 3 s
+  bank: 8 / 24 layers, host store 1.07 GB, 5 s
+  bank: 12 / 24 layers, host store 1.74 GB, 8 s
+Error: allocate 62208000 B (59 MiB) on type 1 (in use 10.69 GB, 1483 live) failed: A device memory allocation has failed
