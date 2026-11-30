@@ -16,8 +16,11 @@
 param(
     [string[]]$Seeds = @('11400714819323198485'),
     [string[]]$Arms = @('dense', 'sel'),
-    [int]$Retries = 3
+    [int]$Retries = 3,
+    [string]$Qdump = '',
+    [double]$SelFrac = 0.055
 )
+if (-not $Qdump) { $Qdump = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin' }
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
 $Raw = Join-Path $Root 'results\raw\qa-500k'
@@ -42,9 +45,8 @@ $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
 $Qs = Join-Path $Root 'fixtures\qa-500k-serve.tsv'
 $Exe = Join-Path $Root 'rust-engine\target-sel\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
-$Qdump = Join-Path $Fit 'qdump-500k-c30.bin'
 if (-not (Test-Path $Qs)) { throw "missing $Qs - run scripts/mk-qa-500k-serve.py" }
-if (-not (Test-Path $Qdump)) { throw "missing $Qdump" }
+if (-not (Test-Path $Qdump)) { throw "missing $Qdump - run scripts/dump-fit-500k.ps1" }
 
 function Run-Arm([string]$name, [string]$seed, [string[]]$extra, [hashtable]$envs) {
     $tag = "$name-s$seed"
@@ -85,7 +87,7 @@ foreach ($seed in $Seeds) {
         if ($arm -eq 'dense') {
             $scores[$arm] = Run-Arm 'dense' $seed @() @{}
         } elseif ($arm -eq 'sel') {
-            $scores[$arm] = Run-Arm 'sel' $seed @('--sel-gpu', '--sel-fit-cache', (Join-Path $Fit 'qa500k'), '--sel-refit') @{ INKLING_SEL_QDUMP = $Qdump }
+            $scores[$arm] = Run-Arm 'sel' $seed @('--sel-gpu', '--sel-frac', [string]$SelFrac, '--sel-fit-cache', (Join-Path $Fit 'qa500k-k'), '--sel-refit') @{ INKLING_SEL_QDUMP = $Qdump }
         }
     }
     Log "SEED $seed dense=$($scores['dense']) sel=$($scores['sel'])"

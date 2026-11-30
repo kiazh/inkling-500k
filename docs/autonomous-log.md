@@ -5505,6 +5505,43 @@ section "What the scorer cannot catch"), not a new regression - but the QA
 gate is a floor, and the deterministic logits/token comparison is the
 stronger instrument for a kernel change.
 
+## 10:50 - the phase table closes at 500K: FFN is the co-largest term [M]
+
+`--bench-visits` finally ran on the full 5.10 GB bank after two `build_bank`
+deaths at the hands of a co-tenant (`results/raw/phase-bank51b.log`). The bench
+token is **82.04 ms**, not the decode path's 67 ms: it is the last document
+token, ten sequential forwards after a cold setup. Use the deltas, not the
+baseline.
+
+Only the ablations with a clean dispatch/barrier drop are attributable; the
+configs that got *faster* when a component was removed (post, ffnmix, router,
+situ, dn, wsum, ffnpost, hist) changed the routing trajectory and are noise.
+
+| ablation | ms saved | count evidence |
+|---|---:|---|
+| attention | **29.98** | dispatch -192, barrier -192 (4/visit x 48) |
+| FFN control (`ffnctrl`) | **14.68** | dispatch -192, barrier -144 |
+| prelude | 13.84 | dispatch -824; structural, overlaps global attention |
+| `ctrl` (control sub-path) | 6.49 | dispatch -576, barrier -360, copy -72 |
+| `mix` (expert combine) | 6.06 | dispatch -47 |
+| `gu` (expert gate/up) | 4.07 | dispatch -48 |
+| copies | **4.03** | only 28 dispatches |
+| `lookup` | 2.53 | dispatch -144 |
+| norms | 0.91 | dispatch -136 |
+
+Scaled by the 67/82 ratio, the 67 ms token is approximately: attention 24.5,
+FFN experts 10.4, **FFN control 12.0**, dense 11.9, copies 3.3, head 2.0,
+norms 0.7 - which closes without a mystery residual. The earlier "~13 ms
+unresolved" was the FFN expert and control path, double-counted as one term.
+
+Two consequences. First, **the FFN control is the second-largest single term
+(12 ms)**, and the fast control path already exists - it is the 8.6 ms that the
+QA rule blocks (10/10 vs 9/10). The bit-exact sequential GEMV (P3 in
+`docs/m1-audit.md`) is now the highest-value quality-neutral patch. Second,
+the expert GEMVs read ~120 MB/token but take 10.4 ms, i.e. ~11 GB/s: they are
+m=1 latency-bound, not bandwidth-bound. The next FFN representation must raise
+parallelism or fuse the experts, not just re-tile.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
