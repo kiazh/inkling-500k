@@ -1,3 +1,14 @@
+> **Correction 2026-11-29 (q4_0 nibble order).** The analyzer behind the tables below
+> decoded q4_0 nibbles as dims `2j, 2j+1`; llama.cpp's layout is `j, j+16`. A 20,063-block
+> re-encode test reproduces the dump byte-for-byte under the standard layout (100.0000%) and
+> never under the old one (0.0000%), so the old dequant permuted the 128 head dims inside
+> every 32-value block of K and V and left Q unpermuted. Re-measured on the same 128K dump
+> with the correct layout (`attn-ports`, `PHASE=quest`): pq88w top-10% is **4.56% at 20.84%
+> union** (was 4.82% at 23.05%) and per-head exact top-25% is **1.27% at 44.08% union** (was
+> 1.22% at 49.36%). Both quality claims stand and slightly improve; **the union was
+> overstated** by 2.2-5.3 points, so the scan-plus-read budget below shrinks by ~10% of the
+> KV bytes at the same error. See `docs/ports-kv.md` §"Correction first".
+
 # Read-side selector: query-whitened 8 B/key PQ replaces the 36 B/key q2 scan
 
 Status: offline CPU analysis on the real 128K dump (`results/raw/sparse-128k-final/dump`,

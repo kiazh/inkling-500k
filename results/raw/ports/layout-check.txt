@@ -1,0 +1,4 @@
+q4_0 block re-encode, 20063 sampled blocks of k.bin:
+  standard layout (dim j, dim j+16): 100.0000% byte-identical
+  old layout (dim 2j, dim 2j+1)     : 0.0000% byte-identical
+  stored scale equals max_signed/-8 : 100.0000%

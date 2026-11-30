@@ -1,0 +1,2 @@
+WHT self-inverse on f32: max |H(H(x)) - x| = 7.153e-7
+q4_0 round-trip (encode -> dequant -> encode) on f16 K: 0/16384 blocks differ

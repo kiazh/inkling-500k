@@ -1,0 +1,6 @@
+# ports-comb-k4blk32_v3tok: selector vs exact q4 K/V union-softmax. note: KV read = k4blk32_v3tok (K 72.0 B, V 50.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.9010,0.2066,0.2066,9.03,19.36,25.87,68.55,(75,5),79586
+pq88w,8.00,0.10,0.6000,0.8572,0.2084,0.2084,9.78,20.15,26.44,68.55,(75,5),79587
+quest16_f16,16.00,0.10,0.2102,0.5247,0.1885,0.1885,16.18,26.16,47.22,83.07,(75,10),79587
