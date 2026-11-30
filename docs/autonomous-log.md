@@ -5297,3 +5297,64 @@ not another weight-layout kernel.
 
 Raw: `results/raw/ffn-mlp/` (bench, depth, bread, bwide, pipe, tile, ramp,
 warm, controls, streamcmp, pervisit). Doc: `docs/weight-path.md` section 5.
+
+## 08:20 - the Sigma_q fit: 3.2-5.6x on selector error, but the metric is regime-specific
+
+The 07:05 entry named the fit as the sparse selector's first defect: pq score
+correlated 0.39-0.75 with the true score, capturing 0.12-0.84 of a row's mass,
+because the engine fitted the key covariance `Sigma_k` (no reference-query pass).
+That pass now exists and the fit is measured.
+
+REFERENCE-QUERY PASS: `serve-500k` copies `dqc` for every global visit into its
+own slot (`INKLING_QDUMP`), because the buffer is rewritten per visit and a layer
+is visited once per pass. 500K, c30, 20 questions disjoint from the QA gate,
+decode 320: **6,549 tokens x 8 global visits = 19,647 rows per KV head** for
+layer 5 (58,941 for the shared 11/17), n/t = 1.31% of the 499,995 keys. 644 MB,
+one pass. 16K, q16d1: 3,863 tokens, 11,589 rows/kv.
+
+SPECTRUM: Sigma_q is strongly anisotropic (top1 17-54% of trace, top10 40-83%,
+cond 231-1124, diag 11-369x). The whitening is a real mechanism, not an
+isotropy artifact. The 128K dump's own fit reproduces the analyzer's printed
+numbers exactly from raw bytes (`scripts/qdump-check.py`).
+
+THE AUDIT, at matched union. The result is a 2x2, and the diagonal is the point:
+
+| query scored | metric Sigma_q(document) | Sigma_q(answer) |
+|---|---:|---:|
+| 128K document query | **4.13% @13.37%** | 23.88% @14.00% |
+| 500K answer query | 28.61% @12.52% | **4.87% @12.12%** |
+
+`Sigma_k` on the same two queries: **21.85%** and **27.13%**. Three answer tokens:
+4.37/4.87/7.00 (Sigma_q) vs 8.46/27.13/16.12 (Sigma_k) = mean 5.41 vs 17.24,
+**3.2x, and far more stable** (range 2.6 vs 18.7 points). 16K answer query:
+9.68% -> **5.48%**, cos 0.99559 -> 0.99862. Against the 4.5% gate: 2 of 4 matched
+queries pass, 2 miss. Not "the gate passes".
+
+WHY THE 2.4x "CODEBOOK SWAP" WAS MISREAD. `anacb` (RFQP2) is 9.12% on the
+document query and 43.26% on the answer query. Its metric was fitted on the very
+dump the document query comes from; that is a matched metric with a codebook
+trained on llama's K. Our own matched fit beats it 2.2x and 8.9x respectively.
+**9.12% was never a ceiling and 4.13% is below the analyzer's own 4.412%.**
+The residual 2.2x in anacb's favour is "codebook trained on the same K the
+kernel scores" - a second, independent reason to fit in-engine.
+
+WHY THE TWO METRICS ARE ORTHOGONAL (HS inner product): same regime, different
+document and 30x context = **0.96-0.996**; different layer = 0.02-0.12; same
+layer, document vs answer = **0.03-0.16**. Within a layer, query covariance is a
+property of what the token is doing, not of the document. That is the deployment
+hazard: a Sigma_q fitted on the other regime is worse than the old Sigma_k.
+
+QA GATE, same binary, same seed 0x9e3779b97f4a7c15, budget 32, decode 320,
+failure set reported: dense **10/10**; Sigma_k **7/10 (k07, k08, k10)**;
+Sigma_q **7/10 (k01, k02, k07)**. The count is unmoved and the set moved; n=10
+cannot resolve one question (the same build swings 7-10/10 across seeds). The
+selector's own error halved at 16K. The flag stays off pending the 3-seed
+protocol.
+
+NEXT GATE (not a plan, the data and the code path already exist): a mixture
+metric `a Sigma_q(document) + (1-a) Sigma_q(answer)` (or per-visit choice), audited
+on both regimes at matched union, then 3 seeds. Interleaved K/V (60 -> 90 GB/s,
+~3.3 ms/token) is untouched and remains the pure speed win.
+
+Raw: `results/raw/sel-fit/`, `results/raw/sel-gpu/sigmaq-*`, `16k-*`, `ans-*`.
+Doc: `docs/kv-sparse-engine.md` section 9, with the corrections to 8.1/8.2.

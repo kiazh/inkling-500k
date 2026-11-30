@@ -1,0 +1,50 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 499995, max_keys 500322, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.2 s, allocated 3.96 GB
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  checkpoint c30: source stride 500507, target stride 500322, n_keys 499995
+  checkpoint c30: 2621.82 MB in 5.2 s
+  sel L5: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L11: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L17: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L23: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel setup 4.2 s (0 fit cache hits), frac 0.05 lambda 1.4
+== sel-audit: layer 5, 499995 keys, one visit, q0 499994 ==
+sel-audit: query from ..\results\raw\sparse-128k-final\dump\q.bin token 0 (real 24x128)
+sel-audit: r fitted from ..\results\raw\sparse-128k-final\dump\bias.bin (rank-16 bias), sink 0
+  diag h0 (kv0 j0): pq-vs-true corr 0.5569, pq top-24948 captures 0.212 of the mass, overlap 0.334
+  diag h1 (kv0 j1): pq-vs-true corr 0.4223, pq top-24948 captures 0.205 of the mass, overlap 0.188
+  diag h2 (kv0 j2): pq-vs-true corr 0.4185, pq top-24948 captures 0.579 of the mass, overlap 0.205
+  diag h3 (kv1 j0): pq-vs-true corr 0.4577, pq top-24948 captures 0.207 of the mass, overlap 0.200
+  diag h4 (kv1 j1): pq-vs-true corr 0.4773, pq top-24948 captures 0.530 of the mass, overlap 0.243
+  diag h5 (kv1 j2): pq-vs-true corr 0.3906, pq top-24948 captures 0.473 of the mass, overlap 0.192
+  diag h6 (kv2 j0): pq-vs-true corr 0.7525, pq top-24948 captures 0.476 of the mass, overlap 0.381
+  diag h7 (kv2 j1): pq-vs-true corr 0.6123, pq top-24948 captures 0.190 of the mass, overlap 0.257
+  diag h8 (kv2 j2): pq-vs-true corr 0.3953, pq top-24948 captures 0.295 of the mass, overlap 0.160
+  diag h9 (kv3 j0): pq-vs-true corr 0.5808, pq top-24948 captures 0.376 of the mass, overlap 0.269
+  diag h10 (kv3 j1): pq-vs-true corr 0.5020, pq top-24948 captures 0.761 of the mass, overlap 0.265
+  diag h11 (kv3 j2): pq-vs-true corr 0.5696, pq top-24948 captures 0.678 of the mass, overlap 0.261
+  diag h12 (kv4 j0): pq-vs-true corr 0.5350, pq top-24948 captures 0.511 of the mass, overlap 0.285
+  diag h13 (kv4 j1): pq-vs-true corr 0.5391, pq top-24948 captures 0.834 of the mass, overlap 0.258
+  diag h14 (kv4 j2): pq-vs-true corr 0.5225, pq top-24948 captures 0.771 of the mass, overlap 0.230
+  diag h15 (kv5 j0): pq-vs-true corr 0.6135, pq top-24948 captures 0.676 of the mass, overlap 0.324
+  diag h16 (kv5 j1): pq-vs-true corr 0.4655, pq top-24948 captures 0.256 of the mass, overlap 0.226
+  diag h17 (kv5 j2): pq-vs-true corr 0.5790, pq top-24948 captures 0.395 of the mass, overlap 0.294
+  diag h18 (kv6 j0): pq-vs-true corr 0.4129, pq top-24948 captures 0.269 of the mass, overlap 0.167
+  diag h19 (kv6 j1): pq-vs-true corr 0.4751, pq top-24948 captures 0.520 of the mass, overlap 0.214
+  diag h20 (kv6 j2): pq-vs-true corr 0.5594, pq top-24948 captures 0.340 of the mass, overlap 0.287
+  diag h21 (kv7 j0): pq-vs-true corr 0.5697, pq top-24948 captures 0.611 of the mass, overlap 0.275
+  diag h22 (kv7 j1): pq-vs-true corr 0.4554, pq top-24948 captures 0.111 of the mass, overlap 0.162
+  diag h23 (kv7 j2): pq-vs-true corr 0.6503, pq top-24948 captures 0.356 of the mass, overlap 0.341
+sel-audit: union 12.29% of the pool, 12.47% of all keys incl. 1028 forced
+sel-audit: out err 22.524%  cos 0.976080  p_tail 0.0564
+sel-audit: margin dense 0.0961 sparse 0.1800 ratio 1.8733
+sel-audit: maxp dense 0.1553 sparse 0.2503 | top10 dense 0.3279 sparse 0.4618
+sel-audit: CPU dense reference vs dense kernel: err 0.000%, cos 1.000000
+sel-audit: kernel vs CPU reference err 0.000%, kernel-vs-dense cos 0.976080
+sel-audit: dense 5.641 ms/visit (rec 5.676), sparse 3.184 ms/visit (rec 3.194)
+sel-audit: x8 visits  dense 45.13 ms  sparse 25.47 ms
+sel-audit: total 6.5 s

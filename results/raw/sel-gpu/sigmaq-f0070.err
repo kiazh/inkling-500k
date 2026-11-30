@@ -1,0 +1,55 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 499995, max_keys 500322, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.4 s, allocated 3.96 GB
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  checkpoint c30: source stride 500507, target stride 500322, n_keys 499995
+  checkpoint c30: 2621.82 MB in 4.6 s
+  sel qdump C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-c30.bin: 6549 tokens x 8 global visits, 72 rows per KV head per visit
+  sel L5: fit metric Sigma_q, 19647 query rows per KV head
+  sel L5: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L11: fit metric Sigma_q, 58941 query rows per KV head
+  sel L11: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L17: fit metric Sigma_q, 58941 query rows per KV head
+  sel L17: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L23: fit metric Sigma_q, 19647 query rows per KV head
+  sel L23: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel setup 14.4 s (4 fit cache hits), frac 0.07 lambda 1.4
+== sel-audit: layer 5, 499995 keys, one visit, q0 499994 ==
+sel-audit: query from ..\results\raw\sparse-128k-final\dump\q.bin token 0 (real 24x128)
+sel-audit: r fitted from ..\results\raw\sparse-128k-final\dump\bias.bin (rank-16 bias), sink 0
+  diag h0 (kv0 j0): pq-vs-true corr 0.5936, pq top-34927 captures 0.262 of the mass, overlap 0.363
+  diag h1 (kv0 j1): pq-vs-true corr 0.5066, pq top-34927 captures 0.143 of the mass, overlap 0.271
+  diag h2 (kv0 j2): pq-vs-true corr 0.4929, pq top-34927 captures 0.736 of the mass, overlap 0.279
+  diag h3 (kv1 j0): pq-vs-true corr 0.5728, pq top-34927 captures 0.354 of the mass, overlap 0.314
+  diag h4 (kv1 j1): pq-vs-true corr 0.5280, pq top-34927 captures 0.673 of the mass, overlap 0.306
+  diag h5 (kv1 j2): pq-vs-true corr 0.4923, pq top-34927 captures 0.488 of the mass, overlap 0.285
+  diag h6 (kv2 j0): pq-vs-true corr 0.8232, pq top-34927 captures 0.704 of the mass, overlap 0.547
+  diag h7 (kv2 j1): pq-vs-true corr 0.7140, pq top-34927 captures 0.309 of the mass, overlap 0.390
+  diag h8 (kv2 j2): pq-vs-true corr 0.5609, pq top-34927 captures 0.324 of the mass, overlap 0.251
+  diag h9 (kv3 j0): pq-vs-true corr 0.5685, pq top-34927 captures 0.785 of the mass, overlap 0.302
+  diag h10 (kv3 j1): pq-vs-true corr 0.5120, pq top-34927 captures 0.768 of the mass, overlap 0.324
+  diag h11 (kv3 j2): pq-vs-true corr 0.5840, pq top-34927 captures 0.440 of the mass, overlap 0.343
+  diag h12 (kv4 j0): pq-vs-true corr 0.5624, pq top-34927 captures 0.620 of the mass, overlap 0.335
+  diag h13 (kv4 j1): pq-vs-true corr 0.5700, pq top-34927 captures 0.874 of the mass, overlap 0.322
+  diag h14 (kv4 j2): pq-vs-true corr 0.5500, pq top-34927 captures 0.770 of the mass, overlap 0.281
+  diag h15 (kv5 j0): pq-vs-true corr 0.6536, pq top-34927 captures 0.821 of the mass, overlap 0.434
+  diag h16 (kv5 j1): pq-vs-true corr 0.5323, pq top-34927 captures 0.392 of the mass, overlap 0.334
+  diag h17 (kv5 j2): pq-vs-true corr 0.6597, pq top-34927 captures 0.565 of the mass, overlap 0.398
+  diag h18 (kv6 j0): pq-vs-true corr 0.4950, pq top-34927 captures 0.417 of the mass, overlap 0.281
+  diag h19 (kv6 j1): pq-vs-true corr 0.5076, pq top-34927 captures 0.538 of the mass, overlap 0.262
+  diag h20 (kv6 j2): pq-vs-true corr 0.5934, pq top-34927 captures 0.561 of the mass, overlap 0.310
+  diag h21 (kv7 j0): pq-vs-true corr 0.5775, pq top-34927 captures 0.244 of the mass, overlap 0.313
+  diag h22 (kv7 j1): pq-vs-true corr 0.5417, pq top-34927 captures 0.190 of the mass, overlap 0.256
+  diag h23 (kv7 j2): pq-vs-true corr 0.6574, pq top-34927 captures 0.378 of the mass, overlap 0.334
+sel-audit: union 16.16% of the pool, 16.33% of all keys incl. 1028 forced
+sel-audit: out err 23.199%  cos 0.973215  p_tail 0.0457
+sel-audit: margin dense 0.0961 sparse 0.1268 ratio 1.3199
+sel-audit: maxp dense 0.1553 sparse 0.1949 | top10 dense 0.3279 sparse 0.4052
+sel-audit: CPU dense reference vs dense kernel: err 0.000%, cos 1.000000
+sel-audit: kernel vs CPU reference err 0.000%, kernel-vs-dense cos 0.973215
+sel-audit: dense 5.654 ms/visit (rec 5.665), sparse 3.714 ms/visit (rec 3.713)
+sel-audit: x8 visits  dense 45.23 ms  sparse 29.72 ms
+sel-audit: total 6.1 s
