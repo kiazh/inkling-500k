@@ -9,6 +9,14 @@
 //
 // GPU part (ONE run, after the owning job releases the card):
 //   prefill-attn2.exe --shapes 16k,128k [--reps 3] [--sweep]
+//   prefill-attn2.exe --shapes 475k,128k --reps 1 --variants q4d1,q4d0,vk2
+//
+// The first GPU run found the shape bug this harness always had: a single
+// 16K-query submit is 0.7 s at 16K keys but ~10 s at 128K and ~65 s at 475K,
+// which trips the Windows TDR watchdog (2 s default) and loses the device.
+// run_attn() now splits the grid exactly like the engine's record_attn
+// (step = 64*16384/n_keys blocks, one submit each), so 128K and 475K are
+// measurable and the timing includes the production submit pattern.
 //
 // Shapes are the last chunk of a c-chunk prefill: q0 = c*16384, n_q = 16384,
 // n_keys = q0 + n_q, in the engine's q4_0 KV layout.  Synthetic data, same
@@ -53,6 +61,8 @@ const SPV_Q2D1VK2: &[u8] = include_bytes!("../../shaders/attn_prefill2_q2d1vk2.s
 
 struct Variant {
     name: &'static str,
+    /// short SPV-style tag for --variants, e.g. q4d1 == attn_prefill2_q4d1.spv
+    tag: &'static str,
     spv: &'static [u8],
     bq: usize,
     /// DEQ=0 variants must reproduce the old kernel, so they are the plumbing check
@@ -60,16 +70,16 @@ struct Variant {
 }
 
 const VARIANTS: &[Variant] = &[
-    Variant { name: "v1-old q4 BQ64", spv: SPV_OLD, bq: 64, exact: true },
-    Variant { name: "v2 q2 bk64 deq1", spv: SPV_Q2D1, bq: 32, exact: false },
-    Variant { name: "v2 q2 bk64 deq1 k2", spv: SPV_Q2D1K2, bq: 32, exact: false },
-    Variant { name: "v2 q2 bk64 deq0", spv: SPV_Q2D0, bq: 32, exact: true },
-    Variant { name: "v2 q4 bk64 deq1", spv: SPV_Q4D1, bq: 64, exact: false },
-    Variant { name: "v2 q4 bk64 deq1 k2", spv: SPV_Q4D1K2, bq: 64, exact: false },
-    Variant { name: "v2 q4 bk64 deq0", spv: SPV_Q4D0, bq: 64, exact: true },
-    Variant { name: "v2 q2 bk128 deq1", spv: SPV_Q2D1B128, bq: 32, exact: false },
-    Variant { name: "v2 q2 bk64 deq1 nosplit", spv: SPV_Q2D1NS, bq: 32, exact: false },
-    Variant { name: "v2 q2 deq1 vfold k2", spv: SPV_Q2D1VK2, bq: 32, exact: false },
+    Variant { name: "v1-old q4 BQ64", tag: "old", spv: SPV_OLD, bq: 64, exact: true },
+    Variant { name: "v2 q2 bk64 deq1", tag: "q2d1", spv: SPV_Q2D1, bq: 32, exact: false },
+    Variant { name: "v2 q2 bk64 deq1 k2", tag: "q2d1k2", spv: SPV_Q2D1K2, bq: 32, exact: false },
+    Variant { name: "v2 q2 bk64 deq0", tag: "q2d0", spv: SPV_Q2D0, bq: 32, exact: true },
+    Variant { name: "v2 q4 bk64 deq1", tag: "q4d1", spv: SPV_Q4D1, bq: 64, exact: false },
+    Variant { name: "v2 q4 bk64 deq1 k2", tag: "q4d1k2", spv: SPV_Q4D1K2, bq: 64, exact: false },
+    Variant { name: "v2 q4 bk64 deq0", tag: "q4d0", spv: SPV_Q4D0, bq: 64, exact: true },
+    Variant { name: "v2 q2 bk128 deq1", tag: "q2d1b128", spv: SPV_Q2D1B128, bq: 32, exact: false },
+    Variant { name: "v2 q2 bk64 deq1 nosplit", tag: "q2d1ns", spv: SPV_Q2D1NS, bq: 32, exact: false },
+    Variant { name: "v2 q2 deq1 vfold k2", tag: "vk2", spv: SPV_Q2D1VK2, bq: 32, exact: false },
 ];
 
 #[repr(C)]
@@ -544,6 +554,21 @@ fn main() -> Result<()> {
     let want_sweep = args.iter().any(|a| a == "--sweep");
     let plan_only = args.iter().any(|a| a == "--plan");
     let shape_arg = get("--shapes").unwrap_or_else(|| "16k,128k".to_string());
+    // --variants q4d1,q4d0,vk2 : GPU-run a subset (the old kernel is always the
+    // reference). Keeps the 475K run inside a sane window after the 16K screen.
+    let only = get("--variants");
+    let variants: Vec<&Variant> = VARIANTS
+        .iter()
+        .filter(|v| {
+            v.name.starts_with("v1-old")
+                || only.as_deref().map_or(true, |s| {
+                    s.split(',').any(|t| {
+                        let t = t.trim();
+                        !t.is_empty() && (v.tag == t || v.name.contains(t))
+                    })
+                })
+        })
+        .collect();
 
     // the CPU proof runs first, on every invocation
     cpu_selftest()?;
@@ -670,14 +695,14 @@ fn main() -> Result<()> {
 
         // reference: the kernel that produced run69
         let mut pipes: Vec<Pipe> = Vec::new();
-        for v in VARIANTS {
+        for v in &variants {
             pipes.push(gpu.pipe(v.spv, 7, 60)?);
         }
-        for (p, v) in pipes.iter().zip(VARIANTS) {
+        for (p, v) in pipes.iter().zip(&variants) {
             gpu.bind(p, &[&set.q, &set.k, &set.v, &set.r, &set.rb, &set.sink, &set.out]);
             let _ = v;
         }
-        let nblocks_ref = (nq + VARIANTS[0].bq - 1) / VARIANTS[0].bq;
+        let nblocks_ref = (nq + variants[0].bq - 1) / variants[0].bq;
         run_attn(&gpu, &pipes[0], &push, nblocks_ref)?;
         let reference = bytes_to_f32(&gpu.download(&set.out, (nq * NH * HD * 4) as u64)?);
 
@@ -690,7 +715,7 @@ fn main() -> Result<()> {
         let mut best_rate = 0.0f64;
         let mut best_name = "";
         let mut plumbing_ok = true;
-        for (i, v) in VARIANTS.iter().enumerate() {
+        for (i, v) in variants.iter().enumerate() {
             let nb = (nq + v.bq - 1) / v.bq;
             let ms = best_ms(&gpu, &pipes[i], &push, nb, reps)?;
             let got = bytes_to_f32(&gpu.download(&set.out, (nq * NH * HD * 4) as u64)?);
@@ -720,9 +745,21 @@ fn main() -> Result<()> {
             let wall = attn_min + (RUN69_WALL_MIN - RUN69_ATTN_MIN);
             let speed = RUN69_ATTN_MIN / attn_min;
             println!(
-                "  {:<26} -> 500K global attention {:.1} min, prefill ~{:.1} min ({:.2}x attention)",
-                "", attn_min, wall, speed
+                "  {:<26} -> schedule projection from this shape's rate: attention {:.1} min, prefill {:.1} min",
+                "", attn_min, wall
             );
+            if shape == "475k" {
+                // 475K is the marginal chunk, so its rate is the one that
+                // reproduces run69: v1-old at ~1.47 TFLOP/s gives ~139 min of
+                // attention, against the 136.5 min inferred from the 151.7-min
+                // wall. The 16K schedule line is 1.5x optimistic for exactly
+                // that reason and is NOT the projection basis.
+                let wall_rel = (RUN69_WALL_MIN - RUN69_ATTN_MIN) + RUN69_ATTN_MIN / speed;
+                println!(
+                    "  {:<26} -> PROJECTION (run69-relative, 475K rate): prefill {:.1} min ({:.2}x vs 151.7)",
+                    "", wall_rel, RUN69_WALL_MIN / wall_rel
+                );
+            }
         }
         if !plumbing_ok {
             bail!("a DEQ=0 control variant did not reproduce the old kernel");
@@ -750,6 +787,11 @@ fn main() -> Result<()> {
                 );
                 k *= 2;
             }
+        }
+        // Buf has no Drop: free this shape's buffers before the next one, or a
+        // 3-shape run leaks ~2.6 GB and competes with whatever else is resident.
+        for b in [&set.q, &set.k, &set.v, &set.r, &set.rb, &set.sink, &set.out] {
+            gpu.destroy_buffer(b);
         }
     }
 

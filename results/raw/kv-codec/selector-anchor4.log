@@ -1,0 +1,17 @@
+loaded 3.5s
+  kv0 fit
+  kv1 fit
+  kv2 fit
+  kv3 fit
+  kv4 fit
+  kv5 fit
+  kv6 fit
+  kv7 fit
+pq88w ready 53.9s
+pq88w                    f=0.050 mean  7.367% p90  16.15% p99  31.25% worst  68.71% union 11.29%
+pq88w                    f=0.100 mean  4.597% p90  10.68% p99  21.43% worst  66.46% union 20.75%
+pq88w+tail               f=0.030 mean  5.924% p90  11.20% p99  21.98% worst  69.17% union  7.11%
+pq88w+tail               f=0.040 mean  4.964% p90   9.47% p99  18.99% worst  69.12% union  9.24%
+pq88w+tail               f=0.050 mean  4.278% p90   8.40% p99  17.03% worst  68.67% union 11.29%
+pq88w+tail               f=0.060 mean  3.759% p90   7.48% p99  15.58% worst  68.09% union 13.29%
+total 344.9s

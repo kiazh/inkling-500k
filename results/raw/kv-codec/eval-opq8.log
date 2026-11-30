@@ -1,0 +1,14 @@
+
+=== OPQ 8x8 = 8 B uniform ===
+opq8x8                   f=0.040 mean  7.476% p90  16.47% p99  32.08% worst  48.40% union  9.02%
+opq8x8                   f=0.050 mean  6.589% p90  14.69% p99  29.15% worst  44.75% union 11.04%
+opq8x8                   f=0.060 mean  5.896% p90  13.33% p99  26.90% worst  41.68% union 13.00%
+opq8x8                   f=0.080 mean  4.856% p90  11.38% p99  23.44% worst  36.35% union 16.76%
+opq8x8                   f=0.100 mean  4.104% p90   9.80% p99  20.46% worst  32.11% union 20.34%
+opq8x8+tail              f=0.020 mean  6.042% p90  11.29% p99  21.20% worst  32.64% union  4.78%
+opq8x8+tail              f=0.030 mean  4.824% p90   9.08% p99  17.92% worst  26.45% union  6.94%
+opq8x8+tail              f=0.040 mean  4.019% p90   7.68% p99  15.64% worst  21.82% union  9.02%
+opq8x8+tail              f=0.050 mean  3.437% p90   6.71% p99  13.80% worst  19.39% union 11.04%
+opq8x8+tail              f=0.060 mean  3.000% p90   6.00% p99  12.19% worst  16.61% union 13.00%
+opq8x8+tail              f=0.080 mean  2.381% p90   5.13% p99  10.70% worst  15.15% union 16.76%
+total 163.3s

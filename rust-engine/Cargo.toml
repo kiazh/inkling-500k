@@ -107,3 +107,8 @@ path = "src/bin/control-test.rs"
 [[bin]]
 name = "attn-refine"
 path = "src/bin/attn-refine.rs"
+
+[[bin]]
+name = "wht-bench"
+path = "src/bin/wht-bench.rs"
+

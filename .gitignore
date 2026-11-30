@@ -20,3 +20,5 @@ atomic-vulkan.zip
 .gpu-owner-*
 wt-scoreplane/
 wt-*/
+*.npy
+results/raw/kv-codec/cache/

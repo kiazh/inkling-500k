@@ -1,0 +1,50 @@
+KV basis: 1 (WHT-128)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16708, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 57.4 s, allocated 1.48 GB
+  bank plan: pin 4.26 GB, tail 26 slots/layer 1.54 GB, host store 3.30 GB
+  bank: 4 / 24 layers, host store 0.49 GB, 23 s
+  bank: 8 / 24 layers, host store 0.95 GB, 47 s
+  bank: 12 / 24 layers, host store 1.52 GB, 70 s
+  bank: 16 / 24 layers, host store 1.96 GB, 92 s
+  bank: 20 / 24 layers, host store 2.67 GB, 115 s
+  bank: 24 / 24 layers, host store 3.30 GB, 124 s
+  bank ready: 3.30 GB host store written, 124 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 181.3 s, allocated 10.58 GB
+== loading q16wht (16384 tokens) ==
+  checkpoint q16wht: source stride 32768, target stride 16708, n_keys 16384
+  checkpoint q16wht: 226.99 MB in 8.2 s
+  allocated 10.58 GB total; host store 3.30 GB; device-local ~7.28 GB
+
+== q1/1 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=11
+  question prefill 36 tok: TTFT 24790 ms, first answer tok 371
+  decode 29/256: 46.9 ms, rec 4.1 ms, 10.13 tok/s mean, cold 38.0 MB/tok
+The user is asking a specific question about the text Leo Tolstoy's War and Peace. I need to find who suggested to Prince Vasili that Anatole should Anatole Anatole Anatole should marry Princess Mary Bolkonskaya.
+
+  decode 61/256: 44.1 ms, rec 1.6 ms, 13.81 tok/s mean, cold 31.6 MB/tok
+Let me look at the text. In CHAPTER I, Anna Pavlovna Scherer says:
+
+  decode 93/256: 44.1 ms, rec 1.4 ms, 15.65 tok/s mean, cold 27.1 MB/tok
+  decode 125/256: 43.1 ms, rec 1.9 ms, 16.85 tok/s mean, cold 22.4 MB/tok
+  decode 157/256: 43.7 ms, rec 1.5 ms, 17.67 tok/s mean, cold 19.1 MB/tok
+  decode 189/256: 43.5 ms, rec 6.4 ms, 18.20 tok/s mean, cold 16.7 MB/tok
+  decode 221/256: 43.5 ms, rec 5.7 ms, 18.42 tok/s mean, cold 15.1 MB/tok
+  decode 253/256: 43.3 ms, rec 3.0 ms, 18.61 tok/s mean, cold 13.8 MB/tok
+  decode 255/256: 43.9 ms, rec 4.9 ms, 18.62 tok/s mean, cold 13.7 MB/tok
+  answer 256 tok (255 decode after the first) in 13.70 s = 18.62 tok/s; p50 44 ms p95 47 ms
+  cache: hits 110481 misses 1647 evictions 1023 cold 3992.18 MB (13.63 MB/tok)
+transcript: ..\results\raw\wht\after256.txt
+"Have you never thought of Anatole Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole Anatole should Anatole Anatole Anatole should Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole 

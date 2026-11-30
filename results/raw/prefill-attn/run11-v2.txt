@@ -1,0 +1,38 @@
+== CPU selftest (no device) ==
+  segment proof: 924831972 (query,key) pairs, A/B have no future key, A has no in-range bias  PASS
+  16-lane dim map: all 128 dims covered once, cluster sum == full dot (worst 0.0e0)  PASS
+  nibble dot: 16 lanes x 20000 random q4 keys, worst rel err 0.00e0  PASS
+  bias scale fold: worst err 3.23e-8 of the term magnitude  PASS
+  all CPU checks PASS
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+
+GPU: AMD Radeon RX 6700  reps=1 shapes=475k,128k,16k
+synthetic q4 KV in the engine layout; one global layer; causal pairs counted exactly
+
+500K schedule: 12.3 PFLOP of global attention over 31 chunks (8 visits)
+run69 implies 136.5 min of global attention inside a 151.7 min prefill
+
+== shape 475k : q0=475136 n_q=16384 n_keys=491520 (one global layer, 97.31 TFLOP) ==
+  data generated in 0.89 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64    59269.1     1.642      8.02 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 124.7 min, prefill 139.9 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 139.9 min (1.08x vs 151.7)
+  v2 q4 bk64 deq1                   64    45051.6     2.160     10.55 1.0000000  max_abs=1.70e-6
+                             -> schedule projection from this shape's rate: attention 94.8 min, prefill 110.0 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 110.0 min (1.38x vs 151.7)
+  v2 q4 bk64 deq0                   64    47209.7     2.061     10.07 1.0000000  max_abs=4.17e-7 exact-path
+                             -> schedule projection from this shape's rate: attention 99.4 min, prefill 114.6 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 114.6 min (1.32x vs 151.7)
+  v2 q2 deq1 vfold k2               32    54205.9     1.795     17.53 1.0000000  max_abs=4.94e-5
+                             -> schedule projection from this shape's rate: attention 114.1 min, prefill 129.3 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 129.3 min (1.17x vs 151.7)
+  best: v2 q4 bk64 deq1 at 2.160 TFLOP/s
+
+== shape 128k : q0=114688 n_q=16384 n_keys=131072 (one global layer, 24.74 TFLOP) ==
+  data generated in 0.39 s

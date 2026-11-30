@@ -1,0 +1,153 @@
+{
+ "trace": "results\\raw\\expert-pin\\synthetic.trace",
+ "tail_slots": 26,
+ "mode": "freq-recency",
+ "half_life": 256.0,
+ "bank_budget": 4750000000,
+ "pin_bytes": 3272146352,
+ "tail_bytes": 1472922048,
+ "slack_bytes": 737296,
+ "bank_bytes": 4745068400,
+ "pinned_per_layer": [
+  63,
+  58,
+  62,
+  59,
+  56,
+  62,
+  63,
+  65,
+  52,
+  61,
+  57,
+  59,
+  59,
+  59,
+  61,
+  56,
+  59,
+  62,
+  59,
+  61,
+  54,
+  47,
+  47,
+  47
+ ],
+ "out_of_sample": {
+  "tokens": 2,
+  "hits": 386,
+  "misses": 382,
+  "evictions": 0,
+  "hit_pct": 50.260416666666664,
+  "cold_mb": 914.873848,
+  "cold_mb_tok": 457.436924,
+  "cold_mb_tok_p50": 498.494272
+ },
+ "sampled_in_sample": {
+  "tokens": 8,
+  "hits": 2462,
+  "misses": 610,
+  "evictions": 37,
+  "hit_pct": 80.14322916666667,
+  "cold_mb": 1449.780616,
+  "cold_mb_tok": 181.222577,
+  "cold_mb_tok_p50": 325.141024
+ },
+ "sampled_decode": {
+  "tokens": 8,
+  "hits": 2462,
+  "misses": 610,
+  "evictions": 37,
+  "hit_pct": 80.14322916666667,
+  "cold_mb": 1449.780616,
+  "cold_mb_tok": 181.222577,
+  "cold_mb_tok_p50": 325.141024
+ },
+ "sweep": [
+  {
+   "bank_gb": 4.75,
+   "pin_gb": 3.272146352,
+   "hit_pct": 80.14322916666667,
+   "cold_mb_tok": 181.222577
+  },
+  {
+   "bank_gb": 5.0,
+   "pin_gb": 3.522720616,
+   "hit_pct": 83.72395833333333,
+   "cold_mb_tok": 149.900794
+  },
+  {
+   "bank_gb": 5.25,
+   "pin_gb": 3.771635984,
+   "hit_pct": 87.17447916666667,
+   "cold_mb_tok": 118.786373
+  },
+  {
+   "bank_gb": 5.5,
+   "pin_gb": 4.022168732,
+   "hit_pct": 90.39713541666667,
+   "cold_mb_tok": 87.4697795
+  },
+  {
+   "bank_gb": 5.75,
+   "pin_gb": 4.272825948,
+   "hit_pct": 94.04296875,
+   "cold_mb_tok": 56.1376275
+  },
+  {
+   "bank_gb": 6.0,
+   "pin_gb": 4.522363384,
+   "hit_pct": 97.39583333333333,
+   "cold_mb_tok": 24.945448
+  },
+  {
+   "bank_gb": 6.25,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  },
+  {
+   "bank_gb": 6.5,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  },
+  {
+   "bank_gb": 6.75,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  },
+  {
+   "bank_gb": 7.0,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  },
+  {
+   "bank_gb": 7.25,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  },
+  {
+   "bank_gb": 7.5,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  },
+  {
+   "bank_gb": 8.0,
+   "pin_gb": 4.721926968,
+   "hit_pct": 100.0,
+   "cold_mb_tok": 0.0
+  }
+ ],
+ "bank_gb_for_98": {
+  "bank_gb": 6.25,
+  "pin_gb": 4.721926968,
+  "hit_pct": 100.0,
+  "cold_mb_tok": 0.0
+ }
+}

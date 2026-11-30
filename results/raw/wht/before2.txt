@@ -11,8 +11,8 @@
 The user is asking a specific factual question about the text. I need to find who suggested to Prince Vasili that Anatole should Anatole marry Prin
 ```
 
-- question 36 tokens, answer 32; TTFT 1570 ms
-- decode 1.20 s = 25.74 tok/s; p50 34 ms, p95 40 ms
-- cache: hits 25265, misses 847, evictions 233, cold 2059.25 MB (29.84 MB/tok)
+- question 36 tokens, answer 32; TTFT 4112 ms
+- decode 3.71 s = 8.36 tok/s; p50 45 ms, p95 48 ms
+- cache: hits 25092, misses 1020, evictions 398, cold 2456.64 MB (35.60 MB/tok)
 - KV +0.17 MB, end pos 16452; allocated 10.58 GB
 

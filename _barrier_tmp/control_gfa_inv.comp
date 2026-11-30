@@ -1,0 +1,66 @@
+#version 450
+
+// Fused loop-control tail: sum the two 64-wide down-projection halves, project
+// through gain and forget, and apply in one workgroup per row.
+//
+//   x[r]  = a[r] + b[r]                       (was add_rows)
+//   gs    = dot(gain[row], x)                 (was f32_gemv)
+//   fs    = dot(forget[row], x)               (was f32_gemv)
+//   o[i]  = cur[i] - tanh(inv*fs)*cur[i] + tanh(inv*gs)*msg[i]
+//
+// The two dots use the same 16 vec4 partials and the same binary tree as
+// f32_gemv.comp (st=32 and st=16 are no-ops because lanes 16..63 are zero), and
+// the apply is the same expression as control_apply_inv.comp, so the result is
+// bit-identical to add -> gain -> forget -> apply.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer WG { vec4 wg[]; };
+layout(binding = 1) readonly buffer WF { vec4 wf[]; };
+layout(binding = 2) readonly buffer A { vec4 a[]; };
+layout(binding = 3) readonly buffer B { vec4 b[]; };
+layout(binding = 4) readonly buffer C { float cur[]; };
+layout(binding = 5) readonly buffer M { float msg[]; };
+layout(binding = 6) readonly buffer I { float inv[]; };
+layout(binding = 7) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_cols;
+} p;
+
+shared float rg[16];
+shared float rf[16];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint n4 = p.n_cols / 4u;
+    if (row >= p.n_rows) { return; }
+    float g = 0.0;
+    float f = 0.0;
+    if (tid < 16u && tid < n4) {
+        g = dot(wg[row * n4 + tid], a[tid] + b[tid]);
+    }
+    if (tid >= 32u && tid < 48u && (tid - 32u) < n4) {
+        f = dot(wf[row * n4 + (tid - 32u)], a[tid - 32u] + b[tid - 32u]);
+    }
+    if (tid < 16u) { rg[tid] = g; }
+    if (tid >= 32u && tid < 48u) { rf[tid - 32u] = f; }
+    barrier();
+    if (tid == 0u) {
+        float s0 = (rg[0] + rg[8]) + (rg[4] + rg[12]);
+        float s1 = (rg[1] + rg[9]) + (rg[5] + rg[13]);
+        float s2 = (rg[2] + rg[10]) + (rg[6] + rg[14]);
+        float s3 = (rg[3] + rg[11]) + (rg[7] + rg[15]);
+        float gs = (s0 + s2) + (s1 + s3);
+        float t0 = (rf[0] + rf[8]) + (rf[4] + rf[12]);
+        float t1 = (rf[1] + rf[9]) + (rf[5] + rf[13]);
+        float t2 = (rf[2] + rf[10]) + (rf[6] + rf[14]);
+        float t3 = (rf[3] + rf[11]) + (rf[7] + rf[15]);
+        float fs = (t0 + t2) + (t1 + t3);
+        float s = inv[0];
+        float tg = tanh(s * gs);
+        float tf = tanh(s * fs);
+        o[row] = cur[row] - tf * cur[row] + tg * msg[row];
+    }
+}

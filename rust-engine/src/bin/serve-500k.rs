@@ -2948,6 +2948,10 @@ mod engine {
         let decode_n: usize = arg_val(&args, "--decode").unwrap_or_else(|| "256".into()).parse()?;
         let temp: f32 = arg_val(&args, "--temp").unwrap_or_else(|| "0.6".into()).parse()?;
         let top_p: f32 = arg_val(&args, "--top-p").unwrap_or_else(|| "1.0".into()).parse()?;
+        // Fixed by default: the sampler stream is part of the A/B protocol
+        // (docs/plan-50.md). --seed only changes it deliberately.
+        let seed: u64 = arg_val(&args, "--seed").and_then(|v| v.parse().ok())
+            .unwrap_or(0x9e37_79b9_7f4a_7c15);
         let qpath = arg_val(&args, "--questions").ok_or_else(|| anyhow::anyhow!("--questions <tsv> required"))?;
         let plan_path = PathBuf::from(arg_val(&args, "--plan").unwrap_or_else(|| r"..\fixtures\serve-500k-expert-plan.txt".into()));
         let out_path = PathBuf::from(arg_val(&args, "--out").unwrap_or_else(|| r"..\results\raw\serve-500k\transcript.txt".into()));
@@ -2976,7 +2980,7 @@ mod engine {
             let doc_turn = flag(&args, "--doc-turn");
             let st = chat::SpecialTokens::from_vocab(&cv).map_err(|x| anyhow::anyhow!(x))?;
             force3 = st.force_end_of_thinking();
-            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p} doc_turn {doc_turn}",
+            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p} seed {seed:#x} doc_turn {doc_turn}",
                 cc.effort, force3);
             for q in questions.iter_mut() {
                 // Segments with special ids inserted directly: the markers must
@@ -3493,13 +3497,13 @@ mod engine {
         transcript.push_str("# serve-500k transcript — 4 GiB GPU expert bank\n\n");
         transcript.push_str(&format!("- model: `{path}`\n- checkpoint: `{}` tag `{}`, document {ctx} tokens\n", ckpt_dir.display(), ckpt_tag));
         transcript.push_str(&format!("- max_keys {max_keys}, decode {decode_n}, sampler: {}\n- fast attention: {}\n\n",
-            if temp > 0.0 { format!("temp {temp} top_p {top_p} (sampled)") } else { "greedy (temp 0)".to_string() },
+            if temp > 0.0 { format!("temp {temp} top_p {top_p} seed {seed:#x} (sampled)") } else { "greedy (temp 0)".to_string() },
             fast_report));
         let mut jsonl = String::new();
         let mut pos = ctx;
         let mut token_idx = 0usize;
         let mut stream = detok;
-        let mut rng: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut rng: u64 = seed;
         let mut recent: Vec<u32> = Vec::new();
         let logits_hash = flag(&args, "--logits-hash");
 
