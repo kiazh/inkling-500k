@@ -83,11 +83,6 @@ fn tail_slots() -> usize {
     const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024 - 256 * 1024 * 1024;
     // INKLING_BANK_MB overrides the bank size for command-count runs and for
     // fitting beside another process. It does not change the graph's shape.
-    fn bank_budget() -> u64 {
-        std::env::var("INKLING_BANK_MB").ok().and_then(|s| s.parse::<u64>().ok())
-            .map(|m| m * 1024 * 1024).unwrap_or(BANK_BUDGET)
-    }
-
     const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
     const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
     const STATS_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_stats_reduce.spv");
@@ -128,6 +123,11 @@ fn tail_slots() -> usize {
 
     static RPT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     static RPT_BIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+    // last token's command counts, set by record_token
+    static TOK_DIS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static TOK_BAR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static TOK_BAR_SKIP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static TOK_COPY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     const R_NORMS: u32 = 0; const R_Q: u32 = 1; const R_K: u32 = 2; const R_V: u32 = 3;
     const R_REL: u32 = 4; const R_SINK: u32 = 5; const R_GATE: u32 = 6; const R_HEADQR: u32 = 7;
@@ -1069,18 +1069,20 @@ fn tail_slots() -> usize {
             eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
         let msg_pipe = if pass == 1 { &cg.msg_p1[j] } else { &cg.msg_p2[j] };
         gpu.dispatch(cmd, msg_pipe, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
-        gpu.barrier(cmd);
         if j < 3 {
             // SWA mixes one plane and every control starts from it; the global
             // layers mix one plane per control (llama inkling2.cpp:326).
+            // The copy reads dmix and the message wrote dpost: independent, so
+            // one barrier covers both.
             let row = if l.is_swa { 0 } else { j };
             gpu.cmd_copy(cmd, &acts.dmix, (row * m * 2304 * 4) as u64, &acts.dfin, 0,
                 (m * 2304 * 4) as u64);
-            gpu.barrier(cmd);
         }
+        gpu.barrier(cmd);
+        // pair reads dfin/dpost and writes dinv; down_cur reads dfin and
+        // down_msg reads dpost. No buffer is written and read in the group.
         let pp = PairInvPush { n: 2304, n_tokens: m as u32, eps: l.eps };
         gpu.dispatch(cmd, &cg.pair, bytemuck::bytes_of(&pp), (m as u32, 1, 1));
-        gpu.barrier(cmd);
         if !dv.ctrl.is_empty() {
             dense_or_old(gpu, cmd, &dv.ctrl[j * 4], &cg.down_cur[j], m);
             dense_or_old(gpu, cmd, &dv.ctrl[j * 4 + 1], &cg.down_msg[j], m);
@@ -1374,6 +1376,8 @@ fn tail_slots() -> usize {
         let cp = ConvPush { n_ch: NKV_ROWS as u32, n_heads: NKV as u32, n_tokens: m as u32,
             inv_scale: if l.is_swa { 1.0 / 5.0f32.sqrt() } else { 1.0 / 3.0 },
             has_dyn: if l.is_swa { 0 } else { 1 } };
+        // head_q/head_r write dnq/drc; conv_k/conv_v read dnk/dnv. Disjoint, so
+        // they share the barrier that publishes all four.
         for _ in 0..rn(R_CONV) {
         gpu.dispatch(cmd, &l.p_conv_k, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
         gpu.dispatch(cmd, &l.p_conv_v, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
@@ -1755,13 +1759,14 @@ fn tail_slots() -> usize {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         if token_idx == 0 { let _ = m1_take_gemm(); }
-        unsafe {
-            gpu.device.cmd_fill_buffer(cmd, acts.prev.buffer, 0, acts.prev.size, 0);
-            for b in &acts.blocks {
-                gpu.device.cmd_fill_buffer(cmd, b.buffer, 0, b.size, 0);
-            }
-            gpu.device.cmd_fill_buffer(cmd, bank.counters.buffer, 0, 16, 0);
+        use std::sync::atomic::Ordering as O;
+        let c0 = (gpu::DISPATCHES.load(O::Relaxed), gpu::BARRIERS.load(O::Relaxed),
+            gpu::BARRIERS_SKIPPED.load(O::Relaxed), gpu::COPIES.load(O::Relaxed));
+        gpu.cmd_fill(cmd, &acts.prev, 0, acts.prev.size, 0);
+        for b2 in &acts.blocks {
+            gpu.cmd_fill(cmd, b2, 0, b2.size, 0);
         }
+        gpu.cmd_fill(cmd, &bank.counters, 0, 16, 0);
         gpu.cmd_copy(cmd, x0h, 0, &acts.x0, 0, 9216);
         gpu.barrier(cmd);
         for vi in 0..chain.visits.len() {
@@ -1829,6 +1834,10 @@ fn tail_slots() -> usize {
             eprintln!("m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 \
                 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)");
         }
+        TOK_DIS.store(gpu::DISPATCHES.load(O::Relaxed) - c0.0, O::Relaxed);
+        TOK_BAR.store(gpu::BARRIERS.load(O::Relaxed) - c0.1, O::Relaxed);
+        TOK_BAR_SKIP.store(gpu::BARRIERS_SKIPPED.load(O::Relaxed) - c0.2, O::Relaxed);
+        TOK_COPY.store(gpu::COPIES.load(O::Relaxed) - c0.3, O::Relaxed);
     }
 
     // ---------------------------------------------------------------- questions
@@ -3589,6 +3598,13 @@ fn tail_slots() -> usize {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
                 tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
                     base_pos, base_tok, attn_mode)?;
+                if flag(&args, "--count-commands") {
+                    use std::sync::atomic::Ordering as CO;
+                    eprintln!("count-commands/token (mode {attn_mode}): dispatch {} barrier {} skipped-empty {} copy {}",
+                        TOK_DIS.load(CO::Relaxed), TOK_BAR.load(CO::Relaxed),
+                        TOK_BAR_SKIP.load(CO::Relaxed), TOK_COPY.load(CO::Relaxed));
+                    return Ok(());
+                }
                 tp.commit(&gpu, &xs)?;
             }
             for step in 0..total_steps {
@@ -3702,6 +3718,11 @@ fn tail_slots() -> usize {
             let cold_mb = ctot[3] as f64 * 4.0 / 1e6;
             eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
                 n_dec as f64 - 1.0, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95));
+            eprintln!("  commands/token: dispatch {} barrier {} (skipped empty {}) copy {}",
+                TOK_DIS.load(std::sync::atomic::Ordering::Relaxed),
+                TOK_BAR.load(std::sync::atomic::Ordering::Relaxed),
+                TOK_BAR_SKIP.load(std::sync::atomic::Ordering::Relaxed),
+                TOK_COPY.load(std::sync::atomic::Ordering::Relaxed));
             eprintln!("  cache: hits {} misses {} evictions {} cold {:.2} MB ({:.2} MB/tok)",
                 ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64);
             transcript.push_str(&format!("## {} — {}\n\n```\n{}\n```\n\n", q.id, q.text, text.trim()));
@@ -3755,3 +3776,7 @@ fn tail_slots() -> usize {
 }
 
 fn main() -> anyhow::Result<()> { engine::serve_main() }
+
+
+
+
