@@ -28,9 +28,9 @@ const NH: usize = 24;
 const NKV: usize = 8;
 const HD: usize = 128;
 const ROW_B: usize = 80; // one tensor's row for one key
-const CHUNK: usize = 8192;
+const CHUNK: usize = 2048;
 const STRIDE: usize = 64;         // subsample for the threshold: 129K/64 = 2018 points
-const FRAC: f32 = 0.05 * 1.10;    // f=5% with 10% headroom against sample error
+const FRAC: f32 = 0.05 * 1.10;    // f=5% with 10% headroom against sample error (env FRAC overrides)
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -152,9 +152,11 @@ struct PqCache {
 }
 fn load_pq(path: &str) -> PqCache {
     let b = std::fs::read(path).unwrap_or_else(|e| panic!("pq cache {path}: {e}"));
-    assert_eq!(&b[0..8], b"RFQP1\0\0\0", "bad pq cache magic");
+    assert_eq!(&b[0..8], b"RFQP2\0\0\0", "bad pq cache magic");
     let nmax = u64::from_le_bytes(b[8..16].try_into().unwrap()) as usize;
-    let mut o = 16usize;
+    let bits = u32::from_le_bytes(b[16..20].try_into().unwrap());
+    assert_eq!(bits, 8, "this scan kernel implements the 8-bit sketch only");
+    let mut o = 20usize;
     let mut whiten = vec![0.0f32; NKV * HD * HD];
     for x in whiten.iter_mut() {
         *x = f64::from_le_bytes(b[o..o + 8].try_into().unwrap()) as f32;
@@ -278,35 +280,38 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     gpu.bind(&pscn, &[&codes, &lut, &idxb, &biasb, &thr, &selb, &cntb]);
 
     let lp = LutPush { n_split: 8, ksub: 256, dim: 16, hd: 128, scale: d.scale };
+    let frac_v: f32 = std::env::var("FRAC").ok().and_then(|s| s.parse().ok()).unwrap_or(FRAC);
     // One submission for all tokens: per token the whole selection is three
     // dispatches (LUT over 24 heads, thresholds over 24 heads, scan over
     // 8 KV heads x chunks). The first version submitted and waited per token and
     // measured 4.46 ms/token, which was 135 us of dispatch latency per launch,
     // not bandwidth. Stage masks let the fixed cost (LUT + thresholds, which do
     // not scale with keys) be separated from the marginal scan cost.
-    let pass_all = |stages: u32| -> Result<()> {
+    let pass_t = |t: usize, stages: u32| -> Result<()> {
+        let n = d.valid[t];
+        let ch = n.div_ceil(CHUNK);
         gpu.run(|cmd| {
-            for t in 0..d.nt {
-                let n = d.valid[t];
-                let ch = n.div_ceil(CHUNK);
-                if stages & 1 != 0 {
-                    gpu.dispatch(cmd, &plut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
-                    gpu.barrier(cmd);
-                }
-                if stages & 2 != 0 {
-                    let tp = ThrPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
-                        stride: STRIDE as u32, t: t as u32, nkv_t: d.nkv_t as u32, frac: FRAC };
-                    gpu.dispatch(cmd, &pthr, bytemuck::bytes_of(&tp), (NH as u32, 1, 1));
-                    gpu.barrier(cmd);
-                }
-                if stages & 4 != 0 {
-                    let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
-                        n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: 0 };
-                    gpu.dispatch(cmd, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, ch as u32, 1));
-                    gpu.barrier(cmd);
-                }
+            if stages & 1 != 0 {
+                gpu.dispatch(cmd, &plut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
+                gpu.barrier(cmd);
+            }
+            if stages & 2 != 0 {
+                let tp = ThrPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
+                    stride: STRIDE as u32, t: t as u32, nkv_t: d.nkv_t as u32, frac: frac_v };
+                gpu.dispatch(cmd, &pthr, bytemuck::bytes_of(&tp), (NH as u32, 1, 1));
+                gpu.barrier(cmd);
+            }
+            if stages & 4 != 0 {
+                let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
+                    n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: 0 };
+                gpu.dispatch(cmd, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, ch as u32, 1));
+                gpu.barrier(cmd);
             }
         })
+    };
+    let pass_all = |stages: u32| -> Result<()> {
+        for t in 0..d.nt { pass_t(t, stages)?; }
+        Ok(())
     };
     let time_mask = |mask: u32| -> Result<f64> {
         let mut b = f64::INFINITY;
@@ -324,10 +329,21 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     println!("  stages: lut {t_lut:.3} ms/token, thresholds {t_thr:.3}, scan {t_scn:.3} (fixed {:.3})",
         t_lut + t_thr);
 
-    let cnt = gpu.download(&cntb, (NKV * n_chunks * 4) as u64)?;
-    let cnt: Vec<u32> = cnt.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
-    let all = gpu.download(&selb, (NKV * n_chunks * CHUNK * 4) as u64)?;
-    let all: Vec<u32> = all.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+    // Capture one token at a time: sel/cnt are per-token buffers, so a batched
+    // pass leaves only the last token's selection on the device. (That bug cost
+    // a 21.3% vs 4.41% correctness reading at an identical 11.5% union - the
+    // union size is not a check on the keys.)
+    let mut cnt_all: Vec<u32> = Vec::with_capacity(d.nt * n_chunks * NKV);
+    let mut sel_all: Vec<u32> = Vec::new();
+    for t in 0..d.nt {
+        pass_t(t, 7)?;
+        let c = gpu.download(&cntb, (NKV * n_chunks * 4) as u64)?;
+        cnt_all.extend(c.chunks_exact(4).map(|x| u32::from_le_bytes(x.try_into().unwrap())));
+        let s = gpu.download(&selb, (NKV * n_chunks * CHUNK * 4) as u64)?;
+        sel_all.extend(s.chunks_exact(4).map(|x| u32::from_le_bytes(x.try_into().unwrap())));
+    }
+    let cnt = &cnt_all;
+    let all = &sel_all;
 
     let mut sel_out: Vec<Vec<u32>> = vec![Vec::new(); d.nt * NKV];
     let mut tot = 0usize;
@@ -339,8 +355,8 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
         for kv in 0..NKV {
             let mut v = Vec::new();
             for c in 0..ch {
-                let n_c = cnt[kv * n_chunks + c] as usize;
-                let base = (kv * n_chunks + c) * CHUNK;
+                let n_c = cnt[t * NKV * n_chunks + kv * n_chunks + c] as usize;
+                let base = ((t * NKV + kv) * n_chunks + c) * CHUNK;
                 v.extend_from_slice(&all[base..base + n_c]);
             }
             v.sort_unstable();
@@ -442,6 +458,24 @@ fn sel_bench(pqpath: &str, n_keys: usize) -> Result<()> {
         best8 = best8.min(ms);
     }
     println!("  8 layers (256 MB, one token): {best8:.3} ms  {:.1} GB/s", 8.0 * bytes / best8 / 1e6);
+
+    // The same bytes with the known-good streaming pattern (kv_gather mode 2,
+    // grid = one workgroup per 128 uvec4): if this is fast, the scan kernel's
+    // structure is the problem; if it is not, the buffer/grid is.
+    let pg = gpu.pipe(GATHER_SPV, 7, 24)?;
+    let dkb = gpu.create_buffer(1024, us, false)?;
+    let dvb = gpu.create_buffer(1024, us, false)?;
+    let ckb = gpu.create_buffer(1 << 20, us, false)?;
+    gpu.bind(&pg, &[&codes, &codes, &idxb, &dkb, &dvb, &ckb, &codes]);
+    let n_u4 = (bytes as u64 / 16) as u32;
+    let nwg = ((n_u4 as u64 + 127) / 128) as u32;
+    let pr = Push { n_sel: 0, max_keys: 0, n_kv: 0, mode: 2, n_u4, chunk: 0 };
+    let mut bests = f64::INFINITY;
+    for _ in 0..6 {
+        let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &pg, bytemuck::bytes_of(&pr), (nwg, 1, 1)))?;
+        bests = bests.min(ms);
+    }
+    println!("  same bytes, streaming pattern: {bests:.3} ms  {:.1} GB/s", bytes / bests / 1e6);
     Ok(())
 }
 

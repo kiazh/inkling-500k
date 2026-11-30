@@ -288,10 +288,15 @@ impl Dump {
 
 // ---------------- pq88w selector (ported verbatim from attn-ports / attn-select2) ----------------
 struct Pq {
+    bits: u32,
     cent: Vec<f32>,
     codes: Vec<Vec<u8>>,
     whiten: Vec<f64>,
     mean: Vec<f32>,
+}
+impl Pq {
+    #[inline]
+    fn ksub(&self) -> usize { 1usize << self.bits }
 }
 fn jacobi_eig(a: &mut [f64], n: usize) -> (Vec<f64>, Vec<f64>) {
     let mut v = vec![0.0f64; n * n];
@@ -518,7 +523,8 @@ fn build_pq88w(d: &Dump) -> Pq {
             }
         });
     }
-    let mut pq = Pq { cent: Vec::new(), codes: Vec::new(), whiten: qmat, mean: Vec::new() };
+    let bits = env::var("PQ_BITS").ok().and_then(|s| s.parse().ok()).unwrap_or(8u32);
+    let mut pq = Pq { bits, cent: Vec::new(), codes: Vec::new(), whiten: qmat, mean: Vec::new() };
     for h in 0..NKV {
         let kh = &kw[h * d.nmax * DIM..][..d.nmax * DIM];
         let mut mu = [0.0f32; DIM];
@@ -537,11 +543,11 @@ fn build_pq88w(d: &Dump) -> Pq {
             }
         }
         pq.mean.extend_from_slice(&mu);
-        let c1 = train_pq(&kc, d.nmax, 8, 8, 16, 8);
-        let e1 = encode_pq(&kc, d.nmax, &c1, 8, 8);
+        let c1 = train_pq(&kc, d.nmax, 8, bits, 16, 8);
+        let e1 = encode_pq(&kc, d.nmax, &c1, 8, bits);
         pq.cent.extend_from_slice(&c1);
         pq.codes.push(e1);
-        eprintln!("  pq88w kv{h} built");
+        eprintln!("  pq{bits}{bits}w kv{h} built");
     }
     pq
 }
@@ -556,12 +562,14 @@ fn push_f64(v: &mut Vec<u8>, x: &[f64]) {
     }
 }
 fn cache_path(outdir: &str) -> String {
-    format!("{outdir}/refine-pq88w.bin")
+    let bits: u32 = env::var("PQ_BITS").ok().and_then(|s| s.parse().ok()).unwrap_or(8);
+    format!("{outdir}/refine-pq{bits}{bits}w.bin")
 }
 fn save_pq(pq: &Pq, nmax: usize, dir: &str) {
     let mut b = Vec::new();
-    b.extend_from_slice(b"RFQP1\0\0\0");
+    b.extend_from_slice(b"RFQP2\0\0\0");
     b.extend_from_slice(&(nmax as u64).to_le_bytes());
+    b.extend_from_slice(&pq.bits.to_le_bytes());
     push_f64(&mut b, &pq.whiten);
     push_f32(&mut b, &pq.mean);
     push_f32(&mut b, &pq.cent);
@@ -573,13 +581,14 @@ fn save_pq(pq: &Pq, nmax: usize, dir: &str) {
 }
 fn load_pq(nmax: usize, dir: &str) -> Option<Pq> {
     let b = fs::read(cache_path(dir)).ok()?;
-    if b.len() < 16 || &b[0..8] != b"RFQP1\0\0\0" {
+    if b.len() < 20 || &b[0..8] != b"RFQP2\0\0\0" {
         return None;
     }
     if u64::from_le_bytes(b[8..16].try_into().unwrap()) as usize != nmax {
         return None;
     }
-    let mut o = 16usize;
+    let bits = u32::from_le_bytes(b[16..20].try_into().unwrap());
+    let mut o = 20usize;
     let take_f64 = |b: &Vec<u8>, o: &mut usize, n: usize| -> Vec<f64> {
         let r = b[*o..*o + n * 8].chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
         *o += n * 8;
@@ -592,14 +601,15 @@ fn load_pq(nmax: usize, dir: &str) -> Option<Pq> {
     };
     let whiten = take_f64(&b, &mut o, NKV * DIM * DIM);
     let mean = take_f32(&b, &mut o, NKV * DIM);
-    let cent = take_f32(&b, &mut o, NKV * 8 * 256 * 16);
+    let ksub = 1usize << bits;
+    let cent = take_f32(&b, &mut o, NKV * 8 * ksub * 16);
     let mut codes = Vec::new();
     for _ in 0..NKV {
         codes.push(b[o..o + nmax * 8].to_vec());
         o += nmax * 8;
     }
     eprintln!("pq cache loaded");
-    Some(Pq { cent, codes, whiten, mean })
+    Some(Pq { bits, cent, codes, whiten, mean })
 }
 fn pq_scores(
     pq: &Pq,
@@ -616,7 +626,7 @@ fn pq_scores(
     let mut qt = [0.0f32; DIM];
     apply_mat(&pq.whiten[kv * DIM * DIM..][..DIM * DIM], DIM, q, &mut qt);
     let dim = 16usize;
-    let ksub = 256usize;
+    let ksub = pq.ksub();
     for s in 0..8 {
         let qs = &qt[s * dim..][..dim];
         let cb = &pq.cent[(kv * 8 * ksub + s * ksub) * dim..][..ksub * dim];
@@ -786,7 +796,7 @@ impl Scratch {
             cmass: Vec::with_capacity(nch),
             order: Vec::with_capacity(nch),
             allc: (0..nch as u32).collect(),
-            lut: vec![0.0; 8 * 256],
+            lut: vec![0.0; 8 * 256],  // resized on first use for 4-bit sketches
             kvb: vec![0; 3],
             nsel: 0,
             tot_dense: [0.0; 3],
@@ -928,6 +938,26 @@ fn main() {
         fgrid = vec![0.030, 0.040, 0.050, 0.060, 0.070, 0.080, 0.090, 0.100, 0.120, 0.150, 0.200, 0.250];
     }
     fgrid.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    // GPU_SEL: use the GPU selector's union instead of the in-process top-f.
+    // The file is GPSEL1: nt, nkv, nmax, then per (t,kv) count + ascending keys.
+    let gpu_sel: Option<Vec<Vec<u32>>> = env::var("GPU_SEL").ok().map(|p| {
+        let b = fs::read(&p).unwrap_or_else(|e| panic!("gpu sel {p}: {e}"));
+        assert_eq!(&b[0..6], b"GPSEL1", "bad gpu sel magic");
+        let nt = u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize;
+        let nkv = u32::from_le_bytes(b[12..16].try_into().unwrap()) as usize;
+        let mut o = 20usize;
+        let mut out = vec![Vec::new(); nt * nkv];
+        for i in 0..nt * nkv {
+            let c = u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+            o += 4;
+            out[i] = b[o..o + 4 * c].chunks_exact(4)
+                .map(|x| u32::from_le_bytes(x.try_into().unwrap())).collect();
+            o += 4 * c;
+        }
+        eprintln!("gpu selection loaded: {nt} tokens x {nkv} kv heads");
+        out
+    });
+    let fgrid = if gpu_sel.is_some() { vec![0.0] } else { fgrid };
     let lam: f32 = env::var("LAMBDA").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
     let only_pq = env::var("ARMS").map(|s| s == "pq").unwrap_or(false);
     let gain_mode = env::var("GAIN").unwrap_or_else(|_| "off".to_string());
@@ -984,6 +1014,7 @@ fn main() {
             let pq = &pq;
             let gain0 = gain_table.clone();
             let is_fit = gain_mode == "fit";
+            let gsel = gpu_sel.clone();
             handles.push(s.spawn(move || {
                 let mut sc = Scratch::new(d.nmax, chunk);
                 sc.fit = is_fit;
@@ -999,7 +1030,7 @@ fn main() {
                     if (t % 2 == 0 && !do_even) || (t % 2 == 1 && !do_odd) {
                         continue;
                     }
-                    eval_token(d, pq, t, arms, fgrid, &mut local, &mut sc);
+                    eval_token(d, gsel.as_deref(), pq, t, arms, fgrid, &mut local, &mut sc);
                 }
                 (ci, local, sc.gsum, sc.gcnt)
             }));
@@ -1145,6 +1176,7 @@ fn main() {
 // ---------------- per-token evaluation ----------------
 fn eval_token(
     d: &Dump,
+    gpu_sel: Option<&[Vec<u32>]>,
     pq: &Pq,
     t: usize,
     arms: &[Arm],
@@ -1162,6 +1194,7 @@ fn eval_token(
     sc.allc.extend(0..nch as u32);
     let kmax = kf_(*fgrid.last().unwrap(), n);
     let mut dense = [[0.0f32; DIM]; 3];
+    let gsel = gpu_sel.map(|g| &g[t * NKV..t * NKV + NKV]);
 
     for kv in 0..NKV {
         let kb = &d.kf[kv * d.nmax * DIM..][..n * DIM];
@@ -1331,6 +1364,15 @@ fn eval_token(
             sc.nsel = 0;
             sc.sv += 1;
             let sv = sc.sv;
+            if let Some(g) = gsel {
+                for &j in g[kv].iter() {
+                    let j = j as usize;
+                    if j >= n || sc.stamp[j] == sv { continue; }
+                    sc.stamp[j] = sv;
+                    sc.nsel += 1;
+                    add_key(d, sc, kv, j);
+                }
+            }
 
             if arm.sink {
                 let s0 = 4.min(n);
@@ -1483,6 +1525,8 @@ fn add_key(d: &Dump, sc: &mut Scratch, kv: usize, j: usize) {
         sc.rw[j3][c] += sc.w[j3][j];
     }
 }
+
+
 
 
 

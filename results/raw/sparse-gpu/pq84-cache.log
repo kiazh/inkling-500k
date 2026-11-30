@@ -1,0 +1,12 @@
+dump: nt=128 nkv_t=129280 valid=129025..129152 scale=0.088388346 kv=q4_0
+probe: idx[0..24] = [1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024]
+probe: idx range 0..1024, valid 129025..129152 (keys are position ordered, newest last)
+  pq44w kv0 built
+  pq44w kv1 built
+  pq44w kv2 built
+  pq44w kv3 built
+  pq44w kv4 built
+  pq44w kv5 built
+  pq44w kv6 built
+  pq44w kv7 built
+pq cache written (9.4 MB)

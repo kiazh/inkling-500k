@@ -2,12 +2,12 @@ device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
 device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
 heap 0: 8.51 GB flags=
 heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
-budget heap 0: usage 0.00 GB budget 7.71 GB
+budget heap 0: usage 0.00 GB budget 7.82 GB
 budget heap 1: usage 0.00 GB budget 9.88 GB
 GPU: AMD Radeon RX 6700
 dump: nt=128 nkv_t=129280 valid 129025..129152 nmax=129152 scale=0.088388346
-selector: 16 chunks of 8192, subsample stride 64, frac 0.055
-  stages: lut 0.065 ms/token, thresholds 0.061, scan 0.180 (fixed 0.126)
-scan: 0.304 ms/token at 129K keys (best of 4) = 27.1 GB/s of codes; union 11.505% (14851 keys/head/visit over 1024 pairs)
-  projected at 500K, 8 layers (256 MB of codes): 9.43 ms/token
-wrote ../results/raw/sparse-gpu/sel-gpu.bin (60.84 MB)
+selector: 64 chunks of 2048, subsample stride 64, frac 0.055
+  stages: lut 0.145 ms/token, thresholds 0.065, scan 0.115 (fixed 0.210)
+scan: 0.322 ms/token at 129K keys (best of 4) = 25.7 GB/s of codes; union 11.484% (14824 keys/head/visit over 1024 pairs)
+  projected at 500K, 8 layers (256 MB of codes): 9.98 ms/token
+wrote ../results/raw/sparse-gpu/sel-gpu.bin (60.73 MB)

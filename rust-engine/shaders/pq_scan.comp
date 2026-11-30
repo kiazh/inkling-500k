@@ -43,11 +43,10 @@ layout(push_constant) uniform Pc {
     uint mode;   // 1 = no LUT gather (isolates LDS from memory)
 } p;
 
-const uint CHUNK = 8192u;
-const uint WORDS = CHUNK / 32u;      // 256
-const uint PT = CHUNK / 128u;        // 64 keys per thread
+const uint CHUNK = 2048u;
+const uint WORDS = CHUNK / 32u;      // 64
+const uint PT = CHUNK / 128u;        // 16 keys per thread
 
-shared float qlut[3 * 2049];
 shared uint bits[WORDS];
 shared uint offs[128];
 shared float thb[3];                 // threshold with the deep bias folded in
@@ -62,7 +61,6 @@ void main() {
     uint end = min(start + CHUNK, p.n_keys);
     uint h0 = kv * 3u;
 
-    for (uint i = lane; i < 3u * 2049u; i += 128u) { qlut[i] = lut[h0 * 2049u + i]; }
     for (uint i = lane; i < WORDS; i += 128u) { bits[i] = 0u; }
     if (lane < 3u) {
         uint bi = (p.t * p.n_heads + h0 + lane) * 1025u + 1024u;
@@ -71,12 +69,14 @@ void main() {
     }
     barrier();
 
-    float m0 = qlut[2048], m1 = qlut[2049u + 2048u], m2 = qlut[2u * 2049u + 2048u];
+    uint lb = h0 * 2049u;
+    float m0 = lut[lb + 2048u], m1 = lut[lb + 2049u + 2048u], m2 = lut[lb + 2u * 2049u + 2048u];
     uint deep_end = p.n_keys > 1024u ? p.n_keys - 1024u : 0u;
     uint s = lane / 32u;             // subgroup id
     uint r = lane % 32u;
     uint base = start + s * 32u + r; // first key of this lane
     uint last = end > start ? end - 1u : start;
+    bool full = (end - start) == CHUNK;
     // 4 keys in flight per lane: 4 independent 8-byte loads (1 warp = 1 KB
     // coalesced) before the 24 LDS lookups, which is what the first two versions
     // were short of (8 warps/CU x 1 load = half the bytes needed in flight).
@@ -90,22 +90,22 @@ void main() {
             uvec2 c = u == 0u ? c0 : (u == 1u ? c1 : (u == 2u ? c2 : c3));
             uint j = j0 + 128u * u;
             bool any = false;
-            if (j < end) {
+            if (full || j < end) {
                 float s0 = m0, s1 = m1, s2 = m2;
                 for (uint q = 0u; q < 4u; ++q) {
                     uint cc = (c.x >> (8u * q)) & 0xFFu;
                     if (p.mode == 0u) {
-                        s0 += qlut[q * 256u + cc];
-                        s1 += qlut[2049u + q * 256u + cc];
-                        s2 += qlut[2u * 2049u + q * 256u + cc];
+                        s0 += lut[lb + q * 256u + cc];
+                        s1 += lut[lb + 2049u + q * 256u + cc];
+                        s2 += lut[lb + 2u * 2049u + q * 256u + cc];
                     } else { s0 += float(cc); s1 += float(cc) * 0.5; s2 += float(cc) * 0.25; }
                 }
                 for (uint q = 0u; q < 4u; ++q) {
                     uint cc = (c.y >> (8u * q)) & 0xFFu;
                     if (p.mode == 0u) {
-                        s0 += qlut[(4u + q) * 256u + cc];
-                        s1 += qlut[2049u + (4u + q) * 256u + cc];
-                        s2 += qlut[2u * 2049u + (4u + q) * 256u + cc];
+                        s0 += lut[lb + (4u + q) * 256u + cc];
+                        s1 += lut[lb + 2049u + (4u + q) * 256u + cc];
+                        s2 += lut[lb + 2u * 2049u + (4u + q) * 256u + cc];
                     } else { s0 += float(cc); s1 += float(cc) * 0.5; s2 += float(cc) * 0.25; }
                 }
                 if (j < deep_end) {
@@ -126,7 +126,7 @@ void main() {
 
     // exclusive prefix sum of per-thread counts, in key order: thread 0 owns the
     // first 64 keys. Count from the bitmask so the order is unambiguous.
-    uint c = uint(bitCount(bits[2u * lane])) + uint(bitCount(bits[2u * lane + 1u]));
+    uint c = lane < WORDS ? uint(bitCount(bits[lane])) : 0u;
     offs[lane] = c;
     barrier();
     uint acc = 0u;
@@ -138,7 +138,7 @@ void main() {
     }
 
     uint slot = (kv * p.n_chunks + chunk) * CHUNK;
-    for (uint w = 2u * lane; w < 2u * lane + 2u; ++w) {
+    for (uint w = lane; w < WORDS; w += 128u) {
         uint x = bits[w];
         uint b = w * 32u;
         while (x != 0u) {
@@ -149,4 +149,6 @@ void main() {
         }
     }
 }
+
+
 
