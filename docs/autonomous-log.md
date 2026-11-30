@@ -5663,3 +5663,26 @@ No QA number is claimed; `--sel-gpu` stays off by default.
 
 Raw: results/raw/sel-mix/{regime-hs.log,diag,smoke,curve,notes.md},
 results/raw/sel-fit/mixture/sweep.csv. Docs: docs/kv-sparse-engine.md section 10.
+
+## 10:45 - mixture curve complete: no alpha passes; the doc endpoint is 7.609, not 4.13
+
+The as-before held-out sweep finished at 10:44, all eleven alphas (44 audits). Means/worsts:
+0.0 9.339/21.008; 0.1 5.884/7.192; 0.2 7.781/12.633; 0.3 6.550/9.289; 0.4 6.300/8.647;
+0.5 10.717/23.527; 0.6 11.061/23.583; 0.7 11.706/23.656; 0.8 8.201/10.945;
+0.9 13.316/25.607; 1.0 15.510/25.217. The minimum is alpha 0.1, still 1.38 points over
+the 4.5 gate; every alpha fails the mean gate on the measured first three queries alone
+(their sums vs the 18.0 needed: 30.4, 16.3, 23.2, 16.9, 16.6, 33.7, 34.4, 35.0, 21.9,
+39.2, 44.7). The ans-t3000 sequence is not a function of alpha: 5.03, 5.50, 5.48, 6.82,
+6.07, 23.53, 23.58, 23.66, 7.73, 25.61, 25.22.
+
+The held-out doc endpoint is 7.609%, not the in-sample 4.13% of section 9.3. The
+per-visit diagonal is therefore measured at 5.989 mean / 7.609 worst (doc-t0 at alpha 1,
+three answer queries at alpha 0), still over both gates. The best doc number is the
+alpha 0.5 mixture at 4.750, whose ans-t3000 is 23.527: no state is good on both.
+
+QA gate: still no result. A 16K dense arm caught a gap and OOM'd when a 500K co-tenant
+started in the same second (9.68 GB in use, 113 MiB allocation failed); the driver was
+stopped rather than retry into the race. The sibling's after-sweep chain (one-seed 500K
+frac sweep + QA) now owns the card. The 3-seed driver is ready but not running.
+
+Commits through 1ccc1d0 plus the completion commit; docs/kv-sparse-engine.md section 10.
