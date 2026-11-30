@@ -380,3 +380,42 @@ tonight. The spread is the uncertainty in how the 475K speedup transfers to the
 smaller chunks (measured 1.392x at 16K, 1.284x at 128K, 1.316x at 475K) and in
 the inferred 15.2-min non-attention share. The status quo is the measured
 151.7 min.
+
+### 10.5 Real 16K prefill end to end (24 layers, 48 visits, real ids)
+
+Production binary, selector flipped only by `INKLING_ATTN_V2`; everything else
+identical (WHT KV on, full MoE, real `fixtures/prompt-500k.ids`). Raw:
+`results/raw/prefill-chain/attn2-16k-oldb.txt`, `attn2-16k-v2b.txt`,
+`attn2-16k-ab.log`, `attn2-16k-v2c.log`.
+
+| check | old (`V2=0`) | v2 (`V2=1`) |
+|---|---:|---:|
+| 16-token, 24-layer validation | completed | completed |
+| 48-visit CPU check, worst max_abs | 1.236e0 | **1.133e-2** |
+| 48-visit router id mismatches | 1 | **0** |
+| 48-visit non-finite | 0 | 0 |
+| 16K chunk completed | yes, exit 0 | yes (chunk + ring) |
+| 48-slot checkpoint written | 44 slots, 226.99 MB, 2457 ms | 44 slots, 226.99 MB, 1600 ms |
+| checkpoint reload | **618.9 ms** | not captured (host OOM) |
+| ring boundary @ 16376 (SWA layer 0) | 5.245e-6, cos 1.0 PASS | 5.245e-6, cos 1.0 PASS |
+| 16K chunk GPU sum | 75,562 ms | 52,876 ms (not comparable) |
+
+The old arm's visit 18 (blk.6 pass 1) is the pre-existing knife-edge:
+max_abs 1.236, cos 0.999725, one router id mismatch. At the same visit the v2
+arm is 2.670e-5, cos 1.0, 0 mismatches. The attention output differs by ~1e-6,
+which lands on the other side of a branching control/routing decision. This is
+a favorable correctness result, not a guarantee. The ring check exercises the
+SWA ring on layer 0, not the global v2 kernel; it is identical in both arms by
+construction.
+
+The two chunk times are **not** a speed A/B. The old arm ran with 56 s of host
+gap inside a 132 s wall and repeated `serve-500k` barge-ins; the v2 arm had 26 s
+of host gap. The performance claim is the isolated 475K measurement (1.316x).
+
+The v2 arm was killed at the checkpoint reload (exit -1) by host virtual-memory
+exhaustion: the System log at 02:22:36 and 02:23:08 records `serve-500k` 10.0 GB
++ `barrier-inst` 5.5-7.1 GB + `attn-sparse` 1.4 GB against a 31.86 GB commit
+limit. The reload path is not the attention kernel; the old arm's 618.9 ms
+reload covers the same 44-slot checkpoint the v2 arm wrote. A v2-only rerun was
+abandoned when the card was re-taken by a queued `merge-verify` prefill and
+`barrier-inst` churn; the card was released for the queued expert-pin job.
