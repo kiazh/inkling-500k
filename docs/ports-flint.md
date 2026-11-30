@@ -45,6 +45,13 @@ exactly on-grid, so the "q4 direct" baseline has 0.000% error and any
 rotation looks like pure added error. That dump can measure *relative*
 selection, not quantiser quality.
 
+Cross-check: `docs/ports-kv.md` (in flight, untracked at the time of writing)
+reports that rotation costs 1.6 points at 4 bits. That measurement uses the
+q4-dequantised 128K dump as its reference, so the unrotated q4 arm is on-grid
+by construction and the rotated arm pays for error the baseline never had.
+It cannot see the rotation win; the f16 dump below can. The two results are not
+in conflict about the same quantity.
+
 New dump: `results/raw/kv16-16k`, layer 5, **f16 K/V**, 16,384 keys,
 96 queries, generated with the prelude-only build. Files are `l5_*.bin`.
 Run 191.5 s total on the card (32,554-token prompt, dump at 16K, one token).
@@ -132,9 +139,10 @@ relative to that 80 B/head. The attention read is 4.6 GB/token at 500K
 | WHT + q3 per-head, 3.125 | 50 | -37.5% | 1.73 | 6.8 | 2.64x |
 | q2 per-head, 2.125 | 34 | -57.5% | 2.65 | 10.4 | 9.60x |
 
-At the present 320 ms token none of this matters; on the 65 ms attention-fixed
-token, 3.2 ms is 4.9% (≈ +2 tok/s on 39.8), 6.8 ms is 10.5%. The zero-byte
-rotation is the part that costs nothing and needs no byte-accounting change.
+At the present 320 ms token none of this matters; on the 65 ms decode budget,
+3.2 ms is 4.9% and 6.8 ms is 10.5%. (Flint's 39.8 tok/s is a 25.1 ms token,
+where 3.2 ms would be 12.7%.) The zero-byte rotation is the part that costs
+nothing and needs no byte-accounting change.
 
 ### 1.6 Integration, in order
 
