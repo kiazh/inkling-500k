@@ -4203,7 +4203,8 @@ projected, not measured, and is labelled so in docs/m1-audit.md.
 
 Detector: MatGpu/ExpGemm count every GEMM at m<8; record_token prints clean or
 ALARM once. INKLING_M1_LOG=1 prints one line per distinct matmul. Positive
-control: INKLING_OLD_FFNCTRL=1 makes it fire. Cost off: one relaxed load per
+control: INKLING_OLD_FFNCTRL=1 dispatches four MatGpu GEMMs at m=1 per control and
+is wired through the same counter; not separately run under the co-tenant. Cost off: one relaxed load per
 matmul, one add per GEMM.
 
 Commits: fffe8b4 (inventory+detector), 4027218 (dynk/dynv). The kernel-selection
