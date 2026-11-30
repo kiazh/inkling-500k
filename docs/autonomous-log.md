@@ -5840,6 +5840,23 @@ worktree build. Not a serve co-tenant. No fused verdict beyond the one clean
 no rustc > 2 GB and physical free >= 8 GB before Start-Process. The compiler is
 now an arbitration resource.
 
+## 11:55 - head candidate list rejected on the exactness bound [A]
+
+The item was "32K head candidate list, 0.2 GB, exact for greedy, ~1.4 ms". No
+exact list exists with a cheap bound. For greedy, every excluded logit must be
+provably below the winner. The only cheap bound is Cauchy-Schwarz,
+`|h . w_i| <= ||h|| * ||w_i||`; over 200,058 head rows the largest row norm
+makes that bound far above the winning logit (the top logits are ~10-20 while
+the norm product is dominated by the largest `||w_i||`), so no row can be
+dropped before computing it. A sketch-based candidate set (low-rank top-k,
+block norms) is not exact: a row outside the set can win and the greedy token
+changes.
+
+The head is 0.25 GB / 2.02 ms; the candidate list would save at most 1.4 ms and
+cannot be made exact. **Rejected; the full head is required for both greedy and
+sampled decoding.** This is arithmetic, not a measurement, and it is the whole
+argument - if a provable bound ever appears, the item can return.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,

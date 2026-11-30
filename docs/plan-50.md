@@ -437,7 +437,9 @@ representation must attack the weight path itself, and the candidates are:
    on a 7-global/35-SWA topology; CPU pre-screen at 12.5% union, <=4.0% error,
    margin <=2%. It improves selection quality, so it is the way to make sparse
    KV pass QA at a small union.
-3. **Head candidate list** (0.2 GB, exact for greedy). Copies are not a term:
+3. **Head candidate list: REJECTED on the exactness bound** [A]. Cauchy-Schwarz
+   over 200,058 rows cannot exclude any row before computing it, and a
+   sketch-based set is not exact; 1.4 ms is not available. Copies are not a term:
    `docs/copy-path.md` shows the 28 `copy_ranges` dispatches move 2.10 MB
    device-local (0.52 GB/s, 400x below the card) and the 4.03 ms ablation delta
    is router/expert divergence. Real copy cost is 0.16-0.5 ms; the largest
