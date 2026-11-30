@@ -37,18 +37,22 @@ bytes / efficiency = 6.4 GB
 |---|---:|---:|---|---|
 | KV read | 5.12 GB | 2.4 GB | Attention Matching per-key bias, 5% union | analysed, not built |
 | KV selection | (in the 5.12) | — | pq88w at 11.34% + tail vector = 4.41% err | measured |
-| Score plane round-trip | 0.77 GB | **0** | per-workgroup partials, recompute exp | **in flight** |
+| Score plane round-trip | 0.77 GB | **0** | fused one-pass K+V, 4 KV heads/workgroup | **landed**: -4.6 ms attention term; 0.77 GB = **3.35 ms** at 227-230 GB/s |
 | Expert weights | ~0.92 GB | 0.92 | at machine rate, no cut available | measured |
 | Dense/loop weights | ~1.5 GB | 1.5 | at machine rate | measured |
 | Head | 0.25 GB | 0.25 | 32K candidate list saves 0.2 | not built |
 
-The two that matter: **score round-trip (free, bit-exact)** and **AM at 5% union**.
+The two that matter: **score round-trip** and **AM at 5% union**. The score
+round trip is 0.77 GB = **3.35 ms** at the attention-local 227-230 GB/s, not 5 ms:
+5 ms is the same bytes at the token-average 128-139 GB/s. The fused one-pass V
+pass is cos-gated, not bit-exact (online softmax); the measured attention delta
+is -0.58 ms/visit = **-4.6 ms/token** (2.54 vs 3.12 ms per global visit).
 
 ## Lever 2 — efficiency: 40% -> 67%
 
 | Overhead | ms | Fix |
 |---|---:|---|
-| barriers, 2,104/token at 3.7 us | ~8 | fewer dispatches per visit after the score plane goes |
+| barriers, 2,104/token at 3.7 us | ~8 | measured **1,891 emitted + 45 empty skipped** after the control merges; <=1,200 needs per-j control scratch (-336) |
 | PCIe expert gather, 49 MB/token | ~4.1 | larger transfers per visit, overlap with compute |
 | FFN at 114 GB/s (hot 155-178) | 2.8 | dequant+DRAM bound; needs <=3.2 bits or 400 GB/s. Parked |
 | m=1 dispatch residue | ? | `docs/m1-audit.md` sweep, in flight |
@@ -58,12 +62,15 @@ If all overhead were removed at today's effective bandwidth the token would be 4
 
 ## Queue, in order
 
-1. Score-plane round-trip -> 0.77 GB, bit-exact. **In flight.**
+1. Score-plane round-trip -> 0.77 GB. **Landed:** fused one-pass, 2.54 vs 3.12 ms
+   per global visit (-4.6 ms attention term), cos 1.000000000 / max_abs 2.4e-6.
+   v1 (2 KV heads/workgroup) measured +0.44 ms/visit and is the documented negative.
 2. m=1 sweep -> prevent the fifth occurrence. **In flight.**
 3. Attention Matching: needs a **reference-query pass** (our dump has 384 queries/head,
    AM needs ~50k). Dump more queries, then fit per-key beta + refit C_v. Gate: <=4.0% error
    at 11.34% union, or <=4.4% at <=8.0% union.
-4. Barrier reduction after (1). Gate: <=1,200/token.
+4. Barrier reduction after (1). Gate: <=1,200/token. Measured 1,891 emitted
+   (+45 empty skipped) from 2,104; the next -336 is per-j control scratch.
 5. Expert gather consolidation. Gate: <=2 ms.
 6. WHT on the KV write path: **-33% storage error, free**. Quality win, land it.
 7. 32K head candidate list: 0.2 GB, exact-for-greedy.
