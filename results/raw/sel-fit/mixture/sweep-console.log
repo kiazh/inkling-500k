@@ -1,0 +1,100 @@
+2026-11-30T10:05:30.8007388-05:00 wait busy: serve-500k
+2026-11-30T10:06:30.9656912-05:00 wait busy: serve-500k
+2026-11-30T10:07:31.0859385-05:00 wait busy: serve-500k
+2026-11-30T10:07:51.1334420-05:00 run alpha=0 doc-t0
+2026-11-30T10:08:25.7911971-05:00 RESULT 0,doc-t0,13.09,13.27,21.008,0.978281,0.0517,1.4525,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a0-doc-t0.log
+2026-11-30T10:08:25.8043567-05:00 run alpha=0 ans-t1500
+2026-11-30T10:08:59.6730947-05:00 RESULT 0,ans-t1500,12.06,12.24,4.402,0.999063,0.1038,4.4142,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a0-ans-t1500.log
+2026-11-30T10:08:59.6780282-05:00 run alpha=0 ans-t3000
+2026-11-30T10:09:31.7205128-05:00 RESULT 0,ans-t3000,11.98,12.16,5.031,0.998824,0.0922,1.6478,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a0-ans-t3000.log
+2026-11-30T10:09:31.7298567-05:00 run alpha=0 ans-t4000
+2026-11-30T10:10:00.7510888-05:00 RESULT 0,ans-t4000,12.98,13.15,6.915,0.997649,0.1420,2.7381,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a0-ans-t4000.log
+2026-11-30T10:10:00.7599363-05:00 run alpha=0.1 doc-t0
+2026-11-30T10:10:32.1345796-05:00 RESULT 0.1,doc-t0,13.39,13.56,6.138,0.998203,0.0460,1.5024,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a01-doc-t0.log
+2026-11-30T10:10:32.1436767-05:00 run alpha=0.1 ans-t1500
+2026-11-30T10:11:01.2297919-05:00 RESULT 0.1,ans-t1500,11.78,11.96,4.707,0.998933,0.1048,4.4474,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a01-ans-t1500.log
+2026-11-30T10:11:01.2347938-05:00 run alpha=0.1 ans-t3000
+2026-11-30T10:11:30.2929291-05:00 RESULT 0.1,ans-t3000,11.81,11.99,5.499,0.998593,0.0934,1.6601,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a01-ans-t3000.log
+2026-11-30T10:11:30.2970538-05:00 run alpha=0.1 ans-t4000
+2026-11-30T10:11:59.2850511-05:00 RESULT 0.1,ans-t4000,13.24,13.42,7.192,0.997445,0.1417,2.7313,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a01-ans-t4000.log
+2026-11-30T10:11:59.2930269-05:00 run alpha=0.2 doc-t0
+2026-11-30T10:12:32.2605614-05:00 RESULT 0.2,doc-t0,13.17,13.35,12.633,0.992072,0.0455,1.3630,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-doc-t0.log
+2026-11-30T10:12:32.2668599-05:00 wait busy: serve-500k
+2026-11-30T10:13:32.4155203-05:00 wait busy: serve-500k
+2026-11-30T10:14:32.5644108-05:00 wait busy: serve-500k
+2026-11-30T10:15:32.6711554-05:00 wait busy: serve-500k
+2026-11-30T10:16:32.8280992-05:00 wait busy: serve-500k
+2026-11-30T10:17:07.9783006-05:00 run alpha=0.2 ans-t1500
+2026-11-30T10:18:03.9839598-05:00 RESULT 0.2,ans-t1500,11.62,11.81,5.113,0.998736,0.1067,4.5066,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-ans-t1500.log
+2026-11-30T10:18:04.0109111-05:00 wait busy: serve-500k
+2026-11-30T10:18:59.1729303-05:00 run alpha=0.2 ans-t3000
+2026-11-30T10:19:33.4133681-05:00 RESULT 0.2,ans-t3000,12.07,12.25,5.476,0.998608,0.0940,1.6667,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-ans-t3000.log
+2026-11-30T10:19:33.4192739-05:00 run alpha=0.2 ans-t4000
+2026-11-30T10:20:24.8650205-05:00 RESULT 0.2,ans-t4000,13.22,13.39,7.900,0.996932,0.1437,2.7948,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-ans-t4000.log
+2026-11-30T10:20:24.8968979-05:00 run alpha=0.3 doc-t0
+2026-11-30T10:21:23.9626384-05:00 RESULT 0.3,doc-t0,13.08,13.26,5.006,0.998808,0.0451,1.4820,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-doc-t0.log
+2026-11-30T10:21:23.9902186-05:00 run alpha=0.3 ans-t1500
+2026-11-30T10:22:13.9939728-05:00 RESULT 0.3,ans-t1500,11.87,12.05,5.081,0.998753,0.1070,4.5201,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-ans-t1500.log
+2026-11-30T10:22:14.0163931-05:00 run alpha=0.3 ans-t3000
+2026-11-30T10:23:01.4111500-05:00 RESULT 0.3,ans-t3000,12.16,12.34,6.822,0.997807,0.0943,1.6554,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-ans-t3000.log
+2026-11-30T10:23:01.4351132-05:00 run alpha=0.3 ans-t4000
+2026-11-30T10:23:50.5742927-05:00 RESULT 0.3,ans-t4000,13.08,13.26,9.289,0.995722,0.1465,2.7731,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-ans-t4000.log
+2026-11-30T10:23:50.5915272-05:00 run alpha=0.4 doc-t0
+2026-11-30T10:24:46.7613375-05:00 RESULT 0.4,doc-t0,12.92,13.10,5.125,0.998759,0.0453,1.4869,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-doc-t0.log
+2026-11-30T10:24:46.7674763-05:00 run alpha=0.4 ans-t1500
+2026-11-30T10:25:38.5042767-05:00 RESULT 0.4,ans-t1500,12.06,12.24,5.353,0.998616,0.1065,4.5053,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-ans-t1500.log
+2026-11-30T10:25:38.5098272-05:00 run alpha=0.4 ans-t3000
+2026-11-30T10:26:28.6586317-05:00 RESULT 0.4,ans-t3000,12.28,12.46,6.073,0.998298,0.0948,1.6854,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-ans-t3000.log
+2026-11-30T10:26:28.6693354-05:00 run alpha=0.4 ans-t4000
+2026-11-30T10:27:15.0150754-05:00 RESULT 0.4,ans-t4000,13.02,13.20,8.647,0.996342,0.1489,2.8790,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-ans-t4000.log
+2026-11-30T10:27:15.0327609-05:00 run alpha=0.5 doc-t0
+2026-11-30T10:28:06.5035037-05:00 RESULT 0.5,doc-t0,12.96,13.14,4.750,0.998937,0.0444,1.4778,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-doc-t0.log
+2026-11-30T10:28:06.5073822-05:00 run alpha=0.5 ans-t1500
+2026-11-30T10:28:54.4044093-05:00 RESULT 0.5,ans-t1500,12.42,12.60,5.451,0.998565,0.1068,4.5144,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-ans-t1500.log
+2026-11-30T10:28:54.4103007-05:00 run alpha=0.5 ans-t3000
+2026-11-30T10:29:43.1845800-05:00 RESULT 0.5,ans-t3000,12.23,12.41,23.527,0.973288,0.0964,1.6976,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-ans-t3000.log
+2026-11-30T10:29:43.1890117-05:00 run alpha=0.5 ans-t4000
+2026-11-30T10:30:31.1365794-05:00 RESULT 0.5,ans-t4000,13.09,13.26,9.138,0.995916,0.1513,2.9267,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-ans-t4000.log
+2026-11-30T10:30:31.1474687-05:00 run alpha=0.6 doc-t0
+2026-11-30T10:31:25.4460720-05:00 RESULT 0.6,doc-t0,13.04,13.22,4.968,0.998846,0.0447,1.4746,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a06-doc-t0.log
+2026-11-30T10:31:25.4522047-05:00 run alpha=0.6 ans-t1500
+2026-11-30T10:32:12.4543272-05:00 RESULT 0.6,ans-t1500,12.31,12.49,5.876,0.998334,0.1096,4.6082,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a06-ans-t1500.log
+2026-11-30T10:32:12.4667534-05:00 run alpha=0.6 ans-t3000
+2026-11-30T10:32:59.6465661-05:00 RESULT 0.6,ans-t3000,12.67,12.85,23.583,0.973225,0.0963,1.6845,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a06-ans-t3000.log
+2026-11-30T10:32:59.6687298-05:00 run alpha=0.6 ans-t4000
+2026-11-30T10:33:43.9918364-05:00 RESULT 0.6,ans-t4000,13.04,13.22,9.818,0.995285,0.1544,2.9725,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a06-ans-t4000.log
+2026-11-30T10:33:44.0113245-05:00 run alpha=0.7 doc-t0
+2026-11-30T10:34:21.4332451-05:00 RESULT 0.7,doc-t0,13.09,13.27,5.003,0.998815,0.0447,1.4824,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a07-doc-t0.log
+2026-11-30T10:34:21.4370290-05:00 run alpha=0.7 ans-t1500
+2026-11-30T10:34:52.3844259-05:00 RESULT 0.7,ans-t1500,12.47,12.65,6.339,0.998063,0.1112,4.6639,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a07-ans-t1500.log
+2026-11-30T10:34:52.3889352-05:00 run alpha=0.7 ans-t3000
+2026-11-30T10:35:20.3904106-05:00 RESULT 0.7,ans-t3000,12.48,12.66,23.656,0.973102,0.0997,1.7184,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a07-ans-t3000.log
+2026-11-30T10:35:20.3952704-05:00 run alpha=0.7 ans-t4000
+2026-11-30T10:35:48.4345123-05:00 RESULT 0.7,ans-t4000,13.14,13.32,11.825,0.993117,0.1577,2.9280,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a07-ans-t4000.log
+2026-11-30T10:35:48.4430588-05:00 run alpha=0.8 doc-t0
+2026-11-30T10:36:19.9248969-05:00 RESULT 0.8,doc-t0,13.21,13.39,7.133,0.997583,0.0447,1.5151,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-doc-t0.log
+2026-11-30T10:36:19.9319294-05:00 run alpha=0.8 ans-t1500
+2026-11-30T10:36:53.8620282-05:00 RESULT 0.8,ans-t1500,12.61,12.79,6.993,0.997642,0.1133,4.7458,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-ans-t1500.log
+2026-11-30T10:36:53.8679947-05:00 run alpha=0.8 ans-t3000
+2026-11-30T10:37:27.2455909-05:00 RESULT 0.8,ans-t3000,12.77,12.95,7.732,0.997309,0.1006,1.7552,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-ans-t3000.log
+2026-11-30T10:37:27.2496146-05:00 run alpha=0.8 ans-t4000
+2026-11-30T10:37:58.4353980-05:00 RESULT 0.8,ans-t4000,13.39,13.57,10.945,0.994177,0.1623,3.1158,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-ans-t4000.log
+2026-11-30T10:37:58.4453617-05:00 run alpha=0.9 doc-t0
+2026-11-30T10:38:31.6684188-05:00 RESULT 0.9,doc-t0,13.35,13.53,5.896,0.998347,0.0447,1.5103,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-doc-t0.log
+2026-11-30T10:38:31.6728495-05:00 run alpha=0.9 ans-t1500
+2026-11-30T10:39:05.8965209-05:00 RESULT 0.9,ans-t1500,12.97,13.15,7.669,0.997175,0.1182,4.9244,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-ans-t1500.log
+2026-11-30T10:39:05.9022187-05:00 wait busy: attn-refine
+2026-11-30T10:39:56.0546958-05:00 run alpha=0.9 ans-t3000
+2026-11-30T10:40:28.3309105-05:00 RESULT 0.9,ans-t3000,13.02,13.19,25.607,0.968935,0.1043,1.8236,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-ans-t3000.log
+2026-11-30T10:40:28.3390150-05:00 wait busy: attn-refine
+2026-11-30T10:41:23.4739696-05:00 run alpha=0.9 ans-t4000
+2026-11-30T10:41:55.7436842-05:00 RESULT 0.9,ans-t4000,13.33,13.51,14.091,0.990259,0.1699,3.1153,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-ans-t4000.log
+2026-11-30T10:41:55.7537473-05:00 run alpha=1.0 doc-t0
+2026-11-30T10:42:31.5563052-05:00 RESULT 1.0,doc-t0,13.38,13.56,7.609,0.997212,0.0464,1.5104,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a10-doc-t0.log
+2026-11-30T10:42:31.5606649-05:00 run alpha=1.0 ans-t1500
+2026-11-30T10:43:02.1422505-05:00 RESULT 1.0,ans-t1500,12.83,13.01,11.831,0.993212,0.1401,6.1112,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a10-ans-t1500.log
+2026-11-30T10:43:02.1459083-05:00 run alpha=1.0 ans-t3000
+2026-11-30T10:43:30.0078864-05:00 RESULT 1.0,ans-t3000,12.68,12.85,25.217,0.969602,0.1212,1.9168,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a10-ans-t3000.log
+2026-11-30T10:43:30.0118789-05:00 run alpha=1.0 ans-t4000
+2026-11-30T10:44:00.4489714-05:00 RESULT 1.0,ans-t4000,13.48,13.66,17.383,0.985660,0.1965,3.7335,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a10-ans-t4000.log
+2026-11-30T10:44:00.4507147-05:00 sweep complete

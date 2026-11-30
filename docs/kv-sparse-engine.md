@@ -932,3 +932,83 @@ pwsh -NoProfile -File scripts\sel-mix-qa3.ps1 -Tag qa3 -WaitMinutes 360
   precision for bytes; the selector at a 15-18% union still reads 82-85% fewer
   KV bytes than dense. That sweep is running in the sibling chain, not here.
 
+## 11. Strict holdout: the answer metric generalises, the document metric was self-fit
+
+Added 2026-11-30 11:00. Section 10 measured the mixture and found the
+question-prefill share. This section asks the prior question: does either
+regime metric reproduce on tokens it was **not** fitted on? The answer is the
+part that generalises, and the reason is calibration sample size, not the
+mixture algebra.
+
+### 11.1 The endpoint matrix at a strict holdout
+
+Protocol unchanged: 500K, c30, one visit, layer 5, `--sel-frac 0.055`,
+`--sel-lambda 1.4`. The fit excludes every audited token: answer skip
+`{1000,1500,2000,3000,4000,5000}`, doc skip `{0}`. `out err`, not cos:
+
+| query | `Sigma_k` (old) | `Sigma_q(answer)` (alpha 0) | `Sigma_q(doc)` (alpha 1) |
+|---|---:|---:|---:|
+| doc t0 | 21.847 | 21.008 | **7.609** |
+| ans t1500 | 8.46 | **4.402** | 11.831 |
+| ans t3000 | 27.13 | **5.031** | 25.217 |
+| ans t4000 | 16.12 | **6.915** | 17.383 |
+
+The answer diagonal survives the strict holdout: 4.402/5.031/6.915 = mean
+**5.449** vs `Sigma_k` 17.24 = **3.16x**. The document diagonal does not: the
+4.13 in 9.3 was fitted on the 128-token dump that contains token 0; with token
+0 held out the same path reads **7.609%**, a 2.9x gain over `Sigma_k`, not the
+5.3x claimed. The fit and audit were not disjoint for the document query.
+
+### 11.2 Why: 381 rows cannot estimate a 128x128 operator
+
+Leave-one-token-out whitening mismatch `q_t^T Sigma_{-t}^{-1} q_t`, with the
+engine's 1e-4 clip. A matched metric has expectation 128:
+
+| regime | rows | tokens sampled | mean | median | p95 | token 0 |
+|---|---:|---:|---:|---:|---:|---:|
+| answer (500K) | 19,638 | 239 | **130.2** | 128.1 | 176.8 | - |
+| document (128K) | 381 | 128 | **229.8** | 228.4 | 329.6 | 286.7 (84th pct) |
+
+The answer metric is essentially matched on held-out tokens; the document
+metric is 1.8x matched and token 0 is worse than 84% of its own leave-one-out
+population. The trace-normalised HS overlap between the two regimes is still
+0.07 (section 9.4), so the regimes are orthogonal; orthogonality is not
+estimability. A 128x128 covariance needs thousands of query rows, not 128
+tokens x 3 heads. `scripts/sel-doc-cv.py`, `sel-answer-cv.py`;
+`results/raw/sel-fit/mixture/{doc-cv,answer-cv}.log`.
+
+This also explains the non-monotone doc column in 10.3: the doc metric is a
+high-variance estimate, and moving alpha changes which noisy directions the
+codebook uses. The 4.750 at alpha=0.5 is a shrinkage effect, not a better doc
+regime: the LOO doc mismatch falls from 229.8 (alpha 1) to 169.0 (alpha 0.5)
+and 166.4 (alpha 0.6), because the answer covariance regularises the
+under-sampled doc covariance. `scripts/sel-doc-shrink-cv.py`.
+
+### 11.3 The per-visit choice, with the measured doc number
+
+The measured diagonal at the two pure endpoints is
+`(7.609 + 4.402 + 5.031 + 6.915) / 4 = 5.989%`, worst 7.609. It is above the
+4.5 gate by 1.49 points. Allowing the document side its best measured
+shrinkage, alpha=0.5 (4.750), while generated positions keep the pure answer
+metric, gives
+
+```
+(4.750 + 4.402 + 5.031 + 6.915) / 4 = 5.275%   worst 6.915%
+```
+
+still 0.78 points above the gate. The best single global mixture is alpha=0.1
+at 5.884% mean / 7.192% worst. No measured composition reaches 4.5. The
+per-visit choice is the right factorisation, but at this calibration it cannot
+close the gap: the answer tail (t4000 6.915) and the doc estimate (4.750) are
+the two terms, and the doc term is already regularised.
+
+### 11.4 What the QA gate has to decide
+
+The deployment path (`--sel-gpu`) scores generated positions only. Its metric
+is the answer branch (alpha=0), the one that survived the strict holdout at
+3.16x. The document branch is not wired into prefill, so the per-visit choice
+is a counterfactual for a future prefill selector, not a deployed path. A
+second document codebook would cost 128 MB at 500K plus a second encode; the
+dispatch choice itself is free. The 3-seed QA gate is the measurement that can
+change the flag; it is the next block, not a projection from these errors.
+
