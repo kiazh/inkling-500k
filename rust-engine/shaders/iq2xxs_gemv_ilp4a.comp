@@ -1,0 +1,132 @@
+#version 450
+
+// IQ2_XXS gate/up GEMV, dynamic expert id, FOUR ADJACENT ROWS per thread.
+//
+// The shipped kernel gives each thread two adjacent rows (row0, row0+1) and one
+// 256-value block; every thread re-reads the 8-float x group from shared memory
+// for its own row pair. That is 32 B of LDS x traffic per 8 weight values, and
+// the probe `diag-nox` measures it at ~8 us of a 67 us dispatch (with the grid
+// gather, 39 of 67 us: the two load classes saturate issue together).
+//
+// Four adjacent rows per thread amortise the same x group over 4 rows: 32 B of
+// LDS per 32 FMAs instead of per 16. Weight loads, grid gathers and sign loads
+// per FMA are unchanged; each row's accumulator still walks ib then l and the
+// reducer still sums the blocks in ascending b, so the output is bit-identical
+// to the shipped kernel (`ffn-lut-bench` diffs raw f32 bits).
+#ifndef ROWS_PER_WG
+#define ROWS_PER_WG 56u
+#endif
+#ifndef WG_THREADS
+#define WG_THREADS 128u
+#endif
+#ifndef NQUAD
+#define NQUAD (ROWS_PER_WG / 4u)
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+layout(binding = 5) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+} p;
+
+shared vec4 xs[576];
+shared float red0[WG_THREADS];
+shared float red1[WG_THREADS];
+shared float red2[WG_THREADS];
+shared float red3[WG_THREADS];
+
+const uint BLOCK_U32 = 17u;   // [d:4][qs:64] = 68 B (66 useful, d padded)
+
+uint s8_at(uint idx) {
+    return (s[idx >> 2u] >> (8u * (idx & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+void main() {
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < 576u; i += WG_THREADS) { xs[i] = x[i]; }
+    barrier();
+    uint quad = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * ROWS_PER_WG + quad * 4u;
+    bool valid = quad < NQUAD && row0 < p.n_rows;
+    bool v1 = row0 + 1u < p.n_rows;
+    bool v2 = row0 + 2u < p.n_rows;
+    bool v3 = row0 + 3u < p.n_rows;
+
+    float r0 = 0.0, r1 = 0.0, r2 = 0.0, r3 = 0.0;
+    if (valid) {
+        uint grow = ids[e] * p.rows_per_expert;
+        uint base0 = ((grow + row0) * p.n_blocks + b) * BLOCK_U32;
+        uint base1 = base0 + p.n_blocks * BLOCK_U32;
+        uint base2 = base1 + p.n_blocks * BLOCK_U32;
+        uint base3 = base2 + p.n_blocks * BLOCK_U32;
+        float d0 = unpackHalf2x16(w[base0]).x;
+        float d1 = v1 ? unpackHalf2x16(w[base1]).x : 1.0;
+        float d2 = v2 ? unpackHalf2x16(w[base2]).x : 1.0;
+        float d3 = v3 ? unpackHalf2x16(w[base3]).x : 1.0;
+        for (uint ib = 0u; ib < 8u; ++ib) {
+            uint q00 = w[base0 + 1u + 2u * ib], q10 = w[base0 + 2u + 2u * ib];
+            uint q01 = v1 ? w[base1 + 1u + 2u * ib] : 0u, q11 = v1 ? w[base1 + 2u + 2u * ib] : 0u;
+            uint q02 = v2 ? w[base2 + 1u + 2u * ib] : 0u, q12 = v2 ? w[base2 + 2u + 2u * ib] : 0u;
+            uint q03 = v3 ? w[base3 + 1u + 2u * ib] : 0u, q13 = v3 ? w[base3 + 2u + 2u * ib] : 0u;
+            float a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+            for (uint l = 0u; l < 4u; ++l) {
+                uint xb = b * 64u + ib * 8u + l * 2u;
+                vec4 x0 = xs[xb];
+                vec4 x1 = xs[xb + 1u];
+                a0 += madd8(g[(q00 >> (8u * l)) & 0xFFu], s8_at((q10 >> (7u * l)) & 127u), x0, x1);
+                if (v1) a1 += madd8(g[(q01 >> (8u * l)) & 0xFFu], s8_at((q11 >> (7u * l)) & 127u), x0, x1);
+                if (v2) a2 += madd8(g[(q02 >> (8u * l)) & 0xFFu], s8_at((q12 >> (7u * l)) & 127u), x0, x1);
+                if (v3) a3 += madd8(g[(q03 >> (8u * l)) & 0xFFu], s8_at((q13 >> (7u * l)) & 127u), x0, x1);
+            }
+            r0 += d0 * (0.5 + float(q10 >> 28u)) * 0.25 * a0;
+            if (v1) r1 += d1 * (0.5 + float(q11 >> 28u)) * 0.25 * a1;
+            if (v2) r2 += d2 * (0.5 + float(q12 >> 28u)) * 0.25 * a2;
+            if (v3) r3 += d3 * (0.5 + float(q13 >> 28u)) * 0.25 * a3;
+        }
+    }
+
+    red0[tid] = r0;
+    red1[tid] = r1;
+    red2[tid] = r2;
+    red3[tid] = r3;
+    barrier();
+
+    if (valid && b == 0u) {
+        uint rb = quad * p.n_blocks;
+        float s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += red0[rb + i];
+            s1 += red1[rb + i];
+            s2 += red2[rb + i];
+            s3 += red3[rb + i];
+        }
+        y[e * p.n_rows + row0] = s0;
+        if (v1) { y[e * p.n_rows + row0 + 1u] = s1; }
+        if (v2) { y[e * p.n_rows + row0 + 2u] = s2; }
+        if (v3) { y[e * p.n_rows + row0 + 3u] = s3; }
+    }
+}

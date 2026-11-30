@@ -87,8 +87,19 @@ void group2(uint ib, uint base0, uint base1, float d0, float d1, uint b, inout f
         uint s0 = s8_at((q10 >> (7u * l)) & 127u);
         uint i1 = (q01 >> (8u * l)) & 0xFFu;
         uint s1 = s8_at((q11 >> (7u * l)) & 127u);
+#ifdef LUT16
+        uvec4 p0 = g[i0];
+        uvec4 p1 = g[i1];
+        vec4 w00 = vec4(unpackHalf2x16(p0.x), unpackHalf2x16(p0.y));
+        vec4 w01 = vec4(unpackHalf2x16(p0.z), unpackHalf2x16(p0.w));
+        vec4 w10 = vec4(unpackHalf2x16(p1.x), unpackHalf2x16(p1.y));
+        vec4 w11 = vec4(unpackHalf2x16(p1.z), unpackHalf2x16(p1.w));
+        a0 += madd8(w00, w01, s0, x0, x1);
+        a1 += madd8(w10, w11, s1, x0, x1);
+#else
         a0 += madd8(g[2u * i0], g[2u * i0 + 1u], s0, x0, x1);
         a1 += madd8(g[2u * i1], g[2u * i1 + 1u], s1, x0, x1);
+#endif
     }
     acc0 += db0 * a0;
     acc1 += db1 * a1;

@@ -1,0 +1,2 @@
+per-channel 1bit WHT         n= 3072 mean  41.641%  p90  64.244%  p99  81.081%  worst 100.301%  coef 32 B
+    margin gate: entropy 7.096->8.917 (+25.66%)  top10 0.2772->0.1345 (-51.47%)  maxp 0.15759->0.08054 (-48.89%)  top1-top2 0.12434->0.06614  MARGIN LOSS +46.80%

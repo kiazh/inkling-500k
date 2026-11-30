@@ -1,0 +1,129 @@
+#version 450
+
+// Shape probe: the shipped `q2_0_gemv_dyn_ilp4.comp` with rows per workgroup as
+// a compile-time parameter. Identical arithmetic, row assignment and reduction
+// order (b ascending) for any shape; only how many rows a workgroup covers
+// changes, i.e. how the same slots are spread over 36 CUs.
+#ifndef ROWS_PER_WG
+#define ROWS_PER_WG 56u
+#endif
+#ifndef WG_THREADS
+#define WG_THREADS 256u
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(binding = 3) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+const uint BATCH = ROWS_PER_WG / 4u;
+const uint BLOCK_U32 = 5u;
+
+shared float xs[1152];
+shared float r0[WG_THREADS];
+shared float r1[WG_THREADS];
+shared float r2[WG_THREADS];
+shared float r3[WG_THREADS];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    for (uint i = tid; i < 1152u; i += WG_THREADS) { xs[i] = x[e * p.x_stride + i]; }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint rowA = wg * ROWS_PER_WG + local_row;
+    uint rowB = rowA + BATCH;
+    uint rowC = rowA + 2u * BATCH;
+    uint rowD = rowA + 3u * BATCH;
+    bool vA = local_row < BATCH && rowA < p.n_rows;
+    bool vB = local_row < BATCH && rowB < p.n_rows;
+    bool vC = local_row < BATCH && rowC < p.n_rows;
+    bool vD = local_row < BATCH && rowD < p.n_rows;
+
+    float aA0 = 0.0, aA1 = 0.0, aA2 = 0.0, aA3 = 0.0;
+    float aB0 = 0.0, aB1 = 0.0, aB2 = 0.0, aB3 = 0.0;
+    float aC0 = 0.0, aC1 = 0.0, aC2 = 0.0, aC3 = 0.0;
+    float aD0 = 0.0, aD1 = 0.0, aD2 = 0.0, aD3 = 0.0;
+    if (vA || vB || vC || vD) {
+        uint wrow = ids[e] * p.rows_per_expert;
+        uint baseA = ((wrow + rowA) * p.n_blocks + b) * BLOCK_U32;
+        uint baseB = baseA + BATCH * p.n_blocks * BLOCK_U32;
+        uint baseC = baseA + 2u * BATCH * p.n_blocks * BLOCK_U32;
+        uint baseD = baseA + 3u * BATCH * p.n_blocks * BLOCK_U32;
+        uint A0=0u,A1=0u,A2=0u,A3=0u,A4=0u, B0=0u,B1=0u,B2=0u,B3=0u,B4=0u;
+        uint C0=0u,C1=0u,C2=0u,C3=0u,C4=0u, D0=0u,D1=0u,D2=0u,D3=0u,D4=0u;
+        float dA=0.0, dB=0.0, dC=0.0, dD=0.0;
+        if (vA) { A0=w[baseA]; dA=unpackHalf2x16(A0).x; A1=w[baseA+1u]; A2=w[baseA+2u]; A3=w[baseA+3u]; A4=w[baseA+4u]; }
+        if (vB) { B0=w[baseB]; dB=unpackHalf2x16(B0).x; B1=w[baseB+1u]; B2=w[baseB+2u]; B3=w[baseB+3u]; B4=w[baseB+4u]; }
+        if (vC) { C0=w[baseC]; dC=unpackHalf2x16(C0).x; C1=w[baseC+1u]; C2=w[baseC+2u]; C3=w[baseC+3u]; C4=w[baseC+4u]; }
+        if (vD) { D0=w[baseD]; dD=unpackHalf2x16(D0).x; D1=w[baseD+1u]; D2=w[baseD+2u]; D3=w[baseD+3u]; D4=w[baseD+4u]; }
+        uint xb = b * 64u;
+        for (uint bi = 0u; bi < 16u; ++bi) {
+            uint xo = xb + bi * 4u;
+            float x0 = xs[xo], x1 = xs[xo + 1u], x2 = xs[xo + 2u], x3 = xs[xo + 3u];
+            uint sh = bi < 2u ? bi * 8u : ((bi - 2u) & 3u) * 8u;
+            if (vA) {
+                uint wa = bi < 2u ? (A0 >> 16u) : bi < 6u ? A1 : bi < 10u ? A2 : bi < 14u ? A3 : A4;
+                uint q = (wa >> sh) & 0xFFu;
+                aA0 += float(int(q & 3u) - 1) * x0;
+                aA1 += float(int((q >> 2u) & 3u) - 1) * x1;
+                aA2 += float(int((q >> 4u) & 3u) - 1) * x2;
+                aA3 += float(int((q >> 6u) & 3u) - 1) * x3;
+            }
+            if (vB) {
+                uint wb = bi < 2u ? (B0 >> 16u) : bi < 6u ? B1 : bi < 10u ? B2 : bi < 14u ? B3 : B4;
+                uint q = (wb >> sh) & 0xFFu;
+                aB0 += float(int(q & 3u) - 1) * x0;
+                aB1 += float(int((q >> 2u) & 3u) - 1) * x1;
+                aB2 += float(int((q >> 4u) & 3u) - 1) * x2;
+                aB3 += float(int((q >> 6u) & 3u) - 1) * x3;
+            }
+            if (vC) {
+                uint wc = bi < 2u ? (C0 >> 16u) : bi < 6u ? C1 : bi < 10u ? C2 : bi < 14u ? C3 : C4;
+                uint q = (wc >> sh) & 0xFFu;
+                aC0 += float(int(q & 3u) - 1) * x0;
+                aC1 += float(int((q >> 2u) & 3u) - 1) * x1;
+                aC2 += float(int((q >> 4u) & 3u) - 1) * x2;
+                aC3 += float(int((q >> 6u) & 3u) - 1) * x3;
+            }
+            if (vD) {
+                uint wd = bi < 2u ? (D0 >> 16u) : bi < 6u ? D1 : bi < 10u ? D2 : bi < 14u ? D3 : D4;
+                uint q = (wd >> sh) & 0xFFu;
+                aD0 += float(int(q & 3u) - 1) * x0;
+                aD1 += float(int((q >> 2u) & 3u) - 1) * x1;
+                aD2 += float(int((q >> 4u) & 3u) - 1) * x2;
+                aD3 += float(int((q >> 6u) & 3u) - 1) * x3;
+            }
+        }
+        aA0 = dA * ((aA0 + aA1) + (aA2 + aA3));
+        aB0 = dB * ((aB0 + aB1) + (aB2 + aB3));
+        aC0 = dC * ((aC0 + aC1) + (aC2 + aC3));
+        aD0 = dD * ((aD0 + aD1) + (aD2 + aD3));
+    }
+    r0[tid] = aA0; r1[tid] = aB0; r2[tid] = aC0; r3[tid] = aD0;
+    barrier();
+    if (tid < BATCH) {
+        float s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+        uint rb = tid * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += r0[rb + i]; s1 += r1[rb + i]; s2 += r2[rb + i]; s3 += r3[rb + i];
+        }
+        uint base = wg * ROWS_PER_WG + tid;
+        if (base < p.n_rows) { y[e * p.n_rows + base] = s0; }
+        if (base + BATCH < p.n_rows) { y[e * p.n_rows + base + BATCH] = s1; }
+        if (base + 2u * BATCH < p.n_rows) { y[e * p.n_rows + base + 2u * BATCH] = s2; }
+        if (base + 3u * BATCH < p.n_rows) { y[e * p.n_rows + base + 3u * BATCH] = s3; }
+    }
+}

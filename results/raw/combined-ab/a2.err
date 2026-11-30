@@ -1,0 +1,128 @@
+KV basis: 0 (none, legacy q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500114, decode 64 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 2.1 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 13 s
+  bank ready: 4.00 GB host store written, 13 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 14.7 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500114, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.9 s
+  allocated 13.11 GB total; host store 4.00 GB; device-local ~9.12 GB
+
+== q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  logits-hash step 0 21e6fbf17b585848 argmax 25
+  logits-hash step 1 73341def568adc90 argmax 47209
+  logits-hash step 2 4364c1b3b919ef71 argmax 279
+  logits-hash step 3 563a92ea1a9f8938 argmax 25
+  logits-hash step 4 c78d8d193224eddb argmax 25
+  logits-hash step 5 c53da1f7226587c2 argmax 25
+  logits-hash step 6 33e544993c6296d0 argmax 150896
+  logits-hash step 7 a5d2d9aa117fa8fe argmax 47209
+  logits-hash step 8 67d38549028343be argmax 68014
+  logits-hash step 9 efebd8d041c7161b argmax 68014
+  logits-hash step 10 2eaa216a3983d0e5 argmax 68014
+  logits-hash step 11 08611fdb73ce5d6b argmax 200001
+  logits-hash step 12 39e6c392b7b396aa argmax 199231
+  logits-hash step 13 55e28d133b374eb1 argmax 47209
+  logits-hash step 14 f921ed4d3baa6ba6 argmax 149884
+  logits-hash step 15 29d5b3d77d2577c4 argmax 149876
+  logits-hash step 16 f4c9a8f2457c287d argmax 220
+  logits-hash step 17 927be1b37ea7505e argmax 220
+  logits-hash step 18 5021f0e0f58d906f argmax 220
+  logits-hash step 19 0a19e6b8ec4c3fb5 argmax 186501
+  logits-hash step 20 837d918a4bf7447f argmax 200001
+  logits-hash step 21 b7d3364083cef41e argmax 200008
+  logits-hash step 22 46d4c1dffe977993 argmax 371
+  question prefill 23 tok: TTFT 2044 ms, first answer tok 371
+  logits-hash step 23 115e601857e0d717 argmax 150409
+  logits-hash step 24 1db8e8edfbe413ba argmax 171960
+  logits-hash step 25 6ba88591c922651d argmax 150180
+  logits-hash step 26 534b1ae4843ff088 argmax 152578
+  logits-hash step 27 c022b0e42c4d44dd argmax 152578
+  logits-hash step 28 776642b9792826e3 argmax 149880
+  logits-hash step 29 fb2d4c537636ec65 argmax 188541
+  logits-hash step 30 dc62629f51ae4114 argmax 152578
+  logits-hash step 31 ec52e69fd1c3b2a4 argmax 149880
+  logits-hash step 32 8b11fff0ffe5c3fd argmax 188541
+  decode 10/64: 77.1 ms, rec 1.5 ms, 12.04 tok/s mean, cold 61.8 MB/tok
+  logits-hash step 33 06081a921d6c500a argmax 149910
+  logits-hash step 34 e7355b20462d0aef argmax 186501
+  logits-hash step 35 1414ce020fddbccb argmax 220
+  logits-hash step 36 ec28dd6d7da2c835 argmax 60831
+  logits-hash step 37 c334cf4d8bb036fa argmax 13
+  logits-hash step 38 9e939f235a095233 argmax 170289
+  logits-hash step 39 93badd9f65f16a6f argmax 150893
+  logits-hash step 40 bb39d446d1609275 argmax 150180
+  logits-hash step 41 1aa395ab5b1ef5bc argmax 152578
+  logits-hash step 42 be9400211ca6b57f argmax 149880
+  logits-hash step 43 e75e2236da87c057 argmax 188541
+  logits-hash step 44 d539f9bf2b26b8c8 argmax 149933
+  logits-hash step 45 b54201a6093bc936 argmax 152265
+  logits-hash step 46 0f81cdb928ab142e argmax 149910
+  logits-hash step 47 744cb65e224406e9 argmax 13
+  logits-hash step 48 10cc01f65a1e436b argmax 152578
+  logits-hash step 49 dc740dadb771a27f argmax 149880
+  logits-hash step 50 a633841b6775aa20 argmax 152578
+  logits-hash step 51 531c3fef2e57874d argmax 149880
+  logits-hash step 52 ea04de1fd21c4fdf argmax 188541
+  logits-hash step 53 2fff681d1e42c4be argmax 149884
+  logits-hash step 54 5e6c8602b2245707 argmax 186501
+  logits-hash step 55 56f0fb2ef3ee0305 argmax 220
+  logits-hash step 56 7c5066cfbb7c2eed argmax 60831
+  logits-hash step 57 a8cb7724ba0fb859 argmax 186501
+  logits-hash step 58 d3a2a1a84059527e argmax 186501
+  logits-hash step 59 7edaa18a8c5c3440 argmax 186501
+  logits-hash step 60 4fa9d2857348a54f argmax 186501
+  logits-hash step 61 b640dfdce2995f72 argmax 186501
+  logits-hash step 62 2c77c05d394e05a1 argmax 186501
+  logits-hash step 63 94e305165eed74d4 argmax 186501
+  logits-hash step 64 268da2c010fed045 argmax 186501
+  decode 42/64: 76.7 ms, rec 1.6 ms, 12.19 tok/s mean, cold 43.0 MB/tok
+  logits-hash step 65 1181baee38a6259a argmax 186501
+  logits-hash step 66 d816f3defb9f0d25 argmax 186501
+  logits-hash step 67 e3b3f57239e46567 argmax 186501
+  logits-hash step 68 e3336e5dc8b64121 argmax 186501
+  logits-hash step 69 d9c2761beff177fc argmax 186501
+  logits-hash step 70 ff15b2e5695209c9 argmax 186501
+  logits-hash step 71 9bb28d4219990dfb argmax 186501
+  logits-hash step 72 ba80f586aca7a102 argmax 186501
+  logits-hash step 73 4ce29ccf0c1765c3 argmax 186501
+  logits-hash step 74 2f997e4117278f07 argmax 186501
+  logits-hash step 75 02ead4d0655fc4d1 argmax 186501
+  logits-hash step 76 dc31cb250ec06c92 argmax 186501
+  logits-hash step 77 75f9b9db1aca42c7 argmax 186501
+  logits-hash step 78 a8210b1337583195 argmax 186501
+  logits-hash step 79 b18d13a807bfa4a7 argmax 186501
+  logits-hash step 80 10398ad270327548 argmax 186501
+  logits-hash step 81 5c0ef8ef4f4b1837 argmax 186501
+  logits-hash step 82 9c33d54524d4beb7 argmax 186501
+  logits-hash step 83 82473e012c006078 argmax 186501
+  logits-hash step 84 d12b0fed5c75c6f2 argmax 186501
+  logits-hash step 85 e8ed73f7ada9e003 argmax 186501
+  decode 63/64: 76.4 ms, rec 1.5 ms, 12.33 tok/s mean, cold 33.4 MB/tok
+  logits-hash step 86 a03a0e11e6e7e9a2 argmax 186501
+  answer 64 tok (63 decode after the first) in 5.11 s = 12.33 tok/s; p50 78 ms p95 82 ms
+  commands/token: dispatch 2896 barrier 1875 (skipped empty 45) copy 89
+  cache: hits 32199 misses 1209 evictions 585 cold 2904.95 MB (33.01 MB/tok)
+transcript: C:\Users\kiash\inkling-500k\results\raw\combined-ab\a2.txt
+The user asks who War War and Peace War and Peace by Leo Tolstoy. Need answer who War and Peace was written by. War and War and Peace is Leo Tolstoy Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo
