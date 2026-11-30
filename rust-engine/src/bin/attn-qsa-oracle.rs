@@ -124,11 +124,12 @@ struct Rec {
     n: usize,
 }
 
-const ARMS: usize = 4;
+const ARMS: usize = 5;
 const A_SHARED: usize = 0;
 const A_BLOCKS: usize = 1;
 const A_PERKV: usize = 2;
 const A_PERHEAD: usize = 3;
+const A_PERKV_BLK: usize = 4;
 
 fn process(
     t: usize,
@@ -235,6 +236,21 @@ fn process(
         o.sort_unstable_by(|&a, &b| wh[b as usize].total_cmp(&wh[a as usize]));
         horder.push(o);
     }
+    // per-KV-head BLOCK orders (the shape we would ship: one set per KV group, whole blocks)
+    let mut kborder: Vec<Vec<u32>> = Vec::with_capacity(NKV);
+    for kv in 0..NKV {
+        let mut bs = vec![0.0f64; nb_blocks];
+        for b in 0..nb_blocks {
+            let mut s = 0.0;
+            for j in 0..QSA_BLOCK {
+                s += masskv[kv][b * QSA_BLOCK + j];
+            }
+            bs[b] = s;
+        }
+        let mut o: Vec<u32> = (0..nb_blocks as u32).collect();
+        o.sort_unstable_by(|&a, &b| bs[b as usize].total_cmp(&bs[a as usize]));
+        kborder.push(o);
+    }
 
     for (bi, &budget) in BUDGETS.iter().enumerate() {
         let k = budget.min(n);
@@ -245,14 +261,26 @@ fn process(
                 bset.push(b * QSA_BLOCK as u32 + j as u32);
             }
         }
+        // per-KV-head block sets, expanded once per KV group
+        let mut kvbset: Vec<Vec<u32>> = Vec::with_capacity(NKV);
+        for kv in 0..NKV {
+            let mut v: Vec<u32> = Vec::with_capacity(kb * QSA_BLOCK);
+            for &b in &kborder[kv][..kb] {
+                for j in 0..QSA_BLOCK {
+                    v.push(b * QSA_BLOCK as u32 + j as u32);
+                }
+            }
+            kvbset.push(v);
+        }
         for h in 0..NH {
             let kv = h / 3;
             let vbase = &vf32[kv * nmax * 128..kv * nmax * 128 + n * 128];
-            let sets: [(usize, &[u32]); 4] = [
+            let sets: [(usize, &[u32]); 5] = [
                 (A_SHARED, &order[..k]),
                 (A_BLOCKS, &bset),
                 (A_PERKV, &korder[kv][..k]),
                 (A_PERHEAD, &horder[h][..k]),
+                (A_PERKV_BLK, &kvbset[kv]),
             ];
             for (arm, set) in sets {
                 let (e, c) = eval_set(set, &w[h], vbase, &dense[h], nb[h], tot[h]);
@@ -411,10 +439,10 @@ fn main() {
             let p90 = pct(&mut errs.clone(), 0.9);
             let p99 = pct(&mut errs.clone(), 0.99);
             let mass = caps.iter().sum::<f64>() / caps.len() as f64;
-            let name = ["shared", "blocks4", "per-kv", "per-head"][arm];
+            let name = ["shared", "blocks4", "per-kv", "per-head", "kv-blk4"][arm];
             let readpct = match arm {
                 0 | 1 => budget as f64 / nmax as f64 * 100.0,
-                2 => (NKV * budget) as f64 / (NKV * nmax) as f64 * 100.0,
+                2 | 4 => (NKV * budget) as f64 / (NKV * nmax) as f64 * 100.0,
                 _ => budget as f64 / nmax as f64 * 100.0,
             };
             writeln!(
