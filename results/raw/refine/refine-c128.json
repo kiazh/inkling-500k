@@ -1,0 +1,295 @@
+{
+  "dump": "../results/raw/sparse-128k-final/dump",
+  "pairs": 3072,
+  "chunk": 128,
+  "cent_B_key": 4.0625,
+  "cost_model": {"keys": 500000, "head_visits": 64, "B_key_exact": 160, "BW_GBs": 233, "scan_ms": 2.02, "nonkv_ms": 39.6},
+
+  "rows": [
+    {"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.07144, "mass": 0.71095, "tail_cap": 0.00000, "exact_Bkey": 11.43, "cent_Bkey": 0.00, "gb_token": 0.3658, "attn_ms": 3.590, "token_ms": 43.19, "toks": 23.15, "out_err": 9.6068, "cos": 0.994023, "p90": 20.472, "p99": 38.849, "worst": 58.925}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.09683, "mass": 0.71095, "tail_cap": 0.07456, "exact_Bkey": 11.43, "cent_Bkey": 4.06, "gb_token": 0.4958, "attn_ms": 4.148, "token_ms": 43.75, "toks": 22.86, "out_err": 6.0470, "cos": 0.997663, "p90": 11.193, "p99": 22.842, "worst": 50.113}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.09048, "mass": 0.71095, "tail_cap": 0.06155, "exact_Bkey": 11.43, "cent_Bkey": 3.05, "gb_token": 0.4633, "attn_ms": 4.008, "token_ms": 43.61, "toks": 22.93, "out_err": 6.3370, "cos": 0.997507, "p90": 11.660, "p99": 23.087, "worst": 50.188}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.08414, "mass": 0.71095, "tail_cap": 0.04502, "exact_Bkey": 11.43, "cent_Bkey": 2.03, "gb_token": 0.4308, "attn_ms": 3.869, "token_ms": 43.47, "toks": 23.00, "out_err": 6.9010, "cos": 0.997101, "p90": 13.108, "p99": 24.920, "worst": 50.278}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.07779, "mass": 0.71095, "tail_cap": 0.02555, "exact_Bkey": 11.43, "cent_Bkey": 1.02, "gb_token": 0.3983, "attn_ms": 3.729, "token_ms": 43.33, "toks": 23.08, "out_err": 7.8455, "cos": 0.996219, "p90": 15.611, "p99": 27.813, "worst": 50.380}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.07398, "mass": 0.71095, "tail_cap": 0.01189, "exact_Bkey": 11.43, "cent_Bkey": 0.41, "gb_token": 0.3788, "attn_ms": 3.646, "token_ms": 43.25, "toks": 23.12, "out_err": 8.7464, "cos": 0.995165, "p90": 17.984, "p99": 33.475, "worst": 50.453}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.030, "union": 0.07144, "eff_union": 0.09683, "mass": 0.71095, "tail_cap": 0.28905, "exact_Bkey": 11.43, "cent_Bkey": 4.06, "gb_token": 0.4958, "attn_ms": 4.148, "token_ms": 43.75, "toks": 22.86, "out_err": 7.3345, "cos": 0.995878, "p90": 15.625, "p99": 26.882, "worst": 49.899}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.09279, "mass": 0.74852, "tail_cap": 0.00000, "exact_Bkey": 14.85, "cent_Bkey": 0.00, "gb_token": 0.4751, "attn_ms": 4.059, "token_ms": 43.66, "toks": 22.90, "out_err": 8.2849, "cos": 0.995342, "p90": 17.735, "p99": 34.565, "worst": 50.588}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.11819, "mass": 0.74852, "tail_cap": 0.06967, "exact_Bkey": 14.85, "cent_Bkey": 4.06, "gb_token": 0.6051, "attn_ms": 4.617, "token_ms": 44.22, "toks": 22.62, "out_err": 5.1341, "cos": 0.998274, "p90": 9.728, "p99": 18.896, "worst": 50.019}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.11184, "mass": 0.74852, "tail_cap": 0.05709, "exact_Bkey": 14.85, "cent_Bkey": 3.05, "gb_token": 0.5726, "attn_ms": 4.478, "token_ms": 44.08, "toks": 22.69, "out_err": 5.4221, "cos": 0.998134, "p90": 10.141, "p99": 19.883, "worst": 50.078}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.10549, "mass": 0.74852, "tail_cap": 0.04138, "exact_Bkey": 14.85, "cent_Bkey": 2.03, "gb_token": 0.5401, "attn_ms": 4.338, "token_ms": 43.94, "toks": 22.76, "out_err": 5.9585, "cos": 0.997779, "p90": 11.514, "p99": 20.640, "worst": 50.143}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.09914, "mass": 0.74852, "tail_cap": 0.02317, "exact_Bkey": 14.85, "cent_Bkey": 1.02, "gb_token": 0.5076, "attn_ms": 4.199, "token_ms": 43.80, "toks": 22.83, "out_err": 6.8150, "cos": 0.997036, "p90": 13.718, "p99": 24.506, "worst": 50.211}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.09533, "mass": 0.74852, "tail_cap": 0.01060, "exact_Bkey": 14.85, "cent_Bkey": 0.41, "gb_token": 0.4881, "attn_ms": 4.115, "token_ms": 43.71, "toks": 22.88, "out_err": 7.5915, "cos": 0.996196, "p90": 15.769, "p99": 29.707, "worst": 50.253}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.040, "union": 0.09279, "eff_union": 0.11819, "mass": 0.74852, "tail_cap": 0.25148, "exact_Bkey": 14.85, "cent_Bkey": 4.06, "gb_token": 0.6051, "attn_ms": 4.617, "token_ms": 44.22, "toks": 22.62, "out_err": 6.0111, "cos": 0.997170, "p90": 13.229, "p99": 21.850, "worst": 49.329}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.11347, "mass": 0.77721, "tail_cap": 0.00000, "exact_Bkey": 18.15, "cent_Bkey": 0.00, "gb_token": 0.5810, "attn_ms": 4.513, "token_ms": 44.11, "toks": 22.67, "out_err": 7.3075, "cos": 0.996228, "p90": 16.003, "p99": 30.887, "worst": 50.453}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.13886, "mass": 0.77721, "tail_cap": 0.06538, "exact_Bkey": 18.15, "cent_Bkey": 4.06, "gb_token": 0.7110, "attn_ms": 5.071, "token_ms": 44.67, "toks": 22.39, "out_err": 4.4675, "cos": 0.998657, "p90": 8.513, "p99": 16.948, "worst": 50.228}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.13251, "mass": 0.77721, "tail_cap": 0.05320, "exact_Bkey": 18.15, "cent_Bkey": 3.05, "gb_token": 0.6785, "attn_ms": 4.932, "token_ms": 44.53, "toks": 22.46, "out_err": 4.7512, "cos": 0.998530, "p90": 8.965, "p99": 17.640, "worst": 50.280}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.12616, "mass": 0.77721, "tail_cap": 0.03826, "exact_Bkey": 18.15, "cent_Bkey": 2.03, "gb_token": 0.6460, "attn_ms": 4.792, "token_ms": 44.39, "toks": 22.53, "out_err": 5.2609, "cos": 0.998216, "p90": 10.489, "p99": 18.766, "worst": 50.334}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.11982, "mass": 0.77721, "tail_cap": 0.02117, "exact_Bkey": 18.15, "cent_Bkey": 1.02, "gb_token": 0.6135, "attn_ms": 4.653, "token_ms": 44.25, "toks": 22.60, "out_err": 6.0453, "cos": 0.997580, "p90": 12.397, "p99": 22.251, "worst": 50.387}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.11601, "mass": 0.77721, "tail_cap": 0.00955, "exact_Bkey": 18.15, "cent_Bkey": 0.41, "gb_token": 0.5940, "attn_ms": 4.569, "token_ms": 44.17, "toks": 22.64, "out_err": 6.7278, "cos": 0.996892, "p90": 14.335, "p99": 27.195, "worst": 50.418}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.050, "union": 0.11347, "eff_union": 0.13886, "mass": 0.77721, "tail_cap": 0.22279, "exact_Bkey": 18.15, "cent_Bkey": 4.06, "gb_token": 0.7110, "attn_ms": 5.071, "token_ms": 44.67, "toks": 22.39, "out_err": 5.0755, "cos": 0.997918, "p90": 11.465, "p99": 19.303, "worst": 49.110}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.13353, "mass": 0.80013, "tail_cap": 0.00000, "exact_Bkey": 21.36, "cent_Bkey": 0.00, "gb_token": 0.6837, "attn_ms": 4.954, "token_ms": 44.55, "toks": 22.44, "out_err": 6.5507, "cos": 0.996859, "p90": 14.657, "p99": 28.395, "worst": 50.534}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.15892, "mass": 0.80013, "tail_cap": 0.06149, "exact_Bkey": 21.36, "cent_Bkey": 4.06, "gb_token": 0.8137, "attn_ms": 5.512, "token_ms": 45.11, "toks": 22.17, "out_err": 3.9523, "cos": 0.998921, "p90": 7.630, "p99": 14.850, "worst": 50.358}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.15257, "mass": 0.80013, "tail_cap": 0.04972, "exact_Bkey": 21.36, "cent_Bkey": 3.05, "gb_token": 0.7812, "attn_ms": 5.373, "token_ms": 44.97, "toks": 22.24, "out_err": 4.2313, "cos": 0.998804, "p90": 8.164, "p99": 15.797, "worst": 50.403}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.14623, "mass": 0.80013, "tail_cap": 0.03549, "exact_Bkey": 21.36, "cent_Bkey": 2.03, "gb_token": 0.7487, "attn_ms": 5.233, "token_ms": 44.83, "toks": 22.30, "out_err": 4.7167, "cos": 0.998523, "p90": 9.417, "p99": 17.186, "worst": 50.446}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.13988, "mass": 0.80013, "tail_cap": 0.01942, "exact_Bkey": 21.36, "cent_Bkey": 1.02, "gb_token": 0.7162, "attn_ms": 5.094, "token_ms": 44.69, "toks": 22.37, "out_err": 5.4404, "cos": 0.997972, "p90": 11.308, "p99": 20.416, "worst": 50.487}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.13607, "mass": 0.80013, "tail_cap": 0.00863, "exact_Bkey": 21.36, "cent_Bkey": 0.41, "gb_token": 0.6967, "attn_ms": 5.010, "token_ms": 44.61, "toks": 22.42, "out_err": 6.0484, "cos": 0.997398, "p90": 13.158, "p99": 25.059, "worst": 50.509}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.060, "union": 0.13353, "eff_union": 0.15892, "mass": 0.80013, "tail_cap": 0.19987, "exact_Bkey": 21.36, "cent_Bkey": 4.06, "gb_token": 0.8137, "attn_ms": 5.512, "token_ms": 45.11, "toks": 22.17, "out_err": 4.3765, "cos": 0.998394, "p90": 10.131, "p99": 17.736, "worst": 48.884}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.15301, "mass": 0.81905, "tail_cap": 0.00000, "exact_Bkey": 24.48, "cent_Bkey": 0.00, "gb_token": 0.7834, "attn_ms": 5.382, "token_ms": 44.98, "toks": 22.23, "out_err": 5.9273, "cos": 0.997344, "p90": 13.391, "p99": 26.188, "worst": 50.586}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.17840, "mass": 0.81905, "tail_cap": 0.05801, "exact_Bkey": 24.48, "cent_Bkey": 4.06, "gb_token": 0.9134, "attn_ms": 5.940, "token_ms": 45.54, "toks": 21.96, "out_err": 3.5355, "cos": 0.999115, "p90": 6.911, "p99": 13.536, "worst": 50.440}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.17206, "mass": 0.81905, "tail_cap": 0.04664, "exact_Bkey": 24.48, "cent_Bkey": 3.05, "gb_token": 0.8809, "attn_ms": 5.801, "token_ms": 45.40, "toks": 22.03, "out_err": 3.8088, "cos": 0.999007, "p90": 7.468, "p99": 14.430, "worst": 50.480}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.16571, "mass": 0.81905, "tail_cap": 0.03307, "exact_Bkey": 24.48, "cent_Bkey": 2.03, "gb_token": 0.8484, "attn_ms": 5.661, "token_ms": 45.26, "toks": 22.09, "out_err": 4.2712, "cos": 0.998755, "p90": 8.604, "p99": 15.533, "worst": 50.516}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.15936, "mass": 0.81905, "tail_cap": 0.01794, "exact_Bkey": 24.48, "cent_Bkey": 1.02, "gb_token": 0.8159, "attn_ms": 5.522, "token_ms": 45.12, "toks": 22.16, "out_err": 4.9423, "cos": 0.998272, "p90": 10.481, "p99": 19.153, "worst": 50.550}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.15555, "mass": 0.81905, "tail_cap": 0.00789, "exact_Bkey": 24.48, "cent_Bkey": 0.41, "gb_token": 0.7964, "attn_ms": 5.438, "token_ms": 45.04, "toks": 22.20, "out_err": 5.4891, "cos": 0.997785, "p90": 12.092, "p99": 23.364, "worst": 50.567}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.070, "union": 0.15301, "eff_union": 0.17840, "mass": 0.81905, "tail_cap": 0.18095, "exact_Bkey": 24.48, "cent_Bkey": 4.06, "gb_token": 0.9134, "attn_ms": 5.940, "token_ms": 45.54, "toks": 21.96, "out_err": 3.8314, "cos": 0.998722, "p90": 9.036, "p99": 16.521, "worst": 48.714}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.17197, "mass": 0.83497, "tail_cap": 0.00000, "exact_Bkey": 27.51, "cent_Bkey": 0.00, "gb_token": 0.8805, "attn_ms": 5.799, "token_ms": 45.40, "toks": 22.03, "out_err": 5.4049, "cos": 0.997726, "p90": 12.317, "p99": 24.135, "worst": 50.620}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.19736, "mass": 0.83497, "tail_cap": 0.05480, "exact_Bkey": 27.51, "cent_Bkey": 4.06, "gb_token": 1.0105, "attn_ms": 6.357, "token_ms": 45.96, "toks": 21.76, "out_err": 3.1891, "cos": 0.999262, "p90": 6.274, "p99": 12.390, "worst": 50.490}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.19101, "mass": 0.83497, "tail_cap": 0.04386, "exact_Bkey": 27.51, "cent_Bkey": 3.05, "gb_token": 0.9780, "attn_ms": 6.217, "token_ms": 45.82, "toks": 21.83, "out_err": 3.4584, "cos": 0.999162, "p90": 6.897, "p99": 13.160, "worst": 50.526}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.18466, "mass": 0.83497, "tail_cap": 0.03092, "exact_Bkey": 27.51, "cent_Bkey": 2.03, "gb_token": 0.9455, "attn_ms": 6.078, "token_ms": 45.68, "toks": 21.89, "out_err": 3.8993, "cos": 0.998934, "p90": 7.962, "p99": 14.213, "worst": 50.559}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.17832, "mass": 0.83497, "tail_cap": 0.01663, "exact_Bkey": 27.51, "cent_Bkey": 1.02, "gb_token": 0.9130, "attn_ms": 5.938, "token_ms": 45.54, "toks": 21.96, "out_err": 4.5239, "cos": 0.998509, "p90": 9.726, "p99": 18.104, "worst": 50.589}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.17451, "mass": 0.83497, "tail_cap": 0.00725, "exact_Bkey": 27.51, "cent_Bkey": 0.41, "gb_token": 0.8935, "attn_ms": 5.855, "token_ms": 45.45, "toks": 22.00, "out_err": 5.0191, "cos": 0.998093, "p90": 11.234, "p99": 21.787, "worst": 50.603}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.080, "union": 0.17197, "eff_union": 0.19736, "mass": 0.83497, "tail_cap": 0.16503, "exact_Bkey": 27.51, "cent_Bkey": 4.06, "gb_token": 1.0105, "attn_ms": 6.357, "token_ms": 45.96, "toks": 21.76, "out_err": 3.3981, "cos": 0.998956, "p90": 8.128, "p99": 15.143, "worst": 48.484}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.19043, "mass": 0.84865, "tail_cap": 0.00000, "exact_Bkey": 30.47, "cent_Bkey": 0.00, "gb_token": 0.9750, "attn_ms": 6.205, "token_ms": 45.80, "toks": 21.83, "out_err": 4.9586, "cos": 0.998032, "p90": 11.573, "p99": 22.546, "worst": 50.642}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.21582, "mass": 0.84865, "tail_cap": 0.05189, "exact_Bkey": 30.47, "cent_Bkey": 4.06, "gb_token": 1.1050, "attn_ms": 6.762, "token_ms": 46.36, "toks": 21.57, "out_err": 2.8972, "cos": 0.999375, "p90": 5.770, "p99": 11.435, "worst": 50.531}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.20947, "mass": 0.84865, "tail_cap": 0.04131, "exact_Bkey": 30.47, "cent_Bkey": 3.05, "gb_token": 1.0725, "attn_ms": 6.623, "token_ms": 46.22, "toks": 21.63, "out_err": 3.1600, "cos": 0.999283, "p90": 6.362, "p99": 11.807, "worst": 50.563}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.20312, "mass": 0.84865, "tail_cap": 0.02897, "exact_Bkey": 30.47, "cent_Bkey": 2.03, "gb_token": 1.0400, "attn_ms": 6.484, "token_ms": 46.08, "toks": 21.70, "out_err": 3.5807, "cos": 0.999077, "p90": 7.452, "p99": 13.238, "worst": 50.591}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.19678, "mass": 0.84865, "tail_cap": 0.01547, "exact_Bkey": 30.47, "cent_Bkey": 1.02, "gb_token": 1.0075, "attn_ms": 6.344, "token_ms": 45.94, "toks": 21.77, "out_err": 4.1638, "cos": 0.998699, "p90": 9.038, "p99": 17.015, "worst": 50.616}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.19297, "mass": 0.84865, "tail_cap": 0.00669, "exact_Bkey": 30.47, "cent_Bkey": 0.41, "gb_token": 0.9880, "attn_ms": 6.260, "token_ms": 45.86, "toks": 21.81, "out_err": 4.6151, "cos": 0.998340, "p90": 10.414, "p99": 20.179, "worst": 50.628}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.090, "union": 0.19043, "eff_union": 0.21582, "mass": 0.84865, "tail_cap": 0.15135, "exact_Bkey": 30.47, "cent_Bkey": 4.06, "gb_token": 1.1050, "attn_ms": 6.762, "token_ms": 46.36, "toks": 21.57, "out_err": 3.0426, "cos": 0.999130, "p90": 7.347, "p99": 13.898, "worst": 48.323}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.20843, "mass": 0.86058, "tail_cap": 0.00000, "exact_Bkey": 33.35, "cent_Bkey": 0.00, "gb_token": 1.0672, "attn_ms": 6.600, "token_ms": 46.20, "toks": 21.64, "out_err": 4.5609, "cos": 0.998323, "p90": 10.615, "p99": 21.035, "worst": 32.382}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.23382, "mass": 0.86058, "tail_cap": 0.04919, "exact_Bkey": 33.35, "cent_Bkey": 4.06, "gb_token": 1.1972, "attn_ms": 7.158, "token_ms": 46.76, "toks": 21.39, "out_err": 2.6353, "cos": 0.999505, "p90": 5.363, "p99": 10.530, "worst": 16.513}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.22747, "mass": 0.86058, "tail_cap": 0.03898, "exact_Bkey": 33.35, "cent_Bkey": 3.05, "gb_token": 1.1647, "attn_ms": 7.019, "token_ms": 46.62, "toks": 21.45, "out_err": 2.8916, "cos": 0.999420, "p90": 5.944, "p99": 11.057, "worst": 16.518}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.22113, "mass": 0.86058, "tail_cap": 0.02719, "exact_Bkey": 33.35, "cent_Bkey": 2.03, "gb_token": 1.1322, "attn_ms": 6.879, "token_ms": 46.48, "toks": 21.52, "out_err": 3.2935, "cos": 0.999232, "p90": 6.971, "p99": 12.225, "worst": 17.320}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.21478, "mass": 0.86058, "tail_cap": 0.01443, "exact_Bkey": 33.35, "cent_Bkey": 1.02, "gb_token": 1.0997, "attn_ms": 6.740, "token_ms": 46.34, "toks": 21.58, "out_err": 3.8394, "cos": 0.998897, "p90": 8.473, "p99": 15.963, "worst": 22.962}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.21097, "mass": 0.86058, "tail_cap": 0.00619, "exact_Bkey": 33.35, "cent_Bkey": 0.41, "gb_token": 1.0802, "attn_ms": 6.656, "token_ms": 46.26, "toks": 21.62, "out_err": 4.2527, "cos": 0.998585, "p90": 9.771, "p99": 18.959, "worst": 28.492}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.100, "union": 0.20843, "eff_union": 0.23382, "mass": 0.86058, "tail_cap": 0.13942, "exact_Bkey": 33.35, "cent_Bkey": 4.06, "gb_token": 1.1972, "attn_ms": 7.158, "token_ms": 46.76, "toks": 21.39, "out_err": 2.7376, "cos": 0.999298, "p90": 6.761, "p99": 13.216, "worst": 23.650}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.24324, "mass": 0.88036, "tail_cap": 0.00000, "exact_Bkey": 38.92, "cent_Bkey": 0.00, "gb_token": 1.2454, "attn_ms": 7.365, "token_ms": 46.96, "toks": 21.29, "out_err": 3.9214, "cos": 0.998708, "p90": 9.296, "p99": 18.656, "worst": 28.630}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.26863, "mass": 0.88036, "tail_cap": 0.04435, "exact_Bkey": 38.92, "cent_Bkey": 4.06, "gb_token": 1.3754, "attn_ms": 7.923, "token_ms": 47.52, "toks": 21.04, "out_err": 2.2249, "cos": 0.999641, "p90": 4.590, "p99": 8.712, "worst": 13.975}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.26228, "mass": 0.88036, "tail_cap": 0.03482, "exact_Bkey": 38.92, "cent_Bkey": 3.05, "gb_token": 1.3429, "attn_ms": 7.783, "token_ms": 47.38, "toks": 21.10, "out_err": 2.4684, "cos": 0.999567, "p90": 5.161, "p99": 9.217, "worst": 14.018}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.25593, "mass": 0.88036, "tail_cap": 0.02406, "exact_Bkey": 38.92, "cent_Bkey": 2.03, "gb_token": 1.3104, "attn_ms": 7.644, "token_ms": 47.24, "toks": 21.17, "out_err": 2.8363, "cos": 0.999411, "p90": 6.201, "p99": 10.798, "worst": 14.769}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.24958, "mass": 0.88036, "tail_cap": 0.01261, "exact_Bkey": 38.92, "cent_Bkey": 1.02, "gb_token": 1.2779, "attn_ms": 7.504, "token_ms": 47.10, "toks": 21.23, "out_err": 3.3178, "cos": 0.999142, "p90": 7.539, "p99": 14.002, "worst": 20.665}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.24577, "mass": 0.88036, "tail_cap": 0.00534, "exact_Bkey": 38.92, "cent_Bkey": 0.41, "gb_token": 1.2584, "attn_ms": 7.421, "token_ms": 47.02, "toks": 21.27, "out_err": 3.6686, "cos": 0.998902, "p90": 8.612, "p99": 16.814, "worst": 25.404}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.120, "union": 0.24324, "eff_union": 0.26863, "mass": 0.88036, "tail_cap": 0.11964, "exact_Bkey": 38.92, "cent_Bkey": 4.06, "gb_token": 1.3754, "attn_ms": 7.923, "token_ms": 47.52, "toks": 21.04, "out_err": 2.2632, "cos": 0.999497, "p90": 5.775, "p99": 11.576, "worst": 19.834}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.29291, "mass": 0.90302, "tail_cap": 0.00000, "exact_Bkey": 46.87, "cent_Bkey": 0.00, "gb_token": 1.4997, "attn_ms": 8.456, "token_ms": 48.06, "toks": 20.81, "out_err": 3.1922, "cos": 0.999096, "p90": 7.712, "p99": 15.931, "worst": 24.041}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.31830, "mass": 0.90302, "tail_cap": 0.03820, "exact_Bkey": 46.87, "cent_Bkey": 4.06, "gb_token": 1.6297, "attn_ms": 9.014, "token_ms": 48.61, "toks": 20.57, "out_err": 1.7672, "cos": 0.999767, "p90": 3.769, "p99": 7.053, "worst": 10.623}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.31195, "mass": 0.90302, "tail_cap": 0.02961, "exact_Bkey": 46.87, "cent_Bkey": 3.05, "gb_token": 1.5972, "attn_ms": 8.875, "token_ms": 48.47, "toks": 20.63, "out_err": 1.9919, "cos": 0.999708, "p90": 4.363, "p99": 7.129, "worst": 11.020}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.30560, "mass": 0.90302, "tail_cap": 0.02022, "exact_Bkey": 46.87, "cent_Bkey": 2.03, "gb_token": 1.5647, "attn_ms": 8.735, "token_ms": 48.34, "toks": 20.69, "out_err": 2.3152, "cos": 0.999588, "p90": 5.237, "p99": 9.206, "worst": 12.114}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.29925, "mass": 0.90302, "tail_cap": 0.01044, "exact_Bkey": 46.87, "cent_Bkey": 1.02, "gb_token": 1.5322, "attn_ms": 8.596, "token_ms": 48.20, "toks": 20.75, "out_err": 2.7185, "cos": 0.999390, "p90": 6.399, "p99": 12.163, "worst": 17.798}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.29545, "mass": 0.90302, "tail_cap": 0.00436, "exact_Bkey": 46.87, "cent_Bkey": 0.41, "gb_token": 1.5127, "attn_ms": 8.512, "token_ms": 48.11, "toks": 20.78, "out_err": 2.9987, "cos": 0.999224, "p90": 7.197, "p99": 14.255, "worst": 21.555}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.150, "union": 0.29291, "eff_union": 0.31830, "mass": 0.90302, "tail_cap": 0.09698, "exact_Bkey": 46.87, "cent_Bkey": 4.06, "gb_token": 1.6297, "attn_ms": 9.014, "token_ms": 48.61, "toks": 20.57, "out_err": 1.7595, "cos": 0.999677, "p90": 4.622, "p99": 9.775, "worst": 16.295}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.37016, "mass": 0.92948, "tail_cap": 0.00000, "exact_Bkey": 59.23, "cent_Bkey": 0.00, "gb_token": 1.8952, "attn_ms": 10.154, "token_ms": 49.75, "toks": 20.10, "out_err": 2.3503, "cos": 0.999470, "p90": 5.923, "p99": 12.245, "worst": 18.301}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.39555, "mass": 0.92948, "tail_cap": 0.03006, "exact_Bkey": 59.23, "cent_Bkey": 4.06, "gb_token": 2.0252, "attn_ms": 10.712, "token_ms": 50.31, "toks": 19.88, "out_err": 1.2607, "cos": 0.999872, "p90": 2.813, "p99": 5.185, "worst": 18.402}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.38920, "mass": 0.92948, "tail_cap": 0.02287, "exact_Bkey": 59.23, "cent_Bkey": 3.05, "gb_token": 1.9927, "attn_ms": 10.572, "token_ms": 50.17, "toks": 19.93, "out_err": 1.4560, "cos": 0.999831, "p90": 3.386, "p99": 5.458, "worst": 18.438}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.38286, "mass": 0.92948, "tail_cap": 0.01535, "exact_Bkey": 59.23, "cent_Bkey": 2.03, "gb_token": 1.9602, "attn_ms": 10.433, "token_ms": 50.03, "toks": 19.99, "out_err": 1.7184, "cos": 0.999751, "p90": 4.067, "p99": 7.347, "worst": 18.481}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.37651, "mass": 0.92948, "tail_cap": 0.00777, "exact_Bkey": 59.23, "cent_Bkey": 1.02, "gb_token": 1.9277, "attn_ms": 10.293, "token_ms": 49.89, "toks": 20.04, "out_err": 2.0246, "cos": 0.999630, "p90": 4.974, "p99": 9.593, "worst": 18.528}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.37270, "mass": 0.92948, "tail_cap": 0.00321, "exact_Bkey": 59.23, "cent_Bkey": 0.41, "gb_token": 1.9082, "attn_ms": 10.210, "token_ms": 49.81, "toks": 20.08, "out_err": 2.2247, "cos": 0.999535, "p90": 5.557, "p99": 11.255, "worst": 18.560}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.200, "union": 0.37016, "eff_union": 0.39555, "mass": 0.92948, "tail_cap": 0.07052, "exact_Bkey": 59.23, "cent_Bkey": 4.06, "gb_token": 2.0252, "attn_ms": 10.712, "token_ms": 50.31, "toks": 19.88, "out_err": 1.2196, "cos": 0.999830, "p90": 3.286, "p99": 7.344, "worst": 12.942}
+    ,
+{"arm": "pq88w", "tail": "none", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.44160, "mass": 0.94762, "tail_cap": 0.00000, "exact_Bkey": 70.66, "cent_Bkey": 0.00, "gb_token": 2.2610, "attn_ms": 11.724, "token_ms": 51.32, "toks": 19.48, "out_err": 1.7738, "cos": 0.999676, "p90": 4.717, "p99": 9.730, "worst": 14.116}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.46699, "mass": 0.94762, "tail_cap": 0.02369, "exact_Bkey": 70.66, "cent_Bkey": 4.06, "gb_token": 2.3910, "attn_ms": 12.282, "token_ms": 51.88, "toks": 19.27, "out_err": 0.9150, "cos": 0.999932, "p90": 2.137, "p99": 3.720, "worst": 5.354}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.46065, "mass": 0.94762, "tail_cap": 0.01769, "exact_Bkey": 70.66, "cent_Bkey": 3.05, "gb_token": 2.3585, "attn_ms": 12.142, "token_ms": 51.74, "toks": 19.33, "out_err": 1.0838, "cos": 0.999903, "p90": 2.654, "p99": 4.141, "worst": 5.887}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.45430, "mass": 0.94762, "tail_cap": 0.01168, "exact_Bkey": 70.66, "cent_Bkey": 2.03, "gb_token": 2.3260, "attn_ms": 12.003, "token_ms": 51.60, "toks": 19.38, "out_err": 1.2972, "cos": 0.999849, "p90": 3.250, "p99": 5.899, "worst": 8.425}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.44795, "mass": 0.94762, "tail_cap": 0.00579, "exact_Bkey": 70.66, "cent_Bkey": 1.02, "gb_token": 2.2935, "attn_ms": 11.863, "token_ms": 51.46, "toks": 19.43, "out_err": 1.5329, "cos": 0.999773, "p90": 3.958, "p99": 7.824, "worst": 11.542}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.44414, "mass": 0.94762, "tail_cap": 0.00232, "exact_Bkey": 70.66, "cent_Bkey": 0.41, "gb_token": 2.2740, "attn_ms": 11.780, "token_ms": 51.38, "toks": 19.46, "out_err": 1.6801, "cos": 0.999716, "p90": 4.424, "p99": 8.966, "worst": 13.258}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 128, "f": 0.250, "union": 0.44160, "eff_union": 0.46699, "mass": 0.94762, "tail_cap": 0.05238, "exact_Bkey": 70.66, "cent_Bkey": 4.06, "gb_token": 2.3910, "attn_ms": 12.282, "token_ms": 51.88, "toks": 19.27, "out_err": 0.8757, "cos": 0.999906, "p90": 2.418, "p99": 5.669, "worst": 10.228}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.030, "union": 0.07005, "eff_union": 0.07005, "mass": 0.79168, "tail_cap": 0.00000, "exact_Bkey": 11.21, "cent_Bkey": 0.00, "gb_token": 0.3586, "attn_ms": 3.559, "token_ms": 43.16, "toks": 23.17, "out_err": 7.4196, "cos": 0.995880, "p90": 16.435, "p99": 32.883, "worst": 50.737}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.040, "union": 0.09125, "eff_union": 0.09125, "mass": 0.82052, "tail_cap": 0.00000, "exact_Bkey": 14.60, "cent_Bkey": 0.00, "gb_token": 0.4672, "attn_ms": 4.025, "token_ms": 43.63, "toks": 22.92, "out_err": 6.3657, "cos": 0.996805, "p90": 14.435, "p99": 29.695, "worst": 46.316}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.050, "union": 0.11179, "eff_union": 0.11179, "mass": 0.84224, "tail_cap": 0.00000, "exact_Bkey": 17.89, "cent_Bkey": 0.00, "gb_token": 0.5724, "attn_ms": 4.477, "token_ms": 44.08, "toks": 22.69, "out_err": 5.5862, "cos": 0.997428, "p90": 12.787, "p99": 27.168, "worst": 42.603}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.060, "union": 0.13174, "eff_union": 0.13174, "mass": 0.85942, "tail_cap": 0.00000, "exact_Bkey": 21.08, "cent_Bkey": 0.00, "gb_token": 0.6745, "attn_ms": 4.915, "token_ms": 44.51, "toks": 22.46, "out_err": 4.9764, "cos": 0.997878, "p90": 11.614, "p99": 24.971, "worst": 39.421}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.070, "union": 0.15117, "eff_union": 0.15117, "mass": 0.87349, "tail_cap": 0.00000, "exact_Bkey": 24.19, "cent_Bkey": 0.00, "gb_token": 0.7740, "attn_ms": 5.342, "token_ms": 44.94, "toks": 22.25, "out_err": 4.4812, "cos": 0.998219, "p90": 10.529, "p99": 23.101, "worst": 36.676}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.080, "union": 0.17011, "eff_union": 0.17011, "mass": 0.88527, "tail_cap": 0.00000, "exact_Bkey": 27.22, "cent_Bkey": 0.00, "gb_token": 0.8709, "attn_ms": 5.758, "token_ms": 45.36, "toks": 22.05, "out_err": 4.0684, "cos": 0.998484, "p90": 9.641, "p99": 21.434, "worst": 34.173}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.090, "union": 0.18856, "eff_union": 0.18856, "mass": 0.89530, "tail_cap": 0.00000, "exact_Bkey": 30.17, "cent_Bkey": 0.00, "gb_token": 0.9654, "attn_ms": 6.163, "token_ms": 45.76, "toks": 21.85, "out_err": 3.7174, "cos": 0.998697, "p90": 8.920, "p99": 20.064, "worst": 31.989}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.100, "union": 0.20660, "eff_union": 0.20660, "mass": 0.90400, "tail_cap": 0.00000, "exact_Bkey": 33.06, "cent_Bkey": 0.00, "gb_token": 1.0578, "attn_ms": 6.560, "token_ms": 46.16, "toks": 21.66, "out_err": 3.4143, "cos": 0.998871, "p90": 8.293, "p99": 18.835, "worst": 29.981}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.120, "union": 0.24154, "eff_union": 0.24154, "mass": 0.91836, "tail_cap": 0.00000, "exact_Bkey": 38.65, "cent_Bkey": 0.00, "gb_token": 1.2367, "attn_ms": 7.328, "token_ms": 46.93, "toks": 21.31, "out_err": 2.9159, "cos": 0.999134, "p90": 7.173, "p99": 16.624, "worst": 26.490}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.150, "union": 0.29147, "eff_union": 0.29147, "mass": 0.93467, "tail_cap": 0.00000, "exact_Bkey": 46.64, "cent_Bkey": 0.00, "gb_token": 1.4923, "attn_ms": 8.425, "token_ms": 48.02, "toks": 20.82, "out_err": 2.3521, "cos": 0.999399, "p90": 5.900, "p99": 14.094, "worst": 22.272}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.200, "union": 0.36910, "eff_union": 0.36910, "mass": 0.95341, "tail_cap": 0.00000, "exact_Bkey": 59.06, "cent_Bkey": 0.00, "gb_token": 1.8898, "attn_ms": 10.131, "token_ms": 49.73, "toks": 20.11, "out_err": 1.7054, "cos": 0.999654, "p90": 4.398, "p99": 10.894, "worst": 17.023}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 128, "f": 0.250, "union": 0.44083, "eff_union": 0.44083, "mass": 0.96600, "tail_cap": 0.00000, "exact_Bkey": 70.53, "cent_Bkey": 0.00, "gb_token": 2.2570, "attn_ms": 11.707, "token_ms": 51.31, "toks": 19.49, "out_err": 1.2686, "cos": 0.999792, "p90": 3.385, "p99": 8.626, "worst": 13.103}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.030, "union": 0.07943, "eff_union": 0.07943, "mass": 0.71906, "tail_cap": 0.00000, "exact_Bkey": 12.71, "cent_Bkey": 0.00, "gb_token": 0.4067, "attn_ms": 3.766, "token_ms": 43.37, "toks": 23.06, "out_err": 9.2257, "cos": 0.994439, "p90": 19.516, "p99": 37.850, "worst": 55.739}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.030, "union": 0.07943, "eff_union": 0.10483, "mass": 0.71906, "tail_cap": 0.07284, "exact_Bkey": 12.71, "cent_Bkey": 4.06, "gb_token": 0.5367, "attn_ms": 4.323, "token_ms": 43.92, "toks": 22.77, "out_err": 5.8258, "cos": 0.997814, "p90": 10.808, "p99": 22.250, "worst": 50.133}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.030, "union": 0.07943, "eff_union": 0.09213, "mass": 0.71906, "tail_cap": 0.04365, "exact_Bkey": 12.71, "cent_Bkey": 2.03, "gb_token": 0.4717, "attn_ms": 4.044, "token_ms": 43.64, "toks": 22.91, "out_err": 6.6687, "cos": 0.997273, "p90": 12.765, "p99": 23.769, "worst": 50.290}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.040, "union": 0.10076, "eff_union": 0.10076, "mass": 0.75530, "tail_cap": 0.00000, "exact_Bkey": 16.12, "cent_Bkey": 0.00, "gb_token": 0.5159, "attn_ms": 4.234, "token_ms": 43.83, "toks": 22.81, "out_err": 7.9901, "cos": 0.995635, "p90": 17.160, "p99": 33.391, "worst": 50.273}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.040, "union": 0.10076, "eff_union": 0.12615, "mass": 0.75530, "tail_cap": 0.06809, "exact_Bkey": 16.12, "cent_Bkey": 4.06, "gb_token": 0.6459, "attn_ms": 4.792, "token_ms": 44.39, "toks": 22.53, "out_err": 4.9601, "cos": 0.998377, "p90": 9.342, "p99": 18.731, "worst": 50.008}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.040, "union": 0.10076, "eff_union": 0.11345, "mass": 0.75530, "tail_cap": 0.04015, "exact_Bkey": 16.12, "cent_Bkey": 2.03, "gb_token": 0.5809, "attn_ms": 4.513, "token_ms": 44.11, "toks": 22.67, "out_err": 5.7745, "cos": 0.997899, "p90": 11.182, "p99": 20.382, "worst": 50.126}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.050, "union": 0.12140, "eff_union": 0.12140, "mass": 0.78308, "tail_cap": 0.00000, "exact_Bkey": 19.42, "cent_Bkey": 0.00, "gb_token": 0.6216, "attn_ms": 4.688, "token_ms": 44.29, "toks": 22.58, "out_err": 7.0664, "cos": 0.996450, "p90": 15.396, "p99": 30.026, "worst": 50.463}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.050, "union": 0.12140, "eff_union": 0.14679, "mass": 0.78308, "tail_cap": 0.06391, "exact_Bkey": 19.42, "cent_Bkey": 4.06, "gb_token": 0.7516, "attn_ms": 5.246, "token_ms": 44.85, "toks": 22.30, "out_err": 4.3233, "cos": 0.998735, "p90": 8.216, "p99": 16.226, "worst": 50.247}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.050, "union": 0.12140, "eff_union": 0.13410, "mass": 0.78308, "tail_cap": 0.03714, "exact_Bkey": 19.42, "cent_Bkey": 2.03, "gb_token": 0.6866, "attn_ms": 4.967, "token_ms": 44.57, "toks": 22.44, "out_err": 5.1080, "cos": 0.998307, "p90": 10.138, "p99": 18.428, "worst": 50.348}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.060, "union": 0.14142, "eff_union": 0.14142, "mass": 0.80532, "tail_cap": 0.00000, "exact_Bkey": 22.63, "cent_Bkey": 0.00, "gb_token": 0.7241, "attn_ms": 5.128, "token_ms": 44.73, "toks": 22.36, "out_err": 6.3435, "cos": 0.997036, "p90": 14.171, "p99": 27.656, "worst": 50.523}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.060, "union": 0.14142, "eff_union": 0.16681, "mass": 0.80532, "tail_cap": 0.06016, "exact_Bkey": 22.63, "cent_Bkey": 4.06, "gb_token": 0.8541, "attn_ms": 5.686, "token_ms": 45.29, "toks": 22.08, "out_err": 3.8321, "cos": 0.998979, "p90": 7.367, "p99": 14.585, "worst": 50.356}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.060, "union": 0.14142, "eff_union": 0.15412, "mass": 0.80532, "tail_cap": 0.03452, "exact_Bkey": 22.63, "cent_Bkey": 2.03, "gb_token": 0.7891, "attn_ms": 5.407, "token_ms": 45.01, "toks": 22.22, "out_err": 4.5880, "cos": 0.998594, "p90": 9.193, "p99": 16.670, "worst": 50.440}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.070, "union": 0.16087, "eff_union": 0.16087, "mass": 0.82367, "tail_cap": 0.00000, "exact_Bkey": 25.74, "cent_Bkey": 0.00, "gb_token": 0.8237, "attn_ms": 5.555, "token_ms": 45.16, "toks": 22.15, "out_err": 5.7516, "cos": 0.997484, "p90": 13.001, "p99": 25.727, "worst": 50.583}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.070, "union": 0.16087, "eff_union": 0.18626, "mass": 0.82367, "tail_cap": 0.05677, "exact_Bkey": 25.74, "cent_Bkey": 4.06, "gb_token": 0.9537, "attn_ms": 6.113, "token_ms": 45.71, "toks": 21.88, "out_err": 3.4347, "cos": 0.999158, "p90": 6.671, "p99": 13.204, "worst": 50.441}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.070, "union": 0.16087, "eff_union": 0.17357, "mass": 0.82367, "tail_cap": 0.03218, "exact_Bkey": 25.74, "cent_Bkey": 2.03, "gb_token": 0.8887, "attn_ms": 5.834, "token_ms": 45.43, "toks": 22.01, "out_err": 4.1625, "cos": 0.998809, "p90": 8.413, "p99": 15.350, "worst": 50.515}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.080, "union": 0.17979, "eff_union": 0.17979, "mass": 0.83915, "tail_cap": 0.00000, "exact_Bkey": 28.77, "cent_Bkey": 0.00, "gb_token": 0.9205, "attn_ms": 5.971, "token_ms": 45.57, "toks": 21.94, "out_err": 5.2501, "cos": 0.997841, "p90": 12.017, "p99": 23.528, "worst": 50.607}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.080, "union": 0.17979, "eff_union": 0.20518, "mass": 0.83915, "tail_cap": 0.05366, "exact_Bkey": 28.77, "cent_Bkey": 4.06, "gb_token": 1.0505, "attn_ms": 6.529, "token_ms": 46.13, "toks": 21.68, "out_err": 3.1018, "cos": 0.999296, "p90": 6.067, "p99": 11.827, "worst": 50.483}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.080, "union": 0.17979, "eff_union": 0.19248, "mass": 0.83915, "tail_cap": 0.03008, "exact_Bkey": 28.77, "cent_Bkey": 2.03, "gb_token": 0.9855, "attn_ms": 6.250, "token_ms": 45.85, "toks": 21.81, "out_err": 3.8024, "cos": 0.998979, "p90": 7.819, "p99": 14.088, "worst": 50.549}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.090, "union": 0.19820, "eff_union": 0.19820, "mass": 0.85246, "tail_cap": 0.00000, "exact_Bkey": 31.71, "cent_Bkey": 0.00, "gb_token": 1.0148, "attn_ms": 6.375, "token_ms": 45.98, "toks": 21.75, "out_err": 4.8190, "cos": 0.998130, "p90": 11.190, "p99": 22.255, "worst": 50.632}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.090, "union": 0.19820, "eff_union": 0.22360, "mass": 0.85246, "tail_cap": 0.05081, "exact_Bkey": 31.71, "cent_Bkey": 4.06, "gb_token": 1.1448, "attn_ms": 6.933, "token_ms": 46.53, "toks": 21.49, "out_err": 2.8173, "cos": 0.999405, "p90": 5.619, "p99": 11.114, "worst": 50.526}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.090, "union": 0.19820, "eff_union": 0.21090, "mass": 0.85246, "tail_cap": 0.02819, "exact_Bkey": 31.71, "cent_Bkey": 2.03, "gb_token": 1.0798, "attn_ms": 6.654, "token_ms": 46.25, "toks": 21.62, "out_err": 3.4914, "cos": 0.999116, "p90": 7.286, "p99": 13.074, "worst": 50.584}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.100, "union": 0.21617, "eff_union": 0.21617, "mass": 0.86407, "tail_cap": 0.00000, "exact_Bkey": 34.59, "cent_Bkey": 0.00, "gb_token": 1.1068, "attn_ms": 6.770, "token_ms": 46.37, "toks": 21.57, "out_err": 4.4350, "cos": 0.998407, "p90": 10.389, "p99": 20.579, "worst": 31.601}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.100, "union": 0.21617, "eff_union": 0.24156, "mass": 0.86407, "tail_cap": 0.04816, "exact_Bkey": 34.59, "cent_Bkey": 4.06, "gb_token": 1.2368, "attn_ms": 7.328, "token_ms": 46.93, "toks": 21.31, "out_err": 2.5629, "cos": 0.999531, "p90": 5.173, "p99": 10.366, "worst": 16.040}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.100, "union": 0.21617, "eff_union": 0.22886, "mass": 0.86407, "tail_cap": 0.02646, "exact_Bkey": 34.59, "cent_Bkey": 2.03, "gb_token": 1.1718, "attn_ms": 7.049, "token_ms": 46.65, "toks": 21.44, "out_err": 3.2121, "cos": 0.999266, "p90": 6.823, "p99": 11.918, "worst": 16.850}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.120, "union": 0.25089, "eff_union": 0.25089, "mass": 0.88334, "tail_cap": 0.00000, "exact_Bkey": 40.14, "cent_Bkey": 0.00, "gb_token": 1.2845, "attn_ms": 7.533, "token_ms": 47.13, "toks": 21.22, "out_err": 3.8165, "cos": 0.998771, "p90": 9.064, "p99": 18.265, "worst": 27.898}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.120, "union": 0.25089, "eff_union": 0.27628, "mass": 0.88334, "tail_cap": 0.04341, "exact_Bkey": 40.14, "cent_Bkey": 4.06, "gb_token": 1.4145, "attn_ms": 8.091, "token_ms": 47.69, "toks": 20.97, "out_err": 2.1649, "cos": 0.999659, "p90": 4.459, "p99": 8.560, "worst": 13.579}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.120, "union": 0.25089, "eff_union": 0.26358, "mass": 0.88334, "tail_cap": 0.02341, "exact_Bkey": 40.14, "cent_Bkey": 2.03, "gb_token": 1.3495, "attn_ms": 7.812, "token_ms": 47.41, "toks": 21.09, "out_err": 2.7677, "cos": 0.999436, "p90": 6.052, "p99": 10.633, "worst": 14.399}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.150, "union": 0.30043, "eff_union": 0.30043, "mass": 0.90547, "tail_cap": 0.00000, "exact_Bkey": 48.07, "cent_Bkey": 0.00, "gb_token": 1.5382, "attn_ms": 8.622, "token_ms": 48.22, "toks": 20.74, "out_err": 3.1099, "cos": 0.999138, "p90": 7.497, "p99": 15.540, "worst": 23.441}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.150, "union": 0.30043, "eff_union": 0.32582, "mass": 0.90547, "tail_cap": 0.03735, "exact_Bkey": 48.07, "cent_Bkey": 4.06, "gb_token": 1.6682, "attn_ms": 9.180, "token_ms": 48.78, "toks": 20.50, "out_err": 1.7196, "cos": 0.999778, "p90": 3.670, "p99": 6.918, "worst": 10.469}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.150, "union": 0.30043, "eff_union": 0.31313, "mass": 0.90547, "tail_cap": 0.01965, "exact_Bkey": 48.07, "cent_Bkey": 2.03, "gb_token": 1.6032, "attn_ms": 8.901, "token_ms": 48.50, "toks": 20.62, "out_err": 2.2598, "cos": 0.999604, "p90": 5.133, "p99": 9.086, "worst": 11.912}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.200, "union": 0.37747, "eff_union": 0.37747, "mass": 0.93130, "tail_cap": 0.00000, "exact_Bkey": 60.40, "cent_Bkey": 0.00, "gb_token": 1.9327, "attn_ms": 10.315, "token_ms": 49.91, "toks": 20.03, "out_err": 2.2898, "cos": 0.999494, "p90": 5.804, "p99": 11.958, "worst": 17.835}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.200, "union": 0.37747, "eff_union": 0.40286, "mass": 0.93130, "tail_cap": 0.02932, "exact_Bkey": 60.40, "cent_Bkey": 4.06, "gb_token": 2.0627, "attn_ms": 10.873, "token_ms": 50.47, "toks": 19.81, "out_err": 1.2195, "cos": 0.999883, "p90": 2.735, "p99": 5.084, "worst": 7.225}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.200, "union": 0.37747, "eff_union": 0.39017, "mass": 0.93130, "tail_cap": 0.01486, "exact_Bkey": 60.40, "cent_Bkey": 2.03, "gb_token": 1.9977, "attn_ms": 10.594, "token_ms": 50.19, "toks": 19.92, "out_err": 1.6703, "cos": 0.999767, "p90": 3.975, "p99": 7.168, "worst": 9.584}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 128, "f": 0.250, "union": 0.44870, "eff_union": 0.44870, "mass": 0.94901, "tail_cap": 0.00000, "exact_Bkey": 71.79, "cent_Bkey": 0.00, "gb_token": 2.2973, "attn_ms": 11.880, "token_ms": 51.48, "toks": 19.43, "out_err": 1.7283, "cos": 0.999691, "p90": 4.626, "p99": 9.504, "worst": 13.839}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 128, "f": 0.250, "union": 0.44870, "eff_union": 0.47409, "mass": 0.94901, "tail_cap": 0.02312, "exact_Bkey": 71.79, "cent_Bkey": 4.06, "gb_token": 2.4273, "attn_ms": 12.438, "token_ms": 52.04, "toks": 19.22, "out_err": 0.8897, "cos": 0.999935, "p90": 2.080, "p99": 3.669, "worst": 5.312}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 128, "f": 0.250, "union": 0.44870, "eff_union": 0.46139, "mass": 0.94901, "tail_cap": 0.01134, "exact_Bkey": 71.79, "cent_Bkey": 2.03, "gb_token": 2.3623, "attn_ms": 12.159, "token_ms": 51.76, "toks": 19.32, "out_err": 1.2655, "cos": 0.999856, "p90": 3.172, "p99": 5.802, "worst": 8.328}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.030, "union": 0.07793, "eff_union": 0.07793, "mass": 0.79741, "tail_cap": 0.00000, "exact_Bkey": 12.47, "cent_Bkey": 0.00, "gb_token": 0.3990, "attn_ms": 3.733, "token_ms": 43.33, "toks": 23.08, "out_err": 7.1590, "cos": 0.996143, "p90": 15.923, "p99": 31.822, "worst": 49.196}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.040, "union": 0.09911, "eff_union": 0.09911, "mass": 0.82532, "tail_cap": 0.00000, "exact_Bkey": 15.86, "cent_Bkey": 0.00, "gb_token": 0.5075, "attn_ms": 4.198, "token_ms": 43.80, "toks": 22.83, "out_err": 6.1594, "cos": 0.996993, "p90": 14.001, "p99": 28.796, "worst": 44.990}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.050, "union": 0.11963, "eff_union": 0.11963, "mass": 0.84638, "tail_cap": 0.00000, "exact_Bkey": 19.14, "cent_Bkey": 0.00, "gb_token": 0.6125, "attn_ms": 4.649, "token_ms": 44.25, "toks": 22.60, "out_err": 5.4154, "cos": 0.997570, "p90": 12.589, "p99": 26.381, "worst": 41.438}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.060, "union": 0.13955, "eff_union": 0.13955, "mass": 0.86306, "tail_cap": 0.00000, "exact_Bkey": 22.33, "cent_Bkey": 0.00, "gb_token": 0.7145, "attn_ms": 5.087, "token_ms": 44.69, "toks": 22.38, "out_err": 4.8306, "cos": 0.997990, "p90": 11.322, "p99": 24.276, "worst": 38.361}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.070, "union": 0.15895, "eff_union": 0.15895, "mass": 0.87674, "tail_cap": 0.00000, "exact_Bkey": 25.43, "cent_Bkey": 0.00, "gb_token": 0.8138, "attn_ms": 5.513, "token_ms": 45.11, "toks": 22.17, "out_err": 4.3536, "cos": 0.998310, "p90": 10.271, "p99": 22.449, "worst": 35.720}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.080, "union": 0.17785, "eff_union": 0.17785, "mass": 0.88819, "tail_cap": 0.00000, "exact_Bkey": 28.46, "cent_Bkey": 0.00, "gb_token": 0.9106, "attn_ms": 5.928, "token_ms": 45.53, "toks": 21.96, "out_err": 3.9559, "cos": 0.998560, "p90": 9.445, "p99": 20.868, "worst": 33.293}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.090, "union": 0.19627, "eff_union": 0.19627, "mass": 0.89796, "tail_cap": 0.00000, "exact_Bkey": 31.40, "cent_Bkey": 0.00, "gb_token": 1.0049, "attn_ms": 6.333, "token_ms": 45.93, "toks": 21.77, "out_err": 3.6164, "cos": 0.998761, "p90": 8.728, "p99": 19.586, "worst": 31.172}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.100, "union": 0.21429, "eff_union": 0.21429, "mass": 0.90644, "tail_cap": 0.00000, "exact_Bkey": 34.29, "cent_Bkey": 0.00, "gb_token": 1.0971, "attn_ms": 6.729, "token_ms": 46.33, "toks": 21.58, "out_err": 3.3229, "cos": 0.998925, "p90": 8.106, "p99": 18.373, "worst": 29.233}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.120, "union": 0.24915, "eff_union": 0.24915, "mass": 0.92043, "tail_cap": 0.00000, "exact_Bkey": 39.86, "cent_Bkey": 0.00, "gb_token": 1.2756, "attn_ms": 7.495, "token_ms": 47.09, "toks": 21.23, "out_err": 2.8397, "cos": 0.999175, "p90": 6.997, "p99": 16.225, "worst": 25.836}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.150, "union": 0.29896, "eff_union": 0.29896, "mass": 0.93634, "tail_cap": 0.00000, "exact_Bkey": 47.83, "cent_Bkey": 0.00, "gb_token": 1.5307, "attn_ms": 8.589, "token_ms": 48.19, "toks": 20.75, "out_err": 2.2918, "cos": 0.999427, "p90": 5.765, "p99": 13.716, "worst": 21.750}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.200, "union": 0.37640, "eff_union": 0.37640, "mass": 0.95464, "tail_cap": 0.00000, "exact_Bkey": 60.22, "cent_Bkey": 0.00, "gb_token": 1.9272, "attn_ms": 10.291, "token_ms": 49.89, "toks": 20.04, "out_err": 1.6617, "cos": 0.999669, "p90": 4.314, "p99": 10.624, "worst": 16.606}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 128, "f": 0.250, "union": 0.44789, "eff_union": 0.44789, "mass": 0.96693, "tail_cap": 0.00000, "exact_Bkey": 71.66, "cent_Bkey": 0.00, "gb_token": 2.2932, "attn_ms": 11.862, "token_ms": 51.46, "toks": 19.43, "out_err": 1.2355, "cos": 0.999802, "p90": 3.303, "p99": 8.451, "worst": 12.760}

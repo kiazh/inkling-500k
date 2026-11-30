@@ -103,3 +103,7 @@ path = "src/bin/depth-test.rs"
 [[bin]]
 name = "control-test"
 path = "src/bin/control-test.rs"
+
+[[bin]]
+name = "attn-refine"
+path = "src/bin/attn-refine.rs"

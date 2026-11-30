@@ -1,0 +1,8 @@
+{
+  "dump": "../results/raw/sparse-128k-final/dump",
+  "pairs": 0,
+  "chunk": 32,
+  "cent_B_key": 16.2500,
+  "cost_model": {"keys": 500000, "head_visits": 64, "B_key_exact": 160, "BW_GBs": 233, "scan_ms": 2.02, "nonkv_ms": 39.6},
+
+  "rows": [
