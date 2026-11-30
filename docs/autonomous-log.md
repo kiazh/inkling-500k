@@ -4788,3 +4788,41 @@ MB/tok. That is the best short-context decode this project has recorded.
 Default changed to two-pass attention (9/10 vs 8/10); `--fused` keeps the one-pass kernel, which
 is verified clean (cos 1.000000000, max_abs 2.384e-6) and 0.826x on the isolated 500K attention
 A/B.
+
+---
+
+## 2026-11-30 - Learned KV codec: OPQ selector 4.05% at 8 B/key, dense 12 B/key rejected
+
+CPU only, 128K dump, 6 threads. Doc: `docs/kv-codec-trained.md`. Code: `research/kv-codec/`.
+Raw: `results/raw/kv-codec/`.
+
+**Selector win.** A learned per-head 128x128 rotation (OPQ) + 8x256 product codebooks at
+**8 B/key** gives **4.054%** mean union-softmax error at f=4% + one-vector tail (lambda=1.4),
+union 9.06%, **14.49 B/key exact read**, 22.49 B total, **4.01 ms** attention. Held-out
+(whitening fit on even queries, eval odd): **4.275%** at 14.46 B read. Hand pq88w at the same
+8 B: 4.985% at f=4% and 4.290% at f=5%, 18.12 B read, 26.12 B total, 4.51 ms. At the published
+4.412% quality point the learned sketch reads ~13.0 B/key vs ~17.5 B (-26%) and costs 3.81 vs
+4.43 ms. A 4 B OPQ sketch reaches 4.51% at 17.42 B read, 21.42 B total, **3.40 ms**.
+
+**The map is real and not WHT.** cos(R,WHT) 0.001-0.010, max|R| 0.51-0.69. Reconstruction at
+8 B: plain PQ 26.7-60.3%, WHT+PQ 26.3-60.0%, OPQ 20.0-46.7%. WHT gains 0.08 points; the
+learned rotation gains 0.73.
+
+**Dense 12 B/key fails.** K 6 B + V 6 B learned VQ: **99.88%** output error, attention
+collapse (entropy 7.10 -> 1.16, maxp 0.158 -> 0.668). 8 B: 85.19%. WHT+q4 at 144 B: 5.24%.
+PCA K r64 exact-coef at 32 B: 14.74%. The 4.4%@12 B dense gate is a rate problem, not a
+training problem.
+
+**Weight SVD is flat.** attn_k left-singular energy r16 20.6%, r32 36.7%, r64 63.3%;
+attn_v 20.4/36.3/63.3%. Model-K r32 at 16 B: 45.71% error, **+78.60% margin loss** (gate 2%).
+PCA-K r32: 25.49%, +54.25%. Attention tensors are Q8_0/Q6_K/Q5_K/Q4_K (4.5-8.5 bpw), not
+2.5-bit; per-type spectra differ by <2 points. Dequant fix: layer 4 attn_k is Q6_K, previously
+decoded as Q8_0 -> NaN; now dispatched from the tensor header and gated finite + RMS 0.0208.
+
+**Margin gate direction.** Selection sharpens (exact top-f -7.9%, OPQ -9.5%); dense
+reconstruction flattens (model-K r32 +78.6%, per-channel 1-bit +46.8%). The WHT QA loss is
+reproduced in direction. The selector passes the one-sided gate; its extra 1.6 points of
+sharpening over exact top-f still needs the 9/10 QA.
+
+Training: 0.39M params, 427 s (7.1 CPU-min) for the winning 8 B model; ~30 CPU-min for every
+rate and ablation. No GPU. Checkpoints: `sketch/opq-8x8-kv*.npz`, `sketch/opq-8x4-kv*.npz`.

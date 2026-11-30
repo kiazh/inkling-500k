@@ -46,3 +46,11 @@ opq-16x6+tail            f=0.030 mean  4.609% p90   8.88% p99  17.26% worst  22.
 opq-16x6+tail            f=0.040 mean  3.817% p90   7.35% p99  14.45% worst  18.09% union  9.18%
 opq-16x6+tail            f=0.050 mean  3.246% p90   6.39% p99  12.94% worst  15.73% union 11.23%
 wrote 6 rows in 80s
+=== wht-8x8 ===
+wht-8x8                  f=0.040 mean  8.277% p90  17.82% p99  33.94% worst  49.38% union  9.27%
+wht-8x8                  f=0.050 mean  7.302% p90  15.91% p99  30.50% worst  45.64% union 11.33%
+wht-8x8                  f=0.060 mean  6.532% p90  14.33% p99  28.32% worst  42.44% union 13.33%
+wht-8x8+tail             f=0.030 mean  5.818% p90  10.94% p99  21.66% worst  34.20% union  7.14%
+wht-8x8+tail             f=0.040 mean  4.889% p90   9.20% p99  19.19% worst  33.01% union  9.27%
+wht-8x8+tail             f=0.050 mean  4.215% p90   8.14% p99  16.86% worst  23.61% union 11.33%
+wrote 6 rows in 75s
