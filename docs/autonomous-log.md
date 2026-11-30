@@ -3994,8 +3994,7 @@ Docs: `docs/refinekv-port.md`. Analyzer: `rust-engine/src/bin/attn-refine.rs`. T
 ## 2026-11-29 - Weight path: the residual was the FFN control; FFN gate not met
 
 **The missing ~10 ms was mostly one control.** `l.record_ctrl(..., j=3)` still ran
-four 64x2304 F32 prefill GEMMs at m=1: 357 us per pass>0 visit, **8.58 ms/token**
-(`--bench-rpt ffnctrl`, `results/raw/weight-path/bench-all.err`). Moving j=3 to
+four 64x2304 F32 prefill GEMMs at m=1: 356.5 us per pass>0 visit, **8.56 ms/token** (`--bench-rpt ffnctrl`, `results/raw/weight-path/bench-rpt-oldctrl.txt`). Moving j=3 to
 `record_ctrl_v`/f32_gemv (the path j=0..2 already use) makes it 25.7 us/visit,
 0.62 ms/token, and the token **69.0 -> 60.9 ms** in the same environment; e2e 64
 tokens 12.45 -> 13.91 tok/s, p50 68 -> 60 ms. It is not bit-identical (f32_gemv

@@ -1382,8 +1382,13 @@ mod engine {
                 // i.e. four 64x2304 prefill-GEMM projections at m=1: 357 us per
                 // visit, 8.6 ms/token. record_ctrl_v is the same arithmetic on
                 // f32_gemv (the path j=0..2 already use) at ~60 us.
-                for _ in 0..rn(R_FFNCTRL) {
-                    record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, 3, v.pass);
+                // INKLING_OLD_FFNCTRL keeps the old path for the A/B raw log.
+                if std::env::var("INKLING_OLD_FFNCTRL").is_ok() {
+                    for _ in 0..rn(R_FFNCTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
+                } else {
+                    for _ in 0..rn(R_FFNCTRL) {
+                        record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, 3, v.pass);
+                    }
                 }
             }
             }
