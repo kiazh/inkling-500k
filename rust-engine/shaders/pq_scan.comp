@@ -48,7 +48,8 @@ layout(push_constant) uniform Pc {
     uint n_chunks;
     uint t;
     uint nkv_t;
-    uint mode;   // 1 = no LUT gather (isolates LDS from memory)
+    uint mode;   // 1 = no LUT gather (isolates LDS from memory; bench only)
+    uint mask;   // 0 = width-dispatched ballot, 1 = per-invocation atomicOr
 } p;
 
 const uint CHUNK = 2048u;
@@ -126,16 +127,26 @@ void main() {
                        || s2 + bias[bi + 2050u] > thf[2];
                 }
             }
-            // Per-invocation bit set: no subgroup assumptions. `j` is key
-            // start + s*32 + r + 128*(t+u), so its word is s + 4*(t+u) and its
-            // bit is r.
-            //
-            // mode 2 keeps the old one-ballot-per-32 path for A/B timing only:
-            // it is wrong whenever the compute subgroup is 64 wide (this card),
-            // because .x then covers the low half of the wave.
-            if (p.mode >= 2u) {
+            // mask 0: one ballot per wave, mapped by the actual subgroup width.
+            //   A 32-wide wave covers keys +0..31 (ballot.x -> word s); a 64-wide
+            //   wave covers +0..63, so lane 0 writes .x and .y to the two words.
+            //   Reading the width from gl_SubgroupSize is what makes this safe;
+            //   the old code assumed 32 and on this card silently duplicated the
+            //   low word's mask into the high word.
+            // mask 1: per-invocation atomicOr, no shape assumption.
+            if (p.mask == 0u) {
                 uvec4 bal = subgroupBallot(any);
-                if (r == 0u) { bits[s + 4u * (t + u)] = bal.x; }
+                if (gl_SubgroupSize == 32u) {
+                    if (r == 0u) { bits[s + 4u * (t + u)] = bal.x; }
+                } else if (gl_SubgroupSize == 64u) {
+                    if (gl_SubgroupInvocationID == 0u) {
+                        uint w = 4u * (t + u) + 2u * (lane / 64u);
+                        bits[w] = bal.x;
+                        bits[w + 1u] = bal.y;
+                    }
+                } else if (any) {
+                    atomicOr(bits[s + 4u * (t + u)], 1u << r);
+                }
             } else if (any) {
                 atomicOr(bits[s + 4u * (t + u)], 1u << r);
             }
@@ -168,6 +179,7 @@ void main() {
         }
     }
 }
+
 
 
 

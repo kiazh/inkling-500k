@@ -45,6 +45,8 @@ pub struct Gpu {
     pub barrier_lite: bool,
     query_pool: vk::QueryPool,
     staging: Option<Buf>,
+    /// VK_EXT_subgroup_size_control granted a 32-wide compute subgroup.
+    pub req_sg_ok: bool,
 }
 
 impl Gpu {
@@ -99,9 +101,28 @@ impl Gpu {
         let exts = unsafe { instance.enumerate_device_extension_properties(pdev)? };
         let mut want_exts: Vec<*const std::ffi::c_char> = Vec::new();
         let mut have_budget = false;
+        let mut have_sgc = false;
         for e in &exts {
             let n = unsafe { CStr::from_ptr(e.extension_name.as_ptr()) }.to_string_lossy().into_owned();
             if n == "VK_EXT_memory_budget" { want_exts.push(e.extension_name.as_ptr()); have_budget = true; }
+            if n == "VK_EXT_subgroup_size_control" { want_exts.push(e.extension_name.as_ptr()); have_sgc = true; }
+        }
+        // A pipeline may only ask for a subgroup width if the device advertises
+        // it for the compute stage; otherwise the request is a creation error.
+        let mut req_sg_ok = false;
+        let mut sg_min = 0u32;
+        let mut sg_max = 0u32;
+        if have_sgc {
+            let mut sgp = vk::PhysicalDeviceSubgroupSizeControlPropertiesEXT::default();
+            let mut p2 = vk::PhysicalDeviceProperties2::default().push_next(&mut sgp);
+            unsafe { instance.get_physical_device_properties2(pdev, &mut p2) };
+            req_sg_ok = sgp.required_subgroup_size_stages.contains(vk::ShaderStageFlags::COMPUTE)
+                && sgp.min_subgroup_size <= 32 && sgp.max_subgroup_size >= 32;
+            sg_min = sgp.min_subgroup_size;
+            sg_max = sgp.max_subgroup_size;
+        }
+        if std::env::var("INKLING_GPU_DEBUG").is_ok() {
+            println!("subgroup size control: {have_sgc} required-ok {req_sg_ok} range {sg_min}..{sg_max}");
         }
         let dev_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&qinfo)
@@ -151,7 +172,7 @@ impl Gpu {
             )?
         };
 
-        let mut s = Self { _entry: entry, instance, device, queue, cmd, qfam, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None };
+        let mut s = Self { _entry: entry, instance, device, queue, cmd, qfam, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None, req_sg_ok };
         let staging_mb = std::env::var("INKLING_STAGING_MB").ok()
             .and_then(|v| v.parse::<u64>().ok()).unwrap_or(256).max(1);
         s.staging = Some(s.create_buffer(staging_mb << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
@@ -380,6 +401,14 @@ impl Gpu {
     }
 
     pub fn pipe(&self, spv: &[u8], bindings: u32, push_size: u32) -> Result<Pipe> {
+        self.pipe_sg(spv, bindings, push_size, None)
+    }
+
+    /// `req_sg = Some(32)` forces a 32-wide subgroup for every invocation of the
+    /// pipeline (VK_EXT_subgroup_size_control). A shader that reads
+    /// `subgroupBallot(...).x` is only correct when this was granted; on this
+    /// card the default compute subgroup is 64 wide.
+    pub fn pipe_sg(&self, spv: &[u8], bindings: u32, push_size: u32, req_sg: Option<u32>) -> Result<Pipe> {
         let code = unsafe { std::slice::from_raw_parts(spv.as_ptr() as *const u32, spv.len() / 4) };
         let module = unsafe {
             self.device
@@ -412,10 +441,14 @@ impl Gpu {
                 None,
             )?
         };
-        let stage = vk::PipelineShaderStageCreateInfo::default()
+        let stage0 = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::COMPUTE)
             .module(module)
             .name(CStr::from_bytes_with_nul(b"main\0")?);
+        let mut sgci = vk::PipelineShaderStageRequiredSubgroupSizeCreateInfoEXT::default()
+            .required_subgroup_size(req_sg.unwrap_or(0));
+        let mut stage = stage0;
+        if req_sg.is_some() { stage = stage.push_next(&mut sgci); }
         let infos = [vk::ComputePipelineCreateInfo::default().stage(stage).layout(layout)];
         let pipelines = unsafe {
             self.device
@@ -615,4 +648,7 @@ pub fn bytes_to_f32(b: &[u8]) -> Vec<f32> {
         .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
         .collect()
 }
+
+
+
 

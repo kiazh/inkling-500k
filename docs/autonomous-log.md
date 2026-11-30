@@ -5082,3 +5082,26 @@ serve read path, not another kernel tweak.
 
 Raw: `results/raw/sparse-gpu/{analyzer-before,analyzer-after,baseline-f05,verify-fixed,gpucheck-fixed,selb-500k-fixed}.log`,
 `dbg-fixed2/`, `sel-gpu-fixed.bin` (64.7 MB, on disk). Docs: `docs/kv-sparse-engine.md`.
+
+### Correction, same day - the 1.63x bitmask cost was a bench-switch confound
+
+The entry above (and commit 094753c) reports the correct `atomicOr` bitmask at 4.33 ms for
+8 layers and the wave32-assuming ballot at 2.65 ms, and proposes a forced 32-wide subgroup
+to recover ~1.7 ms. Both figures were wrong. `pq_scan`'s `mode` push constant is the
+*no-LUT bench switch* (`score = f(code)` with no LDS gather); the A/B varied it, so the
+"ballot" arm measured the synthetic-score path, not the ballot. Fixed by giving the bitmask
+its own push-constant field (`mask`).
+
+Re-measured in one quiet window, both arms on the real LUT path, 8 layers at 500K geometry:
+`atomicOr` **4.290 / 4.299 ms** (59.5-59.7 GB/s), width-dispatched ballot **4.299 / 4.324
+ms** (59.2-59.5 GB/s). Identical within noise. Streaming reference 167-220 GB/s, so the 3-4x
+scan headroom is real but unrelated to the mask.
+
+A forced 32-wide subgroup (`VK_EXT_subgroup_size_control`, supported here, range 32..64) was
+measured separately in two clock states: 6.29 ms at 40.7 GB/s and 3.81 ms at 67 GB/s, both
+slower than the 64-wide default at the same state - wave32 halves the bytes in flight. The
+extension plumbing stays in `gpu.rs` (`pipe_sg`) because it is one line to retest, but it is
+not the win. The 2.65 ms number is withdrawn: it was never a selector.
+
+The correctness numbers in the entry above are unaffected (4.217%, cos 0.99875, verified
+against the analyzer and key-for-key against the CPU emulator).

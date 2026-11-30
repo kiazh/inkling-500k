@@ -104,14 +104,20 @@ still inside the 15%-of-dense budget (24 B/key). Raw logs:
 `results/raw/sparse-gpu/analyzer-{before,after}.log`, `verify-fixed.log`,
 `gpucheck-fixed.log`, `baseline-f05.log`, `selb-500k-fixed.log`.
 
-**What the fix costs.** The correct bitmask costs 1.63x on the scan: 4.33 ms for 8 layers
-with `atomicOr` against 2.65 ms (96 GB/s) with the wave32-assuming ballot, measured
-alternately in one quiet window at the same clock state (`selb`, `MODE=0/2`). The ballot
-number is not a legitimate target - it is the wrong-key path. The first headroom item is
-therefore not a new algorithm but a wave-width-independent reduction without atomics:
-request a 32-wide subgroup at pipeline creation (`VK_EXT_subgroup_size_control`,
-`subgroupSizeStages` includes compute) and keep `atomicOr` as the fallback. That is worth
-~1.7 ms of the current 4.33.
+**What the fix costs: nothing measurable.** The two correct bitmask paths were alternated
+inside one quiet window at the same clock state, both on the real LUT path (`selb`, 8
+layers, 256 MB): `atomicOr` **4.290 / 4.299 ms** and the width-dispatched ballot **4.299 /
+4.324 ms** (59.5 vs 59.2 GB/s), streaming reference 167-220 GB/s. The same 32 MB still
+streams 3-4x faster, so the headroom is real, but it is not in the bitmask.
+
+**Correction to the first report of this fix (commit 094753c).** That commit claimed the
+correct bitmask cost 1.63x (4.33 vs 2.65 ms) and that a 32-wide subgroup request would
+recover ~1.7 ms. Both numbers were wrong: `p.mode` in `pq_scan` is the *no-LUT bench
+switch*, and the A/B had varied it, so "ballot" was measuring the synthetic-score path with
+no LDS gather at all. With a separate `mask` push-constant field the two correct paths are
+equal. A forced 32-wide subgroup was also measured (3.81-6.29 ms across two clock states,
+both slower than the 64-wide default) - wave32 halves the bytes in flight, so it is not a
+win either. The 2.65 ms figure is withdrawn; it was never a selector.
 
 ## 3. pq84w: measured, rejected
 
@@ -189,9 +195,11 @@ now squarely the non-KV 39.6 ms, exactly as the charter says.
 | QA 16K, budget 32, fixed seed | ≥9/10 | **not run on the selector** | **blocked: no serve path** |
 
 The attention term is 10.7 ms against 20.3-22.5 dense - still **-10 to -12 ms/token** - and
-it is 2.7 ms over the gate. Both open items are kernel work: the scan's 1.63x bitmask cost
-(4.33 vs 2.65 ms; recover with a required 32-wide subgroup), then the remaining 3-4x
-headroom.
+it is 2.7 ms over the gate. The remaining item is the scan's 3-4x gap to the streaming rate
+(59 GB/s against 167-220), which the bitmask fix did not change: both correct bitmask paths
+measure 4.29-4.32 ms for 8 layers, and a forced 32-wide subgroup is slower, not faster.
+The next attack on that gap has to change what the scan reads or how it stages it, not the
+mask write.
 
 **QA gate status, stated exactly.** `fixtures/qa-gt16k.json` at budget 32 with seed
 `0x9e3779b97f4a7c15` runs through `serve-500k`, whose attention is dense: there is no
