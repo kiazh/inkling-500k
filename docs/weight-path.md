@@ -23,16 +23,17 @@ All numbers are tagged **[M]** measured, **[A]** arithmetic from measured bytes,
 3. **The FFN is not at 114 GB/s because of the copy path.** On the real bank the
    shipped IQ2_XXS gate/up is **154.6 GB/s hot / 109.3 in-token** and Q2_0 down is
    **177.7 hot / 108.3 in-token**; a pure uvec4 stream over the same 8-expert
-   range reaches **362.4 GB/s** [M]. Perfectly-coalesced shared staging
+   range reaches **362.4 GB/s** on the 11.28 MB slice (L2-resident after the
+   first repeat; the 256 MiB DRAM stream is **312.5 GB/s**) [M]. Perfectly-coalesced shared staging
    (`gu-smem` 111.5) and a four-row ILP rewrite (`gu-ilp4` 116.9) are both
    **slower** than shipped, bit-exact. The gap is the dependent
    codebook->madd8 chain plus cold DRAM, not cache lines, vector width, or
    row mapping. **The FFN gate (<=4.5 ms) is not met**: 7.89 ms in-token, 5.28 ms
    even at the hot rates [M]. The next representation is a 4-bit pre-dequant
-   tile (break-even 320 GB/s against the measured 362 GB/s stream), not more
+   tile (break-even against the 312.5 GB/s DRAM stream needs <=3.5 bits), not more
    kernel tuning of IQ2_XXS.
 4. **Bytes vs overhead (Task 3).** 2.67 GB/token of weights is **10.5 ms at 255
-   GB/s** and **7.4 ms at the measured 362 GB/s stream** [A]. At today's
+   GB/s** and **8.5 ms at the 256 MiB DRAM stream (312.5 GB/s)** [A]. At today's
    effective rates (dense ~148, experts ~117, head ~122 GB/s) the same bytes are
    **~20.0 ms** [A]. The current non-attention time is 35.55 ms, so **20.0 ms is
    bytes and 15.5 ms is overhead**. Remove every overhead but keep today's
@@ -50,7 +51,9 @@ per-layer bank buffers before the 5.3 GB of `gu`/`dn` slots. That costs ~1-3 ms
 of extra cold reads: the measured baseline is **60.88 ms mean / 59.07 ms rpt**
 after the fix, with cold **49.2 MB/token** vs the old 39.4 [M].
 
-The comparison that matters is same-environment: **69.0 -> 60.9 ms** from the
+The original 65 ms table is `results/raw/decode/w1-bench-rpt.err` (14:47) and
+`w1-base.txt`; it predates both the bank change and the j=3 fix. The comparison
+that matters is same-environment: **69.0 -> 60.9 ms** from the
 j=3 control alone (`bench-all.err` before/after, `e2e-64` 12.45 -> 13.91 tok/s).
 The original 65 ms token would be ~57 ms with the fix at its old bank/cache
 state [P]. Raw: `driver.log`, `e2e-64.{err,txt}`, `bench-all.err`,
@@ -154,7 +157,8 @@ Layer 7, 75 pinned experts, 8 active slots, real IQ2_XXS weights [M]. Hot =
 | GU IQ2_XXS shipped | 11.28 MB | 0.073 | **154.6** | 103.2 | **109.3** |
 | DN Q2_0 shipped | 6.63 MB | 0.037 | **177.7** | 61.2 | **108.3** |
 | GU + DN | 17.91 MB | 0.110 | 162.8 | 164.4 | 109.0 |
-| pure uvec4 stream, same 11.28 MB | 11.28 MB | 0.031 | **362.4** | - | - |
+| pure uvec4 stream, same 11.28 MB (hot, L2) | 11.28 MB | 0.031 | **362.4** | - | - |
+| pure uvec4 stream, 256 MiB (DRAM) | 268 MB | 13.7 | **312.5** | - | - |
 | FFN per token (48 visits) | 0.945 GB | 5.28 [A] | - | **7.89** | 120 |
 
 The gate is 4.5 ms = 191 GB/s over 0.945 GB. Even the hot kernels are at 163
@@ -189,18 +193,19 @@ This closes the obvious hypotheses:
 
 The remaining gap is the IQ2_XXS dequant: a dependent 4 KiB codebook load and
 8 int->float multiply-adds per 8 values, with a serial accumulator. The stream
-proves the memory system can do 362 GB/s; the dequant kernel does 155 hot.
+proves the memory system can do 312.5 GB/s cold DRAM (362 on the hot 11.28 MB
+slice); the dequant kernel does 155 hot.
 M16's shared-codebook result (9% slower) already showed the codebook is L1
 resident, so this is latency/issue, not lookup bandwidth.
 
 ### 2c. The next representation
 
 A 4-bit pre-dequant tile is the only arithmetic that closes 4.5 ms here:
-1.9x the bytes (0.945 -> 1.80 GB) at the measured 362 GB/s stream = **4.97 ms**
-[A], before dequant. That is above 4.5; it needs the stream to hold at 400 GB/s
-or a 3.5-bit tile. A 4-bit tile with a 16-entry LUT and no codebook would remove
-the dependent load, so its effective rate should be closer to stream than the
-IQ2 kernel's 43%. **Specified, not built.** The cheaper immediate win is the
+1.9x the bytes (0.945 -> 1.80 GB) at 312.5 GB/s = **5.76 ms** [A], before any
+dequant. That is above 4.5; it needs 400 GB/s or a <=3.2-bit tile. A 4-bit tile
+with a 16-entry LUT and no codebook would still remove the dependent load, so
+its effective rate may approach the stream more than IQ2's 43%. **Specified,
+not built.** The cheaper immediate win is the
 4.1 ms gather: a smaller/more accurate pin (the 32K greedy trace predicts
 60.7 MB/token, the plan sees 49 MB) or a 2-stage prefetch that overlaps the
 gather with attention.
@@ -213,7 +218,7 @@ Weights per token: 1.5 GB dense + 0.92 GB experts + 0.25 GB head = **2.67 GB**
 | quantity | ms | tok/s |
 |---|---:|---:|
 | 2.67 GB at 255 GB/s (the task's ceiling) | **10.50** | - |
-| 2.67 GB at 362 GB/s (measured stream) | **7.38** | - |
+| 2.67 GB at 312.5 GB/s (256 MiB DRAM stream) | **8.54** | - |
 | 2.67 GB at today's effective rates: dense 148, experts 117, head 122 | **20.0** | - |
 | current non-attention (60.31 - 24.76) | **35.55** | 16.6 |
 | bytes at today's rates | 20.0 | - |
@@ -221,7 +226,7 @@ Weights per token: 1.5 GB dense + 0.92 GB experts + 0.25 GB head = **2.67 GB**
 | token if every overhead is removed, bandwidth stays today | 24.76 + 20.0 = **44.8** | **22.3** |
 | token if bandwidth reaches 255, overhead stays | 24.76 + 15.55 + 10.5 = **50.8** | **19.7** |
 | both removed | 24.76 + 10.5 = **35.3** | **28.3** |
-| both at the measured 362 stream | 24.76 + 7.38 = **32.1** | **31.1** |
+| both at the 312.5 stream | 24.76 + 8.54 = **33.3** | **30.0** |
 
 The current 35.55 ms non-attention is **20.0 ms bytes + 15.55 ms overhead**
 (56% bytes at today's rates). The 10.5 ms "floor" is only reachable with both
@@ -264,5 +269,7 @@ removed 8 ms** and the **expert gather is 4.1 ms**.
   first). The in-token rpt slope is the cold/serial number. The "cold" fill
   variant is invalid on this box: a 128 MB host-visible fill takes 18 ms and
   does not flush the device L2, so no fill-subtracted cold number is reported.
-- The 255 GB/s ceiling in the task is conservative: `vk-bench` measures 362 GB/s
-  stream and 258 GB/s q4 KV attention on this card today.
+- The 255 GB/s ceiling in the task is conservative: `vk-bench` measures **312.5
+  GB/s** on a 256 MiB DRAM stream, 254.1 GB/s q4 KV attention, and 362 GB/s on
+  the 11.28 MB hot expert slice today (`vk-bench.txt`). The 8.5 ms / 30.0 tok/s
+  rows use the 312.5 DRAM number, not the hot-slice 362.
