@@ -199,6 +199,17 @@ Cost of the mechanism at run time, beyond the gather: one 128-d dot + one 128-d 
 (2 x 128 MAC, ~zero), and at write time two vector adds per appended token per head. Nothing
 else.
 
+Against the union targets in the brief, interpolated on the measured grid (the mean term adds
+0.0007 B/key, so exact and effective union coincide):
+
+| exact union | plain selection | + one mean vector (lambda 1.4) | B/key | attn 233 | attn 201.6 |
+|---:|---:|---:|---:|---:|---:|
+| 10% | 7.94% | **4.85%** | 16.0 | 4.22 | 4.53 |
+| 15% | 6.06% | **3.57%** | 24.0 | 5.32 | 5.77 |
+| 20% | 4.76% | **2.71%** | 32.0 | 6.41 | 6.97 |
+
+The 4.56% gate therefore sits at a **10.9% union** (17.4 B/key), not at 15%.
+
 ## 4. What the tail term actually is: a shrinkage, not a mass
 
 The large print of the port. The chunk term multiplies the residual centroid by
