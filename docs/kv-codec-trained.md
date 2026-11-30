@@ -33,8 +33,9 @@ the same reference every `attn-*` analyzer uses. The exact top-25% anchor reprod
    r16 20.6%, r32 36.7%, r64 63.3%, r96 84.5%; attn_v is 20.4/36.3/63.3/85.0%. Projection at
    16 B/key: model-K r32 45.71% error with **+78.60% margin loss**; PCA-K r32 25.49% with
    +54.25%. Both fail the plan-50 2% margin gate. The attention tensors are Q8_0/Q6_K/Q5_K/
-   Q4_K (4.5-8.5 bpw), not 2.5-bit; the per-type spectra differ by at most 2 points, so
-   quantisation is not why the spectrum is flat.
+   Q4_K (4.5-8.5 bpw), not 2.5-bit. The per-type r32 spread is 35.4-40.5% (attn_k) and
+   34.6-38.0% (attn_v); the Q8_0-only layers are still flat at 35.4%, so quantisation is not
+   why the spectrum is flat.
 5. **The margin gate separates selection from reconstruction.** Selection sharpens attention
    (exact top-f has -7.9% margin change, OPQ -9.5%), because dropping the tail concentrates
    mass. Dense reconstruction flattens it (model-K r32 +78.6%, per-channel 1-bit +46.8%).
