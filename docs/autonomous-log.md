@@ -3812,3 +3812,66 @@ Next: the fixture gate only measures keyword presence. The degeneration needs a
 gate of its own (e.g. a repetition/novel-token rate over the 320 tokens), then
 the 500K 20-question set and Unbound on the D1 checkpoints.
 
+
+## 2026-11-29 - Flint/LexiEngine gap: 3.15x is DRAM bandwidth, measured by their own counter
+
+Question: two engines run this model at ~500K and are 3-5x faster. What are they doing
+that we are not? Web research plus source reading, no GPU. New doc `docs/flint-lexi-gap.md`.
+
+The finding is not the one the brief assumed. Flint prints `hbm=<GB/s> (<%>peak)` computed
+from active bytes read per target pass. At 521,763 tokens
+(`benchmarks/bench_results_4090_v22.json`, `kaiwencui/flint@e407bae`):
+
+    decode=67.1 tok/s (itl p50=14.77ms) hbm=544.3 GB/s (54.0% peak) active_w=3.618 GB
+
+544.3 GB/s x 14.77 ms = 8.04 GB/token. Our 65 ms token is 8.35 GB (5.12 KV + 0.77 score
+round trip + 2.47 weights). **Same bytes per token to 4%.** The gap factors exactly:
+
+    65.0 = 14.77 x 3.15 (bandwidth 1008/320) x 1.35 (efficiency 54.0%/40.0%) x 1.04 (bytes)
+         = 65.0, closure 100%
+
+So 3-5x is the card's DRAM bandwidth, not VRAM capacity and not scheduling. Three things
+fall out that we had wrong:
+
+1. Expert streaming is 0.87-1.31 ms of 65 (2%). Flint and Lexi stream exactly zero per
+   token. "More VRAM = more experts resident" cannot explain 3x.
+2. Our KV is already smaller than both (5.0 bpw vs Flint 4.125, Lexi 4.5) and our weights
+   are 32% smaller than Flint's per token (2.47 vs 3.618 GB). Byte count is not the loss.
+3. We are MORE efficient per byte than Lexi (~40% of peak vs ~36%) and within 26% of Flint.
+
+Their decode schedules, from source: neither uses indirect dispatch, dynamic-rendering
+tricks or persistent kernels. Flint runs one replayed cudaGraphExec per token shape
+(~900-960 launches) with the position on the device; Lexi replays one recorded Vulkan
+command buffer of 1,340 dispatches / 55 copies / 892 barriers and measures **dependent
+dispatches 1 us apart**. Both tried megakernels and both lost (Flint 178 vs 197 tok/s;
+Lexi -0.2 to -1.35 ms). Flint measured fused router+top-k at **-12.7 tok/s**. Both
+accumulate attention in f32; no fp16/fp8 trick exists to copy.
+
+Our 5 us/dispatch assumption is 5x Lexi's measured 1 us and has never been measured. If we
+are at 1 us the ~10 ms residual is something else. That is now the first gate in the doc.
+
+Ranked gaps (65 -> 19 ms projected, 52.7 tok/s, if all land):
+1. KV read 5.12 GB = 70% of the token -> pq88w 10%/head token-granular, already measured at
+   3.5x on the attention term (1.32 GB / 6.2 ms) at 4.82% one-layer error. The 4.82% FAILS
+   our +1% gate; that gate is the entire risk and the whole path to 3x.
+2. Non-attention 39.7 ms at 40% of peak, of which 15.9 ms moves no bytes. MoE gate/up is
+   118 GB/s and down 82 GB/s (26-37% of peak); head 137 GB/s, instruction-bound on nibble
+   dequant. Lexi measured +6.8% whole-engine decode from an 8-nibble LUT instead of
+   compare/select; Flint gets 2 BF16 values per instruction via lop3+hfma2.
+3. 0.77 GB score round-trip (Flint writes 786 KB of partials, Lexi <=129 records) plus the
+   audited 8 B/80 B KV padding. Bit-exact, land first.
+
+Also noted: verify and sparse KV are SUBSTITUTES, not multipliers. Our suffix-draft ceiling
+is 1.466 accepted/pass, so a K=2 block-major verify gives 5.93 GB/accepted (1.41x) and costs
+expert multiplicity (20 distinct vs 8). After pq88w it is a net loss. The 4K spec result
+(-20.7%) does not transfer because at 4K there is no KV to amortise. Separately, KV shared
+across a verify window is a mechanism NEITHER engine has on: Flint's decode grid gives every
+verify row its own copy (blockIdx.z = m) and Lexi's LEXI_INKLING_ATTN_RUN_BLOCKS=1 is off by
+default and unmeasured.
+
+Evidence quality, stated in the doc: Flint is 2 commits, 2 stars, 0 issues, one push on
+2026-11-24, one run per cell on a rented 4090 (Vast.ai), so +-5%. Lexi is closed source,
+wiki only, one run per cell, self-declared 3% drift.
+
+Ceiling of the current representation: 8.35 GB at 100% of 320 GB/s = 26.1 ms = 38 tok/s.
+No kernel work gets past that. Only Gap 1 does, and only if its quality gate passes.

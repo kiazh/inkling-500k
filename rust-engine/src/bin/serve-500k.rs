@@ -1369,24 +1369,12 @@ mod engine {
                 gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1));
             }
         }
-        // Pass 0 owns its shortconv state; snapshot it before passes 1/2 reuse
-        // the layer's hist_* scratch. record_token restores it after the visits.
-        if v.pass == 0 && chain.pass0_on {
-            if let Some(p) = &chain.pass0[li] {
-                gpu.cmd_copy(cmd, &l.hist_k, 0, &p.hk, 0, nk);
-                gpu.cmd_copy(cmd, &l.hist_v, 0, &p.hv, 0, nk);
-                gpu.cmd_copy(cmd, &l.hist_post, 0, &p.hp, 0, np);
-                gpu.cmd_copy(cmd, &l.hist_ffn, 0, &p.hf, 0, np);
-            }
-        }
         gpu.barrier(cmd);
     }
 
     struct HeadStatic {
         mix: Pipe,
         states: Buf,
-        /// Per-visit `acts.prev` snapshots for the INKLING_VISDUMP bisect.
-        vis_prev: Buf,
     }
 
     /// Two pre-allocated command buffers so the next token's recording overlaps
@@ -1487,7 +1475,6 @@ mod engine {
         head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf, logitsh: &Buf,
         q0: usize, token_idx: usize, attn_mode: u8) {
         let acts = &chain.acts;
-        let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         unsafe {
             gpu.device.cmd_fill_buffer(cmd, acts.prev.buffer, 0, acts.prev.size, 0);
             for b in &acts.blocks {
@@ -1501,24 +1488,7 @@ mod engine {
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
             record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2);
-            if dump_vis {
-                gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
-                gpu.barrier(cmd);
-            }
         }
-        // Leave every loop layer at its pass-0 shortconv state for the next
-        // token. Without this, pass 0 would continue from pass 2's history.
-        for li in 6..18usize {
-            if !chain.pass0_on || li == 11 || li == 17 { continue; }
-            if let Some(p) = &chain.pass0[li] {
-                let l = &chain.layers[li];
-                gpu.cmd_copy(cmd, &p.hk, 0, &l.hist_k, 0, (3 * NKV_ROWS * 4) as u64);
-                gpu.cmd_copy(cmd, &p.hv, 0, &l.hist_v, 0, (3 * NKV_ROWS * 4) as u64);
-                gpu.cmd_copy(cmd, &p.hp, 0, &l.hist_post, 0, (3 * 2304 * 4) as u64);
-                gpu.cmd_copy(cmd, &p.hf, 0, &l.hist_ffn, 0, (3 * 2304 * 4) as u64);
-            }
-        }
-        gpu.barrier(cmd);
         let h = chain.head.as_ref().unwrap();
         for _ in 0..rn(R_HEAD) {
         // serve's head mix is DEPTH_MIX over one 5-state buffer (HeadGpu's own
@@ -2396,9 +2366,6 @@ mod engine {
         let no_fast_req = flag(&args, "--no-fast-attn");
         let skip_check = flag(&args, "--skip-fast-check");
         let load_only = flag(&args, "--load-only");
-        let dump_prefix = arg_val(&args, "--dump-step0");
-        let dump_steps: usize = arg_val(&args, "--dump-steps")
-            .and_then(|v| v.parse().ok()).unwrap_or(1);
         let save_tag = arg_val(&args, "--save-tag");
 
         let questions = load_questions(Path::new(&qpath))?;
@@ -2414,10 +2381,9 @@ mod engine {
             let cv = chat::Vocab::load(&path)?;
             let mut cc = chat::ChatConfig::default();
             if let Some(e) = effort { cc.effort = e; }
-            let doc_turn = flag(&args, "--doc-turn");
             let st = chat::SpecialTokens::from_vocab(&cv).map_err(|x| anyhow::anyhow!(x))?;
             force3 = st.force_end_of_thinking();
-            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p} doc_turn {doc_turn}",
+            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p}",
                 cc.effort, force3);
             for q in questions.iter_mut() {
                 // Segments with special ids inserted directly: the markers must
@@ -2425,26 +2391,17 @@ mod engine {
                 // reference). encode(render(...)) produced 77 ids and the model
                 // continued the template.
                 let mut ids = Vec::new();
-                if doc_turn {
-                    // Canonical template: the checkpoint already holds
-                    // <|message_system|>effort<|end_message|> and the document as a
-                    // <|message_user|> turn, so the question turn only closes that
-                    // message and opens the next one. This is llama16k-prompt.txt's
-                    // shape (render([user(doc), user(q)])), 15,802 ids exact.
-                    ids.push(st.end_message);
-                } else {
-                    ids.push(st.message_system);
-                    ids.push(st.content_text);
-                    ids.extend(cv.encode(&format!("Thinking effort level: {}", cc.effort.render())));
-                    ids.push(st.end_message);
-                }
+                ids.push(st.message_system);
+                ids.push(st.content_text);
+                ids.extend(cv.encode(&format!("Thinking effort level: {}", cc.effort.render())));
+                ids.push(st.end_message);
                 ids.push(st.message_user);
                 ids.push(st.content_text);
                 ids.extend(cv.encode(&q.text));
                 ids.push(st.end_message);
                 ids.push(st.message_model);
                 ids.push(st.content_thinking);
-                if !doc_turn && q.text.contains("capital of France") {
+                if q.text.contains("capital of France") {
                     let ok = ids.len() == 29 && ids[0] == st.message_system
                         && ids[ids.len() - 2] == st.message_model
                         && ids[ids.len() - 1] == st.content_thinking
@@ -2673,8 +2630,7 @@ mod engine {
         let head_states = buf(&gpu, (5 * 2304 * 4) as u64)?;
         let head_mix = gpu.pipe(DEPTH_MIX_SPV, 3, 20)?;
         gpu.bind(&head_mix, &[&head_states, &h.resq, &h.outmix]);
-        let vis_prev = buf(&gpu, (chain.visits.len() * 2304 * 4) as u64)?;
-        let head = HeadStatic { mix: head_mix, states: head_states, vis_prev };
+        let head = HeadStatic { mix: head_mix, states: head_states };
         let x0h = gpu.create_buffer(9216, ash::vk::BufferUsageFlags::STORAGE_BUFFER
             | ash::vk::BufferUsageFlags::TRANSFER_SRC | ash::vk::BufferUsageFlags::TRANSFER_DST, true)?;
         let idxh = gpu.create_buffer(4, ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
@@ -2937,29 +2893,6 @@ mod engine {
                         let fnn = fin.iter().filter(|v| !v.is_finite()).count();
                         eprintln!("serve step0: logits nan={nn}/{} finaln nan={fnn}/2304 argmax={argmax}",
                             raw.len());
-                    }
-                    if let Ok(pref) = std::env::var("INKLING_VISDUMP") {
-                        let all = gpu.download(&head.vis_prev, head.vis_prev.size)?;
-                        for vi in 0..chain.visits.len() {
-                            let off = vi * 9216;
-                            let _ = fs::write(format!("{pref}.v{vi:02}.prev.f32"), &all[off..off + 9216]);
-                        }
-                        eprintln!("  dumped {} per-visit prev rows to {pref}.v*.prev.f32", chain.visits.len());
-                    }
-                }
-                if let Some(p) = dump_prefix.as_ref() {
-                    if step < dump_steps {
-                        if let Some(h) = chain.head.as_ref() {
-                            let capped = h.logits(&gpu)?;
-                            let raw = h.raw_logits(&gpu)?;
-                            let fin = h.finaln_dump(&gpu)?;
-                            let st = gpu.download(&head.states, head.states.size)?;
-                            fs::write(format!("{p}.step{step}.logits.f32"), f32_bytes(&capped))?;
-                            fs::write(format!("{p}.step{step}.raw.f32"), f32_bytes(&raw))?;
-                            fs::write(format!("{p}.step{step}.finaln.f32"), f32_bytes(&fin))?;
-                            fs::write(format!("{p}.step{step}.states.f32"), &st)?;
-                            eprintln!("  dumped step {step} logits/raw/finaln/states to {p}.step{step}.*");
-                        }
                     }
                 }
                 if logits_hash {

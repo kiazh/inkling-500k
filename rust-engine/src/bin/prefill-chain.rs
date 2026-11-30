@@ -2351,19 +2351,6 @@ struct SlotState {
     hf: Buf,
 }
 
-/// The pass-0 shortconv history of a loop layer. Passes 1 and 2 stage their own
-/// history into `LayerGpu::hist_*` and write it back to their slot, so at a
-/// chunk or token boundary the layer's own buffers hold pass 2's values. Pass 0
-/// of the next chunk/token must continue from pass 0's values (`llama
-/// inkling2-loop.cpp` keeps one recurrent state per (pass, layer)), so each
-/// pass-0 visit snapshots its history here and the boundary restores it.
-struct Pass0Hist {
-    hk: Buf,
-    hv: Buf,
-    hp: Buf,
-    hf: Buf,
-}
-
 fn make_visits() -> Vec<Visit> {
     let mut v = Vec::new();
     for il in 0..6 {
@@ -2412,8 +2399,6 @@ struct Chain<'a> {
     visits: Vec<Visit>,
     slots: Vec<Option<SlotState>>,
     shared_hist: Vec<Option<(Buf, Buf, Buf, Buf)>>,
-    pass0: Vec<Option<Pass0Hist>>,
-    pass0_on: bool,
     keep_raw: bool,
     top8: bool,
     head: Option<HeadGpu>,
@@ -2479,23 +2464,6 @@ impl<'a> Chain<'a> {
             }
         }
         let visits = if visits48 { make_visits() } else { Vec::new() };
-        let pass0_on = std::env::var("INKLING_PASS0_HIST").is_ok();
-        let mut pass0 = Vec::new();
-        for s in &specs {
-            if pass0_on && (6..18).contains(&s.il) {
-                let hk = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
-                let hv = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
-                let hp = buf(gpu, (3 * 2304 * 4) as u64)?;
-                let hf = buf(gpu, (3 * 2304 * 4) as u64)?;
-                gpu.upload(&hk, &vec![0u8; 3 * NKV_ROWS * 4])?;
-                gpu.upload(&hv, &vec![0u8; 3 * NKV_ROWS * 4])?;
-                gpu.upload(&hp, &vec![0u8; 3 * 2304 * 4])?;
-                gpu.upload(&hf, &vec![0u8; 3 * 2304 * 4])?;
-                pass0.push(Some(Pass0Hist { hk, hv, hp, hf }));
-            } else {
-                pass0.push(None);
-            }
-        }
         let stream = if resident { None } else {
             let mut gu_types: Vec<u32> = Vec::new();
             let mut dn_types: Vec<u32> = Vec::new();
@@ -2515,7 +2483,7 @@ impl<'a> Chain<'a> {
             if resident { "resident" } else { "streamed per layer" });
         let p_add = gpu.pipe(ADD_SPV, 3, 4)?;
         gpu.bind(&p_add, &[&acts.prev, &acts.dpost, &acts.res]);
-        Ok(Self { g, specs, layers, acts, m, max_keys, p_add, stream, visits48, visits, slots, shared_hist, pass0, pass0_on, keep_raw, top8, head })
+        Ok(Self { g, specs, layers, acts, m, max_keys, p_add, stream, visits48, visits, slots, shared_hist, keep_raw, top8, head })
     }
 
     fn ensure_ffn(&mut self, gpu: &Gpu, li: usize) -> Result<()> {
@@ -2772,99 +2740,6 @@ impl<'a> Chain<'a> {
                 gpu.barrier(cmd);
             })?;
         }
-        // Pass 0 owns its own shortconv state. Passes 1/2 overwrite the layer's
-        // hist_* scratch, so snapshot pass 0's end-of-chunk history here; the
-        // boundary restore (run_chunk / serve record_token) puts it back before
-        // the next chunk or token runs pass 0 again.
-        if v.pass == 0 && self.pass0_on {
-            if let Some(p) = &self.pass0[li] {
-                gpu.run(|cmd| {
-                    gpu.cmd_copy(cmd, &l.hist_k, 0, &p.hk, 0, (3 * NKV_ROWS * 4) as u64);
-                    gpu.cmd_copy(cmd, &l.hist_v, 0, &p.hv, 0, (3 * NKV_ROWS * 4) as u64);
-                    gpu.cmd_copy(cmd, &l.hist_post, 0, &p.hp, 0, (3 * 2304 * 4) as u64);
-                    gpu.cmd_copy(cmd, &l.hist_ffn, 0, &p.hf, 0, (3 * 2304 * 4) as u64);
-                    gpu.barrier(cmd);
-                })?;
-            }
-        }
-        // TEMP: per-visit last-rows dump for cross-length consistency checks.
-        if let Ok(pref) = std::env::var("INKLING_VISDUMP") {
-            let r = match std::env::var("INKLING_VISROW").ok().as_deref() {
-                Some("last") => m - 1,
-                Some(v) => v.parse::<usize>().unwrap_or(m.saturating_sub(2)).min(m - 1),
-                None => m.saturating_sub(2),
-            };
-            let d = dl_f32(gpu, &self.acts.dattn, m * NQ_ROWS)?;
-            std::fs::write(format!("{pref}.v{vi:02}.attn.f32"),
-                f32_bytes(&d[r * NQ_ROWS..]))?;
-            let pv = dl_f32(gpu, &self.acts.prev, m * 2304)?;
-            std::fs::write(format!("{pref}.v{vi:02}.prev.f32"),
-                f32_bytes(&pv[r * 2304..]))?;
-            let dm = dl_f32(gpu, &self.acts.dmix, m * 3 * 2304)?;
-            let mut mb = Vec::new();
-            let take = if r + 1 < m { 2 * 2304 } else { 2304 };
-            for q in 0..3usize {
-                let off = (q * m + r) * 2304;
-                mb.extend_from_slice(&dm[off..off + take]);
-            }
-            std::fs::write(format!("{pref}.v{vi:02}.mix.f32"), f32_bytes(&mb))?;
-            let dk = dl_f32(gpu, &self.acts.dkc, m * NKV_ROWS)?;
-            std::fs::write(format!("{pref}.v{vi:02}.dkc.f32"),
-                f32_bytes(&dk[r * NKV_ROWS..]))?;
-            let kb = gpu.download(&l.kcache, l.kcache.size)?;
-            let kcap = (l.kcache.size / (NKV as u64 * 80)) as usize;
-            let mut slots = Vec::new();
-            for key in [r, r + 1] {
-                let slot = key % kcap;
-                for kv in 0..NKV {
-                    slots.extend_from_slice(&kb[(kv * kcap + slot) * 80..(kv * kcap + slot + 1) * 80]);
-                }
-            }
-            std::fs::write(format!("{pref}.v{vi:02}.kv.bin"), &slots)?;
-            if vi == 11 {
-                let vb = gpu.download(&l.vcache, l.vcache.size)?;                let mut full = Vec::with_capacity(2 * m * NKV * 80);
-                for key in 0..m {
-                    let slot = key % kcap;
-                    for kv in 0..NKV {
-                        full.extend_from_slice(&kb[(kv * kcap + slot) * 80..(kv * kcap + slot + 1) * 80]);
-                    }
-                }
-                for key in 0..m {
-                    let slot = key % kcap;
-                    for kv in 0..NKV {
-                        full.extend_from_slice(&vb[(kv * kcap + slot) * 80..(kv * kcap + slot + 1) * 80]);
-                    }
-                }
-                std::fs::write(format!("{pref}.v{vi:02}.kvfull.bin"), &full)?;
-                let dv = dl_f32(gpu, &self.acts.dvr, m * NKV_ROWS)?;
-                std::fs::write(format!("{pref}.v{vi:02}.dk_first.f32"),
-                    f32_bytes(&dk[0..4 * NKV_ROWS]))?;
-                std::fs::write(format!("{pref}.v{vi:02}.dv_first.f32"),
-                    f32_bytes(&dv[0..4 * NKV_ROWS]))?;
-                let dkraw = dl_f32(gpu, &self.acts.dk, m * NKV_ROWS)?;
-                std::fs::write(format!("{pref}.v{vi:02}.dkraw_first.f32"),
-                    f32_bytes(&dkraw[0..4 * NKV_ROWS]))?;
-                let nk = dl_f32(gpu, &self.acts.dnk, m * 2304)?;
-                std::fs::write(format!("{pref}.v{vi:02}.dnk_first.f32"),
-                    f32_bytes(&nk[0..4 * 2304]))?;
-                let dynk = dl_f32(gpu, &self.acts.ddynk, m * 4 * NKV)?;
-                std::fs::write(format!("{pref}.v{vi:02}.dynk_first.f32"),
-                    f32_bytes(&dynk[0..4 * 4 * NKV]))?;
-                let pm = dl_f32(gpu, &self.acts.dmix, m * 3 * 2304)?;
-                let mut mf = Vec::new();
-                for q in 0..3usize {
-                    let off = q * m * 2304;
-                    mf.extend_from_slice(&pm[off..off + 4 * 2304]);
-                }
-                std::fs::write(format!("{pref}.v{vi:02}.mix_first.f32"), f32_bytes(&mf))?;
-                let q = dl_f32(gpu, &self.acts.dqc, m * NQ_ROWS)?;
-                let rr = dl_f32(gpu, &self.acts.drc, m * NREL_ROWS)?;
-                let ss = dl_f32(gpu, &self.acts.dsink, m * NH)?;
-                std::fs::write(format!("{pref}.v{vi:02}.q.f32"), f32_bytes(&q[r * NQ_ROWS..]))?;
-                std::fs::write(format!("{pref}.v{vi:02}.r.f32"), f32_bytes(&rr[r * NREL_ROWS..]))?;
-                std::fs::write(format!("{pref}.v{vi:02}.sink.f32"), f32_bytes(&ss[r * NH..]))?;
-            }
-        }
         Ok(total)
     }
 
@@ -2902,21 +2777,6 @@ impl<'a> Chain<'a> {
         if self.visits48 {
             for vi in 0..self.visits.len() {
                 total += self.run_visit(gpu, vi, m, q0, n_keys, timed)?;
-            }
-            // Passes 1/2 leave their own history in the layer scratch. The next
-            // chunk (or serve token) must start pass 0 from pass 0's end state.
-            for li in 6..18usize {
-                if !self.pass0_on || li == 11 || li == 17 { continue; }
-                if let Some(p) = &self.pass0[li] {
-                    let l = &self.layers[li];
-                    gpu.run(|cmd| {
-                        gpu.cmd_copy(cmd, &p.hk, 0, &l.hist_k, 0, (3 * NKV_ROWS * 4) as u64);
-                        gpu.cmd_copy(cmd, &p.hv, 0, &l.hist_v, 0, (3 * NKV_ROWS * 4) as u64);
-                        gpu.cmd_copy(cmd, &p.hp, 0, &l.hist_post, 0, (3 * 2304 * 4) as u64);
-                        gpu.cmd_copy(cmd, &p.hf, 0, &l.hist_ffn, 0, (3 * 2304 * 4) as u64);
-                        gpu.barrier(cmd);
-                    })?;
-                }
             }
         } else {
             for li in 0..self.layers.len() {
@@ -4355,21 +4215,7 @@ fn main() -> Result<()> {
             std::fs::write(format!("{p}.logits.f32"), f32_bytes(&lg))?;
             let hd = dl_f32(&gpu, &chain.acts.prev, chunk * 2304)?;
             std::fs::write(format!("{p}.hidden.f32"), f32_bytes(&hd[(chunk - 1) * 2304..]))?;
-            // TEMP: last 64 rows, to compare a row across chunk lengths.
-            std::fs::write(format!("{p}.last64.f32"), f32_bytes(&hd[(chunk.saturating_sub(64)) * 2304..]))?;
-            // The five rows the head mix consumes at the last position, in the
-            // order serve copies them (x0, blocks[0..2], prev), plus the
-            // post-norm vector. Makes a serve-vs-live state diff exact.
-            let mut st: Vec<f32> = Vec::with_capacity(5 * 2304);
-            for src in [&chain.acts.x0, &chain.acts.blocks[0], &chain.acts.blocks[1],
-                        &chain.acts.blocks[2], &chain.acts.prev] {
-                let b = gpu.download_range(src, ((chunk - 1) * 2304 * 4) as u64, (2304 * 4) as u64)?;
-                st.extend_from_slice(&bytes_to_f32(&b));
-            }
-            std::fs::write(format!("{p}.states.f32"), f32_bytes(&st))?;
-            let fin = dl_f32(&gpu, &h.finaln, 2304)?;
-            std::fs::write(format!("{p}.finaln.f32"), f32_bytes(&fin))?;
-            println!("  dumped {} logits, 5x2304 states, 2304 finaln to {p}.*", lg.len());
+            println!("  dumped {} logits and 2304 hidden values to {p}.*", lg.len());
         }
         let mut top: Vec<usize> = (0..lg.len()).collect();
         top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
@@ -4457,40 +4303,6 @@ fn main() -> Result<()> {
         let rk = gpu.download(&l0.kcache, l0.kcache.size)?;
         let rv = gpu.download(&l0.vcache, l0.vcache.size)?;
         let cap = (l0.kcache.size / (NKV as u64 * 80)) as usize;
-        // TEMP: verify the ring slots and the last compact window plane against
-        // the K/V projections that produced them (INKLING_RINGCHECK=1).
-        if std::env::var("INKLING_RINGCHECK").is_ok() {
-            let dkc = dl_f32(&gpu, &chain.acts.dkc, chunk * NKV_ROWS)?;
-            let dvr = dl_f32(&gpu, &chain.acts.dvr, chunk * NKV_ROWS)?;
-            for &key in &[chunk - 1, chunk.saturating_sub(2), 0usize] {
-                let slot = key % cap;
-                let (mut bk, mut bv) = (0usize, 0usize);
-                for kv in 0..NKV {
-                    let x = &dkc[key * NKV_ROWS + kv * HD..key * NKV_ROWS + (kv + 1) * HD];
-                    let w = q4_quantize(x);
-                    if rk[(kv * cap + slot) * 80..(kv * cap + slot + 1) * 80] != w[..] { bk += 1; }
-                    let x = &dvr[key * NKV_ROWS + kv * HD..key * NKV_ROWS + (kv + 1) * HD];
-                    let w = q4_quantize(x);
-                    if rv[(kv * cap + slot) * 80..(kv * cap + slot + 1) * 80] != w[..] { bv += 1; }
-                }
-                println!("  ring content key {key} slot {slot}: k_bad {bk} v_bad {bv}");
-            }
-            let wck = gpu.download(&chain.acts.wck, chain.acts.wck.size)?;
-            let nb = (chunk + BQ - 1) / BQ;
-            let b = nb - 1;
-            let qbase = b * BQ;
-            let start = if qbase + 1 > 1024 { qbase + 1 - 1024 } else { 0 };
-            let len = chunk - start;
-            let mut bad = 0usize;
-            for kv in 0..NKV {
-                for j in 0..len {
-                    let src = (kv * cap + (start + j) % cap) * 80;
-                    let dst = ((b * NKV + kv) * WINDOW_CAP + j) * 80;
-                    if rk[src..src + 80] != wck[dst..dst + 80] { bad += 1; }
-                }
-            }
-            println!("  wcopy plane {b} start {start} len {len}: {bad} mismatched keys");
-        }
         let mut lin_k = vec![0u8; NKV * chunk * 80];
         let mut lin_v = vec![0u8; NKV * chunk * 80];
         for kv in 0..NKV {
