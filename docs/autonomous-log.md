@@ -4978,3 +4978,17 @@ nothing. What tracks the cold rate instead is request depth per thread (17
 independent 4-byte loads per 68-byte window vs 4 wide ones). The next probe is a
 depth experiment with the bit-exact structure, not a layout rewrite. Recorded
 because it kills my own previous next-step.
+
+TOKEN DELTA, measured: same binary, 64 decode tokens at 16K (q16d1), temp 0.6.
+  112-row: 4.78 s = 13.19 tok/s, p50 50 ms, p95 71 ms, TTFT 1499 ms
+  28-row : 4.41 s = 14.29 tok/s (+8.3%), p50 47 ms, p95 57 ms, TTFT 1431 ms
+The generated text is IDENTICAL between the arms (transcripts differ only in the
+timing lines). The tail gained more than the median, as a wider CU spread should.
+So the shipped workgroup-shape change is +8.3% tok/s at 16K, bit-identical.
+
+The FFN is not one number: 16K full-phase rpt puts gu+dn at 4.65 ms/token
+(203 GB/s, IC-resident) and the 500K rpt puts it at 7.51 ms (126 GB/s,
+DRAM-cold). The 6.5 ms gate sits between the two regimes. The 500K e2e A/B could
+not run (co-tenants held ~5 GB of VRAM: "allocate 113 MiB on type 0, in use
+12.16 GB" of 10 GB, and one attempt was killed by a .gpu-owner-bisect claim),
+and it could not have resolved a 0.27 ms change anyway at this box's spread.
