@@ -174,14 +174,35 @@ impl Gpu {
         } else {
             vk::MemoryPropertyFlags::DEVICE_LOCAL
         };
-        let idx = (0..self.mem_props.memory_type_count)
-            .find(|i| {
+        let idx = if host {
+            // Prefer system RAM. On this driver a DEVICE_LOCAL|HOST_VISIBLE type
+            // exists and is enumerated first; using it puts the expert host
+            // store in VRAM (3.7 GB at 500K), so the 500K bank cannot fit.
+            // expert_gather reads this store over PCIe by design.
+            (0..self.mem_props.memory_type_count)
+                .find(|i| {
+                    req.memory_type_bits & (1u32 << i) != 0
+                        && self.mem_props.memory_types[*i as usize].property_flags.contains(flags)
+                        && !self.mem_props.memory_types[*i as usize].property_flags
+                            .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
+                })
+                .or_else(|| {
+                    (0..self.mem_props.memory_type_count).find(|i| {
+                        req.memory_type_bits & (1u32 << i) != 0
+                            && self.mem_props.memory_types[*i as usize].property_flags.contains(flags)
+                    })
+                })
+        } else {
+            (0..self.mem_props.memory_type_count).find(|i| {
                 req.memory_type_bits & (1u32 << i) != 0
-                    && self.mem_props.memory_types[*i as usize]
-                        .property_flags
-                        .contains(flags)
+                    && self.mem_props.memory_types[*i as usize].property_flags.contains(flags)
             })
-            .ok_or_else(|| anyhow!("no memory type for flags {flags:?}"))?;
+        }
+        .ok_or_else(|| anyhow!("no memory type for flags {flags:?}"))?;
+        if std::env::var("INKLING_GPU_DEBUG").is_ok() && host && req.size >= (16 << 20) {
+            eprintln!("  host buffer {:.2} MB -> memtype {idx} heap {}",
+                req.size as f64 / 1e6, self.mem_props.memory_types[idx as usize].heap_index);
+        }
         let memory = unsafe {
             self.device.allocate_memory(
                 &vk::MemoryAllocateInfo::default()

@@ -1,0 +1,118 @@
+KV basis: 0 (none, legacy q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 8 questions, doc 499995, max_keys 500197, decode 128 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 3.1 s, allocated 3.70 GB
+  bank plan: pin 3.83 GB, tail 26 slots/layer 1.54 GB, host store 3.73 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.31 GB, 4 s
+  bank: 8 / 24 layers, host store 0.69 GB, 6 s
+  bank: 12 / 24 layers, host store 1.34 GB, 8 s
+  bank: 16 / 24 layers, host store 1.89 GB, 10 s
+  bank: 20 / 24 layers, host store 2.93 GB, 12 s
+  bank: 24 / 24 layers, host store 3.73 GB, 14 s
+  bank ready: 3.73 GB host store written, 14 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 17.0 s, allocated 12.86 GB
+== loading c30 (499995 tokens) ==
+  checkpoint c30: source stride 500507, target stride 500197, n_keys 499995
+  checkpoint c30: 2621.82 MB in 6.6 s
+  allocated 12.86 GB total; host store 3.73 GB; device-local ~9.13 GB
+
+== q1/8 q_pierre: In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree? (42 tokens, pos 499995) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 42 tok: TTFT 3730 ms, first answer tok 371
+  decode 23/128: 85.8 ms, rec 1.5 ms, 10.45 tok/s mean, cold 25.1 MB/tok
+  decode 55/128: 84.3 ms, rec 1.4 ms, 10.49 tok/s mean, cold 20.1 MB/tok
+  decode 87/128: 83.7 ms, rec 1.5 ms, 10.52 tok/s mean, cold 17.4 MB/tok
+  decode 119/128: 83.8 ms, rec 1.5 ms, 10.53 tok/s mean, cold 15.6 MB/tok
+  decode 127/128: 83.3 ms, rec 1.4 ms, 10.54 tok/s mean, cold 15.1 MB/tok
+  answer 128 tok (127 decode after the first) in 12.06 s = 10.53 tok/s; p50 84 ms p95 86 ms
+  cache: hits 64261 misses 1019 evictions 410 cold 2560.90 MB (14.98 MB/tok)
+  cache (answer path, 129 forwards): hits 49017 misses 519 evictions 384 cold 1297.99 MB (10.06 MB/tok, hit 98.95%)
+
+== q2/8 q_austerlitz: Where is Prince Andrei Bolkonsky wounded, and in which battle? (33 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 33 tok: TTFT 2906 ms, first answer tok 371
+  decode 32/128: 83.2 ms, rec 1.4 ms, 10.57 tok/s mean, cold 16.7 MB/tok
+  decode 64/128: 84.2 ms, rec 1.4 ms, 10.54 tok/s mean, cold 15.8 MB/tok
+  decode 96/128: 83.6 ms, rec 1.5 ms, 10.53 tok/s mean, cold 15.1 MB/tok
+  decode 127/128: 84.4 ms, rec 1.4 ms, 10.54 tok/s mean, cold 14.0 MB/tok
+  decode 127/128: 83.4 ms, rec 1.5 ms, 10.46 tok/s mean, cold 14.0 MB/tok
+  answer 128 tok (127 decode after the first) in 12.05 s = 10.54 tok/s; p50 84 ms p95 86 ms
+  cache: hits 60954 misses 870 evictions 855 cold 2253.09 MB (13.91 MB/tok)
+  cache (answer path, 129 forwards): hits 48950 misses 586 evictions 582 cold 1511.90 MB (11.72 MB/tok, hit 98.82%)
+
+== q3/8 q_rostov: How many children does Count Ilya Rostov have, and what are their names? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 34 tok: TTFT 2984 ms, first answer tok 371
+  decode 31/128: 84.6 ms, rec 1.5 ms, 10.56 tok/s mean, cold 16.3 MB/tok
+  decode 63/128: 83.5 ms, rec 1.5 ms, 10.55 tok/s mean, cold 14.9 MB/tok
+  decode 95/128: 83.4 ms, rec 1.5 ms, 10.55 tok/s mean, cold 13.4 MB/tok
+  decode 127/128: 83.5 ms, rec 1.5 ms, 10.56 tok/s mean, cold 12.5 MB/tok
+  answer 128 tok (127 decode after the first) in 12.03 s = 10.56 tok/s; p50 84 ms p95 85 ms
+  cache: hits 61423 misses 785 evictions 785 cold 2037.02 MB (12.50 MB/tok)
+  cache (answer path, 129 forwards): hits 49010 misses 526 evictions 526 cold 1364.76 MB (10.58 MB/tok, hit 98.94%)
+
+== q4/8 q_summary: Summarize the central events of War and Peace in three sentences. (30 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 30 tok: TTFT 2632 ms, first answer tok 371
+  decode 3/128: 86.2 ms, rec 1.4 ms, 10.34 tok/s mean, cold 19.7 MB/tok
+  decode 35/128: 86.3 ms, rec 1.5 ms, 10.53 tok/s mean, cold 15.7 MB/tok
+  decode 67/128: 86.3 ms, rec 1.4 ms, 10.55 tok/s mean, cold 13.3 MB/tok
+  decode 99/128: 85.2 ms, rec 1.7 ms, 10.57 tok/s mean, cold 12.0 MB/tok
+  decode 127/128: 83.7 ms, rec 1.4 ms, 10.57 tok/s mean, cold 11.0 MB/tok
+  answer 128 tok (127 decode after the first) in 12.01 s = 10.57 tok/s; p50 84 ms p95 86 ms
+  cache: hits 59995 misses 677 evictions 677 cold 1750.70 MB (11.01 MB/tok)
+  cache (answer path, 129 forwards): hits 49084 misses 452 evictions 452 cold 1168.18 MB (9.06 MB/tok, hit 99.09%)
+
+== q5/8 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 23 tok: TTFT 2025 ms, first answer tok 371
+  decode 10/128: 84.8 ms, rec 1.6 ms, 10.52 tok/s mean, cold 18.8 MB/tok
+  decode 42/128: 84.4 ms, rec 1.4 ms, 10.54 tok/s mean, cold 15.0 MB/tok
+  decode 74/128: 83.6 ms, rec 1.5 ms, 10.57 tok/s mean, cold 12.7 MB/tok
+  decode 106/128: 83.5 ms, rec 1.5 ms, 10.57 tok/s mean, cold 11.7 MB/tok
+  decode 127/128: 84.3 ms, rec 1.5 ms, 10.57 tok/s mean, cold 11.1 MB/tok
+  answer 128 tok (127 decode after the first) in 12.02 s = 10.57 tok/s; p50 84 ms p95 85 ms
+  cache: hits 57332 misses 652 evictions 652 cold 1687.41 MB (11.10 MB/tok)
+  cache (answer path, 129 forwards): hits 49072 misses 464 evictions 464 cold 1195.22 MB (9.27 MB/tok, hit 99.06%)
+
+== q6/8 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 34 tok: TTFT 2979 ms, first answer tok 371
+  decode 31/128: 84.1 ms, rec 1.4 ms, 10.60 tok/s mean, cold 13.8 MB/tok
+  decode 63/128: 84.0 ms, rec 1.5 ms, 10.59 tok/s mean, cold 12.3 MB/tok
+  decode 95/128: 83.1 ms, rec 1.4 ms, 10.59 tok/s mean, cold 11.5 MB/tok
+  decode 127/128: 83.3 ms, rec 1.4 ms, 10.60 tok/s mean, cold 10.1 MB/tok
+  answer 128 tok (127 decode after the first) in 11.98 s = 10.60 tok/s; p50 84 ms p95 85 ms
+  cache: hits 61572 misses 636 evictions 636 cold 1632.50 MB (10.02 MB/tok)
+  cache (answer path, 129 forwards): hits 49153 misses 383 evictions 383 cold 976.00 MB (7.57 MB/tok, hit 99.23%)
+
+== q7/8 q_quote: Quote the first sentence of the novel. (25 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 25 tok: TTFT 2207 ms, first answer tok 371
+  decode 8/128: 83.2 ms, rec 1.5 ms, 10.57 tok/s mean, cold 18.5 MB/tok
+  decode 40/128: 85.1 ms, rec 1.6 ms, 10.58 tok/s mean, cold 15.3 MB/tok
+  decode 72/128: 83.5 ms, rec 1.5 ms, 10.55 tok/s mean, cold 14.1 MB/tok
+  decode 104/128: 84.0 ms, rec 1.4 ms, 10.55 tok/s mean, cold 13.2 MB/tok
+  decode 127/128: 84.3 ms, rec 1.4 ms, 10.55 tok/s mean, cold 12.4 MB/tok
+  answer 128 tok (127 decode after the first) in 12.04 s = 10.55 tok/s; p50 84 ms p95 86 ms
+  cache: hits 58006 misses 746 evictions 746 cold 1924.30 MB (12.50 MB/tok)
+  cache (answer path, 129 forwards): hits 48990 misses 546 evictions 546 cold 1405.73 MB (10.90 MB/tok, hit 98.90%)
+
+== q8/8 q_theme: What does the novel say about free will and history? (28 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 28 tok: TTFT 2461 ms, first answer tok 371
+  decode 5/128: 83.4 ms, rec 1.4 ms, 10.56 tok/s mean, cold 17.3 MB/tok
+  decode 37/128: 86.1 ms, rec 1.4 ms, 10.53 tok/s mean, cold 14.8 MB/tok
+  decode 69/128: 83.4 ms, rec 1.4 ms, 10.55 tok/s mean, cold 13.1 MB/tok
+  decode 101/128: 83.4 ms, rec 1.5 ms, 10.56 tok/s mean, cold 12.7 MB/tok
+  decode 127/128: 84.0 ms, rec 1.5 ms, 10.56 tok/s mean, cold 12.0 MB/tok
+  answer 128 tok (127 decode after the first) in 12.03 s = 10.56 tok/s; p50 84 ms p95 86 ms
+  cache: hits 59172 misses 732 evictions 732 cold 1875.70 MB (11.95 MB/tok)
+  cache (answer path, 129 forwards): hits 49008 misses 528 evictions 528 cold 1352.65 MB (10.49 MB/tok, hit 98.93%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\expert-pin\new-sampled.txt

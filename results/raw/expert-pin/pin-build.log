@@ -1,0 +1,17 @@
+trace results\raw\expert-pin\baseline-sampled.trace: 1273 tokens (1032 decode forwards), 1955328 selections
+per-expert bytes/layer: min 1907712 max 3234816 sum 59056128 (128 experts = 7.56 GB)
+
+[out-of-sample, fit 964 tokens, hold out q [6, 7], test 309 tokens]
+  pin 3.829 GB + tail 1.535 GB + slack 0.000 GB = 5.365 GB
+  held-out: hit 98.51%  cold 14.66 MB/tok
+
+[shipped plan] fixtures\serve-500k-sampled-expert-plan.txt
+  pin 3.828 GB + tail 26 slots/layer 1.535 GB + slack 0.002 GB; bank 5.363 GB (budget 5.369 GB)
+  pinned experts/layer: [84, 84, 86, 98, 94, 79, 91, 79, 74, 62, 74, 75, 75, 75, 65, 60, 65, 32, 30, 33, 44, 45, 48, 60]
+  sampled (full trace): hit 98.75%  cold 12.35 MB/tok (p50 9.29)
+  sampled decode only:  hit 98.94%  cold 10.42 MB/tok (p50 7.88)
+
+[old plan] fixtures\serve-500k-expert-plan.txt
+  pin 3.829 GB + tail 1.535 GB; sampled hit 96.63% cold 30.40 MB/tok; decode 96.80% / 28.85 MB/tok
+
+wrote results\raw\expert-pin\manifest.json

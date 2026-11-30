@@ -1,12 +1,238 @@
 KV basis: 0 (none, legacy q4)
 answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
 == serve-500k: 8 questions, doc 499995, max_keys 500197, decode 128 ==
+  host buffer 16.78 MB -> memtype 1 heap 0
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
-  chain ready 3.3 s, allocated 3.70 GB
+  host buffer 246.05 MB -> memtype 1 heap 0
+  chain ready 3.2 s, allocated 3.70 GB
   bank plan: pin 3.83 GB, tail 26 slots/layer 1.54 GB, host store 3.73 GB
   bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  host buffer 545.61 MB -> memtype 1 heap 0
+  host buffer 526.28 MB -> memtype 1 heap 0
+  host buffer 663.97 MB -> memtype 1 heap 0
+  host buffer 497.83 MB -> memtype 1 heap 0
+  host buffer 787.89 MB -> memtype 1 heap 0
+  host buffer 708.67 MB -> memtype 1 heap 0
+  host buffer 49.60 MB -> memtype 1 heap 0
+  host buffer 38.15 MB -> memtype 1 heap 0
+  host buffer 59.30 MB -> memtype 1 heap 0
+  host buffer 45.62 MB -> memtype 1 heap 0
+  host buffer 69.01 MB -> memtype 1 heap 0
+  host buffer 53.08 MB -> memtype 1 heap 0
+  host buffer 65.77 MB -> memtype 1 heap 0
+  host buffer 50.60 MB -> memtype 1 heap 0
   bank: 4 / 24 layers, host store 0.55 GB, 3 s
+  host buffer 71.17 MB -> memtype 1 heap 0
+  host buffer 54.74 MB -> memtype 1 heap 0
+  host buffer 70.50 MB -> memtype 1 heap 0
+  host buffer 74.65 MB -> memtype 1 heap 0
+  host buffer 94.89 MB -> memtype 1 heap 0
+  host buffer 72.99 MB -> memtype 1 heap 0
+  host buffer 114.21 MB -> memtype 1 heap 0
+  host buffer 67.18 MB -> memtype 1 heap 0
   bank: 8 / 24 layers, host store 1.07 GB, 5 s
-  bank: 12 / 24 layers, host store 1.74 GB, 8 s
-Error: allocate 62208000 B (59 MiB) on type 1 (in use 10.69 GB, 1483 live) failed: A device memory allocation has failed
+  host buffer 97.29 MB -> memtype 1 heap 0
+  host buffer 103.02 MB -> memtype 1 heap 0
+  host buffer 105.59 MB -> memtype 1 heap 0
+  host buffer 100.03 MB -> memtype 1 heap 0
+  host buffer 118.20 MB -> memtype 1 heap 0
+  host buffer 62.21 MB -> memtype 1 heap 0
+  host buffer 110.32 MB -> memtype 1 heap 0
+  host buffer 104.51 MB -> memtype 1 heap 0
+  bank: 12 / 24 layers, host store 1.74 GB, 7 s
+  host buffer 114.21 MB -> memtype 1 heap 0
+  host buffer 67.18 MB -> memtype 1 heap 0
+  host buffer 95.88 MB -> memtype 1 heap 0
+  host buffer 56.40 MB -> memtype 1 heap 0
+  host buffer 105.75 MB -> memtype 1 heap 0
+  host buffer 62.21 MB -> memtype 1 heap 0
+  host buffer 110.32 MB -> memtype 1 heap 0
+  host buffer 58.06 MB -> memtype 1 heap 0
+  bank: 16 / 24 layers, host store 2.23 GB, 10 s
+  host buffer 139.35 MB -> memtype 1 heap 0
+  host buffer 66.36 MB -> memtype 1 heap 0
+  host buffer 107.16 MB -> memtype 1 heap 0
+  host buffer 101.52 MB -> memtype 1 heap 0
+  host buffer 63.45 MB -> memtype 1 heap 0
+  host buffer 67.18 MB -> memtype 1 heap 0
+  host buffer 94.06 MB -> memtype 1 heap 0
+  host buffer 80.62 MB -> memtype 1 heap 0
+  bank: 20 / 24 layers, host store 3.02 GB, 12 s
+  host buffer 107.99 MB -> memtype 1 heap 0
+  host buffer 51.43 MB -> memtype 1 heap 0
+  host buffer 104.51 MB -> memtype 1 heap 0
+  host buffer 49.77 MB -> memtype 1 heap 0
+  host buffer 94.56 MB -> memtype 1 heap 0
+  host buffer 49.77 MB -> memtype 1 heap 0
+  host buffer 87.09 MB -> memtype 1 heap 0
+  host buffer 41.47 MB -> memtype 1 heap 0
+  bank: 24 / 24 layers, host store 3.73 GB, 15 s
+  bank ready: 3.73 GB host store written, 15 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 18.0 s, allocated 12.86 GB
+== loading c30 (499995 tokens) ==
+  checkpoint c30: source stride 500507, target stride 500197, n_keys 499995
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  host buffer 40.00 MB -> memtype 1 heap 0
+  checkpoint c30: 2621.82 MB in 7.8 s
+  allocated 12.86 GB total; host store 3.73 GB; device-local ~9.13 GB
+
+== q1/8 q_pierre: In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree? (42 tokens, pos 499995) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 42 tok: TTFT 3920 ms, first answer tok 371
+  decode 23/128: 86.2 ms, rec 1.5 ms, 10.07 tok/s mean, cold 48.4 MB/tok
+  decode 55/128: 85.1 ms, rec 1.5 ms, 10.10 tok/s mean, cold 41.8 MB/tok
+  decode 87/128: 84.5 ms, rec 1.5 ms, 10.19 tok/s mean, cold 38.5 MB/tok
+  decode 119/128: 86.1 ms, rec 1.5 ms, 10.25 tok/s mean, cold 35.1 MB/tok
+  decode 127/128: 84.0 ms, rec 1.4 ms, 10.26 tok/s mean, cold 34.0 MB/tok
+  answer 128 tok (127 decode after the first) in 12.38 s = 10.26 tok/s; p50 86 ms p95 90 ms
+  cache: hits 62818 misses 2462 evictions 1838 cold 5782.52 MB (33.82 MB/tok)
+  cache (answer path, 129 forwards): hits 48015 misses 1521 evictions 1508 cold 3529.35 MB (27.36 MB/tok, hit 96.93%)
+
+== q2/8 q_austerlitz: Where is Prince Andrei Bolkonsky wounded, and in which battle? (33 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 33 tok: TTFT 2981 ms, first answer tok 371
+  decode 32/128: 85.3 ms, rec 1.4 ms, 10.32 tok/s mean, cold 37.2 MB/tok
+  decode 64/128: 85.8 ms, rec 1.5 ms, 10.35 tok/s mean, cold 33.5 MB/tok
+  decode 96/128: 85.6 ms, rec 1.5 ms, 10.33 tok/s mean, cold 33.0 MB/tok
+  decode 127/128: 85.3 ms, rec 1.5 ms, 10.32 tok/s mean, cold 33.0 MB/tok
+  decode 127/128: 86.2 ms, rec 1.5 ms, 10.24 tok/s mean, cold 33.2 MB/tok
+  answer 128 tok (127 decode after the first) in 12.30 s = 10.32 tok/s; p50 86 ms p95 89 ms
+  cache: hits 59554 misses 2270 evictions 2270 cold 5339.11 MB (32.96 MB/tok)
+  cache (answer path, 129 forwards): hits 47869 misses 1667 evictions 1667 cold 3905.58 MB (30.28 MB/tok, hit 96.63%)
+
+== q3/8 q_rostov: How many children does Count Ilya Rostov have, and what are their names? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 34 tok: TTFT 3052 ms, first answer tok 371
+  decode 31/128: 88.5 ms, rec 1.5 ms, 10.34 tok/s mean, cold 35.1 MB/tok
+  decode 63/128: 83.8 ms, rec 1.4 ms, 10.34 tok/s mean, cold 33.7 MB/tok
+  decode 95/128: 83.0 ms, rec 1.5 ms, 10.35 tok/s mean, cold 31.8 MB/tok
+  decode 127/128: 84.4 ms, rec 1.5 ms, 10.36 tok/s mean, cold 30.6 MB/tok
+  answer 128 tok (127 decode after the first) in 12.26 s = 10.36 tok/s; p50 86 ms p95 89 ms
+  cache: hits 60084 misses 2124 evictions 2124 cold 5008.66 MB (30.73 MB/tok)
+  cache (answer path, 129 forwards): hits 47963 misses 1573 evictions 1573 cold 3693.25 MB (28.63 MB/tok, hit 96.82%)
+
+== q4/8 q_summary: Summarize the central events of War and Peace in three sentences. (30 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 30 tok: TTFT 2695 ms, first answer tok 371
+  decode 3/128: 87.2 ms, rec 1.5 ms, 10.24 tok/s mean, cold 38.6 MB/tok
+  decode 35/128: 86.8 ms, rec 1.7 ms, 10.39 tok/s mean, cold 32.1 MB/tok
+  decode 67/128: 86.3 ms, rec 1.5 ms, 10.42 tok/s mean, cold 28.0 MB/tok
+  decode 99/128: 88.8 ms, rec 1.5 ms, 10.42 tok/s mean, cold 27.3 MB/tok
+  decode 127/128: 86.5 ms, rec 1.5 ms, 10.42 tok/s mean, cold 26.9 MB/tok
+  answer 128 tok (127 decode after the first) in 12.19 s = 10.42 tok/s; p50 85 ms p95 88 ms
+  cache: hits 58833 misses 1839 evictions 1839 cold 4298.74 MB (27.04 MB/tok)
+  cache (answer path, 129 forwards): hits 48184 misses 1352 evictions 1352 cold 3130.14 MB (24.26 MB/tok, hit 97.27%)
+
+== q5/8 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 23 tok: TTFT 2076 ms, first answer tok 371
+  decode 10/128: 89.6 ms, rec 1.5 ms, 10.31 tok/s mean, cold 39.5 MB/tok
+  decode 42/128: 87.6 ms, rec 1.4 ms, 10.31 tok/s mean, cold 36.4 MB/tok
+  decode 74/128: 84.7 ms, rec 1.4 ms, 10.35 tok/s mean, cold 33.1 MB/tok
+  decode 106/128: 85.9 ms, rec 1.5 ms, 10.35 tok/s mean, cold 32.5 MB/tok
+  decode 127/128: 87.0 ms, rec 1.5 ms, 10.34 tok/s mean, cold 32.5 MB/tok
+  answer 128 tok (127 decode after the first) in 12.28 s = 10.34 tok/s; p50 86 ms p95 89 ms
+  cache: hits 55886 misses 2098 evictions 2098 cold 4938.32 MB (32.49 MB/tok)
+  cache (answer path, 129 forwards): hits 47849 misses 1687 evictions 1687 cold 3956.01 MB (30.67 MB/tok, hit 96.59%)
+
+== q6/8 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 34 tok: TTFT 3060 ms, first answer tok 371
+  decode 31/128: 84.5 ms, rec 1.5 ms, 10.45 tok/s mean, cold 31.3 MB/tok
+  decode 63/128: 87.5 ms, rec 1.5 ms, 10.43 tok/s mean, cold 29.3 MB/tok
+  decode 95/128: 84.4 ms, rec 1.5 ms, 10.41 tok/s mean, cold 28.5 MB/tok
+  decode 127/128: 83.8 ms, rec 1.5 ms, 10.44 tok/s mean, cold 25.8 MB/tok
+  answer 128 tok (127 decode after the first) in 12.17 s = 10.44 tok/s; p50 85 ms p95 88 ms
+  cache: hits 60415 misses 1793 evictions 1793 cold 4178.47 MB (25.63 MB/tok)
+  cache (answer path, 129 forwards): hits 48309 misses 1227 evictions 1227 cold 2817.52 MB (21.84 MB/tok, hit 97.52%)
+
+== q7/8 q_quote: Quote the first sentence of the novel. (25 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 25 tok: TTFT 2252 ms, first answer tok 371
+  decode 8/128: 84.2 ms, rec 1.5 ms, 10.36 tok/s mean, cold 36.2 MB/tok
+  decode 40/128: 85.1 ms, rec 1.5 ms, 10.36 tok/s mean, cold 32.8 MB/tok
+  decode 72/128: 85.7 ms, rec 1.7 ms, 10.36 tok/s mean, cold 31.0 MB/tok
+  decode 104/128: 86.8 ms, rec 1.4 ms, 10.35 tok/s mean, cold 30.7 MB/tok
+  decode 127/128: 85.6 ms, rec 1.5 ms, 10.36 tok/s mean, cold 30.1 MB/tok
+  answer 128 tok (127 decode after the first) in 12.26 s = 10.36 tok/s; p50 86 ms p95 89 ms
+  cache: hits 56782 misses 1970 evictions 1970 cold 4659.13 MB (30.25 MB/tok)
+  cache (answer path, 129 forwards): hits 47983 misses 1553 evictions 1553 cold 3653.27 MB (28.32 MB/tok, hit 96.86%)
+
+== q8/8 q_theme: What does the novel say about free will and history? (28 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 28 tok: TTFT 2500 ms, first answer tok 371
+  decode 5/128: 84.7 ms, rec 1.5 ms, 10.44 tok/s mean, cold 32.3 MB/tok
+  decode 37/128: 90.9 ms, rec 1.4 ms, 10.41 tok/s mean, cold 28.8 MB/tok
+  decode 69/128: 84.2 ms, rec 1.4 ms, 10.38 tok/s mean, cold 28.9 MB/tok
+  decode 101/128: 84.1 ms, rec 1.4 ms, 10.38 tok/s mean, cold 28.7 MB/tok
+  decode 127/128: 87.1 ms, rec 1.5 ms, 10.37 tok/s mean, cold 28.6 MB/tok
+  answer 128 tok (127 decode after the first) in 12.25 s = 10.37 tok/s; p50 86 ms p95 89 ms
+  cache: hits 58000 misses 1904 evictions 1904 cold 4490.92 MB (28.60 MB/tok)
+  cache (answer path, 129 forwards): hits 48037 misses 1499 evictions 1499 cold 3530.51 MB (27.37 MB/tok, hit 96.97%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\expert-pin\baseline-sampled.txt
