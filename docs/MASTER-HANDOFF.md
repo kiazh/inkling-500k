@@ -326,7 +326,7 @@ scan 9.05) vs 18.07 dense; 25% = 17.99 (a wash); 5% allocation = 12.73. On the 3
 floor: ~33.9 tok/s at 10%, ~29.2 at 25%, ~34.5 at the 5% allocation; an optimistic 1-bit
 5% = 9.48 ms -> ~38.9. **50 needs attention <=3.75 ms, i.e. a union near 20% and a
 near-free scan.** The union gather and per-head global top-k are unbuilt; the measured
-one-workgroup gather is 34 GB/s, so 13.24 ms is an upper-bound projection.
+one-workgroup gather probe read 34 GB/s — that was a LATENCY measurement, not bandwidth. At real density with real parallelism the gather is **90 GB/s** (2026-11-30, 11.34% union, interleaved in-place), 40% of the 227 GB/s streaming rate, so 13.24 ms was pessimistic and the sparse pipeline measures ~8.7 ms-bound projection.
 
 **Selector solved (pq88w), 2026-11-29.** 8 B/key **query-whitened product quantisation**:
 decode each K in the metric the score actually uses, `k~ = Sigma^(1/2) k`, `q~ =
