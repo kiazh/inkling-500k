@@ -757,10 +757,11 @@ shipped paired 28/128 remains the fastest measured shape.
 |---|---:|---|
 | best real cold kernel 136.6 | 6.92 | +6.4% |
 | pure-read cold ceiling 140.6 | 6.72 | +3.4% |
-| per-visit cold 102 (GU only; DN assumed 140) [A] | ~8.2 | +26% |
 | in-token 126 | 7.51 | +15.5% |
 
-All rates are measured; the ms column is 0.945 GB / rate [A].
+All rates are measured; the ms column is 0.945 GB / rate [A]. The per-visit
+8-expert cold rate (102) is a dispatch-size/startup number, not a steady-state
+bound, and is not used here.
 
 **The gate is not met, and it is above the measured pure-read ceiling of this
 box's cold path.** No kernel, layout, request-width or pipeline change tested
