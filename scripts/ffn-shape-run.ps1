@@ -1,8 +1,10 @@
-# FFN expert-GEMV measurement, one claimed GPU window:
-#   1. standalone bench, hot (8 experts, IC-resident)   -> bench-hot.err
-#   2. standalone bench, DRAM-cold (128 experts, 180 MB)-> bench-cold.err
-#   3. in-token rpt slope, shipped shape vs 28-row      -> rpt-*.err
-#   4. e2e 64 tokens, same two arms                     -> e2e-* (token delta)
+# FFN expert-GEMV measurement in one claimed GPU window.
+# Waits for a quiet GPU *and* >= 12 GB free virtual memory (the 500K chain + bank
+# failed at 4:35 with a 7 MiB allocation when co-tenants held the host heap).
+#   1. standalone bench, DRAM-cold (128 experts, 180 MB) -> bench-cold.err
+#   2. e2e 64 tokens, shipped shape vs 28-row            -> e2e-* (token delta)
+#   3. in-token rpt slope (gu,dn)                        -> rpt-*
+#   4. cumulative ablation                               -> cum-*
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
 $Raw = Join-Path $Root 'results\raw\ffn-shape'
@@ -31,9 +33,15 @@ foreach ($e in @($Exe, $Bench, $Model, $Plan, $Qs, $Wd)) { if (-not (Test-Path $
 $start = Get-Date
 $quiet = 0
 while ($true) {
-    if ((Get-Owners).Count -eq 0) { $quiet++ } else { $quiet = 0; Log ("busy: " + ((Get-Owners | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join ',')) }
+    $owners = Get-Owners
+    $freeMB = [int]((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1KB)
+    if ($owners.Count -eq 0 -and $freeMB -gt 12000) { $quiet++ }
+    else {
+        $quiet = 0
+        Log ("busy: " + (($owners | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join ',') + " freeVirtMB=$freeMB")
+    }
     if ($quiet -ge 6) { break }
-    if (((Get-Date) - $start).TotalMinutes -gt 90) { throw 'GPU busy past 90 min' }
+    if (((Get-Date) - $start).TotalMinutes -gt 120) { throw 'GPU/host busy past 120 min' }
     Start-Sleep -Seconds 10
 }
 Set-Content -Path $Marker -Value "ffnshape pid=$PID start=$(Get-Date -Format o)"
@@ -50,8 +58,14 @@ function Run($name, $exe, $argv, $envs) {
     Log ("  {0} exit {1} in {2:N1} s" -f $name, $p.ExitCode, ((Get-Date) - $t).TotalSeconds)
 }
 try {
-    Run 'bench-hot' $Bench @($Model, '--layer', '7', '--experts', '8', '--reps', '16') $null
     Run 'bench-cold' $Bench @($Model, '--layer', '7', '--experts', '128', '--reps', '3') $null
+    $e2e = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'srv30', '--ctx', '499995',
+             '--plan', $Plan, '--questions', $Qs, '--skip-fast-check',
+             '--decode', '64', '--temp', '0.6', '--top-p', '1.0', '--logits-hash')
+    Run 'e2e-shape112' $Exe ($e2e + @('--out', (Join-Path $Raw 'e2e-shape112.txt'),
+        '--jsonl', (Join-Path $Raw 'e2e-shape112.jsonl'))) @{ 'INKLING_GU_S112' = '1' }
+    Run 'e2e-shape28' $Exe ($e2e + @('--out', (Join-Path $Raw 'e2e-shape28.txt'),
+        '--jsonl', (Join-Path $Raw 'e2e-shape28.jsonl'))) @{}
     $common = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'srv30', '--ctx', '499995',
                 '--plan', $Plan, '--questions', $Qs, '--skip-fast-check', '--bench-rpt')
     $env:INKLING_RPT_ONLY = 'gu,dn'
@@ -61,13 +75,6 @@ try {
              '--plan', $Plan, '--questions', $Qs, '--skip-fast-check', '--bench-cum')
     Run 'cum-shape112' $Exe $cum @{ 'INKLING_GU_S112' = '1' }
     Run 'cum-shape28'  $Exe $cum @{}
-    $e2e = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'srv30', '--ctx', '499995',
-             '--plan', $Plan, '--questions', $Qs, '--skip-fast-check',
-             '--decode', '64', '--temp', '0.6', '--top-p', '1.0', '--logits-hash')
-    Run 'e2e-shape112' $Exe ($e2e + @('--out', (Join-Path $Raw 'e2e-shape112.txt'),
-        '--jsonl', (Join-Path $Raw 'e2e-shape112.jsonl'))) @{ 'INKLING_GU_S112' = '1' }
-    Run 'e2e-shape28' $Exe ($e2e + @('--out', (Join-Path $Raw 'e2e-shape28.txt'),
-        '--jsonl', (Join-Path $Raw 'e2e-shape28.jsonl'))) @{}
 }
 finally {
     Remove-Item -Path $Marker -Force -ErrorAction SilentlyContinue

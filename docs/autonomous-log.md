@@ -4939,3 +4939,19 @@ loads per 68 bytes into 4 uvec4 + 1 scalar.
 
 Artifacts: `results/raw/ffn-shape/` (rpt-shape112/28, f16-probe, driver.log),
 `docs/weight-path.md` section 4, commits 5df2735 + the shape commit.
+
+COLD MATRIX (180 MB sweep, one process, `bench-cold.out`): the LUT, the LDS
+tables, the parity sign and the rows matrix are all neutral or worse once the
+sweep exceeds the IC, and removing BOTH load classes changes nothing cold
+(116-138 vs the full kernel's 129-136). Hot, the same probe is 403-453 GB/s.
+So hot is load-bound and cold is *read-pattern*-bound: 68 B per thread at a
+4-byte offset is 1.41x sector amplification, and 135 GB/s is 43% of the 312 GB/s
+stream. gu-par28 (parity instead of the sign table) is 26% SLOWER cold - the
+`bitCount` is not free on gfx1031 or glslc lowers it to a sequence. The rows
+matrix is not bit-exact (2 ulp, `acc += db*a` fusion) and is 25-50% slower, so
+it is recorded, not fixed.
+
+NEXT is therefore a byte layout, not an instruction: coalesced staging measured
+cold (`iq2xxs_gemv_dyn_smem.spv` has never had a 180 MB number), then the
+byte-neutral `qs`/`d` split that makes every 68 B block 16-byte aligned (4
+`uvec4` loads instead of 17 scalar, one full sector per request).

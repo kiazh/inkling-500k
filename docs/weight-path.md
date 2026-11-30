@@ -355,24 +355,56 @@ the binding term**, and neither is vector width, row mapping or coalescing
 (already closed in section 2b). The LUT's 32-byte gather is 4x the shipped
 8-byte grid gather, which is the direction that costs.
 
-### 4.3 What is the binding term: the load classes, together
+### 4.3 What is the binding term: hot and cold are different kernels
 
 Three timing probes (wrong output by design, committed as `iq2xxs_diag_*`), on
 the same 11.28 MB slice, 28-row shape:
 
-| probe | GB/s | us |
-|---|---:|---:|
-| full kernel | 167-187 | 60-67 |
-| grid index forced to a constant (no dependent gather) | 189 | 59 |
-| no shared-memory x reads | 190 | 59 |
-| **both removed** | **403** | **28** |
+| probe | hot GB/s | hot us | **cold GB/s (180 MB)** |
+|---|---:|---:|---:|
+| full kernel | 167-187 | 60-67 | **129-136** |
+| grid index forced to a constant (no dependent gather) | 189-193 | 58-60 | 114-131 |
+| no shared-memory x reads | 190-214 | 53-59 | 122-124 |
+| **both removed** | **403-453** | **25-28** | **116-138** |
 
-Removing either load class alone buys 1-2%; removing both buys 2.4x, and the
-pure weight stream then runs at **403 GB/s** — above the 362 GB/s the recorded
-`stream_sum` reaches, so the weight path itself is not the limit. The FFN is
-bound by the *mix* of 2 grid gathers + 2 sign loads + 2 shared x reads per 16
-FMAs (7 load ops per 16 FMAs, ~4.5x the useful work per load the stream kernel
-does), not by ALU and not by DRAM.
+On the **hot** slice the two load classes are the whole story: removing both is
+2.4x, and the pure weight stream then runs at 403-453 GB/s, above the 362 GB/s
+the recorded `stream_sum` reaches. On the **cold** 180 MB sweep every variant
+converges to ~116-138 GB/s, and removing both load classes changes nothing.
+Cold, the kernel is limited by the weight-read *pattern*, not by the decode, the
+gather or the shared-memory reads they hide under: each thread reads its own
+68-byte block (2.1 sectors of 32 B, 68 not a multiple of 32), which is 1.41x
+sector amplification, and 135 GB/s is 43% of the 312 GB/s DRAM stream. That is
+the term to attack next, and it is a byte-layout change, not an instruction
+change.
+
+This also re-reads section 2's conclusion: "dequant + cold DRAM" was right about
+cold DRAM, but the dequant half is not arithmetic — it is the read pattern.
+
+### 4.3b The full cold matrix (180 MB, one process, `bench-cold.out`)
+
+| variant | cold GB/s | vs s28 |
+|---|---:|---:|
+| **gu-s28 (shipped now)** | **129.5-135.7** | - |
+| gu-s112 (old shipped) | 103.3-112.3 | -23% |
+| gu-s56 | 126.2-133.9 | ~0 |
+| gu-s14 | 125.8-133.3 | ~0 |
+| gu-lut28 (Lexi LUT) | 119.5-122.9 | -9% |
+| gu-lut16 (f16 LUT) | 90.8-91.2 | -32% |
+| gu-lds28 (grid+sign in LDS) | 121.7-127.3 | -5% |
+| gu-par28 (parity sign, no table) | 97.2-98.2 | **-26%** |
+| gu-ldsp28 (both) | 121.2-121.8 | -9% |
+| gu-r2/r2p/r4p (rows x parity) | 66-100 | -25..-50%, not bit-exact |
+| dn-shipped | 137.0 | - |
+| dn-s28 | **141.6** | +3% (dn-s56 137.7) |
+
+Two surprises worth recording. **The parity sign is 26% slower cold** even
+though it deletes a load: `bitCount` is either quarter-rate on gfx1031 or
+lowered to a software sequence by glslc, so a "free" table lookup is cheaper
+than the arithmetic that replaces it. **The rows matrix is not bit-exact**: all
+seven variants differ from the shipped kernel by 1.6e-2 on outputs of ~2e5
+(2 ulp), i.e. the `acc += db*a` fusion lands differently when the row loop is
+restructured. They are 25-50% slower as well, so they are recorded, not fixed.
 
 ### 4.4 The one change that paid: workgroup shape, bit-exact
 
@@ -454,24 +486,27 @@ no compare/select. Two facts settle it for this kernel:
 
 ### 4.7 Next
 
-The measured decomposition says the next representation must cut **load ops per
-FMA**, not arithmetic:
+The cold matrix says the next representation must change the **weight-read
+pattern**, not the arithmetic: every decode-side variant (LUT f32/f16, LDS
+tables, parity sign, 1/2/4 rows per thread) is neutral or worse at 180 MB, while
+the shipped kernel sits at 135 GB/s of a 312 GB/s stream because a thread reads
+68 bytes at a 4-byte-aligned offset (1.41x sector amplification).
 
-1. **Grid + sign tables in LDS** (`iq2xxs_gemv_lds.comp`, built and queued).
-   In-token the 17.9 MB of weights stream through L1, so the 2 KiB grid table
-   and the 128 B sign table are evicted between groups and every gather is an
-   L2 round trip. 2.1 KiB of LDS per workgroup removes that; the earlier
-   shared-codebook test was 9% slower *hot*, where L1 was never the problem.
-2. **Parity instead of the sign table.** The E8 convention makes the 8th sign
-   the parity of the other seven: `KSIGNS[c] == c | (parity(c) << 7)`, verified
-   against all 128 entries. That turns 2 of the 7 load ops per 16 FMAs into
-   `bitCount`, with no bytes and no table (`iq2xxs_gemv_lds.comp` `-DPARITY_SIGN`).
-3. **A 16-byte-aligned weight layout.** The block is 68 B, so it is 4-byte
-   aligned and a thread needs 17 scalar loads for 68 bytes. Splitting the block
-   into `qs[64]` (16-byte aligned) and a separate `d` array is byte-neutral
-   (68 -> 64+4) and turns those 17 loads into 4 `uvec4` + 1 scalar. This touches
-   `build_bank`, the gather kernel and the prefill layout, so it is the next
-   planned change, not this one.
+1. **Coalesced staging, measured cold.** `iq2xxs_gemv_dyn_smem.spv` (56-row slab
+   to shared with `uvec4` lanes) was 28% slower *hot* and has never been
+   measured at 180 MB. If a perfectly coalesced read of the same bytes beats 135
+   GB/s cold, staging becomes the shipping form and the decode moves to LDS; if
+   it does not, the amplification argument is wrong and the next measurement is
+   a sector counter, not a kernel.
+2. **A 16-byte-aligned qs/d split.** The block is 68 B = 4 B `d` + 64 B `qs`, so
+   splitting `qs` into its own array is byte-neutral (68 -> 64+4) and makes every
+   block 16-byte aligned: 4 `uvec4` loads instead of 17 scalar ones per 68 bytes,
+   and a full 32-byte sector consumed per request. This touches `build_bank`, the
+   gather kernel and the prefill layout.
+3. **Down path at 28 rows** was +3% cold (141.6 vs 137.7). Too small to ship
+   alone; take it with (2).
+4. Do **not** re-try: the f32/f16 LUT, the parity sign, or more rows per thread.
+   All three are measured at 180 MB and lose.
 
 ## What changed in the tree (this round)
 

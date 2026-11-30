@@ -195,7 +195,7 @@ fn main() -> Result<()> {
 
     // ---- pipes
     // (label, spv, rows_per_wg, is_lut_table)
-    let gu_vars: [(&str, &[u8], u32, bool); 29] = [
+    let gu_vars: [(&str, &[u8], u32, bool); 30] = [
         ("gu-shipped", GU_SHPR, 112, false),
         ("gu-s112", GU_S112, 112, false),
         ("gu-s56", GU_S56, 56, false),
@@ -225,6 +225,7 @@ fn main() -> Result<()> {
         ("gu-r4p", GU_R4P, 28, false),
         ("gu-r4p56", GU_R4P56, 56, false),
         ("gu-r2p56", GU_R2P56, 56, false),
+        ("gu-smem56", GU_SMEM, 56, false),
     ];
     let dn_vars: [(&str, &[u8], u32, bool); 5] = [
         ("dn-shipped", DN_SHPR, 56, false),
@@ -471,3 +472,4 @@ const GU_R1P: &[u8] = include_bytes!("../../shaders/iq2xxs_rows1p.spv");
 const GU_R4P: &[u8] = include_bytes!("../../shaders/iq2xxs_rows4p.spv");
 const GU_R4P56: &[u8] = include_bytes!("../../shaders/iq2xxs_rows4p56.spv");
 const GU_R2P56: &[u8] = include_bytes!("../../shaders/iq2xxs_rows2p56.spv");
+const GU_SMEM: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_smem.spv");
