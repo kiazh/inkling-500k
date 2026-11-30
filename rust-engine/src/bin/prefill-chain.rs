@@ -2649,7 +2649,7 @@ impl<'a> Chain<'a> {
             l.record_mix(g, cmd, &self.acts, m, mix_states);
         })?;
         if v.pass > 0 {
-            let js: &[usize] = if l.is_swa { &[0] } else { &[0, 1, 2] };
+            let js: &[usize] = &[0, 1, 2];
             for &j in js {
                 stage(timed, &mut total, &|g, cmd| l.record_ctrl(g, cmd, &self.acts, m, j, v.pass))?;
             }
