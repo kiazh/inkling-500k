@@ -1,0 +1,5 @@
+layer 7: 8 experts, gu 1.410 MB/expert, dn 0.829 MB/expert
+f16 probe: 2048 outputs from layer rows, |out| max 9.089e4
+  f16 x, f32 mult      max_abs 2.6207e1  rel 2.883e-4  rms_rel 6.925e-5
+  f16 x+mult, f32 acc  max_abs 2.9713e1  rel 3.269e-4  rms_rel 8.934e-5
+  f16 x+mult+acc       max_abs 7.3726e4  rel 8.112e-1  rms_rel 1.306e-1

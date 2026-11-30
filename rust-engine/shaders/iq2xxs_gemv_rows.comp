@@ -1,0 +1,163 @@
+#version 450
+
+// IQ2_XXS gate/up GEMV: rows-per-thread x sign-source matrix, all bit-exact.
+//
+// The diagnostic decomposition (`iq2xxs_diag_*`) says the binding term is the
+// mix of loads per 16 FMAs: 2 grid gathers + 2 sign-byte loads + 2 shared x
+// reads. This kernel varies the two that can shrink without touching bytes:
+//
+//  NROWS  1, 2 or 4 ADJACENT rows per thread. x is loaded once per
+//         (block, ib, l) and reused by all NROWS rows, so the shared-memory x
+//         traffic per FMA drops as 1/NROWS.
+//  PARITY_SIGN  drop the 128 B sign table: the E8 convention makes the 8th sign
+//         the parity of the other seven, verified over all 128 entries:
+//             KSIGNS[c] == c | (parity(c) << 7)
+//         so the mask is `bitCount` instead of a load - no bytes, no table.
+//
+// Every row still accumulates ib then l, `db = d*(0.5+s)*0.25` as a temporary,
+// then `acc += db*a`, and the reducer sums blocks in ascending b, so the output
+// is bit-identical to `iq2xxs_gemv_dyn_fast.comp` (`ffn-lut-bench` diffs raw
+// f32 bits and reports max_abs).
+#ifndef ROWS_PER_WG
+#define ROWS_PER_WG 28u
+#endif
+#ifndef NROWS
+#define NROWS 2
+#endif
+#ifndef WG_THREADS
+#define WG_THREADS 128u
+#endif
+#ifndef NGROUP
+#define NGROUP (ROWS_PER_WG / NROWS)
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+layout(binding = 5) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+} p;
+
+shared vec4 xs[576];
+shared float red0[WG_THREADS];
+shared float red1[WG_THREADS];
+shared float red2[WG_THREADS];
+shared float red3[WG_THREADS];
+
+const uint BLOCK_U32 = 17u;
+
+uint s8_at(uint idx) {
+    return (s[idx >> 2u] >> (8u * (idx & 3u))) & 0xFFu;
+}
+
+uint mask_of(uint c) {
+#ifdef PARITY_SIGN
+    return c | ((bitCount(c) & 1u) << 7u);
+#else
+    return s8_at(c);
+#endif
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+void main() {
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < 576u; i += WG_THREADS) { xs[i] = x[i]; }
+    barrier();
+    uint grp = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * ROWS_PER_WG + grp * uint(NROWS);
+    bool valid = grp < NGROUP && row0 < p.n_rows;
+
+    float acc[uint(NROWS)];
+    for (uint r = 0u; r < uint(NROWS); ++r) { acc[r] = 0.0; }
+    if (valid) {
+        uint grow = ids[e] * p.rows_per_expert;
+        uint base[uint(NROWS)];
+        float d[uint(NROWS)];
+        bool vr[uint(NROWS)];
+        for (uint r = 0u; r < uint(NROWS); ++r) {
+            vr[r] = row0 + r < p.n_rows;
+            base[r] = ((grow + row0 + r) * p.n_blocks + b) * BLOCK_U32;
+            d[r] = vr[r] ? unpackHalf2x16(w[base[r]]).x : 1.0;
+        }
+        for (uint ib = 0u; ib < 8u; ++ib) {
+            uint q0[uint(NROWS)];
+            uint q1[uint(NROWS)];
+            for (uint r = 0u; r < uint(NROWS); ++r) {
+                q0[r] = vr[r] ? w[base[r] + 1u + 2u * ib] : 0u;
+                q1[r] = vr[r] ? w[base[r] + 2u + 2u * ib] : 0u;
+            }
+            float a[uint(NROWS)];
+            for (uint r = 0u; r < uint(NROWS); ++r) { a[r] = 0.0; }
+            for (uint l = 0u; l < 4u; ++l) {
+                uint xb = b * 64u + ib * 8u + l * 2u;
+                vec4 x0 = xs[xb];
+                vec4 x1 = xs[xb + 1u];
+                for (uint r = 0u; r < uint(NROWS); ++r) {
+                    if (vr[r]) {
+                        uint i0 = (q0[r] >> (8u * l)) & 0xFFu;
+                        uint s0 = mask_of((q1[r] >> (7u * l)) & 127u);
+                        a[r] += madd8(g[i0], s0, x0, x1);
+                    }
+                }
+            }
+            for (uint r = 0u; r < uint(NROWS); ++r) {
+                if (vr[r]) {
+                    float db = d[r] * (0.5 + float(q1[r] >> 28u)) * 0.25;
+                    acc[r] += db * a[r];
+                }
+            }
+        }
+    }
+
+    red0[tid] = acc[0];
+#if NROWS >= 2
+    red1[tid] = acc[1];
+#endif
+#if NROWS >= 4
+    red2[tid] = acc[2];
+    red3[tid] = acc[3];
+#endif
+    barrier();
+
+    if (valid && b == 0u) {
+        uint rb = grp * p.n_blocks;
+        uint row = wg * ROWS_PER_WG + grp * uint(NROWS);
+        for (uint r = 0u; r < uint(NROWS); ++r) {
+            if (row + r >= p.n_rows) { break; }
+            float s = 0.0;
+            for (uint i = 0u; i < p.n_blocks; ++i) {
+                s += r == 0u ? red0[rb + i]
+                   : r == 1u ? red1[rb + i]
+#if NROWS >= 4
+                   : r == 2u ? red2[rb + i] : red3[rb + i]
+#else
+                   : red1[rb + i]
+#endif
+                   ;
+            }
+            y[e * p.n_rows + row + r] = s;
+        }
+    }
+}
