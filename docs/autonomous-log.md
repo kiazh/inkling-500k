@@ -3935,3 +3935,58 @@ So Unbound retrieves less than the base model at every budget and never reaches
 10/10; its best is 7/10 at 96. The base model's 10/10 at 32 remains the only
 full pass.
 
+
+## 2026-11-29 - RefineKV tail approximation: the tail term is worth 2.9 points, and it needs one vector, not 4,000 centroids
+
+**The question: replace "drop the tail" with "approximate the tail".** The brief was 32-key
+K/V centroids at 16.25 B/key on top of a 10-15% exact gather, to get attention under 6 ms at a
+15% union. Measured on the real 128K dump (3,072 pairs, no re-prefill) with the existing pq88w
+selector. The harness reproduces the published rows exactly (pq88w f=10% **4.561% @ 20.843%**,
+exact top-10% **3.414% @ 20.66%**, exact top-25% **1.269% @ 44.08%**), so the new rows are on
+the same instrument.
+
+**At 32 keys it is a tie.** 4.561% -> 2.538% at a 20.84% union, but the tax is 16.25 B/key,
+so the error gate (<= 4.56%) is reached at **20.66% effective union (33.1 B/key)** vs plain
+selection's **20.85% (33.4 B/key)**. 0.9% fewer bytes, 0.04 ms. The reason is arithmetic: at a
+10% union a 32-key chunk yields 3.2 selected keys per head, and its 520 B centroid costs 3.25
+key-equivalents. The summary competes with the thing it summarises. At 16 keys it is +44%.
+
+**Chunk width is the lever, and the curve is monotone all the way to one vector.** Minimum
+total bytes to hold 4.56%: 16 keys 48.2 B/key, 32 keys 33.1, 64 keys 25.5, 128 keys 21.8,
+256 19.9, 512 19.1, 1024 18.7, 4096 **18.4**, and **18.5 for a single (kbar, vbar, count) per
+KV head** (520 B per head per layer = 33 KB for the whole model, 0.0007 B/key). So 77% of the
+byte win is in the first 8x of coarsening and the hierarchy of 4,000 centroids buys the last
+23%. At equal bytes the margin over extra exact keys saturates at -2.3 points (chunk 32: -0.2
+to -0.4; one vector: -1.3 to -2.3).
+
+**Winning row (measured).** pq88w f=5% + one tail vector per KV head + lambda=1.4:
+**4.412% error at an exact union of 11.34%, 18.2 B/key, 0.581 GB/token, attention 4.51 ms at
+233 GB/s / 4.90 ms at the measured 201.6 GB/s, token 44.11 ms = 22.67 tok/s**, cos 0.99865,
+p90 8.45, p99 17.36. Baseline for the same error: 33.4 B/key, 6.60 / 7.30 ms, 46.20 ms,
+21.64 tok/s. **-45% KV bytes, -2.1 ms attention, +1.0 tok/s.** Gate: error <= 4.56% at both an
+exact union (11.34%) and total bytes (11.35% of the 160 B/key budget) under 15%. Interpolated
+frontier 17.4 B/key = 10.90% effective, attention 4.41 / 4.78 ms.
+
+**The mass term is a shrinkage, not a mass.** The naive super-key mass captures 0.072 where the
+true tail is 0.223 (a Jensen gap), yet substituting the true residual mass *raises* the error
+(4.30% -> 5.11%, chunk 32 f=5%), and storing the chunk's softmax mass as a per-chunk gain
+(fitted on even tokens, applied to odd) gives **5.838% -> 9.338%** at f=3%. One scalar lambda on
+the tail term bottoms out at **1.4** (chunk 32 f=5%: 4.30% -> 4.09%; one vector f=5%:
+4.62% -> 4.41%), i.e. ~0.45x the true mass, bracketed on both sides by measured points. Take
+the abstraction "a centroid plus a monotone function of its score", not "a centroid plus its
+measured mass".
+
+**Sink + recent 1024: no.** Forcing keys 0-3 and the last 1,024 moves the gate from 20.85% to
+**21.03% effective union (33.7 vs 33.4 B/key)** and is 0.03-0.08 points worse at equal bytes.
+Consistent with the existing 80.1% out-of-window mass: a score-ranked selector already
+over-selects the recent window.
+
+**It is not the 58 tok/s lever.** With 39.6 ms of non-KV work, zero KV caps the token at
+25.3 tok/s. This buys 2.1-2.4 ms of attention (33% of the attention term, 5% of the token).
+Next: the scan (2.02 ms) is now 45% of the attention term, so the selector is the next lever
+(4 B/key pq84w at 1.01 ms into the same tail term), and the mean-restoration trick applies on
+the layer axis too.
+
+Docs: `docs/refinekv-port.md`. Analyzer: `rust-engine/src/bin/attn-refine.rs`. Tables:
+`scripts/refine-tables.py`. Raw: `results/raw/refine/` (9 chunk widths, coverage 10-100%,
+2 shrinkage sweeps, stored-mass even/odd test, sink arms, oracle-mass diagnostic).

@@ -1,0 +1,6 @@
+# RefineKV tail centroids, real 128K dump, 0 pairs, chunk 32 (16.25 B/key), 9 s.
+# exact B/key = union*160; GB/token = (exact+cent)*500000*64/1e9;
+# attn_ms = GB/233*1000 + 2.02; token_ms = attn + 39.6
+
+arm          tail              f   union  eff_un out_err      cos GB/tok   attn  tok_ms  tok/s   tcap
+
