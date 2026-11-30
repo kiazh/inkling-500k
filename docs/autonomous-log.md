@@ -5786,8 +5786,9 @@ say why. The leave-one-token-out whitening mismatch q^T Sigma_{-t}^-1 q does: a 
 metric has expectation 128. Over 239 sampled answer tokens the answer fit reads mean
 130.2 / median 128.1 / p95 176.8. Over all 128 document tokens the doc fit reads mean
 229.8 / median 228.4 / p95 329.6; token 0 is 286.7, the 84th percentile of its own
-leave-one-out population. The answer fit has 19,638 query rows; the doc fit has 381
-(128 tokens x 3 heads). The regimes are orthogonal (HS 0.07), but only the answer
+leave-one-out population. The LOO answer fit has 19,638 query rows (19,629 in the
+six-token strict fit); the doc fit has 381 (128 tokens x 3 heads). The regimes are
+orthogonal (HS 0.07), but only the answer
 regime is estimable at this sample size. The 4.13 in 9.3 was the fit's own query.
 
 The doc column's non-monotonicity is the same noise. Shrinking the doc metric toward the

@@ -969,12 +969,14 @@ engine's 1e-4 clip. A matched metric has expectation 128:
 | answer (500K) | 19,638 | 239 | **130.2** | 128.1 | 176.8 | - |
 | document (128K) | 381 | 128 | **229.8** | 228.4 | 329.6 | 286.7 (84th pct) |
 
-The answer metric is essentially matched on held-out tokens; the document
-metric is 1.8x matched and token 0 is worse than 84% of its own leave-one-out
-population. The trace-normalised HS overlap between the two regimes is still
-0.07 (section 9.4), so the regimes are orthogonal; orthogonality is not
-estimability. A 128x128 covariance needs thousands of query rows, not 128
-tokens x 3 heads. `scripts/sel-doc-cv.py`, `sel-answer-cv.py`;
+The answer row is the LOO fit (three audited answer tokens held out; the
+six-token strict fit of 11.1 has 19,629 rows). The answer metric is
+essentially matched on held-out tokens; the document metric is 1.8x matched
+and token 0 is worse than 84% of its own leave-one-out population. The
+trace-normalised HS overlap between the two regimes is still 0.07 (section
+9.4), so the regimes are orthogonal; orthogonality is not estimability. A
+128x128 covariance needs thousands of query rows, not 128 tokens x 3 heads.
+`scripts/sel-doc-cv.py`, `sel-answer-cv.py`;
 `results/raw/sel-fit/mixture/{doc-cv,answer-cv}.log`.
 
 This also explains the non-monotone doc column in 10.3: the doc metric is a
