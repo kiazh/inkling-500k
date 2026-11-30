@@ -105,6 +105,69 @@ The production 500K prefill was 151.7 min; 136.5 min of it is global attention (
 - Quality is not optional: a fast engine that loops is not a product. Keep the 16K gate green.
 - Commit every result. Update `docs/autonomous-log.md`.
 
+## Where we are, 02:45
+
+| | Value |
+|---|---|
+| 16K decode | **17.5 tok/s**, p50 44 ms, measured |
+| 500K decode | pending the merged-tree e2e |
+| **Prefill (cold 500K)** | **~110–115 min projected**, v2 kernel live by default |
+| Bytes/token | 8.35 GB dense |
+| Efficiency | ~40% of 320 GB/s |
+
+**Prefill v2 is landed and default** (`INKLING_ATTN_V2` defaults on; `=0` restores the old
+kernel for an A/B). Measured **1.316× at 475K** (45,051 vs 59,269 ms, 2.160 vs 1.642 TFLOP/s,
+cos 1.0000000, max_abs 1.70e-6), and 1.39× at 16K. The 475K projection is within 8% of the
+measured 151.7 min; the 16K projection was 32% optimistic and is not to be quoted.
+
+**Decode wins landed:** fused attention −4.6 ms (controlled, cos 1.0); dense GEMV kernels
+1.43–2.76× isolated (projected −3.1 ms, e2e confirm pending); barriers 2,104 → 1,875; the
+m=1 class eliminated with a live detector.
+
+## Methods tested and rejected on our data
+
+Six, every one of them good on a proxy and worse in the engine:
+
+| method | proxy said | engine said |
+|---|---|---|
+| 2-bit KV | 4× fewer bytes | 23.6% output error |
+| 3-bit KV | KVQuant +0.07 PPL | 12.2% end-to-end |
+| KIVI per-channel | published win | worse than our per-block axis |
+| Quest page selection | 2.2× attention | 12.6% vs our 4.6% |
+| Attention Matching | 5% cache, 93.7% retention | 14–17% at a 16% union |
+| **WHT rotation** | **−33% storage error** | **6/10 vs 9/10 QA** |
+
+The last one produced the project's sharpest lesson: WHT improved **every** reconstruction
+metric (mean 4.23% vs 5.26%, p99 14.50 vs 18.57, 24/24 heads) and lost 3 QA points, because it
+**flattened attention more** — entropy up, maxp down, and the **top1−top2 margin losing 3.2%**
+of the reference against direct's 1.7%. The model hedges: "the novel does not state an exact
+age" instead of "He was twenty."
+
+> **The instrument we were missing is retrieval rank / decision margin, not output MSE.**
+
+## Gates (all mandatory)
+
+1. **Decision margin.** Report entropy, top-10 mass, maxprob and **top1−top2 relative to
+   dense** for any KV change. Reject >2% margin loss regardless of mean error. Deterministic,
+   so it pre-screens without the 10-question QA.
+2. **QA at fixed seed ≥9/10** on `fixtures/qa-gt16k.json` budget 32. The 10/10 was unfixed-seed
+   luck; 9/10 is the reference.
+3. **cos ≥ 0.99999** or exactly stated max_abs for any kernel change.
+4. Fixed seed for every sampled A/B — the first fused A/B reported +19% when the controlled
+   term was +8% because the arms diverged in routing.
+5. One GPU job. Kill `llama-server` on sight. Never kill a co-tenant's measurement without
+   recording the handover.
+
+## Remaining queue
+
+| Item | Expected | Status |
+|---|---|---|
+| **Sparse KV in the engine** | attention 20.3 → ≤8 ms | building; gather BW decides |
+| Barriers 1,875 → 800 | ~4 ms | in progress |
+| Expert pin on sampled trace | ~3.5 ms | validated, queued |
+| Dense GEMV e2e confirm | −3.1 ms | pending |
+| 32K head candidate list | 0.2 GB | not started |
+
 ## What "done" means tonight
 
 Not necessarily 50. But: **no unmeasured term left in the 60 ms table**, and at least one of
