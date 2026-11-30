@@ -101,9 +101,13 @@ group is barrier-bound, not matmul-bound.
 After: **not measured directly.** The card was held by a co-tenant 500K session
 for the entire audit window (the driver log records 20+ `GPU busy` refusals and
 three `build_bank` allocation failures); every attempt to run the after rpt on
-either checkpoint was killed by a resident `serve-500k`/`prefill-chain`. What is
-measured after is the per-kernel A/B below. The token delta is projected from
-that A/B and the before phase table, and is labelled as projected everywhere.
+either checkpoint was killed by a resident `serve-500k`/`prefill-chain`. A paired
+16-token e2e was also attempted at 01:47: the before run's p50 came back at
+2564 ms/token (vs 37 ms quiet) because a co-tenant `prefill-attn` owned the card,
+so that pair is not a valid measurement (raw:
+`results/raw/m1-audit/c16k-e2e-before.txt`). What is measured after is the
+per-kernel A/B below. The token delta is projected from that A/B and the before
+phase table, and is labelled as projected everywhere.
 
 Projection (not measured): use the measured per-type speedup and the occurrence
 counts of each type in the 48 visits:
