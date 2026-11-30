@@ -75,6 +75,12 @@ impl Gpu {
             let h = mem0.memory_heaps[i];
             println!("heap {i}: {:.2} GB flags={:?}", h.size as f64 / 1e9, h.flags);
         }
+        if std::env::var("INKLING_GPU_DEBUG").is_ok() {
+            for i in 0..mem0.memory_type_count as usize {
+                let t = mem0.memory_types[i];
+                println!("memtype {i}: heap {} flags {:?}", t.heap_index, t.property_flags);
+            }
+        }
 
         let qprops = unsafe { instance.get_physical_device_queue_family_properties(pdev) };
         let qfam = qprops

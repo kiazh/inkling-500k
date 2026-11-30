@@ -23,6 +23,8 @@ const Q8W: &[u8] = include_bytes!("../../shaders/q8_0_gemv_warps.spv");
 const Q4KF21: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast21.spv");
 const Q5KF21: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast21.spv");
 const Q6KF21: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast21.spv");
+const GEMM_F32: &[u8] = include_bytes!("../../shaders/prefill_gemm_f32.spv");
+const F32_GEMV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -131,6 +133,68 @@ fn main() -> Result<()> {
         }
         let pk = a.iter().fold(0.0f64, |z, v| z.max((*v as f64).abs()));
         println!("{name}: kind={kind} blocks={n_blocks} rows={rows} max_abs={m:.3e} rel={:.3e} bad_rows={bad}", m / pk.max(1e-12));
+    }
+
+    // dynk/dynv: 32x2304 F32. Before the fix these were dispatched through the
+    // 64-token prefill GEMM at m=1 (grid 1,1,1); after, through f32_gemv (grid
+    // 32,1,1). Same operand as blk.5.attn_k_conv_proj.weight.
+    {
+        let t = g.tensor_required("blk.5.attn_k_conv_proj.weight")?;
+        if t.ggml_type != 30 { bail!("dynk: expected BF16, got {}", t.ggml_type); }
+        let (k, rows) = (t.ne(0) as usize, t.ne(1) as usize);
+        let raw = g.read_tensor(t)?;
+        let mut wf = Vec::with_capacity(rows * k);
+        for i in 0..rows * k {
+            let h = u16::from_le_bytes([raw[2 * i], raw[2 * i + 1]]);
+            wf.push(f32::from_bits((h as u32) << 16));
+        }
+        let dw = mk((wf.len() * 4) as u64)?;
+        gpu.upload(&dw, &f32_bytes(&wf))?;
+        let x: Vec<f32> = (0..k).map(|i| (((i * 13 + 7) % 19) as f32 - 9.0) * 0.1).collect();
+        let dx = mk((k * 4) as u64)?;
+        gpu.upload(&dx, &f32_bytes(&x))?;
+        let dy_gemm = mk((rows * 4) as u64)?;
+        let dy_gemv = mk((rows * 4) as u64)?;
+        let dummy = mk(16)?;
+        let p_gemm = gpu.pipe(GEMM_F32, 4, 24)?;
+        gpu.bind(&p_gemm, &[&dw, &dx, &dy_gemm, &dummy]);
+        let p_gemv = gpu.pipe(F32_GEMV, 3, 8)?;
+        gpu.bind(&p_gemv, &[&dw, &dx, &dy_gemv]);
+        #[repr(C)]
+        #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+        struct GemmPush { n_rows: u32, n_groups: u32, n_tokens: u32, x_stride: u32, y_stride: u32, w_base: u32 }
+        let gp = GemmPush { n_rows: rows as u32, n_groups: (k / 32) as u32, n_tokens: 1,
+            x_stride: k as u32, y_stride: rows as u32, w_base: 0 };
+        let vp = GemvPush { n_rows: rows as u32, n_blocks: k as u32 };
+        let n = 100u32;
+        let (_, ms_gemm) = gpu.run_timed(|cmd| {
+            for _ in 0..n {
+                gpu.dispatch(cmd, &p_gemm, bytemuck::bytes_of(&gp), (((rows as u32 + 127) / 128), 1, 1));
+                gpu.barrier(cmd);
+            }
+        })?;
+        let (_, ms_gemv) = gpu.run_timed(|cmd| {
+            for _ in 0..n {
+                gpu.dispatch(cmd, &p_gemv, bytemuck::bytes_of(&vp), (rows as u32, 1, 1));
+                gpu.barrier(cmd);
+            }
+        })?;
+        gpu.run(|cmd| {
+            gpu.dispatch(cmd, &p_gemm, bytemuck::bytes_of(&gp), (((rows as u32 + 127) / 128), 1, 1));
+        })?;
+        let a = bytes_to_f32(&gpu.download(&dy_gemm, (rows * 4) as u64)?);
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_gemv, bytemuck::bytes_of(&vp), (rows as u32, 1, 1)))?;
+        let b = bytes_to_f32(&gpu.download(&dy_gemv, (rows * 4) as u64)?);
+        let (mut md, mut dot, mut na, mut nb) = (0f64, 0f64, 0f64, 0f64);
+        for i in 0..rows {
+            md = md.max((a[i] as f64 - b[i] as f64).abs());
+            dot += a[i] as f64 * b[i] as f64;
+            na += (a[i] as f64).powi(2);
+            nb += (b[i] as f64).powi(2);
+        }
+        println!("dynk 32x2304 F32: prefill_gemm grid (1,1,1) {:.2} us  f32_gemv grid (32,1,1) {:.2} us  {:.2}x  max_abs {md:.3e} cos {:.9}",
+            ms_gemm * 1e3 / n as f64, ms_gemv * 1e3 / n as f64,
+            ms_gemm / ms_gemv.max(1e-9), dot / (na.sqrt() * nb.sqrt()).max(1e-30));
     }
     Ok(())
 }
