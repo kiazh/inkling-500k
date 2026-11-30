@@ -1,0 +1,8 @@
+rep 0 atomic: one visit: 0.628 ms  51.0 GB/s | 8 layers (256 MB, one token): 4.317 ms  59.3 GB/s | same bytes, streaming pattern: 0.188 ms  170.7 GB/s
+rep 0 ballot: one visit: 0.633 ms  50.6 GB/s | 8 layers (256 MB, one token): 4.327 ms  59.2 GB/s | same bytes, streaming pattern: 0.189 ms  169.7 GB/s
+rep 1 atomic: one visit: 0.632 ms  50.6 GB/s | 8 layers (256 MB, one token): 4.325 ms  59.2 GB/s | same bytes, streaming pattern: 0.154 ms  207.1 GB/s
+rep 1 ballot: one visit: 0.592 ms  54.1 GB/s | 8 layers (256 MB, one token): 4.279 ms  59.8 GB/s | same bytes, streaming pattern: 0.166 ms  192.5 GB/s
+rep 2 atomic: one visit: 0.622 ms  51.4 GB/s | 8 layers (256 MB, one token): 4.338 ms  59.0 GB/s | same bytes, streaming pattern: 0.165 ms  194.2 GB/s
+rep 2 ballot: one visit: 0.643 ms  49.7 GB/s | 8 layers (256 MB, one token): 4.337 ms  59.0 GB/s | same bytes, streaming pattern: 0.154 ms  207.7 GB/s
+rep 3 atomic: one visit: 0.598 ms  53.5 GB/s | 8 layers (256 MB, one token): 4.329 ms  59.1 GB/s | same bytes, streaming pattern: 0.169 ms  189.7 GB/s
+rep 3 ballot: one visit: 0.604 ms  53.0 GB/s | 8 layers (256 MB, one token): 4.307 ms  59.4 GB/s | same bytes, streaming pattern: 0.141 ms  227.1 GB/s
