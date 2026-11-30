@@ -627,4 +627,35 @@ Only this file (`docs/m1-audit.md`) was written. Read-only for this audit:
 - every file under `results/raw/` (logs cited above are unmodified)
 - no commit was made; `git status` still shows only the pre-existing modifications
 
+## 2026-11-30 10:30 - P3 Gate 1: 312/312 bit-exact [M]
+
+Worktree `C:\Users\kiash\inkling-500k-wt\m1seq`, branch `m1seq`, commit
+`38e9fc5`. Raw: `results/raw/m1seq-gate1.log`.
+
+The sequential GEMV was compared against the current m=1 GEMM at all 104 sites
+(24 FFN-control visits x 4 matrices + 8 dynk/dynv), three input patterns each
+(`sin`, `alt1e3`, `zero`):
+
+```
+seq-diff: 312 comparisons (3 patterns x 104 sites), 0 with a bit mismatch -> PASS
+```
+
+Every line reads `bits_diff 0  max_abs 0.000e0`. The run used `--ctx 16384`,
+tag `q16d1` and a 2.0 GB bank; the comparison is over dense ctrl/dyn matrices,
+so neither choice can affect it. The kernel is bit-identical, not merely close.
+
+Remaining gates, both queued in `scripts/after-sweep.ps1`:
+
+1. 16K QA 10/10 with `INKLING_M1_SEQ=1`
+   (`scripts/bisect-qa.ps1 -Worktree ...m1seq -Tag m1seq-qa`).
+2. 500K srv30 64-token greedy A/B: p50 <= 67 ms and a transcript identical to
+   `results/raw/token-bank51-verify.txt`.
+
+Price of the bit-exact order, measured arithmetic (not a benchmark): one
+dependent FADD chain per row, ~2304 x 4 cycles ~= 6.6 us per ctrl matrix,
+versus the tree-reduced GEMV's ~2 us and the 64-lane m=1 GEMM's ~89 us. The
+projection is 0.7-1.0 ms/token of the 8.6 ms fast-path term - most of it, not
+all; 4 independent rows per thread is the documented next step, and it must
+pass Gate 1 again.
+
 
