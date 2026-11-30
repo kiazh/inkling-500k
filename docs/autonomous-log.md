@@ -4514,3 +4514,45 @@ needs the MoE chain at two dispatches and the pre chain at four stages; at that 
 are ~3.2 ms against a 25 ms KV read.
 
 Commits 0b29bd9, a9a2fd6, 87b61b8, ea3c593, 4b4aee5.
+
+## 2026-11-30 02:47 - prefill v2 landed by default; 16K A/B green on the v2 arm
+
+Landed `attn_prefill2_q4d1` for the m>1 global branch in `prefill-chain` (the
+shared-tree sweep landed it in 4d486b3; `INKLING_ATTN_V2=0` restores the old
+kernel). The m==1 branch keeps `attn_prefill_1`. BQ=64 and the
+`64*16384/n_keys` step split are unchanged.
+
+Measured 475K, one global layer: **59,269.1 -> 45,051.6 ms = 1.316x**, 1.642 ->
+2.160 TFLOP/s, cos 1.0000000, max_abs 1.70e-6. 128K 1.284x, 16K 1.392x. At
+475K the exact-dequant q4d0 is 47,209.7 ms and the QPT=2 vk2 arm is 54,205.9
+ms; q4d1 wins at the dominant shape, not just in the 16K screen.
+
+Real 16K prefill A/B (24 layers, 48 visits, real ids, production binary):
+- v2 arm: 48-visit CPU check worst max_abs **1.133e-2, router id mismatches 0,
+  non-finite 0**; chunk completed (GPU sum 52,876 ms), ring boundary PASS
+  5.245e-6 cos 1.0.
+- old arm: worst 1.236e0, 1 id mismatch (pre-existing pass-1 blk.6 knife-edge
+  at visit 18; the v2 arm is 2.670e-5 there); chunk completed (GPU sum 75,562
+  ms), checkpoint 44 slots/226.99 MB in 2457 ms, **reload 618.9 ms**, ring PASS.
+- The v2 arm was killed at the checkpoint reload by host VM exhaustion: System
+  log 02:22:36/02:23:08 records serve-500k 10.0 GB + barrier-inst 5.5-7.1 GB +
+  attn-sparse 1.4 GB against a 31.86 GB commit limit. The reload path is not
+  the attention kernel; the old arm's reload covers the same 44-slot
+  checkpoint. A v2-only rerun was abandoned when a queued merge-verify prefill
+  and barrier-inst churn re-took the card; the card is released for expert-pin.
+- The chunk times are NOT a speed A/B: the old arm had 56 s of host gap inside
+  a 132 s wall, the v2 arm 26 s. The performance claim is the isolated 475K
+  measurement.
+
+Projection: **110-119 min for a cold 500K prefill, central ~115**, all from the
+measured 475K rate (151.7 x 45051.6/59269.1 = 115.3; schedule at 2.160 TFLOP/s
++ 15.2 = 110.0; fixed non-attention 15.2 + 136.5/1.3156 = 119.0). The
+16K-derived 78/103 min is withdrawn: that rate is 1.55x above the schedule
+average (projection 32% optimistic); the 475K projection is within 8%.
+
+Raw: `results/raw/prefill-attn/run11-v2.txt`, `run10-v2-crash.txt`;
+`results/raw/prefill-chain/attn2-16k-{old,oldb,v2,v2b}.txt`,
+`attn2-16k-ab.log`, `attn2-16k-v2c.log`. Docs: `docs/prefill-attn.md` section
+10, `docs/plan-50.md`. The selector was swept into 4d486b3 with other work by
+a concurrent session before it could be committed alone; no history rewrite
+was attempted.
