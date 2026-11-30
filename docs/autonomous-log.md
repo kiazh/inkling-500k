@@ -5595,6 +5595,39 @@ this model.
 Gates for P4 are E1 (144 bitwise pairs), E2 (16K QA 10/10) and E3 (500K p50
 <=60 ms, identical text); E1 needs the card for a ctx-512 route trace.
 
+## 10:45 - the 4.03 ms "copies" row is routing divergence, not copy cost [M]
+
+`docs/copy-path.md` (381 lines) invalidates the `copies` ablation I read as a
+phase cost. `A_COPIES` guards one block (`serve-500k.rs:2430-2437`) that
+dispatches `copy_ranges.comp`; the ablation delta is `dispatch -28, barrier
+-28`, while the `vkCmdCopyBuffer` count stays 89. The 28 are compute
+dispatches moving **2,095,104 B, all DEVICE_LOCAL**:
+
+- 4.03 ms for 2.10 MB is **0.52 GB/s**, 400x below the card;
+- 28 x (2.8 + 3.7 us) = 0.18 ms even at the measured barrier cost;
+- the `--bench-rpt copy` repeat slope is 0 in 8 raw logs, max +0.21 ms.
+
+What actually happens: `A_COPIES` leaves `hist_k/v/post/ffn` and `prev` stale,
+so the conv outputs, router and expert set diverge. Eight other ablations get
+*slower* when work is removed for the same reason (hist +4.43, router +3.13,
+dn +2.57, ffnmix +2.44, ...).
+
+The 89 copies classify as: 72 control-plane staging (663,552 B), 8 block
+residual (73,728 B), 5 head gather (46,080 B), 1 token input 9,216 B H2D, 1
+logits 800,232 B D2H, 2 id/counter D2H 20 B. **KV appends and attention
+partials are not copies at all** - they are dispatches/in-place buffers. PCIe
+therefore matches the residency probe to the byte (9,216 H2D, 800,252 D2H).
+
+Method rule added: a clean dispatch drop is **not** sufficient to attribute a
+phase. The ablated output must also not feed downstream state, or the number
+must come from an isolated/repeat slope. The 30 ms attention and 14.7 ms
+control rows are stateful ablations too; they are upper bounds, and the
+attention number is cross-checked by two in-graph methods at 24.8-26.9 ms.
+
+Copy wins, all bit-exact: conditional logits download 0.064 ms; per-slot conv
+history 0.05-0.21 ms; `dfin` alias 0.03-0.20 ms; head gather 0.006; block
+residual 0.011. Total 0.16-0.5 ms. Not a 50-tok/s lever.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
