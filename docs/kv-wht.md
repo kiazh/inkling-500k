@@ -248,3 +248,69 @@ $env:PHASE="f16"
 Raw: `results/raw/ports/ports-f16.csv`, `ports-f16.txt`, `ports-union-*.csv`,
 `layout-check.txt`, `f16.log`.
 
+
+## Final: the mechanism of the QA regression (2026-11-30)
+
+The engine probe and the QA disagree on the same checkpoint. This is the table the
+project should keep:
+
+| same bytes, same 16K checkpoint | KV error (mean) | p99 | QA (fixed seed, b32) |
+|---|---:|---:|---:|
+| direct q4 | 5.26% | 18.57 | **9/10** |
+| **WHT q4** | **4.23%** | **14.50** | **6/10** |
+
+WHT wins on mean, p99, worst pair, and 24/24 heads (4.23 vs 5.26 engine probe; the
+f16-dump analyzer's own 2304-pair run is 5.44 direct vs 4.23 WHT). No implementation bug:
+cache == `q4(f32 K/V)` to 2 bytes, `dattn` == CPU q4 attention at 1.8e-4, cos 1.0; the
+f16 transform is 0 bit flips at f64 and 0.056% at 1 f16 ulp at f32. The answer changed:
+baseline k06 **"He was twenty."**; WHT k06 **"the novel does not state an exact age."**
+
+### Mechanism measurement (CPU only, no GPU)
+
+`attn-ports PHASE=f16`, layer 5, 2304 (query, head) pairs. Entropy/top-10/maxp/margin
+are over the softmax of the same key scores that produce the output; the K/V error
+cosine and the signed output decomposition use the q4-dequant minus f32 reference.
+
+| storage | entropy | top10 | maxp | top1-top2 margin | K/V err cos | |eK| | |eV| | bias | orth |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| f32 reference | 5.9327 | 0.3274 | 0.1670 | 0.1243 | — | — | — | — | — |
+| q4 direct | 5.9728 | 0.3221 | 0.1642 | 0.1222 | +0.0126 | 2.574 | 1.345 | -0.0334 | 0.0685 |
+| WHT q4 | 5.9758 | 0.3223 | 0.1632 | **0.1203** | +0.0050 | 2.083 | 1.037 | -0.0170 | 0.0499 |
+
+- **Hypothesis A (attention smoothing): partially supported.** Both q4 paths flatten the
+  distribution relative to f32. WHT is *not* closer to the f32 distribution: entropy is
+  0.003 nats higher and the top1-top2 margin loses 3.2% of the reference (0.0040) against
+  direct's 1.7% (0.0021); maxp loses 2.3% against 1.7%. Top-10 mass is essentially tied.
+  The effect is small but it is in the direction of hedging: the best key is a little less
+  clearly ahead of the second. "The novel does not state an exact age" is what a shrunken
+  decision margin looks like in prose. This is the plausible causal story, not a proof.
+- **Hypothesis B (K/V error correlation): rejected.** The per-key K/V error cosine is
+  *lower* for WHT (+0.005 vs +0.013) and both output-error components improve: the
+  systematic shrinkage bias is -0.017 vs -0.033 and the orthogonal error is 0.050 vs
+  0.069. The rotated q4 error is smaller and less correlated; there is no correlated-error
+  penalty.
+- **Hypothesis C (sampling variance): cannot be excluded on the pass count.** 6/10 Wilson
+  95% is 31.3-83.2%; 9/10 is 59.6-98.2%; Fisher exact two-sided p = 0.303. Two 6/10 runs
+  establish that the checkpoint reproduces, not that the 3-point difference is significant
+  on ten questions. The mechanism signal above is deterministic and independent of the
+  sampler, which is why the verdict stands, but the pass-count interval is wide.
+
+The instrument that was missing is **retrieval rank / decision margin**, not output MSE.
+A representation can reduce the norm of every K/V error and still move the top key's
+score enough to lose one fact. The next WHT attempt (per-head scale, or V-only) should be
+gated on a rank/margin measurement and the QA pass count, not on the mean.
+
+Raw: `results/raw/wht/wht-mechanism.ndjson` (mechanism rows + QA rows + intervals),
+`results/raw/ports/wht-mech-mechanism.csv`/`.txt`, `results/raw/ports/wht-mech.log`,
+`results/raw/wht/qa-interval.txt`, and the QA NDJSON transcripts
+`results/raw/wht/seed-b32-base.jsonl`, `qa16k-wht-b32.jsonl`, `qa16k-wht-b0.jsonl`.
+Reproduce: `PHASE=f16 OUTNAME=wht-mech attn-ports ..\results\raw\kv16-16k\dump ..\results\raw\ports`.
+
+> A representation that reconstructs KV better across every metric produced worse answers,
+> because the metric we were optimising is not the one the model uses. **The QA gate is the
+> only instrument that catches this.**
+
+The positive results worth keeping: `wht-bench` (`--probe-q4` and the head-vector
+microbench) is a reusable engine-error instrument, and the transform itself is clean
+(0/33,095,680 f16 bit flips at f64; 18,642/33,095,680 = 0.056% at 1 f16 ulp at f32).
+`--wht` remains an opt-in experiment; `--no-wht` is the default.

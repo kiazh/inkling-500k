@@ -1,0 +1,3 @@
+format,entropy,top10,maxp,margin,delta_ent_vs_ref,delta_top10_vs_ref,delta_margin_vs_ref,kv_err_cos,k_err_norm,v_err_norm,bias,abs_bias,orth
+q4_0 blk32 direct,5.9728,0.3221,0.1642,0.1222,+0.0401,-0.0052,-0.0021,+0.0126,2.5739,1.3450,-0.0334,0.0352,0.0685
+WHT + q4_0 blk32,5.9758,0.3223,0.1632,0.1203,+0.0431,-0.0051,-0.0040,+0.0050,2.0832,1.0374,-0.0170,0.0185,0.0499

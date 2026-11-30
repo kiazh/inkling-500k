@@ -1,0 +1,5 @@
+WHT self-inverse on f32: max |H(H(x)) - x| = 7.153e-7
+q4_0 round-trip (encode -> dequant -> encode) on f16 K: 0/16384 blocks differ
+WHT round-trip on every f16 K/V value, f32 butterflies: f16 bits differ 18642/33095680, max_abs 1.907e-6
+WHT round-trip on every f16 K/V value, f64 exact: f16 bits differ 1/33095680, max_abs 0.000e0
+f16 attention, rot vs unrot: max_abs 1.516e-4, cos 1.000000000, bit-different 288412/294912
