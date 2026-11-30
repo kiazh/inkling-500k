@@ -12,6 +12,8 @@ results/raw/**/dump/*.bin
 
 # Large binary artifacts / KV checkpoints: never pushed (reproducible from scripts).
 results/raw/**/*.bin
+results/raw/m1-audit/bin/
+results/raw/m1-audit/*.bak
 research/spec-long/slots/
 rust-engine/target*/
 atomic-vulkan.zip
