@@ -41,6 +41,16 @@ All numbers are tagged **[M]** measured, **[A]** arithmetic from measured bytes,
    bandwidth: **44.8 ms = 22.3 tok/s**. Reach 255 GB/s but keep the overhead:
    **50.8 ms = 19.7 tok/s**. Both: **35.3 ms = 28.3 tok/s** [A].
 
+   > **Correction, 2026-11-30 (section 5).** The 312.5 GB/s "256 MiB DRAM stream"
+   > does not reproduce under a clean cold protocol: the same kernel, buffer size,
+   > content and 16-dispatch pattern measures **140.3-140.7 GB/s** (unbarriered,
+   > flushed, and with a storage barrier after every dispatch). A contiguous
+   > uvec4 stream over the 180 MB expert bank measures **140.6 GB/s** cold and
+   > **507 GB/s** on an 11.28 MB IC-resident slice. The 255/312-based tok/s rows
+   > above are therefore not supported by measurement. The weight-path floor at
+   > the measured 140.6 GB/s is 2.67 GB / 140.6 = **19.0 ms**, not 8.5-10.5 ms.
+
+
 ## Environment and why the baseline moved
 
 The 65 ms / 13.3 tok/s token in the task was measured on 2026-11-29 14:33 with a
@@ -589,3 +599,217 @@ the shipped kernel sits at 135 GB/s of a 312 GB/s stream because a thread reads
 - `gu-i4a28` is not bit-exact (its `d*(0.5+s)*0.25*a` reassociates). It was
   abandoned rather than fixed because it was 30% slower anyway; the bit-exact
   rows kernel replaces it.
+
+## 5. The cold weight path is 136.6 GB/s, and the measured pure-read ceiling is 140.6 (2026-11-30)
+
+Measured with `ffn-lut-bench` on layer 7 of
+`Inkling-2-Mini-UD-IQ2_XXS.gguf`, 128 experts = 180.49 MB for gate/up and
+106.17 MB for down. **Cold protocol:** a 160 MB uvec4 read (>= the 96 MB
+Infinity Cache) precedes every timed dispatch; GPU timestamps wrap the GEMV
+only; three rounds; median `[min-max]`. The old 180 MB `ts` column is kept for
+continuity. Raw: `results/raw/ffn-mlp/` (`bench-pass*`, `mlp-pass*`,
+`bread-pass*`, `bwide-pass*`, `pipe-pass*`, `tile-pass*`, `ramp`,
+`warm-*`, `controls`, `streamcmp`, `pervisit-*`, `driver.log`).
+
+The question was whether the ~135 GB/s cold plateau is memory-level
+parallelism. It is not: every cold pattern tested here -- 17 scalar word
+loads per 68 B block, five aligned `uvec4` loads per block, and a perfectly
+contiguous `uvec4` stream -- converges to **139.5-141.4 GB/s**, and more
+independent blocks per thread makes the real kernel *slower*. The plateau is
+the measured cold read rate of this box, not a request-depth shortfall.
+
+### 5.1 The flush protocol reproduces the old cold number
+
+| variant | cold GB/s (flush) | old ts GB/s (180 MB) |
+|---|---:|---:|
+| gu-s112 | 114.0-114.7 | 114.5-115.1 |
+| gu-s56 | 133.6-134.1 | 133.2-134.2 |
+| **gu-s28 (shipped)** | **136.0-136.2** | **135.8-135.9** |
+| gu-s14 | 134.2-134.5 | 133.6-134.4 |
+| gu-smem56 | 102.4-104.4 | 101.8-103.3 |
+
+The 160 MB flush and the 180 MB thrash agree to 0.2%, so the old cold
+numbers were already cold; the flush only makes each measurement independent
+of the previous variant. The 28-row shape remains the best at 136.0.
+
+### 5.2 Depth curve: down, not a latency plateau
+
+`iq2xxs_gemv_depth{N}.comp` is the shipped arithmetic with N independent row
+blocks per thread, all q words loaded before any is consumed. N=2 is exactly
+the shipped 28-row/128-thread shape. Every variant is bit-exact (`diffbits 0`,
+`max_abs 0`).
+
+| blocks/thread | real kernel cold GB/s | no-decode block reads cold GB/s |
+|---:|---:|---:|
+| 2 | **136.6-136.8** | 139.4 |
+| 4 | 81.4-81.7 | 140.1 |
+| 8 | 70.2-70.8 | 117.1-117.4 |
+| 16 | 62.6-63.3 | 91.6-91.9 |
+
+The real and no-decode curves both fall as the thread takes more blocks. There
+is no monotone rise to a plateau, so the cold term is not per-thread MLP. Two
+controls rule out the alternative "the short runs never leave a low clock
+state": a 3 s sustained 160 MB flush pre-warm leaves gu-s28 at **136.0** (vs
+136.2) and depth2 at **136.6**, and a 12-block x 64-dispatch contiguous stream
+(138 GB, ~1 s of load) is flat at **140.3-140.9 GB/s** in every block.
+
+### 5.3 Request width: also flat
+
+`iq2xxs_blockwide{N}.comp` reads each 68 B block as five aligned `uvec4`
+(80 B window, 12 B over-read, no decode); `iq2xxs_gemv_depthwide2.comp` is the
+real shipped-shape arithmetic on the same five loads (`diffbits 0`).
+
+| variant | cold GB/s |
+|---|---:|
+| bwide2 (no decode) | 139.5 |
+| bwide4 (no decode) | 140.2 |
+| bwide8 (no decode) | 138.5 |
+| bwide16 (no decode) | 138.3 |
+| **dwide2 (real, bit-exact)** | **137.1** |
+
+Five 16-byte loads per block instead of 17 four-byte loads buys +0.8%
+(137.1 vs 136.0-136.2), inside the +-0.5% spread of the control and far from
+the +6% the gate needs. This is the measurement that makes the byte-neutral
+`qs`/`d` split unnecessary: perfect request width on the current layout does
+not move the cold rate.
+
+### 5.4 The pipeline: bit-exact, and 3% slower
+
+`iq2xxs_gemv_pipe{PP}.comp` processes PP row pairs per thread with one pair
+of lookahead: the next pair's 34 weight words are issued while the current
+pair multiplies, so four blocks are in flight with two blocks of registers.
+Same values, same accumulation order, `diffbits 0`.
+
+| variant | cold GB/s |
+|---|---:|
+| pipe2 | 131.8-132.1 |
+| pipe4 | 107.8-111.4 |
+| pipe8 | 77.3-77.7 |
+
+The classic latency fix loses 3% at PP=2 and much more at PP=4/8 (fewer
+workgroups, more live state). It is not shipped.
+
+### 5.5 The ceiling: every cold pattern is ~140
+
+| measurement | GB/s |
+|---|---:|
+| contiguous `uvec4` stream over the 180 MB bank, flush-cold | 140.5-140.7 |
+| 16 MB-stride `uvec4` stream, flush-cold | 141.3-141.4 |
+| 268 MB x 16, unbarriered | 140.3 |
+| 268 MB x 16, flushed, unbarriered | 140.5 |
+| 268 MB x 16, flushed, storage barrier after every dispatch | 140.2 |
+| 11.28 MB (8 experts) `uvec4` stream, IC-resident | **507.4** |
+| gu-s28 real kernel, best cold | 136.6 |
+
+The recorded **312.5 GB/s** (`results/raw/weight-path/vk-bench.txt`, "stream:
+256 MiB x 16, 13.7 ms") is **not reproducible today** on the same kernel,
+buffer size, constant content and 16-dispatch pattern: all three variants
+measure 140.2-140.5. The old number came from `dispatch_repeat`, which the
+source itself notes has no barrier between dispatches, but the barriered
+control is identical, so unbarriered overlap is not the explanation either.
+The cause is not established (cache/power state at the time, or a measurement
+difference); the figure is recorded as unexplained and is not used as a
+ceiling here.
+
+What is reproducible is the shape of the cold path: any read-only kernel over
+>=180 MB lands at 139.5-141.4, while the same kernel on an IC-resident 11.28 MB
+slice lands at 507. The real FFN kernel is at 97% of the cold stream.
+
+### 5.6 Per-visit and in-token rates
+
+The 500K token reads 8 experts (11.28 MB gate/up) per visit, then streams ~5 GB
+of KV before the next visit. The standalone per-visit cold rate, measured on
+the same 8-expert slice with a 160 MB flush before every dispatch:
+
+| variant | 8-expert cold GB/s | 8-expert IC-hot GB/s |
+|---|---:|---:|
+| gu-s28 | 102.0 | 129.2 |
+| gu-dwide2 | 102.7 | 147.8 |
+| gu-depth2 | 103.6 | 146.2 |
+
+The per-visit kernel is 70-110 us long and does not reach the 180 MB steady
+state. The in-token FFN is **7.51 ms/token = 126 GB/s** over 0.945 GB
+(section 4.4), between the per-visit cold 102 and the 180 MB cold 136.6,
+because the token interleaves KV and never flushes.
+
+### 5.7 Shape sweep (cold only)
+
+`iq2xxs_gemv_tile{R}x{T}.comp`: R rows/WG, T threads/WG, each thread owning
+2-3 (row, block) tasks. All are `diffbits 0`.
+
+| rows \ threads | 96 | 128 | 160 |
+|---|---:|---:|---:|
+| 24 | 68.5 | 95.7 | 73.6 |
+| 28 | 72.2 | **109.0** | 84.3 |
+| 32 | 75.2 | 68.4 | 95.4 |
+
+28/128 wins this family by 14-59%, confirming the earlier result
+qualitatively. The absolute values are **not** comparable to the paired
+shipped kernel (136.0) because this mapping gives each thread tasks with
+different block indices, doubling the shared-x reads per useful byte. The
+shipped paired 28/128 remains the fastest measured shape.
+
+### 5.8 Gate arithmetic
+
+0.945 GB/token / 6.50 ms = **145.4 GB/s** required.
+
+| rate used | ms/token | vs gate |
+|---|---:|---|
+| best real cold kernel 136.6 | 6.92 | +6.4% |
+| pure-read cold ceiling 140.6 | 6.72 | +3.4% |
+| per-visit cold 102 (GU only; DN assumed 140) [A] | ~8.2 | +26% |
+| in-token 126 | 7.51 | +15.5% |
+
+All rates are measured; the ms column is 0.945 GB / rate [A].
+
+**The gate is not met, and it is above the measured pure-read ceiling of this
+box's cold path.** No kernel, layout, request-width or pipeline change tested
+here reaches 145: every cold pattern with >=180 MB converges to 139.5-141.4,
+and the real kernel is 136.6. This is a statement about this representation at
+0.945 GB/token on this read path, not about the goal. Three ways to break it:
+
+1. **Fewer bytes.** At 140.6 GB/s the gate needs <=0.914 GB/token (-3.3%); at
+   the real kernel's 136.6, <=0.888 GB (-6.0%); at the in-token 126, <=0.819 GB
+   (-13%). The 68 B IQ2_XXS block is already 2.125 bits/weight, so this means a
+   smaller code or fewer active experts, not a wider tile (the 4-bit tile is
+   1.9x the bytes and its own break-even was 3.2 bits).
+2. **Residency.** At 16K the same 8 experts stay in the 96 MB IC and the FFN is
+   **4.65 ms/token (203 GB/s), gate met**. At 500K the ~5 GB of KV between
+   visits evicts them. `docs/loop-reuse.md` proves no legal cross-pass weight
+   reuse, but visit-aware expert placement is legal: it reduces cold expert
+   bytes rather than raising the rate, and is the same direction as (1).
+3. **A higher cold read rate.** Not demonstrated. The 312.5 does not reproduce
+   under any protocol tested, and the 04:48 matrix already read the GEMV at
+   135.0 while the stream claimed 312.5, so even that state did not deliver
+   145 to this kernel.
+
+### 5.9 What changed in the tree
+
+- `ffn-lut-bench`: `--cold-mb/--cold-rounds` (160 MB flush + timestamped
+  dispatch), `--warm-s`, `--ramp`, `--stream268`, `--streamcmp`; variants for
+  the depth, block-read, block-wide, pipe, tile and wide-real kernels.
+- `shaders/iq2xxs_gemv_depth{2,4,8,16}.comp`, `blockread*`, `blockwide*`,
+  `gemv_pipe{2,4,8}.comp`, `gemv_tile{24,28,32}x{96,128,160}.comp`,
+  `gemv_depthwide2.comp` (+ `.spv`); generator
+  `scripts/gen-ffn-mlp-kernels.py` (fully unrolled, no scratch arrays).
+- `scripts/ffn-mlp-{run,ramp,control,streamcmp,final}.ps1`.
+- **No engine change ships.** The best real variant (dwide2, 137.1) is +0.7%
+  over the shipped 136.0-136.2, inside run spread and 6.0% short of the gate;
+  the pipeline is 3% slower; the tile family is slower than the paired kernel.
+  Token delta: none measured because no kernel changed.
+
+### 5.10 Honesty notes
+
+- The 268 MB x 16 control uses the exact 8192-word/WG contiguous kernel and a
+  constant buffer of the same value vk-bench used; unbarriered, flushed and
+  barriered variants all read 140.2-140.5. The 312.5 is not reproduced and its
+  cause is not claimed.
+- The per-visit 8-expert number includes kernel startup and is the token's
+  dispatch size, not its steady state; the in-token 126 is the number to gate on.
+- The shape sweep's generic mapping doubles shared-x reads relative to the
+  paired kernel; only compare within its family.
+- One warm-up log line in `warm-s.err` printed GB/s with MB counted as GB
+  (2512 x 160 MB in 3.01 s = 134 GB/s); the raw times are correct and the
+  cold columns are unaffected.
+- All cold decisions use the flush median. The `hot` column is in-cache and is
+  reported only for continuity; `ts` is the old 180 MB number.
