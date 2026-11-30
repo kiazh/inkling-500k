@@ -1,0 +1,137 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16695, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.2 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 9 s
+  bank: 16 / 24 layers, host store 2.39 GB, 15 s
+  bank: 20 / 24 layers, host store 3.21 GB, 31 s
+  bank: 24 / 24 layers, host store 4.00 GB, 45 s
+  bank ready: 4.00 GB host store written, 45 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 53.3 s, allocated 10.58 GB
+== loading unb16 (16384 tokens) ==
+  checkpoint unb16: source stride 32768, target stride 16695, n_keys 16384
+  checkpoint unb16: 226.99 MB in 0.9 s
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv dynk               grid (32,1,1) m 1
+m1-audit gemv dynv               grid (32,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv head_iq4xs         grid (25128,1,1) m 1
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt baseline   37.88 ms/token
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt norms    occ  64 n1   36.34 n5   38.22 slope    1.88 ms/tok     7.35 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt q        occ  48 n1   36.13 n5   47.34 slope   11.21 ms/tok    58.41 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt k        occ  48 n1   35.81 n5   38.72 slope    2.91 ms/tok    15.15 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt v        occ  48 n1   35.80 n5   38.10 slope    2.30 ms/tok    11.99 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt rel      occ  48 n1   35.82 n5   37.08 slope    1.26 ms/tok     6.55 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt sink     occ  48 n1   35.85 n5   36.21 slope    0.35 ms/tok     1.83 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt gate     occ  48 n1   36.18 n5   47.62 slope   11.44 ms/tok    59.58 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt headqr   occ  48 n1   36.24 n5   36.20 slope   -0.05 ms/tok    -0.24 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt conv     occ  48 n1   36.15 n5   36.25 slope    0.10 ms/tok     0.54 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt append   occ  48 n1   36.26 n5   37.08 slope    0.82 ms/tok     4.26 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt o        occ  48 n1   36.24 n5   43.65 slope    7.42 ms/tok    38.64 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt ffnpost  occ  48 n1   36.27 n5   36.45 slope    0.17 ms/tok     0.91 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt gu       occ  48 n1   35.98 n5   55.20 slope   19.22 ms/tok   100.09 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt situ     occ  48 n1   35.94 n5   36.45 slope    0.51 ms/tok     2.65 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt dn       occ  48 n1   36.33 n5   48.50 slope   12.17 ms/tok    63.36 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt wsum     occ  48 n1   36.28 n5   36.65 slope    0.37 ms/tok     1.93 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt ctrl     occ  24 n1   36.25 n5   42.38 slope    6.13 ms/tok    63.85 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt attng    occ   8 n1   36.24 n5   48.41 slope   12.17 ms/tok   380.26 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt attns    occ  40 n1   35.97 n5   44.65 slope    8.68 ms/tok    54.27 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt lookup   occ  48 n1   36.26 n5   38.19 slope    1.93 ms/tok    10.06 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt mix      occ  48 n1   36.29 n5   36.22 slope   -0.07 ms/tok    -0.35 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt ffnmix   occ  48 n1   36.22 n5   36.22 slope    0.00 ms/tok     0.01 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt hist     occ  48 n1   36.23 n5   35.86 slope   -0.37 ms/tok    -1.93 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt router   occ  48 n1   35.88 n5   39.08 slope    3.21 ms/tok    16.71 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt head     occ   1 n1   35.93 n5   44.19 slope    8.26 ms/tok  2065.20 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt ffnctrl  occ  24 n1   36.16 n5   38.38 slope    2.22 ms/tok    23.16 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt copy     occ  48 n1   36.11 n5   36.13 slope    0.02 ms/tok     0.11 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt pass0    occ  10 n1   36.17 n5   36.16 slope   -0.00 ms/tok    -0.10 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt nopd     occ  48 n1   36.20 n5   36.19 slope   -0.01 ms/tok    -0.06 us/occ
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+rpt nopdb    occ  48 n1   36.19 n5   36.43 slope    0.24 ms/tok     1.26 us/occ
+m1-audit gemm dynk               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit: ALARM 8 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+rpt dynk     occ   4 n1   38.78 n5   38.42 slope   -0.35 ms/tok   -22.15 us/occ
+m1-audit gemm dynv               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+rpt dynv     occ   4 n1   38.43 n5   38.75 slope    0.32 ms/tok    20.14 us/occ
+rpt sum of slopes 114.47 ms (raw 5x delta; /4 = 28.62 ms/token)
+rpt this sum is HOT-repeat marginal: each phase is read 5x back-to-back, so dense/expert phases are L2-resident on repeats 2..5

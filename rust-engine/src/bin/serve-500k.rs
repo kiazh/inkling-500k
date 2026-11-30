@@ -644,7 +644,11 @@ mod engine {
             per[l] = (gu_eb[l] + dn_eb[l]) as u64;
         }
         let tail_bytes: u64 = TAIL_SLOTS as u64 * per.iter().sum::<u64>();
-        let mut pin_budget = BANK_BUDGET.saturating_sub(tail_bytes).saturating_sub(4 * 1024 * 1024);
+        let budget = std::env::var("INKLING_BANK_GB").ok()
+            .and_then(|v| v.parse::<f64>().ok())
+            .map(|g| (g * 1e9) as u64)
+            .unwrap_or(BANK_BUDGET);
+        let mut pin_budget = budget.saturating_sub(tail_bytes).saturating_sub(4 * 1024 * 1024);
         let mut pin: Vec<Vec<u32>> = vec![Vec::new(); n_layers];
         let mut pinned: Vec<HashSet<u32>> = vec![HashSet::new(); n_layers];
         for &(l, e, _c) in plan {
@@ -658,7 +662,7 @@ mod engine {
         }
         let total_host: u64 = (0..n_layers).map(|l| (128 - pin[l].len() as u64) * per[l]).sum();
         eprintln!("  bank plan: pin {:.2} GB, tail {} slots/layer {:.2} GB, host store {:.2} GB",
-            (BANK_BUDGET - tail_bytes - pin_budget) as f64 / 1e9, TAIL_SLOTS,
+            (budget - tail_bytes - pin_budget) as f64 / 1e9, TAIL_SLOTS,
             tail_bytes as f64 / 1e9, total_host as f64 / 1e9);
 
         let counters = buf(gpu, 16)?;
@@ -893,6 +897,7 @@ mod engine {
 
     struct DenseV {
         q: DMat, k: DMat, v: DMat, rel: DMat, sink: DMat, gate: DMat, o: DMat, router: DMat,
+        dynk: Option<DMat>, dynv: Option<DMat>,
         ctrl: Vec<DMat>,
     }
 
@@ -912,6 +917,7 @@ mod engine {
         DenseV { q: clone_dmat(&d.q), k: clone_dmat(&d.k), v: clone_dmat(&d.v),
             rel: clone_dmat(&d.rel), sink: clone_dmat(&d.sink), gate: clone_dmat(&d.gate),
             o: clone_dmat(&d.o), router: clone_dmat(&d.router),
+            dynk: d.dynk.as_ref().map(clone_dmat), dynv: d.dynv.as_ref().map(clone_dmat),
             ctrl: d.ctrl.iter().map(clone_dmat).collect() }
     }
 
@@ -975,6 +981,17 @@ mod engine {
             let o = dense_mat(gpu, &l.o, &acts.dgated, &acts.do_, l.o.n_rows, l.o.k, "o")?;
             let rm = l.router.as_ref().ok_or_else(|| anyhow::anyhow!("no router"))?;
             let router = dense_mat(gpu, rm, &acts.dfn, &acts.dlogits, 128, 2304, "router")?;
+            // The two dynamic conv projections are 32x2304 F32. They were the last
+            // prefill-GEMM dispatches on the decode path: grid (1,1,1) at m=1,
+            // 8.97/1.78 us per occurrence. One WG per row is ~2-3 us.
+            let dynk = match &l.dynk {
+                Some(mm) => Some(dense_mat(gpu, mm, xk, &acts.ddynk, mm.n_rows, mm.k, "dynk")?),
+                None => None,
+            };
+            let dynv = match &l.dynv {
+                Some(mm) => Some(dense_mat(gpu, mm, xv, &acts.ddynv, mm.n_rows, mm.k, "dynv")?),
+                None => None,
+            };
             let mut ctl = Vec::with_capacity(16);
             if let Some(cg) = l.loop_gpu.as_ref() {
                 for j in 0..4usize {
@@ -988,7 +1005,7 @@ mod engine {
                         cg.forget[j].n_rows, cg.forget[j].k, "ctrl_forget")?);
                 }
             }
-            out.push(DenseV { q, k, v, rel, sink, gate, o, router, ctrl: ctl });
+            out.push(DenseV { q, k, v, rel, sink, gate, o, router, dynk, dynv, ctrl: ctl });
         }
         Ok(out)
     }
@@ -1282,8 +1299,16 @@ mod engine {
         for _ in 0..rn(R_SINK) { dense_or_old(gpu, cmd, &dv.sink, &l.sink, m); }
         for _ in 0..rn(R_GATE) { dense_or_old(gpu, cmd, &dv.gate, &l.gate, m); }
         if !kv_ro {
-            if let Some(d) = &l.dynk { d.dispatch(gpu, cmd, m); }
-            if let Some(d) = &l.dynv { d.dispatch(gpu, cmd, m); }
+            match (&dv.dynk, &l.dynk) {
+                (Some(d), Some(o)) => dense_or_old(gpu, cmd, d, o, m),
+                (_, Some(o)) => o.dispatch(gpu, cmd, m),
+                _ => {}
+            }
+            match (&dv.dynv, &l.dynv) {
+                (Some(d), Some(o)) => dense_or_old(gpu, cmd, d, o, m),
+                (_, Some(o)) => o.dispatch(gpu, cmd, m),
+                _ => {}
+            }
         }
         gpu.barrier(cmd);
         let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: 1 };
@@ -1398,7 +1423,21 @@ mod engine {
         // only prefill-GEMM dispatches left on the decode path (shape 32x2304 F32).
         for (bit, dm) in [(R_DYNK, &l.dynk), (R_DYNV, &l.dynv)] {
             if RPT_BIT.load(std::sync::atomic::Ordering::Relaxed) == bit {
-                if let Some(d) = dm { for _ in 0..rn(bit) { d.dispatch(gpu, cmd, 1); } gpu.barrier(cmd); }
+                if let Some(d) = dm {
+                    for _ in 0..rn(bit) {
+                        match bit {
+                            R_DYNK => match &vp.dv.dynk {
+                                Some(g) => dense_or_old(gpu, cmd, g, d, 1),
+                                None => d.dispatch(gpu, cmd, 1),
+                            },
+                            _ => match &vp.dv.dynv {
+                                Some(g) => dense_or_old(gpu, cmd, g, d, 1),
+                                None => d.dispatch(gpu, cmd, 1),
+                            },
+                        }
+                    }
+                    gpu.barrier(cmd);
+                }
             }
         }
         if !abl(A_ATTN) {
@@ -2636,6 +2675,12 @@ mod engine {
             chk("gate", &dv.gate, &l.gate, &acts.dgate, l.gate.n_rows as usize, false)?;
             chk("o", &dv.o, &l.o, &acts.do_, l.o.n_rows as usize, false)?;
             chk("router", &dv.router, l.router.as_ref().unwrap(), &acts.dlogits, 128, true)?;
+            if let (Some(d), Some(o)) = (&dv.dynk, &l.dynk) {
+                chk("dynk", d, o, &acts.ddynk, o.n_rows as usize, false)?;
+            }
+            if let (Some(d), Some(o)) = (&dv.dynv, &l.dynv) {
+                chk("dynv", d, o, &acts.ddynv, o.n_rows as usize, false)?;
+            }
         }
         Ok(())
     }

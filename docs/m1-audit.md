@@ -67,14 +67,82 @@ old 64-thread variants while coalesced variants existed in the tree.
 
 Method: `--bench-rpt` repeats one phase N times inside the recorded token, runs
 n=1 and n=5, and reports `(n5-n1)/4/occ`. This is the method that found the
-router. All numbers below are hot-repeat marginal, us per occurrence, from
-`base-probe-rpt.err` (old kernels) and `gemvfix-rpt.err` (new kernels).
+router. All numbers below are hot-repeat marginal, us per occurrence.
 
-TBD
+Before: `results/raw/m1-audit/base-probe-rpt.err` (head 9b69159 + instrumentation,
+old kernels, dynk/dynv still on the prefill GEMM). Two baseline runs (base-before,
+base-probe) spread 60.1-60.5 ms on the rpt baseline; per-phase medians:
+
+| phase | occ/token | us/occ before | verdict |
+|---|---:|---:|---|
+| q | 48 | 61.3-65.0 | slow 1-row matmul, kernel |
+| gate | 48 | 62.1-62.2 | slow 1-row matmul, kernel |
+| o | 48 | 41.1 | slow 1-row matmul, kernel |
+| k | 48 | 13.8-14.9 | OK (Q8_0, 1024 rows) |
+| v | 48 | 10.4-13.0 | OK |
+| rel | 48 | 6.8 | OK |
+| sink | 48 | 1.0-1.8 | OK |
+| router | 48 | 15.3 | OK |
+| ctrl (3 controls) | 24 | 58.1-59.6 | OK: 4 GEMVs + 4 control kernels + 5 barriers |
+| ffnctrl (1 control) | 24 | 21.4-22.5 | OK |
+| dynk | 4 | **8.97** | **BUG: prefill GEMM, grid (1,1,1)** |
+| dynv | 4 | **1.78** | **BUG: prefill GEMM, grid (1,1,1)** |
+| gu | 48 | 101.5 | OK (8-expert GEMV, 0.945 GB/token) |
+| dn | 48 | 67.3 | OK |
+| head | 1 | 2209 | OK (246 MB, 111 GB/s) |
+
+The >50 us threshold catches q, gate and the ctrl group. The ctrl group is not a
+single matmul: 58-60 us covers 3 controls x (4 GEMVs + msg + pair + add + apply +
+5 barriers), i.e. ~6-8 us per GEMV; the individual projections are fine and the
+group is barrier-bound, not matmul-bound.
+
+After: TBD
+
 
 ## Task 3 - fixes and proofs
 
-TBD
+### Fix 1 - dynk/dynv off the 32x2304 prefill GEMM
+
+`DenseV` now builds `dynk`/`dynv` from `LayerGpu::dynk/dynv` and `pre_rest_v`
+dispatches them through `dense_or_old` like every other projection. At m=1 the
+32x2304 F32 dot runs on `f32_gemv` (grid 32x1x1) instead of `prefill_gemm_f32`
+(grid 1x1x1).
+
+Correctness, real `blk.5.attn_k_conv_proj.weight`:
+`dense-diff` -> `max_abs 2.146e-6  cos 1.000000000` (not bit-identical: the
+GEMV sums in a different order; cos is exact at 9 decimals).
+
+Measured delta: the rpt slope for 4 occurrences is below the run noise floor
+(the 16K probe reports -22/+20 us on a 0.3 ms p50), so the token-level number is
+the arithmetic from the per-dispatch slopes: 8 dispatches/token x
+(8.97 us prefill GEMM - ~2 us one-WG GEMV) = **~0.06 ms/token**. This is a small
+occurrence; it is fixed because it is the same bug class, not because it is big.
+
+### Fix 2 - dense GEMV kernel selection
+
+serve bound the old 64-thread, one-WG-per-row GEMVs while coalesced variants were
+already in `shaders/` (graph48's `*_gemv_fast` and the head's warp mapping).
+`dense_mat` now picks:
+
+| operand type | kernel | rows/WG | grid for q/gate (3072 rows) |
+|---|---|---:|---:|
+| Q8_0, n_rows >= 1024 | `q8_0_gemv_warps` | 8 | 384 |
+| Q8_0, n_rows < 1024 (rel, 384) | old `q8_0_gemv` (measured faster) | 1 | 384 |
+| Q6_K/Q5_K/Q4_K, k=2304 | `*_gemv_fast` | 28 | 110 |
+| Q6_K/Q5_K/Q4_K, k=3072 (o) | `*_gemv_fast21` | 21 | 110 (o: 83) |
+| F32 / IQ3 | existing 1-row kernels | 1 | - |
+
+The 28-row kernels need 28*(k/256) <= 256 threads; k=3072 has 12 blocks and uses
+the 21-row variant (21*12 = 252). Using the 28-row kernel on k=3072 would leave
+rows 22-27 of each group unwritten, so this is not a cosmetic choice.
+
+Correctness on real GGUF rows (64 rows x 14 tensors, AMD and Intel iGPU):
+`max_abs <= 3.6e-7`, `rel <= 2.5e-7`, `cos 1.000000000`, 0 bad rows
+(`dense-diff-amd.txt`, `dense-diff-intel.txt`). The new GEMV path is also A/B'd
+against the reference prefill GEMM on layers 0/5/20/23 by `--check-gemv`.
+
+Measured (TBD).
+
 
 ## Task 4 - the detector
 

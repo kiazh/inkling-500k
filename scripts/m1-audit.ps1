@@ -5,7 +5,9 @@ param(
     [ValidateSet('rpt', 'e2e', 'both', 'mats', 'check', 'dump')][string]$Mode = 'rpt',
     [string]$Extra = '',
     [string]$ServeArgs = '',
-    [string]$Exe = ''
+    [string]$Exe = '',
+    [string]$Ckpt = 'srv30',
+    [int]$Ctx = 499995
 )
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
@@ -23,7 +25,7 @@ function Get-Owners {
     @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $names -contains $_.ProcessName })
 }
 $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
-$Ckpt = Join-Path $Root 'results\raw\prefill-chain'
+$CkptDir = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
 $Qs = Join-Path $Root 'fixtures\serve-500k-questions-1.tsv'
 $Exe = if ($Exe) { $Exe } else { Join-Path $Root 'rust-engine\target-serve\release\serve-500k.exe' }
@@ -48,7 +50,7 @@ function Run($name, $argv) {
     if ($p.ExitCode -ne 0) { throw "$name exit $($p.ExitCode)" }
 }
 try {
-    $common = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'srv30', '--ctx', '499995',
+    $common = @($Model, '--ckpt-dir', $CkptDir, '--ckpt-tag', $Ckpt, '--ctx', "$Ctx",
                 '--plan', $Plan, '--questions', $Qs, '--skip-fast-check')
     if ($Mode -eq 'mats') { Run 'mats' ($common + @('--bench-mats')) }
     elseif ($Mode -eq 'check') { Run 'check' ($common + @('--check-gemv')) }
