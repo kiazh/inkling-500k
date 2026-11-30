@@ -1,0 +1,240 @@
+answer path: effort Named("high") think_budget 96 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16775, decode 320 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.8 s, allocated 1.48 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 1 s
+  bank: 8 / 24 layers, host store 1.14 GB, 3 s
+  bank: 12 / 24 layers, host store 1.85 GB, 5 s
+  bank: 16 / 24 layers, host store 2.37 GB, 7 s
+  bank: 20 / 24 layers, host store 3.18 GB, 10 s
+  bank: 24 / 24 layers, host store 3.97 GB, 12 s
+  bank ready: 3.97 GB host store written, 12 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 14.2 s, allocated 10.81 GB
+== loading q16d1 (16384 tokens) ==
+  checkpoint q16d1: source stride 32768, target stride 16775, n_keys 16384
+  checkpoint q16d1: 226.99 MB in 0.6 s
+  allocated 10.81 GB total; host store 3.97 GB; device-local ~6.85 GB
+
+== q1/10 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 36 tok: TTFT 2439 ms, first answer tok 371
+  decode 29/320: 62.7 ms, rec 1.5 ms, 14.05 tok/s mean, cold 48.1 MB/tok
+  decode 61/320: 57.9 ms, rec 1.5 ms, 14.12 tok/s mean, cold 38.0 MB/tok
+  decode 93/320: 63.1 ms, rec 1.5 ms, 14.09 tok/s mean, cold 33.6 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 125/320: 61.5 ms, rec 1.5 ms, 14.06 tok/s mean, cold 32.8 MB/tok
+  decode 157/320: 60.8 ms, rec 1.5 ms, 14.07 tok/s mean, cold 31.8 MB/tok
+  decode 189/320: 57.9 ms, rec 1.4 ms, 14.09 tok/s mean, cold 30.6 MB/tok
+  decode 221/320: 59.6 ms, rec 1.4 ms, 14.10 tok/s mean, cold 29.4 MB/tok
+  decode 253/320: 59.9 ms, rec 1.4 ms, 14.10 tok/s mean, cold 28.9 MB/tok
+  decode 285/320: 60.5 ms, rec 1.4 ms, 14.11 tok/s mean, cold 28.4 MB/tok
+The user is asking a specific factual question about the text. I need to find who suggested Prince VasAnatole should marry Princess Mary Bolkonskaya Princess MaryBol Bolbol bolbol bolsaBolbolt bolbolsBoltbold ╨▒╨╛╨╗bolus╨▒╨╛╨╗ Bolk bold ╨æ╨╛╨╗ ╨æ╨╛╨╗╨æ╨╛╨╗BoliviaBold bold BOBOLE BOLBOLDδ│╝boll╪¿┘ê┘äboloπâ£πâ£Bo bola bola bolo bobola bolo ╪¿┘ê┘ä Bobole. I'm making up words, let me just search text mentally.<|end_message|><|message_model|><|content_text|>Princess Bolkonskaya was Princess Mary BolBolbold bolbolsBoltbol ╨▒╨╛╨╗bolus╨▒╨╛╨╗bolt ╨æ╨╛╨╗╨æ╨╛╨╗BoliviaBold bold princess? Let me recall the passage: Prince VasVasili asked Anna Pavlovna whether he should consider the little Prinbol bol bola bolo bobola bolo ╪¿┘ê┘ä/MaryBol bolsaBolbolt. The text says: "Have you never thought of marrying your prodAnatole Bolbol╨▒╨╛╨╗ Bolbold bolbolsBolt bold BOBOLEBOLbolus?" ΓÇö actually it was Prince VasVasili's daughter Princess Mary (Princess Helene) that Anna Pavlovna suggested the little sister-in PrinBolbolt. Let me recheck: "Have you never thought of marrying your prodAnatole Bolbolbold bolbolsBolt bold BOBOLEBOLbolus?" The text says: "The vicomte's daughter ... no; Prince Vasili was asked by Anna Pavlovna whether he should consider PrinBolbolt."
+
+  decode 317/320: 58.1 ms, rec 1.4 ms, 14.15 tok/s mean, cold 27.7 MB/tok
+  decode 319/320: 58.0 ms, rec 1.4 ms, 14.15 tok/s mean, cold 27.6 MB/tok
+  answer 320 tok (319 decode after the first) in 22.55 s = 14.15 tok/s; p50 60 ms p95 63 ms
+  cache: hits 132521 misses 4183 evictions 3463 cold 9836.91 MB (27.55 MB/tok)
+
+== q2/10 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 38 tok: TTFT 2419 ms, first answer tok 1003
+  decode 27/320: 61.0 ms, rec 1.4 ms, 14.32 tok/s mean, cold 35.3 MB/tok
+  decode 59/320: 57.2 ms, rec 1.5 ms, 14.23 tok/s mean, cold 33.6 MB/tok
+  decode 91/320: 61.3 ms, rec 1.4 ms, 14.31 tok/s mean, cold 30.5 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 123/320: 60.0 ms, rec 1.4 ms, 14.25 tok/s mean, cold 32.4 MB/tok
+  decode 155/320: 59.5 ms, rec 1.4 ms, 14.30 tok/s mean, cold 30.3 MB/tok
+  decode 187/320: 58.3 ms, rec 1.6 ms, 14.30 tok/s mean, cold 30.1 MB/tok
+  decode 219/320: 58.8 ms, rec 1.4 ms, 14.34 tok/s mean, cold 28.3 MB/tok
+  decode 251/320: 60.1 ms, rec 1.4 ms, 14.35 tok/s mean, cold 27.5 MB/tok
+  decode 283/320: 57.7 ms, rec 1.4 ms, 14.38 tok/s mean, cold 26.2 MB/tok
+  decode 315/320: 61.6 ms, rec 1.5 ms, 14.39 tok/s mean, cold 25.8 MB/tok
+  decode 319/320: 59.4 ms, rec 1.4 ms, 14.39 tok/s mean, cold 25.7 MB/tok
+  answer 320 tok (319 decode after the first) in 22.17 s = 14.39 tok/s; p50 59 ms p95 62 ms
+  cache: hits 133483 misses 3989 evictions 3989 cold 9224.95 MB (25.70 MB/tok)
+
+== q3/10 k03: In which city was Count Bezukhov dying? (27 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 27 tok: TTFT 1733 ms, first answer tok 1003
+  decode 6/320: 59.3 ms, rec 1.4 ms, 14.13 tok/s mean, cold 43.9 MB/tok
+  decode 38/320: 58.0 ms, rec 1.4 ms, 14.36 tok/s mean, cold 33.0 MB/tok
+Anna Annaanna, the little Mary Bolkon bol bola bolo named as 'Prinbol bolsa Bolbold bolWe HippolyHippoly Hip hipHiphip hiphiphip? We need answer who fetched the little Princess's workbag at Anna Pavlovna's soiree. Need inspect text. InCHAPTER IV/V: "Prince Vas Vasili and his daughter came to take her father to amb Ambassador fete ... Prince Andrew bolBolAndrew Bolbol Bolbolus had come with MorMorteming HipHip hiphip hiphip?" Let's scan CHAPTER<|end_message|><|message_model|><|content_text|>The little PrincessΓÇÖs workbag was fetched by the vicomte. Anna Pavlovna AnnaAnna said, "Prince VasVasili and his daughter came to take her father amb Ambassador fete ... Prince Andrew bolBol Bolbolus had come with MorMortemart Hip hiphip?" Let's parse: In CHAPTERCHAPTER IV/V: "The little Princess sat down beside the vicVicomte VicVic princess, AnnaAnna said AnnaAnna says.Prince VasVasili and his daughter came to take her father amb Ambassador fete ... Prince Andrew bol BolBolbolus had come with MorMortemart HiphipHip hiphip?" Let's parse: In CHAPTERCHAPTER IV/V: "The little Princess sat down beside the vicVic Vic princess, AnnaAnna said AnnaAnna says.Prince VasVasili and his daughter came to take her father amb Ambassador fete ... Prince Andrew bol BolBolbolus had come with MorMortemart Hip hiphip?" Let's parse: In CHAPTER IV/V: "The littleWe need answer question based on text. Need identify Count Bezukhov dying city in provided passage. We have the user's message and previous assistant context maybe only snippet of book, but we can search within provided content ment Moscow Prince Andrew is prince Bolkonski? Let's inspect text carefully.
+
+  decode 70/320: 61.5 ms, rec 1.4 ms, 14.30 tok/s mean, cold 32.4 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 102/320: 59.7 ms, rec 1.4 ms, 14.25 tok/s mean, cold 33.5 MB/tok
+The user asks: "In which city was Count Bezukhov dying?" In CHAPTER V/VI etc: 'Count Bezukhov, a well-known grand<|end_message|><|message_model|><|content_text|>He was dying in Moscow.
+  answer 108 tok (107 decode after the first) in 0.00 s = inf tok/s; p50 60 ms p95 63 ms
+  cache: hits 49551 misses 1905 evictions 1905 cold 4557.36 MB (33.51 MB/tok)
+
+== q4/10 k04: In which city did Anna Pavlovna's opening soiree take place? (33 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 33 tok: TTFT 2105 ms, first answer tok 371
+  decode 32/320: 62.2 ms, rec 1.5 ms, 14.22 tok/s mean, cold 38.1 MB/tok
+<|end_message|><|content_model_end_sampling|>The user asks for the location of Anna Pavlovna's opening soiree (evening reception). Need answer based on provided text and context Leo TolTolstoy War and War? In CHAPTER I Anna Pavlovna is described as "maid of honor and favorite the banker..." Let's inspect text.
+
+  decode 64/320: 61.5 ms, rec 1.4 ms, 14.21 tok/s mean, cold 36.7 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 96/320: 64.2 ms, rec 1.5 ms, 14.17 tok/s mean, cold 35.8 MB/tok
+  decode 128/320: 60.1 ms, rec 1.4 ms, 14.09 tok/s mean, cold 36.3 MB/tok
+  decode 160/320: 58.0 ms, rec 1.4 ms, 14.11 tok/s mean, cold 34.2 MB/tok
+CHAPTER I: 'Well, Prince ... so Genoa Lucca are now just family estates of Buonaparte. But ... if you don't<|end_message|><|message_model|><|content_text|>The opening soiree took place in Saint Petersburg AnnaPavlovnaΓÇÖs drawing room Anna Pavlovna is described as a Mamaid-of-honor and favorite the Banker (Anna Pavlovna Scherer), and Prince Vasili Kuragin was at her reception there. The text also refers to ΓÇ£Petersburg societyΓÇ¥ later.
+
+
+
+  decode 192/320: 61.3 ms, rec 2.2 ms, 14.06 tok/s mean, cold 33.4 MB/tok
+  decode 224/320: 57.9 ms, rec 1.5 ms, 14.08 tok/s mean, cold 32.1 MB/tok
+  decode 256/320: 59.9 ms, rec 1.4 ms, 14.08 tok/s mean, cold 31.4 MB/tok
+  decode 288/320: 58.6 ms, rec 1.5 ms, 14.06 tok/s mean, cold 31.2 MB/tok
+  decode 319/320: 61.0 ms, rec 1.5 ms, 14.03 tok/s mean, cold 30.5 MB/tok
+  decode 319/320: 63.7 ms, rec 1.6 ms, 13.99 tok/s mean, cold 30.6 MB/tok
+  answer 320 tok (319 decode after the first) in 22.73 s = 14.03 tok/s; p50 60 ms p95 64 ms
+  cache: hits 130945 misses 4607 evictions 4607 cold 10819.13 MB (30.56 MB/tok)
+
+== q5/10 k05: How much did Anatole cost Prince Vasili each year? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 29 tok: TTFT 1920 ms, first answer tok 371
+  decode 4/320: 62.6 ms, rec 1.4 ms, 13.55 tok/s mean, cold 44.1 MB/tok
+Answer: Saint Petersburg (Saint Petersburg/St. Petersburg) AnnaPavlovna's drawing room in St. Petersburgery of the protagonist, but the exact address is not given in this CHAPTER I passage; it says she received Prince Vasili at her reception and that a formal fete was celebrat... The text shows "Anna Pavlovanas drawing room" as setting for AnnaPavlovna's soiree.<|end_message|><|message_model|><|content_text|>The opening soiree took place in Saint Petersburg (St. Petersburg), in the drawing room of Anna Pavlova / Prince VasiliΓÇÖs host/Vasili Kuragin's circle ΓÇö specificallyAnna PavlovnaΓÇÖs reception at her home/drawing room for Prince VasThe user is asking a specific factual question from the text: "Anatole cost how much each yearPrince?
+  decode 36/320: 62.6 ms, rec 1.7 ms, 13.87 tok/s mean, cold 35.5 MB/tok
+We need answer based on passage. Need recall exact line in chapter Anna Anna Pavlovna and Prince vasVasili conversation. In CHAPTER V, after Pierre visit etc? Let's search memory.
+
+  decode 68/320: 62.4 ms, rec 1.5 ms, 13.89 tok/s mean, cold 34.9 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 100/320: 60.7 ms, rec 1.4 ms, 13.94 tok/s mean, cold 33.4 MB/tok
+  decode 132/320: 61.2 ms, rec 1.5 ms, 13.94 tok/s mean, cold 33.1 MB/tok
+TextCHAPTER IIAnna Pavlovna to VasVasvas Vasvaso Vas vaso vas vasovasvazVasi: "Anatole cost Prince Andrew?" Wait user asks<|end_message|><|message_model|><|content_text|>According to the passage in Anna Pavlovna's drawing room conversation with Prince HiphipHippolyte (Prince Andrew Bolkonski), when they discuss his son Anatole, he says that it costs him forty thousand rubles a year. The exact line is:
+
+  decode 164/320: 60.8 ms, rec 1.4 ms, 13.91 tok/s mean, cold 31.9 MB/tok
+ΓÇ£Anatole cost me forty thousand rubles a year. And what will it be in five years...?ΓÇ¥
+
+  decode 196/320: 63.6 ms, rec 1.5 ms, 13.94 tok/s mean, cold 30.2 MB/tok
+  decode 228/320: 58.4 ms, rec 1.7 ms, 13.96 tok/s mean, cold 29.4 MB/tok
+  decode 260/320: 57.7 ms, rec 1.4 ms, 14.01 tok/s mean, cold 28.5 MB/tok
+So theAnatole Prince VasVasVas Vasvaso vas vasovasvazvas vas vasovased (Prince Andrew Bolkonski's son, HipHippolyte? NoΓÇöthe text says "he stole him away to take me there" and later ΓÇ£they had been killed by his father. He is costing me forty thousand rubles a year...Anatole Prince VasVas Vasvasovas vas vasovasvazVasvasi):
+  decode 292/320: 63.4 ms, rec 1.4 ms, 14.02 tok/s mean, cold 27.9 MB/tok
+The prince's daughter, the little Princess BolBolkon bol KonbolKon konKonskiPrincess Anna Pavlovna and the vicomte VicViccivicoutesVicomte de MortemMortemardem..."
+
+  decode 319/320: 60.0 ms, rec 1.4 ms, 14.04 tok/s mean, cold 27.5 MB/tok
+  answer 320 tok (319 decode after the first) in 22.73 s = 14.04 tok/s; p50 60 ms p95 64 ms
+  cache: hits 129893 misses 4123 evictions 4123 cold 9634.19 MB (27.53 MB/tok)
+
+== q6/10 k06: How old was Pierre when he returned to Moscow from abroad? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 29 tok: TTFT 1853 ms, first answer tok 1003
+  decode 4/320: 60.9 ms, rec 1.4 ms, 14.11 tok/s mean, cold 41.2 MB/tok
+  decode 36/320: 60.6 ms, rec 1.4 ms, 14.23 tok/s mean, cold 35.4 MB/tok
+  decode 68/320: 59.2 ms, rec 1.6 ms, 14.31 tok/s mean, cold 30.2 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 100/320: 63.0 ms, rec 1.9 ms, 14.11 tok/s mean, cold 30.6 MB/tok
+  decode 132/320: 60.6 ms, rec 1.5 ms, 13.76 tok/s mean, cold 29.4 MB/tok
+  answer 159 tok (158 decode after the first) in 0.00 s = inf tok/s; p50 60 ms p95 65 ms
+  cache: hits 69577 misses 2231 evictions 2231 cold 5333.55 MB (28.22 MB/tok)
+
+== q7/10 k07: Who was the illegitimate son of Count Bezukhov? (30 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 30 tok: TTFT 1951 ms, first answer tok 371
+  decode 3/320: 61.0 ms, rec 1.5 ms, 14.07 tok/s mean, cold 49.5 MB/tok
+  decode 35/320: 60.6 ms, rec 1.5 ms, 14.08 tok/s mean, cold 38.3 MB/tok
+  decode 67/320: 59.2 ms, rec 1.4 ms, 14.12 tok/s mean, cold 35.5 MB/tok
+Wait I must beWe need answer question based on LeoTolstoy War and Peace. Need locate Pierre's age when he returned to Moscow from abroad. In passage Prince Andrew BolAndrew: "Prince HipHippolyHippolyhip hip hip?Pierre at the age of ten had been sent abroad with an abbe as tutor, and remained away till he was twenty. When he returned to Petersburg..." Wait question asks Moscow? Let's inspect War and Peace text. In passage Prince Andrew said<|end_message|><|message_model|><|content_text|>He was 20 years old when he returned from abroad; the story says that at age ten the abbe sent him abroad, but by the time Prince Hippoly hipHipHiphip hip HipHyp... waitΓÇöPierre had remained away until he reached twenty, then returned to Petersburg.<|end_message|><|content_model_end_sampling|>The user asks: Who was illegitimate son of Count Bezukhov? Need answer from text. We need inspect provided passage/context. The prompt includes a long novel excerpt; in CHAPTER II/III etc there is mention: "This stout young man was an illegitimate son of Count Bezukhov, a well-known grandee Catherine's time who now lay dying Moscow.
+
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 99/320: 61.8 ms, rec 1.6 ms, 14.07 tok/s mean, cold 34.0 MB/tok
+  decode 131/320: 61.2 ms, rec 1.5 ms, 13.95 tok/s mean, cold 33.5 MB/tok
+  answer 161 tok (160 decode after the first) in 0.00 s = inf tok/s; p50 61 ms p95 65 ms
+  cache: hits 70346 misses 2614 evictions 2614 cold 6220.30 MB (32.40 MB/tok)
+
+== q8/10 k08: Who was Prince Andrew Bolkonski's wife? (28 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 28 tok: TTFT 1854 ms, first answer tok 371
+  decode 5/320: 64.1 ms, rec 1.4 ms, 13.06 tok/s mean, cold 43.2 MB/tok
+  decode 37/320: 59.9 ms, rec 1.4 ms, 14.02 tok/s mean, cold 31.5 MB/tok
+Prince Vasili vas Prince Andrew? Let's parse carefully. In<|end_message|><|message_model|><|content_text|>The illegitimate son of Count Bezukhov is Monsieur Pierre (Pierre Bolkonski), the stout young man with spectacles and the red hands who appears at Anna PavlovnaScherer's reception and later Prince HipHippolyte/Prince VasVasiliΓÇÖs study scene.<|end_message|><|content_model_end_sampling|>The user asks: Who was Prince Andrew Bolkonski's Princess? Wait, they ask "Who was Prince Andrew Bolkonski's wife?" The text says: "Princess Helene, the little PrincessBol konsk princess... and the little Little Prin bolKonsk prinbolkinskaya.
+
+  decode 69/320: 62.5 ms, rec 1.5 ms, 14.05 tok/s mean, cold 29.0 MB/tok
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 101/320: 62.0 ms, rec 1.7 ms, 13.99 tok/s mean, cold 30.1 MB/tok
+  decode 133/320: 59.9 ms, rec 1.4 ms, 13.95 tok/s mean, cold 28.9 MB/tok
+  decode 165/320: 59.2 ms, rec 1.5 ms, 13.96 tok/s mean, cold 28.2 MB/tok
+Let me re-read carefully. In CHAPTER I (or CHAPTER II) Anna Pavlovna introduced herself as being in society; mentions Prince<|end_message|><|message_model|><|content_text|>Prince Andrew Bolkonski's wife was Helene, the beautiful daughter of his younger brother and a cousin to the little Prin BolconskPrincessBol Konskaya? No ΓÇö Anna Pavlovna described them: "The little PrinbolKonsk princess had been married... her husband is Prince HipHippolyte."
+
+  decode 197/320: 61.3 ms, rec 1.6 ms, 14.00 tok/s mean, cold 27.4 MB/tok
+  decode 229/320: 60.4 ms, rec 1.4 ms, 13.98 tok/s mean, cold 27.0 MB/tok
+Prince Andrew's wife was **Helene, the beautiful daughter of his younger brother (Vas Vasili Kuragin) and a cousin to Prin BolconskayaPrin Bolkonski? Anna Pavlovna said: "My dear friend ... my little sister-in law Helene... Prince HipHippoly hip hip."
+
+  decode 261/320: 58.7 ms, rec 1.6 ms, 14.00 tok/s mean, cold 26.4 MB/tok
+  decode 293/320: 58.9 ms, rec 1.4 ms, 14.05 tok/s mean, cold 25.0 MB/tok
+ActuallyAnna the text says: 'Helene, **Prince Andrew's wife HeleneBol Konskprincess) daughter of VasKuragin vas KvasVasili Vasilin Bolkonski Prince BVas KvasVasil vasprince Vasilvaso Vas vasoVasemvasi vasvasevasoVasileVass vasovassvessel?" 
+
+  decode 319/320: 60.2 ms, rec 1.5 ms, 14.07 tok/s mean, cold 24.2 MB/tok
+  answer 320 tok (319 decode after the first) in 22.67 s = 14.07 tok/s; p50 60 ms p95 64 ms
+  cache: hits 129950 misses 3682 evictions 3682 cold 8448.34 MB (24.21 MB/tok)
+
+== q9/10 k09: Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? (39 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 39 tok: TTFT 2549 ms, first answer tok 371
+  decode 26/320: 59.7 ms, rec 1.5 ms, 13.97 tok/s mean, cold 36.7 MB/tok
+The Prinbol kon KonskPrincess bolKon Prin kon prin KONprinKONPrinconskaya littleThe user is asking a factual question from the chapter Anna Pavlovna's soiree. Need answer who told story ofDuc d Eng Enghien atAnna Pavlovna's reception/soiree.
+
+  decode 58/320: 62.0 ms, rec 1.4 ms, 14.01 tok/s mean, cold 35.4 MB/tok
+  decode 90/320: 62.4 ms, rec 1.4 ms, 14.10 tok/s mean, cold 32.5 MB/tok
+Need inspect text in prompt: In CHAPTER IV, VicVicomte said "Vicomte knew duc personally... The vic Vicvicomte has been telling me such a tale about the Conde coat arms?" Let's read carefully.
+
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 122/320: 60.5 ms, rec 1.4 ms, 14.08 tok/s mean, cold 33.8 MB/tok
+  decode 154/320: 57.2 ms, rec 1.4 ms, 14.16 tok/s mean, cold 31.4 MB/tok
+  decode 186/320: 58.9 ms, rec 1.4 ms, 14.18 tok/s mean, cold 29.9 MB/tok
+CHAPTER<|end_message|><|message_model|><|content_text|>The story of Duc d EngEnghien was told by **the vicvicce (Le VicomVicente), Le VicVicce` de Mortemart viced as "vicVicte--and Anna Pavlovna asked him to tell it. He told the tale about how Buonaparte and the duc came upon each other atMademoiselle George's, with BonNapoleon Bonaparte being present (the story of his death afterward).
+
+  decode 218/320: 61.2 ms, rec 1.4 ms, 14.22 tok/s mean, cold 29.1 MB/tok
+  decode 250/320: 60.5 ms, rec 1.6 ms, 14.19 tok/s mean, cold 27.9 MB/tok
+  decode 282/320: 59.1 ms, rec 1.5 ms, 14.16 tok/s mean, cold 26.7 MB/tok
+Anna Pavlovna said: ΓÇ£The vicVicvicte has been telling me such a tale..." Anna Pavlovna was the one who prompted him to tell it; Prince HiphippolyHip hip HipHypHip hiphiphyp had asked about how he'd do with his wife, and the Vicom Vic viciceVicvice told them in front of everyone. The story itself is explicitly attributed: "The vicvicVicte knew duc personally..."
+
+So the answer is **Le Le? Actually ΓÇ£the (le)
+  decode 314/320: 60.1 ms, rec 1.5 ms, 14.12 tok/s mean, cold 26.5 MB/tok
+  decode 319/320: 58.6 ms, rec 1.5 ms, 14.13 tok/s mean, cold 26.2 MB/tok
+  answer 320 tok (319 decode after the first) in 22.58 s = 14.13 tok/s; p50 60 ms p95 63 ms
+  cache: hits 133786 misses 4070 evictions 4070 cold 9435.54 MB (26.21 MB/tok)
+
+== q10/10 k10: Summarize the conversation between Prince Andrew and Pierre in Andrew's study. (32 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 32 tok: TTFT 2049 ms, first answer tok 371
+  decode 1/320: 59.9 ms, rec 1.7 ms, 14.14 tok/s mean, cold 39.9 MB/tok
+  decode 33/320: 59.5 ms, rec 1.9 ms, 13.70 tok/s mean, cold 32.7 MB/tok
+  decode 65/320: 62.9 ms, rec 1.4 ms, 13.65 tok/s mean, cold 31.5 MB/tok
+vicarious speaker - Prince HipHiphip hipHiphyp hipHyp hiThe user asks to summarize conversation between Prince Andrew and Pierre in Andrew's study. Need inspect provided text carefully. In CHAPTER VI, Prince Hippolyte goes home; Pierre enters generalΓÇÖs study: "Pierre reaching the house first went into General Bolkonski's Study..." Actually chapter says "Prince HippolyHip poly hipHip et hipHiphip et ...
+
+Let me reread from user prompt aroundCHAPTER I/VI.
+
+  forced end-of-thinking at 96 tokens: [200010, 200001, 200004]
+  decode 97/320: 61.6 ms, rec 1.5 ms, 13.75 tok/s mean, cold 30.9 MB/tok
+  decode 129/320: 59.8 ms, rec 1.5 ms, 13.85 tok/s mean, cold 30.9 MB/tok
+The text CHAPTER VI<|end_message|><|message_model|><|content_text|>In Prince AndrewΓÇÖs study, Pierre PierrePierre and the little Princess Bolkonskaya (Lise's husband? actually Prince Andrew) talk briefly about Anatole Hippolyte's daughter of his wife... The conversation is short and restrained.
+
+  decode 161/320: 58.9 ms, rec 1.4 ms, 13.93 tok/s mean, cold 29.2 MB/tok
+  decode 193/320: 61.3 ms, rec 1.5 ms, 14.00 tok/s mean, cold 27.4 MB/tok
+  decode 225/320: 61.8 ms, rec 1.4 ms, 14.04 tok/s mean, cold 26.4 MB/tok
+Prince HiphiphipHip hipHip hip et hipliphe said at first he would like to say something but Pierre was not interested in abstract political ideas; it turns out that the little Princess Bolkonskaya wants Anatole, Prince Andrew's younger son, to be married (Lise Hippolyte's wife?) and she is worried about his education.
+
+  decode 257/320: 62.0 ms, rec 2.1 ms, 14.06 tok/s mean, cold 25.4 MB/tok
+  decode 289/320: 59.9 ms, rec 1.4 ms, 14.07 tok/s mean, cold 25.0 MB/tok
+Prince HiphipHip hipHiphip hip et hipliphe said at first he would like to say something but Pierre was not interested in abstract political ideas; it turns out that the little Princess Bolkonskaya wants Anatole, Prince Andrew's younger son, to be married (Lise Hippolyte's wife?) and she is worried about his education.
+
+  decode 319/320: 57.5 ms, rec 1.4 ms, 14.10 tok/s mean, cold 24.3 MB/tok
+  answer 320 tok (319 decode after the first) in 22.62 s = 14.10 tok/s; p50 60 ms p95 63 ms
+  cache: hits 131498 misses 3670 evictions 3670 cold 8577.90 MB (24.30 MB/tok)
+transcript: ..\results\raw\serve-500k\qa16k-d1-b96.txt
+Prince hipHip hip et hipliphe said at first he would like to say

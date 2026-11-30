@@ -321,7 +321,7 @@ def read_answers(path: Path) -> dict[str, str]:
                 answers[str(qid)] = str(row.get("answer", row.get("response", "")))
         return answers
 
-    if re.search(r"(?m)^##\s+\S+\s+-\s+", raw):
+    if re.search(r"(?m)^##\s+\S+\s+[-\u2014]\s+", raw):
         answers = {}
         current = None
         buffer: list[str] = []
@@ -332,7 +332,7 @@ def read_answers(path: Path) -> dict[str, str]:
                 answers[current] = "\n".join(buffer).strip()
 
         for line in raw.splitlines():
-            heading = re.match(r"^##\s+(\S+)\s+-\s+", line)
+            heading = re.match(r"^##\s+(\S+)\s+[-\u2014]\s+", line)
             if heading:
                 flush()
                 current = heading.group(1)
