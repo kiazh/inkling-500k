@@ -1,0 +1,15 @@
+# bad: [060bf6e18e23834c4fb55cb5a610cdc1266f9f1c] WIP before merge: selector shaders, LUT bench, expert-pin worktree files
+# good: [040f1579a23e756f5f2988dae285f0303b5ed771] weight-path: keep the old j=3 control behind INKLING_OLD_FFNCTRL and save the 356.5 us/visit A/B raw log
+git bisect start '060bf6e' '040f157'
+# bad: [d4a511dab61316436e804764835cf2acffd87a29] attn-matching: close the arm as a negative, with the numbers that decide it
+git bisect bad d4a511dab61316436e804764835cf2acffd87a29
+# bad: [5c7e06ac07fbe43832fc43aad6862f8eacfa53c6] plan-50: the score plane is 3.35 ms at the attention-local rate, and what was measured
+git bisect bad 5c7e06ac07fbe43832fc43aad6862f8eacfa53c6
+# skip: [fffe8b43f99ce6211b97a2427a1d63d6e30874dc] m1-audit: inventory every decode matmul and alarm on row-tiled GEMMs at m<8
+git bisect skip fffe8b43f99ce6211b97a2427a1d63d6e30874dc
+# skip: [4027218f1d8f46b18f1bb63832abbc65afa86adc] m1-audit: dynk/dynv off the 32x2304 prefill GEMM (8 m=1 GEMMs/token removed)
+git bisect skip 4027218f1d8f46b18f1bb63832abbc65afa86adc
+# good: [4c82baf9cac05ca641e0d4cfc46db3e5a1c2b231] README: rewrite for the Rust/Vulkan engine - 500K prefill and decode, forward-pass parity, honest quality state
+git bisect good 4c82baf9cac05ca641e0d4cfc46db3e5a1c2b231
+# bad: [012cacdf1df07f07e4251a2feb32a0cd8e07e9db] Wake 1: m=1 class eliminated (detector clean), prefill v2 1.395x at 16K, score-plane v1 rejected
+git bisect bad 012cacdf1df07f07e4251a2feb32a0cd8e07e9db

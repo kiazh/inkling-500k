@@ -1,0 +1,241 @@
+   Compiling inkling-gguf v0.1.0 (C:\Users\kiash\inkling-500k\wt-bisect\rust-engine)
+error: couldn't read `src\bin\../../shaders/head_norm_rot.spv`: The system cannot find the file specified. (os error 2)
+   --> src\bin\prefill-chain.rs:116:29
+    |
+116 | const HEAD_ROT_SPV: &[u8] = include_bytes!("../../shaders/head_norm_rot.spv");
+    |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `src\bin\../../shaders/sigmul_wht.spv`: The system cannot find the file specified. (os error 2)
+   --> src\bin\prefill-chain.rs:120:31
+    |
+120 | const SIGMUL_WHT_SPV: &[u8] = include_bytes!("../../shaders/sigmul_wht.spv");
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `src\bin\../../shaders/attn_fused.spv`: The system cannot find the file specified. (os error 2)
+  --> src\bin\serve-500k.rs:78:30
+   |
+78 |     const FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused.spv");
+   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `src\bin\../../shaders/attn_vsum_ones.spv`: The system cannot find the file specified. (os error 2)
+  --> src\bin\serve-500k.rs:79:34
+   |
+79 |     const VSUM_ONES_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_ones.spv");
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: couldn't read `src\bin\../../shaders/attn_fused_reduce.spv`: The system cannot find the file specified. (os error 2)
+  --> src\bin\serve-500k.rs:80:34
+   |
+80 |     const FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce.spv");
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unnecessary parentheses around function argument
+    --> src\bin\prefill-chain.rs:4064:143
+     |
+4064 | ...= "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
+     |                        ^                                                                                    ^
+     |
+     = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+     |
+4064 -     let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
+4064 +     let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), !args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw"), decode_any)?;
+     |
+
+warning: variable `have_budget` is assigned to, but never used
+  --> src\bin\..\gpu.rs:96:13
+   |
+96 |         let mut have_budget = false;
+   |             ^^^^^^^^^^^^^^^
+   |
+   = note: consider using `_have_budget` instead
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `have_budget` is never read
+  --> src\bin\..\gpu.rs:99:89
+   |
+99 |             if n == "VK_EXT_memory_budget" { want_exts.push(e.extension_name.as_ptr()); have_budget = true; }
+   |                                                                                         ^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `dummy`
+    --> src\bin\prefill-chain.rs:1290:9
+     |
+1290 |     let dummy = buf(gpu, 16)?;
+     |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_dummy`
+
+warning: unused variable: `max_keys`
+    --> src\bin\prefill-chain.rs:1735:59
+     |
+1735 | ...acts: &Acts, m: usize, max_keys: usize, cache_keys: usize, eps: f32, cap_q: f32, cap_r: f32, resident_ffn: bool) -> Result<Self> {
+     |                           ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_max_keys`
+
+warning: unused variable: `acts`
+    --> src\bin\prefill-chain.rs:2023:61
+     |
+2023 |     fn record_mix(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, n_states: u32) {
+     |                                                             ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `acts`
+    --> src\bin\prefill-chain.rs:2073:66
+     |
+2073 | ...u, cmd: vk::CommandBuffer, acts: &Acts, m: usize, q0: usize, max_keys: usize, ctl: bool, ring: bool, kv_ro: bool) {
+     |                               ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `f`
+    --> src\bin\prefill-chain.rs:2606:13
+     |
+2606 |         let f = self.specs[li].ffn.as_ref().unwrap();
+     |             ^ help: if this is intentional, prefix it with an underscore: `_f`
+
+warning: unused variable: `dk`
+    --> src\bin\prefill-chain.rs:3184:24
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                        ^^ help: if this is intentional, prefix it with an underscore: `_dk`
+
+warning: unused variable: `dv`
+    --> src\bin\prefill-chain.rs:3184:28
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                            ^^ help: if this is intentional, prefix it with an underscore: `_dv`
+
+warning: unused variable: `kconv`
+    --> src\bin\prefill-chain.rs:3184:32
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                                ^^^^^ help: if this is intentional, prefix it with an underscore: `_kconv`
+
+warning: unused variable: `vconv`
+    --> src\bin\prefill-chain.rs:3184:39
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_vconv`
+
+warning: unused variable: `gb`
+    --> src\bin\prefill-chain.rs:3767:14
+     |
+3767 |     let (eg, gb, sb) = make_gu_exp(gpu, f.gu.ty, &gu_w, &x, &gu)?;
+     |              ^^ help: if this is intentional, prefix it with an underscore: `_gb`
+
+warning: unused variable: `sb`
+    --> src\bin\prefill-chain.rs:3767:18
+     |
+3767 |     let (eg, gb, sb) = make_gu_exp(gpu, f.gu.ty, &gu_w, &x, &gu)?;
+     |                  ^^ help: if this is intentional, prefix it with an underscore: `_sb`
+
+warning: value assigned to `host_bytes` is never read
+   --> src\bin\serve-500k.rs:712:30
+    |
+712 |         let mut host_bytes = 0u64;
+    |                              ^^^^ this value is reassigned later and never used
+...
+889 |         host_bytes = group_used.iter().sum::<usize>() as u64;
+    |         ---------------------------------------------------- `host_bytes` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:1143:17
+     |
+1143 |             let mut mix_state = buf(gpu, 16)?;
+     |                 ----^^^^^^^^^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:1159:17
+     |
+1159 |             let mut ffn_state = buf(gpu, 16)?;
+     |                 ----^^^^^^^^^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `acts`
+    --> src\bin\serve-500k.rs:1271:68
+     |
+1271 |     fn pre_rest_v(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, acts: &Acts, m: usize,
+     |                                                                    ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `sh`
+    --> src\bin\serve-500k.rs:1383:13
+     |
+1383 |         let sh = if v.shared || (is_sg && v.pass == 0) {
+     |             ^^ help: if this is intentional, prefix it with an underscore: `_sh`
+
+warning: unused variable: `nb`
+    --> src\bin\serve-500k.rs:1388:13
+     |
+1388 |         let nb = (2304 * 4) as u64;
+     |             ^^ help: if this is intentional, prefix it with an underscore: `_nb`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:1869:13
+     |
+1869 |         let mut run = |ids: &[u32], clock: u32| -> Result<(Vec<u32>, Vec<u32>, [u32; 4])> {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:2167:13
+     |
+2167 |         let mut one = |label: &str, cold: bool| -> Result<()> {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:2931:13
+     |
+2931 |         let mut detok = match Detok::new(Path::new(&path)) {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:3007:21
+     |
+3007 |                 let mut signs: Option<Buf> = None;
+     |                     ----^^^^^
+     |                     |
+     |                     help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:3096:13
+     |
+3096 |         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:3170:17
+     |
+3170 |             let mut run = |mode: u8, tag: &str| -> Result<Vec<f32>> {
+     |                 ----^^^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: value assigned to `force3` is never read
+    --> src\bin\serve-500k.rs:2871:26
+     |
+2871 |         let mut force3 = [0u32; 3];
+     |                          ^^^^^^^^^ this value is reassigned later and never used
+...
+2878 |             force3 = st.force_end_of_thinking();
+     |             ----------------------------------- `force3` is overwritten here before the previous value is read
+
+warning: value assigned to `first` is never read
+    --> src\bin\serve-500k.rs:3416:29
+     |
+3416 |             let mut first = 0u32;
+     |                             ^^^^ this value is reassigned later and never used
+...
+3491 |                     first = out;
+     |                     ----------- `first` is overwritten here before the previous value is read
+
+warning: `inkling-gguf` (bin "serve-500k") generated 28 warnings
+error: could not compile `inkling-gguf` (bin "serve-500k") due to 5 previous errors; 28 warnings emitted

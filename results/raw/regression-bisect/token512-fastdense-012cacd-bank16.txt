@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500114, decode 64, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War and Leo Tolstoy's War chapter. Need answer based on text: The Project Anonymous Volunteer, David Widorer? Text says "WAR AND CHAPTER I ... By Leo Tolstoi/Tolstoi" (Leo TolTolstoy). User likely wants who wrote it: Leo
+```
+
+- question 23 tokens, answer 64; TTFT 2509 ms
+- decode 7.37 s = 8.55 tok/s; p50 105 ms, p95 113 ms
+- cache: hits 24715, misses 8693, evictions 8069, cold 20869.62 MB (237.15 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 13.11 GB
+

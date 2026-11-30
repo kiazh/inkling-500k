@@ -1,0 +1,166 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific factual question about the text. I need to find who suggested PrinAnatole BolkonBolkonskaya's sister-in?<|end_message|><|message_model|><|content_text|>Princess Mary Bolkonskaya's maid Anna Pavlovna Anna Vasili princeVasvas Vas vas Prince vaso vasovasoVasvasPrince bolbolbolkinskBolkin bolболkBolboltBolt бол БолБолbolt볼ver Bolbolus BOLBOLESTANTASTBoltBoltzmann).
+
+In the text, it is **Anna Princess Mary Bolkonskaya's sister-in-law Lise Meinen? No — the person Anna VasiliVasvas Prince vasvaso vaso vasovasoVasvasi (Prince Vas vas Prince... wait—the speaker of that line was "Princess Mary BolbolboltBolkin bolболBolBolt BOLBOLESTANTASTBoltBoltzmann).
+
+Let me re-read carefully: The passage says, princessMary Princess Bolkonskaya's sister-in the little Princesses VasVasvas Prince vasvaso vasoVasvasi (Prince Vas... Anna Pavlovna said, "Princess MaryBolbolt bolbolkin bolbolbolus BOLBOLESTANTASTBoltBoltzmann).
+
+Actually: “PrincessMary BolBolbotbols BolболBold болbola BOLBOLESKA PrincoBolbohБол Бол, PrincoVasvaso Vas vas Princevas vasovasoVasvasi (Prince Vas Vasiliors sister-in-law's mother? No; the text says "princess Marybol bol
+```
+
+- question 36 tokens, answer 320; TTFT 2439 ms
+- decode 21.98 s = 14.52 tok/s; p50 58 ms, p95 71 ms
+- cache: hits 112351, misses 24353, evictions 23729, cold 58090.91 MB (162.72 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.58 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user is asking a specific factual question about the chapter: who fetched the little princess's workbag at Anna AnnaPavlovna's soi<|end_message|><|message_model|><|content_text|>In that scene, it was Prince HipHip Hippoly hiphip poly hiphipp polyhip hippolyhypHippolyte.
+
+Anna Pavlovna Princess Bolkonskaya says: "Wait a moment... I will get my work — now then ... Give me my workbag." When Anna Pavlovna's invitation is being received, the little Princess BolBolbolPrinBolprincess bolPrin Bolprinболa bol prin Prince HipHippoly hip polyhip hipPolyhiphipp Hipip PolyhypHippolyte asks her to give him his workbag and she hands it over/Anna Pavlovna says "Fetch me my workbag."
+
+The wording in the text is Anna Anna's maid Prin BolPrinBolprincess bol prin Prince HipHippoly hip polyhip hipPolyhiphipp Hipip PolyhypHippolyte: “Now I am all right,” said she ... and asking Vicomte to fetch his bag? Wait—Anna Pavlovna says "Fetch me my workbag." The little Princess BolPrinBolprincess bol prin Prince HipHippoly hip polyhip hipPolyhiphipp Hipip PolyhypHippolyte asks for it: “Now I am all right,” said she ... and asking Vicomte to fetch his bag? Anna Pavlovna says "Fetch me my workbag."
+
+Anna The little Princess BolprinBol
+```
+
+- question 38 tokens, answer 320; TTFT 2522 ms
+- decode 22.72 s = 14.04 tok/s; p50 62 ms, p95 72 ms
+- cache: hits 109350, misses 28122, evictions 28122, cold 67105.18 MB (186.92 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.58 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user is asking a factual question from the chapter text. Need find where Count Bezukhov was dying: In CHAPTER II, Pierre Prince Vas Hippoly<|end_message|><|message_model|><|content_text|>Count Bezukhov was dying in Moscow.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 27 tokens, answer 46; TTFT 1821 ms
+- decode 0.00 s = inf tok/s; p50 65 ms, p95 75 ms
+- cache: hits 20480, misses 7168, evictions 7168, cold 17220.67 MB (232.71 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.58 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+We need answer based on provided War and Peace excerpt/context Anna Pavlovna's opening soiree city? It says Petersburg Anna Pavlovna mentioned<|end_message|><|message_model|><|content_text|>The opening soiree took place in **Petersburg (St. Petersburg, Russia).Anna VasyaVasili the little Princess Bolkonskiy has just come out of a ball or reception at Anna Pavlovna's drawing room; she is wearing an embroidered dress and carrying works bag.. The scene takes place in Prince Vasili Kuragin's drawing room, St Petersburg.<|end_message|><|message_model|><|content_text|>The opening soiree took place in **St. Petersburg (Petersburg), Russia** — specifically at Anna PavlovnaScherer's home/drawing room therePrince Vasili and Princess Bolkonskiy are present—Prince HippolyHipHip hip hip Hiphip HihiphiHiiphippHiphippo hihihih... Prince AndrewBolAndrew Kbol Bol bol bolBolbolus.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 33 tokens, answer 205; TTFT 2207 ms
+- decode 0.00 s = inf tok/s; p50 64 ms, p95 75 ms
+- cache: hits 69871, misses 21137, evictions 21137, cold 50751.36 MB (212.35 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.58 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks: "Anatole how much Anatole cost Prince VasAnatole?" The conversation in the prompt says, Anna Pavlovna said to prince: "<|end_message|><|message_model|><|content_text|>I can't answer that from this passage. It doesn't give an exact figure for what Princess Hel Helene (Prince HipHippolyte’s father/Vasili) or Anatole cost Prince Vas Vas vasvas... wait — let me re-check the text.
+
+Actually, in the quoted Anna Pavlovna conversation: she says to Prince Andrew / her husband's son? Let me reread carefully from the prompt. Anna Princess Bol Bol bolBolbolBol is mentioned as "little Princess PrinbolkbolusPrin bolPrin... and then "Prince Vasili VasVas vasvas...
+
+Actually, in the textAnna Pavlovna says: Prince HipHippoly hipipHiphip Hiphip hipHip (the vic VicVicvic vicvic) ... The Anna Princes said toPrince Andrew. Let me reread.
+
+The Anna Pavlovna conversation with her husband and others: "What would you have me do?" etc the prince VasVas vasvas — the text says:
+
+Anna Princess BolBol bolPrinbolprinprincess Bolbolus Prin prinprincessBol Bol bolPrin...
+She said to Prince HipHiphip hip Hiphip. The Anna Pavlovna's line is about her daughter, and she asks what will happen with 'Anatole AnatoleVas vasvas Vas the prince?"
+
+The promptAnna Anna (the little Princess
+```
+
+- question 29 tokens, answer 320; TTFT 1934 ms
+- decode 23.08 s = 13.82 tok/s; p50 62 ms, p95 73 ms
+- cache: hits 104775, misses 29241, evictions 29241, cold 69839.10 MB (199.54 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+We need answer question based on TolTolstoy War and Peace passage. Need inspect text for Pierre age when returned to Moscow from abroad. InCHAPTER IX Prince Hippoly<|end_message|><|message_model|><|content_text|>Pierre was ten years old when he returned to Moscow from abroad, according to the passage: “Prince Andrew's sons Anatole andHipHippoly hip Hip polyhip..." Wait—the relevant line is in CHAPTER VII: "At Pierre at the age of ten had been sent abroad with an abbe as tutor, and had remained away till he was twenty. When he returned Moscow Prince Vasili's son? No, the text says: “Prince Andrew ... Prince HipHippolyhip hiphip..." Let me verify exact wording from CHAPTER IX/CHAPTER VII in War and Peace (war of 1805). The passage in CHAPTER VII (War of 1812? Wait this is chapter X after Anna's reception; I need identify the actual Pierre age when he returned to Moscow from abroad Prince Hip hipHippolyhip...<|end_message|><|content_model_end_sampling|>
+```
+
+- question 29 tokens, answer 209; TTFT 1898 ms
+- decode 0.00 s = inf tok/s; p50 64 ms, p95 74 ms
+- cache: hits 69538, misses 21470, evictions 21470, cold 51442.70 MB (215.24 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user asks: "Who was illegitimate son Count Bezukhov?' Who was illegitimate son of Count Bezukhov in Leo Tolstoy<|end_message|><|message_model|><|content_text|>The text doesn't give a first name for this man, but it says he is the stout young man with spectacles and an overcoat who appears at Anna Pavlovas reception. In context Prince Andrew BolAndrew HipHippoly Hiphip poly hippoHippolyte's companion Pierre:
+
+He is Count Bezukhov's illegitimate son — i.e, **Pierre Pierre Prince Vasili? no—he is the young man Monsieur Pierre (the "young stout bearish uncle") whose father Prince Andrew Bolkonski has been told about; he wears a brown dress-coat and spectacles, and Anna Anna Pavlovas hostess calls him 'bear.'
+
+The story does not give his first name or exact family relation beyond Count Bezukhov's illegitimate son, so the only explicit identification is: **Pierre Pierre Prince Andrew Bolkon HipHippolyte?" Wait—Prince Andrew hip polyhippoHippoly Hiphip hippo-a princess? Let me re-read.
+
+The text says: "the vicomte knew the duc personally... The Vicomteached him, and he was an illegitimate son Count Bezukhov's son Pierre Pierre Prince Vasili? No — the text explicitly says this man is 'an illegitimate son of Count BeBezukhov. He had not yet entered
+```
+
+- question 30 tokens, answer 320; TTFT 1987 ms
+- decode 23.55 s = 13.55 tok/s; p50 63 ms, p95 74 ms
+- cache: hits 103318, misses 31082, evictions 31082, cold 74322.14 MB (211.74 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.59 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user asks: Who Princess Andrew Bolkonski's wife? Wait,Prince Andrew bolBolbolAndrew Bolkonski... in BOOK ONE
+
+<|end_message|><|message_model|><|content_text|>Princess MaryBolbolAndrew's wife was little Princess Mary bolbolus (the little Prince VasVasvasili Helene Prince Vashelene daughter of thelittle principalVas vasili). The text says: "My dear prince Andrew," said Anna
+Pavlovna... Wait. Bolkonski is a BolbolBolboltPrince BoAndrew andrew and his wife Princess Mary bolMary bolbolusPrincess BOBolBObolsKbolboldered Prince Vasvasili's daughter Helene the little principalVas vasiliHelene daughter of Prince Andrew? Let Anna Pavlovna said: "My dear prince Andrew,"... in CHAPTER Bol.
+
+The text says “Prince Hippolyte's wife Princess Mary bolBolbolus Mary and Lise Meinen (Princess VasVas Vasvas Hel helenne - the little principal vas vasili daughter he is a aide-decamp of KutuzKutKutbolered Prince BolAndrew Andrew "with respect to him. And Anna AnnaAnna Andrew Old prince's wife Princess Mary bolBolbolusMary and Lise Meinen (Princess VasVas ?vasHel BolBObolsKhelboltPrince vasili daughter he is a aide-decamp of Kutuz kutKutbolered Prince BOAndrew Andrew "with respect to him. And Anna AnnaAnna Andrew Old prince's wife Princess Mary bolBolbolus Mary and
+```
+
+- question 28 tokens, answer 320; TTFT 1882 ms
+- decode 22.57 s = 14.13 tok/s; p50 61 ms, p95 71 ms
+- cache: hits 106973, misses 26659, evictions 26659, cold 63251.85 MB (181.24 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.59 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user asks: Who told the story of the Duc d'Enghien at Anna Mademoiselle... wait, let me re-read CHAPTER V: "<|end_message|><|message_model|><|content_text|>According to **CHAPTER IV (or rather Prince HipHippolyte).** Let me be precise—the vicomte is who tells it.
+
+In Chapter IV, after Anna Pavlovna introduced the Vicomte de Mortemart and then the Abbe Morio, Prince Vasili's daughter Princess Helene was sitting in a circle with HiphipHippoly hip HipHippolyHiphip Hip hip-joint... Let me give you the exact answer.
+
+The vicde dMormorVicomte — i.e **the Vicomte de Mortemart (Prince Anatole's friend/companion Prince VasVasVasili Kuragin's daughter Lise Bolkonskaya? No—it is not exactly that)... The person who tells the story of the duc EngEnghien at Anna AnnaAnnaAnna APavlovna’s soiree was **the Vicomte de Mortemart (VicMormor vic morMor Mormorphevicde-to MORMORTE Mortem.
+
+More precisely, in CHAPTER IV, it is Prince Hip hipHiphiphip Hip hipHippoly VasVasVas Vasili's daughter Lise Bolkonskaya? No: the vicom Vic morMorr VicmorVic morals de dMortemmoralesse... Let me just give the exact answer with my best effort.
+
+The story of duc EngEngEnghie engenghien
+```
+
+- question 39 tokens, answer 320; TTFT 2591 ms
+- decode 23.32 s = 13.68 tok/s; p50 63 ms, p95 74 ms
+- cache: hits 107058, misses 30798, evictions 30798, cold 73862.30 MB (205.17 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.59 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user asks to summarize the conversation between Prince Andrew and Pierre in Andrew's study. Need base on provided text chapter 7/end of previous, but<|end_message|><|message_model|><|content_text|>Prince HipHip hippolyHip polyhippoly Hip poly-Andrew andrew-and Pierre's study talk is short, restrained and somewhat uneasy:
+
+Pierre asks why he should go to war; Prince Andrew says he must go because the life Petersburg offers doesn’t suit him. He jokes that it would be wonderful if no one fights except on conviction, but knows such a world will not come about Prince andrew's tone is weary and somewhat irony-laced. Pierre retort Pierre to the point: he has been educated abroad,Prince Andrew says he must go because Petersburg doesn’t suit him; it would be wonderful if no one fights except on conviction, but such a world will not come about Prince HippolyHip poly hippolyhipPoly Hip-Andrew laughing skeptically. Pierre asks why his father expects the choice and Prince Andrew hints at something he is unsure of.
+
+The conversation reveals that:
+Princess Bolkonskaya's husband (Prince Andrew) has been asked by Anna Pavlovna/Anna Mikhaylovna Drubetsky Princess DruDru betsky? No, but let me check text... The user asks specifically "in Prince Andrew’s study" — the chapter ends before this conversation. In the previous text:
+
+Pierre enters; he sits on sofa, reads Commentaries in
+```
+
+- question 32 tokens, answer 320; TTFT 2104 ms
+- decode 23.10 s = 13.81 tok/s; p50 62 ms, p95 73 ms
+- cache: hits 106353, misses 28815, evictions 28815, cold 68600.58 MB (194.34 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.59 GB
+
