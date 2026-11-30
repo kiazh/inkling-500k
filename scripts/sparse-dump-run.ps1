@@ -8,6 +8,8 @@ param(
     [int]$NPredict = 4,
     [int]$DumpLayer = 5,
     [int]$DumpMinKv = 2048,
+    [string]$Ctk = 'q4_0',
+    [string]$Ctv = 'q4_0',
     [switch]$PreludeOnly,
     [switch]$WaitGpu,
     [int]$Port = 8093,
@@ -29,7 +31,7 @@ $loadPath = Join-Path $logDir 'load.txt'
 $args = @(
     '-m', $model,
     '-c', "$Ctx", '-ngl', '99', '-fa', 'on',
-    '-ctk', 'q4_0', '-ctv', 'q4_0',
+    '-ctk', $Ctk, '-ctv', $Ctv,
     '-b', "$Batch", '-ub', "$UBatch",
     '--no-context-shift', '--jinja', '--metrics', '--slots',
     '--ctx-checkpoints', '0', '-np', '1',
@@ -44,7 +46,7 @@ $env:INKLING_ATTN_DUMP = $dumpDir
 $env:INKLING_ATTN_DUMP_LAYER = "$DumpLayer"
 $env:INKLING_ATTN_DUMP_MIN_KV = "$DumpMinKv"
 if ($PreludeOnly) { $env:INKLING_PRELUDE_ONLY = '1' } else { Remove-Item Env:\INKLING_PRELUDE_ONLY -ErrorAction SilentlyContinue }
-"tag=$Tag ctx=$Ctx n_cpu_moe=$Ncmoe ubatch=$UBatch dump_layer=$DumpLayer prelude_only=$($PreludeOnly.IsPresent)" | Set-Content $loadPath
+"tag=$Tag ctx=$Ctx n_cpu_moe=$Ncmoe ubatch=$UBatch dump_layer=$DumpLayer kv=$Ctk`/$Ctv prelude_only=$($PreludeOnly.IsPresent)" | Set-Content $loadPath
 
 if ($WaitGpu) {
     $waitStart = Get-Date
