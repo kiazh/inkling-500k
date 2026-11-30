@@ -5664,6 +5664,62 @@ Consequence: at the useful 11-12% union the selector is 5.5-7.3%; at a ~30%
 union the KV win shrinks to ~3 ms. The next method must raise selection quality
 at a small union, which is exactly CISA's claim. The mixture track is closed.
 
+## 11:03 - the k-fit union sweep is invalid for a decision; chain stopped [M]
+
+The 4 x 4 sweep ran on the k01-k10 fit and its absolute errors are
+fit-inflated: at the same union, ans-t1000 is 9.43% against 6.42% with the
+matched c30 fit, and ans-t3000 is 20.2% against 5.03%. The k questions are
+opening-of-the-book; their query covariance does not transfer to deep-document
+answer generation. This is a regime shift, not a holdout, and no number from
+that sweep is used for a gate.
+
+The one usable fact is the union knob: the engine's lambda 1.4 makes the
+**actual union ~2x the frac** (0.055 -> 12-13%, 0.10 -> 21-22%, 0.16 -> 32-34%,
+0.25 -> 45-48%). The chain's stated rule (smallest frac with mean <=4.5 and
+worst <=6) had no speed cap, so it chose frac 0.25: mean 2.15% / worst 2.96% at
+**45-48% union**. At 50% density the measured read is 105 GB/s, so 2.4 GB is
+~23 ms plus the 4.4 ms scan - **slower than the 24.5 ms dense path**. The chain
+started a 16-minute QA of a non-viable arm; I stopped it before the dense run
+finished. No QA result is claimed.
+
+Rule fixed before the next run: a frac qualifies only if mean <=4.5, worst
+<=6.0, **and union <=30%** (above that the sparse read loses to dense by the
+density sweep). The next sweep uses the stratified fit-half and fracs
+0.10/0.16, with the union printed beside every error.
+
+## 11:10 - CISA is a no-go; the chunk representation is the limit [M]
+
+CPU pre-screen on the 128K dump (`docs/cisa-prescreen.md`, `scripts/cisa-prescreen.py`,
+commit `7d2659e`): 64 odd queries held out, 1,536 head-query pairs, exact q4
+softmax reference. At a 12.5% union:
+
+| arm | mean err | worst | p90 | cos | margin loss |
+|---|---:|---:|---:|---:|---:|
+| CISA, calibrated index query | 12.368% | 37.726% | 18.423% | 0.9911 | 0.81% |
+| Squeezed, k-means | 10.746% | 31.305% | 14.454% | 0.9933 | 1.77% |
+| **pq88w, our Sigma_q** | **5.507%** | 14.892% | 6.956% | 0.9983 | 0.40% |
+| oracle chunk, true group mass | 7.691% | 13.647% | 9.410% | 0.9971 | -0.06% |
+| exact top-k score oracle | 7.769% | 18.739% | 10.168% | 0.9967 | 0.24% |
+
+At 6.25%: CISA 17.300%, pq88w 8.673%, Squeezed 13.806%, oracle chunk 11.118%.
+
+The decisive row is the **oracle chunk at 7.69%**: even selecting chunks by the
+true group attention mass is 1.9x over the 4.0% gate. The 16-token chunk mean is
+dominated by the common key direction (the same failure recorded for block means
+in `docs/read-selector.md` section 7), and CISA's index-query calibration adds
+4.7 points on top. Its published 512K RULER result (-1.45 at 8x, NVFP4, 2K
+recent) is not this metric and does not survive an all-head output-error gate.
+
+Selector frontier at 11-12.5% union, all measured on our data: **pq88w 5.5%**,
+oracle chunk 7.7%, Squeezed 10.7%, CISA 12.4%, Quest 12.6%, Attention Matching
+14-17%, 2-bit/3-bit KV 12-24%. No tested selector reaches 4.5%. The 1-point gap
+is the tail, and it is now the binding quality term for sparse KV.
+
+Next methodology candidate: RazorAttention (per-head retrieval/local split, one
+compensation token). CPU pre-screen: per-head remote attention mass on the same
+dump; if >=50% of heads are local, the split is worth an engine A/B. CISA is
+dropped from the GPU queue.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
