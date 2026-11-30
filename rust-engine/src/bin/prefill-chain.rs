@@ -1524,6 +1524,9 @@ struct CtrlGpu {
     apply: [Pipe; 4],
     msg_p1: [Pipe; 4],
     msg_p2: [Pipe; 4],
+    /// The per-j message-query rows. Kept so a caller can rebuild the msg pipe
+    /// against different `dpost` buffers (the per-j scratch path).
+    msg_q: [Buf; 4],
 }
 
 struct HeadGpu {
@@ -1958,6 +1961,7 @@ impl LayerGpu {
                 apply: apply.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
                 msg_p1: msg_p1.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
                 msg_p2: msg_p2.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                msg_q: msg_rows.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
             })
         } else { None };
         // The m==1 branch below keeps attn_prefill_1; this is the m>1 global

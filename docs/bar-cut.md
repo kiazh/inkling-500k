@@ -147,3 +147,137 @@ Expected: -240 barriers = 240 x 3.7 us = **0.89 ms/token [A]** at the
 project's measured barrier floor; the full -336 is 1.24 ms [A] and needs the
 fused j=3 kernel. The 500K p50 gate is 78 -> 76-77 ms if the barrier cost is
 the only change, but the token A/B is the only thing that can confirm it.
+
+---
+
+# Implementation: per-j control scratch (branch `bar-scratch`, worktree `barscratch`)
+
+Status: **implemented and built, not run.** Base `d83e8d1`. The card is free but other
+gates own it; no GPU binary was launched.
+
+## What changed
+
+| file | change |
+|---|---|
+| `rust-engine/src/bin/prefill-chain.rs` | `CtrlGpu` keeps `msg_q: [Buf; 4]` so the msg pipe can be rebuilt against a different `dpost` |
+| `rust-engine/src/bin/serve-500k.rs` | `CtrlScratch` (7 buffers x 3 j, 112 KB), `CtrlPipes` (per-layer pipes + 12 scratch DMats), `build_ctrl_scratch`, `build_ctrl_pipes`, `record_ctrl_grp`, `CtrlDiff`/`ctrl_diff_compare`, `--ctrl-diff`, `INKLING_CTRL_SCRATCH` |
+
+Default is the scratch path; `INKLING_CTRL_SCRATCH=0` runs the old serial path in the same
+binary. The j=3 FFN control is untouched: it runs after the FFN mix, reads the `dfin` that
+mix wrote, and cannot share the j=0..2 group.
+
+## The grouping, and why every barrier is still a true RAW
+
+```
+j=0..2: msg[j] -> dpost[j],  dmix row j -> dfin[j]        -> barrier (RAW: pair/down/apply read both)
+j=0..2: pair[j] -> dinv[j],  down_cur -> dctrld[j], down_msg -> dctrld2[j] -> barrier (RAW: add reads the 64-wide pair)
+j=0..2: add[j] in place on dctrld[j]                      -> barrier (RAW: gain/forget read dctrld[j])
+j=0..2: gain[j] -> dfn[j], forget[j] -> dffnout[j]        -> barrier (RAW: apply reads both)
+j=0..2: apply[j] reads dfin/dpost/dfn/dffnout/dinv, writes dnq/dnk/dnv -> barrier (consumer: pre_rest_v)
+```
+
+The cross-j WARs are what the scratch removes: `dpost`, `dfin`, `dctrld`, `dctrld2`,
+`dinv`, `dfn`, `dffnout`. Nothing else is shared between j's: the weights are per-j, the
+output planes are one per j, and `add` is in place on its own `dctrld[j]`.
+
+Hazards checked one by one before writing the code:
+
+- `msg` reads the state blocks and `msg_q`, writes only `dpost` (the pipe binds
+  `[s3, s2, dummy, dummy, dummy, msg_q[j], dpost]`) — it does not read `dfin`.
+- `pair` reads `dfin,dpost`, writes `dinv`; `down_cur/down_msg` read the same two, write
+  `dctrld/dctrld2`. No member of stage 2 reads another's write.
+- `add` reads and writes `dctrld[j]`; the shader is one output element per invocation
+  reading the same index of two inputs, so in-place is safe within the dispatch (it was
+  in place before too).
+- `apply` reads `cur = dfin[j]` and `msg = dpost[j]`, which is why those two must be per-j
+  and must survive stages 1..5.
+- Stage 5 writes `dnq/dnk/dnv`, one plane per j, never aliased.
+- The j=3 chain overwrites the shared `dpost/dfin/dctrld/dctrld2/dinv/dfn/dffnout`
+  wholesale (stage 1 writes before anything reads), so its behaviour is unchanged.
+- `record_ctrl_grp` is entered only when `m == 1` and `dv.ctrl` is non-empty; m>1 falls
+  back to the serial path. The scratch DMats are built with `dense_mat`, same kernel
+  selection as the shared ones.
+
+## Barrier accounting as emitted
+
+Counted mechanically in the built source (`gpu.barrier(cmd)` inside each function):
+
+| path | barriers per ctrl visit | x 24 visits |
+|---|---:|---:|
+| before: `record_ctrl_v` x 3 j (5 each) + outer | 16 | 384 |
+| after: `record_ctrl_grp` (5) + outer | 6 | 144 |
+| **saving** | **10** | **240** |
+
+The j=3 chain (6/visit through `record_ctrl`, or 5 with `INKLING_FAST_FFNCTRL`) and its
+share of the 528 are untouched, as the design said.
+
+## `--ctrl-diff`
+
+Runs one real 16K token (`load_ckpt("c0", 16384)`, `record_token` at 16384). At every ctrl
+visit it runs the serial path first, copies `dnq/dnk/dnv` to dump slot `[vi][0]`, barriers,
+runs the grouped path, copies to slot `[vi][1]`. The control block is pure w.r.t. its
+inputs (`dmix` and the four state blocks), so both paths see identical inputs. After the
+token the host compares the two slots per visit and plane, byte for byte, and prints
+`bits_diff` and `max_abs` (0/0 expected).
+
+Cost when off: zero (one extra bool parameter). When on: the control block runs twice and
+48 x 2 x 3 x 9 KB = 2.6 MB is copied.
+
+## Build
+
+```
+CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_BUILD_JOBS=1 cargo build --release --bin serve-500k \
+  --target-dir C:\Users\kiash\inkling-500k-wt\barscratch\target-bars
+```
+`Finished in 21.5s`, 0 errors. (Plain -O3 OOMs rustc on this box, as the task noted.)
+
+## Gates
+
+1. `--ctrl-diff` on the 16K c0 checkpoint: every line `bits_diff 0  max_abs 0.000e+0`,
+   last line `... 24 ctrl visits x 3 planes, 0 differ -> PASS`.
+2. 64-token 16K transcript identical with the scratch path on vs `INKLING_CTRL_SCRATCH=0`,
+   same seed.
+3. 500K paired p50: current sustained two-pass 78 ms; expected 78 -> 76-77 ms if the
+   measured 3.7 us/barrier floor holds (-240 x 3.7 us = 0.89 ms [A, projected]). Not a claim
+   until the A/B reads it.
+
+
+## G1 fix: `--ctrl-diff` uses the run's checkpoint, not `c0`
+
+The first G1 run panicked before any comparison:
+
+```
+checkpoint c0: source stride 1024, target stride 16711, n_keys 16384
+thread 'main' panicked at src\bin\serve-500k.rs:394:35:
+range end index 1966080 out of range for slice of length 1390592
+```
+
+`c0` is a **1,024-key prefix** checkpoint (`kv48-c0-s05.bin` = 1,390,624 B = 32 header
++ 2 x 655,360 K/V + 79,872 history), so `load_ckpt("c0", 16384)` reads row 1,310,720 of a
+1,390,592-byte payload. The hardcoded tag was the bug, not the diff.
+
+Fixed in `--ctrl-diff`: it now loads `&ckpt_tag` at `ctx` - the checkpoint the chain was
+built for - and records the token at `pos = ctx`, with the embedding token `doc_ids[ctx]`.
+For the 16K gate that is `--ckpt-tag q16d1 --ctx 16384`, i.e. exactly the checkpoint the
+normal QA run uses. No `c0` reference remains in the mode.
+
+**Cwd note (measured, not a guess):** the engine reads `../fixtures/prompt-500k.ids`
+relatively, so a worktree binary must be launched with the *main* `rust-engine` as cwd (or
+with that file copied next to the worktree). The corrected command below does that.
+
+### Corrected G1
+
+```powershell
+Set-Location C:\Users\kiash\inkling-500k\rust-engine
+C:\Users\kiash\inkling-500k-wt\barscratch\target-bars\release\serve-500k.exe `
+  ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag q16d1 --ctx 16384 --no-wht `
+  --plan ..\fixtures\serve-500k-expert-plan.txt `
+  --questions ..\fixtures\qa-gt16k-serve.tsv `
+  --skip-fast-check --ctrl-diff
+```
+
+Expected: 72 lines (`24 ctrl visits x 3 planes`) each with `bits_diff 0  max_abs 0.000e+0`,
+then `ctrl-diff: 24 ctrl visits x 3 planes, 0 differ, worst 0.000e+0 -> PASS`.
+
+Rebuilt at opt-level 2 after the fix: `Finished in 21.53s`, 0 errors.
