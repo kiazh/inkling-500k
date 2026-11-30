@@ -11,8 +11,8 @@
 The user
 ```
 
-- question 23 tokens, answer 2; TTFT 1781 ms
-- decode 0.08 s = 11.89 tok/s; p50 67 ms, p95 67 ms
+- question 23 tokens, answer 2; TTFT 1780 ms
+- decode 0.08 s = 11.84 tok/s; p50 68 ms, p95 68 ms
 - cache: hits 8832, misses 768, evictions 168, cold 1850.81 MB (71.19 MB/tok)
 - KV +0.06 MB, end pos 500020; allocated 13.12 GB
 
