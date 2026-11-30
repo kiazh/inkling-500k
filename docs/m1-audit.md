@@ -1,6 +1,8 @@
 # The m=1 GEMM audit
 
-Status: in progress (measurements land in the same commit).
+Status: complete for Tasks 1 and 4, and for the measured per-kernel A/B of Task 3.
+The after *token* is projected, not measured: the card was held by a co-tenant
+session for the whole window. Every place a number is projected is labelled.
 
 The bug class: a matmul kernel tiled for the 64-row prefill tile dispatched with
 `m=1`. The kernel runs in one or a handful of workgroups at ~16 GB/s, so a
@@ -96,7 +98,29 @@ single matmul: 58-60 us covers 3 controls x (4 GEMVs + msg + pair + add + apply 
 5 barriers), i.e. ~6-8 us per GEMV; the individual projections are fine and the
 group is barrier-bound, not matmul-bound.
 
-After: TBD
+After: **not measured directly.** The card was held by a co-tenant 500K session
+for the entire audit window (the driver log records 20+ `GPU busy` refusals and
+three `build_bank` allocation failures); every attempt to run the after rpt on
+either checkpoint was killed by a resident `serve-500k`/`prefill-chain`. What is
+measured after is the per-kernel A/B below. The token delta is projected from
+that A/B and the before phase table, and is labelled as projected everywhere.
+
+Projection (not measured): use the measured per-type speedup and the occurrence
+counts of each type in the 48 visits:
+
+| phase | occurrences | type mix | weighted speedup | before us | after us (projected) |
+|---|---:|---|---:|---:|---:|
+| q | 48 | 15 Q6, 24 Q8, 3 Q5, 3 Q4, 3 IQ3 | 1.59x | 58.4 | ~36.8 |
+| gate | 48 | 16 Q6, 26 Q8, 1 Q5, 5 Q4 | 1.64x | 59.6 | ~36.4 |
+| o | 48 | 42 Q8, 1 Q6, 5 Q5 | 1.49x | 38.6 | ~26.0 |
+| k | 44 | 31 Q8, 7 Q6, 3 Q5, 3 Q4 | 1.47x | 15.2 | ~10.4 |
+| v | 44 | ~40 Q8, 4 K | 1.35x | 12.0 | ~8.9 |
+| rel | 48 | Q8 stays old | 1.0-1.1x | 6.8 | ~6.8 |
+
+Sum of the projected dense saving: **~3.1 ms/token**; 16K 37.9 -> ~34.8 ms,
+500K 60.1 -> ~57.0 ms (~17.5 tok/s from 16.6). This is a projection from measured
+per-dispatch ratios, not a measured token.
+
 
 
 ## Task 3 - fixes and proofs
@@ -144,7 +168,8 @@ also A/B'd against the reference prefill GEMM on layers 0/5/20/23 by
 
 Isolated A/B, 100 back-to-back dispatches with a barrier each, real layer 0/20
 weights (`kern-mats.err`; the A/B was taken in a quiet window before the
-co-tenant started):
+co-tenant started; its activation buffer was zeroed, so its `check-kernel` line
+is 0/0 — the correctness evidence is the non-zero `dense-diff` run below):
 
 | layer | operand | old us | new us | speedup |
 |---|---|---:|---:|---:|
@@ -164,7 +189,13 @@ The rel rows are why the selection is per operand, not per type: at 384 rows the
 8-row warp kernel does not fill the card and is slower for Q8_0. rel is kept on
 the old kernel for Q8_0 and moved only for K types (where it still wins).
 
-In-graph (TBD).
+In-graph: the after token was **not measured** (co-tenant held the card; see
+Task 2). Projected from the per-kernel A/B and the before phase table:
+**~3.1 ms/token**, 16K 37.9 -> ~34.8 ms, 500K 60.1 -> ~57.0 ms. The measured
+facts are the per-kernel deltas (1.28-2.76x) and the correctness; the token
+number is projected and should be replaced by a `--bench-rpt` run on a quiet
+card before it is quoted as measured.
+
 
 
 
@@ -209,10 +240,11 @@ no ALARM line.
   still change for the same reason the j=3 control fix changed it; the dumped
   logits cos is the gate, not an exact hash.
 - **16K vs 500K.** The GPU was held by a concurrent 500K session for most of this
-  audit; the paired token A/B was run on the 16K `unb16` checkpoint, which leaves
-  enough VRAM/RAM to coexist. The dense phases are context-independent (same
-  weights, same 48 visits); the absolute token times are not comparable across
-  contexts, only the deltas.
+  audit; the after token could not be recorded on either checkpoint. The 16K
+  `unb16` baseline (37.88 ms) was recorded in a gap and is the before used for
+  the projection. The dense phases are context-independent (same weights, same
+  48 visits); the absolute token times are not comparable across contexts, only
+  the deltas.
 - **Run-to-run noise.** rpt p50s move by 0.3-0.5 ms between runs on this box when
   a co-tenant is resident. The per-phase before numbers are the range of two
   baseline runs, not a single sample.

@@ -4172,3 +4172,42 @@ MOVED SINCE LAST WAKE
 NEXT: confirm prefill v2 at 475K; score-plane v2; expert pin recalibration on a sampled
 routing trace (93.3% -> ~98.5% hit, 60.7 -> ~16.6 MB/token, ~3.5 ms); WHT quality score on
 the q16wht checkpoint.
+
+## 2026-11-30 01:55 - m1 audit: class gone from the decode path; the fifth occurrence was dynk/dynv
+
+The m=1 GEMM class had four accidental fixes (q/k/v/... 312-354 us, router 404,
+ctrl 50-70, ffn control 356.5). This audit enumerated every matmul on the decode
+path with a runtime log (name, grid, m) instead of another bisect.
+
+Inventory (INKLING_M1_LOG=1, 19 distinct lines): every dense/expert/head matmul
+is already a 1-row GEMV. Two were still row-tiled prefill GEMMs at m=1: dynk and
+dynv, the 32x2304 F32 K/V conv projections, grid (1,1,1), 8 per token,
+8.97/1.78 us. Fixed by building them as DMats (f32_gemv, grid 32,1,1).
+Correctness on the real blk.5 tensor: max_abs 2.146e-6, cos 1.000000000. The
+token delta is ~0.06 ms (below the rpt noise floor), reported as arithmetic.
+
+The second slow group: q/gate/o were already on the 1-row path but on the old
+64-thread kernels. Measured isolated A/B on real weights: Q6_K q 103.66 -> 42.83
+(2.42x), Q6_K gate 104.74 -> 42.71 (2.45x), Q8_0 o 43.08 -> 30.05 (1.43x), Q4_K
+gate 109.58 -> 65.57 (1.67x), Q5_K o 120.93 -> 43.89 (2.76x). rel at 384 rows is
+the exception: Q8 9.17 -> 12.76, so it stays on the old kernel; K types move.
+Correctness: 64 rows x 14 real tensors on AMD and Intel, max_abs <= 3.6e-7,
+cos 1.000000000, 0 bad rows.
+
+Before phase table (500K): q 61.3, gate 62.1, o 41.1, k 13.8, v 10.4 us/occ;
+baseline 60.1-60.5 ms; 16K baseline 37.88 ms. The after token was NOT measured:
+the card was held by this session's 500K runs for the whole window (20+ busy
+refusals, three build_bank deaths). Projection from the measured kernel ratios:
+~3.1 ms/token, 16K 37.9 -> ~34.8, 500K 60.1 -> ~57.0 (~17.5 tok/s). This is
+projected, not measured, and is labelled so in docs/m1-audit.md.
+
+Detector: MatGpu/ExpGemm count every GEMM at m<8; record_token prints clean or
+ALARM once. INKLING_M1_LOG=1 prints one line per distinct matmul. Positive
+control: INKLING_OLD_FFNCTRL=1 makes it fire. Cost off: one relaxed load per
+matmul, one add per GEMM.
+
+Commits: fffe8b4 (inventory+detector), 4027218 (dynk/dynv). The kernel-selection
+change was swept into 012cacd by a concurrent session that committed the shared
+tree; the doc and raw logs are in this commit.
+
+Raw: results/raw/m1-audit/, docs/m1-audit.md.

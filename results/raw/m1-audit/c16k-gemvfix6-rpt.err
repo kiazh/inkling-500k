@@ -2,18 +2,18 @@ answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] t
 == serve-500k: 1 questions, doc 16384, max_keys 16695, decode 256 ==
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
-  chain ready 8.0 s, allocated 1.48 GB
+  chain ready 2.0 s, allocated 1.48 GB
   bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
-  bank: 4 / 24 layers, host store 0.57 GB, 7 s
-  bank: 8 / 24 layers, host store 1.14 GB, 11 s
-  bank: 12 / 24 layers, host store 1.85 GB, 15 s
-  bank: 16 / 24 layers, host store 2.39 GB, 17 s
-  bank: 20 / 24 layers, host store 3.21 GB, 20 s
-  bank: 24 / 24 layers, host store 4.00 GB, 22 s
-  bank ready: 4.00 GB host store written, 22 s
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 14 s
+  bank ready: 4.00 GB host store written, 14 s
   two-pass attention: scores 1.6 MB, blocks 66, chunks 3
   two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
-  total setup 32.0 s, allocated 10.58 GB
+  total setup 15.8 s, allocated 10.58 GB
 == loading unb16 (16384 tokens) ==
   checkpoint unb16: source stride 32768, target stride 16695, n_keys 16384
 Error: C:\Users\kiash\inkling-500k\results\raw\prefill-chain\kv48-unb16-s00.bin predates the KV WHT rotation (basis 0); re-prefill it
