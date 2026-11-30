@@ -6030,6 +6030,24 @@ time change is either below p50 resolution (SWA, the 0.89 ms barrier scratch)
 or quality-blocked (fused 7/10, sparse 20/30, fast kernels 9/10). The only
 >1 ms lever left is the m=4 verify build, whose arithmetic is 1.39x.
 
+## 12:25 - two worktree traps, now closed in the harness [M]
+
+The barrier scratch built clean (`bar-scratch`, `4b20d50`) with the counted
+delta **528 -> 288 control barriers (-240)** and a hazard review of all five
+stage groups. Its first G1 did not reach the diff, for two harness reasons that
+will bite every future worktree run:
+
+1. **Worktrees have no `fixtures/`** (gitignored), and the engine reads
+   `../fixtures/prompt-500k.ids` relative to cwd. Run worktree binaries with
+   the main `rust-engine` as cwd, or copy that file into the worktree.
+2. **`c0` is a 1,024-key prefix, not a 16K checkpoint** (1,390,624 B). The
+   `--ctrl-diff` path hardcoded `load_ckpt("c0", 16384)` and overflowed the V
+   plane at the same offsets C fixed for SWA. The fix is to use the tag-driven
+   checkpoint (q16d1/16384) and, generally, never load c0 as 16K.
+
+Neither is a kernel result. The barrier G1 is queued after A rebuilds; the
+SWA branch already carries the guard and passed its own gates.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
