@@ -5881,6 +5881,28 @@ Gates (not run): `--check-swa` max_abs 0 / cos 1.0 on one visit; 64-step 16K
 `INKLING_SWA_COPY=1` vs unset with `scripts/swa-ring-compare.py` (every step
 max_abs 0, cos >= 0.99999); then 16K QA 10/10.
 
+## 12:20 - 67 ms was a cool-state number; sustained two-pass 78, fused 71 [M]
+
+Eight clean paired runs (setup 14.3-14.6 s, bank 12 s), both orders:
+
+| arm | p50, four runs |
+|---|---|
+| two-pass (default) | 78, 78, 78, 78 |
+| fused | 71, 71, 71, 71 |
+
+The two-pass 78 text is **byte-identical** to the 67 ms baseline, so the
+computation did not change: the 16% is machine state (sustained load /
+thermals after hours of co-tenant runs), not a code difference. The honest
+current numbers are **default 78 ms / 12.8 tok/s** and **fused 71 ms / 14.1
+tok/s**; 67 / 14.45 is a cool-state best and must not be quoted as current.
+Decisions use same-window pairs, never cross-time absolutes.
+
+Fused is a real **-7 ms (-9%)** in the sustained state, order-independent. It
+is not bit-exact: its 500K greedy transcript diverges from two-pass at word 9
+(online softmax; attention cos 1.0, max_abs 2.4e-6). The 3-seed 16K QA is
+running at the full 5.10 GB bank; the gate is >=9/10 and not below two-pass on
+any seed.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,

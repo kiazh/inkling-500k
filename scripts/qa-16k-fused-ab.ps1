@@ -15,7 +15,11 @@
 #   25-26/30 is undecided (do not land); <=24/30 keeps two-pass.
 param(
     [string[]]$Seeds = @('11400714819323198485', '13787848793156543929', '10723151780598845931'),
-    [int]$Retries = 2
+    [int]$Retries = 2,
+    # Empty = the engine default (5.10 GB bank). Set only to coexist with a
+    # co-tenant; the QA score does not depend on the bank, the wall time does.
+    [string]$BankGB = '',
+    [string]$TailSlots = ''
 )
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
@@ -37,8 +41,8 @@ function Run-Arm([string]$name, [string]$seed, [string[]]$extra) {
     $stdout = Join-Path $Raw "qa-16k-$tag.out"
     for ($try = 1; $try -le $Retries; $try++) {
         Log "run $tag try $try vram_before=$(VramGB) GB"
-        $env:INKLING_BANK_GB = '0.8'
-        $env:INKLING_TAIL_SLOTS = '12'
+        if ($BankGB) { $env:INKLING_BANK_GB = $BankGB }
+        if ($TailSlots) { $env:INKLING_TAIL_SLOTS = $TailSlots }
         $argv = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'q16d1', '--ctx', '16384',
             '--plan', $Plan, '--questions', $Qs, '--decode', '320',
             '--think-budget', '32', '--temp', '0.6', '--top-p', '1.0', '--effort', 'high',
