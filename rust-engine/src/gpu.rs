@@ -11,16 +11,56 @@ pub static DISPATCHES: AtomicU64 = AtomicU64::new(0);
 pub static BARRIERS: AtomicU64 = AtomicU64::new(0);
 pub static BARRIERS_SKIPPED: AtomicU64 = AtomicU64::new(0);
 pub static COPIES: AtomicU64 = AtomicU64::new(0);
+/// Host->device bytes pushed through upload()/upload_range(). Whole-tensor
+/// uploads happen once at setup; a decode token that re-reads a weight from
+/// host would show up here, so this is the residency probe.
+pub static H2D_BYTES: AtomicU64 = AtomicU64::new(0);
+pub static H2D_CALLS: AtomicU64 = AtomicU64::new(0);
+/// Device->host bytes pulled through download()/download_range().
+pub static D2H_BYTES: AtomicU64 = AtomicU64::new(0);
+/// Bytes copied by a recorded command from a HOST_VISIBLE buffer (PCIe read
+/// by the GPU). Distinct from upload(): no CPU-side copy is involved.
+pub static H2D_COPY_BYTES: AtomicU64 = AtomicU64::new(0);
+/// Bytes copied by a recorded command into a HOST_VISIBLE buffer.
+pub static D2H_COPY_BYTES: AtomicU64 = AtomicU64::new(0);
+/// Allocation by memory class. `create_buffer(.., host=false)` demands
+/// DEVICE_LOCAL; `host=true` demands HOST_VISIBLE and prefers system RAM.
+pub static DEVICE_LOCAL_BYTES: AtomicU64 = AtomicU64::new(0);
+pub static HOST_VISIBLE_BYTES: AtomicU64 = AtomicU64::new(0);
 /// Dispatch + copy + fill counter. A barrier with no work enqueued since the
 /// previous barrier protects nothing, so `barrier()` drops it.
 pub static WORK: AtomicU64 = AtomicU64::new(0);
 pub static LAST_WORK: AtomicU64 = AtomicU64::new(0);
+
+pub fn h2d() -> (u64, u64) {
+    (H2D_BYTES.load(Ordering::Relaxed), H2D_CALLS.load(Ordering::Relaxed))
+}
+
+pub fn d2h() -> u64 {
+    D2H_BYTES.load(Ordering::Relaxed)
+}
+
+pub fn h2d_copy() -> u64 {
+    H2D_COPY_BYTES.load(Ordering::Relaxed)
+}
+
+pub fn d2h_copy() -> u64 {
+    D2H_COPY_BYTES.load(Ordering::Relaxed)
+}
+
+pub fn mem_class() -> (u64, u64) {
+    (DEVICE_LOCAL_BYTES.load(Ordering::Relaxed), HOST_VISIBLE_BYTES.load(Ordering::Relaxed))
+}
 
 #[derive(Clone, Copy)]
 pub struct Buf {
     pub buffer: vk::Buffer,
     pub memory: vk::DeviceMemory,
     pub size: u64,
+    /// True when this buffer lives in HOST_VISIBLE system RAM (the expert host
+    /// store, the x0/logits mailboxes). A command-buffer copy out of one of
+    /// these is a PCIe transfer even though no upload() call is involved.
+    pub host: bool,
 }
 
 pub struct Pipe {
@@ -237,7 +277,12 @@ impl Gpu {
         unsafe { self.device.bind_buffer_memory(buffer, memory, 0)? };
         ALLOCATED.fetch_add(req.size, Ordering::Relaxed);
         LIVE.fetch_add(1, Ordering::Relaxed);
-        Ok(Buf { buffer, memory, size })
+        if host {
+            HOST_VISIBLE_BYTES.fetch_add(req.size, Ordering::Relaxed);
+        } else {
+            DEVICE_LOCAL_BYTES.fetch_add(req.size, Ordering::Relaxed);
+        }
+        Ok(Buf { buffer, memory, size, host })
     }
 
     pub fn destroy_buffer(&self, b: &Buf) {
@@ -301,6 +346,8 @@ impl Gpu {
 
     pub fn upload(&self, dst: &Buf, data: &[u8]) -> Result<()> {
         assert!(data.len() as u64 <= dst.size);
+        H2D_BYTES.fetch_add(data.len() as u64, Ordering::Relaxed);
+        H2D_CALLS.fetch_add(1, Ordering::Relaxed);
         let reuse = data.len() as u64 <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
@@ -324,6 +371,8 @@ impl Gpu {
 
     pub fn upload_range(&self, dst: &Buf, offset: u64, data: &[u8]) -> Result<()> {
         assert!(offset + data.len() as u64 <= dst.size);
+        H2D_BYTES.fetch_add(data.len() as u64, Ordering::Relaxed);
+        H2D_CALLS.fetch_add(1, Ordering::Relaxed);
         let reuse = data.len() as u64 <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
@@ -348,6 +397,7 @@ impl Gpu {
     }
 
     pub fn download_range(&self, src: &Buf, offset: u64, size: u64) -> Result<Vec<u8>> {
+        D2H_BYTES.fetch_add(size, Ordering::Relaxed);
         let reuse = size <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
@@ -378,6 +428,7 @@ impl Gpu {
     }
 
     pub fn download(&self, src: &Buf, size: u64) -> Result<Vec<u8>> {
+        D2H_BYTES.fetch_add(size, Ordering::Relaxed);
         let reuse = size <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
@@ -531,6 +582,12 @@ impl Gpu {
     pub fn cmd_copy(&self, cmd: vk::CommandBuffer, src: &Buf, src_off: u64, dst: &Buf, dst_off: u64, size: u64) {
         COPIES.fetch_add(1, Ordering::Relaxed);
         WORK.fetch_add(1, Ordering::Relaxed);
+        if src.host && !dst.host {
+            H2D_COPY_BYTES.fetch_add(size, Ordering::Relaxed);
+        }
+        if dst.host && !src.host {
+            D2H_COPY_BYTES.fetch_add(size, Ordering::Relaxed);
+        }
         unsafe {
             self.device.cmd_copy_buffer(cmd, src.buffer, dst.buffer, &[vk::BufferCopy {
                 src_offset: src_off,
