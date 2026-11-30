@@ -3218,3 +3218,40 @@ is a follow-up in the same `fn main`. Nothing serve calls changes. The 0.218
 tok/s 500K decode and its War-and-Peace continuation are geometry-matched runs
 (run71 finite top5, ids detokenize to `decode500-fixed.txt`), so neither
 historical number came from this path. Details: `docs/decode-opt.md`.
+
+## 2026-11-29 - Bonsai 2.5 27B assessed for 500K: KV is 4x ours, verdict (c)
+
+Third-party model check, CPU/web only, no GPU touched. Artifacts: Qwen3.8-27B `config.json`,
+the Bonsai GGUF tree and header, model card, whitepaper. Full write-up `docs/bonsai-eval.md`.
+
+**It cannot hold 500K, and the word "lossless" is not theirs.** It appears nowhere on
+prismml.com, in the card, or in the whitepaper; their own table is 82.12 vs 84.32 general
+(16 benchmarks) and **76.0 vs 78.0 on AA-LCR**, the one long-document benchmark (72-115K
+tokens, multi-doc, no tools). AA-LCR is the mildest gap they report and the closest proxy to
+our use case - credit for that - but nothing above 115K was measured at all, and native
+context is **262,144**, so 500K is a 2x YaRN extrapolation they never evaluated.
+
+The binding constraint is KV geometry, not weights. 64 layers, **16 full-attention** (period 4,
+`full_attention_interval: 4`) with **4 KV heads x head_dim 256**: `16*4*256*2 = 32,768` values
+per token, exactly **4.00x** Inkling's measured 8,192 (18.00 MiB / 4096 tok @ q4_0 = 4,608 B/tok).
+At 500K: **9.22 GB @ q4_0**, 8.19 GB @ 4 bits, 32.77 GB @ f16. Weights (5.994 GB dense, all
+touched every token, no expert paging) + 500K KV + 0.15 GB GDN state + 0.6 GB compute =
+**15.96 GB** against the 9.39 GB device ceiling we measured at 500K. It does not fit VRAM, and
+15.2 GB of payload does not fit 16 GB RAM either. To hold 500K in a 2.65 GB budget the KV would
+have to run at **1.29 bits/value** - below anything that preserves retrieval. That is the wall.
+
+Deployment is worse than the marketing implies. Stock llama.cpp does support `qwen35` and the
+rotated basis (`prism.hadamard`, `llama_mul_mat_hadamard`, `gated_delta_net_f32_d128`), but the
+1.76 bpw file is TQ1_0 and the fork's Vulkan backend has **zero TQ1_0 kernels** (`TQ2_0`/`Q2_0`
+are present). RX 6700 is gfx1031 with no official ROCm, so Vulkan is our only path and the
+smallest runnable file is Q2_0 at **7.673 GB** -> **~52K context**. Writing TQ1_0 Vulkan kernels
+ourselves buys ~144K. Either way it is 10-29% of target, and it needs a new kernel stack
+(Hadamard transform, GDN scan, ternary Vulkan matmul, 256-dim-head attention) on top of a
+forward pass that just reached parity at 4,096.
+
+Verdict **(c)**: stay on Inkling. Only untested path to 500K would be sparse key selection over
+the 16 dense-attention layers, cutting residency to 29% - unmeasured, no kernel reuse, and the
+prize is a model 2.20 points behind its own FP16 parent. Not a reason to switch.
+
+One artifact inconsistency worth recording: the whitepaper says 82.3 / 84.4, but its own
+per-benchmark table averages to 82.12 / 84.32 (the card's figures). Use the card's.
