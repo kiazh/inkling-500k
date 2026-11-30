@@ -331,29 +331,43 @@ The bank plan is now the default and it is deterministic: `BANK_BUDGET =
 |---|---|
 | 500K decode | **67-68 ms p50 / 14.29-14.45 tok/s** [M, 2 runs] |
 | bytes/token | 8.35 GB -> 123 GB/s effective = **38%** of 320 |
-| attention | **45.2 ms, 66%** of the token |
-| dense + head + experts | 11.94 + 2.02 + 2.4 = 16.4 ms |
+| attention | **~26 ms, 38%** of the token (5.97 GB at 228-247 GB/s) |
+| dense + head | 11.94 + 2.02 = 13.96 ms |
+| FFN (compute + expert reads) | ~7.5 ms |
 | barriers | 1,915 x 3.7 us ~= 7.1 ms |
+| residual (control, router, norms, copies) | ~13 ms, phase sweep queued |
 | quality | logits hashes and all 64 answer tokens identical to the pre-bank reference |
+
+**Correction 10:35.** The 45.2 ms attention row was a contended-run artifact
+(5.65 ms/visit against a clean 3.12); three in-graph measurements agree at
+24.8-26.9 ms. See `docs/attn-bytes-audit.md`. Attention is still the largest
+single term, but it is not two-thirds of the token.
 
 This supersedes the 84 ms / 11.32 row: that was a **1.6 GB** bank held by an
 `INKLING_BANK_MB` override, not this plan. The 3.73 GB freed by `e6f45d3` is
 what made the default 5.10 GB plan fit.
 
-The target arithmetic has changed shape. Non-attention is 23.5 ms, so **50
-tok/s (20 ms) cannot be reached by attention alone**. The measured sparse KV
-term is 11.1 ms; landing it at 11.34% union gives ~34 ms / 29 tok/s [P]. The
-next terms after that are barriers (7.1 ms) and dense (11.94 ms, already at the
-140 GB/s plateau).
+The target arithmetic has changed shape. Non-attention is ~42 ms, so **50
+tok/s (20 ms) requires the non-attention block to halve**, not attention alone.
+The measured sparse KV term is 11.1 ms; landing it at 11.34% union gives ~53 ms
+/ 18.9 tok/s [P]. Fused attention gives ~58 ms / 17.2 tok/s [P] from a measured
+10 ms delta. The next terms after that are the ~13 ms residual, barriers
+(7.1 ms) and dense (11.94 ms, already at the 140 GB/s plateau).
 
 Queue, revised:
 
-1. **Sparse KV quality**: Sigma_mix = alpha*Sigma_doc + (1-alpha)*Sigma_ans on
-   held-out queries, gate mean <=4.5% with the worst query reported; then
-   `--sel-gpu` with a 3-seed QA run. This is the only path to <30 ms.
-2. **Fused attention re-test at the 5.10 GB bank**: the 87 vs 77 ms in-graph
-   result was measured at a 1.6 GB bank under contention. Gate: QA >=9/10 and
-   p50, not cos alone.
+1. **Fused attention is 10 ms, gated on QA, not on speed.**
+   `results/raw/combined-ab/` has identical-build pairs: two-pass 2,912
+   dispatch / 1,891 barrier / **87 ms**, fused 2,896 / 1,875 / **77 ms**. The
+   code comment at `serve-500k.rs:4758-4762` has the arms swapped; fused is
+   the faster arm. Gate: 3-seed 16K QA >=9/10 and not below two-pass on any
+   seed, then one 500K token A/B. Do not land on the single-seed 8/10.
+2. **Sparse KV quality**: no alpha reaches 4.5%. The honest answer-regime
+   curve at frac 0.055 with a 28% stripe holdout is 3.81-7.28% (mean 5.93), and
+   a global mixture is worse (alpha 0.5 gives 23.5% on ans-t3000). The lever is
+   the union, not the metric: `scripts/sel-frac-sweep.ps1` maps error vs frac;
+   pick the smallest frac with mean <=4.5% and worst <=6.0%, then the 500K gate
+   `scripts/qa-500k-ab.ps1` (dense >=18/20; sel >=18/20 and within 2).
 3. **Barriers 1,915 -> <=1,200**: the next cut is per-j control scratch
    (-336), then the gated SWA cut stays behind `INKLING_ATTN_GATE=1` until the
    e2e logits gate passes (it did not: 0/47 hashes, divergence at step 0).
