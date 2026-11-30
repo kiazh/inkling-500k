@@ -4597,3 +4597,38 @@ exhaustion - System log 02:22-02:23 shows serve-500k 10.0 GB + barrier-inst 5.5-
 attn-sparse 1.4 GB against a 31.86 GB commit limit. Reload confirmed on the old arm with the
 same checkpoint format. Same class as the llama-server problem: parallel agents exhaust 31.86
 GB of host commit long before the 10 GB card matters.
+
+## 2026-11-30 03:45 - the gather is 90 GB/s, not 34; sparse KV is a WIN, target moves to 3.8 GB at 60%
+
+I misread an earlier commit title and reported the sparse path as rejected. It is not. The
+STAGING gather loses; the INDIRECT IN-PLACE READ wins 3.5x. Corrected everywhere.
+
+MEASURED at the real shape (8 KV heads x 500K keys, 640 MB per tensor, 56,700 rows/head
+selected, sorted, selection rotated between reps so the 96 MB Infinity Cache cannot fake it):
+
+| arm (11.34% union, 72.6 MB/visit) | ms/visit | GB/s useful | 8 visits |
+|---|---:|---:|---:|
+| dense stream of the same 640 MB | 2.82 | 227.0 | 22.6 |
+| **interleaved, one thread per row** | **0.78** | **93.0** | **6.2** |
+| staging gather (read+write+read) | 1.88 | 77.1 r+w | 15.0 - wrong design |
+
+THE 34 GB/s FIGURE WAS A LATENCY MEASUREMENT, not a bandwidth one: one workgroup over 25%
+contiguous keys. At the real density with real parallelism the gather is **90 GB/s, 40% of the
+card's 227 GB/s streaming rate**. The 150 GB/s gate is not met, but the pipeline still wins:
+
+    sparse read 6.4 ms + pq88w scan 2.0 ms + unpack/dot/Vsum 0.3 ms = ~8.7 ms
+    against 20.3-22.5 ms dense  =>  -12 to -14 ms, 1.6-1.7x, 0.7 ms over the <=8 ms gate
+
+The gap is the SCAN, not the gather: pq84w at 4 B/key is 1.0 ms instead of 2.0 and closes it.
+
+DECISION MARGIN: the sparse path SHARPENS attention - margin 1.743x dense, maxp 1.407x,
+top10 1.402x at 11.35% union. The exact opposite of WHT's -3.2%. Dropping low-weight keys
+renormalises their mass onto the winner. The real perturbation is **p_tail = 0.101**: 10.1% of
+the answer mass becomes a mean vector instead of keys. Error, bytes, margin and p_tail are now
+reported together - four numbers, never fewer.
+
+TARGET MOVED: **3.8 GB/token at 60% of DRAM peak = 50 tok/s** (was 4.3 GB at 67%). Bytes drop
+from 8.35 to ~3.8 (KV 5.12 -> 0.58, score plane already gone).
+
+NEXT: land the indirect in-place read (staging is dead), close the 0.7 ms with pq84w, then the
+QA gate at >=9/10 fixed seed - the gate that killed WHT and Attention Matching.
