@@ -1,0 +1,92 @@
+#version 450
+#extension GL_EXT_control_flow_attributes : require
+// pq_encode: build the pq88w sketch from the dense q4 K cache, in place.
+//
+// The selector in docs/kv-sparse-engine.md scans an 8-byte code per key per KV
+// head. Until now those codes came from an offline dump of one layer. In the
+// engine they must be derived from the cache the attention kernel actually
+// reads, at every layer, or the selection ranks the wrong keys.
+//
+//   x[d]     = dequant q4 key, exactly as attn_fused4 dot3 decodes it
+//   kw[d]    = sum_c wkey[kv][d][c] * x[c]      (key-side whitening, Sigma^+1/2)
+//   code[s]  = argmin_c |kw[s*16..+16] - cent[kv][s][c]|
+//
+// wkey and the centroids are fitted per layer at bank build (serve-500k `sel_fit`)
+// from a K subsample. The whitening is Sigma_k^+1/2 with the query side
+// Sigma_k^-1/2, so q_w . k_w = q . k exactly up to the pq quantisation; that
+// identity is what makes the 8-byte code a score.
+//
+// One thread per key row. wkey is read by every thread at the same offset, so it
+// is a broadcast from L1/L2 (64 KB); at 500K this kernel is a one-time cost.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer K { uint k[]; };       // [kv][max_keys][20]
+layout(binding = 1) readonly buffer WK { float wk[]; };    // [kv][128][128]
+layout(binding = 2) readonly buffer CE { float cent[]; };  // [kv][8][256][16]
+layout(binding = 3) readonly buffer MU { float mu[]; };    // [kv][128]
+layout(binding = 4) writeonly buffer CO { uvec2 cod[]; };  // [kv][max_keys]
+
+layout(push_constant) uniform Pc {
+    uint max_keys;
+    uint row0;
+    uint n_rows;
+} p;
+
+const uint NSPLIT = 8u;
+const uint KSUB = 256u;
+const uint SDIM = 16u;
+
+void main() {
+    uint row = p.row0 + gl_WorkGroupID.x * 128u + gl_LocalInvocationID.x;
+    if (row - p.row0 >= p.n_rows) { return; }
+    uint kv = gl_WorkGroupID.y;
+    uint base = (kv * p.max_keys + row) * 20u;
+
+    float wq[128];
+    [[unroll]] for (uint d = 0u; d < 128u; ++d) { wq[d] = 0.0; }
+
+    // decode 4 blocks of 32 dims and fold each block straight into wq
+    for (uint b = 0u; b < 4u; ++b) {
+        uint o = base + b * 5u;
+        uint w0 = k[o], w1 = k[o + 1u], w2 = k[o + 2u], w3 = k[o + 3u], w4 = k[o + 4u];
+        float dsc = unpackHalf2x16(w0).x;
+        float x[32];
+        for (uint j = 0u; j < 16u; ++j) {
+            uint by;
+            if (j < 2u) { by = (w0 >> (16u + 8u * j)) & 0xFFu; }
+            else if (j < 6u) { by = (w1 >> (8u * (j - 2u))) & 0xFFu; }
+            else if (j < 10u) { by = (w2 >> (8u * (j - 6u))) & 0xFFu; }
+            else if (j < 14u) { by = (w3 >> (8u * (j - 10u))) & 0xFFu; }
+            else { by = (w4 >> (8u * (j - 14u))) & 0xFFu; }
+            x[j] = dsc * float(int(by & 15u) - 8);
+            x[j + 16u] = dsc * float(int(by >> 4u) - 8);
+        }
+        uint wbase = kv * 128u * 128u + b * 32u;
+        for (uint d = 0u; d < 128u; ++d) {
+            uint wo = wbase + d * 128u;
+            float a = 0.0;
+            [[unroll]] for (uint c = 0u; c < 32u; ++c) { a += wk[wo + c] * x[c]; }
+            wq[d] += a;
+        }
+    }
+    [[unroll]] for (uint d = 0u; d < 128u; ++d) { wq[d] -= mu[kv * 128u + d]; }
+
+    uint cbase = kv * NSPLIT * KSUB;
+    uvec2 pk = uvec2(0u);
+    for (uint s = 0u; s < NSPLIT; ++s) {
+        float best = 1.0e30;
+        uint bi = 0u;
+        uint co = (cbase + s * KSUB) * SDIM;
+        for (uint c = 0u; c < KSUB; ++c) {
+            float acc = 0.0;
+            [[unroll]] for (uint d = 0u; d < SDIM; ++d) {
+                float t = wq[s * SDIM + d] - cent[co + c * SDIM + d];
+                acc += t * t;
+            }
+            if (acc < best) { best = acc; bi = c; }
+        }
+        if (s < 4u) { pk.x |= bi << (8u * s); }
+        else { pk.y |= bi << (8u * (s - 4u)); }
+    }
+    cod[kv * p.max_keys + row] = pk;
+}

@@ -573,6 +573,663 @@ fn tail_slots() -> usize {
         }
     }
 
+    // ---------------------------------------------------------------- sparse KV (--sel-gpu)
+
+    // The measured pieces, wired together (docs/kv-sparse-engine.md):
+    //   selector kernel pq_scan         4.31-4.34 ms / 8 layers at 500K
+    //   indirect read in place          90 GB/s interleaved, 60 GB/s on planes
+    //   tail vector (kbar, vbar, count) lambda 1.4, one per head per layer
+    // The dense path stays the reference; this path is opt-in and never selected
+    // by default.
+    const SEL_ENC_SPV: &[u8] = include_bytes!("../../shaders/pq_encode.spv");
+    const SEL_LUT_SPV: &[u8] = include_bytes!("../../shaders/pq_lut.spv");
+    const SEL_THR_SPV: &[u8] = include_bytes!("../../shaders/pq_thresh_eng.spv");
+    const SEL_SCAN_SPV: &[u8] = include_bytes!("../../shaders/pq_scan_eng.spv");
+    const SEL_ATTN_SPV: &[u8] = include_bytes!("../../shaders/attn_sel.spv");
+    const SEL_TAIL_SPV: &[u8] = include_bytes!("../../shaders/tail_sel.spv");
+    const SEL_SUM_SPV: &[u8] = include_bytes!("../../shaders/kv_rowsum.spv");
+    const SEL_NSPLIT: usize = 8;
+    const SEL_KSUB: usize = 256;
+    const SEL_SDIM: usize = 16;
+    const SEL_CHUNK: usize = 2048;
+    const SEL_S0: usize = 4;          // forced sink keys
+    const SEL_RECENT: usize = 1024;   // forced recent window (the bias ramp)
+    const SEL_FRAC_DEFAULT: f32 = 0.055;
+    const SEL_LAMBDA_DEFAULT: f32 = 1.4;
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelEncPush { max_keys: u32, row0: u32, n_rows: u32 }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelLutPush { n_split: u32, ksub: u32, dim: u32, hd: u32, scale: f32, qbase: u32 }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelThrPush {
+        n_keys: u32, nmax: u32, n_heads: u32, stride: u32,
+        frac: f32, qpos: u32, s0: u32, r0: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelScanPush {
+        n_keys: u32, nmax: u32, n_heads: u32, n_chunks: u32,
+        qpos: u32, s0: u32, r0: u32, mask: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelAttnPush {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
+        extent: u32, chunk_keys: u32, n_chunks: u32, n_out: u32,
+        scale: f32, tau: f32, query_pos: u32, s0: u32, r0: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelTailPush {
+        n_keys: u32, n_chunks: u32, n_out: u32, s0: u32, r0: u32,
+        scale: f32, tau: f32, lambda: f32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct SelSumPush { max_keys: u32, n_keys: u32 }
+
+    // ---- the per-layer sketch fit (CPU, once per checkpoint, cached) ----
+
+    fn sel_jacobi(a: &mut [f64], n: usize) -> (Vec<f64>, Vec<f64>) {
+        let mut v = vec![0.0f64; n * n];
+        for i in 0..n { v[i * n + i] = 1.0; }
+        for _sweep in 0..24 {
+            let mut off = 0.0f64;
+            for p in 0..n { for q in p + 1..n { off += a[p * n + q] * a[p * n + q]; } }
+            if off < 1e-24 { break; }
+            for p in 0..n {
+                for q in p + 1..n {
+                    let apq = a[p * n + q];
+                    if apq.abs() < 1e-30 { continue; }
+                    let app = a[p * n + p];
+                    let aqq = a[q * n + q];
+                    let theta = 0.5 * (aqq - app) / apq;
+                    let t = theta.signum() / (theta.abs() + (theta * theta + 1.0).sqrt());
+                    let c = 1.0 / (t * t + 1.0).sqrt();
+                    let s = t * c;
+                    for k in 0..n {
+                        let akp = a[k * n + p];
+                        let akq = a[k * n + q];
+                        a[k * n + p] = c * akp - s * akq;
+                        a[k * n + q] = s * akp + c * akq;
+                    }
+                    for k in 0..n {
+                        let apk = a[p * n + k];
+                        let aqk = a[q * n + k];
+                        a[p * n + k] = c * apk - s * aqk;
+                        a[q * n + k] = s * apk + c * aqk;
+                    }
+                    for k in 0..n {
+                        let vkp = v[k * n + p];
+                        let vkq = v[k * n + q];
+                        v[k * n + p] = c * vkp - s * vkq;
+                        v[k * n + q] = s * vkp + c * vkq;
+                    }
+                }
+            }
+        }
+        let vals: Vec<f64> = (0..n).map(|i| a[i * n + i]).collect();
+        (vals, v)
+    }
+
+    fn sel_matvec(m: &[f64], n: usize, x: &[f32], out: &mut [f32]) {
+        for i in 0..n {
+            let mut s = 0.0f64;
+            let row = &m[i * n..i * n + n];
+            for k in 0..n { s += row[k] * x[k] as f64; }
+            out[i] = s as f32;
+        }
+    }
+
+    /// Deterministic k-means, the analyzer's initialisation (attn-refine
+    /// `train_pq`) so the engine's codebook is the same family that measured
+    /// 4.412% on the dump.
+    fn sel_train_pq(pts: &[f32], n: usize, iters: usize) -> Vec<f32> {
+        let dim = SEL_SDIM;
+        let ksub = SEL_KSUB;
+        let mut cent = vec![0.0f32; SEL_NSPLIT * ksub * dim];
+        let mut sum = vec![0.0f32; ksub * dim];
+        let mut cnt = vec![0u32; ksub];
+        for s in 0..SEL_NSPLIT {
+            let off = s * dim;
+            let cb = &mut cent[s * ksub * dim..][..ksub * dim];
+            for c in 0..ksub {
+                let p = (c * 7919 + 13) % n;
+                cb[c * dim..c * dim + dim].copy_from_slice(&pts[p * 128 + off..p * 128 + off + dim]);
+            }
+            for _ in 0..iters {
+                for x in sum.iter_mut() { *x = 0.0; }
+                for c in cnt.iter_mut() { *c = 0; }
+                for p in 0..n {
+                    let pt = &pts[p * 128 + off..p * 128 + off + dim];
+                    let mut best = 0usize;
+                    let mut bd = f32::INFINITY;
+                    for c in 0..ksub {
+                        let cv = &cb[c * dim..c * dim + dim];
+                        let mut acc = 0.0f32;
+                        for d in 0..dim {
+                            let t = pt[d] - cv[d];
+                            acc += t * t;
+                        }
+                        if acc < bd { bd = acc; best = c; }
+                    }
+                    cnt[best] += 1;
+                    let sv = &mut sum[best * dim..best * dim + dim];
+                    for d in 0..dim { sv[d] += pt[d]; }
+                }
+                for c in 0..ksub {
+                    if cnt[c] > 0 {
+                        let inv = 1.0 / cnt[c] as f32;
+                        for d in 0..dim { cb[c * dim + d] = sum[c * dim + d] * inv; }
+                    }
+                }
+            }
+        }
+        cent
+    }
+
+    /// One KV head: key covariance whitening (Sigma^+1/2 for keys, ^-1/2 for the
+    /// query) then pq88w on the centred whitened keys. The engine has no
+    /// reference-query pass, so the metric is the key covariance; both sides
+    /// commute, so q_w . k_w = q . k exactly and only the quantiser's residual is
+    /// approximated.
+    fn sel_fit_head(src: &[f32], ns: usize) -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>) {
+        let mut mu_k = vec![0.0f64; 128];
+        for j in 0..ns { for d in 0..128 { mu_k[d] += src[j * 128 + d] as f64; } }
+        for d in 0..128 { mu_k[d] /= ns as f64; }
+        let mut cov = vec![0.0f64; 128 * 128];
+        let mut x = vec![0.0f64; 128];
+        for j in 0..ns {
+            for d in 0..128 { x[d] = src[j * 128 + d] as f64 - mu_k[d]; }
+            for a in 0..128 {
+                let xa = x[a];
+                if xa == 0.0 { continue; }
+                for b in a..128 { cov[a * 128 + b] += xa * x[b]; }
+            }
+        }
+        for a in 0..128 {
+            for b in a..128 {
+                let v = cov[a * 128 + b] / ns as f64;
+                cov[a * 128 + b] = v;
+                cov[b * 128 + a] = v;
+            }
+        }
+        let (vals, v) = sel_jacobi(&mut cov, 128);
+        let lmax = vals.iter().cloned().fold(0.0f64, f64::max).max(1e-12);
+        let l0 = lmax * 1e-4;
+        let vals: Vec<f64> = vals.iter().map(|&x| x.max(l0)).collect();
+        let mut wq = vec![0.0f64; 128 * 128];
+        let mut wk = vec![0.0f64; 128 * 128];
+        for i in 0..128 {
+            for j in 0..128 {
+                let mut a = 0.0f64;
+                let mut b = 0.0f64;
+                for k in 0..128 {
+                    let vik = v[i * 128 + k];
+                    let vjk = v[j * 128 + k];
+                    a += vik * vjk / vals[k].sqrt();
+                    b += vik * vjk * vals[k].sqrt();
+                }
+                wq[i * 128 + j] = a;
+                wk[i * 128 + j] = b;
+            }
+        }
+        // mu_w = wk @ mu_k, and the codes are on wk @ (k - mu_k)
+        let mu_k32: Vec<f32> = mu_k.iter().map(|&x| x as f32).collect();
+        let mut mu_w = vec![0.0f32; 128];
+        sel_matvec(&wk, 128, &mu_k32, &mut mu_w);
+        let mut pts = vec![0.0f32; ns * 128];
+        let mut tmp = vec![0.0f32; 128];
+        for j in 0..ns {
+            for d in 0..128 { tmp[d] = src[j * 128 + d] - mu_k32[d]; }
+            let mut o = vec![0.0f32; 128];
+            sel_matvec(&wk, 128, &tmp, &mut o);
+            pts[j * 128..j * 128 + 128].copy_from_slice(&o);
+        }
+        let cent = sel_train_pq(&pts, ns, 6);
+        let wq32: Vec<f32> = wq.iter().map(|&x| x as f32).collect();
+        let wk32: Vec<f32> = wk.iter().map(|&x| x as f32).collect();
+        (wq32, wk32, cent, mu_w)
+    }
+
+    struct SelFit {
+        wq: Vec<f32>,
+        wkey: Vec<f32>,
+        cent: Vec<f32>,
+        mu: Vec<f32>,
+    }
+
+    fn sel_fit_layer(dec: &[f32], ns: usize) -> SelFit {
+        let mut wq = vec![0.0f32; NKV * 128 * 128];
+        let mut wkey = vec![0.0f32; NKV * 128 * 128];
+        let mut cent = vec![0.0f32; NKV * SEL_NSPLIT * SEL_KSUB * SEL_SDIM];
+        let mut mu = vec![0.0f32; NKV * 128];
+        std::thread::scope(|s| {
+            let mut hs = Vec::new();
+            for h in 0..NKV {
+                let src = &dec[h * ns * 128..(h + 1) * ns * 128];
+                hs.push(s.spawn(move || sel_fit_head(src, ns)));
+            }
+            for (h, j) in hs.into_iter().enumerate() {
+                let (a, b, c, d) = j.join().unwrap();
+                wq[h * 16384..][..16384].copy_from_slice(&a);
+                wkey[h * 16384..][..16384].copy_from_slice(&b);
+                let cn = SEL_NSPLIT * SEL_KSUB * SEL_SDIM;
+                cent[h * cn..][..cn].copy_from_slice(&c);
+                mu[h * 128..][..128].copy_from_slice(&d);
+            }
+        });
+        SelFit { wq, wkey, cent, mu }
+    }
+
+    fn sel_fit_save(path: &Path, f: &SelFit) -> Result<()> {
+        let mut b = Vec::with_capacity(f.wq.len() * 4 * 2 + f.cent.len() * 4 + f.mu.len() * 4 + 16);
+        b.extend_from_slice(b"SLFIT1\0\0");
+        b.extend_from_slice(&(NKV as u32).to_le_bytes());
+        b.extend_from_slice(&(SEL_NSPLIT as u32).to_le_bytes());
+        for v in [&f.wq, &f.wkey, &f.cent, &f.mu] {
+            for &x in v.iter() { b.extend_from_slice(&x.to_le_bytes()); }
+        }
+        if let Some(p) = path.parent() { fs::create_dir_all(p)?; }
+        fs::write(path, &b)?;
+        Ok(())
+    }
+
+    fn sel_fit_load(path: &Path) -> Option<SelFit> {
+        let b = fs::read(path).ok()?;
+        if b.len() < 16 || &b[0..8] != b"SLFIT1\0\0" { return None; }
+        let cn = SEL_NSPLIT * SEL_KSUB * SEL_SDIM;
+        let want = 16 + (NKV * 16384 * 2 + NKV * cn + NKV * 128) * 4;
+        if b.len() != want { return None; }
+        let mut o = 16usize;
+        let mut take = |n: usize| -> Vec<f32> {
+            let v = b[o..o + n * 4].chunks_exact(4)
+                .map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+            o += n * 4;
+            v
+        };
+        let wq = take(NKV * 16384);
+        let wkey = take(NKV * 16384);
+        let cent = take(NKV * cn);
+        let mu = take(NKV * 128);
+        Some(SelFit { wq, wkey, cent, mu })
+    }
+
+    /// Load the analyzer's fitted pq88w codebook (RFQP2, attn-refine) as an
+    /// engine fit. `whiten` in that file is the query side (V L^-1/2 V^T), so the
+    /// key side is its inverse, which is what the encode kernel needs. This is
+    /// the A/B that decides whether the engine's own fit is the weak link.
+    fn sel_load_pqfile(path: &Path) -> Option<SelFit> {
+        let b = fs::read(path).ok()?;
+        if b.len() < 20 || &b[0..8] != b"RFQP2\0\0\0" { return None; }
+        let bits = u32::from_le_bytes(b[16..20].try_into().unwrap());
+        if bits != 8 { return None; }
+        let mut o = 20usize;
+        let cn = SEL_NSPLIT * SEL_KSUB * SEL_SDIM;
+        let mut wq = vec![0.0f32; NKV * 16384];
+        let mut wkey = vec![0.0f32; NKV * 16384];
+        let mut a = vec![0.0f64; 128 * 128];
+        let mut inv = vec![0.0f64; 128 * 128];
+        for kv in 0..NKV {
+            for i in 0..128 * 128 {
+                a[i] = f64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+                o += 8;
+            }
+            // gauss-jordan with a ridge: whiten is SPD by construction
+            inv.iter_mut().for_each(|x| *x = 0.0);
+            for i in 0..128 { inv[i * 128 + i] = 1.0; }
+            let mut m = a.clone();
+            for i in 0..128 { m[i * 128 + i] += 1e-6; }
+            for c in 0..128usize {
+                let mut piv = c;
+                for r in c + 1..128 {
+                    if m[r * 128 + c].abs() > m[piv * 128 + c].abs() { piv = r; }
+                }
+                if piv != c {
+                    for k in 0..128 {
+                        m.swap(c * 128 + k, piv * 128 + k);
+                        inv.swap(c * 128 + k, piv * 128 + k);
+                    }
+                }
+                let d = m[c * 128 + c];
+                if d.abs() < 1e-18 { return None; }
+                for k in 0..128 { m[c * 128 + k] /= d; inv[c * 128 + k] /= d; }
+                for r in 0..128usize {
+                    if r == c { continue; }
+                    let f = m[r * 128 + c];
+                    if f == 0.0 { continue; }
+                    for k in 0..128 {
+                        m[r * 128 + k] -= f * m[c * 128 + k];
+                        inv[r * 128 + k] -= f * inv[c * 128 + k];
+                    }
+                }
+            }
+            for i in 0..128 * 128 {
+                wq[kv * 16384 + i] = a[i] as f32;
+                wkey[kv * 16384 + i] = inv[i] as f32;
+            }
+        }
+        let mut mu = vec![0.0f32; NKV * 128];
+        for kv in 0..NKV {
+            for d in 0..128 {
+                mu[kv * 128 + d] = f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                o += 4;
+            }
+        }
+        let mut cent = vec![0.0f32; NKV * cn];
+        for kv in 0..NKV {
+            for c in 0..cn {
+                cent[kv * cn + c] = f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                o += 4;
+            }
+        }
+        Some(SelFit { wq, wkey, cent, mu })
+    }
+
+    /// Decode one q4 key row (80 B, the attn_fused4 layout) to f32.
+    fn sel_deq_row(row: &[u8], out: &mut [f32]) {
+        for b in 0..4usize {
+            let o = b * 20;
+            let d = half_val(u16::from_le_bytes([row[o], row[o + 1]]));
+            for j in 0..16usize {
+                let bi = match j {
+                    0..=1 => 2 + j,
+                    2..=5 => 4 + (j - 2),
+                    6..=9 => 8 + (j - 6),
+                    10..=13 => 12 + (j - 10),
+                    _ => 16 + (j - 14),
+                };
+                let byte = row[o + bi];
+                out[b * 32 + j] = d * ((byte & 15) as i32 - 8) as f32;
+                out[b * 32 + j + 16] = d * ((byte >> 4) as i32 - 8) as f32;
+            }
+        }
+    }
+
+    fn half_val(h: u16) -> f32 {
+        let s = (h >> 15) as u32;
+        let e = ((h >> 10) & 0x1f) as u32;
+        let m = (h & 0x3ff) as u32;
+        let bits = if e == 0 {
+            if m == 0 { s << 31 } else {
+                let mut e2 = 127 - 15 + 1;
+                let mut m2 = m;
+                while m2 & 0x400 == 0 { m2 <<= 1; e2 -= 1; }
+                (s << 31) | ((e2 as u32) << 23) | ((m2 & 0x3ff) << 13)
+            }
+        } else if e == 31 { (s << 31) | (0xff << 23) | (m << 13) }
+        else { (s << 31) | ((e + 127 - 15) << 23) | (m << 13) };
+        f32::from_bits(bits)
+    }
+
+    struct SelLayer {
+        codes: Buf,
+        wq: Buf,
+        wkey: Buf,
+        cent: Buf,
+        mu: Buf,
+        bias: Buf,
+        kt: Buf,
+        vt: Buf,
+        p_enc: Pipe,
+        p_lut: Pipe,
+        p_thr: Pipe,
+        p_scan: Pipe,
+        p_attn: Pipe,
+        p_tail: Pipe,
+        encoded: std::cell::Cell<usize>,
+    }
+
+    struct SelState {
+        layers: Vec<Option<Box<SelLayer>>>,
+        lut: Buf,
+        thr: Buf,
+        sel: Buf,
+        cnt: Buf,
+        ks: Buf,
+        vs: Buf,
+        acc: Buf,
+        cst: Buf,
+        p_red: Pipe,
+        max_keys: usize,
+        frac: f32,
+        lambda: f32,
+        scan_mask: u32,
+        /// host mirror of the selection, for --sel-audit
+        audit: std::cell::RefCell<Option<Vec<u32>>>,
+    }
+
+    impl SelState {
+        fn new(gpu: &Gpu, chain: &Chain, max_keys: usize, frac: f32, lambda: f32) -> Result<Self> {
+            let n_chunks_max = max_keys.div_ceil(SEL_CHUNK);
+            let nrec = n_chunks_max + 2;
+            let lut = buf(gpu, (NH * (SEL_NSPLIT * SEL_KSUB + 1) * 4) as u64)?;
+            let thr = buf(gpu, (NH * 4) as u64)?;
+            let sel = buf(gpu, (NKV * n_chunks_max * SEL_CHUNK * 4) as u64)?;
+            let cnt = buf(gpu, (NKV * n_chunks_max * 4) as u64)?;
+            let cn = (SEL_NSPLIT * SEL_KSUB * SEL_SDIM) as u64;
+            let mut layers: Vec<Option<Box<SelLayer>>> = Vec::new();
+            let mut ks = None;
+            let mut vs = None;
+            let mut acc = None;
+            let mut cst = None;
+            for l in &chain.layers {
+                if l.is_swa { layers.push(None); continue; }
+                let codes = buf(gpu, (NKV * max_keys * 8) as u64)?;
+                let wq = buf(gpu, (NKV * 128 * 128 * 4) as u64)?;
+                let wkey = buf(gpu, (NKV * 128 * 128 * 4) as u64)?;
+                let cent = buf(gpu, (NKV as u64) * cn * 4)?;
+                let mu = buf(gpu, (NKV * 128 * 4) as u64)?;
+                let bias = buf(gpu, (NH * 1025 * 4) as u64)?;
+                let kt = buf(gpu, (NKV * 128 * 4) as u64)?;
+                let vt = buf(gpu, (NKV * 128 * 4) as u64)?;
+                if ks.is_none() {
+                    ks = Some(buf(gpu, (NKV * nrec * 128 * 4) as u64)?);
+                    vs = Some(buf(gpu, (NKV * nrec * 128 * 4) as u64)?);
+                    acc = Some(buf(gpu, (NKV * nrec * 3 * 128 * 4) as u64)?);
+                    cst = Some(buf(gpu, (NKV * nrec * 6 * 4) as u64)?);
+                }
+                let ks_b = ks.as_ref().unwrap();
+                let vs_b = vs.as_ref().unwrap();
+                let acc_b = acc.as_ref().unwrap();
+                let cst_b = cst.as_ref().unwrap();
+                let p_enc = gpu.pipe(SEL_ENC_SPV, 5, 12)?;
+                gpu.bind(&p_enc, &[&l.kcache, &wkey, &cent, &mu, &codes]);
+                let p_lut = gpu.pipe(SEL_LUT_SPV, 5, 24)?;
+                gpu.bind(&p_lut, &[&chain.acts.dqc, &wq, &cent, &mu, &lut]);
+                let p_thr = gpu.pipe(SEL_THR_SPV, 4, 32)?;
+                gpu.bind(&p_thr, &[&codes, &lut, &bias, &thr]);
+                let p_scan = gpu.pipe(SEL_SCAN_SPV, 6, 32)?;
+                gpu.bind(&p_scan, &[&codes, &lut, &bias, &thr, &sel, &cnt]);
+                let p_attn = gpu.pipe(SEL_ATTN_SPV, 11, 52)?;
+                gpu.bind(&p_attn, &[&chain.acts.dqc, &l.kcache, &l.vcache, &chain.acts.drc,
+                    &l.rel_bias, &sel, &cnt, acc_b, cst_b, ks_b, vs_b]);
+                let p_tail = gpu.pipe(SEL_TAIL_SPV, 9, 32)?;
+                gpu.bind(&p_tail, &[&chain.acts.dqc, ks_b, vs_b, &cnt, &kt, &vt, &bias, acc_b, cst_b]);
+                layers.push(Some(Box::new(SelLayer {
+                    codes, wq, wkey, cent, mu, bias, kt, vt,
+                    p_enc, p_lut, p_thr, p_scan, p_attn, p_tail,
+                    encoded: std::cell::Cell::new(0),
+                })));
+            }
+            let ks = ks.unwrap();
+            let vs = vs.unwrap();
+            let acc = acc.unwrap();
+            let cst = cst.unwrap();
+            let p_red = gpu.pipe(FUSED_RED_SPV, 4, 12)?;
+            gpu.bind(&p_red, &[&acc, &cst, &chain.acts.dsink, &chain.acts.dattn]);
+            let scan_mask = if std::env::var("MODE").map(|m| m == "ballot" || m == "0").unwrap_or(false) { 0 } else { 1 };
+            Ok(Self { layers, lut, thr, sel, cnt, ks, vs, acc, cst, p_red,
+                max_keys, frac, lambda, scan_mask, audit: std::cell::RefCell::new(None) })
+        }
+
+        fn pool(&self, n_keys: usize) -> (u32, u32, u32) {
+            let s0 = SEL_S0.min(n_keys);
+            let r0 = n_keys.saturating_sub(SEL_RECENT).max(s0);
+            let pool = (r0 - s0) as u32;
+            let stride = ((pool + 4095) / 4096).max(64);
+            (s0 as u32, r0 as u32, stride)
+        }
+
+        /// Drop the sketch above `from`; the question region is rewritten by
+        /// every question (pos resets to ctx), so its codes must be rebuilt.
+        fn invalidate(&self, from: usize) {
+            for l in self.layers.iter().flatten() {
+                if l.encoded.get() > from { l.encoded.set(from); }
+            }
+        }
+
+        /// Fit the codebooks from the live K cache and build the sketch, the
+        /// exact row sums and the distance-bias table. Runs once per checkpoint;
+        /// the fit is cached on disk because it is the only CPU cost here.
+        fn setup(&self, gpu: &Gpu, chain: &Chain, tag: &str, n_keys: usize,
+                 cache: &Path, refit: bool) -> Result<()> {
+            let t0 = Instant::now();
+            let mut cache_hits = 0usize;
+            for (li, l) in chain.layers.iter().enumerate() {
+                if l.is_swa { continue; }
+                let sl = self.layers[li].as_ref().unwrap();
+                let path = cache.join(format!("{tag}-{n_keys}-L{li}.bin"));
+                let ext = std::env::var("INKLING_SEL_FIT_FILE").ok().map(PathBuf::from);
+                let fit = if let Some(fp) = ext.as_ref() {
+                    match sel_load_pqfile(fp) {
+                        Some(f) => { if li == 5 { eprintln!("  sel L{li}: codebook from {} (A/B)", fp.display()); } f }
+                        None => bail!("cannot parse {}", fp.display()),
+                    }
+                } else if !refit {
+                    match sel_fit_load(&path) { Some(f) => { cache_hits += 1; f } , None => self.fit_one(gpu, l, n_keys, &path)? }
+                } else { self.fit_one(gpu, l, n_keys, &path)? };
+                gpu.upload(&sl.wq, bytemuck::cast_slice(&fit.wq))?;
+                gpu.upload(&sl.wkey, bytemuck::cast_slice(&fit.wkey))?;
+                gpu.upload(&sl.cent, bytemuck::cast_slice(&fit.cent))?;
+                gpu.upload(&sl.mu, bytemuck::cast_slice(&fit.mu))?;
+                // distance bias: bias[head][dd] = r_bias[dd] . r[head]
+                let rb = gpu.download(&l.rel_bias, (EXTENT as u64) * 16 * 4)?;
+                let r = gpu.download(&chain.acts.drc, (NH * 16 * 4) as u64)?;
+                let rbf = bytes_to_f32(&rb);
+                let rf = bytes_to_f32(&r);
+                let mut bias = vec![0.0f32; NH * 1025];
+                for h in 0..NH {
+                    for dd in 0..1025usize {
+                        let d = dd.min(EXTENT as usize - 1);
+                        let mut s = 0.0f32;
+                        for j in 0..16 { s += rbf[d * 16 + j] * rf[h * 16 + j]; }
+                        bias[h * 1025 + dd] = s;
+                    }
+                }
+                gpu.upload(&sl.bias, bytemuck::cast_slice(&bias))?;
+                // exact row sums over the whole cache, then the sketch
+                let p_sum = gpu.pipe(SEL_SUM_SPV, 4, 8)?;
+                gpu.bind(&p_sum, &[&l.kcache, &l.vcache, &sl.kt, &sl.vt]);
+                gpu.run(|cmd| {
+                    gpu.dispatch(cmd, &p_sum,
+                        bytemuck::bytes_of(&SelSumPush { max_keys: self.max_keys as u32, n_keys: n_keys as u32 }),
+                        (NKV as u32, 1, 1));
+                    gpu.barrier(cmd);
+                    gpu.dispatch(cmd, &sl.p_enc,
+                        bytemuck::bytes_of(&SelEncPush { max_keys: self.max_keys as u32, row0: 0, n_rows: n_keys as u32 }),
+                        ((n_keys as u32 + 127) / 128, NKV as u32, 1));
+                })?;
+                sl.encoded.set(n_keys);
+                eprintln!("  sel L{}: fit {} ({:.2} MB codes), kt/vt rowsum over {} keys",
+                    li, if cache_hits > 0 { "cache" } else { "built" },
+                    (NKV * n_keys * 8) as f64 / 1e6, n_keys);
+            }
+            eprintln!("  sel setup {:.1} s ({} fit cache hits), frac {} lambda {}",
+                t0.elapsed().as_secs_f64(), cache_hits, self.frac, self.lambda);
+            Ok(())
+        }
+
+        fn fit_one(&self, gpu: &Gpu, l: &LayerGpu, n_keys: usize, path: &Path) -> Result<SelFit> {
+            let per = 768usize.min(n_keys.max(1));
+            let wins = 4usize;
+            let ns = per * wins;
+            let mut dec = vec![0.0f32; NKV * ns * 128];
+            let mut row = vec![0.0f32; 128];
+            for kv in 0..NKV {
+                for w in 0..wins {
+                    let off = if n_keys > per { (w * (n_keys - per)) / (wins - 1) } else { 0 };
+                    let bytes = gpu.download_range(&l.kcache,
+                        ((kv * self.max_keys + off) * 80) as u64, (per * 80) as u64)?;
+                    for r in 0..per {
+                        sel_deq_row(&bytes[r * 80..r * 80 + 80], &mut row);
+                        let dst = ((kv * ns) + w * per + r) * 128;
+                        dec[dst..dst + 128].copy_from_slice(&row);
+                    }
+                }
+            }
+            let fit = sel_fit_layer(&dec, ns);
+            sel_fit_save(path, &fit)?;
+            Ok(fit)
+        }
+
+        fn select(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+            let Some(sl) = self.layers[li].as_ref() else { return };
+            let done = sl.encoded.get();
+            if done < n_keys {
+                gpu.dispatch(cmd, &sl.p_enc,
+                    bytemuck::bytes_of(&SelEncPush { max_keys: self.max_keys as u32,
+                        row0: done as u32, n_rows: (n_keys - done) as u32 }),
+                    (((n_keys - done) as u32 + 127) / 128, NKV as u32, 1));
+                gpu.barrier(cmd);
+                sl.encoded.set(n_keys);
+            }
+            let lp = SelLutPush { n_split: SEL_NSPLIT as u32, ksub: SEL_KSUB as u32,
+                dim: SEL_SDIM as u32, hd: HD as u32, scale: 1.0 / (HD as f32).sqrt(), qbase: 0 };
+            gpu.dispatch(cmd, &sl.p_lut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
+            gpu.barrier(cmd);
+            let (s0, r0, stride) = self.pool(n_keys);
+            let tp = SelThrPush { n_keys: n_keys as u32, nmax: self.max_keys as u32,
+                n_heads: NH as u32, stride, frac: self.frac, qpos: q0 as u32, s0, r0 };
+            gpu.dispatch(cmd, &sl.p_thr, bytemuck::bytes_of(&tp), (NH as u32, 1, 1));
+            gpu.barrier(cmd);
+            let nch = n_keys.div_ceil(SEL_CHUNK);
+            let sp = SelScanPush { n_keys: n_keys as u32, nmax: self.max_keys as u32,
+                n_heads: NH as u32, n_chunks: nch as u32, qpos: q0 as u32, s0, r0,
+                mask: self.scan_mask };
+            gpu.dispatch(cmd, &sl.p_scan, bytemuck::bytes_of(&sp), (NKV as u32, nch as u32, 1));
+            gpu.barrier(cmd);
+        }
+
+        /// Read the selected rows in place, fold the tail, combine with the sink.
+        /// Chunk 0..n_chunks are the selector's sets; chunk n_chunks is the forced
+        /// sink/recent window; chunk n_chunks+1 is the tail record.
+        fn attend(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+            let Some(sl) = self.layers[li].as_ref() else { return };
+            let (s0, r0, _) = self.pool(n_keys);
+            let nch = n_keys.div_ceil(SEL_CHUNK);
+            let n_out = nch + 2;
+            let ap = SelAttnPush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
+                chunk_keys: SEL_CHUNK as u32, n_chunks: nch as u32, n_out: n_out as u32,
+                scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
+                query_pos: q0 as u32, s0, r0 };
+            gpu.dispatch(cmd, &sl.p_attn, bytemuck::bytes_of(&ap),
+                ((NKV / 4) as u32, (nch + 1) as u32, 1));
+            gpu.barrier(cmd);
+            let tp = SelTailPush { n_keys: n_keys as u32, n_chunks: nch as u32,
+                n_out: n_out as u32, s0, r0,
+                scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
+                lambda: self.lambda };
+            gpu.dispatch(cmd, &sl.p_tail, bytemuck::bytes_of(&tp), (NKV as u32, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_red,
+                bytemuck::bytes_of(&FusedRedPush { n_chunks: n_out as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            gpu.barrier(cmd);
+        }
+    }
+
     // ---------------------------------------------------------------- expert bank
 
     #[derive(Clone, Copy)]
@@ -1461,7 +2118,8 @@ fn tail_slots() -> usize {
     #[allow(clippy::too_many_arguments)]
     fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &LayerBank,
         vp: &VisitPipes, vi: usize, q0: usize, clock: u32, attn_mode: u8,
-        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, trace: Option<&Buf>) {
+        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
+        trace: Option<&Buf>) {
         let v = &chain.visits[vi];
         let li = v.phys;
         let l = &chain.layers[li];
@@ -1539,6 +2197,17 @@ fn tail_slots() -> usize {
             for _ in 0..rn(R_ATTNG) { attn2.dispatch(gpu, cmd, li, q0, n_keys); }
         } else if attn_mode == 3 {
             for _ in 0..rn(R_ATTNG) { attn2.dispatch_fused(gpu, cmd, li, q0, n_keys); }
+        } else if attn_mode == 4 {
+            // Sparse KV: select from the pq88w sketch over this query, read the
+            // selected rows in place through the index list, fold the tail.
+            if let Some(s) = sel {
+                for _ in 0..rn(R_ATTNG) {
+                    s.select(gpu, cmd, li, q0, n_keys);
+                    s.attend(gpu, cmd, li, q0, n_keys);
+                }
+            } else {
+                l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
+            }
         } else if attn_mode == 1 {
             let p = p_fast[li].as_ref().expect("fast pipe");
             let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
@@ -1743,8 +2412,8 @@ fn tail_slots() -> usize {
 
         #[allow(clippy::too_many_arguments)]
         fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
-            p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
-            q0: usize, token_idx: usize, attn_mode: u8) -> Result<()> {
+            p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
+            head: &HeadStatic, q0: usize, token_idx: usize, attn_mode: u8) -> Result<()> {
             let i = self.cur;
             let t = Instant::now();
             unsafe {
@@ -1752,7 +2421,7 @@ fn tail_slots() -> usize {
                     &ash::vk::CommandBufferBeginInfo::default()
                         .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
             }
-            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, head,
+            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, sel, head,
                 &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, attn_mode);
             unsafe { gpu.device.end_command_buffer(self.cmds[i])?; }
             self.rec_ms[i] = t.elapsed().as_secs_f64() * 1e3;
@@ -1792,8 +2461,8 @@ fn tail_slots() -> usize {
     #[allow(clippy::too_many_arguments)]
     fn record_token(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2,
-        head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf, logitsh: &Buf,
-        q0: usize, token_idx: usize, attn_mode: u8) {
+        sel: Option<&SelState>, head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf,
+        logitsh: &Buf, q0: usize, token_idx: usize, attn_mode: u8) {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         if token_idx == 0 { let _ = m1_take_gemm(); }
@@ -1813,7 +2482,7 @@ fn tail_slots() -> usize {
             let trace = if TRACE_ROUTES.load(std::sync::atomic::Ordering::Relaxed) {
                 Some(&bank.trace)
             } else { None };
-            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, trace);
+            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, trace);
             if dump_vis {
                 gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
                 gpu.barrier(cmd);
@@ -2016,6 +2685,370 @@ fn tail_slots() -> usize {
 
     /// Time pass A (scores) and pass B (stats + V) separately on the real 500K
     /// global cache of layer 5. One visit; multiply by 8 for the token.
+    /// `--bench-sel`: the four-gate audit of the wired selector on one real
+    /// visit, without the expert bank, so it fits beside a co-tenant.
+    ///
+    /// Dense (two-pass) and sparse run on the same query, the same K/V and the
+    /// same sink. The score plane the dense pass already materialises is the
+    /// reference: it gives the exact weights, so the audit can state error, cos,
+    /// decision margin and p_tail on the engine's own selection, and can check
+    /// that the sparse kernel agrees with a CPU recomputation of its own math.
+    #[allow(clippy::too_many_lines)]
+    fn bench_sel(gpu: &Gpu, chain: &Chain, attn2: &Attn2, st: &SelState, ctx: usize) -> Result<()> {
+        let acts = &chain.acts;
+        let li = chain.layers.iter().position(|l| !l.is_swa)
+            .ok_or_else(|| anyhow::anyhow!("no global layer"))?;
+        let q0 = ctx - 1;
+        eprintln!("== sel-audit: layer {li}, {ctx} keys, one visit, q0 {q0} ==");
+        let dump = std::env::var("SEL_DUMP")
+            .unwrap_or_else(|_| r"..\results\raw\sparse-128k-final\dump".into());
+        let t: usize = std::env::var("SEL_TOK").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let qpath = Path::new(&dump).join("q.bin");
+        let q: Vec<f32> = if qpath.exists() {
+            let b = fs::read(&qpath)?;
+            let all: Vec<f32> = b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+            if all.len() < (t + 1) * NH * HD { bail!("q.bin too short for token {t}"); }
+            eprintln!("sel-audit: query from {} token {t} (real 24x128)", qpath.display());
+            all[t * NH * HD..(t + 1) * NH * HD].to_vec()
+        } else {
+            eprintln!("sel-audit: WARN no {} - synthetic query", qpath.display());
+            let mut s: u64 = 0x1234_5678_9abc_def0;
+            (0..NH * HD).map(|_| {
+                s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+                (((s >> 40) & 0xFFFF) as f32 / 32768.0 - 1.0) * 0.05
+            }).collect()
+        };
+        // r (the relative-bias query): least squares against the dump's own bias
+        // table, so the position prior is the real one and not a stand-in.
+        let rb = bytes_to_f32(&gpu.download(&chain.layers[li].rel_bias, (EXTENT as u64) * 16 * 4)?);
+        let bpath = Path::new(&dump).join("bias.bin");
+        let mut r = vec![0.0f32; NH * 16];
+        if bpath.exists() {
+            let b = fs::read(&bpath)?;
+            let all: Vec<f32> = b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+            let base = t * NH * 1025;
+            let mut a = vec![0.0f64; 16 * 16];
+            for dd in 0..EXTENT as usize {
+                for i in 0..16usize {
+                    for j in 0..16usize { a[i * 16 + j] += (rb[dd * 16 + i] as f64) * (rb[dd * 16 + j] as f64); }
+                }
+            }
+            for i in 0..16 { a[i * 16 + i] += 1e-9; }
+            for h in 0..NH {
+                let mut m = a.clone();
+                let mut rhs = vec![0.0f64; 16];
+                for dd in 0..EXTENT as usize {
+                    let y = all[base + h * 1025 + dd] as f64;
+                    for i in 0..16usize { rhs[i] += rb[dd * 16 + i] as f64 * y; }
+                }
+                for c in 0..16usize {
+                    let piv = m[c * 16 + c];
+                    for rr in 0..16usize {
+                        if rr == c { continue; }
+                        let f = m[rr * 16 + c] / piv;
+                        if f != 0.0 {
+                            for cc in 0..16usize { m[rr * 16 + cc] -= f * m[c * 16 + cc]; }
+                            rhs[rr] -= f * rhs[c];
+                        }
+                    }
+                }
+                for i in 0..16usize { r[h * 16 + i] = (rhs[i] / m[i * 16 + i]) as f32; }
+            }
+            eprintln!("sel-audit: r fitted from {} (rank-16 bias), sink 0", bpath.display());
+        } else {
+            eprintln!("sel-audit: WARN no {} - r = 0 (no position prior)", bpath.display());
+        }
+        gpu.upload(&acts.dqc, &f32_bytes(&q))?;
+        gpu.upload(&acts.drc, &f32_bytes(&r))?;
+        gpu.upload(&acts.dsink, &f32_bytes(&vec![0.0f32; NH]))?;
+
+        let t0 = Instant::now();
+        let mut dense_ms = f64::INFINITY;
+        for _ in 0..3 {
+            let (_, ms) = gpu.run_timed(|cmd| { attn2.dispatch(gpu, cmd, li, q0, ctx); })?;
+            dense_ms = dense_ms.min(ms);
+        }
+        let (_, dense_rec) = gpu.run_timed(|cmd| { attn2.dispatch(gpu, cmd, li, q0, ctx); })?;
+        let dense_out = bytes_to_f32(&gpu.download(&acts.dattn, (NH * HD * 4) as u64)?);
+        let smk = attn2.max_keys;
+        let scores = bytes_to_f32(&gpu.download(&attn2.scores, (NH * smk * 4) as u64)?);
+        let mut sparse_ms = f64::INFINITY;
+        for _ in 0..3 {
+            let (_, ms) = gpu.run_timed(|cmd| { st.select(gpu, cmd, li, q0, ctx); st.attend(gpu, cmd, li, q0, ctx); })?;
+            sparse_ms = sparse_ms.min(ms);
+        }
+        let (_, sparse_rec) = gpu.run_timed(|cmd| { st.select(gpu, cmd, li, q0, ctx); st.attend(gpu, cmd, li, q0, ctx); })?;
+        let sparse_out = bytes_to_f32(&gpu.download(&acts.dattn, (NH * HD * 4) as u64)?);
+        let (s0, r0, _) = st.pool(ctx);
+        let nch = ctx.div_ceil(SEL_CHUNK);
+        let n_out = nch + 2;
+        let cnt = bytes_to_u32(&gpu.download(&st.cnt, (NKV * nch * 4) as u64)?);
+        let selv = bytes_to_u32(&gpu.download(&st.sel, (NKV * nch * SEL_CHUNK * 4) as u64)?);
+        let cst = bytes_to_f32(&gpu.download(&st.cst, (NKV * n_out * 6 * 4) as u64)?);
+        let tacc = bytes_to_f32(&gpu.download(&st.acc, (NKV * n_out * 3 * 128 * 4) as u64)?);
+        let mut vv = vec![0.0f32; NKV * ctx * HD];
+        let mut drow = vec![0.0f32; 128];
+        for kv in 0..NKV {
+            let vraw = gpu.download_range(&chain.layers[li].vcache,
+                (kv * smk * 80) as u64, (ctx * 80) as u64)?;
+            for k in 0..ctx {
+                sel_deq_row(&vraw[k * 80..k * 80 + 80], &mut drow);
+                vv[(kv * ctx + k) * HD..][..HD].copy_from_slice(&drow);
+            }
+        }
+
+        // ---- selector diagnostic: does the pq score rank like the true score? ----
+        let forced_n = (s0 as usize).min(ctx) + ctx.saturating_sub(r0 as usize);
+        if std::env::var("SEL_DIAG").is_ok() {
+            let sl = st.layers[li].as_ref().unwrap();
+            let lutv = bytes_to_f32(&gpu.download(&st.lut, (NH * 2049 * 4) as u64)?);
+            let biasv = bytes_to_f32(&gpu.download(&sl.bias, (NH * 1025 * 4) as u64)?);
+            let codev = gpu.download(&sl.codes, (NKV * smk * 8) as u64)?;
+            let nf = (ctx - forced_n).max(1);
+            let want = ((nf as f64) * st.frac as f64) as usize;
+            for kv in 0..NKV {
+                for j in 0..3usize {
+                    let head = kv * 3 + j;
+                    let lb = head * 2049;
+                    let mdot = lutv[lb + 2048];
+                    let mut pq = Vec::with_capacity(ctx);
+                    for k in 0..ctx {
+                        let o = (kv * smk + k) * 8;
+                        let c0 = u32::from_le_bytes(codev[o..o + 4].try_into().unwrap());
+                        let c1 = u32::from_le_bytes(codev[o + 4..o + 8].try_into().unwrap());
+                        let dd = 1024usize.min(q0 - k);
+                        let mut sc = mdot + biasv[head * 1025 + dd];
+                        for q in 0..4 { sc += lutv[lb + q * 256 + ((c0 >> (8 * q)) & 0xFF) as usize]; }
+                        for q in 0..4 { sc += lutv[lb + (4 + q) * 256 + ((c1 >> (8 * q)) & 0xFF) as usize]; }
+                        pq.push(sc);
+                    }
+                    let sp = &scores[head * smk..head * smk + ctx];
+                    // pearson over the pool
+                    let (mut mx, mut my, mut xx, mut yy, mut xy) = (0.0f64, 0.0, 0.0, 0.0, 0.0);
+                    let (mut nn) = 0.0f64;
+                    for k in (s0 as usize)..(r0 as usize) {
+                        let a = pq[k] as f64;
+                        let b = sp[k] as f64;
+                        mx += a; my += b; xx += a * a; yy += b * b; xy += a * b; nn += 1.0;
+                    }
+                    let cov = xy / nn - (mx / nn) * (my / nn);
+                    let sdx = (xx / nn - (mx / nn).powi(2)).max(1e-30).sqrt();
+                    let sdy = (yy / nn - (my / nn).powi(2)).max(1e-30).sqrt();
+                    let corr = cov / (sdx * sdy);
+                    // what the pq top-f captures, and the overlap with the true top-f
+                    let mut ord: Vec<usize> = ((s0 as usize)..(r0 as usize)).collect();
+                    ord.sort_unstable_by(|&a, &b| pq[b].partial_cmp(&pq[a]).unwrap());
+                    let mut true_ord = ord.clone();
+                    true_ord.sort_unstable_by(|&a, &b| sp[b].partial_cmp(&sp[a]).unwrap());
+                    let mut m = sp.iter().cloned().fold(f32::NEG_INFINITY, f32::max) as f64;
+                    let _ = &mut m;
+                    let mut tot = 0.0f64;
+                    for k in 0..ctx { tot += ((sp[k] as f64) - m).exp(); }
+                    let mut cap = 0.0f64;
+                    for &k in ord.iter().take(want) { cap += ((sp[k] as f64) - m).exp(); }
+                    let full = if want <= ord.len() { 1.0 } else { 0.0 };
+                    let mut hit = 0usize;
+                    {
+                        let set: std::collections::HashSet<usize> = ord.iter().take(want).cloned().collect();
+                        for &k in true_ord.iter().take(want) { if set.contains(&k) { hit += 1; } }
+                    }
+                    eprintln!("  diag h{head} (kv{kv} j{j}): pq-vs-true corr {corr:.4}, pq top-{want} captures {:.3} of the mass, overlap {:.3}{}",
+                        cap / tot, hit as f64 / want.max(1) as f64, if full > 0.0 { "" } else { "" });
+                }
+            }
+        }
+        let forced_n = (s0 as usize).min(ctx) + ctx.saturating_sub(r0 as usize);
+        if std::env::var("SEL_DEBUG").is_ok() {
+            let kt = bytes_to_f32(&gpu.download(&st.layers[li].as_ref().unwrap().kt, (NKV * 128 * 4) as u64)?);
+            let ksv = bytes_to_f32(&gpu.download(&st.ks, (NKV * n_out * 128 * 4) as u64)?);
+            let kraw = gpu.download_range(&chain.layers[li].kcache, 0, (ctx * 80) as u64)?;
+            let mut kcpu = vec![0.0f32; 128];
+            let mut krow = vec![0.0f32; 128];
+            for k in 0..ctx {
+                sel_deq_row(&kraw[k * 80..k * 80 + 80], &mut krow);
+                for d in 0..128 { kcpu[d] += krow[d]; }
+            }
+            let mut ks_sum = vec![0.0f32; 128];
+            for c in 0..(nch + 1) { for d in 0..128 { ks_sum[d] += ksv[c * 128 + d]; } }
+            eprintln!("  dbg kv0 K sums: cpu[{:.3},{:.3}] ktot[{:.3},{:.3}] sel[{:.3},{:.3}]",
+                kcpu[0], kcpu[1], kt[0], kt[1], ks_sum[0], ks_sum[1]);
+            let vt = bytes_to_f32(&gpu.download(&st.layers[li].as_ref().unwrap().vt, (NKV * 128 * 4) as u64)?);
+            let finite = |v: &[f32]| v.iter().filter(|x| x.is_finite()).count();
+            eprintln!("  dbg kt finite {}/{}, vt finite {}/{}", finite(&kt), kt.len(), finite(&vt), vt.len());
+            eprintln!("  dbg dense_out finite {}/{}, sparse_out finite {}/{}",
+                finite(&dense_out), dense_out.len(), finite(&sparse_out), sparse_out.len());
+            for kv in 0..NKV {
+                let t = (kv * n_out + nch + 1) * 6;
+                let ai = ((kv * n_out + nch + 1) * 3) * 128;
+                let am = tacc[ai..ai + 384].iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+                eprintln!("  dbg kv{kv}: tail m/l = {:?} accmax {am:.4}", &cst[t..t + 6]);
+            }
+            eprintln!("  dbg cnt[0..8] = {:?}", &cnt[..8.min(cnt.len())]);
+        }
+        let mut union_sel = 0usize;
+        let mut ukeys: Vec<Vec<u32>> = vec![Vec::new(); NKV];
+        for kv in 0..NKV {
+            for c in 0..nch {
+                let n = cnt[kv * nch + c] as usize;
+                let b = (kv * nch + c) * SEL_CHUNK;
+                union_sel += n;
+                ukeys[kv].extend_from_slice(&selv[b..b + n]);
+            }
+            for i in 0..(s0 as usize).min(ctx) { ukeys[kv].push(i as u32); }
+            for i in (r0 as usize)..ctx { ukeys[kv].push(i as u32); }
+        }
+        let mut err_num = 0.0f64;
+        let mut err_den = 0.0f64;
+        let mut dot = 0.0f64;
+        let mut na = 0.0f64;
+        let mut nb = 0.0f64;
+        let mut mrg_d = 0.0f64;
+        let mut mrg_s = 0.0f64;
+        let mut ptail = 0.0f64;
+        let mut maxp_d = 0.0f64;
+        let mut maxp_s = 0.0f64;
+        let mut top10_d = 0.0f64;
+        let mut top10_s = 0.0f64;
+        let mut kerr = 0.0f64;
+        let mut kden = 0.0f64;
+        let mut dref = vec![0.0f32; NH * HD];
+        let mut derr = 0.0f64;
+        let mut dden = 0.0f64;
+        for kv in 0..NKV {
+            for j in 0..3usize {
+                let h = kv * 3 + j;
+                let sp = &scores[h * smk..h * smk + ctx];
+                let m = sp.iter().cloned().fold(f32::NEG_INFINITY, f32::max) as f64;
+                let mut wsum = 0.0f64;
+                for k in 0..ctx { wsum += ((sp[k] as f64) - m).exp(); }
+                wsum += (-m).exp();
+                let mut dout = vec![0.0f64; HD];
+                for k in 0..ctx {
+                    let w = ((sp[k] as f64) - m).exp();
+                    if w == 0.0 { continue; }
+                    for d in 0..HD { dout[d] += w * vv[(kv * ctx + k) * HD + d] as f64; }
+                }
+                for d in 0..HD { dout[d] /= wsum; }
+                let mut dc = 0.0f64; let mut dc2 = 0.0f64;
+                for d in 0..HD {
+                    dref[h * HD + d] = dout[d] as f32;
+                    let kd = dense_out[h * HD + d] as f64;
+                    dc += kd * dout[d];
+                    dc2 += kd * kd;
+                    derr += (kd - dout[d]).powi(2);
+                    dden += kd * kd;
+                }
+                let _ = (dc, dc2);
+                let mut top = [0.0f64; 10];
+                for k in 0..ctx {
+                    let w = ((sp[k] as f64) - m).exp();
+                    if w > top[9] {
+                        let mut i = 9usize;
+                        while i > 0 && top[i - 1] < w { top[i] = top[i - 1]; i -= 1; }
+                        top[i] = w;
+                    }
+                }
+                mrg_d += (top[0] - top[1]) / wsum;
+                maxp_d += top[0] / wsum;
+                top10_d += top.iter().sum::<f64>() / wsum;
+
+                let mut wsum_s = (-m).exp();
+                let mut sout = vec![0.0f64; HD];
+                let mut top_s = [0.0f64; 10];
+                let mut seen = vec![false; ctx];
+                for &k in &ukeys[kv] {
+                    let k = k as usize;
+                    if seen[k] { continue; }
+                    seen[k] = true;
+                    let w = ((sp[k] as f64) - m).exp();
+                    wsum_s += w;
+                    if w > top_s[9] {
+                        let mut i = 9usize;
+                        while i > 0 && top_s[i - 1] < w { top_s[i] = top_s[i - 1]; i -= 1; }
+                        top_s[i] = w;
+                    }
+                    for d in 0..HD { sout[d] += w * vv[(kv * ctx + k) * HD + d] as f64; }
+                }
+                let tail_i = (kv * n_out + nch + 1) * 6 + j * 2;
+                let tm = cst[tail_i] as f64;
+                let tl = cst[tail_i + 1] as f64;
+                let tw = tl * (tm - m).exp();
+                let ti = ((kv * n_out + nch + 1) * 3 + j) * 128;
+                let ta = &tacc[ti..ti + 128];
+                wsum_s += tw;
+                for d in 0..HD { sout[d] += ta[d] as f64 * (tm - m).exp(); }
+                for d in 0..HD { sout[d] /= wsum_s; }
+                ptail += tw / wsum_s;
+                let t1 = if tw > top_s[0] { tw } else { top_s[0] };
+                let t2 = if tw > top_s[0] { top_s[0] } else { top_s[1] };
+                mrg_s += (t1 - t2) / wsum_s;
+                maxp_s += t1 / wsum_s;
+                top10_s += (top_s.iter().sum::<f64>() + tw) / wsum_s;
+                let mut hk = 0.0f64; let mut hs = 0.0f64; let mut hd2 = 0.0f64;
+                for d in 0..HD {
+                    err_num += (sout[d] - dout[d]).powi(2);
+                    err_den += dout[d].powi(2);
+                    dot += sout[d] * dout[d];
+                    na += sout[d] * sout[d];
+                    nb += dout[d] * dout[d];
+                    kerr += (sparse_out[h * HD + d] as f64 - sout[d]).powi(2);
+                    kden += sout[d].powi(2);
+                    hk += sparse_out[h * HD + d] as f64 * sout[d];
+                    hs += sparse_out[h * HD + d] as f64 * sparse_out[h * HD + d] as f64;
+                    hd2 += sout[d] * sout[d];
+                }
+                if std::env::var("SEL_DEBUG").is_ok() {
+                    eprintln!("  dbg h{h} (kv{kv} j{j}) kernel-vs-cpu cos {:.4} wsum {:.4e} wsum_s {:.4e} tw {:.4e} top_s {:.3e} {:.3e} m {:.3}",
+                        hk / (hs.sqrt() * hd2.sqrt()).max(1e-30), wsum, wsum_s, tw, top_s[0], top_s[1], m);
+                    eprintln!("      cpu sout[0..4] {:?}", &sout[..4]);
+                    eprintln!("      ker out[0..4]  {:?}", &sparse_out[h * HD..h * HD + 4]);
+                    let mut bad: Vec<(usize, f64, f64)> = Vec::new();
+                    for d in 0..HD {
+                        let a = sparse_out[h * HD + d] as f64;
+                        if (a - sout[d]).abs() > 1e-4 { bad.push((d, a, sout[d])); }
+                    }
+                    eprintln!("      dims off: {} first {:?}", bad.len(), &bad[..bad.len().min(8)]);
+                    eprintln!("      sel/cnt for kv{kv}: cnt {:?}", &cnt[kv * nch..(kv * nch + nch).min(cnt.len())]);
+                }
+            }
+        }
+        let err = (err_num / err_den).sqrt();
+        let cos = dot / (na.sqrt() * nb.sqrt());
+        let mut kdot = 0.0f64;
+        let mut kna = 0.0f64;
+        let mut knb = 0.0f64;
+        for i in 0..NH * HD {
+            kdot += sparse_out[i] as f64 * dense_out[i] as f64;
+            kna += (sparse_out[i] as f64).powi(2);
+            knb += (dense_out[i] as f64).powi(2);
+        }
+        let kernel_cos = kdot / (kna.sqrt() * knb.sqrt());
+        let union = union_sel as f64 / (NKV as f64 * (ctx - forced_n) as f64);
+        let eff = (union_sel + NKV * forced_n) as f64 / (NKV * ctx) as f64;
+        eprintln!("sel-audit: union {:.2}% of the pool, {:.2}% of all keys incl. {} forced",
+            100.0 * union, 100.0 * eff, forced_n);
+        eprintln!("sel-audit: out err {:.3}%  cos {cos:.6}  p_tail {:.4}", 100.0 * err, ptail / (NH as f64));
+        eprintln!("sel-audit: margin dense {:.4} sparse {:.4} ratio {:.4}",
+            mrg_d / NH as f64, mrg_s / NH as f64, mrg_s / mrg_d);
+        eprintln!("sel-audit: maxp dense {:.4} sparse {:.4} | top10 dense {:.4} sparse {:.4}",
+            maxp_d / NH as f64, maxp_s / NH as f64, top10_d / NH as f64, top10_s / NH as f64);
+        let kern_err = (kerr / kden.max(1e-30)).sqrt();
+        let mut ddot = 0.0f64; let mut dna = 0.0f64; let mut dnb = 0.0f64;
+        for i in 0..NH * HD {
+            ddot += dref[i] as f64 * dense_out[i] as f64;
+            dna += (dref[i] as f64).powi(2);
+            dnb += (dense_out[i] as f64).powi(2);
+        }
+        eprintln!("sel-audit: CPU dense reference vs dense kernel: err {:.3}%, cos {:.6}",
+            100.0 * (derr / dden.max(1e-30)).sqrt(), ddot / (dna.sqrt() * dnb.sqrt()));
+        eprintln!("sel-audit: kernel vs CPU reference err {:.3}%, kernel-vs-dense cos {kernel_cos:.6}",
+            100.0 * kern_err);
+        eprintln!("sel-audit: dense {dense_ms:.3} ms/visit (rec {dense_rec:.3}), sparse {sparse_ms:.3} ms/visit (rec {sparse_rec:.3})");
+        eprintln!("sel-audit: x8 visits  dense {:.2} ms  sparse {:.2} ms", 8.0 * dense_ms, 8.0 * sparse_ms);
+        eprintln!("sel-audit: total {:.1} s", t0.elapsed().as_secs_f64());
+        Ok(())
+    }
+
     fn bench_attn2(gpu: &Gpu, chain: &Chain, attn2: &Attn2, ctx: usize) -> Result<()> {
         let a = &chain.acts;
         let mut s: u64 = 0x1234_5678_9abc_def0;
@@ -2169,7 +3202,7 @@ fn tail_slots() -> usize {
             let c0 = gpu::COPIES.load(std::sync::atomic::Ordering::Relaxed);
             for s in 0..(n + 2) {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, pos, tidx, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, pos, tidx, 2)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -2459,7 +3492,7 @@ fn tail_slots() -> usize {
             let mut walls = Vec::new();
             for s in 0..(n + 2) {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, pos, s, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, pos, s, 2)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -2511,7 +3544,7 @@ fn tail_slots() -> usize {
             let mut walls = Vec::new();
             for s in 0..7usize {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, pos + s, s, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, pos + s, s, 2)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -2581,7 +3614,7 @@ fn tail_slots() -> usize {
                 }
                 let li = chain.visits[vi].phys;
                 record_visit(gpu, *cb, chain, &bank.layers[li], &vps[vi], vi, q0, 0, 2,
-                    p_fast, p_comb, attn2, None);
+                    p_fast, p_comb, attn2, None, None);
                 unsafe { gpu.device.end_command_buffer(*cb)?; }
             }
             let empty = cbs[n];
@@ -2915,7 +3948,7 @@ fn tail_slots() -> usize {
         doc_ids: &[u32], ctx: usize) -> Result<()> {
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
         let xs = load_x_ids(g, t_embd, tok_norm, &[doc_ids[ctx - 1]], eps)?;
-        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, ctx, 0, 2)?;
+        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, ctx, 0, 2)?;
         tp.commit(gpu, &xs)?;
         tp.wait(gpu)?;
         let li = 5usize;
@@ -3294,6 +4327,22 @@ fn tail_slots() -> usize {
         // Kernel-only attention A/B: no expert bank and no full-token graph, so
         // it fits beside another agent's resident server. This is the raw
         // pass A/B, fused, and dattn cos/max_abs measurement.
+        if flag(&args, "--bench-sel") {
+            // Kernel-level four-gate audit: no expert bank, one visit, dense
+            // reference from the two-pass score plane.
+            let attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
+            load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            let frac = arg_val(&args, "--sel-frac").and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(SEL_FRAC_DEFAULT);
+            let lambda = arg_val(&args, "--sel-lambda").and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(SEL_LAMBDA_DEFAULT);
+            let st = SelState::new(&gpu, &chain, max_keys, frac, lambda)?;
+            let cache = PathBuf::from(arg_val(&args, "--sel-fit-cache")
+                .unwrap_or_else(|| r"target\sel-fit".into()));
+            st.setup(&gpu, &chain, &ckpt_tag, ctx, &cache, flag(&args, "--sel-refit"))?;
+            bench_sel(&gpu, &chain, &attn2, &st, ctx)?;
+            return Ok(());
+        }
         if flag(&args, "--bench-attn2-early") || flag(&args, "--bench-attn2-synth") {
             let attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
             if flag(&args, "--bench-attn2-synth") {
@@ -3382,11 +4431,13 @@ fn tail_slots() -> usize {
         // real 500K graph on 2026-11-30 -- a 10 ms regression. It stays behind
         // `--fused` until its in-graph occupancy is explained. `--scoreplane` is
         // kept as an explicit alias for the default so old A/B scripts still run.
-        let mut attn_mode: u8 = if no_fast_req { 0 }
+        let sel_want = flag(&args, "--sel-gpu");
+        let mut attn_mode: u8 = if sel_want { 4 }
+            else if no_fast_req { 0 }
             else if flag(&args, "--fused") { 3 }
             else if flag(&args, "--fast1") { 1 } else { 2 };
         let mut fast_report = String::from("not checked");
-        if attn_mode > 0 && !skip_check {
+        if attn_mode > 0 && !skip_check && attn_mode != 4 {
             let check_token = doc_ids[16384];
             eprintln!("== attention A/B on the real 16K c0 checkpoint (token {check_token}) ==");
             let logitsh = gpu.create_buffer((chain.head.as_ref().unwrap().n_unpadded * 4) as u64,
@@ -3396,7 +4447,7 @@ fn tail_slots() -> usize {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[check_token], eps)?;
                 map_write(&gpu, &x0h, &f32_bytes(&xs))?;
                 let (rec, gpu_ms) = gpu.run_timed(|cmd| {
-                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, &head,
                         &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode);
                 })?;
                 let tok = u32::from_le_bytes(map_read(&gpu, &idxh, 4)?.try_into().unwrap());
@@ -3539,6 +4590,19 @@ fn tail_slots() -> usize {
         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
         load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+        // Sparse KV (--sel-gpu): fit the per-layer codebooks from the loaded K,
+        // build the sketch, the exact row sums and the distance-bias tables.
+        let sel: Option<Box<SelState>> = if sel_want {
+            let frac = arg_val(&args, "--sel-frac").and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(SEL_FRAC_DEFAULT);
+            let lambda = arg_val(&args, "--sel-lambda").and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(SEL_LAMBDA_DEFAULT);
+            let st = Box::new(SelState::new(&gpu, &chain, max_keys, frac, lambda)?);
+            let cache = PathBuf::from(arg_val(&args, "--sel-fit-cache")
+                .unwrap_or_else(|| r"target\sel-fit".into()));
+            st.setup(&gpu, &chain, &ckpt_tag, ctx, &cache, flag(&args, "--sel-refit"))?;
+            Some(st)
+        } else { None };
         if let Some(name) = arg_val(&args, "--ablate") {
             if let Some(bit) = abl_name(&name) {
                 ABL.store(bit, std::sync::atomic::Ordering::Relaxed);
@@ -3640,6 +4704,9 @@ fn tail_slots() -> usize {
 
         for (qi, q) in questions.iter().enumerate() {
             pos = ctx;
+            // The question region [ctx, ...) is rewritten by every question, so
+            // the sketch over it is stale from the previous one.
+            if let Some(s) = sel.as_deref() { s.invalidate(ctx); }
             let kv_before = pos as u64 * (4 * NKV as u64 * 80);
             eprintln!("\n== q{}/{} {}: {} ({} tokens, pos {pos}) ==", qi + 1, questions.len(), q.id, q.text, q.ids.len());
             let base_pos = pos;
@@ -3659,7 +4726,7 @@ fn tail_slots() -> usize {
             let mut dec_wall = 0.0f64;
             {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
-                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), &head,
                     base_pos, base_tok, attn_mode)?;
                 if flag(&args, "--count-commands") {
                     use std::sync::atomic::Ordering as CO;
@@ -3673,7 +4740,7 @@ fn tail_slots() -> usize {
             for step in 0..total_steps {
                 let next = step + 1;
                 if next < total_steps {
-                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), &head,
                         base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
