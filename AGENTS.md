@@ -96,3 +96,58 @@ card can't"; the answer is "here is the next thing to try, and here is its gate.
 
 It is never a no. There is no hard wall. Anything is possible if you try again and again
 and again.
+
+## Methodology harvesting (never dismiss a source because its product fails)
+
+**Human knowledge is abstractions. Take the abstraction, not the artifact.**
+
+Every published system is a data point about *what works*, independent of whether its final
+product is usable for us. A model that does not fit our hardware can still contain the exact
+method that unlocks it. Judge the **method**, never the **product**.
+
+Worked example, 2026-11-29: PrismML's Bonsai 2.5 27B is unusable on this box — dense, 64
+layers, 500K KV needs 9.22 GB, total 15.96 GB against a 9.39 GB ceiling. Dead product. But
+its method — **Hadamard-rotated basis before quantisation**, **trained ternary QAT**, and
+**hybrid linear attention with few full-attention layers** — is precisely the three-ingredient
+recipe that makes ~1.8 bits/weight retain 97.4% of a 27B parent. Ingredient 1 is testable on
+our KV today at zero training cost. The product failed; the method is the roadmap. **That is
+the default relationship with every source.**
+
+Rules that follow:
+1. For every external system, write down: what did they measure, what mechanism produced it,
+   and which of our constraints does that mechanism touch? Port the mechanism, not the repo.
+2. Never record "X doesn't work" without recording **which ingredient of X was the useful
+   one**. Bonsai -> rotation. AirLLM -> capacity is a scheduling problem. Quest -> page
+   criticality is cheaper metadata. KIVI -> outlier axes. llama.cpp -> the reference
+   implementation of the template.
+3. A failed product is a **partial success** that tells you what the other ingredients must
+   have been.
+4. Survey deliberately: literature, issues, PRs, benchmark posts. Not only papers. The number
+   we need ("has anyone run 500K on 10 GB?") usually lives in a comment, not a paper.
+
+## Never stop improving tok/s
+
+Every ceiling measured in this project is a statement about **one representation at one set
+of bytes on one schedule** — never about the goal. When a ceiling appears:
+
+- name the binding term (bytes read, FLOPs, latency, dispatch, sync),
+- attack that term with a new representation, not with tuning of the same one,
+- and check whether someone else already attacked it.
+
+Concretely, the loop that must never stop:
+
+1. Measure the phase table. Find the largest term.
+2. Ask what information is actually needed to reproduce that term's output.
+3. Store or compute only that.
+4. Port every external technique that reduces the binding term, even if its own product
+   failed.
+5. Re-measure. The table changes. Go to 1.
+
+The current binding term at 500K is **KV read: 5.1 GB/token, 25.3 ms, 39% of the token**. Any
+method that reduces bytes per KV read by 25% is worth ~6 ms — more than all remaining kernel
+work combined. Rotation, per-channel axes, page metadata, cross-layer sharing, and lower-rank
+codes all attack it. Keep attacking it.
+
+"Do not give up" is not a slogan here. It is the operating rule: **there is always a next
+representation, and the next one is usually borrowed from someone who already tried it.**
+
