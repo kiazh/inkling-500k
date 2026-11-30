@@ -1,0 +1,65 @@
+Head candidate-list bound audit, CPU/source only, 2026-11-30.
+No GPU binary launched.
+
+Model: models/Inkling-2-Mini-UD-IQ2_XXS.gguf
+Tensor: output.weight, ggml type 23 (IQ4_XS), dims [2304, 201024]
+Bytes: 246,053,376 (246.05 MB), row 1,224 B = 9 blocks x 136 B
+Tokenizer: 200,058 unpadded; 201,024 padded (966 unused rows)
+Softcap: 30.0; argmax over first 200,058, ties lowest index
+
+Dequant validation (engine-16kq1.finaln.f32, engine-16kq1.logits.f32):
+  row 13: raw 41.984146 -> capped 26.557121, stored 26.557117, abs 3.5e-6
+  row 0:  raw 23.793442 -> capped 19.805097, stored 19.805100, abs 2.4e-6
+  row 1000: raw 7.135056 -> capped 7.003499, stored 7.003498, abs 1.4e-6
+  row 200000: raw 5.586179 -> capped 5.522499, stored 5.522498, abs 1.1e-6
+
+engine-16kq1.finaln norm 162.17918; raw max 41.98413 (capped max 26.55712)
+IQ4_XS row norms: min 0.9930, max 1.0090 (cauchy bound 161.04-163.64 / 162.18)
+
+Bound candidate counts, all 201,024 rows:
+  row norm (Cauchy)           min bound 161.0   raw max 41.98   candidates 201,024 (100%)
+  9 block norms               min bound 142.1   raw max 41.98   candidates 201,024 (100%)
+  72 sub-block norms          min bound 120.7   raw max 41.98   candidates 201,024 (100%)
+
+Low-rank sample, 2,048 rows x 2,304:
+  rank 64  capture 0.1796  residual 0.9058  bound ~147  (sample rows all > raw max)
+  rank 128 capture 0.2717  residual 0.8534
+  rank 256 capture 0.4239  residual 0.7590
+  rank 512 capture 0.6463  residual 0.5947
+  rank 1024 capture 0.8919 residual 0.3288  bound ~53 (sample rows all > raw max)
+  rank-1024 sketch bytes 201,024 x 1024 x 2 = 411 MB > head
+
+Other finaln/logits pairs, row-norm lower bound vs raw max:
+  engine-16kq1        xnorm 162.18 rawmax 41.98  0.998*xnorm 161.85  no prune
+  engine-16kq1.v3     xnorm 162.18 rawmax 41.98  161.85  no prune
+  engine-16kq1.v4     xnorm 162.18 rawmax 41.98  161.85  no prune
+  engine-16kq1d1      xnorm 162.18 rawmax 41.98  161.85  no prune
+  serve-16kq1.step0   xnorm 157.83 rawmax 35.52  157.51  no prune
+  serve-16kq1b.step0  xnorm 158.60 rawmax 36.17  158.29  no prune
+  serve-16kq1c.step0  xnorm 158.60 rawmax 36.17  158.29  no prune
+  serve-16kq1d1.step0 xnorm 157.40 rawmax 37.92  157.08  no prune
+
+Near-tie failure mode:
+  serve-16kq1d1.step0: top1 25.5646, top2 25.5609, capped margin 0.0037
+  raw margin ~0.0135 (30*atanh difference)
+  Any sketch with error >0.004 can change the greedy token.
+
+Heuristic prompt-set recall (not a bound):
+  six ref-logits dumps with matching prompt IDs: prompt distinct 192-2,787,
+  argmax in prompt set 6/6. This is a prior, not exactness; the near-tie above
+  is between two prompt tokens and a list that includes one but not the other
+  is still wrong. token-bank51 logits are not saved.
+
+Arithmetic:
+  full head 246.05 MB / 2.02 ms = 121.8 GB/s
+  32K rows 40.11 MB = 0.329 ms at 121.8 GB/s (max theoretical saving 1.69 ms)
+  row-norm sketch 0.80 MB = 0.007 ms + scan; 100% fallback -> +0.007 ms net
+  block-norm sketch 3.62 MB = 0.030 ms; 100% fallback -> +0.030 ms net
+  sub-block sketch 28.95 MB = 0.238 ms; 100% fallback -> +0.238 ms net
+  static 32K expected 0.329 + q*2.020 ms; break-even q=0.837;
+    1.0 ms saving needs q<=0.342 (recall>=65.8%)
+    1.5 ms saving needs q<=0.094 (recall>=90.6%)
+    1.69 ms saving needs q=0 (recall 100%)
+
+Conclusion: no cheap bound prunes any row. Keep the full head for greedy; do not use a
+candidate list for sampled top-p; drop the 0.2 GB item.
