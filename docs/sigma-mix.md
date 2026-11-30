@@ -305,6 +305,11 @@ answer-like (6.71 at a=0 vs 8.66 at 0.5 vs 16.39 at 1.0). A phase split at a
 step index `k>0` is not supported by this data; the only split the data supports
 is the document-prefill vs question/answer/decode split.
 
+The simplest all-steps variant, `alpha=0.1` everywhere, does **not** make the
+phase split unnecessary: `ans-t0` is 7.07% and `doc-t0` is 6.14% in-engine
+(6.42 offline), both above the 5% screen, and it costs 0.2-0.5 points on the
+later answer positions relative to `alpha=0`.
+
 ### 4.6 The oracle and the alpha spread
 
 Oracle = the alpha minimizing each query's error on the five-arm grid. The
