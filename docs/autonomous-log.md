@@ -5979,6 +5979,33 @@ The design and the `INKLING_CTRL_SCRATCH=0` A/B gate are in `docs/bar-cut.md`
 (worktree `bar-cut`, `fc6c8b0`); no code was changed, so there is no build or
 measurement. The 0.89 ms is available and bit-exact if wanted.
 
+## 12:10 - SWA Gate 0 passes; c0 is a 1,024-key prefix checkpoint [M]
+
+The first two Gate 0 attempts panicked at `serve-500k.rs:401` ("range end
+1966080 out of range for slice of length 1390592"). Root cause: the 16K
+attention pre-check loads checkpoint `c0`, which is a **1,024-key prefix**
+(`kv48-c0-s05.bin`, 1,390,624 B = 32 header + 2 x 655,360 K/V + 79,872
+history), but `load_ckpt` was called with `n_keys=16384`, so `row=1,310,720`
+and the V read at `old_kv + row = 1,966,080` ran past the payload. The loader
+was written for a longer source (500K -> 16K), not a shorter prefix.
+
+Fix (`swa-ring`, `a09b5a2`, build 22.3 s at opt-level 2): `--check-swa` skips
+the c0 A/B, and `load_slot_resized` now bails with a diagnostic when
+`n_keys > old_max` instead of reading past the plane. The 500K path
+(500,507 > 499,995) and q16d1 (32,768 > 16,384) are unchanged. Ring, Attn2 and
+both shaders untouched.
+
+Gate 0 on q16d1 at 16K:
+
+```
+check-swa L0 max_abs 1.574e-5 cos 1.000000000
+check-swa ring-vs-copy max_abs 0.000e0 cos 1.000000000
+```
+
+The ring is numerically identical on a real ring. Gate 1 (64-step 16K A/B via
+`--dump-steps 64` + `swa-ring-compare.py`, max_abs 0 every step) is running;
+Gate 2 (16K QA 10/10) follows.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
