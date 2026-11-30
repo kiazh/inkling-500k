@@ -1,0 +1,14 @@
+layer 7: 128 experts, gu 1.410 MB/expert, dn 0.829 MB/expert
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+== gate/up IQ2_XXS, 180.49 MB
+gu-pipe2     hot    1.359 ms  132.9 GB/s   ts   1.371 ms  131.7 GB/s   diffbits 294912 max_abs inf   cold  131.9 [131.8-131.9] GB/s
+gu-pipe4     hot    1.517 ms  119.0 GB/s   ts   1.680 ms  107.4 GB/s   diffbits 294912 max_abs 3.220e38   cold  107.4 [102.2-109.6] GB/s
+gu-pipe8     hot    2.403 ms   75.1 GB/s   ts   2.433 ms   74.2 GB/s   diffbits 294912 max_abs 3.220e38   cold   76.2 [76.0-76.7] GB/s
+gu-stream    pure uvec4 over the same 180 MB: cold  141.2 [141.2-141.2] GB/s
+gu-streamc   contiguous uvec4 over the same 180 MB: cold  140.5 [140.4-140.9] GB/s
+== down Q2_0, 106.17 MB
