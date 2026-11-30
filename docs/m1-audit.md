@@ -4,6 +4,15 @@ Status: complete for Tasks 1 and 4, and for the measured per-kernel A/B of Task 
 The after *token* is projected, not measured: the card was held by a co-tenant
 session for the whole window. Every place a number is projected is labelled.
 
+**Superseded in part, 2026-11-30 09:13.** The default decode path again dispatches
+**104** row-tiled GEMMs at m=1 per token: the QA-exact reverts `7dbe648`/`055f907`/
+`4c17a2f` (05:32-05:47 today) restored the pre-fix kernels for the FFN control j=3 and
+for `dynk`/`dynv`. They are guarded and numerically correct; the cost and the detector
+behaviour are in the section *"2026-11-30 serve-500K token 0: 104 flashes"* at the end.
+The `clean: 0` claim in Task 4 holds only with `INKLING_FAST_FFNCTRL=1
+INKLING_FAST_DYN=1` (and `INKLING_DENSE_FAST=1` for the dense GEMVs, which do not
+touch this counter).
+
 The bug class: a matmul kernel tiled for the 64-row prefill tile dispatched with
 `m=1`. The kernel runs in one or a handful of workgroups at ~16 GB/s, so a
 projection that should take 5-20 us costs 300-400 us. Four occurrences were found
@@ -264,4 +273,358 @@ no ALARM line.
   fused `attn_scores`/`attn_vsum` kernels; their grid is over keys and heads, not
   over the 64-row prefill tile, and they have a dedicated m=1 path
   (`attn_prefill_1` / the two-pass kernels). They are listed as OK, not ignored.
+
+---
+
+# 2026-11-30 serve-500K token 0: 104 flashes
+
+Raw: `results/raw/token-freedbank.log:36` (run 09:13), identical line in
+`results/raw/dense-residency/h2d-2tok.err:29` (run 08:48). Both are after the three
+QA reverts committed 05:32-05:47 (`7dbe648`, `055f907`, `4c17a2f`), which this doc's
+Task 4 predates. No GPU job was launched for this audit (another agent holds the card);
+everything below is source reading plus artifacts already on disk.
+
+## Verdict
+
+1. **No m=1 correctness bug on the default decode path.** Every row-tiled GEMM in the
+   tree is the *same* shader, `shaders/prefill_gemm.comp` (128 rows x 64 tokens), and
+   that shader guards all three dimensions: x reads (`prefill_gemm.comp:323-332`), y
+   writes (`:373-383`) and rows (`:94`, `:315-319`). At m=1 it computes the same
+   ascending-k, single-accumulator dot as row 0 of an m=64 tile, so it is not merely
+   "close": it is the same arithmetic with 63 of 64 token lanes zero-filled. The
+   104-and-still-coherent decode output is therefore expected, not lucky.
+2. **The 104 is a true positive for the *throughput* class** and is exactly explained:
+   `24 ffn-controls x 4 MatGpu GEMMs + 8 dynk/dynv = 104`. The multiplicands are the
+   occurrence counts this doc's own phase table already lists (`ffnctrl 24`, `dynk 4`,
+   `dynv 4`, lines 89-91 above).
+3. **The detector does not miscount.** It counts per dispatch (not per name) and only
+   through two helpers that are row-tiled by construction. What over-triggers is the
+   wording: `ALARM` reads as a correctness regression when the class is a perf class.
+   The one real defect is attribution: the 16K attention A/B calls `record_token` at
+   token 0 and can consume the once-per-process flag, moving the alarm to a check token
+   (and hiding it for the real run). See "Detector audit".
+4. **Why QA tolerates it.** The 104-dispatch path is the one that scores 10/10. The
+   0-dispatch path scores 9/10 or 8/10 on the same set and seed:
+   `results/raw/regression-bisect/qa3-allold-s1.score.txt` (10/10) vs
+   `qa3-allfast-s1.score.txt` (9/10); `main-allold-bank16` 10/10 vs
+   `main-allfast-bank16` 9/10 (`bisect-driver.log:256,260,268,280`). The m=1 GEMM is the
+   numerically *reference* path; the fast GEMV changes the summation order and therefore
+   the sampled token stream. So this is not "QA forgot"; it is a measured, deliberate
+   trade of ~8-16 ms/token for 1 QA point.
+
+"Token 0" here is the first token of the **question**, not of the answer: serve runs the
+question through the 1-token graph (23 sequential `record_token` calls, `serve-500k.rs:5087`,
+`:5105`; TTFT 1730 ms / 23 ~= 75 ms each in the freedbank log).
+
+## 1. How the counter counts (serve-500k.rs:2839-2850)
+
+The mechanism is unchanged from Task 4; the important details for interpreting 104:
+
+| piece | file:line | behaviour |
+|---|---|---|
+| counter | `prefill-chain.rs:57` | one global `AtomicU32` |
+| increment | `prefill-chain.rs:69-72` | `if kind == GEMM && m < 8 { fetch_add(1) }` — **per dispatch**, no dedup |
+| hook A | `prefill-chain.rs:1043-1055` | `MatGpu::dispatch`, grid `((n_rows+127)/128, (m+63)/64, 1)` |
+| hook B | `prefill-chain.rs:1290-1302` | `ExpGemm::dispatch`, same grid/tile |
+| drain, start | `serve-500k.rs:2772` | `if token_idx == 0 { m1_take_gemm() }` discards setup/pre-check counts |
+| drain, end | `serve-500k.rs:2841-2850` | drains after the token is recorded; prints once per process |
+| name log | `prefill-chain.rs:73-85` | `M1_SEEN` dedups only the *printed lines* when `INKLING_M1_LOG=1`; `=all` prints every dispatch |
+
+So `104` means **104 launches were recorded into token 0's command buffer**, not 104
+distinct names and not 104 handlers. A per-name dedup can never produce this number:
+the `INKLING_M1_LOG=1` run printed 19 distinct lines (Task 1), `=all` would print 104.
+
+## 2. Where the 104 comes from
+
+Default flags (no `INKLING_FAST_*` set), 48 visits (`make_visits`, `prefill-chain.rs:2471-2503`):
+
+| site | gate that puts it on the GEMM | dispatch count code | count/token |
+|---|---|---|---|
+| FFN control j=3: `ctrl_down_cur`, `ctrl_down_msg`, `ctrl_gain`, `ctrl_forget` | `fast_ffnctrl` requires `INKLING_FAST_FFNCTRL` (`serve-500k.rs:2552-2559`), else `l.record_ctrl(...)` | 4 x `MatGpu::dispatch` at `prefill-chain.rs:2331,2332,2336,2337` | 24 visits x 4 = **96** |
+| `dynk`, `dynv` | `fast_dyn` requires `INKLING_FAST_DYN` (`serve-500k.rs:2014-2026`); else `dv.dynk/dynv` are `None` and `pre_rest_v` falls through to `o.dispatch(gpu, cmd, 1)` (`serve-500k.rs:2339-2350`) | 2 per non-SWA, non-`kv_ro` visit | **8** |
+
+The 24 is `v.pass > 0` visits (passes 1 and 2 over layers 6..17, `make_visits`) and
+`has_ffn` is true for all 24 (`p_ffnmix` is built whenever `spec.ffn` is `Some`, and
+`Chain::new` calls `load_spec(g, il, true, false, ...)` at `prefill-chain.rs:2530`).
+The 8 is the four non-SWA layer visits that are not `kv_ro`: layer 5 (pass 0),
+layers 11 and 17 (pass 0; passes 1/2 are `shared` -> `kv_ro`, `serve-500k.rs:2454-2461`),
+layer 23. `is_swa = il % 6 != 5` (`prefill-chain.rs:1225`), `dynk/dynv` exist only on
+non-SWA layers (`:1244-1251`).
+
+Cross-check against the history: `results/raw/m1-audit/base-probe-rpt.err:20` shows
+`ALARM 8` from the window when the FFN control was already on `record_ctrl_v` and only
+`dynk`/`dynv` were left. 104 - 8 = 96, i.e. exactly the 24 controls restored by `4c17a2f`.
+The `--bench-rpt` probe at `serve-500k.rs:2474-2492` does not contribute unless
+`RPT_BIT == R_DYNK|R_DYNV`, and then only `rn(bit) = 1` (`:148-152`).
+
+## 3. Every row-tiled GEMM reachable from the 500K decode path
+
+"Row-tile" is the same for all of them: `RT=128` rows x `TT=64` tokens
+(`prefill_gemm.comp:46-47`), 256 threads, 4 output rows x 8 tokens per thread.
+`Guard` means the shader keeps a 1-row launch inside bounds and writes only row 0.
+All counts are per token on the freedbank decode path.
+
+| # | matmul | m | count | row-tile / grid at m=1 | guard? | verdict | minimal patch |
+|---|---|---:|---:|---|---|---|---|
+| 1 | `ctrl_down_cur` (j=3) | 1 | 24 | 128x64, grid (1,1,1) — 64 rows fit one WG | yes, r+x+y | real m=1 underfill, numerically correct | P3 (bit-exact seq GEMV) |
+| 2 | `ctrl_down_msg` (j=3) | 1 | 24 | 128x64, (1,1,1) | yes | same | P3 |
+| 3 | `ctrl_gain` (j=3) | 1 | 24 | 128x64, (18,1,1) — 2304 rows | yes | same | P3 |
+| 4 | `ctrl_forget` (j=3) | 1 | 24 | 128x64, (18,1,1) | yes | same | P3 |
+| 5 | `dynk` | 1 | 4 | 128x64, (1,1,1) — 32 rows | yes | same, ~1% of the term | P3 / `INKLING_FAST_DYN=1` |
+| 6 | `dynv` | 1 | 4 | 128x64, (1,1,1) | yes | same | P3 / `INKLING_FAST_DYN=1` |
+
+Row-tiled GEMMs in the tree that are **not** on the counted decode path:
+
+| matmul | why not counted | verdict |
+|---|---|---|
+| `ctrl_down_cur/down_msg/gain/forget` j=0..2 | routed through `dense_or_old` -> `dmat` at m=1 (`serve-500k.rs:1990-1992`, `:2070-2085`), a 1-row GEMV, `m1_note(GEMV)` | correct path, not a GEMM |
+| `q k v rel sink gate o router` | same `dmat` path (`pre_rest_v`, `record_post_v`, `:2568`) | correct |
+| expert `gu`/`dn` | `bank.p_gu`/`p_dn` `*_gemv_dyn_fast`, grid `(gu_grid,8,1)` (`serve-500k.rs:2593-2614`) | correct |
+| head | `iq4xs_gemv_warp`, grid `(25128,1,1)` (`serve-500k.rs:2825-2827`) | correct |
+| `exp_gu`/`exp_dn` (`ExpGemm`) | decode never calls `ExpGemm::dispatch`: those pipes are the prefill/streamed-FFN helper (`prefill-chain.rs:1348-1375`, dispatched at `:3871,3876`), while serve's decode uses the bank `p_gu`/`p_dn` GEMVs | dormant at m<8 |
+| question prefill, `--bench-mats`, `--check-gemv`, 16K attn A/B | same MatGpu helper, but recorded outside the token drain (or discarded by `:2772`) | see P2 |
+
+`gpu.rs` adds nothing here: it has one generic `dispatch` (`gpu.rs:563-587`) and no GEMM
+helper, so `MatGpu::dispatch` and `ExpGemm::dispatch` are the complete set of row-tiled
+launches. A grep of `shaders/*.comp` finds exactly one 128x64 tiled GEMM
+(`prefill_gemm.comp`); every other matmul kernel is a GEMV with an explicit
+rows-per-workgroup and a per-row bound.
+
+## 4. Is an m<8 launch actually incorrect? No — the shader is fully guarded
+
+`prefill_gemm.comp`, the one source of all 13 `prefill_gemm_*.spv`:
+
+| line | guard | effect at m=1 |
+|---|---|---|
+| 94 | `bool rv = row < p.n_rows;` | rows >= n_rows are zero-filled into `ws` (315-319), not read |
+| 323-332 | `gt = tok0 + tk; if (gt < p.n_tokens) v = x[...]` else 0 | reads **only** row 0 of x; rows 1..63 are staged as 0.0 |
+| 341 | `if (tok0 + tb < p.n_tokens)` | only token group 0 runs the FMA loop; `barrier()` at 365 is outside the branch, so no divergent barrier |
+| 373-383 | `STORE_PAIR`: `if (rbase+R < n_rows)` and `if (tbase+n < n_tokens)` | writes only `y[0, r]`; rows/token lanes beyond m=1 are never touched |
+| 88 | `tok0 = gl_WorkGroupID.y * TT` | grid.y = `(m+63)/64 = 1`, so there is exactly one token tile |
+
+The FMA loop order (`:342-363`, ascending k in 32-value groups, one scalar accumulator
+per output element) does not depend on the token lane, so `y[0]` at m=1 is the same
+sequence of roundings as `y[0]` of an m=64 tile. The workgroup is the same size either
+way; at m=1 it simply has 63 idle token lanes. The result in lane 0 is unchanged, so the
+cost is occupancy, never content: one workgroup fills 1 of 32 CUs (18 for `gain`/`forget`).
+
+Empirical confirmation already in the tree, no new run needed:
+
+- `results/raw/m1-audit/dense-diff-amd-final.txt:21` — the same 32x2304 F32 matrix on the
+  m=1 prefill GEMM vs the 32-row `f32_gemv`: `max_abs 2.146e-6 cos 1.000000000`. The
+  2.1e-6 is the *GEMV's* 64-thread tree reduction disagreeing with the GEMM, not an
+  error in the GEMM; that disagreement is the QA mechanism.
+- `results/raw/regression-bisect/qa3-allold-s1.score.txt` — 10/10 with the 104 path.
+- `results/raw/token-freedbank.log:37` — `logits nan=0/200058`, coherent answer at 14.29 tok/s.
+- The m=64 use of this same shader is the one that matched llama.cpp in the prefill tests.
+
+## 5. Cost of the four sites (measured elsewhere, re-derived here)
+
+| term | per dispatch | count | per token |
+|---|---:|---:|---:|
+| `ctrl_*` j=3, 64-row pair | ~89 us (356.5 us / 4, Task 3 row 4) | 48 | ~4.3 ms |
+| `ctrl_*` j=3, 2304-row pair | ~89 us | 48 | ~4.3 ms |
+| `dynk`/`dynv` | ~7 us (8.97 - ~2, Task 3 fix 1) | 8 | ~0.06 ms |
+| **total** | | **104** | **~8.6 ms** |
+
+Same-box corroboration, two independent pairs at 16K (`regression-bisect`, same
+checkpoint, same seed, `--decode 64`):
+
+| pair | all-old (104) p50 | all-fast (0) p50 | delta |
+|---|---:|---:|---:|
+| `qa3-allold-s1` vs `qa3-allfast-s1` | 73/76 ms | 60/61 ms | 13-15 ms |
+| `main-allold-bank16` vs `main-allfast-bank16` | 74/77 ms | 59/61 ms | 15-18 ms |
+
+That delta is all three reverts (dense GEMVs + dynk/dynv + ffnctrl), not only the 96.
+At 500K the freedbank run p50 is 68 ms against this doc's 60.1 ms all-fast baseline
+(Task 2), i.e. +8 ms, which matches the ~8.6 ms ffnctrl-only term. The 500K comparison is
+across code states, so it is labelled a consistency check, not a controlled A/B.
+
+## 6. Detector audit
+
+- **Per dispatch, not per name — correct for a dispatch counter.** `M1_GEMM.fetch_add(1)`
+  runs once per call (`prefill-chain.rs:71`); `M1_SEEN` (`:60`, `:76-80`) only suppresses
+  repeated *prints*. 104 is therefore the launch count by construction, and it is
+  reproducible across two runs 25 minutes apart (08:48, 09:13).
+- **It cannot count non-row-tiled kernels.** Only `MatGpu::dispatch` and
+  `ExpGemm::dispatch` call `m1_note(M1_KIND_GEMM, ...)`; both have the 128x64 grid inline
+  (`:1052`, `:1299`). GEMV paths call `m1_note(M1_KIND_GEMV, ...)` and never increment.
+  `gpu.rs:563` is generic and uninstrumented, so a future row-tiled kernel added outside
+  these two helpers would be invisible — the detector is a whitelist, not a proof.
+- **Attribution defect (real).** `M1_ALARMED`/`M1_SAID` are process-global and drained
+  inside `record_token`, so *any* `record_token` call consumes them. The 16K attention A/B
+  calls `record_token(..., 16384, 0, mode)` at `serve-500k.rs:4779` with `token_idx = 0`;
+  when that check runs, the "104 in token 0" message is printed for the check token (or the
+  `clean: 0` path sets `M1_SAID`) and the real run is silent. The freedbank run has no
+  `== attention A/B` header, so `--skip-fast-check` was in effect and its message is the
+  real one — but the next run that enables the check will mis-attribute it.
+- **Bleed from non-token dispatches.** `--bench-mats` (`:4000`) and `--check-gemv`
+  (`:4174`) call `MatGpu::dispatch(..., 1)` through bare `gpu.run`. Today both return
+  before the question loop so their counts are never drained; if either is ever called
+  mid-session the next token inherits them.
+- **Threshold gap.** `TT = 64`, so m = 8..63 is the same underfill at 12-98% occupancy
+  and the counter is silent. `m < 8` is a *pathology* threshold, not a "full tile"
+  threshold; that is a deliberate scope choice, not a bug. (prefill-chain's own chunked
+  prefill at m=23 would run this tile at 36% and is also not alarmed; serve's question
+  "prefill" is 23 one-token steps, so it never forms an m>1 tile at all.)
+- **Once per process.** Later tokens' counts are dropped. A route-dependent m<8 (e.g. a
+  bank path taking a different expert count) would be seen at most once, with that token's
+  count.
+
+## 7. Patch list (proposed; no rust-engine source was edited)
+
+**P1 — make the alarm say what it means (recommended, no numerics).**
+`serve-500k.rs:2841-2850`:
+
+```diff
+--- a/rust-engine/src/bin/serve-500k.rs
++++ b/rust-engine/src/bin/serve-500k.rs
+@@ -2841,10 +2841,15 @@
+         let n_m1 = m1_take_gemm();
+         if n_m1 > 0 {
+             if !M1_ALARMED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+-                eprintln!("m1-audit: ALARM {n_m1} row-tiled GEMM dispatch(es) at m<8 in token {}; \
+-                    run with INKLING_M1_LOG=1 for the name, grid and m of every matmul", token_idx);
++                eprintln!("m1-audit: {n_m1} row-tiled GEMM dispatch(es) at m<8 in token {}: \
++                    throughput, not correctness (prefill_gemm.comp guards r/x/y, so an m=1 \
++                    launch is bit-identical to row 0 of the 64-token tile). Expected 104 on \
++                    the QA-exact default = 24 ffnctrl x 4 + 8 dynk/dynv; expected 0 with \
++                    INKLING_FAST_FFNCTRL=1 INKLING_FAST_DYN=1. INKLING_M1_LOG=all lists all.",
++                    token_idx);
+             }
+         } else if token_idx == 0 && !M1_SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+```
+
+**P2 — stop the 16K A/B from stealing the once-per-process flag (recommended).**
+New helper in `prefill-chain.rs` after `m1_take_gemm` (`:88-90`):
+
+```diff
+--- a/rust-engine/src/bin/prefill-chain.rs
++++ b/rust-engine/src/bin/prefill-chain.rs
+@@ -88,6 +88,12 @@
+ fn m1_take_gemm() -> u32 {
+     M1_GEMM.swap(0, std::sync::atomic::Ordering::Relaxed)
+ }
++
++/// Re-arm the once-per-process m1 alarm after a self-check that records a token.
++fn m1_arm() {
++    let _ = m1_take_gemm();
++    M1_ALARMED.store(false, std::sync::atomic::Ordering::Relaxed);
++    M1_SAID.store(false, std::sync::atomic::Ordering::Relaxed);
++}
+```
+
+and call it once, after the attention A/B block and before the question loop
+(`serve-500k.rs`, immediately before `for (qi, q) in questions.iter().enumerate() {` at
+`:5063`):
+
+```diff
+@@ -5058,6 +5058,7 @@
+                 Some(w)
+             }
+             None => None,
+         };
+ 
++        m1_arm();
+         for (qi, q) in questions.iter().enumerate() {
+             pos = ctx;
+```
+
+**P3 — remove all 104 without changing a bit (proposed, not built).**
+The reason `INKLING_FAST_FFNCTRL` lost QA is the GEMV reduction order, not the thread
+mapping: `f32_gemv.comp:25-35` sums a 64-way strided partial then does a tree reduction,
+while the GEMM sums ascending k into one accumulator. Add an order-preserving F32 GEMV and
+use it **only** for the six matrices in the table (not `sink`, whose current GEMV bits must
+be preserved), gated by `INKLING_SEQ_GEMV=1`:
+
+```glsl
+// shaders/f32_gemv_seq.comp: one thread per row, ascending k, one accumulator.
+// Same rounding sequence as prefill_gemm.comp's per-row accumulator, no barrier,
+// no tree reduction, so it is bit-identical to the m=1 prefill GEMM it replaces.
+#version 450
+layout(local_size_x = 256) in;
+layout(binding = 0) readonly buffer W { float w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+layout(push_constant) uniform P { uint n_rows; uint n_cols; } p;
+void main() {
+    uint row = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+    if (row >= p.n_rows) { return; }
+    float acc = 0.0;
+    uint base = row * p.n_cols;
+    for (uint k = 0u; k < p.n_cols; ++k) { acc = acc + w[base + k] * x[k]; }
+    y[row] = acc;
+}
+```
+
+Why it should hold: `acc = acc + w*x` is the same *expression shape* as the GEMM's
+`a0 += w0 * xv0`, so whatever the backend does with it (contract to FMA or keep
+`OpFmul`+`OpFadd`) it does the same to both; the k order is identical and `p.n_cols` is
+2304 or 64, both exact. This is why the gate below is a bit compare, not an argument.
+Latency is one dependent FADD chain per row, 2304 x ~4 cycles ~= 6.6 us at 1.4 GHz, i.e.
+~13x faster than the ~89 us in-graph cost of the m=1 GEMM at these shapes (the isolated
+one-shot A/B in `dense-diff` is 981 us cold, so use the in-graph number for the projection).
+
+Wiring, both F32 arms of `dense_mat` (`serve-500k.rs:1956` and `:1967`):
+
+```diff
+-            else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
++            else if row == k as u64 * 4 {
++                let seq = std::env::var("INKLING_SEQ_GEMV").is_ok()
++                    && (what.starts_with("ctrl_") || what == "dynk" || what == "dynv");
++                // 256 rows/WG, not 1: `dmat` builds the grid from rows_per_wg, and the
++                // seq kernel maps one thread per row inside a 256-thread WG.
++                if seq { (F32_GEMV_SEQ_SPV, k, 256) } else { (F32_GEMV_SPV, k, 1) }
++            }
+```
+
+Gate, in order:
+1. `--check-gemv-seq`: for all six matrices (`ctrl_*` j=3, `dynk`, `dynv`), same x, both
+   kernels, require `max_abs == 0.0` and identical bits, not cos.
+2. `INKLING_FAST_FFNCTRL=1 INKLING_FAST_DYN=1 INKLING_SEQ_GEMV=1`, 16K QA set, fixed seed:
+   must be 10/10 (the current default's score), not 9/10.
+3. If 2 passes, flip the three defaults (`7dbe648`/`055f907`/`4c17a2f`) and re-run the
+   `main-allold`/`main-allfast` p50 pair; expected ~59-61 ms at 16K instead of 73-77 ms.
+4. The m1 counter must read `clean: 0` with no fast-GEMV flags set anywhere.
+
+If step 1 fails on any matrix, the difference is evidence about which operand is *not* a
+plain ascending-k F32 dot and that matrix keeps the GEMM.
+
+**Not recommended:** flipping `INKLING_FAST_FFNCTRL`/`INKLING_FAST_DYN` on by default.
+It is the 9/10 path (`4c17a2f` body: old 10/10, new 8/10 at q16d1/budget 32). P3 is the
+way to get both.
+
+## 8. Dependency on the GPU owner
+
+No measurement was run. When the card is free, one job reproduces the per-name breakdown
+in full (the script refuses if any `serve-500k`/`prefill-chain` process is live, so it
+cannot collide with the co-tenant):
+
+```powershell
+# 104 lines, one per dispatch, from token 0; plus 8 logits hashes
+scripts/m1-audit.ps1 -Tag m1-104 -Mode dump -Extra "INKLING_M1_LOG=all"
+# expect: 24x "gemm ctrl_down_cur grid (1,1,1)", 24x ctrl_down_msg,
+#         24x ctrl_gain grid (18,1,1), 24x ctrl_forget, 4x dynk, 4x dynv
+```
+
+`-Mode dump` also writes `--logits-hash` for 8 steps, which is the artifact needed to prove
+P3 leaves the token stream unchanged (same hashes, 0 dispatches).
+
+## Files not edited
+
+Only this file (`docs/m1-audit.md`) was written. Read-only for this audit:
+
+- `rust-engine/src/bin/serve-500k.rs` (working tree has an unrelated uncommitted sparse-KV
+  diff in `q_sigma`/`fit_one`, lines ~958-1420; it does not touch the matmul path and was
+  not modified)
+- `rust-engine/src/bin/prefill-chain.rs`
+- `rust-engine/src/gpu.rs`
+- `rust-engine/shaders/prefill_gemm.comp`, `rust-engine/shaders/f32_gemv.comp`
+- `rust-engine/shaders/*.spv` (checked by timestamp: `prefill_gemm_f32.spv` 2026-11-28
+  17:39 is newer than `prefill_gemm.comp` 17:25, so the guards above are in the shipped
+  binary; not rebuilt)
+- `scripts/m1-audit.ps1` and the other `scripts/m1-*.ps1`
+- every file under `results/raw/` (logs cited above are unmodified)
+- no commit was made; `git status` still shows only the pre-existing modifications
+
 
