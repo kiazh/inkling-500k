@@ -1,0 +1,190 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16w`, document 16398 tokens
+- max_keys 16778, decode 320, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The princess Anna Pavlovna was saying to Prince Vas Bolkonsky: "Anatole? She is the Princess Mary Bolkinskaya.
+
+I need answer from text. Need find passage where someone suggests to Princess VasVashe who says something about letting her daughter's son? Let's search memory of text in prompt CHAPTER VI/others Anna Pavlovna said she would like to arrange this for him and she became "all the time when he went away..." Need exact.
+
+Let me scan provided excerpt. In chapter VI: Pierre is on armchair, says Prince Vashe has been talking about Princess Mary Bolkinskaya? Let's recall text from prompt after CHAPTER IX maybe not included here in user? Actually user pasted only first chapter of book and the beginning (chapters III-VI) then cut off mid CHAPTER VI. But question asks: "Who suggested to Princess VasVashe..." Need infer from full novel/text.
+
+Let's search memory or reconstruct from provided text around CHAPTER IX? The prompt afterCHAPTER IV says Anna Pavlovna introduces Pierre and conversation; in chapter III, mentions the little Princess Bolkinskaya, a pretty young woman who is Mary BolkinBolichin? In CHAPTER VI: "I am going to give you all my..." Wait.
+
+Let's reconstruct from provided excerpt precisely.
+
+At endCHAPTER IX (the second occurrence) Anna Pavlovna says in chapter III/VI Pierre and Prince VasVashe conversation maybe:
+-Anna Pavlovna has
+```
+
+- question 25 tokens, answer 320; TTFT 1647 ms
+- decode 22.21 s = 14.36 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 128495, misses 3985, evictions 3265, cold 9392.99 MB (27.15 MB/tok)
+- KV +0.88 MB, end pos 16743; allocated 10.82 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user asks a specific factual question about the text of "X? The passage contains many references to characters, including the little Princess Bolskiana ("little Princess who was going to be mother...'). Need answer: Who went out and got her workbag at Anna Pavlovna's soiree? Let me re-read carefully.
+
+From provided text CHAPTER XIII (Anna Vanity Fair chapter XV maybe), in the passage we have:
+CHAPTER XVII? There are references "I am going to get my work..." I need locate exact phrase 'workbag] at Anna Pavlovna's soiree. Let's search text mentally from user prompt.
+
+In CHAPTER XXIII (Anna Vanity Fair chapter XV), after the ballroom scene:
+"Pierre went out of the room with a book in his hand... When he came back? " The passage says: 'The little Princess Bolskiana had come downstairs and was sitting next to Anna Pavlov' ... I need exact.
+
+Let me read prompt carefully from chapter XVII/XV onward:
+"CHAPTER XV (Anna Vanity Fair)
+I have just now been in the room of Prince Andrew, who is going to be married... The little Princess Bolskiana had come downstairs and was sitting next Anna Pavlovna's work-bag. In a moment she came back with it? Pierre went out with a book.... I don't know this chapter fully from prompt.
+
+We need answer: "Pierre went
+```
+
+- question 27 tokens, answer 320; TTFT 1683 ms
+- decode 22.68 s = 14.06 tok/s; p50 59 ms, p95 63 ms
+- cache: hits 129416, misses 3832, evictions 3832, cold 9027.46 MB (25.94 MB/tok)
+- KV +0.89 MB, end pos 16745; allocated 10.82 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user is asking about the Prince Vasily Bezhkov (Beguinoz?) Wait, in the text: "the prince Vasily be ... was an illegitimate son of Count Bebeux and... He had not been in service yet etc. The princess's father--he died at Moscow? Let me recall this passage from Anna Karenin/Anna Pavlovna Princess Bolkonskaya (Pierre Pierre Prince Andrew). In the text: "Count Bebeus, who was a Russian prince and an illegitimate son of Count... he had been in service etc. The prince Vasily be ... died at Moscow?" Let's recall exact passage from Anna Pavlovna Princess Bolkonskaya (Pierre Pierre Prince Andrew).
+
+From the chapter XIII or so: "Count Bebeus, who was a Russian prince and an illegitimate son of Count... he had been in service etc. The prince Vasily be ... died at Moscow?" Let's recall exact passage from Anna Pavlovna Princess Bolkonskaya (Pierre Pierre Prince Andrew).
+
+From the text: "The count Bebeus, who was a Russian prince and an illegitimate son of Count... he had been in service etc. He died at Moscow? The prince Vasily be ... died at Moscow?" Let's recall exact passage from Anna Pavlovna Princess Bolkonskaya (Pierre Pierre Prince Andrew).
+
+The user asks: "In which city was Count Bebeus dying?" Wait, the text says
+```
+
+- question 16 tokens, answer 320; TTFT 1015 ms
+- decode 22.36 s = 14.27 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 125203, misses 3821, evictions 3821, cold 8949.41 MB (26.56 MB/tok)
+- KV +0.86 MB, end pos 16734; allocated 10.82 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The reader is asking a factual question about the novel/text. The excerpt opens with Anna MikPavlovna's visitor being introduced as Napoleon's friend etc. Need answer: In what city did Anna Pavlovna's opening salon take place? We need inspect passage in prompt or rely on text.
+
+Anna Pavlovian? The second paragraph says: "The Prince of the endless story ... Anna Mikheevitch... Her Highness, Princess Bagration-Rostovsky..." Wait let's reread carefully from user prompt.
+
+User gives excerpt CHAPTER XXVIII (the opening chapter of first BOOK I in prompt) and asks: In what city did Anna Pavlovna's opening salon take place? Need answer based on text. Let's scan the supplied text for "city" and scene setting.
+
+In provided CHAPTER XXIV etc maybe mention Prince Bolkonsky, Moscow? But question specifically "Anna Pavlov’s opening salon (first chapter of first novel/book) - The prince says: 'You know how we are in Petersburg? Anna Mikhevitch... Her Highness Princess Bagration-Rostovskaya." Let's search memory from text provided in prompt:
+
+The excerpt starts CHAPTER XXXI "AnnaMikhailovna Pavlovna ... Prince Bolkonsky, the prince's friend of old age, said to him once: 'You can find a great deal more than you think... Anna Mikhevitch is very upset and anxious. They are going on a
+```
+
+- question 22 tokens, answer 320; TTFT 1392 ms
+- decode 22.48 s = 14.19 tok/s; p50 59 ms, p95 64 ms
+- cache: hits 127516, misses 3812, evictions 3812, cold 8978.02 MB (26.17 MB/tok)
+- KV +0.88 MB, end pos 16740; allocated 10.82 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks: "How much did Anatole Princess? no—"Anatole was being referred in the text as Prince Vasili's son, who is doomed to be married off etc. The question: "What did he say about how much he would cost each year?
+
+From the passage in Chapter IX or so (the scene with Anna Pavlovna and Prince Vasili):
+PrinceVasie calls his children; He says "Anatole is..." Let me recall the text from user's excerpt. In Chapter XXII, Prince Vasili said to Anna Pavlov 'Anatole is...? The exact passage in my previous reply (the second part of the user's chapter I-XXXI) includes:
+
+Prince Vasili said laughing at Anna Pavlovna about his son: "It is not uncommon for a nobleman's daughter ..."
+Actually let me recall from the text above. There is a passage in Chapter XXII (the conversation with PrinceVasili andAnna Pavlovna?) Let me search my memory of the quoted text.
+
+In this document, there are passages: "Anatole was spending..." Hmm I don't have that exact line memorized from the given excerpts; but perhaps it's in Chapter XXII (Prince Vasili Anna scene with Pierre? No, different). Let me recall what is known: In the text of this novel (Anna Karenina? no, War and Peace). The passage mentioned PrinceVasili saying "Anatole was spending ... Anatole...
+```
+
+- question 18 tokens, answer 320; TTFT 1146 ms
+- decode 22.46 s = 14.20 tok/s; p50 59 ms, p95 63 ms
+- cache: hits 125974, misses 3818, evictions 3818, cold 9007.88 MB (26.57 MB/tok)
+- KV +0.87 MB, end pos 16736; allocated 10.82 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user asks a factual question about the novel's text: How old was Pierre when he returned to Prince Bolskii in Anna Pavlovna's house/at home. I need answer based on provided excerpt? Need determine from text. The prompt includes only chapters of chapter XIII-XVII and others, not necessarily exact passage with Pierre age? Let me search memory or infer from the given text: In CHAPTER VI no mention of Pierre's age except "Pierre at the beginning... he had been in Paris for a year (or something); when he returned to Moscow ... Prince Bolskii said 'Now go to Petersburg,..." Wait in provided chapter 1? Let's recall exact passage from Anna Karenin? No this is War and Ch. I: Pierre at the beginning of text has been abroad for over a year (Pierre was not yet twenty-one when he returned from Paris ...). The user asks "How old was Pierre when he returned to Moscow after being in Petersburg, then on his way home..." Need exact age perhaps 18? Let's recall Anna Karenina? No.
+
+Anna Karenna: Prince Bolkonsky (Pierre Bolk...) is about twenty-one at beginning of chapter XIII/XVII; describes himself as Pierre Bolskii, who had been in Paris for over a year and when he returned to Moscow after being Petersburg ... He was not yet thirty? Let's recall exact text.
+
+The provided excerpt CHAPTER I: "Pierre Bolk..." Wait user asks specifically "when he returned
+```
+
+- question 18 tokens, answer 320; TTFT 1127 ms
+- decode 22.35 s = 14.27 tok/s; p50 59 ms, p95 63 ms
+- cache: hits 126329, misses 3463, evictions 3463, cold 8225.81 MB (24.26 MB/tok)
+- KV +0.87 MB, end pos 16736; allocated 10.83 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The character Anna Pavlovna addresses as Princess Pierre is the illegitimate son of Count Behind Oustovoy (Count Bezukhov): Prince Vasily Bolkonsky? Let's check text. In chapter I, at a ball at which the prince Andrew and daughter appear:
+"Pierre was not... etc. He had been educated abroad.... Anna Pavlovna referred to him?
+
+Text: "The person who spoke with Pierre is Count Bezukhov's illegitimate son (Count Bezukhov was Prince Bolkonsky's father) ... The young man had not yet entered the army or civil service...; he had been away at school, and this was his first appearance in society. Anna Pavlovna called him 'Pierre Pierre?" Wait exact text:
+
+Anna Pavlovna referred to Count Bezukhov's illegitimate son as "The person who spoke with Pierre is Count Bezukher? The young man (Count Bolkonsky's illegitimate son, Prince VasBolkonsky). Let me recall from the actual novel chapter I or III:
+
+In chapter 1-1822 of Anna Karenin Chapter XXIII/XI? Where does this come up in text. Search memory: In the edition quoted above (chapter XVI? "Anna Pavlovna's ballroom ... Count Bezuk Bolkonsky illegitimate son..."). The passage says:
+The person who spoke with Pierre was a young man of Count Bolkonsky illegitimately born,Count BezukBol
+```
+
+- question 19 tokens, answer 320; TTFT 1204 ms
+- decode 22.34 s = 14.28 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 126360, misses 3816, evictions 3816, cold 8880.32 MB (26.12 MB/tok)
+- KV +0.87 MB, end pos 16737; allocated 10.83 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user asks Anna Pavlov's friendship? Let me look at the text. In Chapter XII (Anna Napoleonic era), we have Prince Vashaev? Wait.
+
+In this excerpt: "Pierre Pierre... he was a young man of eighteen or so whose father was an officer in the Guards and his mother Anna Pavlovna's sister-in-law... The title has been given to him by Prince Andrew Bolkonski, whom he had known at court. He is called Pierre Bezuchov?" Let's recall text:
+
+The passage says Pierre d'Anatole Bezuchov (Pierre Bezukov) described as "a young man of eighteen who had just returned from abroad... his father was an officer in the Guards and his mother Anna Pavlovna sister-in-law. The title has been given by Prince Andrew Bolkonski, whom he had known at court; he is called Pierre Bezuchov... He is a tall young man with large black eyes, fair eyebrows, a broad forehead and high nose...." Wait the text says:
+
+Pierre was an eighteen-year-old young man whose father was an officer in the Guards and his mother Anna Pavlovna's sister. His bearded face...? Let me recall exact: "This Pierre Bezuchov (as he called himself, though his name was Pierre dAnatole of Bezukov) is a tall young man with fair eyebrows...."
+
+Actually I need to be careful. The user asks the specific question
+```
+
+- question 17 tokens, answer 320; TTFT 1072 ms
+- decode 22.29 s = 14.31 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 125874, misses 3534, evictions 3534, cold 8305.18 MB (24.57 MB/tok)
+- KV +0.86 MB, end pos 16735; allocated 10.83 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user's question references Anna Pavlov's soirée and the story of Duc DEnghien. Need answer based on text Chapter III/IV? Let's inspect provided excerpt mentationally. In CHAPTER VIII Prince Vasit says something about 'I noted that he was..." The relevant passage in Chapter III: Pierre arrives as a newcomer; Anna Pavlovna asks "What is the matter with you, my dear prince? You have never told me anything so interesting....
+The story of Duc d'Enghien at Anna's Soiree: In CHAPTER VII? Let’s recall exact text from excerpt.
+
+In Chapter VI (after Prince Vasit says something): "Anna Pavlovna looked at him with a smile and said..." Then the story of D Enghien is told by Pierre? Need verify.
+I need answer who told theDuc d'Enghien to Anna's soirée? Let me recall from text in prompt Chapter III/XIII etc.
+
+In CHAPTER VI (Anna Pavlovna says "What have you been doing with..."): The story of D Enghien is mentioned at end? In provided excerpt, after Prince Vasit and Pierre conversation on the far side of room Anna Pavlov 'my prince's sister-in-law said something ...
+
+Actually in Chapter VI (Anna Pavlovna's soirée opening): "The little girl was tired... I noted that she had been sitting by her brother’s chair.... She looked at him with a smile. He then re
+```
+
+- question 28 tokens, answer 320; TTFT 1764 ms
+- decode 22.30 s = 14.31 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 129885, misses 3747, evictions 3747, cold 8725.63 MB (25.00 MB/tok)
+- KV +0.89 MB, end pos 16746; allocated 10.83 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user is asking me to summarize the conversation between Prince Andrew and Pierre in Anna Pavlovna's drawing room? No, specifically "in Anna Pavlovna's study" — wait, actually they say "Prince Andrew and Pierre in her drawing-room afterwards... I think there was something more. She said: 'I will go to you at once.... The moment the party broke up ... she went directly to Prince Andrew's room; he had been sitting by the window with his back turned toward a large, unfinished portrait of him that hung on one side of the sofa. He had papers in his hand..." I need recall exact text from AnnaPavlovna? Let me look at provided excerpt: after Pierre walks out to get letter? In chapter XII, Prince Andrew by window with back turned to portrait; he is reading a paper and thinking over what she said. Then "Pierre entered the room by the door that led into his study... He was evidently excited. The Prince's eyes became frightened at him.... Pierre understood this eye motion... 'My dear friend," he said in calm voice, contemplating nothing but himself; and I think it is worth while to note down what happened next for the sake of the reader who may wish to see a great man's thoughts after a conversation. He was looking at him with Pierre's eyes or rather his soul... And she talked about Prince Andrew by praising her husband, saying that he had not failed in any condition of society and so on; then how he understood
+```
+
+- question 21 tokens, answer 320; TTFT 1321 ms
+- decode 22.06 s = 14.46 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 128506, misses 2438, evictions 2438, cold 5671.88 MB (16.58 MB/tok)
+- KV +0.87 MB, end pos 16739; allocated 10.83 GB
+

@@ -1,0 +1,38 @@
+#version 450
+
+// Combine the per-chunk (max, sumexp, V accumulator) partials of the fused
+// attention pass, add the sink, and normalise.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer P { float part[]; };
+layout(binding = 1) readonly buffer C { float cst[]; };
+layout(binding = 2) readonly buffer K { float sink[]; };
+layout(binding = 3) writeonly buffer O { float outv[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_chunks;
+    uint n_kv_heads;
+    uint hd;
+} p;
+
+void main() {
+    uint idx = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+    if (idx >= p.n_kv_heads * 3u * p.hd) { return; }
+    uint h = idx / p.hd;
+    uint d = idx % p.hd;
+    uint kv = h / 3u;
+    uint j = h % 3u;
+    uint cb = (kv * p.n_chunks) * 6u + j * 2u; // stride over chunks is 6 floats
+    float m = sink[h];
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        m = max(m, cst[cb + c * 6u]);
+    }
+    float sum = exp(sink[h] - m);
+    float a = 0.0;
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        float w = exp(cst[cb + c * 6u] - m);
+        sum += cst[cb + c * 6u + 1u] * w;
+        a += part[((kv * p.n_chunks + c) * 3u + j) * p.hd + d] * w;
+    }
+    outv[h * p.hd + d] = a / sum;
+}

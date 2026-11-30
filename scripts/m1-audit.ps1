@@ -18,7 +18,7 @@ $Log = Join-Path $Raw 'driver.log'
 function Log($m) { $l = "$(Get-Date -Format o) $m"; Add-Content -Path $Log -Value $l; Write-Host $l }
 function Get-Owners {
     $names = @('prefill-chain','prefill-chunk','prefill-gemm','prefill-attn','graph48','vk-bench',
-               'llama-server','llama-completion','llama-cli','llama-perplexity','serve-500k',
+               'serve-500k',
                'attn-refine','attn-readsel','attn-select2','attn-ports','attn-wht','attn-qsa-oracle',
                'attn-sparsity','attn-shared','attn-bias','attn-coarse','attn-kvrep','attn4k-test',
                'layer-test','layer-attn','layer-seq','head-test','control-test','depth-test','type-test')

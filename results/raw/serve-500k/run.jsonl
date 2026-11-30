@@ -1,1 +1,1 @@
-{"q":"france","answer_ids":[371,150409],"question_tokens":29,"answer_tokens":2,"ttft_ms":1463,"decode_s":0.053,"tok_s":18.809,"p50_ms":42.4,"p95_ms":42.4,"hits":11108,"misses":796,"evictions":133,"cold_mb":1929.94,"pos":95}
+{"q":"q_author","answer_ids":[371,150409,171960,150180],"question_tokens":23,"answer_tokens":4,"ttft_ms":1732,"decode_s":0.238,"tok_s":12.615,"p50_ms":68.8,"p95_ms":68.9,"hits":9571,"misses":797,"evictions":191,"cold_mb":1922.23,"pos":500022}

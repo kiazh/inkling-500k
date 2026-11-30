@@ -78,15 +78,21 @@ fn main() -> Result<()> {
     let p_q5f21 = gpu.pipe(Q5KF21, 3, 8)?;
     let p_q6f21 = gpu.pipe(Q6KF21, 3, 8)?;
 
-    let tests: [(&str, u32, u32, usize, u32); 8] = [
+    let tests: [(&str, u32, u32, usize, u32); 14] = [
         ("blk.0.attn_q.weight", 14, 9, 64, 2304),
         ("blk.0.attn_k.weight", 8, 72, 64, 2304),
         ("blk.0.attn_output.weight", 8, 96, 64, 3072),
         ("blk.0.attn_rel.weight", 8, 72, 64, 2304),
+        ("blk.0.attn_gate.weight", 14, 9, 64, 2304),
+        ("blk.6.attn_q.weight", 8, 72, 64, 2304),
         ("blk.18.attn_q.weight", 12, 9, 64, 2304),
         ("blk.18.attn_k.weight", 13, 9, 64, 2304),
         ("blk.18.attn_output.weight", 14, 12, 64, 3072),
         ("blk.19.attn_output.weight", 13, 12, 64, 3072),
+        ("blk.20.attn_gate.weight", 12, 9, 64, 2304),
+        ("blk.20.attn_k.weight", 12, 9, 64, 2304),
+        ("blk.20.attn_v.weight", 13, 9, 64, 2304),
+        ("blk.20.attn_output.weight", 13, 12, 64, 3072),
     ];
     for (name, kind, n_blocks, rows, xlen) in tests {
         let t = g.tensor_required(name)?;
@@ -126,13 +132,18 @@ fn main() -> Result<()> {
         let b = bytes_to_f32(&gpu.download(&dy_new, (rows * 4) as u64)?);
         let mut m = 0.0f64;
         let mut bad = 0;
+        let (mut dot, mut na, mut nb) = (0.0f64, 0.0f64, 0.0f64);
         for i in 0..rows {
             let d = (a[i] as f64 - b[i] as f64).abs();
             m = m.max(d);
+            dot += a[i] as f64 * b[i] as f64;
+            na += (a[i] as f64).powi(2);
+            nb += (b[i] as f64).powi(2);
             if d > 1e-3 { bad += 1; }
         }
         let pk = a.iter().fold(0.0f64, |z, v| z.max((*v as f64).abs()));
-        println!("{name}: kind={kind} blocks={n_blocks} rows={rows} max_abs={m:.3e} rel={:.3e} bad_rows={bad}", m / pk.max(1e-12));
+        let cos = dot / (na.sqrt() * nb.sqrt()).max(1e-30);
+        println!("{name}: kind={kind} blocks={n_blocks} rows={rows} max_abs={m:.3e} rel={:.3e} cos={cos:.9} bad_rows={bad}", m / pk.max(1e-12));
     }
 
     // dynk/dynv: 32x2304 F32. Before the fix these were dispatched through the

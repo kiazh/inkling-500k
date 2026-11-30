@@ -1,0 +1,15 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+blk.0.attn_q.weight: kind=14 blocks=9 rows=64 max_abs=1.192e-7 rel=1.259e-7 bad_rows=0
+blk.0.attn_k.weight: kind=8 blocks=72 rows=64 max_abs=2.384e-7 rel=1.471e-7 bad_rows=0
+blk.0.attn_output.weight: kind=8 blocks=96 rows=64 max_abs=2.384e-7 rel=1.647e-7 bad_rows=0
+blk.0.attn_rel.weight: kind=8 blocks=72 rows=64 max_abs=3.576e-7 rel=2.490e-7 bad_rows=0
+blk.18.attn_q.weight: kind=12 blocks=9 rows=64 max_abs=1.192e-7 rel=6.922e-8 bad_rows=0
+blk.18.attn_k.weight: kind=13 blocks=9 rows=64 max_abs=1.192e-7 rel=8.194e-8 bad_rows=0
+blk.18.attn_output.weight: kind=14 blocks=12 rows=64 max_abs=1.192e-7 rel=9.115e-8 bad_rows=0
+blk.19.attn_output.weight: kind=13 blocks=12 rows=64 max_abs=1.192e-7 rel=6.574e-8 bad_rows=0
+dynk 32x2304 F32: prefill_gemm grid (1,1,1) 810.94 us  f32_gemv grid (32,1,1) 109.27 us  7.42x  max_abs 2.146e-6 cos 1.000000000

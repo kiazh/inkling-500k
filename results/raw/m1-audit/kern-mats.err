@@ -1,0 +1,89 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.7 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 3 s
+  bank: 8 / 24 layers, host store 1.14 GB, 5 s
+  bank: 12 / 24 layers, host store 1.85 GB, 8 s
+  bank: 16 / 24 layers, host store 2.39 GB, 10 s
+  bank: 20 / 24 layers, host store 3.21 GB, 12 s
+  bank: 24 / 24 layers, host store 4.00 GB, 15 s
+  bank ready: 4.00 GB host store written, 15 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 17.5 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 7.7 s
+mat-bench artifact_barrier            3.82 us/call  (rec 2.556 ms)
+mat-bench rmsnorm2304                 8.22 us/call  (rec 1.178 ms)
+mat-bench ffnnorm2304                 7.74 us/call  (rec 0.249 ms)
+mat-bench router_gemm128x2304       455.36 us/call  (rec 0.067 ms)
+mat-bench route_top8                 10.33 us/call  (rec 0.089 ms)
+mat-bench slot                        7.07 us/call  (rec 0.165 ms)
+mat-bench gather_gu                   5.92 us/call  (rec 0.064 ms)
+mat-bench gather_dn                   5.31 us/call  (rec 0.061 ms)
+mat-bench gu_gemv                   125.06 us/call  (rec 0.063 ms)
+mat-bench situ                        3.34 us/call  (rec 0.066 ms)
+mat-bench dn_gemv                    29.05 us/call  (rec 0.065 ms)
+mat-bench wsum                        4.87 us/call  (rec 0.093 ms)
+mat-bench ffnconv                     5.66 us/call  (rec 0.483 ms)
+mat-bench ffnadd                      4.08 us/call  (rec 0.106 ms)
+mat-bench q_gemv                    350.73 us/call  (rec 0.334 ms)
+mat-bench k_gemv                    327.91 us/call  (rec 0.234 ms)
+mat-bench v_gemv                    333.69 us/call  (rec 0.412 ms)
+mat-bench rel_bias                  324.63 us/call  (rec 0.281 ms)
+mat-bench sink                      322.75 us/call  (rec 0.100 ms)
+mat-bench gate                      378.75 us/call  (rec 0.167 ms)
+mat-bench head_q                      7.48 us/call  (rec 0.527 ms)
+mat-bench conv_k                      4.16 us/call  (rec 0.071 ms)
+mat-bench append_k_ring               4.01 us/call  (rec 0.216 ms)
+mat-bench wcopy_ring                 11.49 us/call  (rec 0.070 ms)
+mat-bench attn_swa                 1716.86 us/call  (rec 0.288 ms)
+mat-bench head_gemv_200k           1921.85 us/call  (rec 0.279 ms)
+mat-bench L0_q_old                  103.66 us/call  grid 3072
+mat-bench L0_q_fast                  42.83 us/call  grid 110
+mat-delta L0_q     old  103.66 new   42.83 us  2.42x
+check-kernel L0_q           max_abs 0.000e0 cos 0.000000000
+mat-bench L0_k_old                   19.54 us/call  grid 1024
+mat-bench L0_k_fast                  15.25 us/call  grid 128
+mat-delta L0_k     old   19.54 new   15.25 us  1.28x
+check-kernel L0_k           max_abs 0.000e0 cos 0.000000000
+mat-bench L0_v_old                   18.73 us/call  grid 1024
+mat-bench L0_v_fast                  14.35 us/call  grid 128
+mat-delta L0_v     old   18.73 new   14.35 us  1.31x
+check-kernel L0_v           max_abs 0.000e0 cos 0.000000000
+mat-bench L0_rel_old                  9.17 us/call  grid 384
+mat-bench L0_rel_fast                12.76 us/call  grid 48
+mat-delta L0_rel   old    9.17 new   12.76 us  0.72x
+check-kernel L0_rel         max_abs 0.000e0 cos 0.000000000
+mat-bench L0_gate_old               104.74 us/call  grid 3072
+mat-bench L0_gate_fast               42.71 us/call  grid 110
+mat-delta L0_gate  old  104.74 new   42.71 us  2.45x
+check-kernel L0_gate        max_abs 0.000e0 cos 0.000000000
+mat-bench L0_o_old                   43.08 us/call  grid 2304
+mat-bench L0_o_fast                  30.05 us/call  grid 288
+mat-delta L0_o     old   43.08 new   30.05 us  1.43x
+check-kernel L0_o           max_abs 0.000e0 cos 0.000000000
+mat-bench L20_k_old                  51.77 us/call  grid 1024
+mat-bench L20_k_fast                 34.91 us/call  grid 37
+mat-delta L20_k     old   51.77 new   34.91 us  1.48x
+check-kernel L20_k          max_abs 0.000e0 cos 0.000000000
+mat-bench L20_v_old                  45.62 us/call  grid 1024
+mat-bench L20_v_fast                 19.95 us/call  grid 37
+mat-delta L20_v     old   45.62 new   19.95 us  2.29x
+check-kernel L20_v          max_abs 0.000e0 cos 0.000000000
+mat-bench L20_rel_old                17.70 us/call  grid 384
+mat-bench L20_rel_fast               15.49 us/call  grid 14
+mat-delta L20_rel   old   17.70 new   15.49 us  1.14x
+check-kernel L20_rel        max_abs 0.000e0 cos 0.000000000
+mat-bench L20_gate_old              109.58 us/call  grid 3072
+mat-bench L20_gate_fast              65.57 us/call  grid 110
+mat-delta L20_gate  old  109.58 new   65.57 us  1.67x
+check-kernel L20_gate       max_abs 0.000e0 cos 0.000000000
+mat-bench L20_o_old                 120.93 us/call  grid 2304
+mat-bench L20_o_fast                 43.89 us/call  grid 83
+mat-delta L20_o     old  120.93 new   43.89 us  2.76x
+check-kernel L20_o          max_abs 0.000e0 cos 0.000000000

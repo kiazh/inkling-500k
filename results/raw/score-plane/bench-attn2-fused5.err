@@ -1,0 +1,19 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.5 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 3 s
+  bank: 8 / 24 layers, host store 1.14 GB, 6 s
+  bank: 12 / 24 layers, host store 1.85 GB, 8 s
+  bank: 16 / 24 layers, host store 2.39 GB, 10 s
+  bank: 20 / 24 layers, host store 3.21 GB, 13 s
+  bank: 24 / 24 layers, host store 4.00 GB, 15 s
+  bank ready: 4.00 GB host store written, 15 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 17.8 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+Error: C:\Users\kiash\inkling-500k\results\raw\prefill-chain\kv48-srv30-s00.bin predates the KV WHT rotation (basis 0); re-prefill it

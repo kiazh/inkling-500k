@@ -1,0 +1,36 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16446, decode 1 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 4.7 s, allocated 1.48 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 5 s
+  bank: 12 / 24 layers, host store 1.85 GB, 9 s
+  bank: 16 / 24 layers, host store 2.37 GB, 11 s
+  bank: 20 / 24 layers, host store 3.18 GB, 15 s
+  bank: 24 / 24 layers, host store 3.97 GB, 18 s
+  bank ready: 3.97 GB host store written, 18 s
+  two-pass attention: scores 1.6 MB, blocks 65, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 24.1 s, allocated 10.81 GB
+== loading q16a (16384 tokens) ==
+  checkpoint q16a: source stride 32768, target stride 16446, n_keys 16384
+  checkpoint q16a: 226.99 MB in 0.9 s
+  allocated 10.81 GB total; host store 3.97 GB; device-local ~6.84 GB
+
+== q1/1 k05: How much did Anatole cost Prince Vasili each year? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  dumped step 0 logits/raw/finaln/states to ..\results\ref-logits\serve-16kq1.step0.*
+  question prefill 29 tok: TTFT 1965 ms, first answer tok 371
+  answer 1 tok (0 decode after the first) in 0.00 s = NaN tok/s; p50 0 ms p95 0 ms
+  cache: hits 10670 misses 850 evictions 164 cold 2079.07 MB (67.07 MB/tok)
+transcript: ..\results\raw\serve-500k\step2.txt
+The

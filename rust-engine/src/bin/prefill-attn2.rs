@@ -483,12 +483,38 @@ struct Set {
     out: Buf,
 }
 
-fn best_ms(gpu: &Gpu, pipe: &Pipe, push: &Push, grid: (u32, u32, u32), reps: usize) -> Result<f64> {
-    gpu.run(|cmd| gpu.dispatch(cmd, pipe, bytemuck::bytes_of(push), grid))?;
+/// Submit at most `step` query blocks per dispatch, exactly like the engine's
+/// `record_attn`: step = (64*16384/n_keys).clamp(1,64). A single 16K-query
+/// submit is ~10 s at 128K keys and ~65 s at 475K, which trips the Windows TDR
+/// watchdog (2 s) and loses the device; production has always split it.
+/// Each sub-dispatch is its own submit, so the measured time includes the same
+/// per-submit cost the engine pays.
+fn run_attn(gpu: &Gpu, pipe: &Pipe, push: &Push, total_blocks: usize) -> Result<()> {
+    let step = (64 * 16384 / push.n_keys.max(1) as usize).clamp(1, 64);
+    let mut b = 0usize;
+    while b < total_blocks {
+        let nb = (total_blocks - b).min(step);
+        let mut p = *push;
+        p.qblk0 = b as u32;
+        gpu.run(|cmd| {
+            gpu.dispatch(
+                cmd,
+                pipe,
+                bytemuck::bytes_of(&p),
+                (NH as u32, nb as u32, 1),
+            )
+        })?;
+        b += nb;
+    }
+    Ok(())
+}
+
+fn best_ms(gpu: &Gpu, pipe: &Pipe, push: &Push, total_blocks: usize, reps: usize) -> Result<f64> {
+    run_attn(gpu, pipe, push, total_blocks)?;
     let mut best = f64::MAX;
     for _ in 0..reps {
         let t0 = Instant::now();
-        gpu.run(|cmd| gpu.dispatch(cmd, pipe, bytemuck::bytes_of(push), grid))?;
+        run_attn(gpu, pipe, push, total_blocks)?;
         best = best.min(t0.elapsed().as_secs_f64() * 1e3);
     }
     Ok(best)
@@ -652,14 +678,7 @@ fn main() -> Result<()> {
             let _ = v;
         }
         let nblocks_ref = (nq + VARIANTS[0].bq - 1) / VARIANTS[0].bq;
-        gpu.run(|cmd| {
-            gpu.dispatch(
-                cmd,
-                &pipes[0],
-                bytemuck::bytes_of(&push),
-                (NH as u32, nblocks_ref as u32, 1),
-            )
-        })?;
+        run_attn(&gpu, &pipes[0], &push, nblocks_ref)?;
         let reference = bytes_to_f32(&gpu.download(&set.out, (nq * NH * HD * 4) as u64)?);
 
         let flops = layer_flops(q0, nq);
@@ -673,7 +692,7 @@ fn main() -> Result<()> {
         let mut plumbing_ok = true;
         for (i, v) in VARIANTS.iter().enumerate() {
             let nb = (nq + v.bq - 1) / v.bq;
-            let ms = best_ms(&gpu, &pipes[i], &push, (NH as u32, nb as u32, 1), reps)?;
+            let ms = best_ms(&gpu, &pipes[i], &push, nb, reps)?;
             let got = bytes_to_f32(&gpu.download(&set.out, (nq * NH * HD * 4) as u64)?);
             let (c, mx) = cos_max(&reference, &got);
             let rate = flops / (ms / 1e3) / 1e12;
@@ -722,7 +741,7 @@ fn main() -> Result<()> {
                     let ql = q0 + (b * 64 + 64).min(nq) - 1;
                     f += NH as f64 * 512.0 * (ql + 1) as f64 * 64.0;
                 }
-                let ms = best_ms(&gpu, &pipes[0], &push, (NH as u32, k as u32, 1), reps)?;
+                let ms = best_ms(&gpu, &pipes[0], &push, k, reps)?;
                 println!(
                     "    blocks={:>4}  {:>9.1} ms  {:>7.3} TFLOP/s",
                     k,

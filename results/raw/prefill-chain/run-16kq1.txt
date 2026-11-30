@@ -1,0 +1,18 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 16385 (first 371 last 200002)
+loading 24 layer specs ...
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 2.39 s
+  device memory in use: 6.48 GB
+
+== chunk 0: 16385 tokens through 24 layer(s) ==
+  GPU sum 55537.4 ms, wall 84984.6 ms (193 tok/s wall for this chain)
+  dumped 200058 logits, 5x2304 states, 2304 finaln to ..\results\ref-logits\engine-16kq1.*
+  prefill last-token logits top10: 198:25.1454 149879:25.0689 25:23.8108 13:23.8097 11:23.7872 68014:22.9502 149880:22.7251 220:22.6700 149876:22.1752 149882:22.0802

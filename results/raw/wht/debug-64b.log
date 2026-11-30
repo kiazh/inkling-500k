@@ -1,0 +1,38 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 16384 (first 371 last 331)
+loading 1 layer specs ...
+  FFN weights: 0.24 GB, resident mode
+  weights+layer buffers ready in 0.76 s
+  device memory in use: 0.59 GB
+
+== validation: 16 tokens through 1 layer(s), GPU vs f64 CPU ==
+  blk.0 GPU 48.75 ms
+  WHTDBG g.kc[0..8] [1.5908986, 0.070285305, 0.56774175, -0.77310294, 0.15753034, 0.13239919, 0.46367666, -0.40610588]
+  WHTDBG c.kc[0..8] [1.590898, 0.07028494, 0.5677419, -0.77310306, 0.15752932, 0.13239929, 0.46367732, -0.4061058]
+  WHTDBG cache_dec[0..8] [1.5908203, -0.0, 0.5965576, -0.79541016, 0.19885254, 0.19885254, 0.39770508, -0.39770508]
+  WHTDBG q4(g.kc)[0..8] [93, 178, 144, 120, 245, 204, 183, 151]
+  WHTDBG cache_bytes[0..8] [93, 178, 144, 120, 245, 204, 183, 151]
+  WHTDBG q4(unwht g.kc)[0..8] [30, 178, 136, 70, 193, 8, 231, 146]
+  blk.0 attn   n=49152  max_abs=1.091e1 rel=1.070e0 cos=-0.043862346  FAIL
+  blk.0 ffin   n=36864  max_abs=1.068e-3 rel=5.959e-5 cos=0.999999999  FAIL
+  blk.0 fmoe   n=36864  max_abs=1.024e-3 rel=1.188e-4 cos=0.999999998  FAIL
+  blk.0  attn self-check max_abs=1.073e-6 rel=2.968e-7 cos=1.000000000
+  blk.0 q4 bytes vs CPU pipeline mismatches=2
+  blk.0 MoE ids mismatches=0 weight_max=1.898e-8 cos=1.000000000
+  blk.0  worst attn   max_abs=1.091e1
+WARNING: 3 chain stage(s) above the strict tolerance (see above)
+
+== chunk 0: 64 tokens through 1 layer(s) ==
+  GPU sum 284.3 ms, wall 314.1 ms (204 tok/s wall for this chain)
+  chunk0 blk.0 q0=0     max_abs=8.345e-7 cos=1.000000000  PASS
+
+thread 'main' (9432) panicked at src\bin\prefill-chain.rs:496:23:
+range end index 81940 out of range for slice of length 81920
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
