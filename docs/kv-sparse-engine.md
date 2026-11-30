@@ -720,11 +720,13 @@ adjacent `a*-*.log.err` (the `.log` is stdout only).
 | 0.3 | 5.006 | 5.081 | 6.822 | 9.289 | 6.550 | 9.289 |
 | 0.4 | 5.125 | 5.353 | 6.073 | 8.647 | 6.300 | 8.647 |
 | 0.5 | 4.750 | 5.451 | **23.527** | 9.138 | 10.717 | 23.527 |
+| 0.6 | 4.968 | 5.876 | **23.583** | 9.818 | 11.061 | 23.583 |
 
 Unions are 11.8-13.6% of the pool, reported per row in the CSV; the comparison
-is at a fixed fraction, not at a matched union. The 0.6-1.0 rows are incomplete
+is at a fixed fraction, not at a matched union. The 0.7-1.0 rows are incomplete
 because a co-tenant took the GPU at 10:12 and did not release it (10.6). The 0.5
-row is from the same driver pass and reproduces the earlier fresh-cache smoke.
+and 0.6 rows are from the same driver pass and reproduce the earlier fresh-cache
+smoke.
 
 The doc column is the warning: 21.008 (alpha 0), 6.138 (0.1), 12.633 (0.2),
 5.006 (0.3). The document query's error does not fall monotonically with doc
@@ -741,10 +743,10 @@ the doc query's non-monotonicity (6.138 -> 12.633 -> 5.006 at unions 13.39 ->
 
 The step from alpha 0.4 to 0.5 is the sharpest: ans-t3000 goes **6.073 ->
 23.527%** at unions **12.28 -> 12.23%**, a 3.9x jump for one alpha step at a
-matched union. That is not a trade-off curve; it is a codebook/selection state
-change. The same query at the same alpha with the decode-only stripe fit is
-6.004% (10.4), so the state is fit-dependent, not an intrinsic property of
-alpha=0.5.
+matched union. It is not an isolated point: alpha=0.6 gives **23.583%** at union
+12.67%. The same query at alpha=0.5 with the decode-only stripe fit is 6.004%
+(10.4), so the state is fit-dependent, not an intrinsic property of alpha=0.5.
+This is a codebook/selection state change, not a trade-off curve.
 
 **Gate arithmetic, measured, no projection about the missing rows.** A 4.5%
 mean over the four queries requires the four errors to sum to <=18.0. For each
@@ -758,6 +760,7 @@ measured alpha, the first three queries already sum to:
 | 0.3 | 16.909 | **<=1.091** |
 | 0.4 | 16.551 | **<=1.449** |
 | 0.5 | 33.728 | -15.728 (impossible) |
+| 0.6 | 34.427 | -16.427 (impossible) |
 
 Every observed ans-t4000 is 6.915-9.138. For alpha=0.1 and 0.3 the missing
 fourth row would have to be under 1.7%, which no answer query in this audit has
@@ -767,8 +770,8 @@ before the fourth query. So **every measured
 alpha fails the mean gate on the measured queries alone**, and the failure is
 not a missing-data artifact. The smallest worst-query value among the fully
 measured rows is 7.192% at alpha=0.1; the alpha=0 endpoint's worst is 21.008%,
-alpha=0.2's is 12.633%, alpha=0.3's is 9.289%, alpha=0.4's is 8.647%, and
-alpha=0.5's is 23.527%.
+alpha=0.2's is 12.633%, alpha=0.3's is 9.289%, alpha=0.4's is 8.647%,
+alpha=0.5's is 23.527%, alpha=0.6's is 23.583%.
 
 **What the measured points say.** The best complete row is alpha=0.1:
 mean 5.884%, worst 7.192%. The gate in the task was mean <=4.5% on held-out
