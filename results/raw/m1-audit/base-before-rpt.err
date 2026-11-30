@@ -1,0 +1,52 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.4 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 4 s
+  bank: 8 / 24 layers, host store 1.14 GB, 6 s
+  bank: 12 / 24 layers, host store 1.85 GB, 8 s
+  bank: 16 / 24 layers, host store 2.39 GB, 10 s
+  bank: 20 / 24 layers, host store 3.21 GB, 12 s
+  bank: 24 / 24 layers, host store 4.00 GB, 14 s
+  bank ready: 4.00 GB host store written, 14 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 16.7 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.4 s
+rpt baseline   60.12 ms/token
+rpt norms    occ  64 n1   57.70 n5   60.90 slope    3.20 ms/tok    12.51 us/occ
+rpt q        occ  48 n1   57.29 n5   69.77 slope   12.48 ms/tok    64.98 us/occ
+rpt k        occ  48 n1   57.44 n5   60.31 slope    2.87 ms/tok    14.94 us/occ
+rpt v        occ  48 n1   57.29 n5   59.80 slope    2.50 ms/tok    13.04 us/occ
+rpt rel      occ  48 n1   57.23 n5   58.54 slope    1.31 ms/tok     6.82 us/occ
+rpt sink     occ  48 n1   57.27 n5   57.62 slope    0.35 ms/tok     1.82 us/occ
+rpt gate     occ  48 n1   57.54 n5   69.49 slope   11.95 ms/tok    62.24 us/occ
+rpt headqr   occ  48 n1   57.18 n5   57.60 slope    0.42 ms/tok     2.19 us/occ
+rpt conv     occ  48 n1   57.46 n5   57.57 slope    0.10 ms/tok     0.54 us/occ
+rpt append   occ  48 n1   57.52 n5   58.42 slope    0.90 ms/tok     4.70 us/occ
+rpt o        occ  48 n1   57.42 n5   65.30 slope    7.89 ms/tok    41.07 us/occ
+rpt ffnpost  occ  48 n1   57.26 n5   57.92 slope    0.66 ms/tok     3.44 us/occ
+rpt gu       occ  48 n1   57.42 n5   76.91 slope   19.49 ms/tok   101.51 us/occ
+rpt situ     occ  48 n1   57.29 n5   57.56 slope    0.27 ms/tok     1.41 us/occ
+rpt dn       occ  48 n1   57.52 n5   70.44 slope   12.92 ms/tok    67.29 us/occ
+rpt wsum     occ  48 n1   57.53 n5   57.76 slope    0.23 ms/tok     1.19 us/occ
+rpt ctrl     occ  24 n1   57.48 n5   63.20 slope    5.72 ms/tok    59.60 us/occ
+rpt attng    occ   8 n1   57.32 n5  154.27 slope   96.96 ms/tok  3029.87 us/occ
+rpt attns    occ  40 n1   57.41 n5   65.06 slope    7.65 ms/tok    47.80 us/occ
+rpt lookup   occ  48 n1   57.50 n5   59.21 slope    1.71 ms/tok     8.88 us/occ
+rpt mix      occ  48 n1   57.50 n5   57.40 slope   -0.10 ms/tok    -0.53 us/occ
+rpt ffnmix   occ  48 n1   57.53 n5   57.50 slope   -0.03 ms/tok    -0.14 us/occ
+rpt hist     occ  48 n1   57.33 n5   57.38 slope    0.05 ms/tok     0.26 us/occ
+rpt router   occ  48 n1   57.30 n5   60.25 slope    2.94 ms/tok    15.33 us/occ
+rpt head     occ   1 n1   57.47 n5   66.31 slope    8.84 ms/tok  2209.45 us/occ
+rpt ffnctrl  occ  24 n1   57.39 n5   59.45 slope    2.05 ms/tok    21.40 us/occ
+rpt copy     occ  48 n1   57.29 n5   57.43 slope    0.14 ms/tok     0.75 us/occ
+rpt pass0    occ  10 n1   57.41 n5   57.35 slope   -0.06 ms/tok    -1.45 us/occ
+rpt nopd     occ  48 n1   57.50 n5   57.15 slope   -0.35 ms/tok    -1.80 us/occ
+rpt nopdb    occ  48 n1   57.30 n5   57.64 slope    0.34 ms/tok     1.78 us/occ
+rpt sum of slopes 203.41 ms (raw 5x delta; /4 = 50.85 ms/token)
+rpt this sum is HOT-repeat marginal: each phase is read 5x back-to-back, so dense/expert phases are L2-resident on repeats 2..5

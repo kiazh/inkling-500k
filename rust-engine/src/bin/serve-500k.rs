@@ -75,6 +75,9 @@ mod engine {
     const STATS_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_stats_reduce.spv");
     const VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum.spv");
     const VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce.spv");
+    const FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused.spv");
+    const VSUM_ONES_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_ones.spv");
+    const FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce.spv");
     const ATTN_BLOCK: usize = 2048;
     const ATTN_CHUNK: usize = 8192;
 
@@ -112,6 +115,7 @@ mod engine {
     const R_ROUTER: u32 = 23; const R_HEAD: u32 = 24;
     const R_FFNCTRL: u32 = 25; const R_COPY: u32 = 26; const R_PASS0: u32 = 27;
     const R_NOPD: u32 = 28; const R_NOPDB: u32 = 29;
+    const R_DYNK: u32 = 30; const R_DYNV: u32 = 31;
 
     fn rn(bit: u32) -> u32 {
         if RPT_BIT.load(std::sync::atomic::Ordering::Relaxed) == bit {
@@ -203,6 +207,15 @@ mod engine {
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct VRedPush { n_chunks: u32, n_kv_heads: u32, hd: u32 }
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct FusedPush {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32, extent: u32,
+        chunk_keys: u32, n_chunks: u32, scale: f32, tau: f32, query_pos: u32, mode: u32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct FusedRedPush { n_chunks: u32, n_kv_heads: u32, hd: u32 }
 
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -328,6 +341,8 @@ mod engine {
         let mut all = Vec::new();
         File::open(path)?.read_to_end(&mut all)?;
         if all.len() < 32 || &all[0..8] != b"INKP48\0\0" { bail!("bad part header {}", path.display()); }
+        let wht = u32::from_le_bytes(all[24..28].try_into().unwrap());
+        if wht != 1 { bail!("{} predates the KV WHT rotation (basis {wht}); re-prefill it", path.display()); }
         let total = u64::from_le_bytes(all[8..16].try_into().unwrap()) as usize;
         let hash = u64::from_le_bytes(all[16..24].try_into().unwrap());
         let p = &all[32..];
@@ -416,10 +431,13 @@ mod engine {
         part: Buf,
         stats: Buf,
         vpart: Buf,
+        cstat: Buf,
         p_stats: Pipe,
         p_sred: Pipe,
         p_vred: Pipe,
+        p_fred: Pipe,
         per_layer: Vec<Option<(Pipe, Pipe)>>,
+        fused_layer: Vec<Option<Pipe>>,
         swa: bool,
         win: Option<Box<Attn2>>,
         max_keys: usize,
@@ -435,6 +453,7 @@ mod engine {
             let part = buf(gpu, (NH * n_blocks_max * 2 * 4) as u64)?;
             let stats = buf(gpu, (NH * 2 * 4) as u64)?;
             let vpart = buf(gpu, (NKV * n_chunks_max * 3 * 128 * 4) as u64)?;
+            let cstat = buf(gpu, (NKV * n_chunks_max * 3 * 2 * 4) as u64)?;
             let acts = &chain.acts;
             let p_stats = gpu.pipe(STATS_SPV, 2, 20)?;
             gpu.bind(&p_stats, &[&scores, &part]);
@@ -442,21 +461,27 @@ mod engine {
             gpu.bind(&p_sred, &[&part, &acts.dsink, &stats]);
             let p_vred = gpu.pipe(VSUM_RED_SPV, 3, 12)?;
             gpu.bind(&p_vred, &[&vpart, &stats, &acts.dattn]);
+            let p_fred = gpu.pipe(FUSED_RED_SPV, 4, 12)?;
+            gpu.bind(&p_fred, &[&vpart, &cstat, &acts.dsink, &acts.dattn]);
             let mut per_layer = Vec::new();
+            let mut fused_layer = Vec::new();
             for l in &chain.layers {
-                if l.is_swa != swa { per_layer.push(None); continue; }
+                if l.is_swa != swa { per_layer.push(None); fused_layer.push(None); continue; }
                 let (kb, vb) = if swa { (&acts.wck, &acts.wcv) } else { (&l.kcache, &l.vcache) };
                 let ps = gpu.pipe(SCORES_SPV, 6, 40)?;
                 gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part]);
                 let pv = gpu.pipe(VSUM_SPV, 4, 24)?;
                 gpu.bind(&pv, &[&scores, vb, &stats, &vpart]);
+                let pf = gpu.pipe(FUSED_SPV, 7, 44)?;
+                gpu.bind(&pf, &[&acts.dqc, kb, vb, &acts.drc, &l.rel_bias, &vpart, &cstat]);
                 per_layer.push(Some((ps, pv)));
+                fused_layer.push(Some(pf));
             }
             eprintln!("  two-pass attention{}: scores {:.1} MB, blocks {}, chunks {}",
                 if swa { " (swa window)" } else { "" },
                 (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max);
-            Ok(Self { scores, part, stats, vpart, p_stats, p_sred, p_vred,
-                swa, win: None, per_layer, max_keys, n_blocks_max, n_chunks_max })
+            Ok(Self { scores, part, stats, vpart, cstat, p_stats, p_sred, p_vred, p_fred,
+                swa, win: None, per_layer, fused_layer, max_keys, n_blocks_max, n_chunks_max })
         }
 
         fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
@@ -487,6 +512,32 @@ mod engine {
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_vred,
                 bytemuck::bytes_of(&VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            gpu.barrier(cmd);
+        }
+
+        /// One pass over K and V with no score plane: attn_fused + reduce.
+        /// Saves the 48.1 MB score write and the 48.1 MB read per visit, and
+        /// two dispatches + two barriers per visit.
+        fn dispatch_fused(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+            let Some(pf) = self.fused_layer[li].as_ref() else { return };
+            let n_keys = if self.swa { n_keys.min(1024) } else { n_keys };
+            let (qpos, tau) = if self.swa {
+                ((n_keys.max(1) - 1) as u32, 1.0f32)
+            } else {
+                (q0 as u32, tau_of(q0, TAU_ALPHA) as f32)
+            };
+            let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let fp = FusedPush {
+                n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
+                chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+                scale: 1.0 / (HD as f32).sqrt(), tau, query_pos: qpos, mode: 0,
+            };
+            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 2) as u32, n_chunks as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_fred,
+                bytemuck::bytes_of(&FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
                 ((((NH * HD) + 255) / 256) as u32, 1, 1));
             gpu.barrier(cmd);
         }
@@ -838,7 +889,7 @@ mod engine {
 
     // ---------------------------------------------------------------- visit pipes
 
-    struct DMat { p: Pipe, n_rows: u32, second: u32 }
+    struct DMat { p: Pipe, n_rows: u32, second: u32, rows_per_wg: u32, name: &'static str }
 
     struct DenseV {
         q: DMat, k: DMat, v: DMat, rel: DMat, sink: DMat, gate: DMat, o: DMat, router: DMat,
@@ -854,7 +905,7 @@ mod engine {
     }
 
     fn clone_dmat(d: &DMat) -> DMat {
-        DMat { p: clone_pipe(&d.p), n_rows: d.n_rows, second: d.second }
+        DMat { p: clone_pipe(&d.p), n_rows: d.n_rows, second: d.second, rows_per_wg: d.rows_per_wg, name: d.name }
     }
 
     fn clone_dense(d: &DenseV) -> DenseV {
@@ -870,15 +921,18 @@ mod engine {
     /// type is detected from the row stride so Q8_0/Q6_K/Q5_K/Q4_K/F32 all map
     /// to the kernel that matches the same packed layout the GEMM path uses.
     fn dense_mat(gpu: &Gpu, m: &MatGpu, x: &Buf, y: &Buf, n_rows: u32, k: u32,
-        what: &str) -> Result<DMat> {
+        what: &'static str) -> Result<DMat> {
         let w = &m._w;
         let row = w.size / n_rows.max(1) as u64;
-        let (spv, second) = if row == (k as u64 / 32) * 36 { (Q8_GEMV_SPV, k / 32) }
-            else if row == (k as u64 / 256) * 212 { (Q6K_GEMV_SPV, k / 256) }
-            else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256) }
-            else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256) }
-            else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256) }
-            else if row == k as u64 * 4 { (F32_GEMV_SPV, k) }
+        // Q8_0 and the K-type dense weights are one-row GEMVs (one WG per row).
+        // The coalesced multi-row variants are measured in bench_mats / dense-diff;
+        // binding them is the kernel-selection change in the next commit.
+        let (spv, second, rows_per_wg) = if row == (k as u64 / 32) * 36 { (Q8_GEMV_SPV, k / 32, 1) }
+            else if row == (k as u64 / 256) * 212 { (Q6K_GEMV_SPV, k / 256, 1) }
+            else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
+            else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
+            else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+            else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
             else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") };
         let p = if row == (k as u64 / 256) * 100 {
             let g = m._grid.as_ref().ok_or_else(|| anyhow::anyhow!("{what}: iq3 grid"))?;
@@ -891,12 +945,14 @@ mod engine {
             gpu.bind(&p, &[w, x, y]);
             p
         };
-        Ok(DMat { p, n_rows, second })
+        Ok(DMat { p, n_rows, second, rows_per_wg, name: what })
     }
 
     fn dmat(gpu: &Gpu, cmd: vk::CommandBuffer, d: &DMat) {
         let push = GemvPushQC { n_rows: d.n_rows, n_blocks: d.second };
-        gpu.dispatch(cmd, &d.p, bytemuck::bytes_of(&push), (d.n_rows, 1, 1));
+        let grid = ((d.n_rows + d.rows_per_wg - 1) / d.rows_per_wg, 1, 1);
+        m1_note(M1_KIND_GEMV, d.name, grid, 1);
+        gpu.dispatch(cmd, &d.p, bytemuck::bytes_of(&push), grid);
     }
 
     fn dense_or_old(gpu: &Gpu, cmd: vk::CommandBuffer, d: &DMat, old: &MatGpu, m: usize) {
@@ -987,7 +1043,7 @@ mod engine {
         acts: &Acts, m: usize, p_add: &Pipe) {
         let sp = StorePush { n: (m * NQ_ROWS) as u32 };
         for _ in 0..rn(R_FFNPOST) {
-        gpu.dispatch(cmd, &l.p_sigmul, bytemuck::bytes_of(&sp), grid64(m * NQ_ROWS));
+        gpu.dispatch(cmd, &l.p_sigmul, bytemuck::bytes_of(&sp), grid_rows(m * NH));
         gpu.barrier(cmd);
         }
         for _ in 0..rn(R_O) { dense_or_old(gpu, cmd, &dv.o, &l.o, m); }
@@ -1230,7 +1286,7 @@ mod engine {
             if let Some(d) = &l.dynv { d.dispatch(gpu, cmd, m); }
         }
         gpu.barrier(cmd);
-        let qp = HeadPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0 };
+        let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: 1 };
         let rp2 = HeadPush { n_heads: NH as u32, hd: NREL as u32, cap: l.cap_r, eps: l.eps, mode: 0 };
         for _ in 0..rn(R_HEADQR) {
         gpu.dispatch(cmd, &l.p_head_q, bytemuck::bytes_of(&qp), (m as u32, NH as u32, 1));
@@ -1245,8 +1301,8 @@ mod engine {
         gpu.dispatch(cmd, &l.p_conv_v, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
         }
         gpu.barrier(cmd);
-        let kp = HeadPush { n_heads: NKV as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0 };
-        let vp = HeadPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: l.eps, mode: 1 };
+        let kp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: 1 };
+        let vp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: l.eps, mode: 1, rot: 1 };
         gpu.dispatch(cmd, &l.p_head_k, bytemuck::bytes_of(&kp), (m as u32, NKV as u32, 1));
         gpu.dispatch(cmd, &l.p_head_v, bytemuck::bytes_of(&vp), (m as u32, NKV as u32, 1));
         gpu.barrier(cmd);
@@ -1338,6 +1394,13 @@ mod engine {
             pre_rest_v(gpu, cmd, l, acts, 1, q0, mkeys,
                 v.pass > 0, l.is_swa && mkeys == WINDOW_CAP, v.shared, ak, av, wc, abl(A_NORMS), &vp.dv);
         }
+        // Slope probes for the two dynamic K/V conv projections, which are the
+        // only prefill-GEMM dispatches left on the decode path (shape 32x2304 F32).
+        for (bit, dm) in [(R_DYNK, &l.dynk), (R_DYNV, &l.dynv)] {
+            if RPT_BIT.load(std::sync::atomic::Ordering::Relaxed) == bit {
+                if let Some(d) = dm { for _ in 0..rn(bit) { d.dispatch(gpu, cmd, 1); } gpu.barrier(cmd); }
+            }
+        }
         if !abl(A_ATTN) {
         if l.is_swa {
             if let Some(w) = attn2.win.as_deref() {
@@ -1347,6 +1410,8 @@ mod engine {
             }
         } else if attn_mode == 2 {
             for _ in 0..rn(R_ATTNG) { attn2.dispatch(gpu, cmd, li, q0, n_keys); }
+        } else if attn_mode == 3 {
+            for _ in 0..rn(R_ATTNG) { attn2.dispatch_fused(gpu, cmd, li, q0, n_keys); }
         } else if attn_mode == 1 {
             let p = p_fast[li].as_ref().expect("fast pipe");
             let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
@@ -1419,7 +1484,8 @@ mod engine {
             }
             }
             if !abl(A_GU) {
-            for _ in 0..rn(R_GU) { gpu.dispatch(cmd, &bank.p_gu,
+            for _ in 0..rn(R_GU) { m1_note(M1_KIND_GEMV, "expert_gu", (bank.gu_grid, 8, 1), 1);
+                gpu.dispatch(cmd, &bank.p_gu,
                 bytemuck::bytes_of(&DynPush4 { n_rows: 2304, n_blocks: 9, rows_per_expert: 2304, x_stride: 0 }),
                 (bank.gu_grid, 8, 1));
             gpu.barrier(cmd);
@@ -1433,7 +1499,8 @@ mod engine {
             }
             }
             if !abl(A_DN) {
-            for _ in 0..rn(R_DN) { gpu.dispatch(cmd, &bank.p_dn,
+            for _ in 0..rn(R_DN) { m1_note(M1_KIND_GEMV, "expert_dn", (bank.dn_grid, 8, 1), 1);
+                gpu.dispatch(cmd, &bank.p_dn,
                 bytemuck::bytes_of(&DynPush4 { n_rows: 2304, n_blocks: 18, rows_per_expert: 2304, x_stride: 1152 }),
                 (bank.dn_grid, 8, 1));
             gpu.barrier(cmd);
@@ -1595,6 +1662,7 @@ mod engine {
         q0: usize, token_idx: usize, attn_mode: u8) {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
+        if token_idx == 0 { let _ = m1_take_gemm(); }
         unsafe {
             gpu.device.cmd_fill_buffer(cmd, acts.prev.buffer, 0, acts.prev.size, 0);
             for b in &acts.blocks {
@@ -1643,6 +1711,7 @@ mod engine {
         gpu.barrier(cmd);
         gpu.dispatch(cmd, &h.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
         gpu.barrier(cmd);
+        m1_note(M1_KIND_GEMV, "head_iq4xs", ((h.n_vocab + 7) / 8, 1, 1), 1);
         gpu.dispatch(cmd, &h.p_head,
             bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }), ((h.n_vocab + 7) / 8, 1, 1));
         gpu.barrier(cmd);
@@ -1655,6 +1724,18 @@ mod engine {
         gpu.cmd_copy(cmd, &h.capped, 0, logitsh, 0, (h.n_unpadded * 4) as u64);
         gpu.cmd_copy(cmd, &bank.counters, 0, cnth, 0, 16);
         gpu.barrier(cmd);
+        }
+        // Task 4: the m=1 GEMM regression detector. MatGpu/ExpGemm counted every
+        // row-tiled GEMM dispatched with m<8 while this token was recorded.
+        let n_m1 = m1_take_gemm();
+        if n_m1 > 0 {
+            if !M1_ALARMED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                eprintln!("m1-audit: ALARM {n_m1} row-tiled GEMM dispatch(es) at m<8 in token {}; \
+                    run with INKLING_M1_LOG=1 for the name, grid and m of every matmul", token_idx);
+            }
+        } else if token_idx == 0 && !M1_SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            eprintln!("m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 \
+                (INKLING_M1_LOG=1 lists every matmul's name, grid and m)");
         }
     }
 
@@ -1822,7 +1903,20 @@ mod engine {
         let vs = VSumPush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
         let vr = VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
-        let mut best = [f64::INFINITY; 4];
+        let pf = attn2.fused_layer[li].as_ref().unwrap();
+        let fp = FusedPush {
+            n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
+            n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
+            chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+            scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
+            query_pos: q0 as u32, mode: 0,
+        };
+        let fp_nov = FusedPush { mode: 1, ..fp };
+        let fp_nodot = FusedPush { mode: 2, ..fp };
+        let fr = FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
+        let pones = gpu.pipe(VSUM_ONES_SPV, 4, 24)?;
+        gpu.bind(&pones, &[&attn2.scores, &chain.layers[li].vcache, &attn2.stats, &attn2.vpart]);
+        let mut best = [f64::INFINITY; 9];
         for _ in 0..5 {
             let g1 = ((n_keys + 255) / 256) as u32;
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (g1, NKV as u32, 1)))?;
@@ -1836,9 +1930,53 @@ mod engine {
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_vred, bytemuck::bytes_of(&vr),
                 ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
             best[3] = best[3].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp),
+                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+            best[4] = best[4].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_fred, bytemuck::bytes_of(&fr),
+                ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
+            best[5] = best[5].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp_nov),
+                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+            best[6] = best[6].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp_nodot),
+                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+            best[7] = best[7].min(ms);
+            let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &pones, bytemuck::bytes_of(&vs),
+                (4u32, n_chunks as u32, 1)))?;
+            best[8] = best[8].min(ms);
         }
         let pass_a = best[0];
         let pass_b = best[1] + best[2] + best[3];
+        let fused = best[4] + best[5];
+        // same input, both paths: the fused V output must match the score plane.
+        gpu.run(|cmd| {
+            gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((n_keys + 255) / 256) as u32, NKV as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &attn2.p_sred, bytemuck::bytes_of(&sr), (NH as u32, 1, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, pv, bytemuck::bytes_of(&vs), (4u32, n_chunks as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &attn2.p_vred, bytemuck::bytes_of(&vr), ((((NH * HD) + 255) / 256) as u32, 1, 1));
+        })?;
+        let old = dl_f32(gpu, &a.dattn, NH * HD)?;
+        gpu.run(|cmd| {
+            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 2) as u32, n_chunks as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &attn2.p_fred, bytemuck::bytes_of(&fr), ((((NH * HD) + 255) / 256) as u32, 1, 1));
+        })?;
+        let new = dl_f32(gpu, &a.dattn, NH * HD)?;
+        let (mx, _, cs) = chain_diff(&new, &old);
+        let nf = new.iter().filter(|x| !x.is_finite()).count();
+        let mut worst = (0usize, 0.0f64);
+        for (i, (n, o)) in new.iter().zip(old.iter()).enumerate() {
+            let d = (*n as f64 - *o as f64).abs();
+            if d > worst.1 { worst = (i, d); }
+        }
+        let nn: f64 = new.iter().map(|x| (*x as f64) * (*x as f64)).sum::<f64>().sqrt();
+        let on: f64 = old.iter().map(|x| (*x as f64) * (*x as f64)).sum::<f64>().sqrt();
+        eprintln!("  worst element {} fused {:.6} scoreplane {:.6} | |fused| {:.3} |old| {:.3}",
+            worst.0, new[worst.0], old[worst.0], nn, on);
         eprintln!("bench-attn2 (n_keys {n_keys}, one visit, best of 5):");
         eprintln!("  pass A scores+stats    {:.2} ms", best[0]);
         eprintln!("  pass B stats reduce    {:.2} ms", best[1]);
@@ -1846,6 +1984,16 @@ mod engine {
         eprintln!("  pass B V reduce        {:.2} ms", best[3]);
         eprintln!("  pass B total           {:.2} ms", pass_b);
         eprintln!("  one visit              {:.2} ms; 8 visits {:.1} ms", pass_a + pass_b, 8.0 * (pass_a + pass_b));
+        eprintln!("  fused pass             {:.2} ms", best[4]);
+        eprintln!("  fused dot-only         {:.2} ms", best[6]);
+        eprintln!("  fused V-only           {:.2} ms", best[7]);
+        eprintln!("  old V, no score read   {:.2} ms", best[8]);
+        eprintln!("  fused reduce           {:.2} ms", best[5]);
+        eprintln!("  fused one visit        {:.2} ms; 8 visits {:.1} ms", fused, 8.0 * fused);
+        eprintln!("  fused vs score-plane dattn: max_abs {mx:.3e} cos {cs:.9} nonfinite {nf}");
+        eprintln!("  score plane removed: {:.1} MB write + {:.1} MB read per visit, {:.0} MB/token",
+            (NH * n_keys * 4) as f64 / 1e6, (NH * n_keys * 4) as f64 / 1e6,
+            (16.0 * (NH * n_keys * 4) as f64) / 1e6);
         Ok(())
     }
 
@@ -2196,7 +2344,7 @@ mod engine {
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
         g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
         doc_ids: &[u32], ctx: usize) -> Result<()> {
-        let phases: [(&str, u32, u32); 30] = [
+        let phases: [(&str, u32, u32); 32] = [
             ("norms", R_NORMS, 64), ("q", R_Q, 48), ("k", R_K, 48), ("v", R_V, 48),
             ("rel", R_REL, 48), ("sink", R_SINK, 48), ("gate", R_GATE, 48),
             ("headqr", R_HEADQR, 48), ("conv", R_CONV, 48), ("append", R_APPEND, 48),
@@ -2207,6 +2355,7 @@ mod engine {
             ("hist", R_HIST, 48), ("router", R_ROUTER, 48), ("head", R_HEAD, 1),
             ("ffnctrl", R_FFNCTRL, 24), ("copy", R_COPY, 48), ("pass0", R_PASS0, 10),
             ("nopd", R_NOPD, 48), ("nopdb", R_NOPDB, 48),
+            ("dynk", R_DYNK, 4), ("dynv", R_DYNV, 4),
         ];
         let tok = doc_ids[ctx - 1];
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
@@ -2417,7 +2566,7 @@ mod engine {
         run("sink", &|cmd| l.sink.dispatch(gpu, cmd, 1))?;
         run("gate", &|cmd| l.gate.dispatch(gpu, cmd, 1))?;
         run("head_q", &|cmd| {
-            let qp = HeadPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps, mode: 0 };
+            let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps, mode: 0, rot: 1 };
             gpu.dispatch(cmd, &l.p_head_q, bytemuck::bytes_of(&qp), (1, NH as u32, 1));
         })?;
         run("conv_k", &|cmd| {
@@ -2447,6 +2596,7 @@ mod engine {
                 bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }),
                 ((h.n_vocab + 7) / 8, 1, 1));
         })?;
+
         Ok(())
     }
 
@@ -2620,6 +2770,7 @@ mod engine {
     }
 
     pub fn serve_main() -> Result<()> {
+        m1_init();
         let args: Vec<String> = std::env::args().collect();
         if args.iter().any(|a| a == "--test-cache") { return test_cache(); }
         if args.iter().any(|a| a == "--test-tokens") {
@@ -2962,7 +3113,9 @@ mod engine {
             let b = std::fs::read("../fixtures/prompt-500k.ids")?;
             b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
         };
-        let mut attn_mode: u8 = if no_fast_req { 0 } else if flag(&args, "--fast1") { 1 } else { 2 };
+        let mut attn_mode: u8 = if no_fast_req { 0 }
+            else if flag(&args, "--fused") { 3 }
+            else if flag(&args, "--fast1") { 1 } else { 2 };
         let mut fast_report = String::from("not checked");
         if attn_mode > 0 && !skip_check {
             let check_token = doc_ids[16384];
@@ -3073,7 +3226,8 @@ mod engine {
             let slow1 = run(0, "slow#1")?;
             let slow2 = run(0, "slow#2")?;
             let fast1 = run(1, "fast1")?;
-            let fast2 = if attn_mode == 2 { Some(run(2, "fast2")?) } else { None };
+            let fast2 = Some(run(2, "fast2")?);
+            let fast3 = Some(run(3, "fast3")?);
             let (m12, _, c12) = chain_diff(&slow1, &slow2);
             eprintln!("  slow repeat: max_abs {m12:.3e} cos {c12:.9}");
             if !c12.is_finite() || c12 < 0.999 {
@@ -3100,7 +3254,18 @@ mod engine {
                 eprintln!("  WARN: fast1 vs slow mismatch; falling back to attn_prefill_1");
                 attn_mode = 0;
             }
-            fast_report = format!("checked at 16K: slow-repeat cos {c12:.9}, fast1-vs-slow max_abs {m1:.3e} cos {c1:.9}, fast2-vs-fast1 max_abs {m2:.3e} cos {c2:.9}");
+            let mut m3 = f64::NAN; let mut c3 = f64::NAN;
+            if let (Some(f3), Some(f2)) = (&fast3, &fast2) {
+                fs::write(dir.join("check16k-fast3.f32"), f32_bytes(f3))?;
+                let (mm, _, cc) = chain_diff(f3, f2);
+                m3 = mm; c3 = cc;
+                eprintln!("  fast3 fused vs fast2 score-plane: max_abs {m3:.3e} cos {c3:.9}");
+                if !c3.is_finite() || c3 < 0.999999 || !m3.is_finite() {
+                    eprintln!("  WARN: fused attention mismatch; using the score-plane path");
+                    if attn_mode == 3 { attn_mode = 2; }
+                }
+            }
+            fast_report = format!("checked at 16K: slow-repeat cos {c12:.9}, fast1-vs-slow max_abs {m1:.3e} cos {c1:.9}, fast2-vs-fast1 max_abs {m2:.3e} cos {c2:.9}, fused-vs-scoreplane max_abs {m3:.3e} cos {c3:.9}");
         }
         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
