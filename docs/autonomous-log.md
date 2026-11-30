@@ -3469,3 +3469,64 @@ Stack: 2-bit x 15% union x 50% heads = 0.153 GB, ~0.66 ms read + ~1.0 ms selecto
 attention, under the 3.75 ms gate. It does **not** make a 20 ms token: the other 39.7 ms is
 weights/experts and no KV method here touches it. No 50 tok/s claim.
 
+
+---
+
+## 2026-11-29 QSA: 2K positions are trained, not free — measured oracle bound on Inkling
+
+Chased the Strata finding (`511acf4`). Their speed is not an engine trick: **QSA is
+Qwen3.8-Flash-Next's own attention**, trained. Tech report Eqs. 12-19: a 4-head MQA
+indexer scores 4-token micro-blocks, `TopK_512` blocks = 2,048 tokens, **one set per query
+shared by all 24 heads**, then an *exact* softmax over the selected set. Training: 2B
+tokens of block-level KL distillation from the dense softmax, then **200B tokens of joint
+sparse CPT at 256K** (8k steps x 96 x 256K, lr 2.5e-5). Fig. 4: QSA-vs-dense loss gap ~1e-4.
+Quality is not traded away: 76.8 vs 75.9 on 8 short benchmarks, RULER 93.00 vs 90.08 past
+512K, MRCR 40.53 vs 30.66 at 512K. The 2K softmax rides on 36 Gated DeltaNet layers that
+keep a full-prefix recurrent state ("decode is dominated by memory traffic, which is why
+the GDN layers keep a fixed-size recurrent state").
+
+**Measured the conflict, did not argue it.** New `attn-qsa-oracle` on the real 128K dump
+(il=5, 128 queries, 3,072 pairs) ranks keys by the TRUE softmax mass — an oracle no learned
+selector can beat — and reports exact renormalized output error:
+
+| budget | read % | shared (QSA shape) | blocks4 | per-kv | per-head (ceiling) |
+|---:|---:|---:|---:|---:|---:|
+| 512 | 0.40% | 42.6% | 49.1% | 25.2% | 19.0% |
+| 2048 | 1.59% | 25.4% | 30.1% | 15.3% | 11.6% |
+| 16384 | 12.69% | 10.2% | 12.4% | 5.4% | 3.8% |
+| 32768 | 25.37% | 6.4% | 8.1% | 3.0% | 2.0% |
+
+Anchors reproduce `read-sparse.md` (per-head 25% -> 2.03% vs published 2.07%). So: at
+Strata's budget our attention output is 19-49% wrong **with perfect selection**. The 0.40%
+row is the honest 500K analogue (2,048 of 500K, not of 129K). QSA cannot be applied
+post-hoc to Inkling at any selector quality.
+
+**The reframing that matters for the binding term.** Their indexer scan is fp32 at
+128 B/token/layer = **732 MB/token at 477K**, 94% of their attention traffic; their selected
+KV is 50 MB. Our own bench slope proves it: 129.8 -> 122.0 tok/s over 119K -> 477K is
+1.38 ns per token of context, exactly 1,536 B at ~1.1 TB/s. So a trained sparsifier **buys
+quality at the same bytes, not fewer bytes**: QSA 0.78 GB/token vs our pq88w-at-10% design
+1.32 GB (1.7x), both against 3.3-4.6 GB dense. We are not 100x behind on the read; we are
+1.7x behind, and the 2K budget is not where their bytes come from.
+
+**Port decision.** Not 2K. What ports is the micro-block: score 4-token blocks before a
+sketch (scan 2.02 -> ~0.5 ms, 256 -> 64 MB), gather whole blocks (4 consecutive rows per
+head, the only lever on our measured 34 GB/s scattered gather), and reuse one selection
+across a verify window. Measured cost of block granularity at equal tokens: +1.3 to +4.6
+error points (oracle, layer-shared) — affordable at a 23% union, and it retires the
+"block means cannot rank" result as a 64/128-token artifact, not a blocking artifact.
+Projected: attention 25.3 -> 4.7 ms, token 78 -> ~57 ms, **11.55 -> ~17.5 tok/s**, no
+training. The student is still the only path to 68, and its 2.33 GB of KV is 45% of its
+traffic — which sparse read is the only thing that touches. Stacked: ~2.03 GB, ~8.0 ms,
+~125 tok/s modelled.
+
+Training an indexer instead: 200B tokens of CPT. At their measured 3,411 tok/s prefill that
+is 679 days of forward pass on one 4090, ~5.6 years with backward. Datacenter job, and it
+would also require converting the 40 window layers to something with global state.
+
+Gates, in order: (1) block-pooled pq88w on the dump, <=5.5% at <=25% union; (2) contiguous
+block gather >=200 GB/s on the 6700 vs 34 GB/s scattered; (3) 128K needle, dense vs
+pq88w-blk4; (4) index reuse across the verify window.
+
+Doc: `docs/qsa-port.md`. Raw: `results/raw/qsa-oracle/qsa-oracle-128k.txt`. Analyzer:
+`rust-engine/src/bin/attn-qsa-oracle.rs`. Self-check: per-head 25.37% -> 2.03%.
