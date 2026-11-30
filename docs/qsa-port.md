@@ -16,10 +16,10 @@ No GPU job. All quotes are from the sources named in §7.
    distillation plus **200B tokens of sparse continued pretraining** at 256K.
 2. **It cannot be bolted onto Inkling at 2K.** Measured on our own dump with an *oracle*
    that knows the true attention mass: at QSA's budget the layer-shared set at QSA's block
-   granularity gives **49% mean output error** at 0.4% of keys (500K-equivalent) and **25%** at 1.6% (our dump's
-   scale); even a per-head oracle is 19% / 12%. QSA works because its softmax was trained
-   to be that concentrated, and because 36 of its 48 layers hold a full-prefix recurrent
-   state.
+   granularity gives **49% mean output error** at 0.4% of keys (the 500K-equivalent budget)
+   and **30%** at 1.6% (our dump's scale); even a per-head oracle is 19% / 12%. QSA works
+   because its softmax was trained to be that concentrated, and because 36 of its 48 layers
+   hold a full-prefix recurrent state.
 3. **The port is the token-granular selector we already measured — not the 2K, and not the
    block.** Block granularity is a *gather* trick with a measured price: in the per-KV-head
    shape it needs ~2x the KV bytes for the same error (oracle: 7.41% at 12.7% of keys
