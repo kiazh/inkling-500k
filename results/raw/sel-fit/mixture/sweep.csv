@@ -10,3 +10,9 @@ alpha,query,union_pool,union_all,err_pct,cos,p_tail,margin_ratio,log
 0.2,doc-t0,13.17,13.35,12.633,0.992072,0.0455,1.3630,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-doc-t0.log
 0.2,ans-t1500,11.62,11.81,5.113,0.998736,0.1067,4.5066,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-ans-t1500.log
 0.2,ans-t3000,12.07,12.25,5.476,0.998608,0.0940,1.6667,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-ans-t3000.log
+0.2,ans-t4000,13.22,13.39,7.900,0.996932,0.1437,2.7948,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a02-ans-t4000.log
+0.3,doc-t0,13.08,13.26,5.006,0.998808,0.0451,1.4820,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-doc-t0.log
+0.3,ans-t1500,11.87,12.05,5.081,0.998753,0.1070,4.5201,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-ans-t1500.log
+0.3,ans-t3000,12.16,12.34,6.822,0.997807,0.0943,1.6554,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-ans-t3000.log
+0.3,ans-t4000,13.08,13.26,9.289,0.995722,0.1465,2.7731,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a03-ans-t4000.log
+0.4,doc-t0,12.92,13.10,5.125,0.998759,0.0453,1.4869,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-doc-t0.log

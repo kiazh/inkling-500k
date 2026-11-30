@@ -709,20 +709,48 @@ Protocol: 500K, checkpoint c30, one visit, layer 5, `--sel-frac 0.055`,
 holdout): answer skip `{1000,1500,2000,3000,4000,5000}`, doc skip `{0}`, so the
 fit and audit are disjoint. The audited queries are 1 document query (doc-t0)
 and 3 generated queries (ans-t1500/3000/4000). `scripts/sel-mixture-sweep.ps1`,
-raw `results/raw/sel-fit/mixture/sweep.csv`.
+raw `results/raw/sel-fit/mixture/sweep.csv`; the per-row audit output is the
+adjacent `a*-*.log.err` (the `.log` is stdout only).
 
 | alpha | doc-t0 | ans-t1500 | ans-t3000 | ans-t4000 | mean (4 q) | worst |
 |---:|---:|---:|---:|---:|---:|---:|
 | 0.0 (answer) | 21.008 | **4.402** | **5.031** | **6.915** | 9.339 | 21.008 |
 | 0.1 | 6.138 | 4.707 | 5.499 | 7.192 | **5.884** | **7.192** |
-| 0.2 | 12.633 | - | - | - | - | - |
+| 0.2 | 12.633 | 5.113 | 5.476 | 7.900 | 7.781 | 12.633 |
+| 0.3 | 5.006 | 5.081 | 6.822 | 9.289 | 6.550 | 9.289 |
 | 0.5 (control, see 10.4) | 4.750 | 5.451 | 23.527 | 9.138 | 10.717 | 23.527 |
 
 Unions are 11.8-13.6% of the pool, reported per row in the CSV; the comparison
-is at a fixed fraction, not at a matched union. The 0.2 row is incomplete and
-the 0.3-1.0 rows are missing because a co-tenant took the GPU at 10:12 and did
-not release it (10.6). The 0.5 row is a separate fresh-cache control with the
-same 6-token answer holdout, not the same driver pass.
+is at a fixed fraction, not at a matched union. The 0.4-1.0 rows are incomplete
+because a co-tenant took the GPU at 10:12 and did not release it (10.6). The 0.5
+row is a separate fresh-cache control with the same 6-token answer holdout, not
+the same driver pass.
+
+The doc column is the warning: 21.008 (alpha 0), 6.138 (0.1), 12.633 (0.2),
+5.006 (0.3). The document query's error does not fall monotonically with doc
+weight; one query is not a stable estimate of the doc regime, and the
+single-doc-query mean is correspondingly noisy. That is why the 6-doc extension
+was planned, and why the answer side, where the fit is the matched metric, is
+the side the gate conclusion rests on.
+
+**Gate arithmetic, measured, no projection about the missing rows.** A 4.5%
+mean over the four queries requires the four errors to sum to <=18.0. For each
+measured alpha, the first three queries already sum to:
+
+| alpha | doc-t0 + ans-t1500 + ans-t3000 | t4000 needed for a 4.5 mean |
+|---:|---:|---:|
+| 0.0 | 30.441 | -12.441 (impossible) |
+| 0.1 | 16.344 | **<=1.656** |
+| 0.2 | 23.222 | -5.222 (impossible) |
+| 0.3 | 16.909 | **<=1.091** |
+
+Every observed ans-t4000 is 6.915-9.138. For alpha=0.1 and 0.3 the missing
+fourth row would have to be under 1.7%, which no answer query in this audit has
+ever produced (the best is 3.806, ans-t5000, a different query); for alpha=0
+and 0.2 the sum is already over 18 before the fourth query. So **every measured
+alpha fails the mean gate on the measured queries alone**, and the failure is
+not a missing-data artifact. The worst query is 7.192% (alpha=0.1) among the
+rows with all four queries, and 21.008% at the alpha=0 endpoint.
 
 **What the measured points say.** The best complete row is alpha=0.1:
 mean 5.884%, worst 7.192%. The gate in the task was mean <=4.5% on held-out
@@ -731,6 +759,18 @@ misses a 5% worst-case bound by 2.19 points. The curve is also not monotone:
 doc-t0 goes 21.008 -> 6.138 -> 12.633 from alpha 0 to 0.1 to 0.2. Adding doc
 weight does not smoothly buy doc accuracy; the selector's error is dominated by
 discrete selection flips, not by a scalar trade-off.
+
+**The gate is decided on the answer side, and the measured mixtures cannot
+reach it.** The matched answer metric (alpha=0) already gives 6.915 on
+ans-t4000 and 5.031 on ans-t3000. A mixture of that metric with the doc metric
+can only trade answer precision for doc precision; at alpha=0.1 both target
+queries get worse (7.192 and 5.499), and at alpha=0.2 they are 7.900 and 5.476.
+For the four-query mean to reach 4.5 with doc-t0 at 4-6, ans-t4000 would have to
+be about 4-4.5; the metric that is best measured on that query is at 6.915 and
+every measured non-zero alpha moves it up. The mixture trades one regime for the
+other, and the regime it loses on is the one that fails the gate. An unmeasured
+alpha could in principle reverse that direction, but the burden is on it: the
+matched metric is the best measured point on both target queries.
 
 The diagonal is the per-visit choice. Its doc side is 4.13% (the matched
 measurement in 9.3, in-sample for that token) and its answer side is the

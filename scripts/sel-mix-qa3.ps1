@@ -58,7 +58,7 @@ function Run-Arm([string]$arm, [string]$seed, [hashtable]$envs, [string[]]$extra
     $log = Join-Path $Qa "$arm-seed$seed.log"
     $jsonl = Join-Path $Qa "$arm-seed$seed.jsonl"
     for ($try = 1; $try -le $Retries; $try++) {
-        if (-not (Wait-Quiet)) { Log "ABORT $arm seed $seed: no quiet window"; return }
+        if (-not (Wait-Quiet)) { Log "ABORT $arm seed ${seed}: no quiet window"; return }
         Log "run $arm seed $seed try $try"
         $old = @{}
         foreach ($k in $envs.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); Set-Item -Path "Env:$k" -Value $envs[$k] }
