@@ -334,9 +334,9 @@ The bank plan is now the default and it is deterministic: `BANK_BUDGET =
 | attention | **~24.5 ms, 37%** of the token (5.97 GB at 228-247 GB/s) |
 | dense + head | 11.94 + 2.02 = 13.96 ms |
 | FFN experts | ~10.4 ms for **860 MB/token** = 82 GB/s in-graph (bytes, not latency) |
-| FFN control | ~12.0 ms (the P3 target) |
+| FFN control | ~12.0 ms ablation upper bound (the e2e fast-path delta for control+dense+dyn is 8.6) |
 | barriers | 1,915 x 3.7 us ~= 7.1 ms |
-| copies + norms | ~3.3 + 0.7 ms |
+| copies + norms | ~0.2-0.5 + 0.7 ms (the 4.03 ms "copies" row was routing divergence) |
 | quality | logits hashes and all 64 answer tokens identical to the pre-bank reference |
 
 The corrected term table with the ablation evidence is in "Where we are,
@@ -430,8 +430,12 @@ representation must attack the weight path itself, and the candidates are:
    on a 7-global/35-SWA topology; CPU pre-screen at 12.5% union, <=4.0% error,
    margin <=2%. It improves selection quality, so it is the way to make sparse
    KV pass QA at a small union.
-3. **Head candidate list** (0.2 GB, exact for greedy) and copies (3.3 ms):
-   small, but they are the only remaining non-weight terms.
+3. **Head candidate list** (0.2 GB, exact for greedy). Copies are not a term:
+   `docs/copy-path.md` shows the 28 `copy_ranges` dispatches move 2.10 MB
+   device-local (0.52 GB/s, 400x below the card) and the 4.03 ms ablation delta
+   is router/expert divergence. Real copy cost is 0.16-0.5 ms; the largest
+   single copy win is the conditional 800 KB logits download (0.064 ms,
+   bit-exact, greedy does not need it).
 
 ### The sparse quality gate is context-dependent
 
