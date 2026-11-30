@@ -367,16 +367,16 @@ Queue, revised:
    code comment at `serve-500k.rs:4758-4762` has the arms swapped; fused is
    the faster arm. Gate: 3-seed 16K QA >=9/10 and not below two-pass on any
    seed, then one 500K token A/B. Do not land on the single-seed 8/10.
-2. **Sparse KV quality**: no alpha reaches 4.5%. The honest answer-regime
-   curve at frac 0.055 with a 28% stripe holdout is 3.81-7.28% (mean 5.93), and
-   a global mixture is worse (alpha 0.5 gives 23.5% on ans-t3000). The lever is
-   the union, not the metric: `scripts/sel-frac-sweep.ps1` maps error vs frac.
-   The actual union is ~2x the frac (lambda 1.4). Rule, stated before the next
-   run: a frac qualifies only if mean <=4.5%, worst <=6.0%, **and union <=30%**
-   (at 50% density the measured read is 105 GB/s and the sparse path is slower
-   than dense). Then the 10-question gate `scripts/qa-500k-ab.ps1` with the
-   stratified fit (dense >=9/10; sel >=9/10 and within 1). The k01-k10 fit is
-   rejected as a regime shift (ans-t1000 9.43% vs 6.42% matched).
+2. **Sparse KV quality: CLOSED on the 3-seed QA.** Dense 24/30,
+   `--sel-gpu` **20/30** (rule: <=25/30 off); k02 and k10 fail in all three
+   selector seeds. Strict holdout: answer-regime 5.449% mean (3.16x better than
+   Sigma_k), doc 7.609% (the old 4.13 was self-fit). No alpha reaches 4.5; the
+   best mixture is 5.884 at alpha 0.1; per-visit choice reaches 5.275, still
+   over. The doc regime has only 381 calibration rows against a 128x128 metric,
+   which is not estimable - a future doc selector needs >=10k sampled tokens
+   before it can be judged. The decode path only needs the answer branch, and
+   that branch's QA is now measured and off. Union cap for any future retry:
+   <=30% (at 50% density the sparse read is 105 GB/s and loses to dense).
 3. **Barriers 1,915 -> <=1,200**: the next cut is per-j control scratch
    (-336), then the gated SWA cut stays behind `INKLING_ATTN_GATE=1` until the
    e2e logits gate passes (it did not: 0/47 hashes, divergence at step 0).
