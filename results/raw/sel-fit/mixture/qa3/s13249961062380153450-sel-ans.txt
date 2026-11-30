@@ -1,0 +1,159 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: temp 0.6 top_p 1 seed 0xb7e151628aed2a6a (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific question about the text Leo Tolstoy's War and Peace. I need to find who suggested to Prince Vasili thatAnatole Prin<|end_message|><|message_model|><|content_text|>Anna Anna Mik Drubetskaya (the elderly PrincessDrubet dru DruDrudrudru dru druk Drukdrdruk pressure Druk nyom Drucker), but actually the littlePrin BolkonBolbol Bolk bolbols bolbolus Bolshevik prinBolboltbolbols bola-Prin Bolbola. Let me answer directly from the text: The vicomte's wife Prince Vasili Princess Mary dru DruDru DruDruckdruDRU drudruck druk Drukdruk DruckdrrDru Druk nyomdruk printed is not needed; Anna Pavlovna suggests to Prince Vasili that he should give him a match and she mentions "Prin BolbolBolbols bol BolboltBolболbola."
+
+Actually, the specific line: afterAnna Dru дру dru pressures her husband, Prince VasVasdru DruckDruckdr Dru DrukDrudruk druk nyomдру pressure drudruck Dr DruckDru DrDr printed Bolshevik's Prin-princess (little prin bolsa) and mentioning "Prinbolbols bolboltBol Bolbolbolus." Anna Pavlovna says: "I think you know him. He is aide-decamp to KutuzKutdruDruck Dru drukDrudruk nyomдру drudruck Druck pressure Drukpressure printing druk Pressure DruckdrdruknyomDruDruckPressure printed, and then... Prinбол bolsaBol bolboltbols Bolbolabolbolus bolaBOBolt bolbold Bolk бол Bolbolobolabolboltbololboldbols."
+```
+
+- question 36 tokens, answer 320; TTFT 2323 ms
+- decode 24.45 s = 13.05 tok/s; p50 66 ms, p95 69 ms
+- cache: hits 131866, misses 4838, evictions 4214, cold 11428.85 MB (32.01 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.59 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user is asking a specific factual question about the text: "Who fetched the little princess's workbag at Anna Pavlovna's<|end_message|><|message_model|><|content_text|>In Chapter IIAnna, I don’t remember Anna and Prince HipHip Hiphip hip? Let me check carefully by rereading relevant lines.
+
+The little Princess Bolkonskaya entered with her workwork bag; after the VicomteVicomte vic VicvicceVic vicvic blah blah, she said: "Wait a moment, I'll get my work Bagbag!" AnnaAnnaPavlovna had brought no one? She asked Prince HippolyHiphip hip hipHip HiphipHip. Let's reread the text carefully in Chapter II and/or IIIAnna AnnaMarie MarieIIIIIII blah.
+
+Need answer exact: "Who fetched the little Princess BolBolkonskaya’s workbag at Anna Pavlovna’s soiree?" InChapter II, I recall Prince HipHip hiphipHyphip HiphipphypHypHippohippoHipp hippipiphiphyp HYHippiHipHY HipHyperepHihiP.
+
+But user likely expects "Prince Vasili' s daughter (the little Princess BolBolkonskaya) fetched her own workbag at Anna Pavlovna’s soiree"? Need exact: In Chapter II, the little Princess Bol konBolkonskKonsk KonconPrinConPrinHHiphip Hip hip.
+
+Let's parse textChapter IIAnna AnnaMarie MarieII
+```
+
+- question 38 tokens, answer 320; TTFT 2391 ms
+- decode 24.68 s = 12.93 tok/s; p50 67 ms, p95 70 ms
+- cache: hits 131901, misses 5571, evictions 5571, cold 13083.67 MB (36.44 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.60 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user asks: "In which city was Count Bezukhov dying? CHAPTER III Pierre Prince Andrew and Pierre Prince VasVasili etc... Actually the vic<|end_message|><|message_model|><|content_text|>Bezuk Bebe be beBebe
+Count Bezukin in Moscow.
+
+Pierre's young wife, Princess Bolkonskaya's husband, is not an aide-de-camp but a general with Kutuzov? No — he had been Prince Vasili’s son HippolyHipHipphip hiphip Hip hip Hihih hihiHihpHihypHypHy hy hiHIHYPHIPH HY HIHPY. I need to answer based on the text: Count Bezukhov dying in Moscow.<|end_message|><|message_model|><|content_text|>Count BeBebe beBebe is dying inMoscowMoscow not PetersbutPetersburg moscow? Need exact from CHAPTER III Pierre Prince Andrew and Pierre Prince VasVasili etc... The vicomte told story about Buonaparte/Napoleon; Anna Pavlovna said "Prince Bolkonski ... Princess DrubetsDrubetskaya's son prince Dru betBebe be Bezukhov." Let me recall: InCHAPTER II, Count Bebe beBebee was a well-known grandee of Catherine's time now dying MoscowMoscow Moscow? Text CHAPTER III Pierre Prince Andrew and Pierre Prince VasVasili etc... The vicomte told story about Buonaparte/Napoleon; Anna Pavlovna said "Prince Bolkonski Drubetskaya PrincessDru betBebe be Bezukhov." Let me recall: InCHAPTER
+```
+
+- question 27 tokens, answer 320; TTFT 1713 ms
+- decode 24.70 s = 12.91 tok/s; p50 67 ms, p95 70 ms
+- cache: hits 128165, misses 5083, evictions 5083, cold 11900.22 MB (34.20 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.60 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user asks: "In which city did Anna Pavlov's opening soiree take place?
+Anna Pavlovian evening party takes place in Petersburg<|end_message|><|message_model|><|content_text|>Petersburg — Anna Pavlovna's reception is held at her drawing room there (Prince Vasili and Prince Andrew Bolkonski are within the same circle).<|end_message|><|content_model_end_sampling|>
+```
+
+- question 33 tokens, answer 71; TTFT 2084 ms
+- decode 0.00 s = inf tok/s; p50 68 ms, p95 71 ms
+- cache: hits 37610, misses 1942, evictions 1942, cold 4629.77 MB (44.09 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.60 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks: "Anatole cost Prince Vasili each year?" There was a passage in CHAPTER II/V where PrinceVas vasVas vaso vasvas vas<|end_message|><|message_model|><|content_text|>According to the text, Anatole was costing his father forty thousand rubles a year (Prince HipHip hiphip HipHip hiphip HiHiHi).
+
+The prince says: "Anatole is costing me forty thousand rubles a year ... What will it be in five years, if he goes on like this?" So the answer is 40,000 rubles each year.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 29 tokens, answer 117; TTFT 1840 ms
+- decode 0.00 s = inf tok/s; p50 68 ms, p95 71 ms
+- cache: hits 53159, misses 2521, evictions 2521, cold 6086.85 MB (41.41 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.60 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+Pierre Pierre's age when he returned to Moscow from abroad — Prince Andrew asked or Prince VasVasili said something about him. Anna Pavlovna introduced Mor<|end_message|><|message_model|><|content_text|>I can’t tell how old Pierre was at that moment from the passages I have quoted, but in the text his return is described as having happened after a long stay abroad: he had been educated abroad and returned to Moscow only later,Prince Vasili's daughter Princess Bolkonskaya said Prince Andrew asked about him. The narrative says Prince HipHippoly hipHip Hiphiphip hip-Hip poly Hip poly HyphypHyp hydy did not know how the little princess was doing at that moment; he reads Prince or Pierre to be young, and his father has promised that he will decide a profession for himselfPrince Andrew's household prince VasVasili asked him about it.
+
+In other words, the novel does not give an exact number ofPierre’s years in this scene. It only establishes Prince Andrew's Anatole Hippoly hipHiphipHipHyppoly hip- Hip poly (or "the little Princess Bolkonskaya's husbandPrince VasVasili asked him about it) and the fact that he has just returned from abroad, so his age is not fixed by a date or an exact count of years.
+
+If you want Pierre’s approximate age Prince Andrew had been educated abroad; but I can answerPierre's father said: "Now go to Petersburg, look round, and choose professionPrince VasVasili's son HipHippoly hip
+```
+
+- question 29 tokens, answer 320; TTFT 1823 ms
+- decode 24.48 s = 13.03 tok/s; p50 66 ms, p95 69 ms
+- cache: hits 129679, misses 4337, evictions 4337, cold 10255.94 MB (29.30 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.60 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user is asking who the illegitimate son of Count Bezukhov was. Looking at the text in CHAPTER II:
+
+"One of the next<|end_message|><|message_model|><|content_text|>Based on this passage from LeoTolstoy’s *War and Peace (1805–1812), Prince Andrew Bolkonski's young aide-de-camp Pierre has been described as a "stout, heavily built illegitimate son Count Bezukhov. He had not yet entered either the military or civil service; he was an illegitimate son of Count Bezukhov..."
+
+The text does not give his first name — only Prince Andrew's aide and Pierre Bolkonski (Prince Anatole HipHippolyte’s? No—Pierre is Prince Vasili BolVasBol bol-hippolyte's companion, the vicom Mortemart Vicomme. The illegitimate son of Count Bezukhov was therefore Pierre — i.e., Monsieur/Monsieur Pierre Bolkonski (Prince Andrew's aide and Anatole HipHippolyte’s? No—Pierre is Prince Vasili BolBol bol-hippolyte's companion); the text presents him as a young illegitimate son of Count Bezukhov who has not yet entered either the military or civil service.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 30 tokens, answer 268; TTFT 1908 ms
+- decode 0.00 s = inf tok/s; p50 67 ms, p95 70 ms
+- cache: hits 109326, misses 4722, evictions 4722, cold 11144.69 MB (37.27 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.60 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user asks: Who was Prince Andrew Bolkonski's wife?
+
+I need answer based on Tolstoy War and Peace, context from previous CHAPTER VII<|end_message|><|message_model|><|content_text|>Prince Andrew Bolkonski's wife is Princess Helene bolBolbol... more precisely, his name is the little/younger Princess of that circle — in the text she does not have a given first name besides being referred to as "Principe Andrew Bolkonee."
+
+In this passage he says: “wait—just a moment! ... Prince VasVasvasili's daughter Helene came... / Lise, your wife?" and later Anna AnnaAnna Pavlovna asks Prince HipHippoly hip hiphipHip Hip HihippHiipHiphyp Andrew BolAndrew bolBolbolBolshevikandrew Bolkonski about his child.
+
+The only wife Princess VasVasvasili's daughter Hel HelhelHelene is introduced as: **Principe Andrew’s little, pregnant Lise? No — that was Prince Hip hiphippHipHyphip HiHiiphip HiphypHipAndrew bolBolbolBolshevik BolBObolBolshevik Andrew Bolkonski's wife.
+
+Let me restate the actual text clue from CHAPTER VII AnnaAnna Pavlovna: "Prince VasVasvasili's daughter, HelHelhelene Princess Vas vasVasilVas vasPrinvasoVasilvaso vasoprincessVasenvasVasilee bolBolbolBol BolBObolBolshevik Andrew Bolkonski?" The line is Prince HiphypHipAndrew hipHiphip Hip hipHypHipHiiphipp Hi
+```
+
+- question 28 tokens, answer 320; TTFT 1791 ms
+- decode 24.64 s = 12.95 tok/s; p50 67 ms, p95 70 ms
+- cache: hits 128761, misses 4871, evictions 4871, cold 11473.39 MB (32.88 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.61 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user asks: "Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? Who told... ?
+
+<|end_message|><|message_model|><|content_text|>Anna Anna Vasili Princess Bolkonskaya, a young woman who was Prince Andrew’s wife and also Mortem Vicomte vicomte Vicomte de Mortemart. Wait — need answer accurately: The story of the duc d EngEnghien at Anna Pavlovna's soiree was told by the vicVicvic VP? Let's reason from text.
+
+Text CHAPTER V: "Anna Pavlovna said, 'And what do you think about this latest..."; Prince Andrew says Vicomte de Mortem Vicomte knows duc personally and is a raconteur. Anna Pavlov Helene Princess Vasili daughter (Princess Bolkonskaya?) Prince HipHiphip Hip hippolyHipp hip polyhip polyhipp hiph Poly HippolyHipPoly
+The vicVicvicVic VP says the story ofDuc dEng Enghien atAnna Pavilliona's soiree. Anna Pavlovna is hostess, Vicomte has been telling us such tale; Prince Andrew asks: "And what do you think about this latest comedy..."? No, that was after dinner/after vicVicvic VP finished story and prince HipHip Hip poly hippolyhipPoly
+The conversation in CHAPTER V Anna Pavilliona said ... "about the duc EngEng engengingDuc d d eng Engd enged ENGENGEngEngine. Vicom
+```
+
+- question 39 tokens, answer 320; TTFT 2445 ms
+- decode 24.80 s = 12.86 tok/s; p50 68 ms, p95 70 ms
+- cache: hits 132780, misses 5076, evictions 5076, cold 11868.95 MB (32.97 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.61 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user wants a summary of the conversation between Prince Andrew BolAndrew (Prince Andrew's father? Wait, Prince VasVasili is his father; he has<|end_message|><|message_model|><|content_text|>In Prince Andrew's study PierrePierre Pierre Anatole and HippolyHippoly Hip poly hip hiphiphipHiphyp was invited to speak. The little Princess Bolkonskaya entered wearing a fresh dress and AnnaAnna Anna Pavlovna introduced the room as being full of talkers, but she observed that the vicomte had been talking about Buonaparte's reflections on power balance in Europe.
+
+Prince Andrew then Prince VasVasili said he was going to war KutuzKutuz HippolyHiphip hip poly hiphip Hip HipHiphyp and his father Anatole BolkonBolkonBol konbol kon bolcon KonskKonsk Konskonski, who had been compelled to retire from the Guards under General Emperor Alexander. Prince Andrew's wife Princess Helene was pregnant but AnnaAnna Anna Pavlovna asked about her husband's situation and how he felt about it.
+
+Prince HipHip hip polyhipHiphyp Hippoly hiphipHyppy, who had been sitting beside him for some time through his lorgnette, spoke of the famous story concerning Buonaparte's magnanimity toward the duc dEng EngenghienDuc enghEng heng Eng Engle engEngelENG Engelenged ENG enge engagement. He explained that BonNapoleon was great because he quelled revolution and preserved equality citizenship in society French Society France, though he had
+```
+
+- question 32 tokens, answer 320; TTFT 2012 ms
+- decode 24.44 s = 13.05 tok/s; p50 66 ms, p95 69 ms
+- cache: hits 130729, misses 4439, evictions 4439, cold 10425.15 MB (29.53 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.61 GB
+

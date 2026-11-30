@@ -1004,13 +1004,44 @@ per-visit choice is the right factorisation, but at this calibration it cannot
 close the gap: the answer tail (t4000 6.915) and the doc estimate (4.750) are
 the two terms, and the doc term is already regularised.
 
-### 11.4 What the QA gate has to decide
+### 11.4 The 3-seed QA gate: 20/30 vs dense 24/30, flag stays off
 
 The deployment path (`--sel-gpu`) scores generated positions only. Its metric
-is the answer branch (alpha=0), the one that survived the strict holdout at
-3.16x. The document branch is not wired into prefill, so the per-visit choice
-is a counterfactual for a future prefill selector, not a deployed path. A
-second document codebook would cost 128 MB at 500K plus a second encode; the
-dispatch choice itself is free. The 3-seed QA gate is the measurement that can
-change the flag; it is the next block, not a projection from these errors.
+is the answer branch (alpha=0), fitted on the 16K reference dump with the 670
+question-prefill rows held out (`results/raw/sel-fit/mix2/q16k.prefill.txt`);
+the 16K gate questions k01-k10 are disjoint from the fit questions. Three
+seeds, decimal `11400714819323198485`, `2611923443488327891`,
+`13249961062380153450`, 10 questions each, 30 samples per arm, same binary
+(`7b21507` + the mixture/QA commits, opt-level 2), checkpoint q16d1, budget 32,
+decode 320, temp 0.6, top-p 1.0. Rule stated before the run: `>=27/30` and
+within 2 of dense keeps the flag; `<=25/30` keeps it off; between is undecided.
+
+| seed | dense | dense failure set | `--sel-gpu` | sel failure set |
+|---|---|---|---:|---|
+| `0x9E3779B97F4A7C15` | **10/10** | - | **6/10** | k02,k05,k08,k10 |
+| `0x243F6A8885A308D3` | **7/10** | k02,k08,k10 | **7/10** | k02,k08,k10 |
+| `0xB7E151628AED2A6A` | **7/10** | k01,k02,k10 | **7/10** | k02,k06,k10 |
+| **total** | **24/30** | union k01,k02,k08,k10 | **20/30** | union k02,k05,k06,k08,k10 |
+
+The selector is **20/30, delta -4 vs dense**, so the fixed rule reads **off**.
+It is not close to the 27/30 keep threshold: even a perfect third seed would
+have left it at 23/30. k02 and k10 fail in all three selector seeds; the
+selector fixes k01 (dense-only failure) but adds k05 and k06. The dense total
+24/30 reproduces the prior all-old 3-seed regression (10,7,7), so the arm is
+comparable across builds.
+
+One selector run (seed 2, try 1) died at 148 s with exit `-1073740791`
+(`0xC0000409`) when a 500K co-tenant started on the same second; the retry ran
+alone and is the sample reported. The failed try is logged in
+`qa3-driver.log`; it is not counted. The 500K co-tenant is not killed.
+
+The QA result does not contradict the error measurement; it bounds its value.
+A 5.4% output error is enough to change 4 of 30 answers relative to dense at
+16K, and the selector is not a quality win there. `--sel-gpu` stays off by
+default. The 3.16x answer-regime error gain remains a real measurement, but it
+has not converted into QA points at this context.
+
+Raw: `results/raw/sel-fit/mixture/qa3/` (six complete runs, score files,
+transcripts), `qa3-driver.log`, `qa3-console.log`; driver
+`scripts/sel-mixture-qa3.ps1`. Docs: section 11.4; log entry `11:46`.
 

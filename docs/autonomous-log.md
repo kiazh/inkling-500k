@@ -5857,6 +5857,30 @@ cannot be made exact. **Rejected; the full head is required for both greedy and
 sampled decoding.** This is arithmetic, not a measurement, and it is the whole
 argument - if a provable bound ever appears, the item can return.
 
+## 12:05 - SWA ring built: 0.93 ms [A], gates queued [A]
+
+Worktree `C:\Users\kiash\inkling-500k-wt\swa` (branch `swa-ring`, `dad298a`,
+base `287af99`), one shader for both paths so the FMA contraction cannot differ.
+Correction to the audit's sketch: pass-1/2 SWA visits read their own
+`slots[slot-24].kc/.vc` rings, not a single `kcache`, so the ring uses **one
+score pipe + one vsum pipe per visit** bound to the layer's or slot's ring;
+`j -> (ring_start+j)%1088` handles the straddle exactly as `window_copy.comp:46`.
+Order is append -> barrier -> read.
+
+Arithmetic: 111.4 MB / 237 GB/s = 0.470 ms, plus 40 x ~5.75 us for the copy
+dispatch+barrier and 40 x ~5.75 us for the reduce = **0.93 ms**, at the low end
+of the audit's 0.9-1.2 bracket. Build needed
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_BUILD_JOBS=1` - plain `-O3` OOM'd rustc
+in this box; 20.7 s, 2,448,896 B.
+
+Caveat: the merged store writes `a / sumexp` directly; the old reducer's
+`0.0 + a` can turn a `-0.0` partial into `+0.0`. `max_abs == 0` is unaffected;
+a byte-identical gate would need sign normalization.
+
+Gates (not run): `--check-swa` max_abs 0 / cos 1.0 on one visit; 64-step 16K
+`INKLING_SWA_COPY=1` vs unset with `scripts/swa-ring-compare.py` (every step
+max_abs 0, cos >= 0.99999); then 16K QA 10/10.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
@@ -5945,3 +5969,29 @@ for the answer branch remains the only flag gate; the card is held by the siblin
 
 Raw: results/raw/sel-fit/mixture/{doc-cv,answer-cv,doc-shrink-cv,answer-stability}.log,
 sweep.csv. Docs: docs/kv-sparse-engine.md section 11.
+
+## 11:46 - 3-seed QA gate: dense 24/30, sel-ans 20/30; the flag stays off
+
+The 11:05 block cleared at 11:08 and the fixed 16K protocol ran to completion. Three
+seeds (0x9E3779B97F4A7C15, 0x243F6A8885A308D3, 0xB7E151628AED2A6A), 10 questions each,
+30 samples per arm, same binary/checkpoint/sampler; the selector metric is the answer
+branch fitted on generated positions only (670 question-prefill rows held out); the gate
+questions k01-k10 are disjoint from the fit questions.
+
+dense 10/10 (-), 7/10 (k02,k08,k10), 7/10 (k01,k02,k10) = 24/30.
+sel    6/10 (k02,k05,k08,k10), 7/10 (k02,k08,k10), 7/10 (k02,k06,k10) = 20/30.
+Delta -4. k02 and k10 fail in all three selector seeds; k01 is dense-only, k05/k06 are
+selector-only. The fixed rule (>=27/30 and within 2 keeps; <=25/30 off) reads **off**.
+Even a perfect third seed would have left sel at 23/30.
+
+One seed-2 try died at 148 s with exit -1073740791 when a 500K co-tenant started in the
+same second; the retry ran alone and is the reported sample. The failed try is in the
+driver log and is not counted. The dense 24/30 reproduces the prior all-old regression
+(10,7,7), so the arm is comparable.
+
+This is the only gate that mattered and it says the selector does not ship: a 5.4%
+output error still changes 4 of 30 answers vs dense at 16K. `--sel-gpu` stays off. The
+3.16x answer-regime error gain is real but has not converted into QA points.
+
+Raw: results/raw/sel-fit/mixture/qa3/ (six complete runs + score files),
+qa3-driver.log. Docs: docs/kv-sparse-engine.md section 11.4.
