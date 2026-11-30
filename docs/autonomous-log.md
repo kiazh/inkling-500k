@@ -4654,3 +4654,33 @@ window runs scripts/combined-ab.ps1 unchanged. The largest remaining term is
 attention (20.3 ms with the measured fused delta), and AM is the next move.
 
 Raw: results/raw/combined-ab/ (driver.log, block-0300.txt, before-1.err).
+
+## 2026-11-30 04:00 - barriers: 1875 -> 1419 landed; the 4th cut was REJECTED by the e2e gate
+
+Three cuts landed and are bit-identical:
+| cut | barriers | dispatches | where |
+|---|---:|---:|---|
+| control per-j scratch + fused gain/forget/apply | -336 | -288 | ctrl 480 -> 144 |
+| post-conv + FFN post-conv + residual add | -96 | -88 | post 192 -> 96, moe 528 -> 480 |
+| copy_pre shares the mix barrier | -24 | 0 | mix 95 -> 71 |
+=> **1,875 -> 1,419**, dispatches 2,896 -> 2,520. barrier-diff proves control_gfa_inv bitdiff=0
+cos=1.000000000, conv dpost bitdiff=0, conv+add out bitdiff=0.
+
+THE FOURTH CUT WAS PARKED, CORRECTLY. The single-pass gated SWA window (which reaches 1,251)
+was rejected by the end-to-end A/B:
+  baseline  step 0 fd422b66776ef3a0 argmax 25     first answer 371
+  attention step 0 953cb60ffe18eaec argmax 150985 first answer 34182
+  identical logits hashes: 0/47, first divergence step 0
+The 40 SWA visits were on the two-pass Attn2::dispatch; switching them to attn_window is a
+DIFFERENT decode arithmetic, so it fails the cos/bit-identity gate. Behind INKLING_ATTN_GATE=1,
+default off. The safe version (fold the gate into the two-pass V reduce, -48) is the next
+attempt. This is the gate doing its job: -168 barriers rejected because the numbers changed.
+
+Barrier total 1,419, gate was <=800 - not met. Saving 456 x 3.7 us = **1.69 ms [A]**, arithmetic
+from the measured barrier floor, not a token. The landed set's own e2e hash A/B is still
+pending; only the two fused kernels are proven bit-exact so far.
+
+Next in descending order: moe 480 (gu+SiTU -48, dn+wsum -48, norm into router -48, route+slot
+-48) -> 288; pre 300 (conv+head_k/v+append per-head -48, control planes from the mix -24);
+ctrl 144 (-24); attn 176 (gate into the two-pass V reduce -48); hist 96 (-48). Projects ~1,050;
+below 800 needs the MoE chain at two dispatches and the pre chain at four stages.

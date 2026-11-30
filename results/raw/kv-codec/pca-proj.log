@@ -1,0 +1,6 @@
+pca-K r16                    n= 3072 mean  32.555%  p90  69.173%  p99  91.983%  worst 105.715%  coef 8 B
+pca-K r32                    n= 3072 mean  25.485%  p90  56.780%  p99  84.939%  worst 121.056%  coef 16 B
+pca-K r64                    n= 3072 mean  14.737%  p90  31.519%  p99  61.273%  worst 121.253%  coef 32 B
+pca-V r16                    n= 3072 mean  30.148%  p90  54.738%  p99  71.934%  worst  98.536%  coef 8 B
+pca-V r32                    n= 3072 mean  23.032%  p90  42.737%  p99  58.187%  worst  77.280%  coef 16 B
+pca-V r64                    n= 3072 mean  14.488%  p90  27.362%  p99  40.381%  worst  53.656%  coef 32 B

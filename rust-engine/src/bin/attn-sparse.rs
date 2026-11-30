@@ -20,9 +20,17 @@ mod gpu;
 use gpu::{Buf, Gpu};
 
 const GATHER_SPV: &[u8] = include_bytes!("../../shaders/kv_gather.spv");
+const PQ_LUT_SPV: &[u8] = include_bytes!("../../shaders/pq_lut.spv");
+const PQ_THRESH_SPV: &[u8] = include_bytes!("../../shaders/pq_thresh.spv");
+const PQ_SCAN_SPV: &[u8] = include_bytes!("../../shaders/pq_scan.spv");
 
+const NH: usize = 24;
 const NKV: usize = 8;
+const HD: usize = 128;
 const ROW_B: usize = 80; // one tensor's row for one key
+const CHUNK: usize = 8192;
+const STRIDE: usize = 64;         // subsample for the threshold: 129K/64 = 2018 points
+const FRAC: f32 = 0.05 * 1.10;    // f=5% with 10% headroom against sample error
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -50,8 +58,129 @@ fn main() -> Result<()> {
     }
     match cmd {
         "gather" => gather(max_keys, union),
-        other => { eprintln!("unknown stage {other} (have: gather)"); Ok(()) }
+        "sel" => {
+            let dir = args.get(2).cloned().unwrap_or_else(||
+                "../results/raw/sparse-128k-final/dump".to_string());
+            let pqp = args.get(3).cloned().unwrap_or_else(||
+                "../results/raw/refine/refine-pq88w.bin".to_string());
+            let outp = args.get(4).cloned().unwrap_or_else(||
+                "../results/raw/sparse-gpu/sel-gpu.bin".to_string());
+            selector(&dir, &pqp, &outp)
+        }
+        // scan throughput at true 500K geometry: the real pq88w codes tiled 4x,
+        // a 500K-long position index, 8 layers per token. Timing only; the union
+        // percentage of a tiled cache means nothing.
+        "selb" => {
+            let pqp = args.get(2).cloned().unwrap_or_else(||
+                "../results/raw/refine/refine-pq88w.bin".to_string());
+            sel_bench(&pqp, 500_000)
+        }
+        other => { eprintln!("unknown stage {other} (have: gather, sel)"); Ok(()) }
     }
+}
+
+// ---------------- dump + pq cache (same format attn-refine writes) ----------------
+
+fn read_f32(path: &str) -> Vec<f32> {
+    let b = std::fs::read(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    b.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect()
+}
+fn read_i32(path: &str) -> Vec<i32> {
+    let b = std::fs::read(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    b.chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect()
+}
+fn read_f16(path: &str) -> Vec<f32> {
+    let b = std::fs::read(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    b.chunks_exact(2).map(|c| half_to_f32(u16::from_le_bytes([c[0], c[1]]))).collect()
+}
+fn half_to_f32(h: u16) -> f32 {
+    let s = (h >> 15) as u32;
+    let e = ((h >> 10) & 0x1f) as u32;
+    let m = (h & 0x3ff) as u32;
+    let bits = if e == 0 {
+        if m == 0 { s << 31 } else {
+            let mut e2 = 127 - 15 + 1; let mut m2 = m;
+            while m2 & 0x400 == 0 { m2 <<= 1; e2 -= 1; }
+            (s << 31) | ((e2 as u32) << 23) | ((m2 & 0x3ff) << 13)
+        }
+    } else if e == 31 { (s << 31) | (0xff << 23) | (m << 13) }
+    else { (s << 31) | ((e + 127 - 15) << 23) | (m << 13) };
+    f32::from_bits(bits)
+}
+
+struct Sel {
+    q: Vec<f32>,        // [t][24][128]
+    bias: Vec<f32>,     // [t][24][1025]
+    idx: Vec<i32>,      // [t][nkv_t]
+    valid: Vec<usize>,  // per token
+    nt: usize,
+    nkv_t: usize,
+    nmax: usize,
+    scale: f32,
+}
+impl Sel {
+    fn load(dir: &str) -> Sel {
+        let meta = std::fs::read_to_string(format!("{dir}/meta.txt")).unwrap_or_default();
+        let mut scale = 0.0f32;
+        for tok in meta.split_whitespace() {
+            if let Some(v) = tok.strip_prefix("kq_scale=") { scale = v.parse().unwrap_or(0.0); }
+        }
+        let q = read_f32(&format!("{dir}/q.bin"));
+        let bias = read_f32(&format!("{dir}/bias.bin"));
+        let idx = read_i32(&format!("{dir}/index.bin"));
+        let mask = read_f16(&format!("{dir}/mask.bin"));
+        let nt = q.len() / (NH * HD);
+        let nkv_t = idx.len() / nt;
+        let mut valid = vec![0usize; nt];
+        for t in 0..nt {
+            let mut n = 0;
+            for j in 0..nkv_t {
+                if mask[j + t * nkv_t].is_finite() { n += 1; }
+            }
+            valid[t] = n;
+        }
+        let nmax = *valid.iter().max().unwrap();
+        Sel { q, bias, idx, valid, nt, nkv_t, nmax, scale }
+    }
+}
+
+struct PqCache {
+    whiten: Vec<f32>, // [kv][128][128]
+    mean: Vec<f32>,   // [kv][128]
+    cent: Vec<f32>,   // [kv][8][256][16]
+    codes: Vec<u32>,  // [kv][nmax][2]
+}
+fn load_pq(path: &str) -> PqCache {
+    let b = std::fs::read(path).unwrap_or_else(|e| panic!("pq cache {path}: {e}"));
+    assert_eq!(&b[0..8], b"RFQP1\0\0\0", "bad pq cache magic");
+    let nmax = u64::from_le_bytes(b[8..16].try_into().unwrap()) as usize;
+    let mut o = 16usize;
+    let mut whiten = vec![0.0f32; NKV * HD * HD];
+    for x in whiten.iter_mut() {
+        *x = f64::from_le_bytes(b[o..o + 8].try_into().unwrap()) as f32;
+        o += 8;
+    }
+    let mut mean = vec![0.0f32; NKV * HD];
+    for x in mean.iter_mut() {
+        *x = f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+        o += 4;
+    }
+    let mut cent = vec![0.0f32; NKV * 8 * 256 * 16];
+    for x in cent.iter_mut() {
+        *x = f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+        o += 4;
+    }
+    let mut codes = vec![0u32; NKV * nmax * 2];
+    for kv in 0..NKV {
+        let src = &b[o..o + nmax * 8];
+        o += nmax * 8;
+        for j in 0..nmax {
+            let s = j * 8;
+            codes[(kv * nmax + j) * 2] = u32::from_le_bytes(src[s..s + 4].try_into().unwrap());
+            codes[(kv * nmax + j) * 2 + 1] = u32::from_le_bytes(src[s + 4..s + 8].try_into().unwrap());
+        }
+    }
+    PqCache { whiten, mean, cent, codes }
 }
 
 // Deterministic RNG so every A/B in this file is fixed-seed.
@@ -95,6 +224,225 @@ fn make_indices(n: usize, k: usize, profile: &str, rng: &mut Rng) -> Vec<u32> {
         for i in (1..v.len()).rev() { v.swap(i, rng.below(i + 1)); }
     }
     v
+}
+
+// ---------------- stage 2: the pq88w selector on the GPU ----------------
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct LutPush { n_split: u32, ksub: u32, dim: u32, hd: u32, scale: f32 }
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct ThrPush { n_keys: u32, nmax: u32, n_heads: u32,
+                 stride: u32, t: u32, nkv_t: u32, frac: f32 }
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct ScanPush { n_keys: u32, nmax: u32, n_heads: u32, n_chunks: u32, t: u32, nkv_t: u32, mode: u32 }
+
+fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
+    let gpu = Gpu::new()?;
+    println!("GPU: {}", gpu.name);
+    let d = Sel::load(dir);
+    let pq = load_pq(pqpath);
+    println!("dump: nt={} nkv_t={} valid {}..{} nmax={} scale={}",
+        d.nt, d.nkv_t, d.valid.iter().min().unwrap(), d.valid.iter().max().unwrap(), d.nmax, d.scale);
+    let n_chunks = d.nmax.div_ceil(CHUNK);
+    println!("selector: {n_chunks} chunks of {CHUNK}, subsample stride {STRIDE}, frac {FRAC:.3}");
+
+    let us = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_DST;
+    let qb = gpu.create_buffer((d.nt * NH * HD * 4) as u64, us, false)?;
+    let biasb = gpu.create_buffer((d.bias.len() * 4) as u64, us, false)?;
+    let idxb = gpu.create_buffer((d.idx.len() * 4) as u64, us, false)?;
+    let wht = gpu.create_buffer((pq.whiten.len() * 4) as u64, us, false)?;
+    let cent = gpu.create_buffer((pq.cent.len() * 4) as u64, us, false)?;
+    let mub = gpu.create_buffer((pq.mean.len() * 4) as u64, us, false)?;
+    let codes = gpu.create_buffer((pq.codes.len() * 4) as u64, us, false)?;
+    let lut = gpu.create_buffer((NH * (8 * 256 + 1) * 4) as u64, us, false)?;
+    let thr = gpu.create_buffer((NH * 4) as u64, us, false)?;
+    let selb = gpu.create_buffer((NKV * n_chunks * CHUNK * 4) as u64, us, false)?;
+    let cntb = gpu.create_buffer((NKV * n_chunks * 4) as u64, us, false)?;
+
+    gpu.upload(&qb, bytemuck::cast_slice(&d.q))?;
+    gpu.upload(&biasb, bytemuck::cast_slice(&d.bias))?;
+    gpu.upload(&idxb, bytemuck::cast_slice(&d.idx))?;
+    gpu.upload(&wht, bytemuck::cast_slice(&pq.whiten))?;
+    gpu.upload(&cent, bytemuck::cast_slice(&pq.cent))?;
+    gpu.upload(&mub, bytemuck::cast_slice(&pq.mean))?;
+    gpu.upload(&codes, bytemuck::cast_slice(&pq.codes))?;
+
+    let plut = gpu.pipe(PQ_LUT_SPV, 5, 20)?;
+    gpu.bind(&plut, &[&qb, &wht, &cent, &mub, &lut]);
+    let pthr = gpu.pipe(PQ_THRESH_SPV, 5, 36)?;
+    gpu.bind(&pthr, &[&codes, &lut, &idxb, &biasb, &thr]);
+    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
+    gpu.bind(&pscn, &[&codes, &lut, &idxb, &biasb, &thr, &selb, &cntb]);
+
+    let lp = LutPush { n_split: 8, ksub: 256, dim: 16, hd: 128, scale: d.scale };
+    // One submission for all tokens: per token the whole selection is three
+    // dispatches (LUT over 24 heads, thresholds over 24 heads, scan over
+    // 8 KV heads x chunks). The first version submitted and waited per token and
+    // measured 4.46 ms/token, which was 135 us of dispatch latency per launch,
+    // not bandwidth. Stage masks let the fixed cost (LUT + thresholds, which do
+    // not scale with keys) be separated from the marginal scan cost.
+    let pass_all = |stages: u32| -> Result<()> {
+        gpu.run(|cmd| {
+            for t in 0..d.nt {
+                let n = d.valid[t];
+                let ch = n.div_ceil(CHUNK);
+                if stages & 1 != 0 {
+                    gpu.dispatch(cmd, &plut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
+                    gpu.barrier(cmd);
+                }
+                if stages & 2 != 0 {
+                    let tp = ThrPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
+                        stride: STRIDE as u32, t: t as u32, nkv_t: d.nkv_t as u32, frac: FRAC };
+                    gpu.dispatch(cmd, &pthr, bytemuck::bytes_of(&tp), (NH as u32, 1, 1));
+                    gpu.barrier(cmd);
+                }
+                if stages & 4 != 0 {
+                    let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
+                        n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: 0 };
+                    gpu.dispatch(cmd, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, ch as u32, 1));
+                    gpu.barrier(cmd);
+                }
+            }
+        })
+    };
+    let time_mask = |mask: u32| -> Result<f64> {
+        let mut b = f64::INFINITY;
+        for _ in 0..4 {
+            let t0 = Instant::now();
+            pass_all(mask)?;
+            b = b.min(t0.elapsed().as_secs_f64() * 1e3 / d.nt as f64);
+        }
+        Ok(b)
+    };
+    let t_lut = time_mask(1)?;
+    let t_thr = time_mask(3)? - t_lut;
+    let t_scn = time_mask(7)? - time_mask(3)?;
+    let best = time_mask(7)?;
+    println!("  stages: lut {t_lut:.3} ms/token, thresholds {t_thr:.3}, scan {t_scn:.3} (fixed {:.3})",
+        t_lut + t_thr);
+
+    let cnt = gpu.download(&cntb, (NKV * n_chunks * 4) as u64)?;
+    let cnt: Vec<u32> = cnt.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+    let all = gpu.download(&selb, (NKV * n_chunks * CHUNK * 4) as u64)?;
+    let all: Vec<u32> = all.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+
+    let mut sel_out: Vec<Vec<u32>> = vec![Vec::new(); d.nt * NKV];
+    let mut tot = 0usize;
+    let mut keys = 0usize;
+    for t in 0..d.nt {
+        let n = d.valid[t];
+        let ch = n.div_ceil(CHUNK);
+        keys += n * NKV;
+        for kv in 0..NKV {
+            let mut v = Vec::new();
+            for c in 0..ch {
+                let n_c = cnt[kv * n_chunks + c] as usize;
+                let base = (kv * n_chunks + c) * CHUNK;
+                v.extend_from_slice(&all[base..base + n_c]);
+            }
+            v.sort_unstable();
+            v.dedup();
+            tot += v.len();
+            sel_out[t * NKV + kv] = v;
+        }
+    }
+    let union = tot as f64 / keys as f64;
+    println!("scan: {:.3} ms/token at {}K keys (best of 4) = {:.1} GB/s of codes; union {:.3}% \
+              ({} keys/head/visit over {} pairs)", best, d.nmax / 1000,
+        (NKV * d.nmax * 8) as f64 / best / 1e6, 100.0 * union, tot / (d.nt * NKV), d.nt * NKV);
+    println!("  projected at 500K, 8 layers (256 MB of codes): {:.2} ms/token",
+        best * (500_000.0 / d.nmax as f64) * (8.0 / 1.0));
+
+    let mut buf = Vec::new();
+    buf.extend_from_slice(b"GPSEL1\0\0");
+    buf.extend_from_slice(&(d.nt as u32).to_le_bytes());
+    buf.extend_from_slice(&(NKV as u32).to_le_bytes());
+    buf.extend_from_slice(&(d.nmax as u32).to_le_bytes());
+    for t in 0..d.nt {
+        for kv in 0..NKV {
+            let v = &sel_out[t * NKV + kv];
+            buf.extend_from_slice(&(v.len() as u32).to_le_bytes());
+            for &x in v { buf.extend_from_slice(&x.to_le_bytes()); }
+        }
+    }
+    std::fs::write(outp, &buf)?;
+    println!("wrote {outp} ({:.2} MB)", buf.len() as f64 / 1e6);
+    Ok(())
+}
+
+fn sel_bench(pqpath: &str, n_keys: usize) -> Result<()> {
+    let gpu = Gpu::new()?;
+    println!("GPU: {}", gpu.name);
+    let pq = load_pq(pqpath);
+    let nmax = pq.codes.len() / (NKV * 2);
+    let reps = n_keys.div_ceil(nmax);
+    let nm = nmax * reps;
+    println!("codes: {nmax} real keys per head, tiled {reps}x to {nm} ({} >= {n_keys})", nm >= n_keys);
+
+    // tile the codes
+    let mut cod = Vec::with_capacity(NKV * nm * 2);
+    for kv in 0..NKV {
+        for _ in 0..reps {
+            cod.extend_from_slice(&pq.codes[kv * nmax * 2..(kv + 1) * nmax * 2]);
+        }
+    }
+    let us = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_DST;
+    let codes = gpu.create_buffer((cod.len() * 4) as u64, us, false)?;
+    gpu.upload(&codes, bytemuck::cast_slice(&cod))?;
+    // position index: min(1024, n-1-j)
+    let mut idx = vec![0i32; n_keys];
+    for j in 0..n_keys { idx[j] = (n_keys - 1 - j).min(1024) as i32; }
+    let idxb = gpu.create_buffer((n_keys * 4) as u64, us, false)?;
+    gpu.upload(&idxb, bytemuck::cast_slice(&idx))?;
+    // a LUT and thresholds with the right shape (values from one real query)
+    let mut lut = vec![0.0f32; NH * 2049];
+    for h in 0..NH {
+        for i in 0..2048 { lut[h * 2049 + i] = ((i % 97) as f32) * 0.001 + (h as f32) * 0.01; }
+        lut[h * 2049 + 2048] = 0.5;
+    }
+    let lutb = gpu.create_buffer((lut.len() * 4) as u64, us, false)?;
+    gpu.upload(&lutb, bytemuck::cast_slice(&lut))?;
+    let bias = vec![0.0f32; NH * 1025];
+    let biasb = gpu.create_buffer((bias.len() * 4) as u64, us, false)?;
+    gpu.upload(&biasb, bytemuck::cast_slice(&bias))?;
+    let thr = gpu.create_buffer((NH * 4) as u64, us, false)?;
+    let mut tv = vec![0.0f32; NH];
+    for h in 0..NH { tv[h] = 0.03 + 0.01 * (h as f32); }
+    gpu.upload(&thr, bytemuck::cast_slice(&tv))?;
+    let n_chunks = nm.div_ceil(CHUNK);
+    let selb = gpu.create_buffer((NKV * n_chunks * CHUNK * 4) as u64, us, false)?;
+    let cntb = gpu.create_buffer((NKV * n_chunks * 4) as u64, us, false)?;
+
+    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
+    gpu.bind(&pscn, &[&codes, &lutb, &idxb, &biasb, &thr, &selb, &cntb]);
+    let mut sp = ScanPush { n_keys: n_keys as u32, nmax: nm as u32, n_heads: NH as u32,
+        n_chunks: n_chunks as u32, t: 0, nkv_t: n_keys as u32, mode: 0 };
+    sp.mode = std::env::var("NOLUT").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let bytes = (NKV * n_keys * 8) as f64;
+    println!("one layer-visit: {:.1} MB of codes, {} workgroups of 128", bytes / 1e6,
+        NKV * n_chunks);
+    let mut best1 = f64::INFINITY;
+    for _ in 0..6 {
+        let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &pscn, bytemuck::bytes_of(&sp),
+            (NKV as u32, n_chunks as u32, 1)))?;
+        best1 = best1.min(ms);
+    }
+    println!("  one visit: {best1:.3} ms  {:.1} GB/s", bytes / best1 / 1e6);
+    let mut best8 = f64::INFINITY;
+    for _ in 0..6 {
+        let (_, ms) = gpu.run_timed(|c| {
+            for _ in 0..8 {
+                gpu.dispatch(c, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, n_chunks as u32, 1));
+                gpu.barrier(c);
+            }
+        })?;
+        best8 = best8.min(ms);
+    }
+    println!("  8 layers (256 MB, one token): {best8:.3} ms  {:.1} GB/s", 8.0 * bytes / best8 / 1e6);
+    Ok(())
 }
 
 fn gather(max_keys: usize, union: f64) -> Result<()> {
@@ -142,8 +490,8 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
     gpu.upload(&iv, bytemuck::cast_slice(&il))?;
     println!("upload {:.1} MB in {:.1} s", 3.0 * src_bytes as f64 / 1e6, t0.elapsed().as_secs_f64());
 
-    let p = gpu.pipe(GATHER_SPV, 6, 24)?;
-    gpu.bind(&p, &[&k, &v, &ixb, &dk, &dv, &ck]);
+    let p = gpu.pipe(GATHER_SPV, 7, 24)?;
+    gpu.bind(&p, &[&k, &v, &ixb, &dk, &dv, &ck, &iv]);
 
     let run = |mode: u32, per_row: u32, chunk: u32, n_sel: usize| -> Result<f64> {
         let nwg = ((n_sel as u64 * NKV as u64 * per_row as u64 + 127) / 128) as u32;
@@ -155,6 +503,34 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
             best = best.min(ms);
         }
         Ok(best)
+    };
+
+    // Cold variant: rotate the selection between reps, so no rep reads the set
+    // the previous rep left in the 96 MB Infinity Cache. In the token loop the
+    // eight global visits are eight different 72.6 MB sets, so they cannot stay
+    // resident; this is the honest rate. (Rotating by a stride keeps the sorted
+    // order and the spacing distribution, and changes every address.)
+    let run_cold = |mode: u32, per_row: u32, n_sel: usize, idx: &[u32]| -> Result<(f64, f64)> {
+        let nwg = ((n_sel as u64 * NKV as u64 * per_row as u64 + 127) / 128) as u32;
+        let pr = Push { n_sel: n_sel as u32, max_keys: max_keys as u32, n_kv: NKV as u32,
+            mode, n_u4: 0, chunk: 0 };
+        let mut best = f64::INFINITY;
+        let mut first = f64::NAN;
+        for r in 0..6usize {
+            let rot: Vec<u32> = if r == 0 {
+                idx.to_vec()
+            } else {
+                let mut v: Vec<u32> = idx.iter()
+                    .map(|&x| ((x as usize + r * (max_keys / 6 + 1)) % max_keys) as u32).collect();
+                v.sort_unstable();
+                v
+            };
+            gpu.upload(&ixb, bytemuck::cast_slice(&rot))?;
+            let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &p, bytemuck::bytes_of(&pr), (nwg, 1, 1)))?;
+            if r == 0 { first = ms; }
+            best = best.min(ms);
+        }
+        Ok((first, best))
     };
 
     let mut rng = Rng::new();
@@ -194,14 +570,17 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
         let idxs = make_indices(max_keys, n_sel, profile, &mut rng2);
         gpu.upload(&ixb, bytemuck::cast_slice(&idxs))?;
         let used = 2.0 * total_rows as f64 * ROW_B as f64;
-        let sep = run(0, 6, 0, n_sel)?;
-        let ilv = run(3, 5, 0, n_sel)?;
+        let (_, sc) = run_cold(0, 6, n_sel, &idxs)?;
+        let (f0, si) = run_cold(3, 5, n_sel, &idxs)?;
+        gpu.upload(&ixb, bytemuck::cast_slice(&idxs))?;
+        let warm = run(3, 5, 0, n_sel)?;
         let rowm = run(5, 1, 0, n_sel)?;
         let gat = run(1, 6, 0, n_sel)?;
-        println!("  {profile:9} 11.34%: sep {:5.2} ms ({:5.1} GB/s) | interleaved {:5.2} ms ({:5.1} GB/s) | \
-                  row-thread {:5.2} ms ({:5.1} GB/s) | +write {:5.2} ms ({:5.1} GB/s r+w)",
-            sep, used / sep / 1e6, ilv, used / ilv / 1e6, rowm, used / rowm / 1e6, gat,
-            (used + used) / gat / 1e6);
+        println!("  {profile:9} 11.34%: separate {:5.2} ms ({:5.1} GB/s) | interleaved cold {:5.2} ms ({:5.1} GB/s, \
+                  first {:.2}) warm {:5.2} ms ({:5.1} GB/s) | row-thread {:5.2} ms ({:5.1} GB/s) | \
+                  +staging write {:5.2} ms ({:5.1} GB/s r+w)",
+            sc, used / sc / 1e6, si, used / si / 1e6, f0, warm, used / warm / 1e6,
+            rowm, used / rowm / 1e6, gat, (used + used) / gat / 1e6);
     }
 
     // block reads: `chunk` consecutive keys per selected index, as one unit
@@ -216,3 +595,4 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
     }
     Ok(())
 }
+

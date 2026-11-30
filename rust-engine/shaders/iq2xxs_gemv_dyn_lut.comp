@@ -1,0 +1,145 @@
+#version 450
+
+// IQ2_XXS gate/up GEMV, dynamic expert id, dequant via a float LUT.
+//
+// Same arithmetic, row assignment and reduction order as
+// `iq2xxs_gemv_dyn_fast.comp` (shipped), so the output is bit-identical:
+// the shipped kernel converts each grid byte to float, xors the sign bit and
+// multiplies; this one reads the same float value out of a 256-entry table
+// (`g[f32x8]`, 8 KiB, L1-resident) indexed by the same grid byte, and does the
+// same xor/multiply. The table is the GGUF's own `IQ2XXS_GRID` bytes cast to
+// float, so the values are identical by construction.
+//
+// This removes per value: `and 0xFF`, `cvt i32->f32`. Per 8 values that is
+// 16 of the ~53 VALU ops the shipped decode spends, replaced by two 16-byte
+// gathers (rows 0 and 1 share the x vector, so both LUT loads feed 16 FMAs).
+//
+// ROWS_PER_WG / WG_THREADS are compile-time so the same source builds the
+// 112-row/512-thread shape of the shipped kernel and narrower workgroups that
+// spread the same 10.7k threads over more CUs.
+#ifndef ROWS_PER_WG
+#define ROWS_PER_WG 112u
+#endif
+#ifndef WG_THREADS
+#define WG_THREADS 512u
+#endif
+#ifndef NPAIR
+#define NPAIR (ROWS_PER_WG / 2u)
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+#ifdef LUT16
+// Same 256 entries, f16x8 = 16 B per entry: half the gather bytes. The grid
+// values are 8/25/43, exact in f16, so `float(h)` is the identical f32 value
+// and the kernel stays bit-exact.
+layout(binding = 1) readonly buffer G { uvec4 g[]; };
+#else
+layout(binding = 1) readonly buffer G { vec4 g[]; };  // 256 entries x 2 vec4
+#endif
+layout(binding = 2) readonly buffer S { uint s[]; };  // packed sign bytes
+layout(binding = 3) readonly buffer X { vec4 x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+layout(binding = 5) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+} p;
+
+shared vec4 xs[576];
+shared float red0[WG_THREADS];
+shared float red1[WG_THREADS];
+
+const uint BLOCK_U32 = 17u;   // [d:4][qs:64] = 68 B (66 useful, d padded)
+
+uint s8_at(uint idx) {
+    return (s[idx >> 2u] >> (8u * (idx & 3u))) & 0xFFu;
+}
+
+float madd8(vec4 w0, vec4 w1, uint signs, vec4 x0, vec4 x1) {    float a0 = uintBitsToFloat(floatBitsToUint(w0.x) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(w0.y) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(w0.z) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(w0.w) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(w1.x) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(w1.y) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(w1.z) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(w1.w) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+void group2(uint ib, uint base0, uint base1, float d0, float d1, uint b, inout float acc0, inout float acc1) {
+    uint q00 = w[base0 + 1u + 2u * ib];
+    uint q10 = w[base0 + 2u + 2u * ib];
+    uint q01 = w[base1 + 1u + 2u * ib];
+    uint q11 = w[base1 + 2u + 2u * ib];
+    float db0 = d0 * (0.5 + float(q10 >> 28u)) * 0.25;
+    float db1 = d1 * (0.5 + float(q11 >> 28u)) * 0.25;
+    float a0 = 0.0;
+    float a1 = 0.0;
+    for (uint l = 0u; l < 4u; ++l) {
+        uint xb = b * 64u + ib * 8u + l * 2u;
+        vec4 x0 = xs[xb];
+        vec4 x1 = xs[xb + 1u];
+        uint i0 = (q00 >> (8u * l)) & 0xFFu;
+        uint s0 = s8_at((q10 >> (7u * l)) & 127u);
+        uint i1 = (q01 >> (8u * l)) & 0xFFu;
+        uint s1 = s8_at((q11 >> (7u * l)) & 127u);
+        a0 += madd8(g[2u * i0], g[2u * i0 + 1u], s0, x0, x1);
+        a1 += madd8(g[2u * i1], g[2u * i1 + 1u], s1, x0, x1);
+    }
+    acc0 += db0 * a0;
+    acc1 += db1 * a1;
+}
+
+void main() {
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < 576u; i += WG_THREADS) { xs[i] = x[i]; }
+    barrier();
+    uint pair = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * ROWS_PER_WG + pair * 2u;
+    bool valid = pair < NPAIR && row0 < p.n_rows;
+    uint row1 = min(row0 + 1u, p.n_rows - 1u);
+    bool valid1 = valid && row0 + 1u < p.n_rows;
+
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    if (valid) {
+        uint grow = ids[e] * p.rows_per_expert;
+        uint base0 = ((grow + row0) * p.n_blocks + b) * BLOCK_U32;
+        uint base1 = ((grow + row1) * p.n_blocks + b) * BLOCK_U32;
+        float d0 = unpackHalf2x16(w[base0]).x;
+        float d1 = unpackHalf2x16(w[base1]).x;
+        group2(0u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(1u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(2u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(3u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(4u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(5u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(6u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(7u, base0, base1, d0, d1, b, acc0, acc1);
+    }
+
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    barrier();
+
+    if (valid && b == 0u) {
+        float s0 = 0.0;
+        float s1 = 0.0;
+        uint rb = pair * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += red0[rb + i];
+            s1 += red1[rb + i];
+        }
+        y[e * p.n_rows + row0] = s0;
+        if (valid1) {
+            y[e * p.n_rows + row1] = s1;
+        }
+    }
+}

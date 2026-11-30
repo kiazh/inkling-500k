@@ -1,0 +1,59 @@
+#version 450
+// pq_lut: per (query head) score table for the pq88w sketch.
+//
+// score(q, j) = sum_{s<8} scale * q_w[s*16..+16] . cent[kv][s][code_s[j]]
+//             + scale * q_w . mean[kv]                      (the uncoded mean)
+//             + bias[t][head][idx[j]]
+//
+// The first two terms are a pure function of the query, so they are folded into
+// a 2048-entry lookup table (8 splits x 256 centroids) plus one scalar; the scan
+// then costs 8 LDS lookups and 8 adds per key. q_w = whiten[kv] @ q (the query
+// whitening the sketch was trained with).
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };        // [head][128]
+layout(binding = 1) readonly buffer W { float wht[]; };      // [kv][128][128]
+layout(binding = 2) readonly buffer C { float cent[]; };     // [kv][8][256][16]
+layout(binding = 3) readonly buffer MU { float mu[]; };      // [kv][128]
+layout(binding = 4) writeonly buffer L { float lut[]; };     // [head][2049]
+
+layout(push_constant) uniform Pc {
+    uint n_split;   // 8
+    uint ksub;      // 256
+    uint dim;       // 16
+    uint hd;        // 128
+    float scale;
+} p;
+
+shared float qw[128];
+
+void main() {
+    uint head = gl_WorkGroupID.x;
+    uint kv = head / 3u;
+    uint lane = gl_LocalInvocationID.x;
+
+    // q_w = whiten[kv] @ q[head], 128x128 f32, one row per lane pair
+    if (lane < 128u) {
+        float acc = 0.0;
+        uint row = lane * p.hd;
+        uint wo = kv * p.hd * p.hd + row;
+        for (uint c = 0u; c < p.hd; ++c) { acc += wht[wo + c] * q[head * p.hd + c]; }
+        qw[lane] = acc;
+    }
+    barrier();
+
+    // 2048 table entries over 256 threads = 8 each
+    for (uint e = lane; e < p.n_split * p.ksub; e += 256u) {
+        uint s = e / p.ksub;
+        uint c = e % p.ksub;
+        uint co = ((kv * p.n_split + s) * p.ksub + c) * p.dim;
+        float acc = 0.0;
+        for (uint d = 0u; d < p.dim; ++d) { acc += qw[s * p.dim + d] * cent[co + d]; }
+        lut[head * (p.n_split * p.ksub + 1u) + e] = p.scale * acc;
+    }
+    if (lane == 0u) {
+        float m = 0.0;
+        for (uint d = 0u; d < p.hd; ++d) { m += qw[d] * mu[kv * p.hd + d]; }
+        lut[head * (p.n_split * p.ksub + 1u) + p.n_split * p.ksub] = p.scale * m;
+    }
+}

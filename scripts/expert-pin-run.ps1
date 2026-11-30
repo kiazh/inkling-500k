@@ -6,6 +6,11 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('baseline', 'new', 'greedy')][string]$Stage,
     [int]$Decode = 128,
+    [double]$BankGiB = 4.75,
+    [int]$StagingMB = 16,
+    [int]$TailSlots = 26,
+    [int]$QuietSeconds = 60,
+    [int]$WaitMinutes = 35,
     [string]$Tag = '',
     [switch]$Trace,
     [switch]$Force
@@ -18,7 +23,7 @@ $Driver = Join-Path $Raw 'driver.log'
 function Log($m) { $l = "$(Get-Date -Format o) $m"; Add-Content -Path $Driver -Value $l; Write-Host $l }
 function Owners {
     @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        $_.ProcessName -match '^(serve-500k|prefill-chain|prefill-attn|prefill-attn2|prefill-chunk|graph48|vk-bench|attn-match|attn-ports|attn-readsel|attn-select2|attn-wht|attn-refine|llama-server|llama-cli|llama-completion)$'
+        $_.ProcessName -match '^(serve-500k|prefill|graph48|vk-bench|attn|llama-server|llama-cli|llama-completion|m1-|dense-diff|expert-diff|head-test)'
     })
 }
 # never let llama-server hold the card
@@ -31,11 +36,12 @@ if (-not $Force) {
     $quiet = 0
     while ($true) {
         $o = Owners
-        if ($o.Count -eq 0) { $quiet++ } else { $quiet = 0; Log ("busy: " + (($o | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join ',')) }
-        if ($quiet -ge 3) { break }
-        if (((Get-Date) - $start).TotalMinutes -gt 60) { throw 'GPU busy past 60 min' }
-        Start-Sleep -Seconds 10
+        if ($o.Count -eq 0) { $quiet += 3 } else { $quiet = 0; Log ("busy: " + (($o | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join ',')) }
+        if ($quiet -ge $QuietSeconds) { break }
+        if (((Get-Date) - $start).TotalMinutes -gt $WaitMinutes) { throw "GPU busy past $WaitMinutes min" }
+        Start-Sleep -Seconds 3
     }
+    Log "quiet ${QuietSeconds}s; claiming"
 }
 $Marker = Join-Path $Root '.gpu-owner-expertpin'
 Set-Content -Path $Marker -Value "expertpin pid=$PID stage=$Stage start=$(Get-Date -Format o)"
@@ -51,6 +57,11 @@ $NewPlan = Join-Path $Root 'fixtures\serve-500k-sampled-expert-plan.txt'
 if (-not $Tag) { $Tag = if ($Stage -eq 'baseline') { 'baseline-sampled' } elseif ($Stage -eq 'new') { 'new-sampled' } else { 'new-greedy' } }
 $plan = if ($Stage -eq 'baseline') { $OldPlan } else { $NewPlan }
 $temp = if ($Stage -eq 'greedy') { '0' } else { '0.6' }
+# INKLING_BANK_GB is decimal GB; convert the GiB budget the bank code uses.
+$env:INKLING_BANK_GB = ("{0:F8}" -f ($BankGiB * 1GB / 1e9))
+$env:INKLING_STAGING_MB = "$StagingMB"
+$env:INKLING_TAIL_SLOTS = "$TailSlots"
+Log "bank budget $BankGiB GiB (INKLING_BANK_GB=$env:INKLING_BANK_GB), staging $StagingMB MB, tail $TailSlots"
 $argv = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'c30', '--ctx', '499995',
     '--plan', $plan, '--questions', $Qs, '--decode', "$Decode", '--temp', $temp,
     '--top-p', '1.0', '--think-budget', '0', '--no-wht', '--skip-fast-check',

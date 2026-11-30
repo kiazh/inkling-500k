@@ -1,0 +1,24 @@
+  gate blk.5.attn_k.weight       Q8_0 shape (1024, 2304) min -0.8328 max +0.4002 rms 0.02083
+model-K r16 type Q8_0        n= 3072 mean  49.510%  p90  85.584%  p99 101.728%  worst 116.767%  coef 8 B
+    margin gate: entropy 7.096->10.901 (+53.62%)  top10 0.2772->0.0290 (-89.53%)  maxp 0.15759->0.01867 (-88.15%)  top1-top2 0.12434->0.01590  MARGIN LOSS +87.22%
+done 63.0s
+  gate blk.5.attn_k.weight       Q8_0 shape (1024, 2304) min -0.8328 max +0.4002 rms 0.02083
+model-K r64 type Q8_0        n= 3072 mean  34.206%  p90  67.442%  p99  95.350%  worst 112.486%  coef 32 B
+    margin gate: entropy 7.096->9.196 (+29.60%)  top10 0.2772->0.1094 (-60.52%)  maxp 0.15759->0.06623 (-57.98%)  top1-top2 0.12434->0.05508  MARGIN LOSS +55.70%
+done 63.9s
+  gate blk.5.attn_k.weight       Q8_0 shape (1024, 2304) min -0.8328 max +0.4002 rms 0.02083
+pca-K r32 type Q8_0          n= 3072 mean  25.485%  p90  56.780%  p99  84.939%  worst 121.056%  coef 16 B
+    margin gate: entropy 7.096->8.826 (+24.38%)  top10 0.2772->0.1148 (-58.57%)  maxp 0.15759->0.06848 (-56.55%)  top1-top2 0.12434->0.05689  MARGIN LOSS +54.25%
+done 60.6s
+  gate blk.5.attn_k.weight       Q8_0 shape (1024, 2304) min -0.8328 max +0.4002 rms 0.02083
+pca-K r64 type Q8_0          n= 3072 mean  14.737%  p90  31.519%  p99  61.273%  worst 121.253%  coef 32 B
+    margin gate: entropy 7.096->7.922 (+11.65%)  top10 0.2772->0.1944 (-29.87%)  maxp 0.15759->0.11320 (-28.16%)  top1-top2 0.12434->0.09170  MARGIN LOSS +26.25%
+done 59.7s
+  gate blk.5.attn_v.weight       Q8_0 shape (1024, 2304) min -0.3898 max +0.5741 rms 0.02083
+model-V r64 type Q8_0        n= 3072 mean  38.103%  p90  64.059%  p99  72.679%  worst  87.719%  coef 32 B
+    margin gate: entropy 7.096->7.096 (+0.00%)  top10 0.2772->0.2772 (+0.00%)  maxp 0.15759->0.15759 (+0.00%)  top1-top2 0.12434->0.12434  MARGIN LOSS +0.00%
+done 76.0s
+  gate blk.5.attn_v.weight       Q8_0 shape (1024, 2304) min -0.3898 max +0.5741 rms 0.02083
+pca-V r64 type Q8_0          n= 3072 mean  14.488%  p90  27.362%  p99  40.381%  worst  53.656%  coef 32 B
+    margin gate: entropy 7.096->7.096 (+0.00%)  top10 0.2772->0.2772 (+0.00%)  maxp 0.15759->0.15759 (+0.00%)  top1-top2 0.12434->0.12434  MARGIN LOSS +0.00%
+done 62.5s

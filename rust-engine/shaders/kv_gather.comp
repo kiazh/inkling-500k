@@ -123,7 +123,7 @@ void main() {
         if (key >= p.max_keys) { return; }
         uint src = (kv * p.max_keys + key) * 10u;
         [[unroll]] for (uint u = 0u; u < 10u; ++u) {
-            uvec4 a = k4[src + u];
+            uvec4 a = iv4[src + u];
             acc ^= a.x ^ a.y ^ a.z ^ a.w;
         }
     }

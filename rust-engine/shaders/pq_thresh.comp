@@ -1,0 +1,93 @@
+#version 450
+// pq_thresh: the read budget, per query head, from a strided subsample.
+//
+// The scan needs one number per head: the score above which a key enters the
+// top f. Computing an exact top-f on the device costs a sort or a full score
+// plane; a 1/STRIDE subsample of 129K keys gives 2,020 samples, and the
+// f-quantile of the sample is the f-quantile of the population to within
+// sqrt(f(1-f)/m) = 0.3% of mass at f=5%. The points are scored once into LDS
+// (8 KB), then the threshold is found by halving [min, max] and counting above
+// the midpoint: deterministic, no atomics, no host round trip.
+//
+// want = f * n_subsample * (1 + margin): the margin buys headroom against the
+// sample's own error so the effective fraction does not fall below f.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer CO { uint code[]; };   // [kv][nmax][2]
+layout(binding = 1) readonly buffer L { float lut[]; };      // [head][2049]
+layout(binding = 2) readonly buffer IDX { int idx[]; };      // [t*nkv_t + j]
+layout(binding = 3) readonly buffer BI { float bias[]; };    // [t][head][1025]
+layout(binding = 4) writeonly buffer TH { float thr[]; };    // [head]
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint nmax;
+    uint n_heads;
+    
+    
+    uint stride;
+    uint t;
+    uint nkv_t;
+    float frac;
+} p;
+
+const uint MAXS = 4096u;
+shared float sc[MAXS];
+shared float red[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint head = gl_WorkGroupID.x;
+    uint kv = head / 3u;
+    uint nsp = 8u;
+    uint ksub = 256u;
+    uint base = head * (nsp * ksub + 1u);
+    float mdot = lut[base + nsp * ksub];
+    uint bhead = (p.t * p.n_heads + head) * 1025u;
+
+    uint n_samp = 0u;
+    for (uint ord = lane; ord < MAXS; ord += 128u) {
+        uint j = ord * p.stride;
+        if (j >= p.n_keys) { break; }
+        uint cb = (kv * p.nmax + j) * 2u;
+        uint cw0 = code[cb], cw1 = code[cb + 1u];
+        float s = mdot + bias[bhead + uint(idx[p.t * p.nkv_t + j])];
+        for (uint q = 0u; q < 4u; ++q) { s += lut[base + q * ksub + ((cw0 >> (8u * q)) & 0xFFu)]; }
+        for (uint q = 0u; q < 4u; ++q) { s += lut[base + (4u + q) * ksub + ((cw1 >> (8u * q)) & 0xFFu)]; }
+        sc[ord] = s;
+        n_samp = ord + 1u;
+    }
+    barrier();
+    // recompute the count from the stride: every lane sees the same value
+    n_samp = min(MAXS, (p.n_keys + p.stride - 1u) / p.stride);
+
+    float lo = 1.0e30, hi = -1.0e30;
+    for (uint i = lane; i < n_samp; i += 128u) {
+        lo = min(lo, sc[i]);
+        hi = max(hi, sc[i]);
+    }
+    red[lane] = lo; barrier();
+    for (uint i = 0u; i < 128u; ++i) { lo = min(lo, red[i]); } 
+    barrier();
+    red[lane] = hi; barrier();
+    for (uint i = 0u; i < 128u; ++i) { hi = max(hi, red[i]); }
+    barrier();
+
+    uint want = uint(ceil(float(n_samp) * p.frac));
+    want = clamp(want, 1u, n_samp - 1u);
+
+    float a = lo, b = hi;
+    for (uint it = 0u; it < 26u; ++it) {
+        float mid = 0.5 * (a + b);
+        uint c = 0u;
+        for (uint i = lane; i < n_samp; i += 128u) { if (sc[i] > mid) { c += 1u; } }
+        red[lane] = float(c);
+        barrier();
+        float t = 0.0;
+        for (uint i = 0u; i < 128u; ++i) { t += red[i]; }
+        barrier();
+        if (t >= float(want)) { a = mid; } else { b = mid; }
+    }
+    if (lane == 0u) { thr[head] = b; }
+}
+
