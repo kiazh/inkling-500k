@@ -457,16 +457,34 @@ FFN is already at 93% of what this byte layout can do cold: the gate needs
 work reaches 6.5 ms from here**; only a read pattern that wastes fewer sectors
 (1.41x today) or fewer bytes can. That is the honest state of the FFN gate.
 
-**Why the token delta is the rpt slope and not an e2e A/B.** Three e2e attempts
-(64 tokens, same binary, both arms) failed for environment reasons, not kernel
-reasons: at 04:35 and 04:52 `serve-500k` died in `build_bank` with
-`allocate 113 MiB on type 0 (in use 12.16 GB)` — co-tenant jobs hold ~5 GB of
-the 10 GB card — and the 04:52 run was then killed outright when another
-session took the card (`.gpu-owner-bisect`). Separately, a 0.27 ms change on an
-86 ms token is 0.3%, below the ±3-8% run-to-run spread of this box (the same
-binary measured 85.95 and 85.58 ms on two consecutive runs). An e2e A/B cannot
-resolve this change; the rpt slope, which repeats only the gu/dn dispatches
-inside the recorded token, can, and it reports −5.3%.
+**The token delta, measured end to end.** Same binary, two arms, 64 decode
+tokens at 16K on the `q16d1` checkpoint, temp 0.6 (`results/raw/ffn-shape/e2e16-*`):
+
+| arm | decode | tok/s | p50 | p95 | TTFT |
+|---|---:|---:|---:|---:|---:|
+| 112-row (shipped shape) | 4.78 s | 13.19 | 50 ms | 71 ms | 1499 ms |
+| **28-row** | **4.41 s** | **14.29 (+8.3%)** | **47 ms** | **57 ms** | 1431 ms |
+
+The two transcripts are **identical except for the timing lines** — the same
+answer, the same 64 tokens. The tail improved more than the median (p95 71 ->
+57 ms), which is what a better workgroup spread over 36 CUs should do.
+
+So the shipped change is worth **+8.3% tok/s at 16K**, where the FFN is
+IC-resident (the full-phase rpt at 16K puts gu+dn at 4.65 ms/token, 203 GB/s).
+At 500K the same kernels run DRAM-cold and the rpt slope gives 7.51 ms
+(-5.3%). The FFN time is therefore not one number: it is 4.65 ms when the
+experts are in the 96 MB IC and ~7.5 ms when 5 GB of KV streams through it
+between visits. **The gate (6.5 ms) sits between those two regimes**, which is
+why section 4.3's cold probe matters more than any further instruction work.
+
+**Why the token delta above is the 16K one.** Three 500K e2e attempts failed for
+environment reasons, not kernel reasons: at 04:35 and 04:52 `serve-500k` died in
+`build_bank` with `allocate 113 MiB on type 0 (in use 12.16 GB)` — co-tenant
+jobs hold ~5 GB of the 10 GB card — and the 04:52 run was then killed outright
+when another session took the card (`.gpu-owner-bisect`). Separately, a 0.27 ms
+change on an 86 ms token is 0.3%, below the ±3-8% run-to-run spread of this box
+(the same binary measured 85.95 and 85.58 ms on two consecutive runs), so a
+500K e2e A/B could not resolve it even if it ran.
 
 ### 4.5 Task 2: the `lop3` + `hfma2` pair, and where it stops
 
