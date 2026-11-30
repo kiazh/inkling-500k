@@ -5628,6 +5628,42 @@ Copy wins, all bit-exact: conditional logits download 0.064 ms; per-slot conv
 history 0.05-0.21 ms; `dfin` alias 0.03-0.20 ms; head gather 0.006; block
 residual 0.011. Total 0.16-0.5 ms. Not a 50-tok/s lever.
 
+## 11:00 - mixture arm family closed: even the oracle fails [M]
+
+Held-out analysis in `docs/sigma-mix.md` (commits `b74d197`, `abe3e3c`,
+`6f822cd`); the CPU pipeline reproduces the engine's arm ranking in all 17
+comparable pairs (+0.10 to +1.06, mean +0.44).
+
+| arm | mean | worst |
+|---|---:|---:|
+| best fixed, alpha 0.1 | 5.88% | 7.19% |
+| answer-only alpha 0 (six held-out) | 5.93% | 8.15% |
+| answer-only alpha 0 (17 positions) | 5.53% | 7.78% |
+| doc alpha 0.5 (16 held-out doc queries) | 6.43% | 11.27% |
+| **per-query oracle over the five arms** | **5.27%** | **6.92%** |
+
+The oracle still misses both gates (mean <=4.5, worst <=6). The gap is the
+selector's own **~5.5% floor at ~12% union**, not the regime mixture. Three
+supporting facts:
+
+1. **No position crossover.** alpha 0 is best at 14 of 17 positions and within
+   0.1 everywhere; t0 is already answer-like. The split is document *prefill*
+   vs question/decode, not a step index.
+2. **t3000 is not a third regime.** RMS 1.420 (81st percentile), slot 0, no
+   NaNs; it prefers alpha 0-0.2. The 23.5% at alpha 0.5 is composition
+   instability (captured exact mass 0.751 -> 0.687 with near-cancelling
+   output), not doc-like behaviour.
+3. **The historical 4.13% and 4.87% were fit-inflated.** Held out, pure doc is
+   7.61% and pure answer 5.03%. The in-sample numbers are retired.
+
+The cheap causal rule is real but does not save it: query RMS separates doc
+(1.651-1.911) from answer (1.249-1.538) exactly at 1.63 on L5, but the rule's
+result is the oracle, which fails. Do not spend the 3-seed QA on this family.
+
+Consequence: at the useful 11-12% union the selector is 5.5-7.3%; at a ~30%
+union the KV win shrinks to ~3 ms. The next method must raise selection quality
+at a small union, which is exactly CISA's claim. The mixture track is closed.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
