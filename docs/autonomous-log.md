@@ -5441,18 +5441,43 @@ Cost of the answer: setup 15.2 s, checkpoint 2,619.19 MB H2D in 320 calls, then
 29.98 MB/token cold at 96.77% of 24,960 accesses. The pin+tail is the term that
 moved, and it is worth **15-16 ms**.
 
-Decomposition at 68 ms [A, closing on measured terms from the same binary]:
-attention 45.2 + dense 11.94 + head 2.02 + experts ~2.4 + barriers
-1,915 x 3.7 us ~= 7.1 -> **68.7 ms**. Attention is **66% of the token** again;
-the expert term that dominated the 84 ms table is now 3.5%. Commands: 2,912
+**CORRECTED 10:35 by `docs/attn-bytes-audit.md`.** The 45.2 ms attention row
+was a contended-run artifact: the 5.65 ms/visit it came from is 1.86x the clean
+3.12 ms/visit, and three in-graph measurements agree at 24.8-26.9 ms (cumulative
+ablation 24.76, repeat slope 26.18, clean visit x8 + SWA ~26.9). The attention
+phases run at 233-277 GB/s, not the 132 GB/s token average. The measured table
+is therefore:
+
+| term | ms |
+|---|---:|
+| attention (5.97 GB, 228-247 GB/s) | ~26 |
+| dense / loop GEMV | 11.94 |
+| FFN (compute + expert reads) | ~7.5 |
+| barriers (1,915 x 3.7 us) | ~7.1 |
+| head | 2.02 |
+| **sum of measured terms** | **54.6** |
+| residual (control, router, norms, copies) | ~13 |
+
+Attention is still the largest single term at ~38%, not 66%. The ~13 ms
+residual is now the honest open item; the phase sweep (`--bench-visits`) was
+blocked twice by a co-tenant at `build_bank` and is queued. Commands: 2,912
 dispatch, 1,915 barrier (45 empty skipped), 89 copy.
+
+The audit also corrects the fused-attention record: `results/raw/combined-ab/`
+has identical-build pairs at 2,912 dispatch / 1,891 barrier / **87 ms**
+(two-pass) and 2,896 / 1,875 / **77 ms** (fused). Fused is **10 ms faster**,
+not slower; the code comment at `serve-500k.rs:4758-4762` has the arms
+swapped. It is still gated off because the 16K QA read 8/10 vs 9/10 on a
+single seed, and the gate is 9/10. A 3-seed QA is the decision.
 
 The `m1-audit` alarm at token 0 counts 104 dispatches, dominated by `dynk` /
 `dynv` at grid (1,1,1); the same names alarm in the older `qdump` logs, and the
 logits are bit-identical to the reference that predates them. It is either a
 guarded kernel or a detector false positive; audit open in `docs/m1-audit.md`.
 
-Consequence for the target: non-attention is now ~23 ms, so 20 ms cannot come
-from attention alone. Sparse KV at the measured 11.1 ms term would give ~34 ms
-(29 tok/s); 50 tok/s additionally needs barriers and dense to move. Raw:
+Consequence for the target: non-attention is now ~42 ms, so 20 ms cannot come
+from attention alone. Sparse KV at the measured 11.1 ms term replaces the ~26 ms
+dense attention and gives ~53 ms (18.9 tok/s) [P]; fused attention gives ~58 ms
+(17.2 tok/s) [P from the measured 10 ms delta]. 50 tok/s needs the residual,
+barriers and dense to move as well. Raw:
 `results/raw/token-freedbank.log`, `results/raw/token-bank51-verify.log`.
