@@ -67,6 +67,7 @@ pub struct Buf {
     pub device_local: bool,
 }
 
+#[derive(Clone)]
 pub struct Pipe {
     pub pipeline: vk::Pipeline,
     pub layout: vk::PipelineLayout,
