@@ -1,0 +1,147 @@
+#version 450
+
+// IQ2_XXS gate/up GEMV, dynamic expert id, 56 rows per workgroup, FOUR rows
+// per thread. The shipped kernel gives each thread two rows and only 9 of the
+// 16 warps in a 512-thread workgroup are active per row pair; the dependent
+// codebook load -> madd8 chain is exposed. This variant gives every active
+// thread four independent rows so four codebook streams overlap.
+//
+// Arithmetic, block layout and per-row reduction order are identical to
+// iq2xxs_gemv_dyn_fast.comp (bit-exact).
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+layout(binding = 5) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+} p;
+
+shared vec4 xs[576];
+shared float redA[256];
+shared float redB[256];
+shared float redC[256];
+shared float redD[256];
+
+const uint ROWS_PER_WG = 56u;  // 4 batches x 14 rows
+const uint BATCH = 14u;
+const uint BLOCK_U32 = 17u;
+
+uint s8_at(uint idx) {
+    return (s[idx >> 2u] >> (8u * (idx & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+void group4(uint ib, uint baseA, uint baseB, uint baseC, uint baseD,
+            float dA, float dB, float dC, float dD, uint b,
+            inout float accA, inout float accB, inout float accC, inout float accD) {
+    uint q00A = w[baseA + 1u + 2u * ib];
+    uint q10A = w[baseA + 2u + 2u * ib];
+    uint q00B = w[baseB + 1u + 2u * ib];
+    uint q10B = w[baseB + 2u + 2u * ib];
+    uint q00C = w[baseC + 1u + 2u * ib];
+    uint q10C = w[baseC + 2u + 2u * ib];
+    uint q00D = w[baseD + 1u + 2u * ib];
+    uint q10D = w[baseD + 2u + 2u * ib];
+    float dbA = dA * (0.5 + float(q10A >> 28u)) * 0.25;
+    float dbB = dB * (0.5 + float(q10B >> 28u)) * 0.25;
+    float dbC = dC * (0.5 + float(q10C >> 28u)) * 0.25;
+    float dbD = dD * (0.5 + float(q10D >> 28u)) * 0.25;
+    float aA = 0.0, aB = 0.0, aC = 0.0, aD = 0.0;
+    for (uint l = 0u; l < 4u; ++l) {
+        uint xb = b * 64u + ib * 8u + l * 2u;
+        vec4 x0 = xs[xb];
+        vec4 x1 = xs[xb + 1u];
+        uint iA = (q00A >> (8u * l)) & 0xFFu;
+        uint sA = s8_at((q10A >> (7u * l)) & 127u);
+        uint iB = (q00B >> (8u * l)) & 0xFFu;
+        uint sB = s8_at((q10B >> (7u * l)) & 127u);
+        uint iC = (q00C >> (8u * l)) & 0xFFu;
+        uint sC = s8_at((q10C >> (7u * l)) & 127u);
+        uint iD = (q00D >> (8u * l)) & 0xFFu;
+        uint sD = s8_at((q10D >> (7u * l)) & 127u);
+        aA += madd8(g[iA], sA, x0, x1);
+        aB += madd8(g[iB], sB, x0, x1);
+        aC += madd8(g[iC], sC, x0, x1);
+        aD += madd8(g[iD], sD, x0, x1);
+    }
+    accA += dbA * aA;
+    accB += dbB * aB;
+    accC += dbC * aC;
+    accD += dbD * aD;
+}
+
+void main() {
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < 576u; i += 256u) { xs[i] = x[i]; }
+    barrier();
+
+    uint local = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint rowA = wg * ROWS_PER_WG + local;
+    uint rowB = rowA + BATCH;
+    uint rowC = rowA + 2u * BATCH;
+    uint rowD = rowA + 3u * BATCH;
+    bool vA = local < BATCH && rowA < p.n_rows;
+    bool vB = local < BATCH && rowB < p.n_rows;
+    bool vC = local < BATCH && rowC < p.n_rows;
+    bool vD = local < BATCH && rowD < p.n_rows;
+
+    float accA = 0.0, accB = 0.0, accC = 0.0, accD = 0.0;
+    if (vA || vB || vC || vD) {
+        uint grow = ids[e] * p.rows_per_expert;
+        uint baseA = ((grow + rowA) * p.n_blocks + b) * BLOCK_U32;
+        uint baseB = ((grow + rowB) * p.n_blocks + b) * BLOCK_U32;
+        uint baseC = ((grow + rowC) * p.n_blocks + b) * BLOCK_U32;
+        uint baseD = ((grow + rowD) * p.n_blocks + b) * BLOCK_U32;
+        float dA = vA ? unpackHalf2x16(w[baseA]).x : 0.0;
+        float dB = vB ? unpackHalf2x16(w[baseB]).x : 0.0;
+        float dC = vC ? unpackHalf2x16(w[baseC]).x : 0.0;
+        float dD = vD ? unpackHalf2x16(w[baseD]).x : 0.0;
+        group4(0u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(1u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(2u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(3u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(4u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(5u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(6u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+        group4(7u, baseA, baseB, baseC, baseD, dA, dB, dC, dD, b, accA, accB, accC, accD);
+    }
+
+    redA[tid] = accA; redB[tid] = accB; redC[tid] = accC; redD[tid] = accD;
+    barrier();
+    if (tid < BATCH) {
+        float sA = 0.0, sB = 0.0, sC = 0.0, sD = 0.0;
+        uint rb = tid * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            sA += redA[rb + i];
+            sB += redB[rb + i];
+            sC += redC[rb + i];
+            sD += redD[rb + i];
+        }
+        uint base = wg * ROWS_PER_WG + tid;
+        if (base < p.n_rows) { y[e * p.n_rows + base] = sA; }
+        if (base + BATCH < p.n_rows) { y[e * p.n_rows + base + BATCH] = sB; }
+        if (base + 2u * BATCH < p.n_rows) { y[e * p.n_rows + base + 2u * BATCH] = sC; }
+        if (base + 3u * BATCH < p.n_rows) { y[e * p.n_rows + base + 3u * BATCH] = sD; }
+    }
+}

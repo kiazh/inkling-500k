@@ -1,0 +1,79 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.9 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 10 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.7 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+visit-bench baseline     60.88 ms/token  (1.27 ms/visit)  dispatch 2912.0/tok 60.67/visit  barrier 2104.0/tok 43.83/visit  copy 89.0/tok
+visit-bench copies       57.46 ms/token  (1.20 ms/visit)  dispatch 2884.0/tok 60.08/visit  barrier 2104.0/tok 43.83/visit  copy 89.0/tok
+visit-bench mix          57.46 ms/token  (1.20 ms/visit)  dispatch 2865.0/tok 59.69/visit  barrier 2057.0/tok 42.85/visit  copy 89.0/tok
+visit-bench ctrl         56.41 ms/token  (1.18 ms/visit)  dispatch 2336.0/tok 48.67/visit  barrier 1576.0/tok 32.83/visit  copy 17.0/tok
+visit-bench ffnctrl      57.28 ms/token  (1.19 ms/visit)  dispatch 2720.0/tok 56.67/visit  barrier 1960.0/tok 40.83/visit  copy 89.0/tok
+visit-bench pass0        57.71 ms/token  (1.20 ms/visit)  dispatch 2912.0/tok 60.67/visit  barrier 2104.0/tok 43.83/visit  copy 89.0/tok
+visit-bench norms        59.00 ms/token  (1.23 ms/visit)  dispatch 2776.0/tok 57.83/visit  barrier 2104.0/tok 43.83/visit  copy 89.0/tok
+visit-bench pre          48.30 ms/token  (1.01 ms/visit)  dispatch 2088.0/tok 43.50/visit  barrier 1832.0/tok 38.17/visit  copy 89.0/tok
+visit-bench attn         36.36 ms/token  (0.76 ms/visit)  dispatch 2720.0/tok 56.67/visit  barrier 1912.0/tok 39.83/visit  copy 89.0/tok
+visit-bench post         59.06 ms/token  (1.23 ms/visit)  dispatch 2728.0/tok 56.83/visit  barrier 1912.0/tok 39.83/visit  copy 81.0/tok
+visit-bench ffnmix       69.47 ms/token  (1.45 ms/visit)  dispatch 2672.0/tok 55.67/visit  barrier 1912.0/tok 39.83/visit  copy 89.0/tok
+visit-bench router       60.23 ms/token  (1.25 ms/visit)  dispatch 2768.0/tok 57.67/visit  barrier 1960.0/tok 40.83/visit  copy 89.0/tok
+visit-bench lookup       56.75 ms/token  (1.18 ms/visit)  dispatch 2768.0/tok 57.67/visit  barrier 2008.0/tok 41.83/visit  copy 89.0/tok
+visit-bench gu           57.03 ms/token  (1.19 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 2056.0/tok 42.83/visit  copy 89.0/tok
+visit-bench situ         61.18 ms/token  (1.27 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 2056.0/tok 42.83/visit  copy 89.0/tok
+visit-bench dn           56.01 ms/token  (1.17 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 2056.0/tok 42.83/visit  copy 89.0/tok
+visit-bench wsum         62.05 ms/token  (1.29 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 2056.0/tok 42.83/visit  copy 89.0/tok
+visit-bench ffnpost      60.28 ms/token  (1.26 ms/visit)  dispatch 2816.0/tok 58.67/visit  barrier 2008.0/tok 41.83/visit  copy 89.0/tok
+visit-bench hist         60.16 ms/token  (1.25 ms/visit)  dispatch 2672.0/tok 55.67/visit  barrier 2056.0/tok 42.83/visit  copy 89.0/tok
+rpt baseline   59.07 ms/token
+rpt norms    occ  64 n1   59.69 n5   65.97 slope    6.28 ms/tok    24.53 us/occ
+rpt q        occ  48 n1   61.03 n5   72.23 slope   11.21 ms/tok    58.38 us/occ
+rpt k        occ  48 n1   60.01 n5   64.58 slope    4.57 ms/tok    23.81 us/occ
+rpt v        occ  48 n1   60.31 n5   61.95 slope    1.64 ms/tok     8.57 us/occ
+rpt rel      occ  48 n1   59.66 n5   59.84 slope    0.17 ms/tok     0.90 us/occ
+rpt sink     occ  48 n1   59.01 n5   59.21 slope    0.20 ms/tok     1.03 us/occ
+rpt gate     occ  48 n1   59.28 n5   71.18 slope   11.90 ms/tok    61.98 us/occ
+rpt headqr   occ  48 n1   59.54 n5   59.76 slope    0.23 ms/tok     1.18 us/occ
+rpt conv     occ  48 n1   58.02 n5   58.96 slope    0.94 ms/tok     4.90 us/occ
+rpt append   occ  48 n1   59.29 n5   60.61 slope    1.32 ms/tok     6.89 us/occ
+rpt o        occ  48 n1   59.84 n5   66.98 slope    7.14 ms/tok    37.17 us/occ
+rpt ffnpost  occ  48 n1   58.60 n5   59.40 slope    0.80 ms/tok     4.19 us/occ
+rpt gu       occ  48 n1   58.51 n5   78.31 slope   19.81 ms/tok   103.17 us/occ
+rpt situ     occ  48 n1   57.92 n5   58.94 slope    1.02 ms/tok     5.30 us/occ
+rpt dn       occ  48 n1   59.23 n5   70.98 slope   11.75 ms/tok    61.19 us/occ
+rpt wsum     occ  48 n1   59.24 n5   58.76 slope   -0.48 ms/tok    -2.48 us/occ
+rpt ctrl     occ  24 n1   59.50 n5   64.35 slope    4.85 ms/tok    50.49 us/occ
+rpt attng    occ   8 n1   58.43 n5  155.14 slope   96.71 ms/tok  3022.08 us/occ
+rpt attns    occ  40 n1   59.06 n5   66.37 slope    7.31 ms/tok    45.69 us/occ
+rpt lookup   occ  48 n1   58.07 n5   60.17 slope    2.10 ms/tok    10.95 us/occ
+rpt mix      occ  48 n1   58.39 n5   58.60 slope    0.20 ms/tok     1.05 us/occ
+rpt ffnmix   occ  48 n1   59.24 n5   58.89 slope   -0.36 ms/tok    -1.85 us/occ
+rpt hist     occ  48 n1   58.68 n5   59.22 slope    0.53 ms/tok     2.77 us/occ
+rpt router   occ  48 n1   58.09 n5   61.72 slope    3.63 ms/tok    18.92 us/occ
+rpt head     occ   1 n1   59.65 n5   67.73 slope    8.07 ms/tok  2018.45 us/occ
+rpt ffnctrl  occ  24 n1   58.62 n5   61.09 slope    2.46 ms/tok    25.65 us/occ
+rpt copy     occ  48 n1   59.70 n5   58.36 slope   -1.35 ms/tok    -7.01 us/occ
+rpt pass0    occ  10 n1   59.87 n5   59.09 slope   -0.78 ms/tok   -19.59 us/occ
+rpt nopd     occ  48 n1   58.50 n5   58.97 slope    0.47 ms/tok     2.44 us/occ
+rpt nopdb    occ  48 n1   58.85 n5   60.04 slope    1.18 ms/tok     6.17 us/occ
+rpt sum of slopes 203.54 ms (raw 5x delta; /4 = 50.89 ms/token)
+rpt this sum is HOT-repeat marginal: each phase is read 5x back-to-back, so dense/expert phases are L2-resident on repeats 2..5
+ffn-bench layer 7 n_pin 75 gu 1.410 MB/expert dn 0.829 MB/expert
+ffn-bench exact: gu max_abs 0.000e0  gu-ilp4 max_abs 0.000e0  dn max_abs 0.000e0
+ffn-bench gu-shipped   hot    0.073 ms  154.6 GB/s
+ffn-bench gu-smem      hot    0.101 ms  111.5 GB/s
+ffn-bench gu-ilp4      hot    0.096 ms  116.9 GB/s
+ffn-bench dn-shipped   hot    0.037 ms  177.7 GB/s
+ffn-bench dn-smem      hot    0.043 ms  156.1 GB/s
+ffn-bench stream-705024 hot    0.031 ms  362.4 GB/s

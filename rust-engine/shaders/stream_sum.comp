@@ -1,0 +1,32 @@
+#version 450
+
+// Cold streaming ceiling: read N uvec4 with contiguous 16-byte lanes and
+// reduce each workgroup to one u32. Used only by --bench-ffn.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer S { uvec4 s[]; };
+layout(binding = 1) writeonly buffer O { uint o[]; };
+
+layout(push_constant) uniform P {
+    uint n4;
+} p;
+
+shared uint red[256];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint i = wg * 256u + tid;
+    uint acc = 0u;
+    for (; i < p.n4; i += 256u * 4096u) {
+        uvec4 v = s[i];
+        acc ^= v.x ^ v.y ^ v.z ^ v.w;
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid == 0u) {
+        uint a = 0u;
+        for (uint k = 0u; k < 256u; ++k) { a ^= red[k]; }
+        o[wg] = a;
+    }
+}

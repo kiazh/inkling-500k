@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500054, decode 4, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who
+```
+
+- question 23 tokens, answer 4; TTFT 1732 ms
+- decode 0.24 s = 12.62 tok/s; p50 69 ms, p95 69 ms
+- cache: hits 9571, misses 797, evictions 191, cold 1922.23 MB (68.65 MB/tok)
+- KV +0.07 MB, end pos 500022; allocated 13.11 GB
+

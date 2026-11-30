@@ -1,0 +1,140 @@
+#version 450
+
+// IQ2_XXS gate/up GEMV, dynamic expert id, 56 rows per workgroup, weights
+// staged through shared memory with coalesced 16-byte global loads.
+//
+// The shipped kernel (`iq2xxs_gemv_dyn_fast.comp`) reads 17 scalar u32 per row
+// and block. A warp's 32 lanes cover ~3.5 row pairs, so every scalar load
+// instruction touches ~32 different 128-byte lines and the same lines are
+// requested again by the next instruction. Measured in-token rate is 111-123
+// GB/s against a 202-233 GB/s streaming ceiling.
+//
+// Here one workgroup stages its whole 56-row slab (56 x 153 u32 = 34,272 B)
+// with uvec4 loads whose 32 lanes are contiguous, then dequantises from shared.
+// The dequant arithmetic, block layout and reduction order are unchanged.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W4 { uvec4 w4[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+layout(binding = 5) readonly buffer ID { uint ids[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+} p;
+
+const uint ROWS_PER_WG = 56u;   // 28 row pairs
+const uint ROW_U32 = 153u;      // 9 blocks * 17 u32 = 612 B
+const uint WG_U32 = 8568u;      // 56 * 153
+const uint WG_U4 = 2142u;       // WG_U32 / 4
+const uint BLOCK_U32 = 17u;     // [d:4][qs:64] = 68 B (66 useful, d padded)
+
+shared uint wsu[WG_U32];
+shared vec4 xs[576];
+shared float red0[256];
+shared float red1[256];
+
+uint s8_at(uint idx) {
+    return (s[idx >> 2u] >> (8u * (idx & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+void group2(uint ib, uint base0, uint base1, float d0, float d1, uint b, inout float acc0, inout float acc1) {
+    uint q00 = wsu[base0 + 1u + 2u * ib];
+    uint q10 = wsu[base0 + 2u + 2u * ib];
+    uint q01 = wsu[base1 + 1u + 2u * ib];
+    uint q11 = wsu[base1 + 2u + 2u * ib];
+    float db0 = d0 * (0.5 + float(q10 >> 28u)) * 0.25;
+    float db1 = d1 * (0.5 + float(q11 >> 28u)) * 0.25;
+    float a0 = 0.0;
+    float a1 = 0.0;
+    for (uint l = 0u; l < 4u; ++l) {
+        uint xb = b * 64u + ib * 8u + l * 2u;
+        vec4 x0 = xs[xb];
+        vec4 x1 = xs[xb + 1u];
+        uint i0 = (q00 >> (8u * l)) & 0xFFu;
+        uint s0 = s8_at((q10 >> (7u * l)) & 127u);
+        uint i1 = (q01 >> (8u * l)) & 0xFFu;
+        uint s1 = s8_at((q11 >> (7u * l)) & 127u);
+        a0 += madd8(g[i0], s0, x0, x1);
+        a1 += madd8(g[i1], s1, x0, x1);
+    }
+    acc0 += db0 * a0;
+    acc1 += db1 * a1;
+}
+
+void main() {
+    uint e = gl_WorkGroupID.y;
+    uint wg = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < 576u; i += 256u) { xs[i] = x[i]; }
+    // 56 contiguous rows per expert; the slab start is 16-byte aligned because
+    // 56 * 153 = 8568 u32 and every slot base is a multiple of 2304 rows.
+    uint base4 = ((ids[e] * p.rows_per_expert + wg * ROWS_PER_WG) * p.n_blocks * BLOCK_U32) >> 2u;
+    uint rows_here = min(ROWS_PER_WG, p.n_rows - wg * ROWS_PER_WG);
+    uint u4_here = min(WG_U4, (rows_here * ROW_U32 + 3u) >> 2u);
+    for (uint i = tid; i < u4_here; i += 256u) {
+        uvec4 v = w4[base4 + i];
+        uint o = i * 4u;
+        wsu[o] = v.x; wsu[o + 1u] = v.y; wsu[o + 2u] = v.z; wsu[o + 3u] = v.w;
+    }
+    barrier();
+
+    uint pair = tid / p.n_blocks;          // 0..27
+    uint b = tid % p.n_blocks;
+    uint local = pair * 2u;
+    uint row0 = wg * ROWS_PER_WG + local;
+    bool valid = pair < 28u && row0 < p.n_rows;
+    uint row1 = min(row0 + 1u, p.n_rows - 1u);
+    bool valid1 = valid && row0 + 1u < p.n_rows;
+
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    if (valid) {
+        uint base0 = local * ROW_U32 + b * BLOCK_U32;
+        uint base1 = base0 + ROW_U32;
+        float d0 = unpackHalf2x16(wsu[base0]).x;
+        float d1 = unpackHalf2x16(wsu[base1]).x;
+        group2(0u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(1u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(2u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(3u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(4u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(5u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(6u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(7u, base0, base1, d0, d1, b, acc0, acc1);
+    }
+
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    barrier();
+
+    if (valid && b == 0u) {
+        float s0 = 0.0;
+        float s1 = 0.0;
+        uint rb = pair * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += red0[rb + i];
+            s1 += red1[rb + i];
+        }
+        y[e * p.n_rows + row0] = s0;
+        if (valid1) {
+            y[e * p.n_rows + row1] = s1;
+        }
+    }
+}

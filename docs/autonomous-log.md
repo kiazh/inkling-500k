@@ -3990,3 +3990,42 @@ the layer axis too.
 Docs: `docs/refinekv-port.md`. Analyzer: `rust-engine/src/bin/attn-refine.rs`. Tables:
 `scripts/refine-tables.py`. Raw: `results/raw/refine/` (9 chunk widths, coverage 10-100%,
 2 shrinkage sweeps, stored-mass even/odd test, sink arms, oracle-mass diagnostic).
+
+## 2026-11-29 - Weight path: the residual was the FFN control; FFN gate not met
+
+**The missing ~10 ms was mostly one control.** `l.record_ctrl(..., j=3)` still ran
+four 64x2304 F32 prefill GEMMs at m=1: 357 us per pass>0 visit, **8.58 ms/token**
+(`--bench-rpt ffnctrl`, `results/raw/weight-path/bench-all.err`). Moving j=3 to
+`record_ctrl_v`/f32_gemv (the path j=0..2 already use) makes it 25.7 us/visit,
+0.62 ms/token, and the token **69.0 -> 60.9 ms** in the same environment; e2e 64
+tokens 12.45 -> 13.91 tok/s, p50 68 -> 60 ms. It is not bit-identical (f32_gemv
+dot A/B 3.9e-6; the greedy token diverges at step 86), so a PPL gate is still
+required.
+
+**The table now sums.** Cumulative ablation (`--bench-cum`, p50 of 10):
+attention 24.76, pre (norms+q/k/v/rel/sink/gate/headqr/conv/append) 11.39,
+post (sigmul+O+post-conv) 5.84, ctrl_v 2.17, ffn ctrl 0.64, MoE 6.84,
+router+lookup+gather 5.12, mix+hist 1.02, copies 0.27, residual (head+fills+
+submit) 2.25 = **60.31 ms**. The hot rpt table is 50.89 ms; the 8.18 ms bridge is
+the repeat loops amortising barriers (2104 barriers/token, 3.7 us each) and
+L2-hot repeats. The original "rest 10" was ffnctrl 8.6 + gather 4.1 + mix/hist
+1.0 + head/fills 2.2, minus the cold/barrier undercount in the named rows.
+
+**FFN 114 GB/s is the dequant, not the copy path.** Shipped IQ2_XXS gate/up
+154.6 GB/s hot / 109.3 in-token; Q2_0 down 177.7 hot / 108.3 in-token; pure
+uvec4 stream over the same 8-expert range **362.4 GB/s**. Coalesced shared
+staging (111.5 GU, 156.1 DN) and a 4-row ILP rewrite (116.9) are bit-exact and
+**slower**. The gate (<=4.5 ms) is not met: 7.89 ms in-token, 5.28 ms even hot.
+Next representation: 4-bit pre-dequant tile (1.9x bytes at 362 = 4.97 ms, still
+above gate) or a 3.5-bit/LUT tile; immediate win is the 4.1 ms PCIe gather.
+
+**Floor.** 2.67 GB at 255 = 10.5 ms; at the measured 362 stream = 7.4 ms; at
+today's effective rates ~20.0 ms. Current non-attention 35.55 = 20.0 bytes +
+15.55 overhead. Remove all overhead, keep bandwidth: 44.8 ms / 22.3 tok/s.
+Reach 255, keep overhead: 50.8 ms / 19.7 tok/s. Both: 35.3 ms / 28.3 tok/s.
+
+Env note: with the 1440p desktop and other agents holding VRAM, the 5.0 GB bank
+no longer allocated (57 MiB slot at layer 20). The tree uses 4.75 GB / 26 tail
+slots, host store in 4-layer groups, small buffers pre-allocated; the baseline
+is 60.9 ms with cold 49.2 MB/token, not the old 39.4. Docs: `docs/weight-path.md`.
+Raw: `results/raw/weight-path/`. Shaders/experiments kept, none shipped.
