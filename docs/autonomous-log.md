@@ -5413,3 +5413,46 @@ No headroom either: device-local is 8.85 GB of 10 GB at setup and the bank is
 5.10 GB (pin 3.56 + tail 1.54); the 3.73 GB freed by e6f45d3 went into that
 pin+tail. Pinning the 471.74 MB loop block would need a smaller bank and would
 change nothing - it is already resident. No dense bytes were moved.
+
+## 09:58 - the 5.10 GB bank is the first measured sub-70 ms 500K token: 67-68 ms / 14.29-14.45 tok/s [M]
+
+The bank plan is deterministic, not opportunistic. `BANK_BUDGET = 5 GiB - 256 MiB`
+(`serve-500k.rs:86`) and `TAIL_SLOTS_DEFAULT = 26` (line 78) produce pin 3.56 GB
++ tail 1.54 GB + 4.00 GB host store on every run. The 84 ms / 11.32 tok/s row
+was a **1.6 GB** bank held by an `INKLING_BANK_MB` override during the bisect,
+not the default. The default now fits because `e6f45d3` moved the host store
+out of VRAM (+3.73 GB).
+
+Two independent cold runs, same binary, same seed, 64 greedy tokens:
+
+| run | p50 | p95 | wall | tok/s | answer cold | hit |
+|---|---:|---:|---:|---:|---:|---:|
+| `token-freedbank` | 68 | 70 | 4.41 s | 14.29 | 29.98 MB/tok | 96.77% |
+| `token-bank51-verify` | 67 | 69 | 4.36 s | 14.45 | 29.98 MB/tok | 96.77% |
+
+Correctness is not inferred from timing. `--logits-hash` reproduces the
+pre-bank reference exactly - step 0 `4cefdaa735d806d6` argmax 25, step 24
+`f0d57b54b4086a42` argmax 171960 - and the two 18-line transcripts are equal on
+every line except the TTFT/p50 header. All 64 answer tokens are identical
+text. A residency change moved no math.
+
+Cost of the answer: setup 15.2 s, checkpoint 2,619.19 MB H2D in 320 calls, then
+**0 B/token upload**; device-local 8.85 GB, host-visible 4.27 GB. Experts read
+29.98 MB/token cold at 96.77% of 24,960 accesses. The pin+tail is the term that
+moved, and it is worth **15-16 ms**.
+
+Decomposition at 68 ms [A, closing on measured terms from the same binary]:
+attention 45.2 + dense 11.94 + head 2.02 + experts ~2.4 + barriers
+1,915 x 3.7 us ~= 7.1 -> **68.7 ms**. Attention is **66% of the token** again;
+the expert term that dominated the 84 ms table is now 3.5%. Commands: 2,912
+dispatch, 1,915 barrier (45 empty skipped), 89 copy.
+
+The `m1-audit` alarm at token 0 counts 104 dispatches, dominated by `dynk` /
+`dynv` at grid (1,1,1); the same names alarm in the older `qdump` logs, and the
+logits are bit-identical to the reference that predates them. It is either a
+guarded kernel or a detector false positive; audit open in `docs/m1-audit.md`.
+
+Consequence for the target: non-attention is now ~23 ms, so 20 ms cannot come
+from attention alone. Sparse KV at the measured 11.1 ms term would give ~34 ms
+(29 tok/s); 50 tok/s additionally needs barriers and dense to move. Raw:
+`results/raw/token-freedbank.log`, `results/raw/token-bank51-verify.log`.
