@@ -3409,3 +3409,63 @@ not invalidate the serve test: serve and the live probe share the same head.
 Next: Step 2, serve step-0 logits against the live-state probe from the same
 checkpoint position.
 
+## 2026-11-29 - KV-cache SOTA audit: bytes beat selectors; 2026 kills static subsets
+
+Web-only survey, no GPU, no engine edit. Artifact `docs/kv-sota.md`; this entry is the
+short version. Every number was read from the paper's arXiv abstract/HTML table, not a
+blog; the table names its source. `docs/MASTER-HANDOFF.md` untouched.
+
+**The read term is bytes/key x keys/query, and only two knobs multiply.** 8 global visits
+x 500K keys x 1.26 KB = 5.1 GB = 25.3 ms. A selector at 8 B/key scans 32 MB (0.6% of the
+KV); its 2.02 ms is ALU, not bandwidth. So further selector micro-optimisation caps at
+~2 ms, while 2-bit KV saves ~15 ms. That reorders the whole plan: quantise first, select
+second, head-split third.
+
+**Quantised KV, exact 2-bit numbers.** KVQuant 3-bit +0.07 PPL, 2-bit +0.33 (LLaMA-7B
+WikiText 4K, 1% outliers). KIVI 2-bit GSM8K -0.76 (7B), -1.90 (13B), -2.35 (Mistral),
+LongBench -0.25; 2.6x peak incl. weights, 4x KV. GEAR "2-bit" is only 3.6x because the
+low-rank + sparse residuals are 27.5% of fp16; GSM8K -0.87, Llama-3 -2.88. ZipCache 4.98x
+(3.2 bits) costs -0.38 Mistral, -0.68 Llama-2, -2.13 LLaMA-3, and its 10% probe attention
+is ~2.5 ms at our scale. QAQ 7.5-9x but no kernel and a CPU copy of the unquantised cache.
+Dequant at batch 1: only KVQuant reports kernel numbers (1.2-1.7x at 4-bit vs fp16
+matvec); 2/3-bit ms is not reported by anyone. Our projection: 5->2 bits = 2.04 GB,
+25.3->10.1 ms; at the 23% union 2.47 ms + 2.02 selector = 4.49 ms.
+
+**Sparse/selected KV, and the cost nobody reports.** Quest is 7.03x attention / 2.23x
+end-to-end, but loads 1/page_size of the KV as min/max metadata (page 16 = 6.25%) and its
+criticality cost is not separable; our 128K dump already rejected page min/max (0.31-0.39
+recall, 14.6-17.8% error). H2O 20% budget, 1.9x latency at 7K, but it needs full attention
+scores and evicts irreversibly. SnapKV zero per-token cost, 92% at 13K, but 1024 keys at
+500K is 0.2%; the 2026 matched-budget audit has it losing to keep-start+recent by 0.066
+under query-agnostic reuse. PyramidKV 12% is layer budgeting, not per-query. InfLLM and
+FastGen are short-context/extrapolation evidence, not 500K.
+
+**Cross-layer and low-rank are the wrong lever here.** CLA says outright it has no direct
+effect on per-step memory bandwidth because shared layers still re-read the KV; our 2.62 GB
+already fits, so it is residency, not the 25.3 ms. YOCO is the same (cache once, re-read per
+cross-layer); 43.1 vs 4.5 tok/s at 512K is prefill/batch. MLA is the real proof (4-14% of
+MHA elements, quality better than MHA) but needs pretraining. Palu 50% post-hoc costs +0.15
+PPL (J-LRD) / +0.54 (fast G-LRD) on Llama-2-7B and +0.84/+1.83 on Llama-3-8B; our 5-bit is
+already 3.2x, so another 2x lands at 2.5 bits, below KVQuant 3-bit.
+
+**2026 supersedes the selection story, not the quantisation story.** RefineKV (2611.28171):
+17.6% of KV per query at 10% error, but union 96.4%; 7.6x attention, 1.66x decode, 15.68 vs
+24.43 ms TPOT at 128K with selection included. Multipole (2506.13059): semantic centroids
+select and approximate the tail, 40.4 vs 41.5 at a 512-token budget, 2.5x attention, 3-6%
+cluster update. Q-Filters (2503.02812): one projection per key, zero per-token, 32x, RULER
+56.1 vs SnapKV 42.8. DuoAttention (2410.10819): 1.67x GQA / 1.5x decode, zero inference
+selector, 2,000 gate steps. Trainable SOTA is NSA (11.6x decode at 64K) and RecSA (O(log L),
+3.8x at 524K, 60.5 vs 40.0 RULER at 1M); both need training.
+
+**Top three to implement, in order.** (1) 2-bit KV, per-channel K + per-token V + 1%
+outliers, fused dequant; 3-bit KVQuant is the +0.07 PPL fallback. Gate at 128K output error
+<=4.82% at 23% union. (2) RefineKV/Multipole tail approximation on top of the 8 B/key PQ:
+keep exact top 10-15%, add 32-token K/V centroids for the rest (16 B/key extra = 64 MB =
+0.27 ms), target 15% union at 4.82% error; with 2-bit that is 1.61 + 2.02 = 3.63 ms.
+(3) DuoAttention split of the 8 global KV heads; if >=50% are streaming (<5% mass outside
+1024 tokens), halve the read and the selector; gate on the existing 128K dump.
+
+Stack: 2-bit x 15% union x 50% heads = 0.153 GB, ~0.66 ms read + ~1.0 ms selector = 1.7 ms
+attention, under the 3.75 ms gate. It does **not** make a 20 ms token: the other 39.7 ms is
+weights/experts and no KV method here touches it. No 50 tok/s claim.
+
