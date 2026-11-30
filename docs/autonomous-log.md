@@ -4846,7 +4846,8 @@ which is why every 500K bank build died in `allocate ... type 1` (the 16K runs f
 because their chain is smaller). Preferring a non-device-local heap moves the store to
 system RAM, as the `expert_gather` PCIe path was designed for. After the fix, 5.0 GiB builds
 and runs at 500K. Commits in `wt-expert-pin`: `d89e33b` (INKLING_STAGING_MB), `0c8a2fb`
-(host-heap preference, INKLING_TAIL_SLOTS). Not yet on master.
+(host-heap preference, INKLING_TAIL_SLOTS). The host-heap preference is on master in
+`e6f45d3`.
 
 BANK. 5.0 GiB / 26 tail slots: pin 3.828 GB + tail 1.535 GB = **5.363 GB**; host store
 3.73 GB system RAM. Old-plan and new-plan bank bytes differ by 2 MB (fill slack); the trade
