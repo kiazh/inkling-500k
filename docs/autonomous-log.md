@@ -5124,3 +5124,18 @@ the step that would make this gate a selector gate.
 
 The other readings in the bisect (7/10 on several branch tags, 9/10 on allfast) are
 host-model results from different commits; they are neither caused nor fixed by this kernel.
+
+### Scan timing, consolidated: 4.31-4.34 ms for 8 layers; the 6.26 ms reading was cold
+
+Four alternations of the two correct bitmask paths in one quiet window, all on the real LUT
+path, `selb` at 500K geometry (32 MB of codes per visit, 256 MB for 8 layers):
+
+    atomicOr   4.317 4.325 4.338 4.329 ms   (59.0-59.3 GB/s)
+    ballot     4.327 4.279 4.337 4.307 ms   (59.0-59.8 GB/s)
+    streaming  170.7 207.1 194.2 189.7 / 169.7 192.5 207.7 227.1 GB/s
+
+Identical within 1.4%, so the bitmask mechanism is not a cost. The earlier `selb` record of
+6.26 ms at 174 GB/s was the first run after a co-tenant job (cold, 90% of the steady-state
+rate at the same streaming rate); the table in docs/kv-sparse-engine.md now uses the steady
+state and names the outlier. The 3-4x gap to the streaming rate is still the open headroom,
+and it is not in the mask write.

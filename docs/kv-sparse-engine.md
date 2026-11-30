@@ -59,9 +59,11 @@ code and stream-compacts the union into chunk-ordered slots.
 | scan (8 KV heads x 64 chunks) | 0.07-0.13 |
 | **union fraction produced** | **11.48% before, 12.23% after** |
 
-At the true 500K geometry (codes tiled to 516,608 keys, `selb`): **4.33 ms for 8 layers
-(59 GB/s of codes)**, which is the documented 4.4 ms. The same 32 MB with the streaming
-pattern runs at 172-236 GB/s (0.14-0.19 ms).
+At the true 500K geometry (codes tiled to 516,608 keys, `selb`): **4.31-4.34 ms for 8 layers
+(59 GB/s of codes)** in steady state, see the A/B below. The same 32 MB with the streaming
+pattern runs at 170-227 GB/s (0.14-0.19 ms). One first-run measurement after a co-tenant job
+read 6.26 ms at the same streaming rate (`selb-500k-fixed.log`); it is a cold rather than a
+steady-state number and is not used for the table.
 
 **The correctness check failed at 21.1% error. It now passes at 4.217%.** Two separate
 defects, both in the kernel, both invisible to the union fraction:
@@ -107,9 +109,10 @@ still inside the 15%-of-dense budget (24 B/key). Raw logs:
 
 **What the fix costs: nothing measurable.** The two correct bitmask paths were alternated
 inside one quiet window at the same clock state, both on the real LUT path (`selb`, 8
-layers, 256 MB): `atomicOr` **4.290 / 4.299 ms** and the width-dispatched ballot **4.299 /
-4.324 ms** (59.5 vs 59.2 GB/s), streaming reference 167-220 GB/s. The same 32 MB still
-streams 3-4x faster, so the headroom is real, but it is not in the bitmask.
+layers, 256 MB, four alternations): `atomicOr` **4.317-4.338 ms** and the width-dispatched
+ballot **4.279-4.337 ms** (59.0-59.8 GB/s), streaming reference 170-227 GB/s
+(`results/raw/sparse-gpu/selb-500k-ab.log`). The same 32 MB still streams 3-4x faster, so
+the headroom is real, but it is not in the bitmask.
 
 **Correction to the first report of this fix (commit 094753c).** That commit claimed the
 correct bitmask cost 1.63x (4.33 vs 2.65 ms) and that a 32-wide subgroup request would
