@@ -224,8 +224,9 @@ chunk per head, fitted on even tokens, evaluated on odd (`GAIN=fit`/`GAIN=use`,
 | super-key, no stored mass | **5.838%** | **4.948%** |
 | + stored per-chunk gain | 9.338% | 8.544% |
 
-The mean ratio over queries is ~3.5x, which over-captures (0.495 vs a true 0.291) and the error
-follows. Task item 3 is measured and rejected in the only query-independent form it has.
+The mean ratio over queries is ~6x (the mean of a heavy-tailed ratio, vs the 3.6x ratio of
+means), so it over-captures (0.495 vs a true 0.291) and the error follows. Task item 3 is
+measured and rejected in the only query-independent form it has.
 
 **One scalar is enough.** lambda scales the whole chunk term; numerator and denominator are both
 linear in it, so it is free at run time:
@@ -236,7 +237,7 @@ linear in it, so it is free at run time:
 | 0.75 | 4.661% | 3.551% | - |
 | 1.00 | 4.297% | 3.407% | 4.624% |
 | 1.25 | 4.115% | 3.074% | - |
-| **1.40** | **4.09%** | **3.07%** | **4.412%** |
+| **1.40** | **4.089%** | **3.057%** | **4.412%** |
 | 1.50 | 4.093% | 3.066% | - |
 | 2.00 | 4.247% | 3.236% | 4.504% |
 | 3.00 | - | - | 4.940% |
@@ -272,8 +273,8 @@ fraction drop. Drop the idea for this model.**
   union). Below 64 keys the summary costs more than the keys it replaces.
 - **Build the mean-restoration term instead.** One `(sum_k, sum_v, count)` per (KV head,
   attention layer) — 520 B, 0.0007 B/key, maintained as running sums — plus a scalar
-  lambda = 1.4. It captures 95% of what the 4,096-key hierarchy captures and 100% of what a
-  cluster hierarchy is worth at all, for 0 storage. This is the smallest representation that
+  lambda = 1.4. It captures 99% of what the 4,096-key hierarchy captures (18.5 vs 18.4 B/key at the
+  gate) for 0 storage. This is the smallest representation that
   preserves the output: the tail needs its **mass** and its **mean direction**, not its shape.
 - **Read-budget ranking stays useful.** Ranking clusters by the pq88w mass they carry is free
   (the sketch is already read) and is what makes any coverage knob possible; it is why the
@@ -326,6 +327,7 @@ another). It is 13 keys out of 129,025 and does not move any verdict.
 - Analyzer `rust-engine/src/bin/attn-refine.rs`; tables `scripts/refine-tables.py`.
 - Prior: `docs/ports-kv.md` (pq88w, q4 floor, DuoAttention), `docs/read-selector.md`
   (selector front-end), `docs/kv-sota.md` (the 5.1 GB / 25.3 ms budget).
+
 
 
 
