@@ -370,9 +370,13 @@ Queue, revised:
 2. **Sparse KV quality**: no alpha reaches 4.5%. The honest answer-regime
    curve at frac 0.055 with a 28% stripe holdout is 3.81-7.28% (mean 5.93), and
    a global mixture is worse (alpha 0.5 gives 23.5% on ans-t3000). The lever is
-   the union, not the metric: `scripts/sel-frac-sweep.ps1` maps error vs frac;
-   pick the smallest frac with mean <=4.5% and worst <=6.0%, then the 500K gate
-   `scripts/qa-500k-ab.ps1` (dense >=18/20; sel >=18/20 and within 2).
+   the union, not the metric: `scripts/sel-frac-sweep.ps1` maps error vs frac.
+   The actual union is ~2x the frac (lambda 1.4). Rule, stated before the next
+   run: a frac qualifies only if mean <=4.5%, worst <=6.0%, **and union <=30%**
+   (at 50% density the measured read is 105 GB/s and the sparse path is slower
+   than dense). Then the 10-question gate `scripts/qa-500k-ab.ps1` with the
+   stratified fit (dense >=9/10; sel >=9/10 and within 1). The k01-k10 fit is
+   rejected as a regime shift (ans-t1000 9.43% vs 6.42% matched).
 3. **Barriers 1,915 -> <=1,200**: the next cut is per-j control scratch
    (-336), then the gated SWA cut stays behind `INKLING_ATTN_GATE=1` until the
    e2e logits gate passes (it did not: 0/47 hashes, divergence at step 0).
@@ -403,15 +407,18 @@ from the 82 ms bench token to the 67 ms decode token:
 
 Two levers are quality-neutral or nearly so and are queued:
 
-- **P3**: bit-exact seq GEMV removes the 104 GEMM sites. Projection 0.7-1.0
-  ms/token of kernel cost instead of 8.6 -> **~7.6 ms saved, token ~59.5 ms**,
-  pending 16K QA 10/10 and a 500K A/B.
+- **P3: REJECTED on Gate 3.** Bit-exact 312/312, 16K QA 10/10, and the 500K
+  transcript is identical - but **71 ms vs 67**, 4 ms slower. The dependent
+  chain is not hidden across 96 dispatches; the fast path's 8.6 ms was the
+  j=3 fusion, not the 64-lane waste. The 7.6 ms projection is withdrawn.
+  The only remaining form is 4 rows/thread (must pass Gate 1 again).
 - **Fused attention**: identical-build pairs read 87 vs 77 ms; **10 ms saved**
-  if the 3-seed QA clears (single seed 8/10 vs 9/10).
+  if the QA clears (single seed 8/10 vs 9/10).
 
-Composed, they are ~67 - 7.6 - 10 = **49 ms / 20.4 tok/s [P]**. Sparse KV
-instead of fused is similar (~47-53 ms). **That is the ladder with today's
-representation: ~20-21 tok/s.**
+Composed, the near-term ladder is **67 - 10 = 57 ms / 17.5 tok/s [P]**, fused
+only. Sparse KV would add ~8-13 ms but is quality-blocked (selector floor
+5.5% at 12% union). **That is the ladder with today's representation: ~17.5
+tok/s measured-adjacent, not 20.4.**
 
 50 tok/s needs 20 ms, so the attention and FFN levers alone cannot get there:
 even zero attention leaves ~42 ms of weights/FFN/copies. The next

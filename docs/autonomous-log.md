@@ -5720,6 +5720,28 @@ compensation token). CPU pre-screen: per-head remote attention mass on the same
 dump; if >=50% of heads are local, the split is worth an engine A/B. CISA is
 dropped from the GPU queue.
 
+## 11:12 - P3 rejected: bit-exact, QA 10/10, 4 ms slower [M]
+
+Gate 2 cleared at **10/10** (`m1seq-qa2`, 222 s). Gate 3 at 500K `srv30`,
+64 greedy tokens:
+
+| arm | p50 | tok/s |
+|---|---:|---:|
+| current default | 67 ms | 14.45 |
+| P3 seq GEMV | **71 ms** | 13.50 |
+
+The m1 audit is `clean: 0` and the transcripts are identical on all 10 content
+lines (only the model/checkpoint path header and timing rows differ). So the
+kernel is end-to-end bit-identical and QA-clean, and it is slower. The
+dependent FADD chain is not hidden across 96 dispatches (4 per visit), and the
+fast path's 8.6 ms was the **j=3 fusion** (one dispatch instead of four) plus
+dynk/dynv, not the 64-lane waste the seq kernel removes.
+
+The 7.6 ms projection is withdrawn from the plan. Near-term ladder: fused only,
+67 - 10 = **57 ms / 17.5 tok/s [P]**. The only quality-neutral form left is
+4 rows/thread; its ceiling is the 8.6 ms fast path, which is still QA-blocked
+at 9/10 vs 10/10 single seed.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,

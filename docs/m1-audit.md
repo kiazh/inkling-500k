@@ -658,4 +658,33 @@ projection is 0.7-1.0 ms/token of the 8.6 ms fast-path term - most of it, not
 all; 4 independent rows per thread is the documented next step, and it must
 pass Gate 1 again.
 
+## 2026-11-30 11:12 - P3 Gates 2 and 3: QA clean, speed negative [M]
+
+Gate 2: **16K QA 10/10** (`results/raw/regression-bisect/bisect-driver.log`,
+11:06, tag `m1seq-qa2`), the same score as the m=1 GEMM reference. Gate 1 was
+312/312 bit-exact.
+
+Gate 3: 500K `srv30`, 64 greedy tokens:
+
+| arm | p50 | tok/s | transcript |
+|---|---:|---:|---|
+| current default (m=1 GEMM) | 67 ms | 14.45 | `token-bank51-verify.txt` |
+| **P3 seq GEMV** | **71 ms** | 13.50 | identical on all 10 content lines |
+
+The m1 audit is `clean: 0` (the 104 sites are gone), and the two 18-line
+transcripts differ only in the model/checkpoint path header and the timing
+rows. P3 is therefore end-to-end bit-identical and QA-clean - and **4 ms
+slower**.
+
+Why: the seq kernel is one dependent FADD chain per row, and it is still 96
+separate dispatches (4 per visit). The latency is not hidden, so the kernel
+cost is higher than the m=1 GEMM's 64-lane waste it removes. The fast path's
+8.6 ms was not the lane waste: it was the **j=3 fusion** (one dispatch instead
+of four) plus the dynk/dynv fold. Removing the waste without the fusion loses.
+
+Verdict: **P3 is rejected as a default.** The only remaining form is four
+independent rows per thread (same per-row order, hides the chain), which must
+pass Gate 1 again; its ceiling is the fast path's 8.6 ms, and that path is
+still QA-blocked at 9/10 vs 10/10 on a single seed.
+
 
