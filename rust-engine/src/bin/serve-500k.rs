@@ -4566,6 +4566,12 @@ fn tail_slots() -> usize {
 
         let t0 = Instant::now();
         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
+        {
+            let (hb, hc) = gpu::h2d();
+            let (dl, hv) = gpu::mem_class();
+            eprintln!("  chain weights: h2d {:.2} MB in {} calls; device-local {:.2} GB; host-visible {:.2} GB",
+                hb as f64 / 1e6, hc, dl as f64 / 1e9, hv as f64 / 1e9);
+        }
         eprintln!("  chain ready {:.1} s, allocated {:.2} GB",
             t0.elapsed().as_secs_f64(), gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
         // Kernel-only attention A/B: no expert bank and no full-token graph, so
@@ -4612,15 +4618,27 @@ fn tail_slots() -> usize {
         let mut attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
         attn2.win = Some(Box::new(Attn2::new(&gpu, &chain, WINDOW_CAP, true)?));
         if flag(&args, "--dense-info") {
+            let mut tot = 0u64;
             for l in chain.layers.iter() {
                 let r = |m: &MatGpu| format!("{}x{} w{}", m.n_rows, m.k, m._w.size);
+                tot += l.q._w.size + l.k._w.size + l.v._w.size + l.rel._w.size
+                    + l.sink._w.size + l.gate._w.size + l.o._w.size
+                    + l.router.as_ref().map(|m| m._w.size).unwrap_or(0);
                 eprintln!("dense L{} ctl {} q {} k {} v {} rel {} sink {} gate {} o {} router {}",
                     l.il, l.is_swa, r(&l.q), r(&l.k), r(&l.v), r(&l.rel), r(&l.sink), r(&l.gate), r(&l.o),
                     l.router.as_ref().map(|m| r(m)).unwrap_or_default());
             }
+            let (dl, hv) = gpu::mem_class();
+            eprintln!("dense-info: {} layers, weight bytes {:.2} MB, device-local allocated {:.2} MB, host-visible {:.2} MB",
+                chain.layers.len(), tot as f64 / 1e6, dl as f64 / 1e6, hv as f64 / 1e6);
             return Ok(());
         }
+        let h2d_pre_dense = gpu::h2d();
         let dvs = build_dense(&gpu, &chain)?;
+        let h2d_dense = gpu::h2d();
+        eprintln!("  dense alloc: {} layer sets, h2d +{:.2} MB in {} calls",
+            dvs.len(), (h2d_dense.0 - h2d_pre_dense.0) as f64 / 1e6,
+            h2d_dense.1 - h2d_pre_dense.1);
         let vps = build_visit_pipes(&gpu, &chain, &dvs)?;
         if flag(&args, "--check-gemv") {
             check_dense(&gpu, &chain, &dvs)?;
@@ -4661,6 +4679,13 @@ fn tail_slots() -> usize {
         let cnth = gpu.create_buffer(16, ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
         eprintln!("  total setup {:.1} s, allocated {:.2} GB",
             t0.elapsed().as_secs_f64(), gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
+        {
+            let (hb, hc) = gpu::h2d();
+            let (dl, hv) = gpu::mem_class();
+            eprintln!("  residency: h2d total {:.2} MB in {} calls; device-local {:.2} GB; host-visible {:.2} GB; d2h {:.2} MB",
+                hb as f64 / 1e6, hc, dl as f64 / 1e9, hv as f64 / 1e9,
+                gpu::d2h() as f64 / 1e6);
+        }
         if load_only { eprintln!("--load-only: done"); return Ok(()); }
 
         let doc_ids: Vec<u32> = {
@@ -4833,7 +4858,13 @@ fn tail_slots() -> usize {
         }
         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
+        let h2d_pre_ckpt = gpu::h2d();
         load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+        {
+            let now = gpu::h2d();
+            eprintln!("  checkpoint h2d +{:.2} MB in {} calls",
+                (now.0 - h2d_pre_ckpt.0) as f64 / 1e6, now.1 - h2d_pre_ckpt.1);
+        }
         // Sparse KV (--sel-gpu): fit the per-layer codebooks from the loaded K,
         // build the sketch, the exact row sums and the distance-bias tables.
         let sel: Option<Box<SelState>> = if sel_want {
@@ -5006,6 +5037,10 @@ fn tail_slots() -> usize {
             }
             for step in 0..total_steps {
                 let next = step + 1;
+                let h2d_at_step = gpu::h2d();
+                let d2h_at_step = gpu::d2h();
+                let h2dc_at_step = gpu::h2d_copy();
+                let d2hc_at_step = gpu::d2h_copy();
                 if next < total_steps {
                     tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), qd.as_ref(), &head,
                         base_pos + next, base_tok + next, attn_mode)?;
@@ -5017,6 +5052,13 @@ fn tail_slots() -> usize {
                         f.write_all(&b)?;
                         qd_tok += 1;
                     }
+                }
+                if flag(&args, "--h2d-report") {
+                    let now = gpu::h2d();
+                    eprintln!("  h2d step {step}: upload +{} bytes in {} calls (cumulative {} bytes), host-src cmd_copy +{} bytes, host-dst cmd_copy +{} bytes, d2h +{} bytes",
+                        now.0 - h2d_at_step.0, now.1 - h2d_at_step.1, now.0,
+                        gpu::h2d_copy() - h2dc_at_step, gpu::d2h_copy() - d2hc_at_step,
+                        gpu::d2h() - d2h_at_step);
                 }
                 if let Some(tw) = trace_w.as_mut() {
                     let tb = map_read(&gpu, &bank.trace, chain.visits.len() * 8 * 4)?;
