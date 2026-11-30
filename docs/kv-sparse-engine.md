@@ -1,8 +1,10 @@
 # Sparse KV in the engine: the indirect in-place read wins 3.5x; the GPU selector is not yet correct
 
 Status: measured on the RX 6700, 2026-11-30. **Stage 1 (the read) is decided and is a
-win. Stage 2 (the selector kernel) runs at the right cost but its selected set fails the
-correctness check, so no end-to-end claim is made here.** Raw logs: `results/raw/sparse-gpu/`.
+win. Stage 2 (the selector kernel) is now correct against the analyzer (4.217% at a 12.23%
+union, cos 0.99875) and costs 4.33 ms per token for 8 layers at 500K geometry.** No
+end-to-end claim is made: the selector is not wired into `serve-500k`, so the QA gate cannot
+see it yet. Raw logs: `results/raw/sparse-gpu/`.
 
 Frontier this builds on (`docs/refinekv-port.md`): pq88w at f=5% plus one `(k̄,v̄,count)` per
 KV head per layer, λ=1.4 — **4.412% output error at an exact union of 11.34%, 18.2 B/key**.
@@ -43,7 +45,7 @@ Density sweep, interleaved (the shape of the wall): 100% 137 GB/s, 50% 105, 25% 
 **11.34% 90**, 5% 261\*. \* the 5% row is a cache artifact — 36 MB fits in the 96 MB
 Infinity Cache; the 11.34% set is 72.6 MB and does not.
 
-## 2. The selector: right cost, wrong keys
+## 2. The selector: right cost, wrong keys - two bugs, both found and fixed
 
 `attn-sparse sel` scores the pq88w sketch on the GPU: one LUT per query head (2048 entries
 from the whitened query), a per-head threshold from a 1/64 subsample found by 26 bisections,
@@ -54,22 +56,62 @@ code and stream-compacts the union into chunk-ordered slots.
 |---|---:|
 | LUT build (24 heads) | 0.06 |
 | thresholds (24 heads, subsample 1/64) | 0.06 |
-| scan (8 KV heads × 64 chunks) | 0.12 |
-| **union fraction produced** | **11.48%** (in-process top-f: 11.34%) |
+| scan (8 KV heads x 64 chunks) | 0.07-0.13 |
+| **union fraction produced** | **11.48% before, 12.23% after** |
 
-At the true 500K geometry (codes tiled to 516,608 keys, `selb`): **4.4 ms for 8 layers**
-(53.5 GB/s of codes). The same 32 MB with the streaming pattern runs at **191-230 GB/s
-(0.14-0.17 ms)**, so the scan has a 3-4x kernel headroom that is not ALU, not LDS, not
-occupancy and not bytes — those were each measured and excluded (a no-LUT-gather variant is
-within 3%; dropping the LDS staging changes nothing; 4x more workgroups buys 15%).
+At the true 500K geometry (codes tiled to 516,608 keys, `selb`): **4.33 ms for 8 layers
+(59 GB/s of codes)**, which is the documented 4.4 ms. The same 32 MB with the streaming
+pattern runs at 172-236 GB/s (0.14-0.19 ms).
 
-**The correctness check fails.** Feeding the GPU's selection into the trusted analyzer
-(`GPU_SEL=... attn-refine`) at the same 11.48% union gives **21.1% output error and cos
-0.966**, against **4.41% and 0.99865** for the in-process selection. The union *size* is
-right; the *keys* are not. One bug was found and fixed on the way (all tokens wrote into one
-`sel`/`cnt` buffer, so every token was scored with the last token's selection — that alone
-read 21.3% at an identical union), and at least one more remains. **Lesson: the union
-fraction is not a check on a selector. Only the analyzer's error, margin and p_tail are.**
+**The correctness check failed at 21.1% error. It now passes at 4.217%.** Two separate
+defects, both in the kernel, both invisible to the union fraction:
+
+1. **Every token's LUT was built from token 0's query.** `pq_lut.comp` read
+   `q[head*128 + c]` from a `[t][24][128]` buffer, and the push constant carried no token
+   offset. The 21.3% "all tokens shared one selection buffer" bug fixed earlier had a
+   sibling: the *table* was shared. Fixed by `qbase = t*24*128` in the push constant.
+   Evidence: with the query forced to token 0, a CPU emulator of the same pipeline gives
+   28.8% error and Spearman 0.303 against the analyzer's scores for the same head; with
+   `q[t]` it gives Spearman 1.000, top-64 64/64, max score difference 2.9e-6.
+
+2. **The bitmask was written by `subgroupBallot(...).x`, which is only right for a 32-wide
+   subgroup.** On this card the compute subgroup is 64 wide, so the ballot's `.x` is the low
+   half of the wave: every high word of 32 keys received the *previous* word's mask. That
+   keeps the union count (a duplicated word has a similar count) and scrambles the keys; it
+   also makes the last chunk emit keys past `n_keys` (e.g. 129083..129087 for a token with
+   129083 valid keys, exactly the low word's bits 27..31 re-labelled into the high word).
+   That out-of-range signature is what identified it. Fixed by building the mask per
+   invocation with `atomicOr(bits[word], 1u << r)` - no subgroup-width assumption. The old
+   ballot path is kept behind `MODE=2` for A/B timing only.
+
+Diagnosis method, now a permanent harness (`rust-engine/src/bin/pq-sim.rs`, CPU only):
+`select` emulates LUT -> threshold -> scan and writes a GPSEL file the analyzer consumes;
+`verify` compares a real GPU file key by key (after the fix: **0.0087% symmetric
+difference**, all threshold-boundary ties); `gpucheck` compares a one-token dump of the
+`lut`, `thr`, `cnt` and `sel` buffers stage by stage (`seldbg` in `attn-sparse`). The score
+function itself now lives in exactly one place, `rust-engine/src/pqref.rs`, shared by the
+analyzer and the emulator, because the defect was two copies of the same math drifting.
+
+| arm (128 tokens x 8 KV heads, 3072 pairs, chunk 200000) | union | out err | cos | margin |
+|---|---:|---:|---:|---:|
+| analyzer's own exact top-5% (`pq88w`, `FGRID=0.05`) | 11.35% | 4.412% | 0.99865 | 1.743 |
+| GPU selector, before the fix (`sel-gpu.bin`) | 11.48% | **21.111%** | 0.96643 | 17.099 |
+| GPU selector, after the fix (`sel-gpu-fixed.bin`) | 12.23% | **4.217%** | 0.99875 | 1.703 |
+
+The union moved 11.48% -> 12.23% because the old scan dropped roughly 40% of the keys it
+should have selected (the duplicated-word defect). At 160 B/key that is 18.4 -> 19.6 B/key,
+still inside the 15%-of-dense budget (24 B/key). Raw logs:
+`results/raw/sparse-gpu/analyzer-{before,after}.log`, `verify-fixed.log`,
+`gpucheck-fixed.log`, `baseline-f05.log`, `selb-500k-fixed.log`.
+
+**What the fix costs.** The correct bitmask costs 1.63x on the scan: 4.33 ms for 8 layers
+with `atomicOr` against 2.65 ms (96 GB/s) with the wave32-assuming ballot, measured
+alternately in one quiet window at the same clock state (`selb`, `MODE=0/2`). The ballot
+number is not a legitimate target - it is the wrong-key path. The first headroom item is
+therefore not a new algorithm but a wave-width-independent reduction without atomics:
+request a 32-wide subgroup at pipeline creation (`VK_EXT_subgroup_size_control`,
+`subgroupSizeStages` includes compute) and keep `atomicOr` as the fallback. That is worth
+~1.7 ms of the current 4.33.
 
 ## 3. pq84w: measured, rejected
 
@@ -136,28 +178,52 @@ now squarely the non-KV 39.6 ms, exactly as the charter says.
 
 | gate | target | measured | status |
 |---|---|---|---|
-| output error vs dense | ≤4.5% | **4.412%** | pass |
-| margin vs dense | ≥0.98 | **1.743** | pass |
-| p_tail reported | - | 0.101 | pass |
-| bytes | ≤15% of 160 B/key | **18.2 B/key (11.35%)** | pass |
+| output error vs dense | ≤4.5% | **4.217%** (GPU selector, 12.23% union) | pass |
+| analyzer's own top-f, same config | - | 4.412% | reference |
+| cos vs dense | ≥0.998 | **0.99875** | pass |
+| margin vs dense | ≥0.98 | **1.703** | pass |
+| p_tail reported | - | 0.097 | pass |
+| bytes | ≤15% of 160 B/key | **19.6 B/key (12.23%)** | pass |
 | gather bandwidth | ≥150 GB/s | **90 GB/s** | under, but 3.5x better than dense |
-| attention term | ≤8 ms | **~10.8 ms** (6.4 read + 4.4 scan) | **not met** |
-| QA 16K, budget 32, fixed seed | ≥9/10 | not run | **not met / not attempted** |
+| attention term | ≤8 ms | **~10.7 ms** (6.4 read + 4.33 scan) | **not met** |
+| QA 16K, budget 32, fixed seed | ≥9/10 | **not run on the selector** | **blocked: no serve path** |
 
-The attention term is 10.8 ms against 20.3-22.5 dense — still **−10 to −12 ms/token** — and
-it is 2.8 ms over the gate. Both open items are kernel work, not statistics: the selector's
-correctness, then its 3-4x headroom (the same bytes stream at 191-230 GB/s).
+The attention term is 10.7 ms against 20.3-22.5 dense - still **-10 to -12 ms/token** - and
+it is 2.7 ms over the gate. Both open items are kernel work: the scan's 1.63x bitmask cost
+(4.33 vs 2.65 ms; recover with a required 32-wide subgroup), then the remaining 3-4x
+headroom.
+
+**QA gate status, stated exactly.** `fixtures/qa-gt16k.json` at budget 32 with seed
+`0x9e3779b97f4a7c15` runs through `serve-500k`, whose attention is dense: there is no
+selector flag in that binary (`--sel`/`--sparse` do not exist), so the gate cannot measure
+this kernel. Running it today measures whatever main is doing (the bisect's own log for
+`premerge-060bf6e` on the same fixture reads **7/10, failures k02, k05, k10**), and that
+number must not be attributed to the selector in either direction. The next step for the
+gate is wiring `sel-gpu` into the serve attention read path, not another kernel tweak.
 
 ## Reproduction
 
 ```powershell
 cd C:\Users\kiash\inkling-500k\rust-engine
-cargo build --release --bin attn-sparse --bin attn-refine
+cargo build --release --bin attn-sparse --bin attn-refine --bin pq-sim
 .\target\release\attn-sparse.exe gather          # the read: 90 GB/s, 6.4 ms/8 visits
-.\target\release\attn-sparse.exe selb            # scan at 500K geometry: 4.4 ms/8 layers
-$env:FRAC="0.05"; .\target\release\attn-sparse.exe sel     # the selection -> sel-gpu.bin
-# correctness of that selection against the trusted analyzer (currently FAILS: 21.1%)
+.\target\release\attn-sparse.exe selb            # scan at 500K geometry: 4.33 ms/8 layers
+$env:CAPTURE="0"; $env:MODE="0"; .\target\release\attn-sparse.exe sel   # stage times, no capture
+# one-token internals (lut/thr/cnt/sel) + the stage-by-stage CPU comparison
+.\target\release\attn-sparse.exe seldbg ..\results\raw\sparse-128k-final\dump `
+    ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\dbg-fixed2 58
+.\target\release\pq-sim.exe gpucheck ..\results\raw\sparse-128k-final\dump `
+    ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\dbg-fixed2 58 h1
+# the selection, then the analyzer's error at that exact union
+$env:FRAC="0.055"; .\target\release\attn-sparse.exe sel `
+    ..\results\raw\sparse-128k-final\dump ..\results\raw\refine\refine-pq88w.bin `
+    ..\results\raw\sparse-gpu\sel-gpu-fixed.bin
 $env:PHASE="eval"; $env:THREADS="8"; $env:CHUNKSZ="200000"; $env:LAMBDA="1.4"; $env:ARMS="pq"
-$env:GPU_SEL="..\results\raw\sparse-gpu\sel-gpu.bin"; $env:OUTNAME="margin-gpusel"
+$env:FGRID="0"; $env:GPU_SEL="..\results\raw\sparse-gpu\sel-gpu-fixed.bin"; $env:OUTNAME="margin-gpu-after"
 .\target\release\attn-refine.exe ..\results\raw\sparse-128k-final\dump ..\results\raw\refine
+# CPU-only: emulate the kernel, prove it agrees with the GPU key by key, or write a GPSEL
+.\target\release\pq-sim.exe verify ..\results\raw\sparse-128k-final\dump `
+    ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\sel-gpu-fixed.bin h1
+.\target\release\pq-sim.exe select ..\results\raw\sparse-128k-final\dump `
+    ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\sel-cpu-h1.bin h1
 ```

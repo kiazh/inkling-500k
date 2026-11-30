@@ -23,6 +23,9 @@ layout(push_constant) uniform Pc {
     uint dim;       // 16
     uint hd;        // 128
     float scale;
+    // [t][24][128] on the host: without this offset every token's table was
+    // built from token 0's query, which keeps the union size and loses the keys.
+    uint qbase;
 } p;
 
 shared float qw[128];
@@ -32,12 +35,12 @@ void main() {
     uint kv = head / 3u;
     uint lane = gl_LocalInvocationID.x;
 
-    // q_w = whiten[kv] @ q[head], 128x128 f32, one row per lane pair
+    // q_w = whiten[kv] @ q[t][head], 128x128 f32, one row per lane pair
     if (lane < 128u) {
         float acc = 0.0;
         uint row = lane * p.hd;
         uint wo = kv * p.hd * p.hd + row;
-        for (uint c = 0u; c < p.hd; ++c) { acc += wht[wo + c] * q[head * p.hd + c]; }
+        for (uint c = 0u; c < p.hd; ++c) { acc += wht[wo + c] * q[p.qbase + head * p.hd + c]; }
         qw[lane] = acc;
     }
     barrier();

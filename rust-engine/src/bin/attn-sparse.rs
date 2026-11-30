@@ -75,6 +75,16 @@ fn main() -> Result<()> {
                 "../results/raw/refine/refine-pq88w.bin".to_string());
             sel_bench(&pqp, 500_000)
         }
+        "seldbg" => {
+            let dir = args.get(2).cloned().unwrap_or_else(||
+                "../results/raw/sparse-128k-final/dump".to_string());
+            let pqp = args.get(3).cloned().unwrap_or_else(||
+                "../results/raw/refine/refine-pq88w.bin".to_string());
+            let outp = args.get(4).cloned().unwrap_or_else(||
+                "../results/raw/sparse-gpu/dbg".to_string());
+            let t: usize = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(0);
+            sel_debug(&dir, &pqp, &outp, t)
+        }
         other => { eprintln!("unknown stage {other} (have: gather, sel)"); Ok(()) }
     }
 }
@@ -232,7 +242,7 @@ fn make_indices(n: usize, k: usize, profile: &str, rng: &mut Rng) -> Vec<u32> {
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct LutPush { n_split: u32, ksub: u32, dim: u32, hd: u32, scale: f32 }
+struct LutPush { n_split: u32, ksub: u32, dim: u32, hd: u32, scale: f32, qbase: u32 }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct ThrPush { n_keys: u32, nmax: u32, n_heads: u32,
@@ -272,15 +282,16 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     gpu.upload(&mub, bytemuck::cast_slice(&pq.mean))?;
     gpu.upload(&codes, bytemuck::cast_slice(&pq.codes))?;
 
-    let plut = gpu.pipe(PQ_LUT_SPV, 5, 20)?;
+    let plut = gpu.pipe(PQ_LUT_SPV, 5, 24)?;
     gpu.bind(&plut, &[&qb, &wht, &cent, &mub, &lut]);
     let pthr = gpu.pipe(PQ_THRESH_SPV, 5, 36)?;
     gpu.bind(&pthr, &[&codes, &lut, &idxb, &biasb, &thr]);
     let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
     gpu.bind(&pscn, &[&codes, &lut, &idxb, &biasb, &thr, &selb, &cntb]);
 
-    let lp = LutPush { n_split: 8, ksub: 256, dim: 16, hd: 128, scale: d.scale };
     let frac_v: f32 = std::env::var("FRAC").ok().and_then(|s| s.parse().ok()).unwrap_or(FRAC);
+    // 0 = atomicOr bitmask (correct on wave64), 2 = the old ballot path (A/B timing).
+    let scan_mode: u32 = std::env::var("MODE").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
     // One submission for all tokens: per token the whole selection is three
     // dispatches (LUT over 24 heads, thresholds over 24 heads, scan over
     // 8 KV heads x chunks). The first version submitted and waited per token and
@@ -290,6 +301,8 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     let pass_t = |t: usize, stages: u32| -> Result<()> {
         let n = d.valid[t];
         let ch = n.div_ceil(CHUNK);
+        let lp = LutPush { n_split: 8, ksub: 256, dim: 16, hd: 128, scale: d.scale,
+                           qbase: (t * NH * HD) as u32 };
         gpu.run(|cmd| {
             if stages & 1 != 0 {
                 gpu.dispatch(cmd, &plut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
@@ -303,7 +316,7 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
             }
             if stages & 4 != 0 {
                 let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
-                    n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: 0 };
+                    n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: scan_mode };
                 gpu.dispatch(cmd, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, ch as u32, 1));
                 gpu.barrier(cmd);
             }
@@ -322,12 +335,17 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
         }
         Ok(b)
     };
-    let t_lut = time_mask(1)?;
-    let t_thr = time_mask(3)? - t_lut;
-    let t_scn = time_mask(7)? - time_mask(3)?;
-    let best = time_mask(7)?;
+    let notime = std::env::var("NOTIME").is_ok();
+    let t_lut = if notime { 0.0 } else { time_mask(1)? };
+    let t_thr = if notime { 0.0 } else { time_mask(3)? - t_lut };
+    let t_scn = if notime { 0.0 } else { time_mask(7)? - time_mask(3)? };
+    let best = if notime { 0.0 } else { time_mask(7)? };
     println!("  stages: lut {t_lut:.3} ms/token, thresholds {t_thr:.3}, scan {t_scn:.3} (fixed {:.3})",
         t_lut + t_thr);
+    if std::env::var("CAPTURE").map(|s| s == "0").unwrap_or(false) {
+        println!("capture skipped (CAPTURE=0)");
+        return Ok(());
+    }
 
     // Capture one token at a time: sel/cnt are per-token buffers, so a batched
     // pass leaves only the last token's selection on the device. (That bug cost
@@ -366,11 +384,16 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
         }
     }
     let union = tot as f64 / keys as f64;
-    println!("scan: {:.3} ms/token at {}K keys (best of 4) = {:.1} GB/s of codes; union {:.3}% \
-              ({} keys/head/visit over {} pairs)", best, d.nmax / 1000,
-        (NKV * d.nmax * 8) as f64 / best / 1e6, 100.0 * union, tot / (d.nt * NKV), d.nt * NKV);
-    println!("  projected at 500K, 8 layers (256 MB of codes): {:.2} ms/token",
-        best * (500_000.0 / d.nmax as f64) * (8.0 / 1.0));
+    if notime {
+        println!("union {:.3}% ({} keys/head/visit over {} pairs; timing skipped)",
+            100.0 * union, tot / (d.nt * NKV), d.nt * NKV);
+    } else {
+        println!("scan: {:.3} ms/token at {}K keys (best of 4) = {:.1} GB/s of codes; union {:.3}% \
+                  ({} keys/head/visit over {} pairs)", best, d.nmax / 1000,
+            (NKV * d.nmax * 8) as f64 / best / 1e6, 100.0 * union, tot / (d.nt * NKV), d.nt * NKV);
+        println!("  projected at 500K, 8 layers (256 MB of codes): {:.2} ms/token",
+            best * (500_000.0 / d.nmax as f64) * (8.0 / 1.0));
+    }
 
     let mut buf = Vec::new();
     buf.extend_from_slice(b"GPSEL1\0\0");
@@ -389,8 +412,84 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     Ok(())
 }
 
-fn sel_bench(pqpath: &str, n_keys: usize) -> Result<()> {
+// One token, every intermediate dumped: LUT, thresholds, per-chunk counts and
+// the raw selection slots. This is the instrument the selector was missing - the
+// union fraction cannot tell a right-keyed selector from a wrong-keyed one.
+fn sel_debug(dir: &str, pqpath: &str, outdir: &str, t: usize) -> Result<()> {
     let gpu = Gpu::new()?;
+    let d = Sel::load(dir);
+    let pq = load_pq(pqpath);
+    let n = d.valid[t];
+    let ch = n.div_ceil(CHUNK);
+    let nch_all = d.nmax.div_ceil(CHUNK);
+    println!("GPU: {}", gpu.name);
+    println!("token {t}: n={n} ch={ch} nmax={}", d.nmax);
+    std::fs::create_dir_all(outdir)?;
+
+    let us = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_DST
+        | vk::BufferUsageFlags::TRANSFER_SRC;
+    let qb = gpu.create_buffer((d.q.len() * 4) as u64, us, false)?;
+    let biasb = gpu.create_buffer((d.bias.len() * 4) as u64, us, false)?;
+    let idxb = gpu.create_buffer((d.idx.len() * 4) as u64, us, false)?;
+    let wht = gpu.create_buffer((pq.whiten.len() * 4) as u64, us, false)?;
+    let cent = gpu.create_buffer((pq.cent.len() * 4) as u64, us, false)?;
+    let mub = gpu.create_buffer((pq.mean.len() * 4) as u64, us, false)?;
+    let codes = gpu.create_buffer((pq.codes.len() * 4) as u64, us, false)?;
+    let lut = gpu.create_buffer((NH * (8 * 256 + 1) * 4) as u64, us, false)?;
+    let thr = gpu.create_buffer((NH * 4) as u64, us, false)?;
+    let selb = gpu.create_buffer((NKV * nch_all * CHUNK * 4) as u64, us, false)?;
+    let cntb = gpu.create_buffer((NKV * nch_all * 4) as u64, us, false)?;
+    gpu.upload(&qb, bytemuck::cast_slice(&d.q))?;
+    gpu.upload(&biasb, bytemuck::cast_slice(&d.bias))?;
+    gpu.upload(&idxb, bytemuck::cast_slice(&d.idx))?;
+    gpu.upload(&wht, bytemuck::cast_slice(&pq.whiten))?;
+    gpu.upload(&cent, bytemuck::cast_slice(&pq.cent))?;
+    gpu.upload(&mub, bytemuck::cast_slice(&pq.mean))?;
+    gpu.upload(&codes, bytemuck::cast_slice(&pq.codes))?;
+
+    let plut = gpu.pipe(PQ_LUT_SPV, 5, 24)?;
+    gpu.bind(&plut, &[&qb, &wht, &cent, &mub, &lut]);
+    let pthr = gpu.pipe(PQ_THRESH_SPV, 5, 36)?;
+    gpu.bind(&pthr, &[&codes, &lut, &idxb, &biasb, &thr]);
+    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
+    gpu.bind(&pscn, &[&codes, &lut, &idxb, &biasb, &thr, &selb, &cntb]);
+
+    let lp = LutPush { n_split: 8, ksub: 256, dim: 16, hd: 128, scale: d.scale,
+                       qbase: (t * NH * HD) as u32 };
+    let frac_v: f32 = std::env::var("FRAC").ok().and_then(|s| s.parse().ok()).unwrap_or(FRAC);
+    let scan_mode: u32 = std::env::var("MODE").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let tp = ThrPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
+        stride: STRIDE as u32, t: t as u32, nkv_t: d.nkv_t as u32, frac: frac_v };
+    let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
+        n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: scan_mode };
+    gpu.run(|cmd| {
+        gpu.dispatch(cmd, &plut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &pthr, bytemuck::bytes_of(&tp), (NH as u32, 1, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, ch as u32, 1));
+        gpu.barrier(cmd);
+    })?;
+
+    let l = gpu.download(&lut, (NH * 2049 * 4) as u64)?;
+    let th = gpu.download(&thr, (NH * 4) as u64)?;
+    let c = gpu.download(&cntb, (NKV * nch_all * 4) as u64)?;
+    let s = gpu.download(&selb, (NKV * nch_all * CHUNK * 4) as u64)?;
+    std::fs::write(format!("{outdir}/lut.bin"), &l)?;
+    std::fs::write(format!("{outdir}/thr.bin"), &th)?;
+    std::fs::write(format!("{outdir}/cnt.bin"), &c)?;
+    std::fs::write(format!("{outdir}/sel.bin"), &s)?;
+    std::fs::write(format!("{outdir}/dbg-meta.txt"), format!("t={t}\nn={n}\nch={ch}\nnmax={}\nfrac={frac_v}\nn_chunks={nch_all}\n", d.nmax))?;
+    let tf: Vec<f32> = th.chunks_exact(4).map(|x| f32::from_le_bytes(x.try_into().unwrap())).collect();
+    println!("thr[0..6] = {:.6?}", &tf[..6]);
+    let cf: Vec<u32> = c.chunks_exact(4).map(|x| u32::from_le_bytes(x.try_into().unwrap())).collect();
+    let tot: u32 = (0..NKV).map(|kv| cf[kv * nch_all..][..ch].iter().sum::<u32>()).sum();
+    println!("union {tot} / {} = {:.3}%", n * NKV, 100.0 * tot as f64 / (n as f64 * NKV as f64));
+    println!("wrote {outdir}/{{lut,thr,cnt,sel}}.bin");
+    Ok(())
+}
+
+fn sel_bench(pqpath: &str, n_keys: usize) -> Result<()> {    let gpu = Gpu::new()?;
     println!("GPU: {}", gpu.name);
     let pq = load_pq(pqpath);
     let nmax = pq.codes.len() / (NKV * 2);
@@ -436,7 +535,9 @@ fn sel_bench(pqpath: &str, n_keys: usize) -> Result<()> {
     gpu.bind(&pscn, &[&codes, &lutb, &idxb, &biasb, &thr, &selb, &cntb]);
     let mut sp = ScanPush { n_keys: n_keys as u32, nmax: nm as u32, n_heads: NH as u32,
         n_chunks: n_chunks as u32, t: 0, nkv_t: n_keys as u32, mode: 0 };
-    sp.mode = std::env::var("NOLUT").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+    sp.mode = std::env::var("MODE").ok().and_then(|s| s.parse().ok())
+        .or_else(|| std::env::var("NOLUT").ok().and_then(|s| s.parse().ok()))
+        .unwrap_or(0);
     let bytes = (NKV * n_keys * 8) as f64;
     println!("one layer-visit: {:.1} MB of codes, {} workgroups of 128", bytes / 1e6,
         NKV * n_chunks);
@@ -629,4 +730,6 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
     }
     Ok(())
 }
+
+
 

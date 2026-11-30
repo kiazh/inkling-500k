@@ -30,6 +30,11 @@ use std::env;
 use std::fmt::Write as _;
 use std::fs;
 
+// The selector score function lives in exactly one place (`pqref.rs`) so the
+// analyzer and the GPU-pipeline emulator cannot drift apart.
+#[path = "../pqref.rs"]
+mod pqref;
+
 const NQ: usize = 128;
 const NH: usize = 24;
 const NKV: usize = 8;
@@ -350,14 +355,7 @@ fn jacobi_eig(a: &mut [f64], n: usize) -> (Vec<f64>, Vec<f64>) {
     (vals, v)
 }
 fn apply_mat(m: &[f64], n: usize, x: &[f32], out: &mut [f32]) {
-    for i in 0..n {
-        let mut s = 0.0f64;
-        let row = &m[i * n..i * n + n];
-        for k in 0..n {
-            s += row[k] * x[k] as f64;
-        }
-        out[i] = s as f32;
-    }
+    pqref::apply_mat(m, n, x, out);
 }
 fn train_pq(kh: &[f32], n: usize, nsplit: usize, bits: u32, stride: usize, iters: usize) -> Vec<f32> {
     let dim = DIM / nsplit;
@@ -611,6 +609,7 @@ fn load_pq(nmax: usize, dir: &str) -> Option<Pq> {
     eprintln!("pq cache loaded");
     Some(Pq { bits, cent, codes, whiten, mean })
 }
+#[allow(clippy::too_many_arguments)]
 fn pq_scores(
     pq: &Pq,
     q: &[f32],
@@ -623,37 +622,10 @@ fn pq_scores(
     lut: &mut [f32],
     out: &mut [f32],
 ) {
-    let mut qt = [0.0f32; DIM];
-    apply_mat(&pq.whiten[kv * DIM * DIM..][..DIM * DIM], DIM, q, &mut qt);
-    let dim = 16usize;
+    assert_eq!(kv, head / 3);
     let ksub = pq.ksub();
-    for s in 0..8 {
-        let qs = &qt[s * dim..][..dim];
-        let cb = &pq.cent[(kv * 8 * ksub + s * ksub) * dim..][..ksub * dim];
-        for c in 0..ksub {
-            let cv = &cb[c * dim..][..dim];
-            let mut acc = 0.0f32;
-            for d in 0..dim {
-                acc += qs[d] * cv[d];
-            }
-            lut[s * ksub + c] = scale * acc;
-        }
-    }
-    let mut mdot = 0.0f32;
-    let mu = &pq.mean[kv * DIM..][..DIM];
-    for d in 0..DIM {
-        mdot += qt[d] * mu[d];
-    }
-    mdot *= scale;
-    let codes = &pq.codes[kv];
-    for j in 0..n {
-        let mut acc = mdot + bias[idx[j] as usize + 1025 * head];
-        let base = j * 8;
-        for s in 0..8 {
-            acc += lut[s * ksub + codes[base + s] as usize];
-        }
-        out[j] = acc;
-    }
+    pqref::pq_scores(&pq.cent, &pq.codes[kv], &pq.whiten, &pq.mean, ksub,
+                     q, n, bias, idx, scale, head, lut, out);
 }
 
 // ---------------- evaluation ----------------
