@@ -1,0 +1,125 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific factual question about the text. I need to find who suggested to Prince Vasili that Anatole should marry Princess Mary<|end_message|><|message_model|><|content_text|>Anna Pavlovna Scherer Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkonskaya Princess Bolkon
+```
+
+- question 36 tokens, answer 320; TTFT 2363 ms
+- decode 19.10 s = 16.70 tok/s; p50 57 ms, p95 60 ms
+- cache: hits 134602, misses 2102, evictions 1382, cold 5137.22 MB (14.39 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.82 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user is asking a specific factual question about the text. I need to find who fetched the little Princess Bolkon Bolkonskaya's work<|end_message|><|message_model|><|content_text|>The little Princess Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bol
+```
+
+- question 38 tokens, answer 320; TTFT 2416 ms
+- decode 19.81 s = 16.11 tok/s; p50 58 ms, p95 60 ms
+- cache: hits 135829, misses 1643, evictions 1643, cold 3961.16 MB (11.03 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.82 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user is asking a factual question from the text. I need to find Count Bezukhov's death location.
+
+Looking at the text: "<|end_message|><|message_model|><|content_text|>Count Bezukhov was dying in Moscow. The text says: "This stout young man was an illegitimate son of Count Bezukhov, a well-known grandee of Catherine's time who now lay dying in Moscow."<|end_message|><|content_model_end_sampling|>
+```
+
+- question 27 tokens, answer 87; TTFT 1923 ms
+- decode 0.00 s = inf tok/s; p50 62 ms, p95 67 ms
+- cache: hits 41803, misses 1589, evictions 1589, cold 3772.71 MB (32.81 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.82 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user asks: In which city did Anna Pavlovna's opening soiree take place?
+
+We need answer based on the provided text. Need inspect<|end_message|><|message_model|><|content_text|>The opening soiree took place in Petersburg. Anna Pavlovna's reception is Anna Pavlovna's drawing-room reception in St. Petersburg, and the text repeatedly situates the scene there (e.g., Anna Pavlovna's drawing room, the ambassador's fete, and Prince Vasili's daughter Hel Helene's Princess Bolkonskaya, etc.).<|end_message|><|content_model_end_sampling|>
+```
+
+- question 33 tokens, answer 125; TTFT 2326 ms
+- decode 0.00 s = inf tok/s; p50 62 ms, p95 68 ms
+- cache: hits 58245, misses 2043, evictions 2043, cold 4816.14 MB (30.29 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.82 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks a factual question from the text: "Anatole Anatole cost Prince Vasili eachAnatole Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas<|end_message|><|message_model|><|content_text|>Anatole Anatole cost Prince Vasili forty thousand rubles a year.
+
+The text says Prince Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas
+```
+
+- question 29 tokens, answer 320; TTFT 2054 ms
+- decode 19.97 s = 15.98 tok/s; p50 57 ms, p95 65 ms
+- cache: hits 132692, misses 1324, evictions 1324, cold 3184.22 MB (9.10 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.82 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user is asking a specific factual question about the text: "How old was Pierre when he returned to Moscow from abroad? Pierre at the age of ten<|end_message|><|message_model|><|content_text|>Pierre was twenty years old when he returned to Moscow from abroad. The text explicitly states: "Pierre at the age of ten had been sent abroad with an abbe as tutor, and had remained abroad until he was twenty."
+
+The passage Prince Andrew's conversation with Pierre is Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about Pierre's education and Prince Andrew's own Prince Andrew's remarks about
+```
+
+- question 29 tokens, answer 320; TTFT 2006 ms
+- decode 19.35 s = 16.48 tok/s; p50 58 ms, p95 62 ms
+- cache: hits 132012, misses 2004, evictions 2004, cold 4843.76 MB (13.84 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.82 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user is asking a factual question about the text. I need to find the illegitimate son of Count Bezuk Bezuk Bezuk Bezuk Be<|end_message|><|message_model|><|content_text|>The illegitimate son of Count Bezuk Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be Be
+```
+
+- question 30 tokens, answer 320; TTFT 1925 ms
+- decode 18.95 s = 16.83 tok/s; p50 57 ms, p95 60 ms
+- cache: hits 133122, misses 1278, evictions 1278, cold 3080.04 MB (8.78 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.83 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user is asking a factual question about the text Leo Tolstoy's War and Peace. Need answer who Prince Andrew Bolkonski's wife was<|end_message|><|message_model|><|content_text|>Prince Andrew Bolkonski's wife was PrinLise Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkon Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage, Prince Andrew's wife is Princess Bolkonskaya Princess Bolkonskaya, Princess Bolkonskaya's husband Prince Andrew Bolkonski. In the passage,
+```
+
+- question 28 tokens, answer 320; TTFT 1789 ms
+- decode 19.31 s = 16.52 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 130985, misses 2647, evictions 2647, cold 6208.77 MB (17.79 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.83 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The vicomte. Need answer who told the story of the Duc d'Enghien at Anna Pavlovna's soiree. Need inspect text<|end_message|><|message_model|><|content_text|>The vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicomte Vicom
+```
+
+- question 39 tokens, answer 320; TTFT 2464 ms
+- decode 19.10 s = 16.70 tok/s; p50 57 ms, p95 60 ms
+- cache: hits 136016, misses 1840, evictions 1840, cold 4478.15 MB (12.44 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.83 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user asks to summarize the conversation between Prince Andrew and Pierre in Prince Andrew's study. Need answer based on provided text. Need be careful: The conversation<|end_message|><|message_model|><|content_text|>Prince Andrew is resting in Pierre's study Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre Pierre
+```
+
+- question 32 tokens, answer 320; TTFT 2035 ms
+- decode 18.98 s = 16.81 tok/s; p50 57 ms, p95 60 ms
+- cache: hits 134007, misses 1161, evictions 1161, cold 2799.61 MB (7.93 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.83 GB
+
