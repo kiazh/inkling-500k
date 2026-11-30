@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500114, decode 64, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War War and Peace is by. The user provided a book War and Peace by Leo Leo Tolstoy. Need answer who wrote it. Need be careful: The provided text says "WAR WAR and Peace by Leo Leo Tolstoy/TolTolstoy." Actually user's prompt: "Who
+```
+
+- question 23 tokens, answer 64; TTFT 2164 ms
+- decode 5.64 s = 11.18 tok/s; p50 87 ms, p95 90 ms
+- cache: hits 31735, misses 1673, evictions 1049, cold 4015.73 MB (45.63 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 13.12 GB
+

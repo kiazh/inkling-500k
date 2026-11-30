@@ -9,18 +9,18 @@ budget heap 1: usage 0.00 GB budget 9.88 GB
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
   FFN weights: 7.56 GB, streamed per layer mode
-  chain ready 3.7 s, allocated 3.96 GB
+  chain ready 1.9 s, allocated 3.96 GB
   bank plan: pin 4.15 GB, tail 16 slots/layer 0.94 GB, host store 3.41 GB
-  bank: 4 / 24 layers, host store 0.49 GB, 4 s
-  bank: 8 / 24 layers, host store 0.98 GB, 7 s
-  bank: 12 / 24 layers, host store 1.58 GB, 9 s
-  bank: 16 / 24 layers, host store 2.04 GB, 11 s
-  bank: 20 / 24 layers, host store 2.78 GB, 14 s
-  bank: 24 / 24 layers, host store 3.41 GB, 16 s
-  bank ready: 3.41 GB host store written, 16 s
+  bank: 4 / 24 layers, host store 0.49 GB, 2 s
+  bank: 8 / 24 layers, host store 0.98 GB, 4 s
+  bank: 12 / 24 layers, host store 1.58 GB, 6 s
+  bank: 16 / 24 layers, host store 2.04 GB, 7 s
+  bank: 20 / 24 layers, host store 2.78 GB, 10 s
+  bank: 24 / 24 layers, host store 3.41 GB, 11 s
+  bank ready: 3.41 GB host store written, 11 s
   two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
   two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
-  total setup 19.4 s, allocated 12.52 GB
+  total setup 13.3 s, allocated 12.52 GB
 == loading srv30 (499995 tokens) ==
   checkpoint srv30: source stride 500507, target stride 500114, n_keys 499995
 Error: C:\Users\kiash\inkling-500k\results\raw\prefill-chain\kv48-srv30-s00.bin predates the KV WHT rotation (basis 0); re-prefill it

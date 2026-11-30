@@ -1,5 +1,5 @@
-KV basis: 0 (none, legacy q4)
-answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 doc_turn false
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
 == serve-500k: 1 questions, doc 499995, max_keys 500114, decode 64 ==
 device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
 device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
@@ -9,23 +9,24 @@ budget heap 0: usage 0.00 GB budget 7.82 GB
 budget heap 1: usage 0.00 GB budget 9.88 GB
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
+  chain ready 6.3 s, allocated 3.96 GB
   FFN weights: 7.56 GB, streamed per layer mode
-  chain ready 4.7 s, allocated 3.96 GB
-  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
-  bank: 4 / 24 layers, host store 0.57 GB, 3 s
-  bank: 8 / 24 layers, host store 1.14 GB, 5 s
-  bank: 12 / 24 layers, host store 1.85 GB, 8 s
-  bank: 16 / 24 layers, host store 2.39 GB, 10 s
-  bank: 20 / 24 layers, host store 3.21 GB, 12 s
-  bank: 24 / 24 layers, host store 4.00 GB, 25 s
-  bank ready: 4.00 GB host store written, 25 s
+  bank plan: pin 4.15 GB, tail 16 slots/layer 0.94 GB, host store 3.41 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.49 GB, 8 s
+  bank: 8 / 24 layers, host store 0.98 GB, 18 s
+  bank: 12 / 24 layers, host store 1.58 GB, 20 s
+  bank: 16 / 24 layers, host store 2.04 GB, 22 s
+  bank: 20 / 24 layers, host store 2.78 GB, 24 s
+  bank: 24 / 24 layers, host store 3.41 GB, 26 s
+  bank ready: 3.41 GB host store written, 26 s
   two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
   two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
-  total setup 29.7 s, allocated 13.11 GB
+  total setup 33.5 s, allocated 12.52 GB
 == loading srv30 (499995 tokens) ==
   checkpoint srv30: source stride 500507, target stride 500114, n_keys 499995
-  checkpoint srv30: 2621.82 MB in 9.3 s
-  allocated 13.11 GB total; host store 4.00 GB; device-local ~9.12 GB
+  checkpoint srv30: 2621.82 MB in 7.0 s
+  allocated 12.52 GB total; host store 3.41 GB; device-local ~9.12 GB
 
 == q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
 m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
@@ -53,7 +54,7 @@ serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
   logits-hash step 20 837d918a4bf7447f argmax 200001
   logits-hash step 21 b7d3364083cef41e argmax 200008
   logits-hash step 22 46d4c1dffe977993 argmax 371
-  question prefill 23 tok: TTFT 2212 ms, first answer tok 371
+  question prefill 23 tok: TTFT 1984 ms, first answer tok 371
   logits-hash step 23 115e601857e0d717 argmax 150409
   logits-hash step 24 1db8e8edfbe413ba argmax 171960
   logits-hash step 25 6ba88591c922651d argmax 150180
@@ -64,7 +65,7 @@ serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
   logits-hash step 30 dc62629f51ae4114 argmax 152578
   logits-hash step 31 ec52e69fd1c3b2a4 argmax 149880
   logits-hash step 32 8b11fff0ffe5c3fd argmax 188541
-  decode 10/64: 77.7 ms, rec 3.9 ms, 11.39 tok/s mean, cold 61.8 MB/tok
+  decode 10/64: 77.5 ms, rec 1.4 ms, 12.08 tok/s mean, cold 58.9 MB/tok
   logits-hash step 33 06081a921d6c500a argmax 149910
   logits-hash step 34 e7355b20462d0aef argmax 186501
   logits-hash step 35 1414ce020fddbccb argmax 220
@@ -97,7 +98,7 @@ serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
   logits-hash step 62 2c77c05d394e05a1 argmax 186501
   logits-hash step 63 94e305165eed74d4 argmax 186501
   logits-hash step 64 268da2c010fed045 argmax 186501
-  decode 42/64: 77.1 ms, rec 3.7 ms, 11.67 tok/s mean, cold 43.0 MB/tok
+  decode 42/64: 76.6 ms, rec 1.4 ms, 12.17 tok/s mean, cold 47.9 MB/tok
   logits-hash step 65 1181baee38a6259a argmax 186501
   logits-hash step 66 d816f3defb9f0d25 argmax 186501
   logits-hash step 67 e3b3f57239e46567 argmax 186501
@@ -119,10 +120,11 @@ serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
   logits-hash step 83 82473e012c006078 argmax 186501
   logits-hash step 84 d12b0fed5c75c6f2 argmax 186501
   logits-hash step 85 e8ed73f7ada9e003 argmax 186501
-  decode 63/64: 76.1 ms, rec 4.4 ms, 11.87 tok/s mean, cold 33.4 MB/tok
+  decode 63/64: 76.2 ms, rec 1.4 ms, 12.34 tok/s mean, cold 37.1 MB/tok
   logits-hash step 86 a03a0e11e6e7e9a2 argmax 186501
-  answer 64 tok (63 decode after the first) in 5.31 s = 11.87 tok/s; p50 79 ms p95 85 ms
+  answer 64 tok (63 decode after the first) in 5.10 s = 12.34 tok/s; p50 78 ms p95 82 ms
   commands/token: dispatch 2896 barrier 1875 (skipped empty 45) copy 89
-  cache: hits 32199 misses 1209 evictions 585 cold 2904.95 MB (33.01 MB/tok)
-transcript: C:\Users\kiash\inkling-500k\results\raw\combined-ab\a1.txt
+  cache: hits 32077 misses 1331 evictions 947 cold 3228.43 MB (36.69 MB/tok)
+  cache (answer path, 65 forwards): hits 24263 misses 697 evictions 697 cold 1704.42 MB (26.22 MB/tok, hit 97.21%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\combined-ab\A1.txt
 The user asks who War War and Peace War and Peace by Leo Tolstoy. Need answer who War and Peace was written by. War and War and Peace is Leo Tolstoy Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo

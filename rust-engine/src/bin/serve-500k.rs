@@ -3360,9 +3360,14 @@ fn tail_slots() -> usize {
         // The fused one-pass attention is the default: it reads K and V once and
         // never materialises the 48 MB score plane. `--scoreplane` keeps the
         // old two-pass path for A/B; `--fused` still selects the default.
+        // Two-pass attention is the default. The fused one-pass kernel measured
+        // 2.54 vs 3.12 ms/visit in the bench (cos 1.0) but 87 vs 77 ms p50 in the
+        // real 500K graph on 2026-11-30 -- a 10 ms regression. It stays behind
+        // `--fused` until its in-graph occupancy is explained. `--scoreplane` is
+        // kept as an explicit alias for the default so old A/B scripts still run.
         let mut attn_mode: u8 = if no_fast_req { 0 }
-            else if flag(&args, "--scoreplane") { 2 }
-            else if flag(&args, "--fast1") { 1 } else { 3 };
+            else if flag(&args, "--fused") { 3 }
+            else if flag(&args, "--fast1") { 1 } else { 2 };
         let mut fast_report = String::from("not checked");
         if attn_mode > 0 && !skip_check {
             let check_token = doc_ids[16384];
