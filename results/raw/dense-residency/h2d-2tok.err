@@ -74,13 +74,13 @@ serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
   logits-hash step 21 094d633af1e7af77 argmax 200008
   h2d step 22: upload +0 bytes in 0 calls (cumulative 7188513264 bytes), host-src cmd_copy +9216 bytes, host-dst cmd_copy +800252 bytes, d2h +0 bytes
   logits-hash step 22 f19c5c33592a12b6 argmax 371
-  question prefill 23 tok: TTFT 1781 ms, first answer tok 371
+  question prefill 23 tok: TTFT 1780 ms, first answer tok 371
   h2d step 23: upload +0 bytes in 0 calls (cumulative 7188513264 bytes), host-src cmd_copy +9216 bytes, host-dst cmd_copy +800252 bytes, d2h +0 bytes
   logits-hash step 23 58f580d65cb488f1 argmax 150409
-  decode 1/2: 67.2 ms, rec 1.4 ms, 12.33 tok/s mean, cold 72.1 MB/tok
+  decode 1/2: 67.7 ms, rec 1.7 ms, 12.17 tok/s mean, cold 72.1 MB/tok
   h2d step 24: upload +0 bytes in 0 calls (cumulative 7188513264 bytes), host-src cmd_copy +0 bytes, host-dst cmd_copy +0 bytes, d2h +0 bytes
   logits-hash step 24 f0d57b54b4086a42 argmax 171960
-  answer 2 tok (1 decode after the first) in 0.08 s = 11.89 tok/s; p50 67 ms p95 67 ms
+  answer 2 tok (1 decode after the first) in 0.08 s = 11.84 tok/s; p50 68 ms p95 68 ms
   commands/token: dispatch 2912 barrier 1915 (skipped empty 45) copy 89
   cache: hits 8832 misses 768 evictions 168 cold 1850.81 MB (71.19 MB/tok)
   cache (answer path, 3 forwards): hits 1106 misses 46 evictions 31 cold 112.31 MB (37.44 MB/tok, hit 96.01%)

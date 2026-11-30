@@ -10,9 +10,10 @@ not a host stream.
 ## Build
 
 - repo base: `e88488d` (master at 08:39)
-- probe commit: `c598d04` (branch `dense-residency`, merged to master)
-- binary: `wt-resident/rust-engine/target-serve/release/serve-500k.exe`
-- rebuilt after the rebase; the numbers below reproduce the 5d650a7 build
+- probe commits: `c598d04` (counters + report), `306f9b7` (per-buffer memtype)
+- binary: `rust-engine/target-serve/release/serve-500k.exe`, rebuilt at `306f9b7`
+- all three token runs (5d650a7 build, c598d04, 306f9b7) measured 0 upload
+  bytes in 0 calls and the same logits hashes
 
 ## Commands
 
