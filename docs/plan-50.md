@@ -83,3 +83,22 @@ If all overhead were removed at today's effective bandwidth the token would be 4
 Not necessarily 50. But: **no unmeasured term left in the 60 ms table**, and at least one of
 {score plane, AM selection, barriers, gather} landed and measured. Then the equation is
 re-evaluated with real numbers, and the next term is attacked.
+
+## GPU arbitration (learned the hard way)
+
+Multiple agents run overnight against one 10 GB card. Three separate `build_bank` attempts
+died with `in use 12.28 GB` because a stray `llama-server` held **7.88 GB**. Rules:
+
+1. **Before claiming the card**, check for live processes, not markers:
+   `Get-Process | ? { $_.ProcessName -match 'llama|prefill|serve-500k|graph48' }`
+   A `.gpu-owner-*` marker with no process attached is **stale** — delete it.
+2. **`llama-server` must never be left running.** It is not part of any measurement here and
+   it takes 7.9 GB. Kill it the moment it is seen.
+3. The full-bank decode graph needs **~10 GB device + ~10 GB host**. Anything else resident
+   (a prefill, a server, a second agent) makes it die in `build_bank`, not slowly — it dies.
+   So long prefill jobs and token-level decode timing must be **serialised**, not overlapped.
+4. Prefer the small-context A/B (one visit, layer-5 cache) for kernel work; it needs a
+   fraction of the memory and answers the same question. Reserve the full-bank run for
+   end-to-end confirmation, alone on the card.
+5. Record every measurement's device usage in the raw log, so a contended run is identifiable
+   after the fact and never mistaken for a clean one.
