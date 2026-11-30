@@ -459,6 +459,7 @@ representation must attack the weight path itself, and the candidates are:
 | fused attention | 71 vs 78 (-7 ms), order-independent | **rejected: 16K QA 7/10 vs 10/10** (k02,k07,k10); the 500K greedy divergence at word 9 was the symptom |
 | sparse KV | pq88w 5.5% at 12% union | quality-blocked; oracle chunk 7.7, CISA 12.4, Razor no-go |
 | fast kernels | 8.6 ms | 9/10 vs 10/10 at the standard seed; rule keeps off |
+| SWA ring | **79 vs 79 ms** | bit-exact 64/64 steps, QA 10/10, **no measurable time win**; branch `swa-ring`, not merged |
 | bytes/token | **8.35 GB** | 124.6 GB/s = 39% of 320 |
 
 **The 50 tok/s arithmetic with this model.** The weight bytes alone are
