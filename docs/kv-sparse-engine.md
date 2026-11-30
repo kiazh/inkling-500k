@@ -111,7 +111,28 @@ because a worse selector drops more mass and sharpens more. Use margin to tune f
 and the QA gate to choose a selector. `p_tail` (10.1% of the answer mass is a mean vector,
 not keys) is the sparse path's real perturbation and must be read beside the margin.
 
-## 5. Where the gates stand
+## 6. Token arithmetic (projected from measured pieces, not measured end to end)
+
+Bytes per token with the sparse path, from the components that are measured:
+
+| component | GB/token |
+|---|---:|
+| non-KV path (weights + experts, measured 39.6 ms) | 3.23 |
+| sparse KV read (11.34% union, 8 visits) | 0.581 |
+| pq88w sketch, 8 global layers x 32 MB | 0.256 |
+| **total** | **4.07** |
+
+Dense KV is 5.12 GB, so this is 8.35 → 4.07 GB/token, near the plan's 3.8 GB; the sketch
+adds 0.256 GB the plan did not carry. At the measured rates the token is
+**39.6 (non-KV) + 11.1 (sparse attention) = 50.7 ms = 19.7 tok/s**, against
+20.3 + 39.6 = 59.9 ms = 16.7 tok/s with dense KV. That is **+3.0 tok/s at 500K**.
+
+It is not bandwidth-bound: 4.07 GB in 50.7 ms is an effective 80 GB/s, **25% of peak**, so
+the plan's form `tok/s = 320 x efficiency / bytes` only reaches 30-40 ms once the 39.6 ms
+non-KV path is attacked. The KV work has taken 8.35 GB down to 4.07 GB; the binding term is
+now squarely the non-KV 39.6 ms, exactly as the charter says.
+
+## 7. Where the gates stand
 
 | gate | target | measured | status |
 |---|---|---|---|
