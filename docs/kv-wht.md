@@ -104,6 +104,19 @@ failing IDs were k01, k02, k06, k10; the gate run's were k06 and k10. The answer
 marginal loops, so the exact failing set moves between samples, but the pass count is
 6/10 twice against 9-10/10.
 
+The cleanest single regression is k06 ("How old was Pierre when he returned to Moscow
+from abroad?"), where the baseline retrieves the age and the WHT path does not:
+
+```
+baseline: ... The little princess ... He was twenty.<|end_message|>
+WHT:      ... Pierre has been educated abroad, but the novel does not state an exact
+          age for him at that moment. ...
+```
+
+A 4.23% mean output error is not a retrieval-rank guarantee: the rotated q4 changes the
+score of a marginal key enough to lose the fact. That is the missing instrument; the
+storage error never measured rank.
+
 **Decision: the rotation is held back (default `--no-wht`).** A proxy win of -33% mean
 storage error that costs 3-4 QA points is a regression; the metric was the wrong
 instrument. This is the same trap as the selector pages: the mean improved and the task
