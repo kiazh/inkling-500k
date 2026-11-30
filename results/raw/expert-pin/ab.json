@@ -1,0 +1,40 @@
+{
+ "base": {
+  "questions": 8,
+  "forwards": 1032,
+  "hits": 384209,
+  "misses": 12079,
+  "evictions": 12066,
+  "hit_pct": 96.95196422803618,
+  "cold_mb": 28215.63,
+  "cold_mb_tok": 27.340726744186046,
+  "p50_mean": 85.7125,
+  "p50_med": 85.75,
+  "p95_mean": 88.7375,
+  "ms_per_tok": 95.79492187500001,
+  "tok_s": 10.438966705405019
+ },
+ "new": {
+  "questions": 8,
+  "forwards": 1032,
+  "hits": 392284,
+  "misses": 4004,
+  "evictions": 3865,
+  "hit_pct": 98.98962370801034,
+  "cold_mb": 10272.43,
+  "cold_mb_tok": 9.95390503875969,
+  "p50_mean": 83.975,
+  "p50_med": 84.0,
+  "p95_mean": 85.625,
+  "ms_per_tok": 93.96875,
+  "tok_s": 10.641835716661124
+ },
+ "greedy": null,
+ "answer_ids_equal": 8,
+ "answer_ids_compared": 8,
+ "cold_saved_mb_tok": 17.386821705426357,
+ "cold_saved_ms": 1.3799064845576474,
+ "measured_p50_delta_ms": 1.75,
+ "gate_cold_20mb": true,
+ "gate_2ms": false
+}

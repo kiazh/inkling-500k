@@ -4826,3 +4826,72 @@ sharpening over exact top-f still needs the 9/10 QA.
 
 Training: 0.39M params, 427 s (7.1 CPU-min) for the winning 8 B model; ~30 CPU-min for every
 rate and ablation. No GPU. Checkpoints: `sketch/opq-8x8-kv*.npz`, `sketch/opq-8x4-kv*.npz`.
+
+## 2026-11-30 03:40 - Expert pin from the served sampling distribution: cold gate pass, token gate not met at 5.0 GiB
+
+The 32K-greedy pin was the wrong calibration for sampled serving. Rebuilt it from a trace of
+the router we actually serve. No router change: the old and new arms produce **identical
+answer ids on all 8 prompts** (zero KL).
+
+TRACE. `serve-500k --trace-routes` (new, in `wt-expert-pin`) copies the router top-8 per
+visit; 500K `c30` (legacy q4, `--no-wht`), temp 0.6, top_p 1.0, 8 prompts x 128 decode.
+1,273 forwards, 1,032 answer-path, **1,955,328 selections**. Raw:
+`results/raw/expert-pin/baseline-sampled.trace`. A 16K sibling was only the smoke test; the
+500K checkpoint was used because routing depends on the 500K KV state.
+
+BANK BUG FOUND AND FIXED. `Gpu::create_buffer(host=true)` picked the first
+HOST_VISIBLE|HOST_COHERENT type, which is **DEVICE_LOCAL** on this driver. The 3.73 GB expert
+host store was therefore in VRAM: chain 3.70 + bank 5.37 + store 3.73 = 12.8 GB on 10.72 GB,
+which is why every 500K bank build died in `allocate ... type 1` (the 16K runs fit only
+because their chain is smaller). Preferring a non-device-local heap moves the store to
+system RAM, as the `expert_gather` PCIe path was designed for. After the fix, 5.0 GiB builds
+and runs at 500K. Commits in `wt-expert-pin`: `d89e33b` (INKLING_STAGING_MB), `0c8a2fb`
+(host-heap preference, INKLING_TAIL_SLOTS). Not yet on master.
+
+BANK. 5.0 GiB / 26 tail slots: pin 3.828 GB + tail 1.535 GB = **5.363 GB**; host store
+3.73 GB system RAM. Old-plan and new-plan bank bytes differ by 2 MB (fill slack); the trade
+is which experts are resident.
+
+MEASURED A/B (1,032 answer-path forwards, same prompts/sampler):
+
+| arm | hit | misses/tok | cold MB/tok | full-cache cold | p50 ms | p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| old 32K-greedy pin, traced | 96.95% | 11.7 | 27.34 | 28.60 | 85.8 | 88.7 |
+| new sampled pin, clean | **98.99%** | **3.9** | **9.95** | 11.95 | **84.0** | **85.6** |
+
+Cold gate <= 20 MB/token: **PASS** (9.95). Token gate >= 2 ms: **FAIL as measured**
+(p50 delta 1.75 ms; the baseline arm still carries ~0.2-0.3 ms of trace instrumentation,
+and the byte term is 17.39 MB / 12.6 GB/s = 1.38 ms). The 3.5 ms premise was a 4 GiB/16-tail
+bank at temp 0.7/0.9; the current 5.0 GiB/26 bank already reaches 96.95% / 27.34 MB before
+recalibration, so growing the bank took most of the mismatch term. At 5.0 GiB the pin is
+worth ~1.4 ms, not 3.5. It is free, so take it.
+
+RANKING, HELD-OUT (fit first 6 prompts, test last 2 whole prompts, 309 forwards):
+freq 98.20/16.30; freq x recency 98.23/16.07; freq/byte 98.42/15.21; marginal (tail-miss
+count) **98.51/14.66**; marginal/byte 98.45/15.87. Shipped: marginal raw. The rule is still a
+frequency count (visits that miss the 26-slot tail), corrected for the tail's marginal value.
+
+98% AT SAMPLING NEEDS NO EXTRA VRAM. Held-out sweep, 26 tail: 4.75 GiB 98.09%/18.64 MB;
+5.00 98.51/14.66; 5.25 98.84/11.34; 6.00 99.43/5.58; 7.00 99.80/2.00. The coverage goal is
+met at the bottom of the allowed range; more VRAM buys cold bytes only (5.25 GiB: -0.26 ms;
+6.0 GiB: -0.75 ms). This is not an entropy wall.
+
+SIMULATOR VALIDATION. Old plan: 96.80%/28.85 predicted vs 96.95%/27.34 measured. New plan:
+98.94%/10.42 predicted vs 98.99%/9.95 measured. Residual 0.05-0.15 pp / 0.5-1.5 MB.
+
+BLOCKED / HANDOVER. The clean-baseline arm (same bank, no trace) was started at 03:42:39 and
+killed at 03:44:06 when `wt-bisect` claimed the card (`.gpu-owner-bisect`, pid 4324); it
+produced 0 jsonl lines, so the A/B above uses the traced baseline with the 0.2-0.3 ms
+instrumentation caveat. The greedy arm (`--temp 0`) was not run. The merged-tree quality run
+(pid 11688) was never disturbed; one of our own build_bank runs wedged at 4/24 layers with no
+co-tenant and was stopped (pid 2568, restartable). Do not report the new pin's greedy from
+the old docs' 98.2-98.8%: that is the old pin.
+
+Docs: `docs/expert-pin.md`. Pin: `fixtures/serve-500k-sampled-expert-plan.txt`. Manifest:
+`results/raw/expert-pin/manifest.json`. Builder: `scripts/expert-pin.py`; runner:
+`scripts/expert-pin-run.ps1`; report: `scripts/expert-pin-report.py`. Raw:
+`results/raw/expert-pin/` (baseline-sampled, new-sampled, ab.json, pin-build.log, sweep.json).
+
+NEXT: clean baseline + greedy trace when the card is quiet; port the host-heap fix to master
+(it is the enabler for any 500K bank >= 4 GiB); then the bank-size lever when Attention
+Matching frees the KV bytes.

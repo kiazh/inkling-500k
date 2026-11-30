@@ -1,0 +1,116 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500197, decode 128, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## q_pierre — In Volume I, Part 1, what does Pierre Bezukhov do at Anna Pavlovna's soiree?
+
+```
+The user is asking a specific question about Volume I, Part Anatole Kuragin's "first night in Petersburg." Let Dolokhov and the young hussar officer (NicholasRostov? No—Pierre Pierre Bezuk Do lokDolokDolo do LokLokLok
+
+I need to answer based on volume I, AnnaPavlovna reception: Anna PavlovnaAnna Scherer's evening party at her home, Prince VasVasvasil Kuragin and his daughter HelHelhelene Princess BolPrinBolbol bolБол Бол BolBolbolбол болbolt. Pierre BeBe bePierre BeBe bebe
+```
+
+- question 42 tokens, answer 128; TTFT 3730 ms
+- decode 12.06 s = 10.53 tok/s; p50 84 ms, p95 86 ms
+- cache: hits 64261, misses 1019, evictions 410, cold 2560.90 MB (14.98 MB/tok)
+- KV +0.44 MB, end pos 500165; allocated 12.86 GB
+
+## q_austerlitz — Where is Prince Andrei Bolkonsky wounded, and in which battle?
+
+```
+The user is asking a specific question about the book: where Prince Andrew Andrei Bolkonsky wounded, and in which battle? Need answer based on text provided. Need inspect text carefully.
+
+We have full novel excerpts BOOK NINE etc but no direct explicit statement? Let's search memory from chapter list. In CHAPTER XXII of Book Six (1812-13): "Prince Andrew Bolkonsky wounded and Prince Andrew went to see Princess MaryPrincess Princess..." Need exact details.
+
+Text says in CHAPTER AusterAusterlitz, etc:
+- On October Kutuz BraunBraunau
+```
+
+- question 33 tokens, answer 128; TTFT 2906 ms
+- decode 12.05 s = 10.54 tok/s; p50 84 ms, p95 86 ms
+- cache: hits 60954, misses 870, evictions 855, cold 2253.09 MB (13.91 MB/tok)
+- KV +0.41 MB, end pos 500156; allocated 12.86 GB
+
+## q_rostov — How many children does Count Ilya Rostov have, and what are their names?
+
+```
+The user is asking how many children CountIlya Rostova has, and their names. LetPrincussing the document provided in the prompt (the Leo Tolstoy chapter) I need to recall facts from the text.
+
+FromCHAPTER XXII Princess Mary's letter: "I have a dear friend who..." Natasha is mentioned as little Petya's P etyPety and SonSon Sonya? Let me scanCHAPTER III of Book Six, etc. The RoRostovs CountIlya Rostova old count has children: PrinNatasha (Countess VerVer Ver vera), and maybe others.
+```
+
+- question 34 tokens, answer 128; TTFT 2984 ms
+- decode 12.03 s = 10.56 tok/s; p50 84 ms, p95 85 ms
+- cache: hits 61423, misses 785, evictions 785, cold 2037.02 MB (12.50 MB/tok)
+- KV +0.41 MB, end pos 500157; allocated 12.87 GB
+
+## q_summary — Summarize the central events of War and Peace in three sentences.
+
+```
+The user wants War 1812-1809 Napoleon's French army trying to invade Russia in the early wars against Emperor Alexander I, Prince Andrew bolBol Bolbolbols BolboltBolbolbolt bolBolt bold BOBOLboldBolshevik; but also possibly the plot of prince VasVas VasVasVasil KuraKuras Kiragen.
+
+War and War Peace is a novel by Leo Tolstoy War and Peace (1812-1809): The main events are Prince Andrew Bolk BolbolsBolBolbolbolt bolBolt bold bolsa Bolboltbols's duel with Dolokhov, the Russian army
+```
+
+- question 30 tokens, answer 128; TTFT 2632 ms
+- decode 12.01 s = 10.57 tok/s; p50 84 ms, p95 86 ms
+- cache: hits 59995, misses 677, evictions 677, cold 1750.70 MB (11.01 MB/tok)
+- KV +0.40 MB, end pos 500153; allocated 12.87 GB
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who wrote "War and Leo BOOK NINE.
+
+User wants a simple answer. Need War and Peace byLeoLeo Leo is author: Leo Tolstoy (Lev Tolstoi), anonymous? The prompt says War and Peace byleo Tolsto... in prompts maybeanonymous volunteer David Widger but actualWar chapter not needed now user asks who wrote it. Answer Lev LevToltol tolTol toltol levLev Tolstoy. Be concise.<|end_message|><|message_model|><|content_text|>War and Peace was written by Leo TolstoyLev Tolstoi (lev tolli톨toll tolk lev)
+
+Actually, the Warand Peace is a novel
+```
+
+- question 23 tokens, answer 128; TTFT 2025 ms
+- decode 12.02 s = 10.57 tok/s; p50 84 ms, p95 85 ms
+- cache: hits 57332, misses 652, evictions 652, cold 1687.41 MB (11.10 MB/tok)
+- KV +0.39 MB, end pos 500146; allocated 12.87 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+The Princess MaryPrincess MaryPrin PrinprincessMary chcountess Rostova's son BolBol Bol bol Prince Andrew Andrewbol Bol boldboldboltbolbolusbolsBolBoltBold boldPrince Nicholas and Sonya both? The user asks "Natasha Rostova at the1812.
+
+Need answer based on novel which character Natasha initially betrothed to, but at end of novel? Need recall LeoTolstoy's War and Princess MaryPrincess MaryRostovsRostov Prince Bol bolBol boldboldboltbolsbolbolBoltBold Bol bol boldPrince Nicholas Sonya bothSon Son sonson sonSon
+```
+
+- question 34 tokens, answer 128; TTFT 2979 ms
+- decode 11.98 s = 10.60 tok/s; p50 84 ms, p95 85 ms
+- cache: hits 61572, misses 636, evictions 636, cold 1632.50 MB (10.02 MB/tok)
+- KV +0.41 MB, end pos 500157; allocated 12.87 GB
+
+## q_quote — Quote the first sentence of the novel.
+
+```
+The user asks: "Quote the first sentence of the novel.<|end_message|><|message_model|><|content_thinking|>The user is asking for a specific quote from Leo Tolstoy's novel "War and Peace," which I have read in full context here. The first sentence of War and Anna Karenin... no, War and Peace (1812-AusterAusterlitz) — actually it's set during the Napoleonic1806 Russian army campaign with KutuzKut KututKut kutkut
+
+The novel "War and peace: Chapter I" - the very first sentence. Let me recall Leo Tolstoy's "W War war... The text of Anna
+```
+
+- question 25 tokens, answer 128; TTFT 2207 ms
+- decode 12.04 s = 10.55 tok/s; p50 84 ms, p95 86 ms
+- cache: hits 58006, misses 746, evictions 746, cold 1924.30 MB (12.50 MB/tok)
+- KV +0.39 MB, end pos 500148; allocated 12.87 GB
+
+## q_theme — What does the novel say about free will and history?
+
+```
+The user asks what the novel says about free will and human agency, in terms of history. Need answer based on provided excerpt/context (1802-1811? actually chapter NINE: 1808 - I1810). We need summarize themes from Leo Tolstoy's War and Peace, especially free will vs fate/history.
+
+Need be careful not overclaim beyond excerpt. ExRostov RostoNatasha SonSonya etc Princess Mary old BolBol bolbol Prince Andrew; Pierre Bezukhov, Dolokhov: about action and responsibility. We can explain through characters: Tolstoy's war novel denies
+```
+
+- question 28 tokens, answer 128; TTFT 2461 ms
+- decode 12.03 s = 10.56 tok/s; p50 84 ms, p95 86 ms
+- cache: hits 59172, misses 732, evictions 732, cold 1875.70 MB (11.95 MB/tok)
+- KV +0.40 MB, end pos 500151; allocated 12.87 GB
+
