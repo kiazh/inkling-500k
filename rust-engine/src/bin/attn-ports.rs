@@ -2448,6 +2448,9 @@ fn run_kv(    d: &Dump,
         });
     }
     write_kv_csv(&vres, outdir, &format!("{outname}-v.csv"));
+    if env::var("KVSUB").map(|v| v == "kv").unwrap_or(false) {
+        return;
+    }
     drop(vbuf);
 
     // C. joint: both sides quantised, at the axis pairs that matter for the decision.

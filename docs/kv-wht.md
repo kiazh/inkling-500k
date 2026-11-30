@@ -62,8 +62,8 @@ why the KIVI axis test and the rotation result are two views of the same fact.
 
 
 Both sides benefit and V benefits more (V-only 6.05% vs K-only 7.61%), which is consistent
-with V's larger quantisation error at q4 (per-token V is 1.67% vs K's 2.30% on the q4 dump;
-on the f16 dump the V side dominates the joint 8.14%).
+with V carrying the larger share of the joint q4 error on the f16 dump (8.14% for both sides
+together, against 1.89% for K alone and 2.27% for V alone on the q4 dump).
 
 End to end, pq88w selector (8 B/key) + union read at the stored format, 128K-dump queries:
 

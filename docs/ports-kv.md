@@ -54,19 +54,16 @@ and `read-selector.md` carry a correction notice; any bytes/token figure derived
 ## Verdict first
 
 1. **4 bits is the floor; bit depth is a dead end at 128K on this model.** K alone, V
-   exact, 100% union: q8 0.15%, q4 2.30%, q3 **7.07%**, q2 **10.89%** (best variants). The
+   exact, 100% union: q8 0.12%, q4 1.89%, q3 **6.52%**, q2 **9.26%** (best variants). The
    whole-pipeline gate is 4.82%; a 3-bit K exceeds it before V is quantised. Published
    2-bit quality (KIVI, KVQuant) is measured at 4K-13K; **no 500K 2-bit evidence exists
    anywhere**, and this is a 128K measurement of a 500K decision.
-2. **KIVI's per-channel K is the wrong axis for us, and per-token V does not survive the
-   union.** At 4 bits and equal bytes, K per-block-32 is **2.30%** vs per-channel **3.50%**
-   (1.5x). V per-token wins the *dense* average (**1.67%** at 66 B vs per-block **2.07%** at
-   72 B) but **loses in the union pipeline**: at a 20.7% union the pq88w + V-per-token
-   pipeline is **6.40%** vs **5.69%** for V-per-block, and the f16 end-to-end is 8.79% vs
-   8.17%. The union renormalisation weights the top keys, and their individual V error is
-   what survives, so the dense average is the wrong arbiter. Keep per-block V. The
-   mechanism for K is measured: channel energy is nearly uniform (top 1% = 2.6%), while the
-   per-(token, 32-dim block) magnitude has a 10.3% CV.
+2. **KIVI is wrong on both axes for us.** At 4 bits and equal bytes, K per-block-32 is
+   **1.89%** vs per-channel **3.15%** (1.7x); and per-token V, the port's other half, is
+   **2.53%** vs our per-block **2.27%**, so it loses on the dense average too — and in the
+   union pipeline it is 6.40% vs 5.69%. The mechanism is measured: channel energy is nearly
+   uniform (top 1% = 2.6%), while the per-(token, 32-dim block) magnitude has a 10.3% CV.
+   Our two axes were already the right two axes.
 3. **A Hadamard rotation is a real quality win at equal bytes, and it is the only port
    that pays.** On the f16 dump, dense attention: q4_0 direct **8.14%**, WHT + q4_0
    **5.44%** — a **33% relative cut at 144 B/key**, cos 0.99662 -> 0.99811. End to end with
@@ -93,62 +90,64 @@ and `read-selector.md` carry a correction notice; any bytes/token figure derived
 
 ## 1. Bit depth: 4 bits is the floor
 
-K isolated (V exact), 100% union, 3,072 pairs, q4 reference:
+K isolated (V exact), 100% union, 3,072 pairs, q4 reference, corrected dequant:
 
 | K layout | K B/key | err | cos |
 |---|---:|---:|---:|
-| blk32 q8 | 136 | 0.15% | 0.999998 |
-| **blk32 q4 (ours)** | 72 | **2.30%** | 0.999471 |
-| chan32 q4 (KIVI) | 72 | 3.50% | 0.998617 |
-| chan128 q4 | 66 | 3.39% | 0.998620 |
-| tok q4 | 66 | 3.55% | 0.998624 |
-| blk32 q3 | 56 | 11.60% | 0.988678 |
-| blk32H q3 | 56 | 7.76% | 0.994240 |
-| chan32 q3 | 56 | 7.59% | 0.993758 |
-| **chan32H q3** | 56 | **7.07%** | 0.994749 |
-| chan128 q3 | 50 | 7.49% | 0.993538 |
-| blk32 q2 | 40 | 21.41% | 0.961406 |
-| blk32H q2 | 40 | 17.57% | 0.971985 |
-| chan32 q2 | 40 | 16.61% | 0.973546 |
-| chan32H q2 | 40 | 15.65% | 0.977643 |
-| chan128 q2 | 34 | 16.88% | 0.972275 |
-| **chan32a q2 (asym)** | 48 | **10.93%** | 0.987103 |
-| chan32o2a q2 (+2 outlier ch) | 51.2 | 10.89% | 0.987011 |
+| blk32 q8 | 136 | 0.12% | 0.999998 |
+| **blk32 q4 (ours)** | 72 | **1.89%** | 0.999623 |
+| chan32 q4 (KIVI) | 72 | 3.15% | 0.998991 |
+| chan32H q4 | 72 | 3.12% | 0.998997 |
+| chan128 q4 | 66 | 3.00% | 0.999019 |
+| tok q4 | 66 | 3.39% | 0.998797 |
+| blk32 q3 | 56 | 9.00% | 0.993434 |
+| blk32H q3 | 56 | 7.10% | 0.995226 |
+| **chan32 q3** | 56 | **6.52%** | 0.995794 |
+| chan32H q3 | 56 | 6.58% | 0.995863 |
+| chan128 q3 | 50 | 6.83% | 0.995182 |
+| blk32 q2 | 40 | 16.80% | 0.975767 |
+| blk32H q2 | 40 | 15.47% | 0.979578 |
+| chan32 q2 | 40 | 14.82% | 0.981025 |
+| chan32H q2 | 40 | 14.72% | 0.981725 |
+| chan128 q2 | 34 | 14.98% | 0.979367 |
+| **chan32a q2 (asym)** | 48 | **9.41%** | 0.990804 |
+| chan32o2a q2 (+2 outlier ch) | 51.2 | 9.26% | 0.991091 |
 
-V isolated (K exact), 100% union:
+V isolated (K exact), 100% union, corrected dequant:
 
 | V layout | V B/key | err |
 |---|---:|---:|
-| tok q4 (KIVI) | 66 | **1.67%** |
-| blk32 q4 (ours) | 72 | 2.07% |
-| chan32 q4 | 72 | 2.10% |
-| tokH q4 | 66 | 2.13% |
-| tok q3 | 50 | **4.74%** |
-| blk32 q3 | 56 | 10.56% |
-| tok q2 | 34 | 12.45% |
-| blk32 q2 | 40 | 18.60% |
+| blk32 q8 | 136 | 0.14% |
+| **blk32 q4 (ours)** | 72 | **2.27%** |
+| tok q4 (KIVI) | 66 | 2.53% |
+| chan32 q4 | 72 | 2.80% |
+| tokH q4 | 66 | 2.92% |
+| blk32H q4 | 72 | 3.52% |
+| tok q3 | 50 | **6.91%** |
+| blk32 q3 | 56 | 11.88% |
+| tok q2 | 34 | 16.35% |
+| blk32 q2 | 40 | 21.23% |
 
-Joint (both sides quantised), 100% union:
+The closest 4-bit competitors and the deeper cuts are all measured; the dense joint
+(blk32/blk32 q4 = 2.95% by quadrature from 1.89 and 2.27) is superseded by the measured
+union table in §5, which includes the same pairs end to end.
 
-| KV | B/key | err | 500K GB | 500K ms |
-|---|---:|---:|---:|---:|
-| blk32/blk32 q4 (today) | 144 | 3.35% | 4.59 | 22.8 |
-| blk32/blk32 q3 | 112 | 17.77% | 3.57 | 17.7 |
-| chan32/tok q3 | 106 | 9.55% | 3.38 | 16.8 |
-| blk32/blk32 q2 | 80 | 31.01% | 2.55 | 12.7 |
-| chan32/tok q2 | 74 | 21.83% | 2.36 | 11.7 |
-
-Every depth cut costs 2.5-3x the error for 20-45% of the bytes. There is no point on this
+Every depth cut costs 2.5-4x the error for 20-45% of the bytes. There is no point on this
 curve that meets a 4.82% gate. The q4 rows also carry a double-quantisation floor (the
 reference is q4); the f16 dump in section 3 shows the true q4 storage error is worse (8.1%),
 which makes the depth case weaker still.
 
-## 2. KIVI's axis: per-channel K loses, per-token V wins, and the data says why
+## 2. KIVI's axis: both halves lose, and the data says why
 
-At equal bytes (72 B/key) and 4 bits, K isolated: blk32 **2.30%**, chan32 3.50%, chan128
-3.39%, tok 3.55%. The ordering is stable at 8 bits (0.15 vs 0.22) and inverts only at 3-2
-bits, where the coarse grid makes per-channel's outlier averaging worth more than
-per-block's local adaptation. Since 3-2 bits fail on absolute error, the inversion is moot.
+At equal bytes (72 B/key) and 4 bits, K isolated: blk32 **1.89%**, chan32 3.15%, chan128
+3.00%, tok 3.39%. The ordering is stable at 8 bits (0.12 vs 0.19) and inverts at 3-2 bits
+(chan32 6.52% vs blk32 9.00% at q3), where the coarse grid makes per-channel's averaging
+worth more than per-block's local adaptation. Since 3-2 bits fail on absolute error, the
+inversion is moot.
+
+V isolated: blk32 **2.27%**, tok 2.53%, chan32 2.80%. The KIVI V axis loses on the dense
+average as well as in the union (6.40% vs 5.69%), so there is no version of the port that
+helps.
 
 Why (`scripts/kv-axis-stats.py`, dequantised with the corrected layout):
 
@@ -163,12 +162,11 @@ KIVI's premise is false for this model at layer 5: there are no per-channel outl
 isolate, and the structure that does exist is per-(token, block), which a per-block scale
 captures and a per-channel scale cannot.
 
-The V half is subtler: per-token V is better on the *dense* average (1.67% vs 2.07%) but
-worse in the union pipeline (6.40% vs 5.69% at a 20.8% union with pq88w; 8.79% vs 8.17% on
-the f16 end-to-end). The union renormalises over a fifth of the keys, so the individually
-worst-weighted keys dominate and their per-key V error — which a single per-token scale
-makes larger on the large-magnitude dims — survives; the dense average is not the right
-arbiter. **Do not swap the V axis on the strength of the dense test.**
+The V half is not a win either: per-token V is worse on the dense average (2.53% vs 2.27%)
+and worse in the union (6.40% vs 5.69% at a 20.8% union with pq88w; 8.79% vs 8.17% on the
+f16 end-to-end). Both halves of the port are rejected on measurement, and the reason is the
+same: our per-block-32 scale already covers both the channel and the token axis at a
+granularity no single-axis scale can match.
 
 ## 3. Rotation: -33% output error at the same 144 B/key
 
@@ -247,6 +245,22 @@ computing only the top-f keys inside them is within 0.01 points, so page granula
 the loss either. The metadata claim ("matches pq88w at 1/16th of 8 B/key") is false by a
 factor of 14 in error at 1/2 the metadata.
 
+Mechanism, measured (`pagevar.csv`, 3,072 pairs): only **21.9%** of the score variance is
+*between* pages at page 16 (15.4% at 32, 11.4% at 64, 8.9% at 128). Ranking the top 10% of
+pages by the page *mean* finds 33.2% of the true top-10% keys, by the page *max* 28.1%,
+against pq88w's 60.0%. A page summary can only rank what varies between pages, and at 128K
+almost all of the score variance is inside the page. The page statistic is not lossy because
+it is cheap; it is lossy because the information is not there.
+
+## 4b. DuoAttention head split: no streaming heads to split off
+
+Measured (`heads.csv`, 3,072 pairs): the mean share of attention mass outside the most recent
+1,024 keys is **80.1%**, and only **1 of 24 heads** (4.2%) has less than 5% of its mass
+outside that window. The split needs >=50% streaming heads to halve the read; the measured
+fraction is 4.2%. **No head split is available at layer 5** — consistent with the earlier
+finding that the 500K softmax is not sparse (18/24 heads have 180K-500K keys above 1e-6) and
+with the 80% between-page variance above. Do not implement it.
+
 ## 5. Combine: the gate table at 23% union
 
 Every row is the measured union-softmax output error at per-head top-10% (union 20.7-20.8%),
@@ -283,10 +297,13 @@ quality here; no port buys bytes.
 - **The dequant fix changes the union, not the error.** Use 20.84% (pq88w f=10%) and 44.08%
   (exact f=25%) instead of 23.05% / 49.36%. Selection quality is slightly better than
   published (4.56% vs 4.82%).
-- **Per-token V is a free 6 B/key.** Swap the V scale axis; per-block V costs 0.4 points
-  and 6 B/key more.
-- **Do not build a 3-bit K path.** 7.07% for K alone, 9.55% joint, against 3.35% at 4 bits.
+- **Do not swap the V axis.** Per-token V is 2.53% vs per-block 2.27% dense and 6.40% vs
+  5.69% in the union. The 6 B/key it saves are not free.
+- **Do not build a 3-bit K path.** 6.52% for K alone, 12.23% at the 20.8% union, against
+  1.89% and 5.69% at 4 bits.
 - **Do not build Quest page metadata.** 12.55% at 32 B/key, and 14.68% at 4 B/key.
+- **No DuoAttention head split.** 1/24 heads is streaming (4.2%), mean mass outside 1K is
+  80.1%; the read cannot be halved by a head gate.
 
 ## 7. Next gates that need the card (specified, not run)
 
@@ -304,8 +321,8 @@ the literature's 3-bit anchors are PPL. Exact run:
    failure there closes the direction.
 4. Cost: 4 forward passes at 32K on the 6700, ~5 min each. No kernel work, because
    llama.cpp's q3_K path already exists.
-5. Prediction from this measurement: it fails. q3 K alone is 3.1x the q4 K error (7.07 vs
-   2.30) and the joint q3 is 2.9x the joint q4 (9.55 vs 3.35); KVQuant needed per-channel
+5. Prediction from this measurement: it fails. q3 K alone is 3.4x the q4 K error (6.52 vs
+   1.89) and the union pipeline at q3 is 2.1x the q4 pipeline (12.23 vs 5.69); KVQuant needed per-channel
    pre-RoPE K plus 1% exact outliers plus a calibration set to get +0.07 PPL at 3 bits, and
    we have none of those three.
 
@@ -344,18 +361,25 @@ python ..\scripts\kv-axis-stats.py
 ```
 
 CPU only, 6 threads. `f16` ~2 min, `quest` ~14 min, `combine` ~8 min, `kv` (K only)
-~5 min. Note: the `ports-sel.csv` produced before the `/3` head-average fix has `recall`
-and `mass` 3x too large; the doc quotes the corrected values. `err` and `union` columns are
-unaffected.
+~5 min. Note: `ports-sel.csv` was produced before the `/3` head-average fix, so its
+`recall` and `mass` columns are 3x too large; `ports-sel-fixed.csv` is the corrected view
+(`scripts/fix-sel-cols.py`) and is what this doc quotes. `err` and `union` are unaffected.
 
 ## Raw artifacts
 
 - `results/raw/ports/layout-check.txt` - the nibble-order proof.
 - `results/raw/ports/ports-f16.csv`, `ports-f16.txt` - WHT / bit-depth on f16, round-trip proofs.
 - `results/raw/ports/ports-union-*.csv` - end-to-end (selector + storage) on f16.
-- `results/raw/ports/ports-k.csv`, `ports-v.csv`, `ports-j.csv` - K/V/joint quantiser sweep (q4 reference).
+- `results/raw/ports/ports-k.csv`, `ports-v.csv` - K/V quantiser sweep, corrected dequant
+  (`-prelayout` files are the same sweep measured before the fix, kept for the record).
+- `results/raw/ports/ports-j-prelayout.csv` - dense joint before the fix; superseded by the
+  union table in §5.
 - `results/raw/ports/ports-sel.csv` - selectors at exact q4 KV (corrected dequant).
+  `ports-sel-fixed.csv` is the derived view with `recall`/`mass` divided by 3 (three-head
+  sum bug); `err` and `union` are unchanged.
 - `results/raw/ports/ports-comb-*.csv` - selector x KV read at 23% union.
+- `results/raw/ports/heads.csv` - per-head mass outside 512/1024/2048/4096 keys.
+- `results/raw/ports/pagevar.csv` - between-page score variance and page-mean/max recall.
 - `results/raw/ports/*.log` - full logs.
 - Analyzer: `rust-engine/src/bin/attn-ports.rs`. Tables: `scripts/ports-tables.py`.
   KV structure: `scripts/kv-axis-stats.py`.

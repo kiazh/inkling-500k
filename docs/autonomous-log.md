@@ -3676,21 +3676,20 @@ statistics were valid but not the model's own dims. Re-measured: exact per-head 
 2.2-5.3 points**. `read-sparse.md` and `read-selector.md` now carry a correction notice.
 
 **Bit depth: 4 bits is the floor at 128K on this model.** K isolated, V exact, 100% union:
-q8 0.15%, q4 2.30%, q3 **7.07%** (best axis), q2 **10.89%** (best, asymmetric + per-channel).
-V isolated: q4 1.67%, q3 4.74%, q2 12.45%. Joint: q4 3.35%, q3 9.55%, q2 21.8%. The
-whole-pipeline gate is 4.82%; 3-bit K alone exceeds it before V is quantised. The published
-anchors (KVQuant +0.07 PPL at 3-bit, KIVI -0.76 GSM8K at 2-bit) are 4K-13K; no 500K 2-bit
-evidence exists anywhere. 5 bits/value is not waste, it is the last depth that keeps the
-output. Every depth cut trades 20-45% of the bytes for 2.5-3x the error.
+q8 0.12%, q4 1.89%, q3 **6.52%** (best axis), q2 **9.26%** (best, asymmetric + per-channel).
+V isolated: q4 2.27%, q3 6.91%, q2 16.35%. At the 20.8% union pipeline: q4 5.69%, q3 12.23%,
+q2 23.56%. The whole-pipeline gate is 4.82%; 3-bit K alone exceeds it before V is quantised.
+The published anchors (KVQuant +0.07 PPL at 3-bit, KIVI -0.76 GSM8K at 2-bit) are 4K-13K; no
+500K 2-bit evidence exists anywhere. 5 bits/value is not waste, it is the last depth that
+keeps the output. Every depth cut trades 20-45% of the bytes for 2.5-4x the error.
 
-**KIVI's axis: the K half is wrong for us, the V half does not survive the union.** At equal
-bytes and 4 bits, K per-block-32 **2.30%** vs per-channel **3.50%** (1.5x, stable at 8 bits).
-Mechanism measured: channel energy is near-uniform (top 1% of dims = 2.6%, uniform would be
-1%), so there are no per-channel outliers; what exists is a per-(token, 32-dim block)
-magnitude with a 10.3% CV, which a per-block scale captures and a per-channel scale cannot.
-V per-token wins the dense average (1.67 vs 2.07) but **loses in the union** (6.40 vs 5.69 at
-20.8%), because the union renormalisation weights the top keys and their individual V error
-survives. Keep the current axes.
+**KIVI's axis: both halves lose.** At equal bytes and 4 bits, K per-block-32 **1.89%** vs
+per-channel **3.15%** (1.7x, stable at 8 bits). Per-token V, the port's other half, is
+**2.53%** vs our per-block **2.27%** dense and 6.40% vs 5.69% in the union. Mechanism
+measured: channel energy is near-uniform (top 1% of dims = 2.6%, uniform would be 1%), so
+there are no per-channel outliers; what exists is a per-(token, 32-dim block) magnitude with
+a 10.3% CV, which a per-block scale captures and any single-axis scale cannot. Keep the
+current axes.
 
 **WHT rotation is the one port that pays, and it pays in quality.** On a new f16 dump
 (`results/raw/kv16-16k`, 16,160 keys, 96 queries) a per-(token, KV head) orthonormal
