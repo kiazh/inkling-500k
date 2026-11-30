@@ -4,14 +4,13 @@
 //   cargo run --release --bin attn-sparse -- gather
 //   cargo run --release --bin attn-sparse -- gather --keys 500000 --union 0.1134
 //
-// Stage 1 (this file, `gather`): the deciding measurement. The sparse route
-// reads 0.581 GB/token instead of 5.12 GB, but it reads it as 160 B rows at an
-// 11% density. The only sparse gather ever measured on this card was 34 GB/s
-// **on one workgroup**, which is a latency measurement, not a bandwidth one.
-// This bench runs the real shape: 8 KV heads, 500K keys, 56,700 selected rows
-// per head, sorted indices, 6 sectors per row, tens of thousands of workgroups.
-// Modes 0/1/2 are read-only (the indirect attention pattern), compacting
-// gather, and a dense stream over the same bytes for calibration.
+// Stage 1 (`gather`): the deciding measurement. The sparse route reads 0.581
+// GB/token instead of 5.12 GB, but it reads it as 160 B rows at an 11% density.
+// The only sparse gather ever measured on this card was 34 GB/s **on one
+// workgroup**, which is a latency measurement, not a bandwidth one. This bench
+// runs the real shape and sweeps the three things that can move the number:
+// density (how far apart consecutive selected keys are), layout (separate K/V
+// planes vs interleaved per key), and order (sorted vs the raw selector output).
 use anyhow::Result;
 use ash::vk;
 use std::time::Instant;
@@ -22,10 +21,8 @@ use gpu::{Buf, Gpu};
 
 const GATHER_SPV: &[u8] = include_bytes!("../../shaders/kv_gather.spv");
 
-const NH: usize = 24;
 const NKV: usize = 8;
-const ROW_U4: usize = 5; // 80 B of q4_0 (4 blocks of 18 B padded to 20)
-const ROW_B: usize = 80;
+const ROW_B: usize = 80; // one tensor's row for one key
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -35,6 +32,7 @@ struct Push {
     n_kv: u32,
     mode: u32,
     n_u4: u32,
+    chunk: u32,
 }
 
 fn main() -> Result<()> {
@@ -63,46 +61,38 @@ impl Rng {
     fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; self.0
     }
-    fn f(&mut self) -> f64 { (self.next() >> 11) as f64 / (1u64 << 53) as f64 }
+    fn below(&mut self, n: usize) -> usize { (self.next() % n as u64) as usize }
 }
 
-/// Three selection profiles, all at the measured 11.34% union.
-///  - uniform: every key equally likely; spacing is the geometric worst case.
-///  - clustered: the real profile. The recent window holds 19.9% of the mass in
-///    0.8% of the keys, so the top-f set concentrates at the query end.
-///  - unsorted: uniform, then shuffled, to price sorting itself.
+/// Selection profiles at a fixed count. `uniform` is the geometric worst case
+/// for any stride argument; `clustered` follows the measured mass profile (the
+/// recent window holds 19.9% of the mass in 0.8% of the keys, so the top-f set
+/// concentrates at the query end); `unsorted` prices sorting itself.
 fn make_indices(n: usize, k: usize, profile: &str, rng: &mut Rng) -> Vec<u32> {
+    let k = k.min(n);
+    let mut seen = vec![0u8; n];
     let mut v: Vec<u32> = Vec::with_capacity(k);
     match profile {
         "clustered" => {
-            // 45% of the picks inside the last 4% of positions, 55% uniform.
-            let hot = n - n * 4 / 100;
-            let n_hot = k * 45 / 100;
-            let mut seen = vec![0u8; n];
+            let hot = n - n * 8 / 100;          // last 8% of positions
+            let n_hot = (k * 30 / 100).min(hot / 2);
             while v.len() < n_hot {
-                let j = hot + (rng.next() as usize) % (n - hot);
-                if seen[j] == 0 { seen[j] = 1; v.push(j as u32); }
-            }
-            while v.len() < k {
-                let j = (rng.next() as usize) % n;
+                let j = hot + rng.below(n - hot);
                 if seen[j] == 0 { seen[j] = 1; v.push(j as u32); }
             }
         }
-        _ => {
-            // exact-size uniform sample: stride with jitter, then sort.
-            let mut seen = vec![0u8; n];
-            while v.len() < k {
-                let j = (rng.next() as usize) % n;
-                if seen[j] == 0 { seen[j] = 1; v.push(j as u32); }
-            }
-        }
+        _ => {}
+    }
+    let mut guard = 0usize;
+    while v.len() < k {
+        let j = rng.below(n);
+        if seen[j] == 0 { seen[j] = 1; v.push(j as u32); }
+        guard += 1;
+        if guard > 200 * n { break; }           // never hang on an over-tight pool
     }
     v.sort_unstable();
     if profile == "unsorted" {
-        for i in (1..v.len()).rev() {
-            let j = (rng.next() as usize) % (i + 1);
-            v.swap(i, j);
-        }
+        for i in (1..v.len()).rev() { v.swap(i, rng.below(i + 1)); }
     }
     v
 }
@@ -114,21 +104,22 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
     let total_rows = n_sel * NKV;
     let src_bytes = (NKV * max_keys * ROW_B) as u64;
     let dst_bytes = (NKV * n_sel * ROW_B) as u64;
-    println!("geometry: {max_keys} keys x {NKV} KV heads x {ROW_B} B = {:.1} MB per tensor, \
-              {n_sel} selected/head ({:.2}%), {:.1} MB of K+V moved per visit",
+    println!("geometry: {max_keys} keys x {NKV} KV heads x {ROW_B} B = {:.1} MB per tensor; \
+              {n_sel} selected/head ({:.2}%), {:.1} MB of K+V per visit",
         src_bytes as f64 / 1e6, 100.0 * n_sel as f64 / max_keys as f64,
         2.0 * total_rows as f64 * ROW_B as f64 / 1e6);
 
     let us = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_DST;
     let k = gpu.create_buffer(src_bytes, us, false)?;
     let v = gpu.create_buffer(src_bytes, us, false)?;
+    let iv = gpu.create_buffer(2 * src_bytes, us, false)?;
     let dk = gpu.create_buffer(dst_bytes, us, false)?;
     let dv = gpu.create_buffer(dst_bytes, us, false)?;
-    let ixb = gpu.create_buffer((n_sel * 4) as u64, us, false)?;
+    let ixb = gpu.create_buffer((max_keys * 4) as u64, us, false)?;
     let nwg_max = ((total_rows * 6 + 127) / 128) as u64;
-    let ck = gpu.create_buffer((nwg_max * 4) as u64, us, false)?;
+    let ck = gpu.create_buffer((nwg_max * 4).max(4096) as u64, us, false)?;
 
-    // fill K/V with a cheap pattern so the read is real work, not a zero page
+    // a real bit pattern, so nothing is a zero page
     let mut fill = vec![0u32; (src_bytes / 4) as usize];
     let mut s: u64 = 0x1234_5678_9abc_def0;
     for x in fill.iter_mut() {
@@ -138,65 +129,90 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
     let t0 = Instant::now();
     gpu.upload(&k, bytemuck::cast_slice(&fill))?;
     gpu.upload(&v, bytemuck::cast_slice(&fill))?;
-    println!("upload {:.1} MB in {:.1} s", 2.0 * src_bytes as f64 / 1e6, t0.elapsed().as_secs_f64());
+    // interleaved layout: key i is 10 uvec4 = K row then V row
+    let mut il = vec![0u32; (2 * src_bytes / 4) as usize];
+    for h in 0..NKV {
+        for j in 0..max_keys {
+            let src = (h * max_keys + j) * 20;
+            let dst = (h * max_keys + j) * 40;
+            il[dst..dst + 20].copy_from_slice(&fill[src..src + 20]);
+            il[dst + 20..dst + 40].copy_from_slice(&fill[src..src + 20]);
+        }
+    }
+    gpu.upload(&iv, bytemuck::cast_slice(&il))?;
+    println!("upload {:.1} MB in {:.1} s", 3.0 * src_bytes as f64 / 1e6, t0.elapsed().as_secs_f64());
 
-    let p = gpu.pipe(GATHER_SPV, 6, 20)?;
+    let p = gpu.pipe(GATHER_SPV, 6, 24)?;
     gpu.bind(&p, &[&k, &v, &ixb, &dk, &dv, &ck]);
 
-    let mut rng = Rng::new();
-    let mut results: Vec<(String, f64, f64, f64)> = Vec::new();
-    for profile in ["uniform", "clustered", "unsorted"] {
-        let idx = make_indices(max_keys, n_sel, profile, &mut rng);
-        gpu.upload(&ixb, bytemuck::cast_slice(&idx))?;
-        let nwg = ((total_rows * 6 + 127) / 128) as u32;
-        let mut best = [f64::INFINITY; 2];
+    let run = |mode: u32, per_row: u32, chunk: u32, n_sel: usize| -> Result<f64> {
+        let nwg = ((n_sel as u64 * NKV as u64 * per_row as u64 + 127) / 128) as u32;
+        let pr = Push { n_sel: n_sel as u32, max_keys: max_keys as u32, n_kv: NKV as u32,
+            mode, n_u4: 0, chunk };
+        let mut best = f64::INFINITY;
         for _ in 0..6 {
-            for (m, mode) in [0u32, 1u32].iter().enumerate() {
-                let pr = Push { n_sel: n_sel as u32, max_keys: max_keys as u32,
-                    n_kv: NKV as u32, mode: *mode, n_u4: 0 };
-                let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &p, bytemuck::bytes_of(&pr), (nwg, 1, 1)))?;
-                best[m] = best[m].min(ms);
-            }
+            let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &p, bytemuck::bytes_of(&pr), (nwg, 1, 1)))?;
+            best = best.min(ms);
         }
-        let moved = 2.0 * total_rows as f64 * ROW_B as f64;      // useful bytes
-        let fetched = 2.0 * total_rows as f64 * 96.0;            // 3 sectors/row
-        println!("  {profile:9} probe {:6.2} ms  {:6.1} GB/s useful  {:6.1} GB/s fetched  |  gather {:6.2} ms  \
-                  {:.1} GB/s r+w (write {:.1} MB)",
-            best[0], moved / best[0] / 1e6, fetched / best[0] / 1e6, best[1],
-            (moved + 2.0 * total_rows as f64 * 80.0) / best[1] / 1e6, 2.0 * total_rows as f64 * 80.0 / 1e6);
-        results.push((profile.to_string(), best[0], best[1], moved / best[0] / 1e6));
-    }
+        Ok(best)
+    };
 
-    // Dense stream over the same useful bytes, for the achievable ceiling.
-    let n_u4 = (n_sel * NKV * ROW_U4) as u32;
-    let nwg_s = ((n_u4 as u64 + 127) / 128) as u32;
+    let mut rng = Rng::new();
+    let idx = make_indices(max_keys, n_sel, "uniform", &mut rng);
+    gpu.upload(&ixb, bytemuck::cast_slice(&idx))?;
+
+    // ---- the ceiling: what a dense sequential read gets on this card ----
+    let full = (NKV * max_keys * ROW_B * 2) as f64;      // K+V for one visit
+    let n_u4 = (full as u64 / 16) as u32;
     let mut best = f64::INFINITY;
     for _ in 0..6 {
-        let pr = Push { n_sel: 0, max_keys: 0, n_kv: 0, mode: 2, n_u4 };
-        let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &p, bytemuck::bytes_of(&pr), (nwg_s, 1, 1)))?;
+        let pr = Push { n_sel: 0, max_keys: 0, n_kv: 0, mode: 2, n_u4, chunk: 0 };
+        let nwg = ((n_u4 as u64 + 127) / 128) as u32;
+        let (_, ms) = gpu.run_timed(|c| gpu.dispatch(c, &p, bytemuck::bytes_of(&pr), (nwg, 1, 1)))?;
         best = best.min(ms);
     }
-    // mode 2 reads n_u4 uvec4 from K = per-visit bytes of one tensor,
-    // scaled to the K+V total.
-    let stream_bytes = 2.0 * total_rows as f64 * ROW_B as f64;
-    println!("  stream    {:6.2} ms  {:6.1} GB/s (dense read of the same {:.1} MB)",
-        best, stream_bytes / best / 1e6, stream_bytes / 1e6);
+    println!("  stream    one visit dense ({:.1} MB): {:6.2} ms  {:6.1} GB/s", full / 1e6, best, full / best / 1e6);
 
-    // ... and over the whole 5.12 GB dense cache, the thing being replaced.
-    let full = (NKV * max_keys * ROW_B * 2 * 8) as u64;
-    let full_u4 = (full / 16) as u32;
-    let nwg_f = ((full_u4 as u64 + 127) / 128) as u32;
-    let mut best_f = f64::INFINITY;
-    for _ in 0..3 {
-        let pr = Push { n_sel: 0, max_keys: 0, n_kv: 0, mode: 2, n_u4: (full / 2 / 16) as u32 };
-        let (_, ms) = gpu.run_timed(|c| {
-            for _ in 0..8 {
-                gpu.dispatch(c, &p, bytemuck::bytes_of(&pr), (nwg_f, 1, 1));
-            }
-        })?;
-        best_f = best_f.min(ms);
+    // ---- density sweep, both layouts ----
+    println!("  {:<22} {:>9} {:>9} {:>9} {:>9}", "arm", "ms", "GB/s used", "GB/s fetch", "bytes/row");
+    for &u in &[1.0f64, 0.5, 0.25, 0.1134, 0.05] {
+        let ns = ((max_keys as f64 * u).round() as usize).max(1);
+        let idxs = make_indices(max_keys, ns, "uniform", &mut rng);
+        gpu.upload(&ixb, bytemuck::cast_slice(&idxs))?;
+        let used = 2.0 * ns as f64 * NKV as f64 * ROW_B as f64;
+        let ms = run(0, 6, 0, ns)?;
+        let ms_i = run(3, 5, 0, ns)?;
+        println!("  separate  u={:<5.2}           {:6.2}  {:7.1}  {:7.1}  {:6.0}", u, ms, used / ms / 1e6,
+            used * 1.2 / ms / 1e6, 160.0);
+        println!("  interleave u={:<5.2}          {:6.2}  {:7.1}  {:7.1}  {:6.0}", u, ms_i, used / ms_i / 1e6,
+            used / ms_i / 1e6, 160.0);
     }
-    println!("  8 dense visits over {:.2} GB: {:.2} ms  {:.1} GB/s  (the term being replaced)",
-        full as f64 / 1e9, best_f, full as f64 / best_f / 1e6);
+
+    // ---- at the operating point: order, MLP, staging, block reads ----
+    let mut rng2 = Rng::new();
+    for profile in ["uniform", "clustered", "unsorted"] {
+        let idxs = make_indices(max_keys, n_sel, profile, &mut rng2);
+        gpu.upload(&ixb, bytemuck::cast_slice(&idxs))?;
+        let used = 2.0 * total_rows as f64 * ROW_B as f64;
+        let sep = run(0, 6, 0, n_sel)?;
+        let ilv = run(3, 5, 0, n_sel)?;
+        let rowm = run(5, 1, 0, n_sel)?;
+        let gat = run(1, 6, 0, n_sel)?;
+        println!("  {profile:9} 11.34%: sep {:5.2} ms ({:5.1} GB/s) | interleaved {:5.2} ms ({:5.1} GB/s) | \
+                  row-thread {:5.2} ms ({:5.1} GB/s) | +write {:5.2} ms ({:5.1} GB/s r+w)",
+            sep, used / sep / 1e6, ilv, used / ilv / 1e6, rowm, used / rowm / 1e6, gat,
+            (used + used) / gat / 1e6);
+    }
+
+    // block reads: `chunk` consecutive keys per selected index, as one unit
+    for chunk in [2u32, 4, 8] {
+        let idxs = make_indices(max_keys, n_sel, "uniform", &mut rng2);
+        gpu.upload(&ixb, bytemuck::cast_slice(&idxs))?;
+        let per = (chunk as u64 * 10 / 2) as u32;              // 32 B sectors per block
+        let ms = run(4, per, chunk, n_sel)?;
+        let bytes = 2.0 * total_rows as f64 * chunk as f64 * ROW_B as f64;
+        println!("  block x{chunk:<2} 11.34%: {:.2} ms, {:.1} MB read ({:.1}x useful), {:.1} GB/s",
+            ms, bytes / 1e6, chunk as f64, bytes / ms / 1e6);
+    }
     Ok(())
 }

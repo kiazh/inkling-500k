@@ -1,16 +1,22 @@
 #version 450
+#extension GL_EXT_control_flow_attributes : require
 // kv_gather: the deciding measurement for the sparse KV path.
 //
-// One selected key = 80 B of K + 80 B of V. The row is not 32 B aligned, so a
-// faithful read is 3 sectors of 32 B per tensor (96 B fetched for 80 B used,
-// 1.2x) and the copy is exact (5 uvec4 out, no padding). Threads are grouped
-// 6 per row: 3 sectors of K, 3 of V, so every warp instruction reads three
-// consecutive sectors of one row and the next warp lanes move to the next row.
+// One selected key is 80 B of K + 80 B of V. The sparse route reads 0.581 GB
+// per token instead of 5.12 GB, but it reads it at an 11% density: consecutive
+// selected keys are ~720 B apart, so the DRAM sees a stride, not a stream. The
+// only sparse gather measured before this file was 34 GB/s on one workgroup,
+// which prices latency, not bandwidth.
 //
-// The engine's real sparse path reads K and V by index inside the attention
-// kernel (no staging buffer), so `mode 0` (read-only, the indirect attention
-// read pattern) is the number that decides the design; `mode 1` adds the
-// optional compacting gather's write.
+// Modes, all at the real geometry (8 KV heads, 500K keys, sorted indices):
+//   0 probe    K and V in separate planes, 3 sectors per 80 B row (96 B fetched)
+//   1 gather   mode 0 plus a compacting write (prices the staging buffer)
+//   2 stream   dense sequential read, the calibration point
+//   3 iprobe   K and V interleaved per key: 160 B contiguous, 5 sectors, no waste
+//   4 isweep   like 3 but `chunk` consecutive keys per selected index, to price
+//              reading a block instead of a row
+//   5 row      one thread per selected row, 10 uvec4 (160 B) back to back: prices
+//              per-thread memory-level parallelism against mode 3's per-sector split
 layout(local_size_x = 128) in;
 
 layout(binding = 0) readonly buffer K { uvec4 k4[]; };
@@ -19,13 +25,16 @@ layout(binding = 2) readonly buffer IX { uint ix[]; };
 layout(binding = 3) writeonly buffer DK { uvec4 dk[]; };
 layout(binding = 4) writeonly buffer DV { uvec4 dv[]; };
 layout(binding = 5) buffer CK { uint ck[]; };
+// interleaved cache: one key is 10 uvec4 = 160 B (K row then V row)
+layout(binding = 6) readonly buffer IV { uvec4 iv4[]; };
 
 layout(push_constant) uniform Pc {
     uint n_sel;     // selected rows for this KV head
     uint max_keys;  // rows in the source cache
     uint n_kv;      // KV heads
-    uint mode;      // 0 probe (read only), 1 gather (read + write), 2 dense stream
+    uint mode;
     uint n_u4;      // source uvec4 count, for mode 2
+    uint chunk;     // keys per selected index, mode 4
 } p;
 
 shared uint red[128];
@@ -35,12 +44,9 @@ void main() {
     uint gid = gl_WorkGroupID.x * 128u + lane;
 
     if (p.mode == 2u) {
-        // Dense streaming read of the same total bytes: the calibration point.
         uvec4 acc = uvec4(0u);
         uint n = p.n_u4;
-        for (uint i = gid; i < n; i += gl_NumWorkGroups.x * 128u) {
-            acc ^= k4[i];
-        }
+        for (uint i = gid; i < n; i += gl_NumWorkGroups.x * 128u) { acc ^= k4[i]; }
         red[lane] = acc.x ^ acc.y ^ acc.z ^ acc.w;
         barrier();
         if (lane == 0u) {
@@ -51,41 +57,74 @@ void main() {
         return;
     }
 
-    uint row = gid / 6u;
-    uint s = gid % 6u;
     uint total = p.n_sel * p.n_kv;
-    if (row >= total) { return; }
-    uint kv = row / p.n_sel;
-    uint i = row % p.n_sel;
-    uint key = ix[i];
-    if (key >= p.max_keys) { return; }
-
-    bool is_v = s >= 3u;
-    uint sec = is_v ? s - 3u : s;
-    uint src = (kv * p.max_keys + key) * 5u;
-    uint dst = (kv * p.n_sel + i) * 5u;
-
-    // sec 0 -> u4[0..1], sec 1 -> u4[2..3], sec 2 -> u4[4]
     uint acc = 0u;
-    if (!is_v) {
-        uvec4 a = k4[src + sec * 2u];
+
+    if (p.mode == 0u || p.mode == 1u) {
+        // 6 threads per row: 3 sectors of K (96 B fetched, 80 used) and 3 of V.
+        uint row = gid / 6u;
+        if (row >= total) { return; }
+        uint s = gid % 6u;
+        uint kv = row / p.n_sel;
+        uint i = row % p.n_sel;
+        uint key = ix[i];
+        if (key >= p.max_keys) { return; }
+        bool is_v = s >= 3u;
+        uint sec = is_v ? s - 3u : s;
+        uint src = (kv * p.max_keys + key) * 5u;
+        uint dst = (kv * p.n_sel + i) * 5u;
+        uvec4 a = is_v ? v4[src + sec * 2u] : k4[src + sec * 2u];
         acc = a.x ^ a.y ^ a.z ^ a.w;
         if (sec < 2u) {
-            uvec4 b = k4[src + sec * 2u + 1u];
+            uvec4 b = is_v ? v4[src + sec * 2u + 1u] : k4[src + sec * 2u + 1u];
             acc ^= b.x ^ b.y ^ b.z ^ b.w;
-            if (p.mode == 1u) { dk[dst + sec * 2u] = a; dk[dst + sec * 2u + 1u] = b; }
+            if (p.mode == 1u) {
+                if (is_v) { dv[dst + sec * 2u] = a; dv[dst + sec * 2u + 1u] = b; }
+                else { dk[dst + sec * 2u] = a; dk[dst + sec * 2u + 1u] = b; }
+            }
         } else if (p.mode == 1u) {
-            dk[dst + 4u] = a;
+            if (is_v) { dv[dst + 4u] = a; } else { dk[dst + 4u] = a; }
         }
+    } else if (p.mode == 3u) {
+        // interleaved: row = 10 uvec4 (160 B = 5 sectors); 5 threads of 2 uvec4.
+        uint row = gid / 5u;
+        if (row >= total) { return; }
+        uint s = gid % 5u;
+        uint kv = row / p.n_sel;
+        uint i = row % p.n_sel;
+        uint key = ix[i];
+        if (key >= p.max_keys) { return; }
+        uint src = (kv * p.max_keys + key) * 10u + s * 2u;
+        uvec4 a = iv4[src];
+        uvec4 b = iv4[src + 1u];
+        acc = a.x ^ a.y ^ a.z ^ a.w ^ b.x ^ b.y ^ b.z ^ b.w;
+    } else if (p.mode == 4u) {
+        // block read: `chunk` consecutive keys (chunk*10 uvec4), one thread per
+        // 32 B sector of the block; prices "read a whole block" as a unit.
+        uint per = p.chunk * 10u / 2u;          // sectors (2 uvec4 each)
+        uint row = gid / per;
+        if (row >= total) { return; }
+        uint s = gid % per;
+        uint kv = row / p.n_sel;
+        uint i = row % p.n_sel;
+        uint key = ix[i];
+        if (key + p.chunk > p.max_keys) { return; }
+        uint src = (kv * p.max_keys + key) * 10u + s * 2u;
+        uvec4 a = iv4[src];
+        uvec4 b = iv4[src + 1u];
+        acc = a.x ^ a.y ^ a.z ^ a.w ^ b.x ^ b.y ^ b.z ^ b.w;
     } else {
-        uvec4 a = v4[src + sec * 2u];
-        acc = a.x ^ a.y ^ a.z ^ a.w;
-        if (sec < 2u) {
-            uvec4 b = v4[src + sec * 2u + 1u];
-            acc ^= b.x ^ b.y ^ b.z ^ b.w;
-            if (p.mode == 1u) { dv[dst + sec * 2u] = a; dv[dst + sec * 2u + 1u] = b; }
-        } else if (p.mode == 1u) {
-            dv[dst + 4u] = a;
+        // one thread per row, all 160 B in flight
+        uint row = gid;
+        if (row >= total) { return; }
+        uint kv = row / p.n_sel;
+        uint i = row % p.n_sel;
+        uint key = ix[i];
+        if (key >= p.max_keys) { return; }
+        uint src = (kv * p.max_keys + key) * 10u;
+        [[unroll]] for (uint u = 0u; u < 10u; ++u) {
+            uvec4 a = k4[src + u];
+            acc ^= a.x ^ a.y ^ a.z ^ a.w;
         }
     }
 
