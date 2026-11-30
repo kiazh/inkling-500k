@@ -925,7 +925,8 @@ pwsh -NoProfile -File scripts\sel-mix-qa3.ps1 -Tag qa3 -WaitMinutes 360
   is a next measurement, not a projected result.
 - **Blocked:** the 3-seed 16K QA gate and the 6-doc-query extension. The GPU is
   held by a sibling session's after-sweep chain (a one-seed 500K frac sweep and
-  QA), not by this experiment. The 16K driver is armed but not running.
+  QA), not by this experiment. The 16K driver is ready but stopped, to avoid a
+  second OOM.
 - **Next quality lever, not the mixture:** at alpha=0 the two target queries
   are 5.031 and 6.915 at unions 11.98% and 12.98%. A larger `--sel-frac` buys
   precision for bytes; the selector at a 15-18% union still reads 82-85% fewer
