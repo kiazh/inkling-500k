@@ -5220,3 +5220,36 @@ explained by any of the three substitutions. No culprit invented.
 
 Raw: results/raw/regression-bisect/qa3-*, token512-main-*.
 Doc: docs/regression-bisect.md, section "3-seed decision (n=30)".
+
+## 07:05 — sparse KV is wired into serve-500k, measured, and the quality gate fails
+
+`--sel-gpu` (default off) now runs the selector in the decode graph: per global visit
+`pq_encode` (sketch for new rows) -> `pq_lut` -> `pq_thresh_eng` -> `pq_scan_eng` ->
+`attn_sel` (reads the selected K/V rows **in place** through the index list, no staging)
+-> `tail_sel` (exact residual mean, lambda 1.4) -> the unchanged fused reducer.
+
+The implementation is verified: the kernel's output matches a CPU recomputation of the same
+selection/scores/tail to 0.000%, and the CPU dense reference matches the dense kernel to
+0.000%/cos 1.0, at both 16K and 500K. Three bugs were found on the way (per-lane K sums
+covering only 2/128 of the keys, a chunk-count overread in the tail, and a missing block
+offset in `vbase` that made lanes 16-63 read block 0 of every V row).
+
+Gates, 500K, c30, layer 5, one real query:
+- output error **21.85%** (engine fit) / **9.12%** (analyzer codebook) vs 4.5% -> FAIL
+- cos 0.97733 / 0.99599 vs 0.998 -> fail
+- margin **1.803 / 1.686** vs dense -> pass (sparse sharpens, as measured before)
+- p_tail 0.0536 / 0.0594 -> reported
+- QA 16K, budget 32, seed 11400714819323198485: dense **10/10**, selector **7/10**
+  (k07, k08, k10) vs the 9/10 gate -> FAIL
+
+Token at 500K (srv30, 64 greedy, same binary, alternating, 2 reps): dense **99 ms /
+9.69 tok/s / 41.90 MB per token**, `--sel-gpu` **84 ms / 11.32 tok/s / 34.17 MB** =
+**-15 ms, +1.63 tok/s, -7.7 MB/token**. Attention term isolated: 45.2 -> 26.7 ms per eight
+visits.
+
+The informative number is the pq-vs-true score correlation: 0.39-0.75 per head, capturing
+0.12-0.84 of a row's mass. Swapping in the analyzer's codebook is worth 2.4x on error at an
+identical union, so the **whitening metric is the first defect**: the measured recipe needs
+the query covariance, the engine fitted the key covariance because it has no reference-query
+pass. That is the next change (dump dqc during a real 500K run, fit Sigma_q, re-audit), not a
+kernel change. Until then the flag stays off. Docs: `docs/kv-sparse-engine.md` section 8.

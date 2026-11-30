@@ -1,0 +1,43 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16711, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.2 s, allocated 1.48 GB
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  checkpoint q16d1: source stride 32768, target stride 16711, n_keys 16384
+  checkpoint q16d1: 226.99 MB in 0.4 s
+  sel L5: fit cache (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel L11: fit cache (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel L17: fit cache (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel L23: fit cache (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel setup 0.1 s (4 fit cache hits), frac 0.055 lambda 1.4
+== sel-audit: layer 5, 16384 keys, one visit, q0 16383 ==
+sel-audit: query from ..\results\raw\sparse-128k-final\dump\q.bin token 0 (real 24x128)
+sel-audit: r fitted from ..\results\raw\sparse-128k-final\dump\bias.bin (rank-16 bias), sink 0
+  dbg kv0: tail m/l = [-0.5123772, 18146.799, 2.343466, 18146.799, -4.562404, 18146.799]
+  dbg kv1: tail m/l = [-0.8916426, 17826.2, 0.29276854, 17826.2, 0.797164, 17826.2]
+  dbg kv2: tail m/l = [0.93736124, 19087.6, -3.0073724, 19087.6, -0.62926185, 19087.6]
+  dbg kv3: tail m/l = [4.4477253, 17906.0, -0.68979293, 17906.0, 6.8757367, 17906.0]
+  dbg kv4: tail m/l = [3.4119618, 17754.799, 10.66035, 17754.799, 3.3101048, 17754.799]
+  dbg kv5: tail m/l = [-4.466386, 18561.2, -0.9351102, 18561.2, -1.1937088, 18561.2]
+  dbg kv6: tail m/l = [4.6628833, 18729.2, 2.3994336, 18729.2, 4.8253274, 18729.2]
+  dbg kv7: tail m/l = [-1.4905617, 17659.6, 1.820698, 17659.6, 0.81866914, 17659.6]
+  dbg dense_out [-6.8325, 5.6334] sparse_out [-5.9898, 3.2861]
+  dbg cnt[0..8] = [160, 298, 323, 354, 368, 246, 293, 161]
+  dbg cst chunk0 kv0 = [2.2922373, 21.387646, 12.388051, 8.532227, 2.872039, 8.936045]
+sel-audit: union 14.03% of the pool, 19.43% of all keys incl. 1028 forced
+sel-audit: out err 13.420%  cos 0.991615  p_tail 0.0804
+sel-audit: margin dense 0.0666 sparse 0.1338 ratio 2.0099
+sel-audit: maxp dense 0.1325 sparse 0.2144 | top10 dense 0.3472 sparse 0.4807
+sel-audit: kernel vs CPU reference err 109.443%, kernel-vs-dense cos 0.348830
+sel-audit: dense 0.555 ms/visit (rec 0.539), sparse 0.431 ms/visit (rec 0.442)
+sel-audit: x8 visits  dense 4.44 ms  sparse 3.45 ms
+sel-audit: total 0.2 s

@@ -1,0 +1,68 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 1024, max_keys 1351, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.2 s, allocated 1.40 GB
+  two-pass attention: scores 0.1 MB, blocks 6, chunks 1
+  checkpoint q16d1: source stride 32768, target stride 1351, n_keys 1024
+  checkpoint q16d1: 226.99 MB in 0.4 s
+  sel L5: fit built (0.07 MB codes), kt/vt rowsum over 1024 keys
+  sel L11: fit built (0.07 MB codes), kt/vt rowsum over 1024 keys
+  sel L17: fit built (0.07 MB codes), kt/vt rowsum over 1024 keys
+  sel L23: fit built (0.07 MB codes), kt/vt rowsum over 1024 keys
+  sel setup 1.8 s (0 fit cache hits), frac 0.055 lambda 1.4
+== sel-audit: layer 5, 1024 keys, one visit, q0 1023 ==
+sel-audit: query from ..\results\raw\sparse-128k-final\dump\q.bin token 0 (real 24x128)
+sel-audit: r fitted from ..\results\raw\sparse-128k-final\dump\bias.bin (rank-16 bias), sink 0
+  dbg kt finite 1024/1024, vt finite 1024/1024
+  dbg dense_out finite 3072/3072, sparse_out finite 3072/3072
+  dbg kv0: tail m/l = [-2205.3044, 1.4, 871.9992, 1.4, -3207.392, 1.4] accmax 2029.4976
+  dbg kv1: tail m/l = [-82.79096, 1.4, -1615.6732, 1.4, 2027.9026, 1.4] accmax 2475.0237
+  dbg kv2: tail m/l = [1055.7455, 1.4, -234.08928, 1.4, -1176.3947, 1.4] accmax 2131.7649
+  dbg kv3: tail m/l = [624.497, 1.4, 616.88574, 1.4, 3285.1113, 1.4] accmax 1191.1447
+  dbg kv4: tail m/l = [354.04504, 1.4, 4801.869, 1.4, 585.6152, 1.4] accmax 5959.5078
+  dbg kv5: tail m/l = [-2353.279, 1.4, -514.3009, 1.4, -1157.8036, 1.4] accmax 6018.3901
+  dbg kv6: tail m/l = [686.0211, 1.4, -959.53094, 1.4, 2092.8665, 1.4] accmax 6932.5566
+  dbg kv7: tail m/l = [-2022.462, 1.4, -1933.0835, 1.4, -111.88152, 1.4] accmax 2993.4519
+  dbg cnt[0..8] = [0, 0, 0, 0, 0, 0, 0, 0]
+  dbg h0 (kv0 j0) kernel-vs-cpu cos 0.0817
+  dbg h1 (kv0 j1) kernel-vs-cpu cos NaN
+  dbg h2 (kv0 j2) kernel-vs-cpu cos 0.1864
+  dbg h3 (kv1 j0) kernel-vs-cpu cos 0.3053
+  dbg h4 (kv1 j1) kernel-vs-cpu cos 0.2138
+  dbg h5 (kv1 j2) kernel-vs-cpu cos NaN
+  dbg h6 (kv2 j0) kernel-vs-cpu cos NaN
+  dbg h7 (kv2 j1) kernel-vs-cpu cos 0.1606
+  dbg h8 (kv2 j2) kernel-vs-cpu cos 0.0207
+  dbg h9 (kv3 j0) kernel-vs-cpu cos 1.0000
+  dbg h10 (kv3 j1) kernel-vs-cpu cos 1.0000
+  dbg h11 (kv3 j2) kernel-vs-cpu cos NaN
+  dbg h12 (kv4 j0) kernel-vs-cpu cos 1.0000
+  dbg h13 (kv4 j1) kernel-vs-cpu cos NaN
+  dbg h14 (kv4 j2) kernel-vs-cpu cos 1.0000
+  dbg h15 (kv5 j0) kernel-vs-cpu cos 0.3376
+  dbg h16 (kv5 j1) kernel-vs-cpu cos 0.1485
+  dbg h17 (kv5 j2) kernel-vs-cpu cos 0.1144
+  dbg h18 (kv6 j0) kernel-vs-cpu cos 1.0000
+  dbg h19 (kv6 j1) kernel-vs-cpu cos 0.0869
+  dbg h20 (kv6 j2) kernel-vs-cpu cos NaN
+  dbg h21 (kv7 j0) kernel-vs-cpu cos 0.2807
+  dbg h22 (kv7 j1) kernel-vs-cpu cos 0.3020
+  dbg h23 (kv7 j2) kernel-vs-cpu cos 0.3338
+sel-audit: union NaN% of the pool, 100.00% of all keys incl. 1024 forced
+sel-audit: out err NaN%  cos NaN  p_tail NaN
+sel-audit: margin dense 0.1588 sparse NaN ratio NaN
+sel-audit: maxp dense 0.2396 sparse NaN | top10 dense 0.5051 sparse NaN
+sel-audit: CPU dense reference vs dense kernel: err 0.000%, cos 1.000000
+sel-audit: kernel vs CPU reference err NaN%, kernel-vs-dense cos 0.368430
+sel-audit: dense 0.198 ms/visit (rec 0.195), sparse 0.396 ms/visit (rec 0.402)
+sel-audit: x8 visits  dense 1.58 ms  sparse 3.17 ms
+sel-audit: total 0.0 s
