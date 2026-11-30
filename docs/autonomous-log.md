@@ -4102,3 +4102,34 @@ lever.
 Unverified/flagged: `Dense loss only` (-55.11) is undefined in the paper and is used in no
 conclusion; AM/SwaT ablation figures print no numbers, so only their rankings are cited;
 nothing in either paper goes past 97K context, so the 500K numbers here are arithmetic.
+
+## 2026-11-30 - overnight run: the equation, not a ceiling
+
+docs/plan-50.md written and committed. It supersedes every ceiling statement in any other
+doc. The working form is:
+
+    tok/s = 320 GB/s x efficiency / bytes_per_token
+
+320 GB/s is the RX 6700's DRAM. Bytes and efficiency are representation and they change.
+Last measured: 8.35 GB/token at ~40% of peak = 65 ms = 13.3 tok/s (13.9 after the ffn-ctrl
+fix). For 50 tok/s the token is 20 ms, so bytes/efficiency = 6.4 GB.
+
+    bytes 8.35 GB -> needs 130% efficiency (impossible)
+    bytes 5.3 GB  -> needs 83%
+    bytes 4.3 GB  -> needs 67%   <- target
+    bytes 3.2 GB  -> needs 50%   (within Flint's measured 54%)
+
+TARGET: 4.3 GB/token at 67% of DRAM peak.
+
+Lever 1 (bytes): score-plane round-trip 0.77 GB -> 0 (bit-exact, in flight); KV 5.12 -> 2.4
+GB via Attention Matching at a 5% union (3.1 ms, 2.62 -> ~1.2 GB, frees 1.4 GB for the expert
+bank); head candidate list 0.2 GB.
+Lever 2 (efficiency 40% -> 67%): barriers 2104/token at 3.7 us = ~8 ms; PCIe expert gather
+49 MB/token = ~4.1 ms; FFN at 114 GB/s is dequant+DRAM bound and parked.
+
+AUTOMATION: aut_22afa2f0b001fTi1qb0Q6KX3mV fires every 45 min into this session, reads
+plan-50.md, names the largest term, and spawns the next experiments. Runs overnight.
+
+Rule for the run: never declare a ceiling. State the equation, name the term that moved,
+run the next experiment. When stuck, survey and port - someone has already attacked the
+binding term.

@@ -1,0 +1,85 @@
+# Plan: 50 tok/s at 500K
+
+Written 2026-11-30 for the overnight run. This is the working plan. It supersedes any
+"ceiling" statement in any other document.
+
+## The equation, which is the only honest form
+
+```
+tok/s = 320 GB/s x efficiency / bytes_per_token
+```
+
+320 GB/s is the RX 6700's DRAM. Everything else — bytes, efficiency — is representation, and
+representations change. Do not restate a ceiling. Restate this equation and name what moved.
+
+At the last measurement: **8.35 GB/token at ~40% of peak = 65 ms = 13.3 tok/s** (13.9 after
+the ffn-ctrl fix).
+
+For 50 tok/s the token must be **20 ms**, so:
+
+```
+bytes / efficiency = 6.4 GB
+```
+
+| bytes/token | efficiency needed | reachable? |
+|---:|---:|---|
+| 8.35 GB (today) | 130% | no |
+| 6.4 GB | 100% | no |
+| 5.3 GB | 83% | hard |
+| **4.3 GB** | **67%** | **the target** |
+| 3.2 GB | 50% | within Flint's 54% |
+
+**Target: 4.3 GB/token at 67% of DRAM peak.** Both numbers are ordinary. Flint runs at 54%.
+
+## Lever 1 — bytes: 8.35 -> 4.3 GB
+
+| Item | Bytes now | Target | How | Status |
+|---|---:|---:|---|---|
+| KV read | 5.12 GB | 2.4 GB | Attention Matching per-key bias, 5% union | analysed, not built |
+| KV selection | (in the 5.12) | — | pq88w at 11.34% + tail vector = 4.41% err | measured |
+| Score plane round-trip | 0.77 GB | **0** | per-workgroup partials, recompute exp | **in flight** |
+| Expert weights | ~0.92 GB | 0.92 | at machine rate, no cut available | measured |
+| Dense/loop weights | ~1.5 GB | 1.5 | at machine rate | measured |
+| Head | 0.25 GB | 0.25 | 32K candidate list saves 0.2 | not built |
+
+The two that matter: **score round-trip (free, bit-exact)** and **AM at 5% union**.
+
+## Lever 2 — efficiency: 40% -> 67%
+
+| Overhead | ms | Fix |
+|---|---:|---|
+| barriers, 2,104/token at 3.7 us | ~8 | fewer dispatches per visit after the score plane goes |
+| PCIe expert gather, 49 MB/token | ~4.1 | larger transfers per visit, overlap with compute |
+| FFN at 114 GB/s (hot 155-178) | 2.8 | dequant+DRAM bound; needs <=3.2 bits or 400 GB/s. Parked |
+| m=1 dispatch residue | ? | `docs/m1-audit.md` sweep, in flight |
+
+If all overhead were removed at today's effective bandwidth the token would be 44.8 ms
+(22.3 tok/s). Bytes and efficiency must move together: 4.3 GB at 67% is 20 ms.
+
+## Queue, in order
+
+1. Score-plane round-trip -> 0.77 GB, bit-exact. **In flight.**
+2. m=1 sweep -> prevent the fifth occurrence. **In flight.**
+3. Attention Matching: needs a **reference-query pass** (our dump has 384 queries/head,
+   AM needs ~50k). Dump more queries, then fit per-key beta + refit C_v. Gate: <=4.0% error
+   at 11.34% union, or <=4.4% at <=8.0% union.
+4. Barrier reduction after (1). Gate: <=1,200/token.
+5. Expert gather consolidation. Gate: <=2 ms.
+6. WHT on the KV write path: **-33% storage error, free**. Quality win, land it.
+7. 32K head candidate list: 0.2 GB, exact-for-greedy.
+
+## Rules for this run
+
+- **Never declare a ceiling.** State the equation, name the term that moved, run the next experiment.
+- Every claim needs a raw log and a commit. Measured / projected / speculative, labelled.
+- When stuck: survey, then port. Someone has already attacked the binding term.
+  `AGENTS.md` "Methodology harvesting" is the operating rule.
+- One GPU job at a time. Check for live processes; the `.gpu-owner-*` markers are often stale.
+- Quality is not optional: a fast engine that loops is not a product. Keep the 16K gate green.
+- Commit every result. Update `docs/autonomous-log.md`.
+
+## What "done" means tonight
+
+Not necessarily 50. But: **no unmeasured term left in the 60 ms table**, and at least one of
+{score plane, AM selection, barriers, gather} landed and measured. Then the equation is
+re-evaluated with real numbers, and the next term is attacked.
