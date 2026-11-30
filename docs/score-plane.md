@@ -221,7 +221,7 @@ empty). Main's pre-merge binary on the same checkpoint: p50 48 ms, 15.95 tok/s
 **Quality, 16K QA at budget 32 on `q16d1`** (the exact checkpoint that scored
 10/10 on the D1 build): fused **8/10** (k07, k10), two-pass on the same binary
 **9/10** (k02), main's pre-merge binary **7/10** (k02, k05, k10), greedy fused
-**8/10** (k07, k10). The D1 10/10 is not reproducible on current main by any
+**8/10** (k07, k10); the greedy two-pass control was attempted 10 times and every run died in `build_bank`, so it is **not measured**. The D1 10/10 is not reproducible on current main by any
 arm; the merged tree does not lower the gate relative to main (8 vs 7). The
 kernel's own output is cos 1.0; the 8-vs-9 spread is the same sampling spread
 seen across numerically-close builds. This is recorded as a main-tree quality
@@ -230,3 +230,4 @@ item, not a fused-attention regression.
 The 500K token A/B is still unmeasured: every attempt died in `build_bank`
 (`in use 12.87 GB` with a co-tenant). The program used is
 `wt-merge/scripts/merge-verify.ps1`; run it when the card is alone.
+
