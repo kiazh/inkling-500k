@@ -5542,6 +5542,31 @@ the expert GEMVs read ~120 MB/token but take 10.4 ms, i.e. ~11 GB/s: they are
 m=1 latency-bound, not bandwidth-bound. The next FFN representation must raise
 parallelism or fuse the experts, not just re-tile.
 
+## 10:27 - the regime mixture is closed by its own curve [M]
+
+The co-tenant sweep committed the alpha 0-0.4 rows (`05856b8`,
+`results/raw/sel-fit/mixture/sweep.csv`; 3 answer + 1 doc query per alpha,
+stripe holdout). Answer-regime mean / worst at ~12.3% union:
+
+| alpha | mean | worst |
+|---:|---:|---:|
+| **0.0** | **5.449%** | **6.915%** |
+| 0.1 | 5.799% | 7.192% |
+| 0.2 | 6.163% | 7.900% |
+| 0.3 | 7.064% | 9.289% |
+| 0.4 | 6.691% | 8.647% |
+
+Every unit of document covariance makes the answer regime worse; the doc query
+is the only winner from alpha > 0, and decode never issues that query. No alpha
+reaches the 4.5 mean. This is not a failure of the mixture implementation - the
+run is correct on a held-out stripe - it is the regime geometry: the two
+covariances are near-orthogonal (overlap 0.03-0.16), so a convex combination of
+them is not a compromise, it is a dilution. The answer Sigma (alpha 0) is the
+engine's current fit, so this track has nothing left to change in decode.
+
+The selector lever is therefore the union (frac sweep) and a better selection
+mechanism (CISA chunk index), not the metric.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
