@@ -5278,8 +5278,8 @@ cold read path is ~140. A 3 s pre-warm and a 12 x 64-dispatch sustained ramp
 "lower bound" was already cold (s28 136.2 vs 135.9).
 
 Consequences. The in-token FFN is 7.51 ms = 126 GB/s; the best real cold
-kernel is 136.6 (6.92 ms/token) and the pure-read ceiling 140.6 (6.72). The
-gate 6.5 ms needs 145.4, which is 3.4% above the pure-read ceiling and 6.4%
+kernel is 137.1 (6.89 ms/token) and the pure-read ceiling 140.6 (6.72). The
+gate 6.5 ms needs 145.4, which is 3.4% above the pure-read ceiling and 6.0%
 above the real kernel. The per-visit 8-expert cold rate is 102.0 (the token's
 dispatch size, not steady state). Nothing ships: dwide2 +0.7% is inside the
 +-0.5% spread, the pipeline is slower, and the generic tile family (best
