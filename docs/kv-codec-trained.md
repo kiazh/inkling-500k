@@ -27,7 +27,7 @@ the same reference every `attn-*` analyzer uses. The exact top-25% anchor reprod
    (entropy 7.10 -> 1.16, maxp 0.158 -> 0.668). At 8 B it is 85.19%. The hand WHT+q4 at
    144 B/key is 5.24%. PCA K r64 with exact coefficients (32 B/key) is 14.74%; the model's
    own write basis is worse (34.21%). The 4.4% at 12 B dense gate is a rate problem, not a
-   training problem: 12 B is 0.75 bits/dim for K+V, and the measured VQ reconstruction at
+   training problem: 12 B is 96 bits per key for K+V (0.375 bits/dim/tensor), and the measured VQ reconstruction at
    that rate is 50-70%.
 4. **The model-weight basis is flat and loses to PCA.** attn_k left-singular energy is
    r16 20.6%, r32 36.7%, r64 63.3%, r96 84.5%; attn_v is 20.4/36.3/63.3/85.0%. Projection at
