@@ -81,17 +81,28 @@ fn tail_slots() -> usize {
     // 5.0 GB bank + 3.96 GB chain + 48 MB scores is exactly at the device
     // budget with the desktop holding VRAM; 4.75 GB leaves ~250 MB of slack.
     const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024 - 256 * 1024 * 1024;
+    // INKLING_BANK_MB overrides the bank size for command-count runs and for
+    // fitting beside another process. It does not change the graph's shape.
+    fn bank_budget() -> u64 {
+        std::env::var("INKLING_BANK_MB").ok().and_then(|s| s.parse::<u64>().ok())
+            .map(|m| m * 1024 * 1024).unwrap_or(BANK_BUDGET)
+    }
 
     const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
     const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
     const STATS_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_stats_reduce.spv");
     const VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum.spv");
     const VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce.spv");
-    const FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused.spv");
-    const VSUM_ONES_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_ones.spv");
+    const FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4.spv");
     const FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce.spv");
+    const VSUM_ONES_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_ones.spv");
     const ATTN_BLOCK: usize = 2048;
     const ATTN_CHUNK: usize = 8192;
+    // Fused pass partials are per 2048 keys, not 8192: 4 KV heads per
+    // workgroup gives only 2 x 62 = 124 workgroups at the old chunk size, and
+    // 16 of 36 CUs would get 4 workgroups against 3. 245 chunks -> 490
+    // workgroups, so the tail is 4%.
+    const FUSED_CHUNK: usize = 2048;
 
     static ABL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     const A_COPIES: u32 = 1 << 0;
@@ -462,10 +473,12 @@ fn tail_slots() -> usize {
             let scores = buf(gpu, (NH * max_keys * 4) as u64)?;
             let n_blocks_max = (max_keys + 255) / 256;
             let n_chunks_max = (max_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let n_chunks_fmax = (max_keys + FUSED_CHUNK - 1) / FUSED_CHUNK;
+            let n_chunks_alloc = n_chunks_max.max(n_chunks_fmax);
             let part = buf(gpu, (NH * n_blocks_max * 2 * 4) as u64)?;
             let stats = buf(gpu, (NH * 2 * 4) as u64)?;
-            let vpart = buf(gpu, (NKV * n_chunks_max * 3 * 128 * 4) as u64)?;
-            let cstat = buf(gpu, (NKV * n_chunks_max * 3 * 2 * 4) as u64)?;
+            let vpart = buf(gpu, (NKV * n_chunks_alloc * 3 * 128 * 4) as u64)?;
+            let cstat = buf(gpu, (NKV * n_chunks_alloc * 3 * 2 * 4) as u64)?;
             let acts = &chain.acts;
             let p_stats = gpu.pipe(STATS_SPV, 2, 20)?;
             gpu.bind(&p_stats, &[&scores, &part]);
@@ -539,14 +552,14 @@ fn tail_slots() -> usize {
             } else {
                 (q0 as u32, tau_of(q0, TAU_ALPHA) as f32)
             };
-            let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let n_chunks = (n_keys + FUSED_CHUNK - 1) / FUSED_CHUNK;
             let fp = FusedPush {
                 n_keys: n_keys as u32, max_keys: self.max_keys as u32,
                 n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
-                chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+                chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks as u32,
                 scale: 1.0 / (HD as f32).sqrt(), tau, query_pos: qpos, mode: 0,
             };
-            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 2) as u32, n_chunks as u32, 1));
+            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 4) as u32, n_chunks as u32, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_fred,
                 bytemuck::bytes_of(&FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
@@ -1974,6 +1987,7 @@ fn tail_slots() -> usize {
         let (ps, pv) = attn2.per_layer[li].as_ref().unwrap();
         let n_blocks = (n_keys + 255) / 256;
         let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+        let n_chunks_f = (n_keys + FUSED_CHUNK - 1) / FUSED_CHUNK;
         let sp = ScorePush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
@@ -1986,13 +2000,13 @@ fn tail_slots() -> usize {
         let fp = FusedPush {
             n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
-            chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+            chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks_f as u32,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
             query_pos: q0 as u32, mode: 0,
         };
         let fp_nov = FusedPush { mode: 1, ..fp };
         let fp_nodot = FusedPush { mode: 2, ..fp };
-        let fr = FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
+        let fr = FusedRedPush { n_chunks: n_chunks_f as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
         let pones = gpu.pipe(VSUM_ONES_SPV, 4, 24)?;
         gpu.bind(&pones, &[&attn2.scores, &chain.layers[li].vcache, &attn2.stats, &attn2.vpart]);
         let mut best = [f64::INFINITY; 9];
@@ -2010,16 +2024,16 @@ fn tail_slots() -> usize {
                 ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
             best[3] = best[3].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp),
-                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+                ((NKV / 4) as u32, n_chunks_f as u32, 1)))?;
             best[4] = best[4].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_fred, bytemuck::bytes_of(&fr),
                 ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
             best[5] = best[5].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp_nov),
-                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+                ((NKV / 4) as u32, n_chunks_f as u32, 1)))?;
             best[6] = best[6].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp_nodot),
-                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+                ((NKV / 4) as u32, n_chunks_f as u32, 1)))?;
             best[7] = best[7].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &pones, bytemuck::bytes_of(&vs),
                 (4u32, n_chunks as u32, 1)))?;
@@ -2040,7 +2054,7 @@ fn tail_slots() -> usize {
         })?;
         let old = dl_f32(gpu, &a.dattn, NH * HD)?;
         gpu.run(|cmd| {
-            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 2) as u32, n_chunks as u32, 1));
+            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 4) as u32, n_chunks_f as u32, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &attn2.p_fred, bytemuck::bytes_of(&fr), ((((NH * HD) + 255) / 256) as u32, 1, 1));
         })?;
@@ -3223,6 +3237,27 @@ fn tail_slots() -> usize {
         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
         eprintln!("  chain ready {:.1} s, allocated {:.2} GB",
             t0.elapsed().as_secs_f64(), gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
+        // Kernel-only attention A/B: no expert bank and no full-token graph, so
+        // it fits beside another agent's resident server. This is the raw
+        // pass A/B, fused, and dattn cos/max_abs measurement.
+        if flag(&args, "--bench-attn2-early") || flag(&args, "--bench-attn2-synth") {
+            let attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
+            if flag(&args, "--bench-attn2-synth") {
+                // Kernel-only timing without the 2.6 GB checkpoint or the bank:
+                // fill one layer's K/V with a uniform q4 cell (f16 scale 1.0,
+                // nibbles 0/12) so the decode path sees finite values. Memory
+                // traffic and instruction count are the same as real data.
+                let l = &chain.layers[5];
+                gpu.run(|cmd| {
+                    gpu.cmd_fill(cmd, &l.kcache, 0, l.kcache.size, 0x3C00_3C00);
+                    gpu.cmd_fill(cmd, &l.vcache, 0, l.vcache.size, 0x3C00_3C00);
+                })?;
+            } else {
+                load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            }
+            bench_attn2(&gpu, &chain, &attn2, ctx)?;
+            return Ok(());
+        }
         // Reserve the 48 MB two-pass score buffer after the 5.3 GB bank. The
         // bank's big slot buffers are the hard allocation; the score buffer fits
         // in the remaining headroom on this device.
@@ -3285,9 +3320,12 @@ fn tail_slots() -> usize {
             let b = std::fs::read("../fixtures/prompt-500k.ids")?;
             b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
         };
+        // The fused one-pass attention is the default: it reads K and V once and
+        // never materialises the 48 MB score plane. `--scoreplane` keeps the
+        // old two-pass path for A/B; `--fused` still selects the default.
         let mut attn_mode: u8 = if no_fast_req { 0 }
-            else if flag(&args, "--fused") { 3 }
-            else if flag(&args, "--fast1") { 1 } else { 2 };
+            else if flag(&args, "--scoreplane") { 2 }
+            else if flag(&args, "--fast1") { 1 } else { 3 };
         let mut fast_report = String::from("not checked");
         if attn_mode > 0 && !skip_check {
             let check_token = doc_ids[16384];

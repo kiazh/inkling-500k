@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\wt-scoreplane\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500074, decode 24, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War and Leo Tolstoy. Need answer based on provided document: "BOOK TEN CHAPTER I ..."
+```
+
+- question 23 tokens, answer 24; TTFT 6013 ms
+- decode 7.72 s = 2.98 tok/s; p50 62 ms, p95 1379 ms
+- cache: hits 16881, misses 1167, evictions 543, cold 2811.39 MB (58.57 MB/tok)
+- KV +0.12 MB, end pos 500042; allocated 13.12 GB
+
