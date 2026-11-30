@@ -1,0 +1,177 @@
+KV basis: 0 (none, legacy q4)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16775, decode 320 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.8 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 10 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.7 s, allocated 10.58 GB
+== loading q16d1 (16384 tokens) ==
+  checkpoint q16d1: source stride 32768, target stride 16775, n_keys 16384
+  checkpoint q16d1: 226.99 MB in 0.5 s
+  allocated 10.58 GB total; host store 4.00 GB; device-local ~6.58 GB
+
+== q1/10 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 36 tok: TTFT 1881 ms, first answer tok 371
+  decode 29/320: 48.6 ms, rec 1.4 ms, 17.31 tok/s mean, cold 55.3 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 61/320: 44.9 ms, rec 1.5 ms, 17.40 tok/s mean, cold 48.7 MB/tok
+  decode 93/320: 47.9 ms, rec 1.5 ms, 17.48 tok/s mean, cold 45.0 MB/tok
+  decode 125/320: 46.9 ms, rec 1.4 ms, 17.51 tok/s mean, cold 43.0 MB/tok
+  decode 157/320: 44.5 ms, rec 1.5 ms, 17.59 tok/s mean, cold 40.1 MB/tok
+  decode 189/320: 47.7 ms, rec 2.4 ms, 17.69 tok/s mean, cold 36.6 MB/tok
+  decode 221/320: 46.2 ms, rec 1.4 ms, 17.69 tok/s mean, cold 36.2 MB/tok
+  decode 253/320: 45.5 ms, rec 1.5 ms, 17.74 tok/s mean, cold 34.5 MB/tok
+  decode 285/320: 45.3 ms, rec 1.4 ms, 17.73 tok/s mean, cold 34.3 MB/tok
+  decode 317/320: 45.9 ms, rec 1.6 ms, 17.76 tok/s mean, cold 33.0 MB/tok
+  decode 319/320: 45.9 ms, rec 1.5 ms, 17.76 tok/s mean, cold 33.0 MB/tok
+  answer 320 tok (319 decode after the first) in 17.96 s = 17.76 tok/s; p50 46 ms p95 49 ms
+  cache: hits 131719 misses 4985 evictions 4361 cold 11762.54 MB (32.95 MB/tok)
+
+== q2/10 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 38 tok: TTFT 1939 ms, first answer tok 371
+  decode 27/320: 50.7 ms, rec 1.5 ms, 17.54 tok/s mean, cold 46.1 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 59/320: 46.1 ms, rec 1.5 ms, 17.48 tok/s mean, cold 44.3 MB/tok
+  decode 91/320: 43.9 ms, rec 1.7 ms, 17.66 tok/s mean, cold 39.1 MB/tok
+  decode 123/320: 50.2 ms, rec 1.5 ms, 17.73 tok/s mean, cold 36.3 MB/tok
+  decode 155/320: 45.2 ms, rec 1.4 ms, 17.74 tok/s mean, cold 35.0 MB/tok
+  decode 187/320: 47.0 ms, rec 1.5 ms, 17.73 tok/s mean, cold 34.9 MB/tok
+  decode 219/320: 47.6 ms, rec 1.4 ms, 17.71 tok/s mean, cold 34.9 MB/tok
+  decode 251/320: 44.5 ms, rec 1.5 ms, 17.70 tok/s mean, cold 34.8 MB/tok
+  decode 283/320: 48.8 ms, rec 1.4 ms, 17.71 tok/s mean, cold 33.9 MB/tok
+  decode 315/320: 45.5 ms, rec 1.5 ms, 17.70 tok/s mean, cold 33.8 MB/tok
+  decode 319/320: 46.7 ms, rec 1.5 ms, 17.70 tok/s mean, cold 33.8 MB/tok
+  answer 320 tok (319 decode after the first) in 18.03 s = 17.70 tok/s; p50 46 ms p95 50 ms
+  cache: hits 132330 misses 5142 evictions 5142 cold 12104.85 MB (33.72 MB/tok)
+
+== q3/10 k03: In which city was Count Bezukhov dying? (27 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 27 tok: TTFT 1396 ms, first answer tok 371
+  decode 6/320: 45.5 ms, rec 1.4 ms, 17.38 tok/s mean, cold 55.1 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 38/320: 45.6 ms, rec 1.5 ms, 17.34 tok/s mean, cold 48.0 MB/tok
+  decode 70/320: 44.6 ms, rec 1.5 ms, 17.33 tok/s mean, cold 45.7 MB/tok
+  decode 102/320: 46.9 ms, rec 1.5 ms, 17.40 tok/s mean, cold 42.7 MB/tok
+  decode 134/320: 44.2 ms, rec 1.5 ms, 17.43 tok/s mean, cold 40.9 MB/tok
+  decode 166/320: 44.8 ms, rec 1.4 ms, 17.43 tok/s mean, cold 40.4 MB/tok
+  decode 198/320: 50.7 ms, rec 1.4 ms, 17.46 tok/s mean, cold 39.0 MB/tok
+  decode 230/320: 45.9 ms, rec 1.4 ms, 17.45 tok/s mean, cold 39.2 MB/tok
+  decode 262/320: 45.0 ms, rec 1.5 ms, 17.44 tok/s mean, cold 39.3 MB/tok
+  decode 294/320: 48.8 ms, rec 1.6 ms, 17.44 tok/s mean, cold 39.4 MB/tok
+  decode 319/320: 47.6 ms, rec 1.5 ms, 17.42 tok/s mean, cold 39.8 MB/tok
+  answer 320 tok (319 decode after the first) in 18.32 s = 17.42 tok/s; p50 47 ms p95 50 ms
+  cache: hits 127384 misses 5864 evictions 5864 cold 13891.46 MB (39.92 MB/tok)
+
+== q4/10 k04: In which city did Anna Pavlovna's opening soiree take place? (33 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=11
+  question prefill 33 tok: TTFT 1683 ms, first answer tok 371
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 32/320: 46.7 ms, rec 1.8 ms, 17.39 tok/s mean, cold 46.2 MB/tok
+  decode 64/320: 45.9 ms, rec 1.4 ms, 17.30 tok/s mean, cold 45.9 MB/tok
+  decode 96/320: 45.3 ms, rec 1.4 ms, 17.40 tok/s mean, cold 42.5 MB/tok
+  decode 128/320: 45.4 ms, rec 1.5 ms, 17.41 tok/s mean, cold 41.5 MB/tok
+  answer 135 tok (134 decode after the first) in 0.00 s = inf tok/s; p50 47 ms p95 51 ms
+  cache: hits 61190 misses 2938 evictions 2938 cold 6983.55 MB (41.32 MB/tok)
+
+== q5/10 k05: How much did Anatole cost Prince Vasili each year? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 29 tok: TTFT 1487 ms, first answer tok 371
+  decode 4/320: 47.5 ms, rec 1.4 ms, 17.22 tok/s mean, cold 52.1 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/320: 46.1 ms, rec 1.5 ms, 17.30 tok/s mean, cold 46.3 MB/tok
+  decode 68/320: 46.8 ms, rec 1.4 ms, 17.30 tok/s mean, cold 44.4 MB/tok
+  decode 100/320: 46.9 ms, rec 1.4 ms, 17.38 tok/s mean, cold 41.9 MB/tok
+  answer 122 tok (121 decode after the first) in 0.00 s = inf tok/s; p50 47 ms p95 50 ms
+  cache: hits 55005 misses 2595 evictions 2595 cold 6256.71 MB (41.16 MB/tok)
+
+== q6/10 k06: How old was Pierre when he returned to Moscow from abroad? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 29 tok: TTFT 1473 ms, first answer tok 371
+  decode 4/320: 46.7 ms, rec 1.4 ms, 17.26 tok/s mean, cold 48.8 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/320: 47.3 ms, rec 1.6 ms, 17.39 tok/s mean, cold 42.6 MB/tok
+  decode 68/320: 44.8 ms, rec 1.5 ms, 17.35 tok/s mean, cold 41.8 MB/tok
+  answer 80 tok (79 decode after the first) in 0.00 s = inf tok/s; p50 46 ms p95 50 ms
+  cache: hits 39613 misses 1859 evictions 1859 cold 4454.34 MB (40.49 MB/tok)
+
+== q7/10 k07: Who was the illegitimate son of Count Bezukhov? (30 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 30 tok: TTFT 1544 ms, first answer tok 371
+  decode 3/320: 46.2 ms, rec 1.5 ms, 17.42 tok/s mean, cold 56.4 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 35/320: 50.4 ms, rec 1.5 ms, 17.29 tok/s mean, cold 50.2 MB/tok
+  decode 67/320: 45.8 ms, rec 1.5 ms, 17.44 tok/s mean, cold 44.5 MB/tok
+  decode 99/320: 46.3 ms, rec 1.5 ms, 17.50 tok/s mean, cold 41.6 MB/tok
+  decode 131/320: 46.4 ms, rec 1.4 ms, 17.53 tok/s mean, cold 39.9 MB/tok
+  decode 163/320: 50.2 ms, rec 1.5 ms, 17.59 tok/s mean, cold 37.2 MB/tok
+  decode 195/320: 50.2 ms, rec 1.4 ms, 17.58 tok/s mean, cold 37.2 MB/tok
+  decode 227/320: 44.4 ms, rec 1.5 ms, 17.61 tok/s mean, cold 35.9 MB/tok
+  decode 259/320: 45.2 ms, rec 1.4 ms, 17.59 tok/s mean, cold 36.0 MB/tok
+  decode 291/320: 45.2 ms, rec 1.6 ms, 17.64 tok/s mean, cold 34.4 MB/tok
+  decode 319/320: 45.8 ms, rec 1.4 ms, 17.65 tok/s mean, cold 33.9 MB/tok
+  answer 320 tok (319 decode after the first) in 18.08 s = 17.65 tok/s; p50 46 ms p95 49 ms
+  cache: hits 129325 misses 5075 evictions 5075 cold 11890.11 MB (33.87 MB/tok)
+
+== q8/10 k08: Who was Prince Andrew Bolkonski's wife? (28 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 28 tok: TTFT 1431 ms, first answer tok 371
+  decode 5/320: 45.6 ms, rec 1.4 ms, 17.52 tok/s mean, cold 51.0 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 37/320: 47.7 ms, rec 1.5 ms, 17.34 tok/s mean, cold 46.6 MB/tok
+  decode 69/320: 46.2 ms, rec 1.4 ms, 17.49 tok/s mean, cold 41.6 MB/tok
+  decode 101/320: 44.1 ms, rec 1.5 ms, 17.58 tok/s mean, cold 38.2 MB/tok
+  decode 133/320: 44.8 ms, rec 1.5 ms, 17.61 tok/s mean, cold 36.5 MB/tok
+  decode 165/320: 46.6 ms, rec 1.4 ms, 17.64 tok/s mean, cold 34.9 MB/tok
+  decode 197/320: 46.0 ms, rec 1.4 ms, 17.69 tok/s mean, cold 33.1 MB/tok
+  answer 204 tok (203 decode after the first) in 0.00 s = inf tok/s; p50 46 ms p95 49 ms
+  cache: hits 85417 misses 3287 evictions 3287 cold 7705.25 MB (33.07 MB/tok)
+
+== q9/10 k09: Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? (39 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 39 tok: TTFT 1992 ms, first answer tok 371
+  decode 26/320: 46.5 ms, rec 1.4 ms, 17.37 tok/s mean, cold 48.2 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 58/320: 46.2 ms, rec 1.4 ms, 17.32 tok/s mean, cold 46.3 MB/tok
+  decode 90/320: 46.7 ms, rec 1.5 ms, 17.55 tok/s mean, cold 39.3 MB/tok
+  decode 122/320: 44.4 ms, rec 1.6 ms, 17.58 tok/s mean, cold 37.5 MB/tok
+  decode 154/320: 43.8 ms, rec 1.4 ms, 17.67 tok/s mean, cold 34.2 MB/tok
+  decode 186/320: 48.0 ms, rec 1.4 ms, 17.71 tok/s mean, cold 32.4 MB/tok
+  decode 218/320: 50.1 ms, rec 1.5 ms, 17.76 tok/s mean, cold 30.7 MB/tok
+  decode 250/320: 47.7 ms, rec 1.5 ms, 17.67 tok/s mean, cold 32.8 MB/tok
+  decode 282/320: 46.3 ms, rec 1.4 ms, 17.72 tok/s mean, cold 31.0 MB/tok
+  decode 314/320: 44.3 ms, rec 1.4 ms, 17.69 tok/s mean, cold 31.6 MB/tok
+  decode 319/320: 46.5 ms, rec 1.4 ms, 17.69 tok/s mean, cold 31.7 MB/tok
+  answer 320 tok (319 decode after the first) in 18.04 s = 17.69 tok/s; p50 46 ms p95 49 ms
+  cache: hits 133026 misses 4830 evictions 4830 cold 11394.68 MB (31.65 MB/tok)
+
+== q10/10 k10: Summarize the conversation between Prince Andrew and Pierre in Andrew's study. (32 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 32 tok: TTFT 1628 ms, first answer tok 371
+  decode 1/320: 44.4 ms, rec 1.6 ms, 18.26 tok/s mean, cold 50.8 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 33/320: 49.8 ms, rec 1.5 ms, 17.54 tok/s mean, cold 43.7 MB/tok
+  decode 65/320: 46.5 ms, rec 1.5 ms, 17.50 tok/s mean, cold 42.2 MB/tok
+  decode 97/320: 47.2 ms, rec 1.4 ms, 17.61 tok/s mean, cold 38.0 MB/tok
+  decode 129/320: 43.0 ms, rec 1.4 ms, 17.69 tok/s mean, cold 34.7 MB/tok
+  decode 161/320: 46.1 ms, rec 1.4 ms, 17.69 tok/s mean, cold 33.2 MB/tok
+  decode 193/320: 44.7 ms, rec 1.4 ms, 17.74 tok/s mean, cold 31.4 MB/tok
+  decode 225/320: 46.6 ms, rec 1.4 ms, 17.79 tok/s mean, cold 30.0 MB/tok
+  decode 257/320: 44.1 ms, rec 1.5 ms, 17.82 tok/s mean, cold 28.7 MB/tok
+  decode 289/320: 46.0 ms, rec 1.5 ms, 17.84 tok/s mean, cold 28.1 MB/tok
+  decode 319/320: 47.5 ms, rec 1.4 ms, 17.84 tok/s mean, cold 28.1 MB/tok
+  answer 320 tok (319 decode after the first) in 17.88 s = 17.84 tok/s; p50 45 ms p95 49 ms
+  cache: hits 130928 misses 4240 evictions 4240 cold 9911.81 MB (28.08 MB/tok)
+transcript: C:\Users\kiash\inkling-500k\results\raw\regression-bisect\81c2b0613640.txt

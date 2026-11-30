@@ -1,0 +1,87 @@
+diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
+index 068ab9a..792b2f5 100644
+--- a/rust-engine/src/bin/serve-500k.rs
++++ b/rust-engine/src/bin/serve-500k.rs
+@@ -989,13 +989,21 @@ fn tail_slots() -> usize {
+         what: &'static str) -> Result<DMat> {
+         let w = &m._w;
+         let row = w.size / n_rows.max(1) as u64;
+-        // Q8_0 and the K-type dense weights have a coalesced multi-row GEMV in the
+-        // tree; the one-WG-per-row kernels below are 1.3-2.5x slower on this card.
+-        // Q8_0: 8-row warp kernel, but only when there are enough rows to fill it
+-        // (384-row rel is faster on the old 1-row kernel).
+-        // K types: one block per thread. 28 rows/WG needs 28*(k/256) <= 256, so
+-        // k=3072 (attn_output) uses the 21-row variant; k=2304 uses 28.
+-        let (spv, second, rows_per_wg) = if row == (k as u64 / 32) * 36 {
++        // The multi-row dense kernels are opt-in. Their isolated A/B is
++        // cos 1.000000000 / max_abs 3.6e-7, but that did not predict the
++        // 16K QA loss (k01, k02, k10) on the q16d1 checkpoint. Default is
++        // the old one-WG-per-row kernel that produced 10/10.
++        let dense_fast = std::env::var("INKLING_DENSE_FAST").map(|v| v != "0").unwrap_or(false);
++        let (spv, second, rows_per_wg) = if !dense_fast {
++            // Pre-012cacd selection, preserved verbatim.
++            if row == (k as u64 / 32) * 36 { (Q8_GEMV_SPV, k / 32, 1) }
++            else if row == (k as u64 / 256) * 212 { (Q6K_GEMV_SPV, k / 256, 1) }
++            else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
++            else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
++            else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
++            else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
++            else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") }
++        } else if row == (k as u64 / 32) * 36 {
+             if n_rows >= 1024 { (Q8_WARPS_SPV, k / 32, 8) } else { (Q8_GEMV_SPV, k / 32, 1) }
+         } else if row == (k as u64 / 256) * 212 {
+             if k == 3072 { (Q6K_FAST21_SPV, k / 256, 21) } else { (Q6K_FAST_SPV, k / 256, 28) }
+@@ -1049,15 +1057,21 @@ fn tail_slots() -> usize {
+             let router = dense_mat(gpu, rm, &acts.dfn, &acts.dlogits, 128, 2304, "router")?;
+             // The two dynamic conv projections are 32x2304 F32. They were the last
+             // prefill-GEMM dispatches left on the decode path: grid (1,1,1) at m=1,
+-            // ~8-12 us each. One WG per row is ~3 us.
+-            let dynk = match &l.dynk {
+-                Some(mm) => Some(dense_mat(gpu, mm, xk, &acts.ddynk, mm.n_rows, mm.k, "dynk")?),
+-                None => None,
+-            };
+-            let dynv = match &l.dynv {
+-                Some(mm) => Some(dense_mat(gpu, mm, xv, &acts.ddynv, mm.n_rows, mm.k, "dynv")?),
+-                None => None,
+-            };
++            // ~8-12 us each. One WG per row is ~3 us, but the f32_gemv dot is not
++            // bit-identical and it is part of the QA drift; opt in only.
++            let fast_dyn = std::env::var("INKLING_FAST_DYN").map(|v| v != "0").unwrap_or(false);
++            let dynk = if fast_dyn {
++                match &l.dynk {
++                    Some(mm) => Some(dense_mat(gpu, mm, xk, &acts.ddynk, mm.n_rows, mm.k, "dynk")?),
++                    None => None,
++                }
++            } else { None };
++            let dynv = if fast_dyn {
++                match &l.dynv {
++                    Some(mm) => Some(dense_mat(gpu, mm, xv, &acts.ddynv, mm.n_rows, mm.k, "dynv")?),
++                    None => None,
++                }
++            } else { None };
+             let mut ctl = Vec::with_capacity(16);
+             if let Some(cg) = l.loop_gpu.as_ref() {
+                 for j in 0..4usize {
+@@ -1559,14 +1573,17 @@ fn tail_slots() -> usize {
+                 // j=3 was the last control still on `LayerGpu::record_ctrl`,
+                 // i.e. four 64x2304 prefill-GEMM projections at m=1: 357 us per
+                 // visit, 8.6 ms/token. record_ctrl_v is the same arithmetic on
+-                // f32_gemv (the path j=0..2 already use) at ~60 us.
+-                // INKLING_OLD_FFNCTRL keeps the old path for the A/B raw log.
+-                if std::env::var("INKLING_OLD_FFNCTRL").is_ok() {
+-                    for _ in 0..rn(R_FFNCTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
+-                } else {
++                // f32_gemv at ~60 us, but the dot is not bit-identical and it
++                // is the first QA drop (10/10 -> 8/10 at 7e57012). Default is
++                // the old path; INKLING_FAST_FFNCTRL=1 opts into the fast one.
++                let fast_ffnctrl = std::env::var("INKLING_FAST_FFNCTRL").is_ok()
++                    && std::env::var("INKLING_OLD_FFNCTRL").is_err();
++                if fast_ffnctrl {
+                     for _ in 0..rn(R_FFNCTRL) {
+                         record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, 3, v.pass);
+                     }
++                } else {
++                    for _ in 0..rn(R_FFNCTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
+                 }
+             }
+             }

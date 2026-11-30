@@ -1,0 +1,614 @@
+warning: unnecessary parentheses around function argument
+    --> src\bin\prefill-chain.rs:4064:143
+     |
+4064 | ...= "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
+     |                        ^                                                                                    ^
+     |
+     = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+     |
+4064 -     let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), (!args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw")), decode_any)?;
+4064 +     let mut chain = Chain::new(&gpu, &g, n_layers, chain_m, max_keys, eps, cap_q, cap_r, visits48, args.iter().any(|a| a == "--no-validate"), !args.iter().any(|a| a == "--no-validate") || args.iter().any(|a| a == "--keep-raw"), decode_any)?;
+     |
+
+warning: variable `have_budget` is assigned to, but never used
+  --> src\bin\..\gpu.rs:96:13
+   |
+96 |         let mut have_budget = false;
+   |             ^^^^^^^^^^^^^^^
+   |
+   = note: consider using `_have_budget` instead
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `have_budget` is never read
+  --> src\bin\..\gpu.rs:99:89
+   |
+99 |             if n == "VK_EXT_memory_budget" { want_exts.push(e.extension_name.as_ptr()); have_budget = true; }
+   |                                                                                         ^^^^^^^^^^^^^^^^^^
+   |
+   = help: maybe it is overwritten before being read?
+   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `dummy`
+    --> src\bin\prefill-chain.rs:1290:9
+     |
+1290 |     let dummy = buf(gpu, 16)?;
+     |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_dummy`
+
+warning: unused variable: `max_keys`
+    --> src\bin\prefill-chain.rs:1735:59
+     |
+1735 | ...acts: &Acts, m: usize, max_keys: usize, cache_keys: usize, eps: f32, cap_q: f32, cap_r: f32, resident_ffn: bool) -> Result<Self> {
+     |                           ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_max_keys`
+
+warning: unused variable: `acts`
+    --> src\bin\prefill-chain.rs:2023:61
+     |
+2023 |     fn record_mix(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, n_states: u32) {
+     |                                                             ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `acts`
+    --> src\bin\prefill-chain.rs:2073:66
+     |
+2073 | ...u, cmd: vk::CommandBuffer, acts: &Acts, m: usize, q0: usize, max_keys: usize, ctl: bool, ring: bool, kv_ro: bool) {
+     |                               ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `f`
+    --> src\bin\prefill-chain.rs:2606:13
+     |
+2606 |         let f = self.specs[li].ffn.as_ref().unwrap();
+     |             ^ help: if this is intentional, prefix it with an underscore: `_f`
+
+warning: unused variable: `dk`
+    --> src\bin\prefill-chain.rs:3184:24
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                        ^^ help: if this is intentional, prefix it with an underscore: `_dk`
+
+warning: unused variable: `dv`
+    --> src\bin\prefill-chain.rs:3184:28
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                            ^^ help: if this is intentional, prefix it with an underscore: `_dv`
+
+warning: unused variable: `kconv`
+    --> src\bin\prefill-chain.rs:3184:32
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                                ^^^^^ help: if this is intentional, prefix it with an underscore: `_kconv`
+
+warning: unused variable: `vconv`
+    --> src\bin\prefill-chain.rs:3184:39
+     |
+3184 |             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
+     |                                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_vconv`
+
+warning: unused variable: `gb`
+    --> src\bin\prefill-chain.rs:3767:14
+     |
+3767 |     let (eg, gb, sb) = make_gu_exp(gpu, f.gu.ty, &gu_w, &x, &gu)?;
+     |              ^^ help: if this is intentional, prefix it with an underscore: `_gb`
+
+warning: unused variable: `sb`
+    --> src\bin\prefill-chain.rs:3767:18
+     |
+3767 |     let (eg, gb, sb) = make_gu_exp(gpu, f.gu.ty, &gu_w, &x, &gu)?;
+     |                  ^^ help: if this is intentional, prefix it with an underscore: `_sb`
+
+warning: value assigned to `host_bytes` is never read
+   --> src\bin\serve-500k.rs:712:30
+    |
+712 |         let mut host_bytes = 0u64;
+    |                              ^^^^ this value is reassigned later and never used
+...
+889 |         host_bytes = group_used.iter().sum::<usize>() as u64;
+    |         ---------------------------------------------------- `host_bytes` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:1143:17
+     |
+1143 |             let mut mix_state = buf(gpu, 16)?;
+     |                 ----^^^^^^^^^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:1159:17
+     |
+1159 |             let mut ffn_state = buf(gpu, 16)?;
+     |                 ----^^^^^^^^^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `acts`
+    --> src\bin\serve-500k.rs:1271:68
+     |
+1271 |     fn pre_rest_v(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, acts: &Acts, m: usize,
+     |                                                                    ^^^^ help: if this is intentional, prefix it with an underscore: `_acts`
+
+warning: unused variable: `sh`
+    --> src\bin\serve-500k.rs:1383:13
+     |
+1383 |         let sh = if v.shared || (is_sg && v.pass == 0) {
+     |             ^^ help: if this is intentional, prefix it with an underscore: `_sh`
+
+warning: unused variable: `nb`
+    --> src\bin\serve-500k.rs:1388:13
+     |
+1388 |         let nb = (2304 * 4) as u64;
+     |             ^^ help: if this is intentional, prefix it with an underscore: `_nb`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:1869:13
+     |
+1869 |         let mut run = |ids: &[u32], clock: u32| -> Result<(Vec<u32>, Vec<u32>, [u32; 4])> {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:2167:13
+     |
+2167 |         let mut one = |label: &str, cold: bool| -> Result<()> {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:2931:13
+     |
+2931 |         let mut detok = match Detok::new(Path::new(&path)) {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:3007:21
+     |
+3007 |                 let mut signs: Option<Buf> = None;
+     |                     ----^^^^^
+     |                     |
+     |                     help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:3096:13
+     |
+3096 |         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src\bin\serve-500k.rs:3170:17
+     |
+3170 |             let mut run = |mode: u8, tag: &str| -> Result<Vec<f32>> {
+     |                 ----^^^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: value assigned to `force3` is never read
+    --> src\bin\serve-500k.rs:2871:26
+     |
+2871 |         let mut force3 = [0u32; 3];
+     |                          ^^^^^^^^^ this value is reassigned later and never used
+...
+2878 |             force3 = st.force_end_of_thinking();
+     |             ----------------------------------- `force3` is overwritten here before the previous value is read
+
+warning: value assigned to `first` is never read
+    --> src\bin\serve-500k.rs:3416:29
+     |
+3416 |             let mut first = 0u32;
+     |                             ^^^^ this value is reassigned later and never used
+...
+3491 |                     first = out;
+     |                     ----------- `first` is overwritten here before the previous value is read
+
+warning: constant `SIGMUL_SPV` is never used
+   --> src\bin\prefill-chain.rs:119:7
+    |
+119 | const SIGMUL_SPV: &[u8] = include_bytes!("../../shaders/sigmoid_mul.spv");
+    |       ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `f32_to_half` is never used
+   --> src\bin\prefill-chain.rs:365:4
+    |
+365 | fn f32_to_half(v: f32) -> u16 {
+    |    ^^^^^^^^^^^
+
+warning: function `sigmoid` is never used
+   --> src\bin\prefill-chain.rs:387:4
+    |
+387 | fn sigmoid(x: f64) -> f64 { 1.0 / (1.0 + (-x).exp()) }
+    |    ^^^^^^^
+
+warning: function `ue4m3` is never used
+   --> src\bin\prefill-chain.rs:389:4
+    |
+389 | fn ue4m3(b: u8) -> f64 {
+    |    ^^^^^
+
+warning: function `head_clip` is never used
+   --> src\bin\prefill-chain.rs:405:4
+    |
+405 | fn head_clip(x: &[f32], scale: Option<&[f32]>, n_heads: usize, hd: usize, cap: f32) -> Vec<f32> {
+    |    ^^^^^^^^^
+
+warning: function `rms_head` is never used
+   --> src\bin\prefill-chain.rs:424:4
+    |
+424 | fn rms_head(x: &[f32], n_heads: usize, hd: usize, eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^
+
+warning: function `conv_step` is never used
+   --> src\bin\prefill-chain.rs:436:4
+    |
+436 | fn conv_step(
+    |    ^^^^^^^^^
+
+warning: function `q4_quantize` is never used
+   --> src\bin\prefill-chain.rs:468:4
+    |
+468 | fn q4_quantize(x: &[f32]) -> Vec<u8> {
+    |    ^^^^^^^^^^^
+
+warning: function `depth_mix2_cpu` is never used
+   --> src\bin\prefill-chain.rs:511:4
+    |
+511 | fn depth_mix2_cpu(s0: &[f32], s1: &[f32], q: &[f32], eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `depth_mix_cpu` is never used
+   --> src\bin\prefill-chain.rs:532:4
+    |
+532 | fn depth_mix_cpu(states: &[Vec<f32>], q: &[f32], eps: f32) -> Vec<f32> {
+    |    ^^^^^^^^^^^^^
+
+warning: methods `cpu_dot` and `cpu_dot_at` are never used
+   --> src\bin\prefill-chain.rs:636:8
+    |
+635 | impl Mat {
+    | -------- methods in this implementation
+636 |     fn cpu_dot(&self, row: usize, x: &[f32]) -> f64 {
+    |        ^^^^^^^
+...
+640 |     fn cpu_dot_at(&self, base_byte: usize, row: usize, x: &[f32]) -> f64 {
+    |        ^^^^^^^^^^
+
+warning: fields `gu_raw_expert_bytes` and `down_raw_expert_bytes` are never read
+    --> src\bin\prefill-chain.rs:1079:5
+     |
+1068 | struct FfnSpec {    gu: Mat,
+     |        ------- fields in this struct
+...
+1079 |     gu_raw_expert_bytes: usize,
+     |     ^^^^^^^^^^^^^^^^^^^
+1080 |     down_raw_expert_bytes: usize,
+     |     ^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `wblocks` is never read
+    --> src\bin\prefill-chain.rs:1390:5
+     |
+1360 | struct Acts {
+     |        ---- field in this struct
+...
+1390 |     wblocks: u32,
+     |     ^^^^^^^
+
+warning: method `step` is never used
+    --> src\bin\prefill-chain.rs:1563:8
+     |
+1527 | impl HeadGpu {
+     | ------------ method in this implementation
+...
+1563 |     fn step(&self, gpu: &Gpu, eps: f32) -> Result<u32> {
+     |        ^^^^
+
+warning: field `window` is never read
+    --> src\bin\prefill-chain.rs:1672:5
+     |
+1669 | struct LayerGpu {
+     |        -------- field in this struct
+...
+1672 |     window: u32,
+     |     ^^^^^^
+
+warning: method `record_ffn_pre` is never used
+    --> src\bin\prefill-chain.rs:2339:8
+     |
+2022 | impl LayerGpu {
+     | ------------- method in this implementation
+...
+2339 |     fn record_ffn_pre(&self, gpu: &Gpu, cmd: vk::CommandBuffer, m: usize) {
+     |        ^^^^^^^^^^^^^^
+
+warning: field `bank` is never read
+    --> src\bin\prefill-chain.rs:2413:5
+     |
+2408 | struct Visit {
+     |        ----- field in this struct
+...
+2413 |     bank: Option<(usize, usize)>,
+     |     ^^^^
+     |
+     = note: `Visit` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `m` and `visits48` are never read
+    --> src\bin\prefill-chain.rs:2481:5
+     |
+2476 | struct Chain<'a> {
+     |        ----- fields in this struct
+...
+2481 |     m: usize,
+     |     ^
+...
+2485 |     visits48: bool,
+     |     ^^^^^^^^
+
+warning: methods `run_layer`, `run_chunk`, and `clear_hist` are never used
+    --> src\bin\prefill-chain.rs:2625:8
+     |
+2496 | impl<'a> Chain<'a> {
+     | ------------------ methods in this implementation
+...
+2625 |     fn run_layer(&mut self, gpu: &Gpu, li: usize, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
+     |        ^^^^^^^^^
+...
+2977 |     fn run_chunk(&mut self, gpu: &Gpu, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
+     |        ^^^^^^^^^
+...
+3015 |     fn clear_hist(&self, gpu: &Gpu) -> Result<()> {
+     |        ^^^^^^^^^^
+
+warning: struct `CpuStages` is never constructed
+    --> src\bin\prefill-chain.rs:3041:8
+     |
+3041 | struct CpuStages {
+     |        ^^^^^^^^^
+
+warning: struct `CpuCtrl` is never constructed
+    --> src\bin\prefill-chain.rs:3072:8
+     |
+3072 | struct CpuCtrl<'a> {
+     |        ^^^^^^^
+
+warning: struct `CpuVisit` is never constructed
+    --> src\bin\prefill-chain.rs:3080:8
+     |
+3080 | struct CpuVisit<'a> {
+     |        ^^^^^^^^
+
+warning: function `cpu_apply_ctrl` is never used
+    --> src\bin\prefill-chain.rs:3088:4
+     |
+3088 | fn cpu_apply_ctrl(cur: &[f32], msg: &[f32], cs: &CtrlSpec, eps: f32) -> Vec<f32> {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `cpu_chain` is never used
+    --> src\bin\prefill-chain.rs:3108:4
+     |
+3108 | fn cpu_chain(
+     |    ^^^^^^^^^
+
+warning: method `window` is never used
+    --> src\bin\prefill-chain.rs:3349:8
+     |
+3348 | impl Spec {
+     | --------- method in this implementation
+3349 |     fn window(&self) -> u32 { if self.is_swa { SWA } else { 0 } }
+     |        ^^^^^^
+
+warning: struct `GpuStages` is never constructed
+    --> src\bin\prefill-chain.rs:3355:8
+     |
+3355 | struct GpuStages {
+     |        ^^^^^^^^^
+
+warning: function `capture_layer` is never used
+    --> src\bin\prefill-chain.rs:3391:4
+     |
+3391 | fn capture_layer(gpu: &Gpu, chain: &Chain, li: usize, m: usize) -> Result<GpuStages> {
+     |    ^^^^^^^^^^^^^
+
+warning: function `src_k` is never used
+    --> src\bin\prefill-chain.rs:3441:4
+     |
+3441 | fn src_k(cache: &[u8], kv: usize, t: usize, i: usize) -> u8 {
+     |    ^^^^^
+
+warning: function `compare_chains` is never used
+    --> src\bin\prefill-chain.rs:3445:4
+     |
+3445 | fn compare_chains(gpu_st: &[GpuStages], cpu_st: &[CpuStages], specs: &[Spec]) -> usize {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `load_x` is never used
+    --> src\bin\prefill-chain.rs:3542:4
+     |
+3542 | fn load_x(g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], token0: usize, n: usize, eps: f32) -> Result<Vec<f32>> {
+     |    ^^^^^^
+
+warning: function `compact_kv` is never used
+    --> src\bin\prefill-chain.rs:3576:4
+     |
+3576 | fn compact_kv(cache: &[u8], n_keys: usize, max_keys: usize) -> Vec<u8> {
+     |    ^^^^^^^^^^
+
+warning: function `expand_kv` is never used
+    --> src\bin\prefill-chain.rs:3585:4
+     |
+3585 | fn expand_kv(compact: &[u8], n_keys: usize, max_keys: usize) -> Vec<u8> {
+     |    ^^^^^^^^^
+
+warning: function `load_parts` is never used
+    --> src\bin\prefill-chain.rs:3624:4
+     |
+3624 | fn load_parts(gpu: &Gpu, dir: &std::path::Path, name: &str, parts: &[&Buf]) -> Result<usize> {
+     |    ^^^^^^^^^^
+
+warning: function `checkpoint_header` is never used
+    --> src\bin\prefill-chain.rs:3643:4
+     |
+3643 | fn checkpoint_header(slot: u32, n_keys: usize, max_keys: usize, payload: &[u8]) -> Vec<u8> {
+     |    ^^^^^^^^^^^^^^^^^
+
+warning: function `parse_header` is never used
+    --> src\bin\prefill-chain.rs:3656:4
+     |
+3656 | fn parse_header(h: &[u8]) -> (u32, u32, u64, u64) {
+     |    ^^^^^^^^^^^^
+
+warning: function `cpu_attention_rows` is never used
+    --> src\bin\prefill-chain.rs:3704:4
+     |
+3704 | fn cpu_attention_rows(
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `test_ffn_layer` is never used
+    --> src\bin\prefill-chain.rs:3748:4
+     |
+3748 | fn test_ffn_layer(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `test_attn1` is never used
+    --> src\bin\prefill-chain.rs:3811:4
+     |
+3811 | fn test_attn1(gpu: &Gpu, g: &Gguf) -> Result<()> {
+     |    ^^^^^^^^^^
+
+warning: function `cpu_moe_token` is never used
+    --> src\bin\prefill-chain.rs:3863:4
+     |
+3863 | fn cpu_moe_token(f: &FfnSpec, dfn: &[f32], ids: &[u32], effw: &[f32]) -> Vec<f32> {
+     |    ^^^^^^^^^^^^^
+
+warning: function `test_ctrl` is never used
+    --> src\bin\prefill-chain.rs:3884:4
+     |
+3884 | fn test_ctrl(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
+     |    ^^^^^^^^^
+
+warning: function `test_mat` is never used
+    --> src\bin\prefill-chain.rs:3949:4
+     |
+3949 | fn test_mat(gpu: &Gpu, g: &Gguf, il: usize, which: &str) -> Result<()> {
+     |    ^^^^^^^^
+
+warning: function `main` is never used
+    --> src\bin\prefill-chain.rs:3984:4
+     |
+3984 | fn main() -> Result<()> {
+     |    ^^^^
+
+warning: constant `ATTN_BLOCK` is never used
+  --> src\bin\serve-500k.rs:81:11
+   |
+81 |     const ATTN_BLOCK: usize = 2048;
+   |           ^^^^^^^^^^
+
+warning: function `rpt_bit` is never used
+   --> src\bin\serve-500k.rs:125:8
+    |
+125 |     fn rpt_bit(name: &str) -> Option<u32> {
+    |        ^^^^^^^
+
+warning: fields `cstat`, `p_stats`, `n_blocks_max`, and `n_chunks_max` are never read
+   --> src\bin\serve-500k.rs:434:9
+    |
+429 |     struct Attn2 {
+    |            ----- fields in this struct
+...
+434 |         cstat: Buf,
+    |         ^^^^^
+435 |         p_stats: Pipe,
+    |         ^^^^^^^
+...
+444 |         n_blocks_max: usize,
+    |         ^^^^^^^^^^^^
+445 |         n_chunks_max: usize,
+    |         ^^^^^^^^^^^^
+
+warning: fields `map`, `age`, `se`, `miss`, `off_gu`, and `off_dn` are never read
+   --> src\bin\serve-500k.rs:565:9
+    |
+562 |     struct LayerBank {
+    |            --------- fields in this struct
+...
+565 |         map: Buf,
+    |         ^^^
+566 |         age: Buf,
+    |         ^^^
+567 |         se: Buf,
+    |         ^^
+568 |         slots: Buf,
+569 |         miss: Buf,
+    |         ^^^^
+570 |         off_gu: Buf,
+    |         ^^^^^^
+571 |         off_dn: Buf,
+    |         ^^^^^^
+
+warning: field `stores` is never read
+   --> src\bin\serve-500k.rs:595:9
+    |
+593 |     struct Bank {
+    |            ---- field in this struct
+594 |         layers: Vec<LayerBank>,
+595 |         stores: Vec<Buf>,
+    |         ^^^^^^
+
+warning: fields `mix_state` and `ffn_state` are never read
+    --> src\bin\serve-500k.rs:1096:9
+     |
+1093 |     struct VisitPipes {
+     |            ---------- fields in this struct
+...
+1096 |         mix_state: Buf,
+     |         ^^^^^^^^^
+...
+1099 |         ffn_state: Buf,
+     |         ^^^^^^^^^
+
+warning: field `pool` is never read
+    --> src\bin\serve-500k.rs:1609:9
+     |
+1608 |     struct TokPipe {
+     |            ------- field in this struct
+1609 |         pool: ash::vk::CommandPool,
+     |         ^^^^
+
+warning: calls to `std::mem::forget` with a value that implements `Copy` does nothing
+    --> src\bin\prefill-chain.rs:1882:37
+     |
+1882 |             if let Some(b) = gbuf { std::mem::forget(b); }
+     |                                     ^^^^^^^^^^^^^^^^^-^
+     |                                                      |
+     |                                                      argument has type `Buf`
+     |
+     = note: `#[warn(forgetting_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1882 -             if let Some(b) = gbuf { std::mem::forget(b); }
+1882 +             if let Some(b) = gbuf { let _ = b; }
+     |
+
+warning: calls to `std::mem::forget` with a value that implements `Copy` does nothing
+    --> src\bin\prefill-chain.rs:1883:37
+     |
+1883 |             if let Some(b) = sbuf { std::mem::forget(b); }
+     |                                     ^^^^^^^^^^^^^^^^^-^
+     |                                                      |
+     |                                                      argument has type `Buf`
+     |
+help: use `let _ = ...` to ignore the expression or result
+     |
+1883 -             if let Some(b) = sbuf { std::mem::forget(b); }
+1883 +             if let Some(b) = sbuf { let _ = b; }
+     |
+
+warning: `inkling-gguf` (bin "serve-500k") generated 79 warnings (run `cargo fix --bin "serve-500k" -p inkling-gguf` to apply 23 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.20s

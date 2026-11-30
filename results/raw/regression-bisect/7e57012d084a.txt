@@ -1,0 +1,163 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: temp 0.6 top_p 1 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific question from the War and Peace passage. Need identify who suggested to Prince Vasili that Anatole should marry Princess Mary Bol<|end_message|><|message_model|><|content_text|>Anna Anna Mik Drubetskaya? No — in the scene, it's **Anna DruDrubetskaya (the little old lady/Princess DruDrubetsky) Prin Dru dru betsky?" Wait—need be careful.
+
+Actually from passage: Prince VasVas vasVasili had Anatole and he is unhappy with him; Anna Pavlovna says the little Prin Mary BolBolkonskMary bolbol Bol konskaya's sister-in-law? Let's parse exact text.
+
+Text Anna Dru dru betsky in this scene, but question: "Who suggested to Prince Vasili thatAnatole should Princess Mary bolkonBolKon Bol Kon Boleskonskaya?" The passage says Anna Pavlovna said: 'Have you never thought of marrying your prodAnatole's son?...PrinMary bol konskaya." She suggests it. So answer is Anna Drubetsky orAnnaDrubetsky, not Princess Mary BolkonBolKon Kon BolconBolkonskbolCon konskon con кон conкон Con bol KonকনকনCON]
+
+Need exact: "I think the little princess's sister-in-law? No. Anna Pavlovna said: 'Have you never thought ofmarrying your prodAnatole should Princess MaryBolKonkon Bolcon KON CON BOL Kon konskon skon кон conкон Con bol kon Konকন
+```
+
+- question 36 tokens, answer 320; TTFT 2044 ms
+- decode 19.43 s = 16.42 tok/s; p50 50 ms, p95 53 ms
+- cache: hits 131534, misses 5170, evictions 4546, cold 12215.00 MB (34.22 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.58 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user is asking a specific factual question about the text I just composed/Tolstoy's War and Peace. Need answer who fetched the little princess<|end_message|><|message_model|><|content_text|>At Anna Pavlovna’s soiree, it was Prince HipHip poly Hippoly hiphip poly hipHiphippoly: he asked for her workbag and brought it from him? Let me check precisely.
+
+Actually — in that scene, when Princess Helene said "Fetch the little Princess's work bag (" fetch me my work-bag) Anna Pavlovna had already arranged a circle around the Vicomte; Prince HipHiphip hip Hippolyhipp poly and Pierre came up to her. The littlePrincess — Prin BolBolkonskaya, who was in fact sitting by the vicVicvicVic Vic Vic: "Fetch me my workbag."
+
+The person who brought it is described as **Prince Andrew BolAndrew (the little Prinbol bolKonBol Kon bolkonski's husband PrinceAndrew?) HipHiphippoly hip poly... I need to be exact rather than guess. Let me re-read the text you gave Anna Pavlovna's drawing room: "Anna Pavlovna had brought some work in a gold-embroidered bag ... The little Prinbol BolBolKon bol Kon konskaya, known as la femme la plus seduisante de Petersburg... PrinceHippoly Hip hiphip poly hiphip HippolyhippHip Poly."
+
+There is no explicit fetcher for the workbag; Anna Pavlovna said "fetch me
+```
+
+- question 38 tokens, answer 320; TTFT 2090 ms
+- decode 19.57 s = 16.30 tok/s; p50 50 ms, p95 54 ms
+- cache: hits 132040, misses 5432, evictions 5432, cold 12832.27 MB (35.74 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.58 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user asks: In which Moscow city was Count Bezukhov dying? Let's parse carefully. The text says: "This illegitimate son of<|end_message|><|message_model|><|content_text|>Count Bezukhov was dying in **Moscow Moscow CityBeing reviewed, I should treat this as a factual question from the passage.
+
+In the provided excerpt, after Pierre enters Anna Pavlovna's drawing room andPrince VasVasili prince Vasili vasvasVasined Hippolyte HipHipphipHip hipHip hipHremarks Prince Bezukhov said:
+- "This illegitimate son of Count BezukBe beukBebeuk was dying in Moscow."
+
+So the answer is **Moscow City (moscow city), i.e., Moscow itself in Russia/The House of Bolkonski? Wait no—Count Be be 1923: The Prince VasVasvas Vas vasVasilVasined HipHip hiphiphip Hip hipHip HiwBebeuk was dying at the house Bezukhov's CountBe be SadzheBe and Princess, for example.
+
+Let me re-read exact wording in prompt: "This illegitimate son of Prince Bezuk be 1923? No, I need to count words not parse too much. The passage says: "Prince VasVas vasvasVasilVasined HipHip hiphipHip hipHremarks HipHiphip Hihihih..."
+
+Actually exact text from user prompt includes only excerpts ending before this question; but the assistant's previous reply
+```
+
+- question 27 tokens, answer 320; TTFT 1516 ms
+- decode 19.53 s = 16.34 tok/s; p50 50 ms, p95 54 ms
+- cache: hits 128068, misses 5180, evictions 5180, cold 12321.99 MB (35.41 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.58 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user asks: In which city did Anna Pavlovna's opening soiree take place?
+
+We need answer based on provided text. Need inspect content<|end_message|><|message_model|><|content_text|>Anna Pavlovna’s opening soiree took place in Petersburg, specifically at her drawing-room reception and the Prince Vasili family/Prince Andrew Bolkonski circle described there; the setting isPetersburg society rather than a named country or town other than Petersburg itself.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 33 tokens, answer 94; TTFT 1825 ms
+- decode 0.00 s = inf tok/s; p50 50 ms, p95 55 ms
+- cache: hits 46177, misses 2207, evictions 2207, cold 5228.87 MB (40.85 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.58 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks: "Anatole cost Prince VasAnatole Pavlovna's company of Anna Pavlovna, but he did not answer... I am expecting you<|end_message|><|message_model|><|content_text|>Prince VasVasili was told that his son HipHippoly hip poly Hiphip HiphipHip hip and the little Princess Bolkonskaya were spending money on their children. From the text:
+
+"No! Prince VasVasily has never said so, but he thought Anna Pavlovna's remarks showed how much she disliked him; he was very angry at her innocence... But anyway, I am expecting you to answer questions about this passage. Anyway the question isAnatole cost Prince Vasili each year.
+
+The text says: "Prince Hip hiphipHipHip Hiphip hip and the little Princess BolkonBolKon bol Konbol kon princess were spending money on their children" — no wait, I should look at what was actually in Anna's conversation. In this passage: "Anatole cost Prince Vasili each year... 'Anatole is costing me forty thousand rubles a year! And ... how much will it be in five years?"
+
+The user asks specifically how much Anatole has costs PrinceVas vasvasVasily each year, and the answer from Anna's conversation was that he "is spending money on their children." The text says: "It is not true, but I am expecting you to... let me know what this means in context.
+
+Actually looking at the passage Anna Pavlovna said: HipHiphip hipHip Hiphip
+```
+
+- question 29 tokens, answer 320; TTFT 1617 ms
+- decode 19.39 s = 16.45 tok/s; p50 50 ms, p95 53 ms
+- cache: hits 129448, misses 4568, evictions 4568, cold 10866.83 MB (31.05 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user asks a factual question from the novel/eBook War and Prince Andrew's character Pierre? Need answer from text. Need inspect provided excerpt or<|end_message|><|message_model|><|content_text|>Pierre had been away abroad for three years before returning to Moscow, at age twenty (the passage says he was ten when sent abroad).<|end_message|><|content_model_end_sampling|>
+```
+
+- question 29 tokens, answer 65; TTFT 1581 ms
+- decode 0.00 s = inf tok/s; p50 51 ms, p95 56 ms
+- cache: hits 34100, misses 1612, evictions 1612, cold 3871.99 MB (40.76 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user is asking a specific factual question about the TolTolstoy War and Peace novel: "Who was the illegitimate son of Count Bezukhov?<|end_message|><|message_model|><|content_text|>In this Anna Pavlovna scene Prince Vasili's daughter HelHelene is Princess Bolkonskaya's sister-in-law, but that connection isn’t what you mean. The man introduced as Count BezukBe bezukBeing a illegitimate son of the dead count was Pierre BebezuBezzhon? No—Pierre Prince VasVasili vasilis Princevashevitsky: Anatole HipHip hippolyte is not him; he is Hiphip polyHip hip polypoly. Theil legitimate Count Bebezuk behind this scene, and his illegitimate son Pierre Bolkonski — the young man with spectacles who serves as a character in Anna Pavlovna's drawing-room reception.
+
+So the illegitimate son of Count BeBe bezukbekBolkonsky is not Prince HipHip hip polypolyhipPoly Hip PolyHippolyte, butPierre BolBolKonsk Pierre Bol Kon bol konbol konskonbol Konski — the young man who Pierre Anatole's friend and supposedly a candidate for Prince VasVasili vasilisPrince Andrew's aide-de-camp.
+
+The illegitimate Count BebezukBe beukBeing son isPierre BolkonBolKonsk Pierre Bol Kon bol konkonskonbol konKonski: the young man who, in Anna Pavlovna's drawing room, wearer
+```
+
+- question 30 tokens, answer 320; TTFT 1670 ms
+- decode 19.42 s = 16.42 tok/s; p50 50 ms, p95 53 ms
+- cache: hits 129572, misses 4828, evictions 4828, cold 11338.28 MB (32.30 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.59 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user asks a factual question about Prince Andrew's wife. Need answer from text. In CHAPTER II and others: "Princess Helene ... was<|end_message|><|message_model|><|content_text|>Prince Andrew Bolkonsky’s wife was Princess Helene (the beautiful little Princess Bolkonskaya? No—her name is Lise/HelLise as in the text: **Prince Andrew's wife is Prince HipHip hip poly Hippolyhippos daughter, the beautiful Helene and her husband Prince Anatole bolBolbolAndrew.
+
+Wait — careful: In CHAPTER II I wrote "Princess Bolkonskaya (little Princess)" and also 'the little Princess Bolkonskaya, known as la femme...
+Prince Andrew's wife is **Helene**? Let's verify text: CHAPTER IV Prince HipHiphippos daughter = the beautiful Helene. InCHAPTER VII after dinner: "he speak to his wife Lise, the HLise." Wait I wrote 'the little Princess Bolkonskaya (aka Lise?) Anna MikMik Mikaylovna Drubetskaia is a relative of the Little Prince bolBolbol Andrew's sister-in-law? Let’s parse from CHAPTER II: "The Princess Helene, was in the drawing room. The littlePrincess Bolkon Bol bol kon Konskaya (Lise) Wife HLise wife HipHiphippoly hip poly Hippos daughter..." TextCHAPTER VII says about Prince Andrew's wife: 'Prince Andrew had been married to a woman? Let me recall CHAPTER II
+```
+
+- question 28 tokens, answer 320; TTFT 1565 ms
+- decode 19.54 s = 16.32 tok/s; p50 50 ms, p95 53 ms
+- cache: hits 128330, misses 5302, evictions 5302, cold 12424.85 MB (35.60 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.59 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user is asking who told the story of the duc d'Enghien at Anna Pavlovna's soiree. I need to find this in the<|end_message|><|message_model|><|content_text|>The vicomte Vicomte de Mortemviche, Prince HippolyHip HipHip hiphip hip... wait — let me be precise: **the VicVicde MorMoromorMormorVic) is called "the vicvic-vicinite," of the Montmorency family. The conversation was Anna Pavlovna's drawing room at her soiree (Anna Pavlovna's ball/reception Prince HipHip hiphip hip...
+
+The story about the duc d Enghien was told by **VicMor Vic Mormor Mor mor vicvicvicinite), also known as "the vic Vic de MorMormoronics." Anna Pavlovna had asked him to tell it: The little Princess Bolkonskaya said she would listen and Prince HipHiphip hipHiphip Hip hip...
+
+The answer is the **Vicde de Mormor mor МорmorbvicMOR MORMor مور morale]), a Montmorency VicMorocco. He was introduced at Anna Pavlovna's soiree as "le vic MorمورmorMORMorr mormordomormoronmorphe morphomorphmorr morph moral MORMoral мораMorphmorale MorrisMordmorf moraмормораMormorphemorgmormoral МорmorphoMorozamormorb Morganumormora morphologymorn morale مور morfo MOR мора морфMorris Мор (the VicVic de MormorfoMorMoravors mort мор морmort mor מורמורمورMorganmorrisMOR莫Morrmoran
+```
+
+- question 39 tokens, answer 320; TTFT 2136 ms
+- decode 19.43 s = 16.42 tok/s; p50 50 ms, p95 54 ms
+- cache: hits 132982, misses 4874, evictions 4874, cold 11435.82 MB (31.77 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.59 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user is asking me to summarize the conversation between Prince Andrew and Pierre in Andrew's study. This appears to be a continuation of a Leo Tolstoy<|end_message|><|message_model|><|content_text|>In this passage, we see Prince Andrew BolBolkonski and Monsieur PierrePierrepierre at home together in his study, with the little Princess HelHelene BolKonsky bolPrince HipHippolyteHip Hip hiphiphippohip hiphipp hipippiurted. The conversation is about politics and war:
+
+- **Prince andrew's position:" Prince Andrew says that he goes towar because he cannot bear life at court; his present life does not suit him. He thinks it would be wonderful if no one fought except on conviction, but perhapsit will never come to pass.
+Hip Hip hiphiphippohipp HipHippoHip hipippiurted PierrePierrepierre argues that wars are in the nature of men and that a man like Prince Andrew should go towar because he is going against Buonaparte's Napoleonnapoleon BonBonapapebonAPApPLESBuonaprt.
+- **Prince Andrew says:"To me, it seems PierrePierrepierre does not understand what war means; the only reason for war is that men think they have something to gain by it and are willing to fight for its sake. Prince HipHip hiphipHiphippHippo hipippiurtedPierrepierre believes Buonaparte'sNapoleonnapoleon BonBonAPApPLESBuonaprt has conquered all Europe because he wants peace, not war; but this
+```
+
+- question 32 tokens, answer 320; TTFT 1763 ms
+- decode 19.30 s = 16.52 tok/s; p50 50 ms, p95 53 ms
+- cache: hits 131010, misses 4158, evictions 4158, cold 9804.98 MB (27.78 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.59 GB
+

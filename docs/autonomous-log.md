@@ -5139,3 +5139,54 @@ Identical within 1.4%, so the bitmask mechanism is not a cost. The earlier `selb
 rate at the same streaming rate); the table in docs/kv-sparse-engine.md now uses the steady
 state and names the outlier. The 3-4x gap to the streaming rate is still the open headroom,
 and it is not in the mask write.
+
+## 2026-11-30 05:50 - regression bisect closed: first bad 7e57012, then two more kernel substitutions
+
+The 16K q16d1 QA gate dropped because of three numerically non-identical
+kernel substitutions, not one design change. Raw: `results/raw/regression-bisect/`.
+Doc: `docs/regression-bisect.md`.
+
+BISECT 1, `3b3dfd6` (10/10) -> `060bf6e` (pre-merge), default two-pass:
+`242345a` 10/10; **`7e57012` 8/10 (k02, k10)**; `83d7358` 8/10 (k02, k10);
+`81c2b06` 9/10 (k02); `060bf6e` 9/10 (k02). The documented pre-merge 7/10
+is the fused arm: `060bf6e --fused` is 7/10 (k02, k05, k10). The two-pass
+arm at the same commit is 9/10, so the earlier table conflated the mode
+with the drift.
+
+The first drop is isolated at `040f157`: same commit, same binary, only
+`INKLING_OLD_FFNCTRL` differs. Old j=3 (m=1 prefill GEMM) **10/10**; new
+j=3 (`record_ctrl_v`/f32_gemv) **8/10 (k02, k10)**. The j=3 dot is
+cos 1.0 / max_abs 3.9e-6; the sampled token stream still loses the exact
+keyword forms.
+
+BISECT 2, holding old j=3 fixed, `040f157` (10/10) -> `060bf6e` (7/10):
+`4c82baf` 10/10; `012cacd` 7/10 (k01, k02, k10). `fffe8b4` and `4027218`
+do not build from a clean checkout (they reference shaders added by
+`012cacd`); `4027218` also hard-requires KV basis 1 and cannot load q16d1.
+`012cacd` is the first buildable/loadable bad commit.
+
+Dense alone is not sufficient. At `012cacd`, bank 1.6:
+default 7/10 (k01, k02, k10); old dense only 7/10 (k02, k06, k10);
+old dense + old j=3, new dynk/dynv 6/10 (k02, k05, k07, k08);
+old j=3 + old dynk/dynv + old dense **10/10**. The 6/10 row is why the
+failure set, not the count, is the evidence: reverting a subset can lower
+the keyword count.
+
+FIX on main, three separately revertible commits:
+`7dbe648` dense default old (`INKLING_DENSE_FAST=1` opts in);
+`055f907` dynk/dynv default prefill GEMM (`INKLING_FAST_DYN=1`);
+`4c17a2f` FFN control j=3 default prefill GEMM (`INKLING_FAST_FFNCTRL=1`).
+Same binary at `04dd2d9`, bank 1.6: all-old **10/10**, all-fast **9/10
+(k02)**. The 10/10 logged above at `094753c`/`04dd2d9` is this all-old
+default, not a selector result.
+
+SPEED, 500K, srv30, decode 64, temp 0.6, bank 1.6 (DWM held 4.52 GB):
+old dense p50 **108 ms / 8.47 tok/s**; fast dense **105 ms / 8.55 tok/s**.
+Fast is ~3 ms faster, not slower. The dense kernels do not explain the
+60 -> 77 ms drift. The absolute is bank-constrained (229-237 MB/tok cold
+vs 49 MB/tok at the 5 GB bank of the 60 ms run); 60 ms is not reproduced.
+
+Rule: a kernel A/B must run at the shape the token uses (m=1) and pass the
+QA set, not cos alone. All three substitutions passed cos 1.0 / max_abs
+3.6e-7..3.9e-6 and still cost QA points. The dense A/B was 64-row; the
+token is m=1.

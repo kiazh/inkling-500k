@@ -1,0 +1,14 @@
+# bad: [060bf6e18e23834c4fb55cb5a610cdc1266f9f1c] WIP before merge: selector shaders, LUT bench, expert-pin worktree files
+# good: [3b3dfd65f58cc4b8c5e761ba167c60537b21a947] serve: D1 16K re-score (base 10/10 keyword gate at budget 32) + step-0/vis instrumentation
+git bisect start '060bf6e' '3b3dfd6'
+# bad: [81c2b061364012758feb16d576e7f25806ac6a23] m1-audit: record the failed paired e2e attempt - co-tenant prefill inflated the before p50 to 2564 ms
+git bisect bad 81c2b061364012758feb16d576e7f25806ac6a23
+# bad: [83d73580f8676639f5335b49b871f9b77390591f] weight-path: reconstruct the 65 ms token as current 60.31 + j=3 delta + old-bank projection
+git bisect bad 83d73580f8676639f5335b49b871f9b77390591f
+# good: [2fd8a31499d891fc055e0b839ba813f84f6a0ad3] attn-refine: drop the dead CHUNK/CENT_B_KEY constants and the unused nch field (warning-free build; results unchanged: chunk32 f=5% 4.297%, f=10% 2.538%)
+git bisect good 2fd8a31499d891fc055e0b839ba813f84f6a0ad3
+# bad: [7e57012d084ac64d056734e641c538b72817688b] weight path: FFN control j=3 off the m=1 GEMM (8.6 -> 0.6 ms); residual decomposed, FFN gate measured not met
+git bisect bad 7e57012d084ac64d056734e641c538b72817688b
+# good: [242345aa5eadb1e4b11efedb539a6f42ccadddb1] docs: refinekv-port - explicit 10/15/20% union rows against the brief's targets (4.85/3.57/2.71% with the mean term at 16/24/32 B-key)
+git bisect good 242345aa5eadb1e4b11efedb539a6f42ccadddb1
+# first bad commit: [7e57012d084ac64d056734e641c538b72817688b] weight path: FFN control j=3 off the m=1 GEMM (8.6 -> 0.6 ms); residual decomposed, FFN gate measured not met
