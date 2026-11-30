@@ -1,0 +1,42 @@
+{
+ "answer_dump": "C:\\Users\\kiash\\inkling-500k\\results\\raw\\sel-fit\\qdump-500k-c30.bin",
+ "doc_dump": "C:\\Users\\kiash\\inkling-500k\\results\\raw\\sel-fit\\qdump-128k-l5.bin",
+ "doc_dump_dir": "C:\\Users\\kiash\\inkling-500k\\results\\raw\\sparse-128k-final\\dump",
+ "dump_tokens": 6549,
+ "log_end": 6551,
+ "prefill_tokens": 670,
+ "decode_tokens": 5879,
+ "stripe": 5,
+ "fit_decode_tokens": 4704,
+ "skip_ans_count": 1845,
+ "skip_doc_count": 6,
+ "alphas": [
+  0.0,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8,
+  0.9,
+  1.0
+ ],
+ "ans_audit": [
+  1000,
+  2000,
+  3000,
+  4000,
+  5000
+ ],
+ "doc_audit": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "frac": 0.055
+}

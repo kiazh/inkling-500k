@@ -641,3 +641,198 @@ Raw: `results/raw/sel-fit/{qdump-500k.log,qdump-16k.log,audit-sigmaq,c30-499995-
 `results/raw/sel-gpu/sigmaq-audit-driver.log`, `sigmaq-{f0050..f0070}.{log}`, `ans-*.log`,
 `sigmaq-q128-*.log`, `16k-*.log`, `qa-16k-{dense,sel-sigmak,sel-sigmaq}.*`,
 `results/raw/sel-gpu/sigmaq-qa-driver.log`.
+
+## 10. The regime mixture, the question-prefill correction, and a blocked QA gate
+
+Added 2026-11-30 10:40. Section 9 ended with a deployment hazard and a proposed
+mixture. This section measures the mixture, finds that a large part of the
+"answer" calibration set was not answer generation, and reports the gate that
+could not be run because a co-tenant held the GPU. **The QA gate has no result
+in this section.** That is a block, not a pass or a fail.
+
+### 10.1 What was built
+
+`serve-500k` now accepts both reference-query dumps and forms
+
+```
+Sigma_mix(alpha) = alpha * Sigma_q(doc) + (1 - alpha) * Sigma_q(answer)
+```
+
+before the eigendecomposition (`INKLING_SEL_QDUMP_DOC` + `INKLING_SEL_QDUMP` +
+`INKLING_SEL_ALPHA`, default 0.5). The fit cache suffix records alpha
+(`-mix{:04}`), so two alphas cannot share a codebook. One guard was added: a
+layer with no document rows must not take `alpha * 0` at the doc endpoint,
+because a zero metric clips to 1e-12 and the whitening blows up. Such a layer
+keeps the answer metric. That matters for L11/17/23, since the document dump is
+L5 only.
+
+The binary was rebuilt at `-C opt-level=2`: the opt-level=3 build died in
+rustc with `rustc-LLVM ERROR: out of memory` on this 15.9 GB box
+(`results/raw/sel-gpu/build-mixture*.log`). Quality does not depend on the
+optimisation level; timing from this binary does, and is not used below.
+
+### 10.2 Correction: the "answer" dump contains question prefill
+
+`serve-500k` dumps a query for every forward, including the per-question prompt
+prefill. The counts, reconstructed from the run logs by
+`scripts/qdump-regimes.py`:
+
+| dump | tokens | generated | question prefill |
+|---|---:|---:|---:|
+| `qdump-500k-c30.bin` | 6,549 | 5,879 | **670 (10.2%)** |
+| `qdump-16k-q16d1.bin` | 3,863 | 3,193 | **670 (17.3%)** |
+
+So the fit called `Sigma_q(answer)` was a 90/10 blend at 500K and an 83/17 blend
+at 16K. The 16K audit query at token 800 is a **prefill** token, not a generated
+one. The 5.48% in 9.3 is therefore a question-regime number, not an answer
+number. This does not change the doc-vs-answer orthogonality, but it changes
+which regime each number belongs to.
+
+The question regime is not a third orthogonal subspace. Trace-normalised
+Hilbert-Schmidt overlap at L5, from `scripts/qmetric-cmp.py` on layer-5 subsets
+(`results/raw/sel-mix/regime-hs.log`):
+
+| pair | HS |
+|---|---|
+| generated vs question prefill (same 500K run) | **0.667-0.957** (mean 0.80) |
+| 128K document vs question prefill | 0.019-0.113 |
+| 128K document vs generated 500K | 0.026-0.162 |
+
+The cluster is {answer, question}; document reading is the orthogonal one. That
+is consistent with 9.4 and sharpens it: "what the token is doing" separates
+document reading from everything that reads a question and writes an answer.
+
+### 10.3 The held-out mixture curve
+
+Protocol: 500K, checkpoint c30, one visit, layer 5, `--sel-frac 0.055`,
+`--sel-lambda 1.4`. The fit excludes every audited token (the "as before"
+holdout): answer skip `{1000,1500,2000,3000,4000,5000}`, doc skip `{0}`, so the
+fit and audit are disjoint. The audited queries are 1 document query (doc-t0)
+and 3 generated queries (ans-t1500/3000/4000). `scripts/sel-mixture-sweep.ps1`,
+raw `results/raw/sel-fit/mixture/sweep.csv`.
+
+| alpha | doc-t0 | ans-t1500 | ans-t3000 | ans-t4000 | mean (4 q) | worst |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.0 (answer) | 21.008 | **4.402** | **5.031** | **6.915** | 9.339 | 21.008 |
+| 0.1 | 6.138 | 4.707 | 5.499 | 7.192 | **5.884** | **7.192** |
+| 0.2 | 12.633 | - | - | - | - | - |
+| 0.5 (control, see 10.4) | 4.750 | 5.451 | 23.527 | 9.138 | 10.717 | 23.527 |
+
+Unions are 11.8-13.6% of the pool, reported per row in the CSV; the comparison
+is at a fixed fraction, not at a matched union. The 0.2 row is incomplete and
+the 0.3-1.0 rows are missing because a co-tenant took the GPU at 10:12 and did
+not release it (10.6). The 0.5 row is a separate fresh-cache control with the
+same 6-token answer holdout, not the same driver pass.
+
+**What the measured points say.** The best complete row is alpha=0.1:
+mean 5.884%, worst 7.192%. The gate in the task was mean <=4.5% on held-out
+with the worst reported. The measured mean misses by 1.38 points and the worst
+misses a 5% worst-case bound by 2.19 points. The curve is also not monotone:
+doc-t0 goes 21.008 -> 6.138 -> 12.633 from alpha 0 to 0.1 to 0.2. Adding doc
+weight does not smoothly buy doc accuracy; the selector's error is dominated by
+discrete selection flips, not by a scalar trade-off.
+
+The diagonal is the per-visit choice. Its doc side is 4.13% (the matched
+measurement in 9.3, in-sample for that token) and its answer side is the
+alpha=0 row above: 4.402, 5.031, 6.915. A projected diagonal mean over these
+four queries is (4.13+4.402+5.031+6.915)/4 = **5.12%**, worst **6.915%**. That
+is a projection, not a held-out measurement: the alpha=1 doc row is blocked. It
+is above both the 4.5 mean and the 5 worst bound. No measured mixture point
+beats the per-regime metric on either regime: the best doc number is still the
+doc metric's own 4.13, and the best answer numbers are the answer metric's own
+4.402/5.031/6.915. The mixture is a trade, and at these points it is a losing
+one.
+
+### 10.4 The 4x fit sensitivity, and why one curve is not a smooth function
+
+The same query, byte-identical `q.bin` and `bias.bin` (SHA256 checked), same
+alpha=0.5, two fresh fits:
+
+| fit data | L5 query rows | out err | union | log |
+|---|---:|---:|---:|---|
+| answer skip 6, doc skip 0 | 20,010 | **23.527%** | 12.23% | `results/raw/sel-mix/diag/a05-parentskip.log` |
+| answer skip 1,845 (prefill + stripe), doc skip 0..5 | 14,478 | **6.004%** | 12.46% | `results/raw/sel-mix/smoke/a0.5/ans-t3000.log` |
+
+The L5 mixture spectra are nearly identical: trace 329 vs 328, top1 24.6% both,
+top10 59.0% vs 59.1%, clipped floor 2.69e-1 vs 2.63e-1. So the 4x gap is not a
+shift in the spectrum summary; it is a change in the eigenvector/codebook
+details from changing the fit tokens, and it flips which keys this query
+selects. The two fits changed both the answer side (670 question-prefill tokens
+plus a decode stripe) and the doc side (6 tokens), so this measurement does not
+isolate which change did it. What it does establish is that **a single-fit
+out-error is not a stable function of alpha**; a 10% change in the calibration
+set can move one query by 4x. That is the reason the 3-seed QA protocol, not a
+single audit row, is the gate.
+
+### 10.5 Per-visit choice: the signal is free, the plumbing is not
+
+The engine can know the regime at decode time for free. `record_token` is
+called once per forward with `q0` and `token_idx`; the prompt prefill loop and
+the decode loop are separate loops in `serve-500k`, and `record_visit` already
+receives `q0`. A branch on `q0 < prompt_end` (or an `is_decode` flag passed
+down) is exact, needs no new state, and costs nothing. The visit index is also
+known (8 global visits/token), but the regime is a property of the token, not
+the visit.
+
+What is not free is the fit storage. The PQ codes are `wk @ (k - mu)` under the
+metric, so each regime needs its own encoded K bank (32 MB/layer at 500K, 1 MB
+at 16K) or a re-encode at the boundary. The current `SelState` holds one fit per
+layer and binds it for the whole run. A per-visit choice therefore needs either
+two `SelLayer` banks per layer or one bank plus a boundary re-encode. That is a
+scheduling change, not a new kernel.
+
+Deployment consequence, and it is the important one: **at 500K the selector is
+only called during decode.** The 500K KV is loaded from the checkpoint; there
+is no document-reading query in the serve path. Every `--sel-gpu` call at 500K
+is answer generation, so the per-visit choice is moot there and the answer
+metric is the whole requirement. The doc metric belongs to a future sparse
+prefill path. At 16K the selector does run over the 670 question-prefill tokens,
+but 10.2 shows those are answer-like (HS 0.67-0.96), so the answer metric covers
+them far better than the doc metric would. A separate doc bank is not warranted
+for the current QA path.
+
+### 10.6 The 3-seed QA gate: fixed, armed, blocked
+
+The protocol is written before the numbers in `scripts/sel-mix-qa3.ps1`:
+
+- arms: dense, and `--sel-gpu` with `Sigma_q` fitted on the 3,193 generated 16K
+  tokens (the 670 prefill tokens are excluded). Same binary, same checkpoint
+  `q16d1`, same 10 gate questions, decode 320, temp 0.6, top-p 1.0, think
+  budget 32.
+- seeds: `0x9E3779B97F4A7C15`, `0x243F6A8885A308D3`, `0xB7E151628AED2A6A`
+  (decimal 11400714819323198485, 2611923443488327891, 13249961062380153450),
+  10 questions x 3 seeds = 30 samples per arm.
+- rule: `>=27/30` and within 2 questions of dense keeps the flag on; `<=25/30`
+  keeps it off; between is undecided.
+
+**Status: no result.** A sibling session's `qa-16k-fused-ab.ps1` (PID 7676)
+held the GPU from 10:12 with `INKLING_BANK_GB=0.8`, cold 390-399 MB/token, and
+was on its first question at ~20 min when this section was written. The GPU
+counter showed 90% utilization by that PID. Killing a co-tenant is not allowed;
+starting a second 4 GB allocation beside it is how runs get corrupted. The
+driver was left armed with a 6-hour wait (`-WaitMinutes 360`), so it starts on
+the next quiet window and writes `results/raw/sel-mix/qa3/`. Until that exists,
+the flag decision is unchanged: **`--sel-gpu` stays off by default**.
+
+Resume:
+
+```powershell
+pwsh -NoProfile -File scripts\sel-mix-qa3.ps1 -Tag qa3 -WaitMinutes 360
+```
+
+### 10.7 What is measured, what is projected, what is blocked
+
+- **Measured:** the mixture exists and is auditable; the 10.2 token split and
+  HS matrix; the alpha=0/0.1/0.2 curve above; the alpha=0.5 control; the 4x
+  fit sensitivity.
+- **Projected:** the per-visit diagonal (5.12 mean, 6.915 worst) uses the
+  prior matched doc 4.13 and the measured alpha=0 answer row; the alpha=1 doc
+  row is blocked. It is labelled projected in 10.3.
+- **Blocked:** the rest of the alpha curve, the 6-doc-query extension, and the
+  3-seed QA gate. The co-tenant is the cause, not the method.
+- **Next quality lever, not the mixture:** at alpha=0 the two target queries
+  are 5.031 and 6.915 at unions 11.98% and 12.98%. A larger `--sel-frac` buys
+  precision for bytes; the selector at a 15-18% union still reads 82-85% fewer
+  KV bytes than dense. That sweep is the next measurement, and it is cheaper
+  than another metric family.
+

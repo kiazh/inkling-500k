@@ -958,15 +958,17 @@ fn tail_slots() -> usize {
     }
 
     /// Sigma_q[kv] = (1/nq) sum over the three query heads of kv and every
-    /// dumped visit of `layer` of q q^T, uncentred — exactly `attn-select2`'s
+    /// dumped visit of `layer` of q q^T, uncentred - exactly `attn-select2`'s
     /// fit. Returns the per-KV-head matrices and the number of query rows each
-    /// head contributed.
-    fn q_sigma(d: &QDump, layer: usize) -> (Vec<Vec<f64>>, usize) {
+    /// head contributed. `skip` excludes held-out query tokens so a fit and
+    /// its audit cannot share a token.
+    fn q_sigma(d: &QDump, layer: usize, skip: &std::collections::HashSet<usize>) -> (Vec<Vec<f64>>, usize) {
         let mut sig = vec![vec![0.0f64; 128 * 128]; NKV];
         let mut nq = 0usize;
         let slots: Vec<usize> = (0..d.n_slots).filter(|&s| d.layer[s] == layer).collect();
         let ntok = d.data.len() / (d.n_slots * d.nh * d.hd);
         for t in 0..ntok {
+            if skip.contains(&t) { continue; }
             for &s in &slots {
                 let base = ((t * d.n_slots + s) * d.nh) * d.hd;
                 for kv in 0..NKV {
@@ -1255,16 +1257,72 @@ fn tail_slots() -> usize {
                     Some(q) }
                 Err(_) => None,
             };
-            let metric = if qd.is_some() { 1u32 } else { 0u32 };
+            // The document-reading regime dump. With both dumps present the
+            // metric is the mixture `alpha * Sigma_q(doc) + (1-alpha) *
+            // Sigma_q(answer)`; the two regimes are near-orthogonal, so this
+            // is a linear combination before the eigendecomposition, not a new
+            // kernel. The answer dump is the reference-query pass; the document
+            // dump is the 128-query 128K document dump.
+            let qd_doc = match std::env::var("INKLING_SEL_QDUMP_DOC") {
+                Ok(p) => { let q = qdump_load(Path::new(&p))?;
+                    eprintln!("  sel qdump doc {}: {} document tokens x {} global visits",
+                        p, q.data.len() / (q.n_slots * q.nh * q.hd), q.n_slots);
+                    Some(q) }
+                Err(_) => None,
+            };
+            if qd_doc.is_some() && qd.is_none() {
+                bail!("INKLING_SEL_QDUMP_DOC is set but INKLING_SEL_QDUMP (answer dump) is not");
+            }
+            let skip = |var: &str| -> std::collections::HashSet<usize> {
+                std::env::var(var).ok().map(|s| s.split(',')
+                    .filter_map(|x| x.trim().parse::<usize>().ok()).collect())
+                    .unwrap_or_default()
+            };
+            // Held-out tokens are excluded from the fit, not from the audit.
+            let skip_ans = skip("INKLING_SEL_QDUMP_SKIP");
+            let skip_doc = skip("INKLING_SEL_QDUMP_DOC_SKIP");
+            let alpha: f64 = std::env::var("INKLING_SEL_ALPHA").ok()
+                .and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.5).clamp(0.0, 1.0);
+            let metric = if qd_doc.is_some() { 2u32 } else if qd.is_some() { 1u32 } else { 0u32 };
+            if metric == 2 {
+                eprintln!("  sel mixture: alpha {alpha:.4} * Sigma_q(doc) + {:.4} * Sigma_q(answer); skip answer {:?}, doc {:?}",
+                    (1.0 - alpha), skip_ans, skip_doc);
+            }
             for (li, l) in chain.layers.iter().enumerate() {
                 if l.is_swa { continue; }
                 let sl = self.layers[li].as_ref().unwrap();
-                let suffix = if metric == 1 { "-q" } else { "" };
+                let suffix = match metric {
+                    2 => format!("-mix{:04}", (alpha * 9999.0).round() as u32),
+                    1 => "-q".to_string(),
+                    _ => String::new(),
+                };
                 let path = cache.join(format!("{tag}-{n_keys}-L{li}{suffix}.bin"));
                 let ext = std::env::var("INKLING_SEL_FIT_FILE").ok().map(PathBuf::from);
-                let qfit = match qd.as_ref() {
-                    Some(q) => { let (s, n) = q_sigma(q, li); Some((s, n)) }
-                    None => None,
+                let qfit = match (qd.as_ref(), qd_doc.as_ref()) {
+                    (Some(qa), Some(qdoc)) => {
+                        let (sa, na) = q_sigma(qa, li, &skip_ans);
+                        let (sd, nd) = q_sigma(qdoc, li, &skip_doc);
+                        // The document dump is layer 5 only. A layer with no
+                        // doc rows must not fall to alpha=1 * 0 (a zero metric
+                        // clips to 1e-12 and the whitening blows up): it keeps
+                        // the answer metric, scaled. This is not a mixture, it
+                        // is the one regime that layer has data for.
+                        let (wa, wd) = match (na > 0, nd > 0) {
+                            (true, true) => (1.0 - alpha, alpha),
+                            (true, false) => (1.0, 0.0),
+                            (false, true) => (0.0, 1.0),
+                            (false, false) => bail!("layer {li}: no query rows in either dump"),
+                        };
+                        let mut sm = vec![vec![0.0f64; 128 * 128]; NKV];
+                        for kv in 0..NKV {
+                            for i in 0..128 * 128 {
+                                sm[kv][i] = wd * sd[kv][i] + wa * sa[kv][i];
+                            }
+                        }
+                        Some((sm, na + nd))
+                    }
+                    (Some(qa), None) => { let (s, n) = q_sigma(qa, li, &skip_ans); Some((s, n)) }
+                    _ => None,
                 };
                 let qsig = qfit.as_ref().map(|(s, _)| s);
                 let fit = if let Some(fp) = ext.as_ref() {
@@ -1276,7 +1334,8 @@ fn tail_slots() -> usize {
                     match sel_fit_load(&path, metric) { Some(f) => { cache_hits += 1; f } , None => self.fit_one(gpu, l, n_keys, &path, qfit.as_ref(), metric)? }
                 } else { self.fit_one(gpu, l, n_keys, &path, qfit.as_ref(), metric)? };
                 if let Some((_, nq)) = qfit.as_ref() {
-                    eprintln!("  sel L{li}: fit metric Sigma_q, {nq} query rows per KV head");
+                    let label = if metric == 2 { "Sigma_mix" } else { "Sigma_q" };
+                    eprintln!("  sel L{li}: fit metric {label}, {nq} query rows per KV head (holds excluded)");
                 }
                 gpu.upload(&sl.wq, bytemuck::cast_slice(&fit.wq))?;
                 gpu.upload(&sl.wkey, bytemuck::cast_slice(&fit.wkey))?;
@@ -1353,7 +1412,8 @@ fn tail_slots() -> usize {
             // answer: is Sigma_q anisotropic enough that the whitening can be
             // the whole 2.4x, or is the metric only part of it.
             if qfit.is_some() {
-                let mut cp = String::from("  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):\n");
+                let label = if metric == 2 { "Sigma_mix" } else { "Sigma_q" };
+                let mut cp = format!("  {label} per KV head (lambda, after the 1e-4 lmax clip):\n");
                 for (kv, s) in specs.iter().enumerate() {
                     cp.push_str(&format!(
                         "    kv{kv}: trace {:.4e} lmax {:.3e} lmin {:.3e} cond {:.1} top1 {:.1}% top10 {:.1}% diag {:.2} clipped {}\n",

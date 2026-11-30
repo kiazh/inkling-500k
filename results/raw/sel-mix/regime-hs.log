@@ -1,0 +1,30 @@
+A results/raw/sel-fit/mix2/qdump-500k-decode5.bin L5: 1176 tokens, 3528 rows/kv
+B results/raw/sel-fit/mix2/qdump-500k-prefill.bin L5: 670 tokens, 2010 rows/kv
+  kv0: trace-normalised <A,B>/(|A||B|) = 0.8624
+  kv1: trace-normalised <A,B>/(|A||B|) = 0.6690
+  kv2: trace-normalised <A,B>/(|A||B|) = 0.6703
+  kv3: trace-normalised <A,B>/(|A||B|) = 0.9570
+  kv4: trace-normalised <A,B>/(|A||B|) = 0.9122
+  kv5: trace-normalised <A,B>/(|A||B|) = 0.7571
+  kv6: trace-normalised <A,B>/(|A||B|) = 0.8823
+  kv7: trace-normalised <A,B>/(|A||B|) = 0.6666
+A results/raw/sel-fit/qdump-128k-l5.bin L5: 128 tokens, 384 rows/kv
+B results/raw/sel-fit/mix2/qdump-500k-prefill.bin L5: 670 tokens, 2010 rows/kv
+  kv0: trace-normalised <A,B>/(|A||B|) = 0.0326
+  kv1: trace-normalised <A,B>/(|A||B|) = 0.1064
+  kv2: trace-normalised <A,B>/(|A||B|) = 0.0619
+  kv3: trace-normalised <A,B>/(|A||B|) = 0.0267
+  kv4: trace-normalised <A,B>/(|A||B|) = 0.0194
+  kv5: trace-normalised <A,B>/(|A||B|) = 0.0577
+  kv6: trace-normalised <A,B>/(|A||B|) = 0.0358
+  kv7: trace-normalised <A,B>/(|A||B|) = 0.1129
+A results/raw/sel-fit/qdump-128k-l5.bin L5: 128 tokens, 384 rows/kv
+B results/raw/sel-fit/mix2/qdump-500k-decode5.bin L5: 1176 tokens, 3528 rows/kv
+  kv0: trace-normalised <A,B>/(|A||B|) = 0.0310
+  kv1: trace-normalised <A,B>/(|A||B|) = 0.1192
+  kv2: trace-normalised <A,B>/(|A||B|) = 0.0938
+  kv3: trace-normalised <A,B>/(|A||B|) = 0.0258
+  kv4: trace-normalised <A,B>/(|A||B|) = 0.0243
+  kv5: trace-normalised <A,B>/(|A||B|) = 0.0641
+  kv6: trace-normalised <A,B>/(|A||B|) = 0.0398
+  kv7: trace-normalised <A,B>/(|A||B|) = 0.1617
