@@ -449,6 +449,17 @@ FFN is already at 93% of what this byte layout can do cold: the gate needs
 work reaches 6.5 ms from here**; only a read pattern that wastes fewer sectors
 (1.41x today) or fewer bytes can. That is the honest state of the FFN gate.
 
+**Why the token delta is the rpt slope and not an e2e A/B.** Three e2e attempts
+(64 tokens, same binary, both arms) failed for environment reasons, not kernel
+reasons: at 04:35 and 04:52 `serve-500k` died in `build_bank` with
+`allocate 113 MiB on type 0 (in use 12.16 GB)` — co-tenant jobs hold ~5 GB of
+the 10 GB card — and the 04:52 run was then killed outright when another
+session took the card (`.gpu-owner-bisect`). Separately, a 0.27 ms change on an
+86 ms token is 0.3%, below the ±3-8% run-to-run spread of this box (the same
+binary measured 85.95 and 85.58 ms on two consecutive runs). An e2e A/B cannot
+resolve this change; the rpt slope, which repeats only the gu/dn dispatches
+inside the recorded token, can, and it reports −5.3%.
+
 ### 4.5 Task 2: the `lop3` + `hfma2` pair, and where it stops
 
 Flint's trick is two BF16 values per instruction with no int->float convert and

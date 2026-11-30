@@ -4955,3 +4955,16 @@ NEXT is therefore a byte layout, not an instruction: coalesced staging measured
 cold (`iq2xxs_gemv_dyn_smem.spv` has never had a 180 MB number), then the
 byte-neutral `qs`/`d` split that makes every 68 B block 16-byte aligned (4
 `uvec4` loads instead of 17 scalar, one full sector per request).
+
+TOKEN-DELTA METHOD, closed: three e2e attempts failed for environment reasons
+(04:35, 04:52 device OOM in build_bank at "in use 12.16 GB" of 10 GB - co-tenants
+hold VRAM; the second was then killed by a .gpu-owner-bisect claim). A 0.27 ms
+change on an 86 ms token is 0.3%, below this box's 3-8% run-to-run spread (the
+same binary measured 85.95 and 85.58). So the in-token number is the rpt slope,
+which repeats only the gu/dn dispatches: gu -5.3%, FFN 7.78 -> 7.51 ms. Recorded
+so nobody spends another window on an e2e A/B for a sub-percent FFN change.
+
+The layout ceiling arithmetic decides the next move: 0.945 GB/token at the
+135 GB/s cold ceiling is 7.0 ms, and the gate is 6.5 ms = 145 GB/s. The in-token
+FFN is at 126 GB/s = 93% of the ceiling, so instruction work is finished here;
+only fewer wasted sectors (1.41x today) or fewer bytes can pass the gate.
