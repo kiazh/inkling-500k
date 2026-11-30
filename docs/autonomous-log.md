@@ -5816,6 +5816,30 @@ Note: the `target-serve` binary the ab-clean run uses is the 1-row build, so
 that run tests the rejected form under clean conditions; the 4-row and vec4
 forms need their own rebuild and gates.
 
+## 11:50 - P3 vec4 loses too (72 ms); the fused pair died on a rustc build [M]
+
+G1 passed 312/312 and G3b read **72 ms** with the 64-token transcript identical
+to the baseline. The three forms are now measured on the same card:
+
+| form | p50 |
+|---|---:|
+| m=1 GEMM (default) | **67 ms** |
+| 1-row seq | 71 ms |
+| 4-row + vec4 loads | **72 ms** |
+
+The 121 us/dispatch stream limit is not moved by 16-byte loads. The GEMM's
+64-lane waste is cheaper than any bit-exact scalar chain on this card. **The
+bit-exact route to the 8.6 ms is closed**; the only route left to that term is
+the fast j=3 fused control path, which the n=30 rule keeps off (fast 25/30,
+old 24/30 - and that rule rejects the default too, a gate-validity problem).
+
+The back-to-back fused pair at 11:27 is **invalid**: both arms died on host RAM
+(physical free 0, commit 3.8 GB) while **rustc held 8.4 GB** for a concurrent
+worktree build. Not a serve co-tenant. No fused verdict beyond the one clean
+71 ms run is claimed. New rule, alongside the GPU check: a 500K run requires
+no rustc > 2 GB and physical free >= 8 GB before Start-Process. The compiler is
+now an arbitration resource.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
