@@ -18,3 +18,5 @@ research/spec-long/slots/
 rust-engine/target*/
 atomic-vulkan.zip
 .gpu-owner-*
+wt-scoreplane/
+wt-*/
