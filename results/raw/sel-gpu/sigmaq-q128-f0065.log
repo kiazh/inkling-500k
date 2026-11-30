@@ -1,0 +1,102 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 499995, max_keys 500322, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 1.4 s, allocated 3.96 GB
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  checkpoint c30: source stride 500507, target stride 500322, n_keys 499995
+  checkpoint c30: 2621.82 MB in 4.6 s
+  sel qdump ..\results\raw\sel-fit\qdump-128k-l5.bin: 128 tokens x 1 global visits, 3 rows per KV head per visit
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 3.5039e2 lmax 1.642e2 lmin 5.377e-2 cond 3054.4 top1 46.9% top10 67.9% diag 7.85 clipped 0
+    kv1: trace 4.0097e2 lmax 9.841e1 lmin 9.565e-2 cond 1028.8 top1 24.5% top10 52.7% diag 4.51 clipped 0
+    kv2: trace 2.8429e2 lmax 7.239e1 lmin 5.332e-2 cond 1357.6 top1 25.5% top10 67.2% diag 5.21 clipped 0
+    kv3: trace 8.2563e2 lmax 4.440e2 lmin 7.994e-2 cond 5554.2 top1 53.8% top10 83.6% diag 11.73 clipped 0
+    kv4: trace 4.8399e2 lmax 2.657e2 lmin 8.190e-2 cond 3244.7 top1 54.9% top10 75.0% diag 15.10 clipped 0
+    kv5: trace 2.2998e2 lmax 8.705e1 lmin 2.141e-2 cond 4065.2 top1 37.9% top10 65.0% diag 6.43 clipped 0
+    kv6: trace 4.8921e2 lmax 2.134e2 lmin 1.201e-1 cond 1776.3 top1 43.6% top10 70.1% diag 5.09 clipped 0
+    kv7: trace 2.3232e2 lmax 4.835e1 lmin 4.986e-2 cond 969.7 top1 20.8% top10 50.6% diag 4.68 clipped 0
+  sel L5: fit metric Sigma_q, 384 query rows per KV head
+  sel L5: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv1: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv2: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv3: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv4: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv5: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv6: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv7: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+  sel L11: fit metric Sigma_q, 0 query rows per KV head
+  sel L11: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv1: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv2: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv3: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv4: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv5: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv6: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv7: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+  sel L17: fit metric Sigma_q, 0 query rows per KV head
+  sel L17: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv1: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv2: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv3: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv4: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv5: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv6: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+    kv7: trace 0.0000e0 lmax 1.000e-16 lmin 1.000e-16 cond 1.0 top1 0.8% top10 7.8% diag 1.00 clipped 128
+  sel L23: fit metric Sigma_q, 0 query rows per KV head
+  sel L23: fit built (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel setup 4.0 s (0 fit cache hits), frac 0.065 lambda 1.4
+== sel-audit: layer 5, 499995 keys, one visit, q0 499994 ==
+sel-audit: query from ..\results\raw\sparse-128k-final\dump\q.bin token 0 (real 24x128)
+sel-audit: r fitted from ..\results\raw\sparse-128k-final\dump\bias.bin (rank-16 bias), sink 0
+  diag h0 (kv0 j0): pq-vs-true corr 0.5714, pq top-32432 captures 0.237 of the mass, overlap 0.353
+  diag h1 (kv0 j1): pq-vs-true corr 0.8723, pq top-32432 captures 0.997 of the mass, overlap 0.589
+  diag h2 (kv0 j2): pq-vs-true corr 0.7214, pq top-32432 captures 0.873 of the mass, overlap 0.454
+  diag h3 (kv1 j0): pq-vs-true corr 0.7039, pq top-32432 captures 0.438 of the mass, overlap 0.410
+  diag h4 (kv1 j1): pq-vs-true corr 0.6150, pq top-32432 captures 0.693 of the mass, overlap 0.353
+  diag h5 (kv1 j2): pq-vs-true corr 0.7589, pq top-32432 captures 0.958 of the mass, overlap 0.483
+  diag h6 (kv2 j0): pq-vs-true corr 0.9129, pq top-32432 captures 0.795 of the mass, overlap 0.635
+  diag h7 (kv2 j1): pq-vs-true corr 0.8462, pq top-32432 captures 0.405 of the mass, overlap 0.503
+  diag h8 (kv2 j2): pq-vs-true corr 0.7474, pq top-32432 captures 0.666 of the mass, overlap 0.370
+  diag h9 (kv3 j0): pq-vs-true corr 0.9197, pq top-32432 captures 0.987 of the mass, overlap 0.642
+  diag h10 (kv3 j1): pq-vs-true corr 0.8554, pq top-32432 captures 0.997 of the mass, overlap 0.594
+  diag h11 (kv3 j2): pq-vs-true corr 0.9406, pq top-32432 captures 0.999 of the mass, overlap 0.708
+  diag h12 (kv4 j0): pq-vs-true corr 0.8723, pq top-32432 captures 0.870 of the mass, overlap 0.604
+  diag h13 (kv4 j1): pq-vs-true corr 0.9127, pq top-32432 captures 0.987 of the mass, overlap 0.640
+  diag h14 (kv4 j2): pq-vs-true corr 0.7960, pq top-32432 captures 0.890 of the mass, overlap 0.479
+  diag h15 (kv5 j0): pq-vs-true corr 0.9161, pq top-32432 captures 0.976 of the mass, overlap 0.687
+  diag h16 (kv5 j1): pq-vs-true corr 0.7846, pq top-32432 captures 0.580 of the mass, overlap 0.521
+  diag h17 (kv5 j2): pq-vs-true corr 0.8741, pq top-32432 captures 0.813 of the mass, overlap 0.611
+  diag h18 (kv6 j0): pq-vs-true corr 0.7951, pq top-32432 captures 0.799 of the mass, overlap 0.507
+  diag h19 (kv6 j1): pq-vs-true corr 0.7694, pq top-32432 captures 0.792 of the mass, overlap 0.421
+  diag h20 (kv6 j2): pq-vs-true corr 0.9069, pq top-32432 captures 0.875 of the mass, overlap 0.659
+  diag h21 (kv7 j0): pq-vs-true corr 0.7444, pq top-32432 captures 0.760 of the mass, overlap 0.453
+  diag h22 (kv7 j1): pq-vs-true corr 0.6933, pq top-32432 captures 0.243 of the mass, overlap 0.351
+  diag h23 (kv7 j2): pq-vs-true corr 0.7481, pq top-32432 captures 0.465 of the mass, overlap 0.397
+sel-audit: union 15.39% of the pool, 15.56% of all keys incl. 1028 forced
+sel-audit: out err 3.630%  cos 0.999363  p_tail 0.0412
+sel-audit: margin dense 0.0961 sparse 0.1366 ratio 1.4211
+sel-audit: maxp dense 0.1553 sparse 0.2000 | top10 dense 0.3279 sparse 0.3881
+sel-audit: CPU dense reference vs dense kernel: err 0.000%, cos 1.000000
+sel-audit: kernel vs CPU reference err 0.000%, kernel-vs-dense cos 0.999363
+sel-audit: dense 5.643 ms/visit (rec 5.651), sparse 3.572 ms/visit (rec 3.573)
+sel-audit: x8 visits  dense 45.15 ms  sparse 28.58 ms
+sel-audit: total 6.3 s

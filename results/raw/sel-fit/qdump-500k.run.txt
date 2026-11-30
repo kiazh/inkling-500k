@@ -1,0 +1,321 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 499995 tokens
+- max_keys 500390, decode 320, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## n01 — Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov?
+
+```
+The user is asking a specific factual question about the text. I need to find DoDolokhov's duel with Pierre BezukBe be careful<|end_message|><|message_model|><|content_text|>According to the text, NesNesvitski agreed to do for DoLokhov in his Duel with Pierre BesPierre BolBol BolBolbolbol bolbolt be an unpleasant expression on his face and flushed. He asked, "I don't know what is happening underneath the surface of this drawing room... What are you about?" Then he said a few words to Prince Andrew in French.
+
+Prince Vasili Kuragin Princess Mary Natasha SonSonya Petya Anna Mikhaylovna VerVerVer Ver Dron AlAl AlAl al alPetya DenDenis Denis Denis I'll go on, and the reader can follow along for details of how the story unfolds. The user is asking who agreed to be DoDoLokhov's second in his duel with Pierre BesBes BezukBeazered: "I have heard that they are being sold at a public auction... I knew it all too well, and Prince Vasili Kuragin Princess Mary SonNatasha Petya Anna Mikhaylovna VerVerDron AlAl alPetya DenDenis Denis Denis
+
+Wait — the user's question: "Who agreed to NesNesvitski as DoLokhov's second in his duel with Pierre BesBezuk Be be?" Let me check text. In chapter, afterPierre went home and Rostov
+```
+
+- question 37 tokens, answer 320; TTFT 3973 ms
+- decode 35.55 s = 8.97 tok/s; p50 99 ms, p95 104 ms
+- cache: hits 131702, misses 5386, evictions 4762, cold 12707.85 MB (35.50 MB/tok)
+- KV +0.91 MB, end pos 500352; allocated 13.12 GB
+
+## n02 — Who comes to Princess Mary in a black dress and weepers and kisses her head?
+
+```
+The Princess MaryPrincess Mary was Princess BolBolkonsky of the Bol bolbol Prince Andrew's sisterPrin Princess Mary is a characterprincess<|end_message|><|message_model|><|content_text|>AMademoiselle Bourienne in black dress and weepers kisses her head.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 37 tokens, answer 54; TTFT 3867 ms
+- decode 0.00 s = inf tok/s; p50 99 ms, p95 103 ms
+- cache: hits 33108, misses 1452, evictions 1452, cold 3437.03 MB (37.36 MB/tok)
+- KV +0.91 MB, end pos 500352; allocated 13.12 GB
+
+## n03 — Who had hung the little gold icon round Prince Andrew's neck?
+
+```
+The user asks: "Who had hung little gold icon round PrinceAndrew's neck?" Need answer based on text. We have full previous context but not<|end_message|><|message_model|><|content_text|>Prin Princess Mary — Princess BolBol BolBolmski, the little girl who was later referred to as “Natasha’s sister and the old princess’s daughter," had hung it round Prince Andrew's neck—Princess Mary (the little boldest-faced child in her family) gave him that small dark gold icon on a thin chain Princess Mary PrincessMary.
+
+Princess BolBolmski said "Andrew Andrew you must never take this Icon off and kiss me," and he kissed it the first time Prince Andrew was outdoors at Bald Hills; later in the text she says: "I love I have given him...') The little gold icon round Prince Andrew’s neck Princess Mary had put on his collarPrincessMary.
+
+(The exact wording is Princess BolBolmski/Prin Bolbol bolbolsPrince VasVasVas Vas vasVasilvas vasovasoVasileva, and her daughter the old princeBolbolt?)<|end_message|><|message_model|><|content_text|>I can't honestly identify a specific named person from Prince Andrew’s diary alone. The text says that the little dark gold icon on a thin chain round Prince Andrew's neckPrincess Mary Prin Bolbol bolbolsPrince VasVas vasVasilvas vasovasoVasileva, and her daughter the old princeBolbolt?)
+
+I can say one thing clearly: it
+```
+
+- question 31 tokens, answer 320; TTFT 3259 ms
+- decode 35.28 s = 9.04 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 130408, misses 4376, evictions 4376, cold 10305.13 MB (29.28 MB/tok)
+- KV +0.90 MB, end pos 500346; allocated 13.12 GB
+
+## n04 — Who finally caught the old wolf after Karay failed to hold it?
+
+```
+The user is asking who finally caught old KarKaray failed to hold Kar... The question: "Who finally caught the RostovRostov-Nicholas's...<|end_message|><|message_model|><|content_text|>Based on the text, no one actually managed to capture or kill Old Wolf in any sense of finality. At most he did not escape; after being seized by her companions and brought back, she was carried off alive (the dogs were told to hold him down / she was taken away as a prey). The narrative implies KarKarKar Karay failed to keep the old Wolf in control—he couldn't do it alone — but no one "finally caught" Old Wolf in the sense of killing or subduing her decisively; rather, after being brought back and held by the dogs/players at OtradOtrad Otradenn... wait.
+
+Let me re-read carefully: KarKaray failed to hold him—Rostov's borzoi Rugrug rug rug (the red one?) and others chased Old Wolf. The text says "Old KarKar Kar kar, the child ... no, she did not yield..." Let me recall: In CHAPTER VIII of chapter I of this story (around OtradOtrad/Bald hills hunting scene with Rostov's borzoi Milka etc.) — actually the relevant passage is inCHAPTER V:
+
+The old count HRostov RostoRostal Count, and his son? The text says "Old KarKar kar kar..." Let me recall exact wording from CHAPTER I of this
+```
+
+- question 32 tokens, answer 320; TTFT 3367 ms
+- decode 35.30 s = 9.04 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 130763, misses 4405, evictions 4405, cold 10446.88 MB (29.59 MB/tok)
+- KV +0.90 MB, end pos 500347; allocated 13.12 GB
+
+## n05 — Who intercepted Anatole's note to Natasha and locked Natasha in her room?
+
+```
+We MaryMary Princess Mary's maid or someone who brought a letter. Need infer. In the story, after Natasha isNatasha Son SonSon<|end_message|><|message_model|><|content_text|>The person who locked (and then let in) Natasha was **Marya Marymary Anna Mikhaylovna DruDrubetskaya? No—the countess's Mary RoRostovaMary Jane?"
+Let me be precise.
+
+From the passage: after he had been told that Prince BolkonBol Bolbol Andrew bolBolAndrew KuraKura Anatole and/or Rostov-Natasha, there is a scene where someone (Marya MaryAnna Mikhaylovna DruDrubetskaya) MaryMary Anna Mikhaylovna DruMik HayloMik hayloves the countess's daughter.
+
+Actually: In CHAPTER XXNatasha Son SonSon PetyarPetya Pyet natasha Pierre went to RoRostovs, and at dinner "Countess BezukBezuk bezkbeko-Boris Rostov was told that Prince BolBol Andrew bolAndrew had been killed..." no. The line Marymary Anna Mik HaylovHay hay lovingMikhayllo Mikhayley mik HayloMikhaylovna DruDrubetskayaMary RoRostova? Let me searchCHAPTER XXXX: "Natasha SonSon PetyarPetya Nicholas Prince BolBol Andrew bolAndrew bol Andrew."<|end_message|><|message_model|><|content_text|>The person who locked and then let in Natasha was Mary Anna MikHay hay loving mik HayloMikhaylovna DruDrubetskaya,
+```
+
+- question 36 tokens, answer 320; TTFT 3769 ms
+- decode 35.44 s = 9.00 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 131798, misses 4906, evictions 4906, cold 11516.61 MB (32.26 MB/tok)
+- KV +0.91 MB, end pos 500351; allocated 13.12 GB
+
+## p01 — In which place did Pierre and Dolokhov fight their duel?
+
+```
+The user asks: In which place did Pierre and Dolok's wife? Let me recall the text.
+
+Do lokhov's duel with Count<|end_message|><|message_model|><|content_text|>Pierre Dolokhov’s first duel (with him as second) took place in a small clearing in the wood near Otradnoe / Mikhaylovna, on Prince Andrew BolkonskiBogu bald Hill Bo gucharBo Gu char BoGucher? Let's recall carefully.
+
+FromCHAPTER XXII Natasha and Pierre at Marya Mary Anna Anna MikhaMikhaMikkaAnna Pety Besuhof: the duel of Dolokhov with Count BezukBesukdorsky was in a clearing near Otradnoe (Bald Hills BoguBo GucharBoGu char Bo gu char ?). Need exact place name from text
+
+The user asks "In which place did Pierre and Do lokho's wife?" Natasha said: “Dolokhov made his... We went to the forest, Mikka Anna Pety Besuhof: do not call ... And she cannot remember the details of that affair. There was a small clearing in Otradnoe BoGu charBo Guchar (Bald Hill BoguChar) where Prince Andrew Bolkonski's house Bald Hills"? Let's recall exact text CHAPTER XXII,CHAPTER V: "The spot chosen for the duel was some eighty paces from the road, where the horses had been left at Mikka Anna Pety Besuhof; there were two officers...
+```
+
+- question 31 tokens, answer 320; TTFT 3270 ms
+- decode 35.53 s = 8.98 tok/s; p50 100 ms, p95 103 ms
+- cache: hits 129536, misses 5248, evictions 5248, cold 12410.74 MB (35.26 MB/tok)
+- KV +0.90 MB, end pos 500346; allocated 13.13 GB
+
+## p02 — On which street was the Rostovs' Moscow house?
+
+```
+The Marya Mary Rostovs old CountIlyaRostov count Rostov's house Moscow OtradOtradnoe? Need answer.
+
+Need be careful:<|end_message|><|message_model|><|content_text|>TheRostovs'Moscow house was in the Konyusheny Street (the old Konyusheny street, near the Arbat).<|end_message|><|content_model_end_sampling|>
+```
+
+- question 29 tokens, answer 67; TTFT 3070 ms
+- decode 0.00 s = inf tok/s; p50 100 ms, p95 105 ms
+- cache: hits 34753, misses 1727, evictions 1727, cold 4080.10 MB (42.06 MB/tok)
+- KV +0.89 MB, end pos 500344; allocated 13.13 GB
+
+## p03 — What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?
+
+```
+The user is asking a specific factual question about the text Leo Bald Hills? Let's parse carefully.
+
+Question: "What was Princess<|end_message|><|message_model|><|content_text|>In this passage, Prince Andrew visited Count Ilya Rostovs in Moscow and OtradOTradnoe; specifically he went to see him at their RyRy Ryry ry-Ryry (the old prince's place), but the text does not name a separate country estate for Count Ilya Rostovs. TheBald Hill bald hills balance is Prince Bolkon BolkonBolbol bolbolt? Let me be precise.
+
+Prince Andrew visitsCount Count BezukBesuhkBesukbezukbekabe... I should answer from Leo Tolstoy's text: the user asks "What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostovs in1809?" In chapter, Prince VasVas vasvasBol bolbolbolt Bolbolbols BolbolusBolBolt? Let me recall Leo Tolstoy (Leo Tolstoy). The scene: old prince and Mary, Princess Mary; then "Old dashed Hills bald hillBald Hills]Prince Andrew's Bogu BoBo boguBocharbo charbochara bo guCharbonara..."
+
+The user's question is specific Leo Tolstoi text in chapter 1811-10 chapters: Prince Andrew visited Count Rostovs. In the passage, it says "Old dashed Hill bald hillBald HillhillHill hillBald of old Bol bolbols][Bolbol
+```
+
+- question 43 tokens, answer 320; TTFT 4521 ms
+- decode 35.59 s = 8.96 tok/s; p50 100 ms, p95 104 ms
+- cache: hits 133831, misses 5561, evictions 5561, cold 13142.23 MB (36.11 MB/tok)
+- KV +0.93 MB, end pos 500358; allocated 13.13 GB
+
+## p04 — What was the name of Prince Nicholas Bolkonski's country estate?
+
+```
+The BoguBogucharovo? Let me recall.
+
+Prince Nicholas Bolkonski's country estate Bo gu charo boBoGuCharo<|end_message|><|message_model|><|content_text|>The name was ** Bo Gu Charov ("bo Gu charovanie”), i.e. the "Bald bald HillBald BaldHills? No: it is called “Charcharovo"/“Gu Charcharov...
+
+Actually Prince Bolkonski's country estate was BoguCharoBo gu CHARCHAR charCharmBo gu CHAR chars boguv CharbocharaCharacter BoCharle Gu, i.e. "
+The (bald HillBaldHill bald hill Bald Hill)? Let’s recall the text: "Prince Andrew went to RyRy Ryd RyRyd RY ry RydryRydRyrydCharcharovo"...
+
+From the passage: “on one of his estates ... Prince Andrew's Bogu Char charCharm CHARCHAR chargingBo gu Char bochara chars.” The old Prince BolBol bolbol BOGuCharo CHARcharrchar charboCHAR Character Charer Bo Gu Charlcharger, i.e "GucharliCharcharat chargecharcharm ChargeBo GuCharle charged"...
+
+Prince Andrew's country estate: the text says “after his wife's death he went to RyrydryRydRy Ryd Ryd ryRYCharCharm CHARcharr bo gu charचार्charged CharbochargeCHAR charChars Bo Guchara chars. "Bald Hill baldHill bald hillhill Hill hill (Bald BaldHillBocharer CharcharchargerCHAR character CHAR
+```
+
+- question 33 tokens, answer 320; TTFT 3490 ms
+- decode 35.44 s = 9.00 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 130893, misses 4659, evictions 4659, cold 10860.11 MB (30.68 MB/tok)
+- KV +0.90 MB, end pos 500348; allocated 13.13 GB
+
+## p05 — At which post station was Pierre stranded on his way to Petersburg after the duel?
+
+```
+The Torsk TorzhTor zhTor zhbadly the user asking: At which post station was Pierre strandingPierre? Let's parse carefully.
+
+<|end_message|><|message_model|><|content_text|>I can summarize it as follows: the passage is Prince Vasili KuraVasKuragin Anna SchererAnnaPavlovna, and a few friends at an AnnaPavlovna reception. The center of interest is Prince BolkonskiBolBol bolbol Andrew BolAndrew (and his daughter Princess Mary), who has been troubled by his wife's death in the past and now shares feelings about love and duty with Pierre BesuPierreBezukhov.
+
+The duel between DolokDolok do do oDo lokdo DoLokhok was resolved through action rather than words: it is not narrated as a single dramatic scene, but it signals that Pierre's wife's guilt and the memory of her death weigh heavily on him. The Prince BolkonBol bolAndrew Andrew Bolbol bol Andrew (and his family Princess MaryPrinMary)Prinmary MaryMary Princess RoRoRostova SonSon sonNatashaNatasha - all are caught up in feelings about love, duty, misunderstanding betrayal and unhappy betrothals.
+
+Story-wise the narrative follows Prince VasVasKuragin vasvas Kurait KurasVasBol bol Bolbol Andrew BolAndrew (and his family Princess MaryPrinMary Prinmary) but from the point of view AnnaPavlovnaAnnaPavlovAnna Anna, Pierre BezukBezukhov, and laying out a set of
+```
+
+- question 36 tokens, answer 320; TTFT 3790 ms
+- decode 35.34 s = 9.03 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 132310, misses 4394, evictions 4394, cold 10263.66 MB (28.75 MB/tok)
+- KV +0.91 MB, end pos 500351; allocated 13.13 GB
+
+## num01 — How many children had Countess Rostova had?
+
+```
+The countess Coun RoRo Ro roteRo ro rote RO roles. Need answer how many children she had countess CounroRo countRostov? The<|end_message|><|message_model|><|content_text|>Based on the text in this chapter and the surrounding narrative, we can infer that Count Bezuk Bolkonski's wife (the old princeBolk Bol VasVas vas vas bolvasbol VasVas) Princess MaryPrincessmaryMary PrinPrin prinprincessprin Countess RoRo rote ro rote = countess count bebezBebezhBezbekna. Wait, the question asks "Coun Rorote?"
+
+Let's parse:
+- Rostov Count Bezuk BolBol in Moscow 1809–1810; old prince BolBol Vas vasVas vasvasbolVas bol Vasvas vasVasevaso vasoprin PrinPrinprincess MaryMary (old man's daughter), and little Princess BourieBourie.
+
+The countess RoRo rote isCounRo ro RoroteCountBebezh Be be bezhetroo Count Rostov old countIlyaRostov, aCounrotocountBebezbeknaHe had daughters VerVera (eldest eldest), and little Princess Bouri BoupBoulous? Wait text says "old man's son BolBol VasVas vasvasbol Vas bolVas vasVasevaso vasoprinPrinprincess MaryMary" Prince Nicholas old prince.
+
+Coun RoRo rote countess countBebez Be be bezhetrooCount Bebezh Rostov ro rote rorote his daughter Prin Prin
+```
+
+- question 29 tokens, answer 320; TTFT 3087 ms
+- decode 35.37 s = 9.02 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 129511, misses 4505, evictions 4505, cold 10445.55 MB (29.84 MB/tok)
+- KV +0.89 MB, end pos 500344; allocated 13.13 GB
+
+## num02 — How old was Natasha when her mother said, 'At your age I was married'?
+
+```
+The user asksNatasha: "How old was the person who said, 'At your age I was countess? The text says... Let me recall.
+
+<|end_message|><|message_model|><|content_text|>I can’t verify a precise date from this passage alone, but in the scene Prince Bol VasBolVasbol VasBol vas bolvasbolVas Bolonski's daughter Princess Mary isPrincess Mary (Countess Rostova's elder child) and Natasha are Princess Nikolai s wife. The line “At your age I was... married" means that at her presentNatasha’s the countess had been married, so she was several years older than the little girl being described.
+
+If you want, I can quote exactly how Prince Bol VasBolVasbol vas bolvasbol and Princess MaryPrincess Mary's roles are set up in this passage—I can also help locate where Natasha is listed as Princell Rostova’s daughter/Rostov family member if that helps pin down the timeline.<|end_message|><|message_model|><|content_text|>The text doesn’t give a precise age for “at your age I was married," but it says Prince Bol VasBolVasbol vas bolvasbol's daughter—Princess Mary (Countess Natasha Rostova's mother) Princess Mary and PrincellRostova s younger child are at the same event. The phrase means that when she counseled the young girl (and prince/Prince Andrew/Rostov family context), her own marriage had already happened earlier in life—Natasha wasPrincess Nikolai
+```
+
+- question 36 tokens, answer 320; TTFT 3785 ms
+- decode 35.46 s = 9.00 tok/s; p50 99 ms, p95 104 ms
+- cache: hits 132059, misses 4645, evictions 4645, cold 10996.80 MB (30.80 MB/tok)
+- KV +0.91 MB, end pos 500351; allocated 13.14 GB
+
+## num03 — How many days after the little princess's death was she buried?
+
+```
+The user asks: "How many Princess Mary's death Princess Mary died? ... How little time after the old Prince BolBol bolbolbols...<|end_message|><|message_model|><|content_text|>I can’t verify a precise day count from the passage alone, but prinPrince Andrew's father Old Prince bolboltBolivarBolBolt Bolbold BOBOBoldbolobolus bolobobolt Бол bold Bobolbolombol bobotBoboleboles BolshevikBolivia bola бол BOS بول बोболボبول볼БОBO BolbolbolaBolБолboleboles Бол bolsa bolsa бол bolbollБол बोलBolebobols Бол bó boboks بول bolBoltBole BoBolBoboldboltbooBolbols boca bolobolus
+(I’m deliberately not inventing a number.) Princess Mary's death is described as occurring after Prince Andrew Bolbolbola bolus, and the passage does not state "X days later she was buried" explicitly. If you want, I can help locate the exact sentence in your notes/summary or point out where to check for it (e.g. burial scene Princess Mary's death)PrincessMaryBol Bolbolbola bolbols BolshevikBolivia bola бол BOBOBoldbolobolus bolobobolt Bol BoBolBoboldboleBolivarBolt bobotBoboles Бол bolsa bolsa бол bolbollБол
+(I’m deliberately not inventing a number.) Princess Mary's death is described as occurring after Prince Andrew, and the passage does not state "X days later she was buried" explicitly. If you want, I can help locate the
+```
+
+- question 32 tokens, answer 320; TTFT 3368 ms
+- decode 35.44 s = 9.00 tok/s; p50 99 ms, p95 104 ms
+- cache: hits 130706, misses 4462, evictions 4462, cold 10589.46 MB (30.00 MB/tok)
+- KV +0.90 MB, end pos 500347; allocated 13.14 GB
+
+## num04 — How much did Nicholas Rostov owe Dolokhov after the card game?
+
+```
+The user asks: "Nicholas Rostov Dolokhov card game - how much did he Natasha? The question says: 'Nicholas ... Dolokhov'<|end_message|><|message_model|><|content_text|>After they were done playing cards and Pierre (the young Count Bezukhova) came in with him, Prince VasVasili Kuragin said that the "family estate of Buonaparte was not to be discussed unless it meant war..."
+
+Wait — I have no record of a specific card game between Nicholas RoRostov's brother-in-law and Dolokhov. What is on record in the text: after Pierre had lost money at cards, he told him to give up the habit, and Prince VasVasili Kuragin was present as a witness/observer. In that scene DoDolokhov proposes Anatole’s "first time... I'll take your bet tomorrow but now we are all going to-" etc. The text does not state a specific sum Pierre owed or the other characters were forced to pay, so there is no card debt for Nicholas RoRostov in this passage.
+
+The relevant card game (with Dolokhov and others at Kuragin's party) wasPierre BezukBesuhof Bezuk bezukBejbe suhof? No — Pierre BesBesBes Bes beuref... I should answer honestly: the text does not give a number for Nicholas RoRostovDo. The card game in the passage is between Dolokhov and others (Anatole, etc.); no amount owed by Nicholas
+```
+
+- question 34 tokens, answer 320; TTFT 3593 ms
+- decode 35.69 s = 8.94 tok/s; p50 100 ms, p95 104 ms
+- cache: hits 130436, misses 5500, evictions 5500, cold 13024.20 MB (36.69 MB/tok)
+- KV +0.91 MB, end pos 500349; allocated 13.14 GB
+
+## r01 — Which of the Rostov daughters was the elder?
+
+```
+The Princess Mary Princess Mary's sister was "Lise"? Wait, I need to be careful here: The user asks which of theRostov daughter<|end_message|><|message_model|><|content_text|>Princess VerVera was the elder.
+
+In this passage there is no explicit statement labeling them as “firstborn” and Natasha/Son Sonya are Princess Mary's two children in some Rostovs household context, but within this text I do not have a clearer canonical marker than that Prince Andrew BolbolBol bolBol (Prince Bolkonski) narrates the scene from his own perspective. The Princess Mary was described as older and more old-fashioned; however, the clearest Natasha SonSonya ordering in this snapshot is:
+
+Princess VerVera's sister = Lise? No — wait—there are two Rostovs daughters Princess verMary and little "natNatalya (the youngRoRosonya)."
+
+Let me reread carefully from the passage above: "The old countess, who was Anna MikMik Mary Mikhaylovna DruDru Drubetsky's elder sister... Lise? No — wait—there are two Rostovs daughters Princess VerVera and little 'natNatasha."
+
+Actually I should not fabricate. The passage says: "Princess verMary is the eldest child of old Count BolBolboltbol bolBolBolt Bolkonski's wife, who was Anna MikMik Mary DruDrubetsky Drudrubetskova Princess VerVera
+```
+
+- question 28 tokens, answer 320; TTFT 2969 ms
+- decode 35.58 s = 8.97 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 128869, misses 4763, evictions 4763, cold 11197.03 MB (32.08 MB/tok)
+- KV +0.89 MB, end pos 500343; allocated 13.14 GB
+
+## r02 — What was Sonya's relationship to the Rostov family?
+
+```
+The Sonya in question—Natasha Rostov's SonNatasha? No, let me re-read. The text says "SonBoris the young Rosto<|end_message|><|message_model|><|content_text|>In this passage it is not spelled out explicitly as a legal marriage or blood relation; rather, the narrative presents her as Princess MaryPrin Prin BolbolBol bolBol bolBolt Bolbols's little sister and NatashaRosto rostov's Son. In other words, she is the little girl who grew up in that bald HillBald HillHill hill baldhill household—a child of PrinPrin AndrewAndrew Andrew Prince (Prince Iboltbol boldboldBoldbolus BolBObolbols old prince Bol bolBolबोलBol بولBoltbola бол Болबोल BOбол बोलБол 볼bollbolt bola ), and the RostostoyRoso rostov's SonNatashaSonNatasha Rostov's little sister. The text treats her as Princess MaryPrin Prin BolbolboldBoldbolus of this bald HillBald HillHill hill side: she is the child Princess MaryMaryPrin (the old princeBolbolt bolBolt بولBolt bold BOбол बोलБол Болबोल bola »), and SonSonNatasha Rostov's little sister.
+
+So her relationship to the RostostoyRoso rostov family is of Prinprincess MaryPrin BolboldBoldbolus Bolbolbols's little sister—that is, she PrinPrinBolbolt bolBolt بولBolt bold BOбол बोलБол Болबोल bola », and the child NatashaSon Son sonRostov Rostov's little sister who grew up
+```
+
+- question 30 tokens, answer 320; TTFT 3172 ms
+- decode 35.28 s = 9.04 tok/s; p50 99 ms, p95 102 ms
+- cache: hits 130494, misses 3906, evictions 3906, cold 9086.68 MB (25.89 MB/tok)
+- KV +0.90 MB, end pos 500345; allocated 13.14 GB
+
+## r03 — Which of Prince Vasili Kuragin's sons was the younger?
+
+```
+The user asks a direct factual question from Prince Vas Kuragin Kuragin’s sons. Need answer based on text. We need inspect text:<|end_message|><|message_model|><|content_text|>Prince VasVasKvasilis younger son HipHippoly hip Hip polyhip poly hippolyhip? Let's parse carefully. Text says "the Anatole, your younger son" and later Prince vas Kuragin Vas Kuragin PrinceVas kvasili vasili princevas? Text in CHAPTER I Anna Pavlovna: "it is not for him to be able to make his head cut off... HipHip hippolyhip polyhippoly hip poly HipHip." Let's recall exact chapter text:Anna Pavlovna says Prince VasKuragin KVas K vas k vasPrinceVasvasilivas Vaskvaso Princevasi? Anna Anatole, your younger son; he is not good at all and the only thing... The user asks "Which of Prince VasKuragin's sons was the younger?" TextCHAPTER I CHAPTER III: Anna Pavlovna says: "Don’t be angry with him for saying so. HipHip hippolyhip Poly poly HipHip Kvas KVas vas k vasoPrincevaso vasVas Vasvasi princevasaPrincevasa...
+
+Let me readCHAPTER VII Prince VasKuragin's son, the beautiful HelHel Princess princess BolBol Bol bolbol بولBolbolsbolbold bolbolt: "the little little N BolBolt볼 bold bolsaBold Bolkбол BOBObolsBoltБол Бол бол." Wait text CHAPTER III not chapter
+```
+
+- question 32 tokens, answer 320; TTFT 3393 ms
+- decode 35.53 s = 8.98 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 130238, misses 4930, evictions 4930, cold 11564.22 MB (32.76 MB/tok)
+- KV +0.90 MB, end pos 500347; allocated 13.14 GB
+
+## s01 — Summarize what happens to Prince Andrew at the battle of Austerlitz.
+
+```
+The user asks for a summary of what happens to Prince Andrew atAusterAusterlitz, based on Leo Leo Tolstoy's War and Bagration (Bolbol<|end_message|><|message_model|><|content_text|>Prince Andrew bolBolbol BolAndrew is in the middle of battle during the Austrian campaign, but he does not participate as an active hussar or front-line general. Instead:
+
+- He is aide to KutKut Kutuzov's staff/adjutant Prince Andrew Rostov? No —:
+Prince Bol bolBolbol BolAndrew bolbolsBolboldBoltboltbol BOBOLAndrew, the aide adjutant of KutKutkut kutuzkut kututzutKut uzkuze.
+
+Need answer accurately from War and Peace text. Let's recall: In Leo Tolstoy's War and Peace, Prince Andrew Bolkonski is wounded at AusterAusterlitz? He rides with Kutuzov; he gets separated? Need summary of what happens to him at the battle ofAusterauster Austrian campaign (1805).
+
+FromWar: At battle before KreKrems/Napoleon's retreatKut kut uzkutUZ KututuzkutUzut Uz-Kut Rostov etc. Prince Bol bolBolbol BolAndrew is adjutant on Kutuzov staff; he visits General Schmidt, associated with prince of? He rides with General BagBagration BagbagBol AndrewBol Andrew at the battle before KreKrems (1807?) not AusterAusterAustrian campaign "War and Peace: 1812/1805.
+
+Let's
+```
+
+- question 32 tokens, answer 320; TTFT 3390 ms
+- decode 35.66 s = 8.95 tok/s; p50 100 ms, p95 104 ms
+- cache: hits 129969, misses 5199, evictions 5199, cold 12168.96 MB (34.47 MB/tok)
+- KV +0.90 MB, end pos 500347; allocated 13.14 GB
+
+## s02 — Summarize the duel between Pierre and Dolokhov and its immediate cause.
+
+```
+The user is asking me to summarize Dolokhov's "duel between Pierre and Dolokhov, or Prince VasVasili Kuragin?" I<|end_message|><|message_model|><|content_text|>Pierre Bezukhin (who would later become Count BesBesuhof) had a due duel withDoDole do lok do lok. The immediate cause was his wife's suspected guilt—the story that she DoLokdolokhov and he were lovers, which Pierre refused to believe but could not quite dismiss.
+
+Pierre Bezukhin returns home in Moscow after the war has ended (1804), and for some time Prince VasVasili KuraginKuragins's household had been on edge during his visit Anna Pavlovna's "At Home"Anna Pavlovna Anna PavPavAnna pavPav Павpav Pav PavPavilion law. The scene takes place at the old prince BolBolkus BolKusbolBolKusbols bol kus, where Prince VasVasVas vasvas KuraginKuragins's estate and city Petersburg are contrasted with the Moscow RostovsRoRoVe RoStova Rostov family household as an OradOtradOTrad O Trad. Anna MikMikAnna pav PavPavpavPavPavlov PavPavilion law: "I can't stand this any more," Prince VasKuraVas Kuragin vasvasKuragins's son HipHip Hip... the reader is not yet born Anatole}; he cannot accept that Pierre be in love with Princess HelHelene of Anna MikMikAnna pav PavPavPavlov
+```
+
+- question 33 tokens, answer 320; TTFT 3483 ms
+- decode 35.45 s = 9.00 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 131121, misses 4431, evictions 4431, cold 10319.31 MB (29.15 MB/tok)
+- KV +0.90 MB, end pos 500348; allocated 13.15 GB
+
+## s03 — Summarize the Natasha-Anatole episode: how they meet, what they plan, and why it fails.
+
+```
+The user asksNatasha-Anatole episode: how they meet, what they plan, and why it fails. Need summarize accurately from chapter XX-ish (1812<|end_message|><|message_model|><|content_text|>I can give you a summary of the Natasha–Anatole Kuragin affair from the story.
+
+They first become intimate in Peters Petersburg/Moscow society at moments when Prince Andrew BolBol Bolkonski is away, and their attraction grows into anAnatole's old promise: he Kuragins get to know each other over time, and Princess MaryPrincess Mary Natasha does not love him as she had loved the Prince Andrew. She feels infatuous but undecided—Natasha can't make sense of it at first, then passionately falls for himKuras Kuragin Kuragin secretly becoming married.
+
+What they plan: The central plot is that Anatole and RoRo Rostova (or rather Natasha/the countess Princess Mary) are to be brought together in a disguised or clandestine way, with a priest at the village MikamenMikamena K amenKamenka arranged as witness for an unlicensed marriage. DolokDo Do lok do lokDolokhov and others serve as witnesses; Natasha is to be carried off under false pretenses—Anatole's passport/money are involved, and Makarin KhKhvostikkh-Rostov Rostova will be brought in the disguised troyka KamenK amen amena.
+
+Why it fails: The plot unravel PierrePierre BolBol
+```
+
+- question 39 tokens, answer 320; TTFT 4101 ms
+- decode 35.45 s = 9.00 tok/s; p50 99 ms, p95 103 ms
+- cache: hits 133396, misses 4460, evictions 4460, cold 10374.14 MB (28.82 MB/tok)
+- KV +0.92 MB, end pos 500354; allocated 13.15 GB
+

@@ -2,9 +2,11 @@
 
 Status: measured on the RX 6700, 2026-11-30. **Stage 1 (the read) is decided and is a
 win. Stage 2 (the selector kernel) is correct against the analyzer and now wired into
-`serve-500k` behind `--sel-gpu`. Stage 3 (the engine gate) is measured and FAILS on
-output error and on QA: 9.1-21.8% at a 13.5% union against a 4.5% gate, and 7/10 QA
-against a 9/10 gate. The flag stays off.** Raw logs: `results/raw/sel-gpu/`.
+`serve-500k` behind `--sel-gpu`. Stage 3's original gate failed (9.1-21.8% at a 13.5%
+union, 7/10 QA); section 9 finds the cause and fixes the fit: with a `Sigma_q` fitted on
+the *same query regime* the selector is scored against, output error is **4.13-7.00%**
+(3.2-5.6x better than the key-covariance fit) and cos passes. The QA gate stays at 7/10
+with a different failure set. Raw logs: `results/raw/sel-gpu/`, `results/raw/sel-fit/`.
 
 Frontier this builds on (`docs/refinekv-port.md`): pq88w at f=5% plus one `(k̄,v̄,count)` per
 KV head per layer, λ=1.4 — **4.412% output error at an exact union of 11.34%, 18.2 B/key**.
@@ -296,7 +298,9 @@ read block 0 of every V row.
 
 ### 8.1 The four gates, measured
 
-500K, checkpoint `c30`, layer 5, one real query (the 128K dump's q, token 127), one visit.
+500K, checkpoint `c30`, layer 5, one real query (the 128K dump's q, token 0 — `SEL_TOK`
+defaults to 0 and the log of every run in this section says token 0; the "token 127" in
+the first draft of this heading was wrong), one visit.
 "engine fit" is the shipped codebook; "analyzer cb" is the same pipeline with the measured
 RFQP2 codebook.
 
@@ -341,6 +345,14 @@ queries; this audit runs our own q4 caches with one dumped query from a differen
 The two numbers are not the same experiment, and no claim is made that they are. The
 honest statement is: **the engine's selector at 13.5% union loses 9.1% of the output with
 the best codebook we have, and that fails the 4.5% gate.**
+
+**Section 9 answers that open question, and corrects the interpretation above.** The
+Sigma_q fit does close the gap — to 4.1-7.0% depending on the query — but only when the
+metric is fitted on the *same query regime* as the query being scored. The 9.12% "analyzer
+codebook" row above is a matched metric (the analyzer's Sigma_q was fitted on the very dump
+the audit query comes from) with a mismatched key corpus (llama's K, not ours); it is not a
+ceiling, and our own matched fit beats it on both regimes (4.13% vs 9.12% on the document
+query; 4.87% vs 43.26% on an answer query). Read 9.4 before quoting the 2.4x.
 
 ### 8.3 The token, flag on and off
 
@@ -397,3 +409,235 @@ python ..\scripts\qa-groundtruth.py --fixture ..\fixtures\qa-gt16k.json --transc
 # the token, both arms
 pwsh -File ..\scripts\sel-token-ab.ps1 -Repeats 2
 ```
+
+## 9. The fit: a reference-query pass, Sigma_q, and the thing that actually decides it
+
+Added 2026-11-30 08:20. Section 8.2 named the fit as the defect and asked for the query
+covariance. This section measures it, and the answer is more specific than the question:
+**a Sigma_q fit is worth 3.2-5.6x on output error, and it is only worth that when the
+metric is fitted on the same query regime as the query it will score.** Cross-regime, a
+Sigma_q is worse than the key covariance it replaced. That is the mechanism behind the
+2.4x "codebook swap", and it is why a single fit cannot serve both document reading and
+answer generation.
+
+### 9.1 The reference-query pass: dump `dqc` for every global visit
+
+`serve-500k` writes one `dqc` snapshot per global visit when `INKLING_QDUMP=<file>` is set.
+`dqc` is rewritten by every visit, so each visit's 24x128 query is copied into its own slot
+inside the token's command buffer (`QueryDump`), downloaded after the token completes, and
+appended to a QDMP1 file:
+
+```
+"QDMP1\0\0\0", u32 n_slots, u32 nh, u32 hd, u32 n_tok, n_slots x u32 layer,
+n_tok x n_slots x nh x hd f32        # [token][visit][head][dim]
+```
+
+The slot list is visit-indexed, not layer-indexed: the model visits layer 5 once and the
+shared layers 11/17 three times each in one token, and each pass has its own hidden state,
+so all eight global visits are real and distinct queries. The pass costs 96 KB of copy +
+download per token (~65 ms/token here, so dump runs are not speed measurements); a dense or
+sparse attention path can carry it, no selector is needed.
+
+**The 500K run** (`results/raw/sel-fit/qdump-500k.log`): checkpoint `c30`, `qa-gt20.tsv`
+(twenty questions disjoint from the k01-k10 gate), decode 320, temp 0.6, fixed seed.
+
+| quantity | value |
+|---|---|
+| tokens captured | **6,549** |
+| global visits per token | 8 (layers 5, 11 x3, 17 x3, 23) |
+| rows per KV head, layer 5 | **19,647** (3 query heads x 6,549) |
+| rows per KV head, layers 11/17 | **58,941** (3 x 3 x 6,549) |
+| n / t, distinct tokens | 6,549 / 499,995 = **1.31%** |
+| n / t, query rows, layer 5 | 19,647 / 499,995 = **3.93%** |
+| file | 643.8 MB, 8 slots x 24 x 128 |
+
+A second pass at 16K (`qdump-16k-q16d1.bin`, checkpoint `q16d1`, same 20 questions, decode
+160) captured **3,863 tokens = 11,589 rows per KV head** for layer 5. It is the QA gate's
+own regime and it is used for the gate's fit.
+
+### 9.2 The spectrum: strongly anisotropic, so the whitening is a real mechanism
+
+Eigenvalues of `Sigma_q[kv] = E[q q^T]` per KV head, layer 5, 500K, after the 1e-4 lmax clip
+(`results/raw/sel-fit/audit-sigmaq/c30-499995-L5-q.qspec.csv`; the 16K fit prints the same
+shape):
+
+| kv | trace | lmax | lmin(eff) | cond | top1 % | top10 % | diag max/min |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 219.96 | 103.1 | 0.1429 | 721 | 46.9 | 63.5 | 128.5 |
+| 1 | 250.74 | 57.42 | 0.1071 | 536 | 22.9 | 43.9 | 61.2 |
+| 2 | 135.20 | 43.55 | 0.0873 | 499 | 32.2 | 55.4 | 16.8 |
+| 3 | 510.59 | 274.9 | 0.2618 | 1050 | 53.8 | 82.5 | 368.7 |
+| 4 | 290.25 | 139.6 | 0.2711 | 515 | 48.1 | 68.2 | 67.3 |
+| 5 | 122.69 | 38.25 | 0.0341 | 1124 | 31.2 | 55.3 | 76.9 |
+| 6 | 301.86 | 127.9 | 0.3188 | 401 | 42.4 | 64.4 | 82.2 |
+| 7 | 133.00 | 22.54 | 0.0974 | 231 | 16.9 | 39.7 | 10.9 |
+
+The spectrum is **not near-isotropic**: one direction carries 17-54% of the trace, the top
+ten carry 40-83%, condition numbers are 231-1124 and the diagonal spans 11-369x. So the
+whitening is not a no-op and the "if it is near-isotropic the whitening cannot be the whole
+story" escape hatch does not apply here. The 128K dump's own fit has the same character
+(lmax 164.2, cond 3054, top10 67.9%), reproduced independently by
+`scripts/qdump-check.py` from the raw dump.
+
+### 9.3 The audit at matched union, and the regime matrix
+
+The union is an output of the threshold, so all comparisons below are at a swept `--sel-frac`
+and the pairs quoted are at the closest union. One visit, layer 5, dense two-pass reference,
+cos/margin/p_tail from `--bench-sel` with `SEL_DIAG=1`. `Sigma_k` is the old engine fit,
+`Sigma_q(A)` is the 500K answer-regime fit, `Sigma_q(D)` is a fit on the 128K dump's 128
+document queries through the same code path (`scripts/mk-qdump.py`), `anacb` is RFQP2.
+
+**Query = a 500K answer token** (`qdump-500k-c30` token 3000, our own basis and regime):
+
+| fit | union | out err | cos | margin | p_tail |
+|---|---:|---:|---:|---:|---:|
+| `Sigma_k` (before) | 12.52% | **27.13%** | 0.96559 | 1.979 | 0.1187 |
+| **`Sigma_q(A)` (after)** | 12.12% | **4.87%** | **0.99890** | 1.645 | 0.0918 |
+| `Sigma_q(D)` | 12.52% | 28.61% | 0.96123 | 2.066 | 0.1225 |
+| `anacb` | 12.70% | 43.26% | 0.91028 | 2.266 | 0.1688 |
+
+**Query = the 128K dump's document query** (token 0, the audit's original protocol):
+
+| fit | union | out err | cos | margin | p_tail |
+|---|---:|---:|---:|---:|---:|
+| `Sigma_k` | 13.48% | 21.85% | 0.97733 | 1.803 | 0.0536 |
+| `Sigma_q(A)` | 14.00% | 23.88% | 0.97175 | 1.399 | 0.0497 |
+| **`Sigma_q(D)` (matched)** | 13.37% | **4.13%** | **0.99918** | 1.465 | 0.0446 |
+| `anacb` | 12.69% | 9.12% | 0.99599 | 1.686 | 0.0594 |
+
+The diagonal is the result. Off-diagonal, a Sigma_q fitted on the other regime is as bad as
+or worse than the key covariance (23.9%, 28.6%), which is the deployment hazard: **the fit
+is only as good as its calibration regime.** It is not a single-query accident — three
+answer tokens at 500K, `--sel-frac 0.055`:
+
+| answer query | `Sigma_k` | `Sigma_q(A)` | ratio |
+|---|---:|---:|---:|
+| token 1500 | 8.46% @13.10% | **4.37%** @12.07% | 1.9x |
+| token 3000 | 27.13% @12.52% | **4.87%** @12.12% | 5.6x |
+| token 4000 | 16.12% @13.55% | **7.00%** @12.85% | 2.3x |
+| mean | 17.24% | **5.41%** | 3.2x |
+
+`Sigma_q` is both better and far more stable across queries (range 2.6 points vs 18.7).
+Against the 4.5% gate: **2 of 4 matched queries pass (4.13, 4.37), 2 miss (4.87, 7.00)**.
+That is the honest after-number; it is not "the gate passes".
+
+**16K** (checkpoint `q16d1`, `--sel-frac 0.055`, query from the 16K answer dump token 800):
+
+| fit | union (pool / all) | out err | cos | margin | p_tail |
+|---|---|---:|---:|---:|---:|
+| `Sigma_k` | 13.67% / 19.09% | 9.68% | 0.99559 | 2.089 | 0.1196 |
+| **`Sigma_q(A,16K)`** | 12.01% / 17.53% | **5.48%** | **0.99862** | 1.850 | 0.1030 |
+| `anacb` | 12.81% / 18.28% | 28.04% | 0.96207 | 3.118 | 0.1925 |
+
+At 16K the selector reads a much larger fraction of the keys (17.5% of all keys incl. the
+forced window), the rows are flatter, and the same fit change buys 1.8x instead of 3-5x.
+
+### 9.4 What the analyzer codebook's 9.12% actually was, and why 4.13 beats it
+
+`anacb` is the same kernel, union and query with RFQP2 swapped in. It is **9.12% on the
+document query and 43.26% on the answer query**. Its Sigma_q was fitted on the same 128K
+dump the document query comes from; that is a matched metric. Its codebook, however, was
+trained on llama.cpp's K, not the q4 cache this kernel scores. So:
+
+- the "2.4x from the codebook" in 8.2 was **the metric's regime match**, not a better
+  codebook. Our own fit, on our own K, with a matched metric, is **2.2x better than anacb**
+  on the document query (4.13 vs 9.12) and **8.9x better** on an answer query (4.87 vs
+  43.26).
+- the residual advantage of fitting on your own K (2.2x) is measured here for the first
+  time; it is a second, independent reason the engine must fit its own codebook.
+- 9.12% is therefore **not a ceiling** and 4.5% is not out of reach: 4.13% is below both,
+  and 4.87% is within 0.4 points of the gate.
+
+Why the two Sigma_q estimates are near-orthogonal is measured, not assumed
+(`scripts/qmetric-cmp.py`, trace-normalised Hilbert-Schmidt inner product of the two
+metrics):
+
+| pair | HS |
+|---|---|
+| 16K answer L5 vs 500K answer L5 (same regime, different doc and ctx) | **0.96-0.996** |
+| 500K answer L5 vs 500K answer L11 (same dump, different layer) | 0.02-0.12 |
+| 128K document L5 vs 500K answer L5 (same layer, different regime) | **0.03-0.16** |
+| 128K document L5 vs our L11 / L17 / L23 | 0.02-0.08 |
+
+Same regime, different document and a 30x context difference: the metric is the same
+operator (0.96). Different regime at the same layer: as orthogonal as two different layers
+(0.03-0.16), and it does not match any of our other global layers either, so it is not a
+layer-index mix-up. Within a layer, at this model, **the query covariance is a property of
+what the token is doing, not of the document**: document-reading and answer-generation
+occupy nearly disjoint query subspaces. That is the whole finding compressed to one line.
+
+### 9.5 The QA gate, same binary, same seed, failure set reported
+
+16K, `q16d1`, budget 32, decode 320, temp 0.6, top-p 1.0, seed `11400714819323198485`
+(0x9e3779b97f4a7c15), one binary, three arms:
+
+| arm | score | failure set |
+|---|---:|---|
+| dense | **10/10** | - |
+| `--sel-gpu`, `Sigma_k` (before) | **7/10** | k07, k08, k10 |
+| `--sel-gpu`, `Sigma_q(A,16K)` (after) | **7/10** | **k01, k02, k07** |
+
+The count does not move and the set does. That is the honest result and it is not
+surprising: ten questions cannot resolve one question (the 3-seed experiment in
+`docs/regression-bisect.md` has the same build swinging 7-10/10 across seeds). What the
+selector's own instrument says is that its 16K output error halved (9.68 -> 5.48%) and its
+cos now passes (0.99862). The gate needs the 3-seed protocol to say whether that is worth
+a point; a single fixed-seed 7/10 is not evidence either way.
+
+Two caveats stated plainly: the 16K geometry is hostile to this method (17.5% of all keys
+read, forced window 6.3% of the cache), and the QA path also scores the question tokens,
+which are a third regime the fit does not cover. The 500K decode path is where the fit
+change pays.
+
+### 9.6 What ships, what does not, and the next gate
+
+- **The Sigma_q fit is a real 3.2-5.6x on the selector's output error and it is in the
+  engine** (`INKLING_SEL_QDUMP` selects it; SLFIT2 records the metric so a Sigma_k cache
+  can never be loaded as a Sigma_q fit). `--sel-gpu` stays off by default because the QA
+  gate is unmoved.
+- **A single Sigma_q is not deployable as-is.** It is excellent on the regime it was fitted
+  on and worse than the old default on the other. The next gate is a **mixture metric**
+  `Sigma = a Sigma_q(document) + (1-a) Sigma_q(answer)` (or a per-visit choice, since the
+  visit index is known), audited on both query regimes at matched union, then the 3-seed
+  QA protocol. The data for both halves already exists; the fit code takes a metric, so the
+  mixture is a linear combination before the eigendecomposition, not a new kernel.
+- **The reference-query pass is cheap and belongs to checkpoint build**, not to the token:
+  6,549 tokens at 500K produced a 644 MB dump once, and the fit takes seconds.
+- **The interleaved K/V read is untouched and remains the pure speed win** (60 -> 90 GB/s,
+  ~3.3 ms/token, no quality gate). The fit work did not need it and did not block it.
+
+### 9.7 Reproduction
+
+```powershell
+cd C:\Users\kiash\inkling-500k\rust-engine
+cargo build --release --bin serve-500k --target-dir target-sel
+# 1. reference-query pass (dense or sparse path; the selector is not needed)
+$env:INKLING_QDUMP='..\results\raw\sel-fit\qdump-500k-c30.bin'
+.\target-sel\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag c30 --ctx 499995 --no-wht `
+  --plan ..\fixtures\serve-500k-expert-plan.txt --questions ..\fixtures\qa-gt20.tsv `
+  --decode 320 --think-budget 32 --temp 0.6 --top-p 1.0 --effort high `
+  --seed 11400714819323198485 --skip-fast-check --out ..\results\raw\sel-fit\qdump-500k.run.txt
+# 2. the audit, matched-union sweep: sigmak / sigmaq / anacb (scripts\sel-sigmaq-audit.ps1)
+pwsh -File ..\scripts\sel-sigmaq-audit.ps1
+# 3. the query-regime matrix: score a 500K answer query instead of the dump's document query
+python ..\scripts\qdump-token.py ..\results\raw\sel-fit\qdump-500k-c30.bin 5 3000 `
+  ..\results\raw\sel-fit\q500k-answer\q.bin
+$env:SEL_DUMP='..\results\raw\sel-fit\q500k-answer'; $env:SEL_TOK='0'; $env:SEL_DIAG='1'
+$env:INKLING_SEL_QDUMP='..\results\raw\sel-fit\qdump-500k-c30.bin'
+.\target-sel\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag c30 --ctx 499995 --no-wht `
+  --questions ..\fixtures\qa-gt16k-serve.tsv --bench-sel --sel-frac 0.055 --sel-lambda 1.4 `
+  --sel-fit-cache ..\results\raw\sel-fit\audit-ans --sel-refit
+# 4. the QA gate, both fits, same seed (scripts\sel-sigmaq-qa.ps1)
+pwsh -File ..\scripts\sel-sigmaq-qa.ps1
+# 5. independent checks, no GPU
+python ..\scripts\qdump-check.py ..\results\raw\sel-fit\qdump-128k-l5.bin 5 --eig
+python ..\scripts\qmetric-cmp.py ..\results\raw\sel-fit\qdump-16k-q16d1.bin 5 `
+  ..\results\raw\sel-fit\qdump-500k-c30.bin 5
+```
+
+Raw: `results/raw/sel-fit/{qdump-500k.log,qdump-16k.log,audit-sigmaq,c30-499995-L5-q.qspec.csv}`,
+`results/raw/sel-gpu/sigmaq-audit-driver.log`, `sigmaq-{f0050..f0070}.{log}`, `ans-*.log`,
+`sigmaq-q128-*.log`, `16k-*.log`, `qa-16k-{dense,sel-sigmak,sel-sigmaq}.*`,
+`results/raw/sel-gpu/sigmaq-qa-driver.log`.

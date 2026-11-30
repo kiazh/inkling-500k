@@ -1,0 +1,251 @@
+KV basis: 0 (none, default q4)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16775, decode 320 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 1.8 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 10 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.5 s, allocated 10.58 GB
+== loading q16d1 (16384 tokens) ==
+  checkpoint q16d1: source stride 32768, target stride 16775, n_keys 16384
+  checkpoint q16d1: 226.99 MB in 0.6 s
+  sel qdump C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-16k-q16d1.bin: 3863 tokens x 8 global visits, 3 rows per KV head per visit
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 2.2305e2 lmax 1.025e2 lmin 1.442e-1 cond 710.8 top1 45.9% top10 63.5% diag 131.29 clipped 0
+    kv1: trace 2.5144e2 lmax 5.831e1 lmin 1.211e-1 cond 481.4 top1 23.2% top10 44.0% diag 44.60 clipped 0
+    kv2: trace 1.4342e2 lmax 4.825e1 lmin 8.881e-2 cond 543.3 top1 33.6% top10 56.4% diag 13.83 clipped 0
+    kv3: trace 5.1018e2 lmax 2.718e2 lmin 2.491e-1 cond 1091.0 top1 53.3% top10 82.2% diag 344.58 clipped 0
+    kv4: trace 2.9585e2 lmax 1.477e2 lmin 2.612e-1 cond 565.6 top1 49.9% top10 69.4% diag 73.35 clipped 0
+    kv5: trace 1.3005e2 lmax 4.059e1 lmin 3.615e-2 cond 1122.9 top1 31.2% top10 54.5% diag 76.82 clipped 0
+    kv6: trace 3.0875e2 lmax 1.317e2 lmin 3.066e-1 cond 429.5 top1 42.7% top10 64.7% diag 88.04 clipped 0
+    kv7: trace 1.4772e2 lmax 2.581e1 lmin 1.054e-1 cond 244.8 top1 17.5% top10 40.8% diag 10.82 clipped 0
+  sel L5: fit metric Sigma_q, 11589 query rows per KV head
+  sel L5: fit built (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 3.8297e2 lmax 2.377e2 lmin 1.962e-1 cond 1211.7 top1 62.1% top10 77.3% diag 241.86 clipped 0
+    kv1: trace 5.0068e2 lmax 2.862e2 lmin 2.770e-1 cond 1033.2 top1 57.2% top10 76.2% diag 157.11 clipped 0
+    kv2: trace 4.2230e2 lmax 2.539e2 lmin 2.750e-1 cond 923.4 top1 60.1% top10 73.6% diag 194.51 clipped 0
+    kv3: trace 3.7653e2 lmax 2.302e2 lmin 2.253e-1 cond 1021.8 top1 61.1% top10 76.2% diag 256.88 clipped 0
+    kv4: trace 1.7279e2 lmax 5.801e1 lmin 1.681e-1 cond 345.0 top1 33.6% top10 54.7% diag 5.72 clipped 0
+    kv5: trace 1.3125e2 lmax 4.424e1 lmin 5.412e-2 cond 817.6 top1 33.7% top10 59.9% diag 39.78 clipped 0
+    kv6: trace 3.9659e2 lmax 1.745e2 lmin 2.979e-1 cond 585.7 top1 44.0% top10 74.1% diag 126.22 clipped 0
+    kv7: trace 2.0663e2 lmax 6.136e1 lmin 1.206e-1 cond 508.8 top1 29.7% top10 53.5% diag 17.06 clipped 0
+  sel L11: fit metric Sigma_q, 34767 query rows per KV head
+  sel L11: fit built (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 3.9467e2 lmax 1.614e2 lmin 2.497e-1 cond 646.1 top1 40.9% top10 69.7% diag 68.53 clipped 0
+    kv1: trace 2.6442e2 lmax 1.169e2 lmin 1.729e-1 cond 676.5 top1 44.2% top10 69.9% diag 80.63 clipped 0
+    kv2: trace 1.7360e2 lmax 5.829e1 lmin 1.124e-1 cond 518.6 top1 33.6% top10 55.9% diag 14.97 clipped 0
+    kv3: trace 3.0585e2 lmax 2.192e2 lmin 9.069e-2 cond 2417.4 top1 71.7% top10 84.2% diag 430.56 clipped 0
+    kv4: trace 3.8727e2 lmax 1.638e2 lmin 5.063e-2 cond 3235.2 top1 42.3% top10 87.7% diag 333.06 clipped 0
+    kv5: trace 2.3953e2 lmax 1.401e2 lmin 8.230e-2 cond 1702.8 top1 58.5% top10 79.4% diag 162.09 clipped 0
+    kv6: trace 3.6101e2 lmax 2.442e2 lmin 8.806e-2 cond 2773.2 top1 67.7% top10 86.0% diag 335.14 clipped 0
+    kv7: trace 2.5890e2 lmax 1.294e2 lmin 1.279e-1 cond 1011.3 top1 50.0% top10 76.4% diag 138.07 clipped 0
+  sel L17: fit metric Sigma_q, 34767 query rows per KV head
+  sel L17: fit built (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel fit: 3072 K rows per KV head (INKLING_SEL_FIT_KEYS 3072)
+  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):
+    kv0: trace 2.4593e2 lmax 1.389e2 lmin 5.514e-2 cond 2519.6 top1 56.5% top10 84.9% diag 198.46 clipped 0
+    kv1: trace 4.1892e2 lmax 1.531e2 lmin 1.026e-1 cond 1493.0 top1 36.6% top10 86.0% diag 175.27 clipped 0
+    kv2: trace 1.5603e2 lmax 8.122e1 lmin 3.874e-2 cond 2096.5 top1 52.1% top10 74.7% diag 46.85 clipped 0
+    kv3: trace 2.6693e2 lmax 1.354e2 lmin 5.265e-2 cond 2571.0 top1 50.7% top10 80.3% diag 169.69 clipped 0
+    kv4: trace 1.1331e2 lmax 5.019e1 lmin 5.696e-2 cond 881.1 top1 44.3% top10 75.6% diag 33.69 clipped 0
+    kv5: trace 1.0361e2 lmax 5.412e1 lmin 2.665e-2 cond 2030.9 top1 52.2% top10 75.1% diag 68.96 clipped 0
+    kv6: trace 4.5345e2 lmax 3.296e2 lmin 3.296e-2 cond 10000.0 top1 72.7% top10 93.0% diag 983.09 clipped 1
+    kv7: trace 1.7017e2 lmax 8.605e1 lmin 3.881e-2 cond 2217.3 top1 50.6% top10 77.7% diag 55.11 clipped 0
+  sel L23: fit metric Sigma_q, 11589 query rows per KV head
+  sel L23: fit built (1.05 MB codes), kt/vt rowsum over 16384 keys
+  sel setup 9.4 s (0 fit cache hits), frac 0.055 lambda 1.4
+  allocated 10.59 GB total; host store 4.00 GB; device-local ~6.59 GB
+
+== q1/10 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 36 tok: TTFT 2630 ms, first answer tok 371
+  decode 29/320: 67.1 ms, rec 1.5 ms, 12.70 tok/s mean, cold 57.5 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 61/320: 66.7 ms, rec 1.5 ms, 12.74 tok/s mean, cold 51.4 MB/tok
+  decode 93/320: 64.6 ms, rec 1.6 ms, 12.81 tok/s mean, cold 46.9 MB/tok
+  decode 125/320: 65.8 ms, rec 1.5 ms, 12.90 tok/s mean, cold 41.4 MB/tok
+  decode 157/320: 64.0 ms, rec 1.5 ms, 12.94 tok/s mean, cold 38.8 MB/tok
+  decode 189/320: 66.2 ms, rec 1.4 ms, 12.95 tok/s mean, cold 37.5 MB/tok
+  decode 221/320: 65.3 ms, rec 1.5 ms, 12.97 tok/s mean, cold 36.0 MB/tok
+  decode 253/320: 67.4 ms, rec 1.5 ms, 12.97 tok/s mean, cold 35.2 MB/tok
+  decode 285/320: 66.0 ms, rec 1.5 ms, 12.98 tok/s mean, cold 34.3 MB/tok
+  decode 317/320: 64.3 ms, rec 1.4 ms, 13.00 tok/s mean, cold 32.9 MB/tok
+  decode 319/320: 64.4 ms, rec 1.5 ms, 13.00 tok/s mean, cold 32.8 MB/tok
+  answer 320 tok (319 decode after the first) in 24.54 s = 13.00 tok/s; p50 66 ms p95 69 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 131708 misses 4996 evictions 4372 cold 11674.87 MB (32.70 MB/tok)
+  cache (answer path, 321 forwards): hits 119276 misses 3988 evictions 3981 cold 9233.33 MB (28.76 MB/tok, hit 96.76%)
+
+== q2/10 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 38 tok: TTFT 2700 ms, first answer tok 371
+  decode 27/320: 66.1 ms, rec 1.5 ms, 12.87 tok/s mean, cold 44.5 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 59/320: 66.1 ms, rec 1.4 ms, 12.86 tok/s mean, cold 42.5 MB/tok
+  decode 91/320: 66.3 ms, rec 1.5 ms, 12.88 tok/s mean, cold 40.8 MB/tok
+  decode 123/320: 68.7 ms, rec 1.4 ms, 12.90 tok/s mean, cold 39.6 MB/tok
+  decode 155/320: 65.2 ms, rec 1.4 ms, 12.93 tok/s mean, cold 37.7 MB/tok
+  decode 187/320: 67.6 ms, rec 1.5 ms, 12.95 tok/s mean, cold 36.3 MB/tok
+  decode 219/320: 69.9 ms, rec 1.4 ms, 12.95 tok/s mean, cold 35.6 MB/tok
+  decode 251/320: 66.4 ms, rec 1.5 ms, 12.94 tok/s mean, cold 35.7 MB/tok
+  decode 283/320: 64.7 ms, rec 1.5 ms, 12.96 tok/s mean, cold 34.7 MB/tok
+  decode 315/320: 70.7 ms, rec 1.5 ms, 12.96 tok/s mean, cold 34.4 MB/tok
+  decode 319/320: 68.1 ms, rec 1.5 ms, 12.95 tok/s mean, cold 34.8 MB/tok
+  answer 320 tok (319 decode after the first) in 24.63 s = 12.95 tok/s; p50 66 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 132125 misses 5347 evictions 5347 cold 12508.04 MB (34.84 MB/tok)
+  cache (answer path, 321 forwards): hits 118708 misses 4556 evictions 4556 cold 10626.62 MB (33.10 MB/tok, hit 96.30%)
+
+== q3/10 k03: In which city was Count Bezukhov dying? (27 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 27 tok: TTFT 1945 ms, first answer tok 371
+  decode 6/320: 67.8 ms, rec 1.4 ms, 12.80 tok/s mean, cold 55.2 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 38/320: 66.0 ms, rec 1.5 ms, 12.80 tok/s mean, cold 48.9 MB/tok
+  decode 70/320: 65.6 ms, rec 1.4 ms, 12.82 tok/s mean, cold 45.7 MB/tok
+  decode 102/320: 67.0 ms, rec 1.5 ms, 12.86 tok/s mean, cold 42.5 MB/tok
+  decode 134/320: 67.5 ms, rec 1.5 ms, 12.88 tok/s mean, cold 40.7 MB/tok
+  decode 166/320: 67.7 ms, rec 1.5 ms, 12.89 tok/s mean, cold 39.7 MB/tok
+  decode 198/320: 67.6 ms, rec 1.5 ms, 12.88 tok/s mean, cold 39.6 MB/tok
+  decode 230/320: 65.6 ms, rec 1.5 ms, 12.91 tok/s mean, cold 37.8 MB/tok
+  decode 262/320: 65.7 ms, rec 1.5 ms, 12.91 tok/s mean, cold 37.2 MB/tok
+  decode 294/320: 64.7 ms, rec 1.4 ms, 12.93 tok/s mean, cold 36.1 MB/tok
+  decode 319/320: 64.7 ms, rec 1.5 ms, 12.94 tok/s mean, cold 35.1 MB/tok
+  answer 320 tok (319 decode after the first) in 24.65 s = 12.94 tok/s; p50 66 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 128045 misses 5203 evictions 5203 cold 12231.34 MB (35.15 MB/tok)
+  cache (answer path, 321 forwards): hits 118712 misses 4552 evictions 4552 cold 10672.07 MB (33.25 MB/tok, hit 96.31%)
+
+== q4/10 k04: In which city did Anna Pavlovna's opening soiree take place? (33 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 33 tok: TTFT 2365 ms, first answer tok 371
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 32/320: 66.3 ms, rec 1.4 ms, 12.84 tok/s mean, cold 47.7 MB/tok
+  decode 64/320: 65.0 ms, rec 1.4 ms, 12.80 tok/s mean, cold 46.8 MB/tok
+  decode 96/320: 68.1 ms, rec 1.6 ms, 12.84 tok/s mean, cold 43.9 MB/tok
+  decode 128/320: 74.5 ms, rec 1.4 ms, 12.88 tok/s mean, cold 41.1 MB/tok
+  answer 129 tok (128 decode after the first) in 0.00 s = inf tok/s; p50 67 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 59020 misses 2804 evictions 2804 cold 6655.43 MB (40.83 MB/tok)
+  cache (answer path, 129 forwards): hits 47490 misses 2046 evictions 2046 cold 4839.78 MB (37.52 MB/tok, hit 95.87%)
+
+== q5/10 k05: How much did Anatole cost Prince Vasili each year? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 29 tok: TTFT 2086 ms, first answer tok 371
+  decode 4/320: 66.0 ms, rec 1.4 ms, 12.89 tok/s mean, cold 53.9 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/320: 66.8 ms, rec 1.5 ms, 12.80 tok/s mean, cold 48.4 MB/tok
+  decode 68/320: 64.7 ms, rec 1.5 ms, 12.87 tok/s mean, cold 43.1 MB/tok
+  decode 100/320: 67.6 ms, rec 1.6 ms, 12.94 tok/s mean, cold 38.4 MB/tok
+  decode 132/320: 65.7 ms, rec 1.4 ms, 12.94 tok/s mean, cold 37.4 MB/tok
+  decode 164/320: 68.3 ms, rec 1.5 ms, 12.97 tok/s mean, cold 35.3 MB/tok
+  decode 196/320: 66.0 ms, rec 1.5 ms, 12.94 tok/s mean, cold 35.9 MB/tok
+  decode 228/320: 65.5 ms, rec 1.5 ms, 12.95 tok/s mean, cold 35.4 MB/tok
+  decode 260/320: 65.9 ms, rec 1.4 ms, 12.95 tok/s mean, cold 35.1 MB/tok
+  decode 292/320: 70.9 ms, rec 1.5 ms, 12.96 tok/s mean, cold 34.2 MB/tok
+  decode 319/320: 66.5 ms, rec 1.5 ms, 12.95 tok/s mean, cold 34.6 MB/tok
+  answer 320 tok (319 decode after the first) in 24.63 s = 12.95 tok/s; p50 66 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 128928 misses 5088 evictions 5088 cold 12107.50 MB (34.59 MB/tok)
+  cache (answer path, 321 forwards): hits 118854 misses 4410 evictions 4410 cold 10459.90 MB (32.59 MB/tok, hit 96.42%)
+
+== q6/10 k06: How old was Pierre when he returned to Moscow from abroad? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 29 tok: TTFT 2061 ms, first answer tok 371
+  decode 4/320: 66.4 ms, rec 1.4 ms, 12.76 tok/s mean, cold 47.2 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/320: 65.3 ms, rec 1.5 ms, 12.93 tok/s mean, cold 39.7 MB/tok
+  decode 68/320: 66.8 ms, rec 1.5 ms, 12.97 tok/s mean, cold 35.7 MB/tok
+  answer 88 tok (87 decode after the first) in 0.00 s = inf tok/s; p50 66 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 42930 misses 1614 evictions 1614 cold 3874.98 MB (32.84 MB/tok)
+  cache (answer path, 88 forwards): hits 32751 misses 1041 evictions 1041 cold 2476.46 MB (28.14 MB/tok, hit 96.92%)
+
+== q7/10 k07: Who was the illegitimate son of Count Bezukhov? (30 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 30 tok: TTFT 2173 ms, first answer tok 371
+  decode 3/320: 66.9 ms, rec 1.5 ms, 12.86 tok/s mean, cold 59.4 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 35/320: 69.7 ms, rec 1.5 ms, 12.76 tok/s mean, cold 52.6 MB/tok
+  decode 67/320: 63.6 ms, rec 1.5 ms, 12.87 tok/s mean, cold 45.4 MB/tok
+  answer 70 tok (69 decode after the first) in 0.00 s = inf tok/s; p50 67 ms p95 71 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 36106 misses 1910 evictions 1910 cold 4573.53 MB (45.28 MB/tok)
+  cache (answer path, 70 forwards): hits 25730 misses 1150 evictions 1150 cold 2732.67 MB (39.04 MB/tok, hit 95.72%)
+
+== q8/10 k08: Who was Prince Andrew Bolkonski's wife? (28 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 28 tok: TTFT 2014 ms, first answer tok 371
+  decode 5/320: 65.9 ms, rec 1.5 ms, 12.87 tok/s mean, cold 55.0 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 37/320: 66.9 ms, rec 1.5 ms, 12.89 tok/s mean, cold 45.8 MB/tok
+  decode 69/320: 68.1 ms, rec 1.5 ms, 12.91 tok/s mean, cold 41.9 MB/tok
+  decode 101/320: 63.5 ms, rec 1.4 ms, 13.00 tok/s mean, cold 36.2 MB/tok
+  decode 133/320: 66.3 ms, rec 1.5 ms, 12.97 tok/s mean, cold 36.0 MB/tok
+  decode 165/320: 65.7 ms, rec 1.5 ms, 12.99 tok/s mean, cold 34.6 MB/tok
+  decode 197/320: 67.1 ms, rec 1.4 ms, 13.01 tok/s mean, cold 32.8 MB/tok
+  decode 229/320: 64.1 ms, rec 1.5 ms, 13.01 tok/s mean, cold 32.5 MB/tok
+  decode 261/320: 66.1 ms, rec 1.5 ms, 13.02 tok/s mean, cold 31.4 MB/tok
+  decode 293/320: 64.9 ms, rec 1.4 ms, 13.01 tok/s mean, cold 31.7 MB/tok
+  decode 319/320: 64.3 ms, rec 1.4 ms, 13.01 tok/s mean, cold 31.5 MB/tok
+  answer 320 tok (319 decode after the first) in 24.51 s = 13.01 tok/s; p50 66 ms p95 69 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 128909 misses 4723 evictions 4723 cold 10967.93 MB (31.43 MB/tok)
+  cache (answer path, 321 forwards): hits 119214 misses 4050 evictions 4050 cold 9346.96 MB (29.12 MB/tok, hit 96.71%)
+
+== q9/10 k09: Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? (39 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 39 tok: TTFT 2774 ms, first answer tok 371
+  decode 26/320: 67.1 ms, rec 1.5 ms, 12.89 tok/s mean, cold 46.2 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 58/320: 67.7 ms, rec 1.5 ms, 12.85 tok/s mean, cold 44.2 MB/tok
+  decode 90/320: 69.4 ms, rec 1.5 ms, 12.93 tok/s mean, cold 39.8 MB/tok
+  decode 122/320: 65.9 ms, rec 1.4 ms, 12.92 tok/s mean, cold 39.0 MB/tok
+  decode 154/320: 64.2 ms, rec 1.5 ms, 13.00 tok/s mean, cold 34.4 MB/tok
+  decode 186/320: 67.2 ms, rec 1.5 ms, 12.98 tok/s mean, cold 34.8 MB/tok
+  decode 218/320: 66.4 ms, rec 1.5 ms, 12.98 tok/s mean, cold 34.5 MB/tok
+  decode 250/320: 66.6 ms, rec 1.5 ms, 13.00 tok/s mean, cold 33.0 MB/tok
+  decode 282/320: 64.7 ms, rec 1.5 ms, 13.01 tok/s mean, cold 32.4 MB/tok
+  decode 314/320: 65.1 ms, rec 1.4 ms, 13.03 tok/s mean, cold 31.2 MB/tok
+  decode 319/320: 65.1 ms, rec 1.5 ms, 13.03 tok/s mean, cold 31.0 MB/tok
+  answer 320 tok (319 decode after the first) in 24.49 s = 13.03 tok/s; p50 66 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 133097 misses 4759 evictions 4759 cold 11146.93 MB (30.96 MB/tok)
+  cache (answer path, 321 forwards): hits 119336 misses 3928 evictions 3928 cold 9154.20 MB (28.52 MB/tok, hit 96.81%)
+
+== q10/10 k10: Summarize the conversation between Prince Andrew and Pierre in Andrew's study. (32 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 32 tok: TTFT 2290 ms, first answer tok 371
+  decode 1/320: 64.6 ms, rec 1.5 ms, 13.35 tok/s mean, cold 53.3 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 33/320: 72.6 ms, rec 1.5 ms, 12.90 tok/s mean, cold 44.6 MB/tok
+  decode 65/320: 65.3 ms, rec 1.5 ms, 12.91 tok/s mean, cold 41.3 MB/tok
+  decode 97/320: 69.2 ms, rec 1.5 ms, 12.97 tok/s mean, cold 37.0 MB/tok
+  decode 129/320: 65.0 ms, rec 1.5 ms, 13.00 tok/s mean, cold 34.5 MB/tok
+  decode 161/320: 69.8 ms, rec 1.5 ms, 13.01 tok/s mean, cold 33.3 MB/tok
+  decode 193/320: 64.5 ms, rec 1.5 ms, 13.02 tok/s mean, cold 32.1 MB/tok
+  decode 225/320: 65.4 ms, rec 1.5 ms, 13.04 tok/s mean, cold 30.7 MB/tok
+  decode 257/320: 65.6 ms, rec 1.5 ms, 13.04 tok/s mean, cold 30.6 MB/tok
+  decode 289/320: 64.3 ms, rec 1.6 ms, 13.05 tok/s mean, cold 29.8 MB/tok
+  decode 319/320: 65.9 ms, rec 1.5 ms, 13.06 tok/s mean, cold 29.1 MB/tok
+  answer 320 tok (319 decode after the first) in 24.43 s = 13.06 tok/s; p50 66 ms p95 70 ms
+  commands/token: dispatch 2932 barrier 1935 (skipped empty 45) copy 89
+  cache: hits 130780 misses 4388 evictions 4388 cold 10280.74 MB (29.12 MB/tok)
+  cache (answer path, 321 forwards): hits 119608 misses 3656 evictions 3656 cold 8526.31 MB (26.56 MB/tok, hit 97.03%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\sel-gpu\qa-16k-sel-sigmaq.txt
