@@ -407,11 +407,11 @@ from the 82 ms bench token to the 67 ms decode token:
 
 Two levers are quality-neutral or nearly so and are queued:
 
-- **P3: REJECTED on Gate 3.** Bit-exact 312/312, 16K QA 10/10, and the 500K
-  transcript is identical - but **71 ms vs 67**, 4 ms slower. The dependent
-  chain is not hidden across 96 dispatches; the fast path's 8.6 ms was the
-  j=3 fusion, not the 64-lane waste. The 7.6 ms projection is withdrawn.
-  The only remaining form is 4 rows/thread (must pass Gate 1 again).
+- **P3: REJECTED in both forms.** 1-row is bit-exact 312/312, QA 10/10 and
+  71 ms; 4-row + vec4 loads is 312/312 and **72 ms**; both transcripts are
+  identical to the default. The 121 us/dispatch stream limit is not moved by
+  wider loads; the GEMM's 64-lane waste is cheaper than any bit-exact chain
+  on this card. The 7.6 ms projection is withdrawn permanently.
 - **Fused attention**: identical-build pairs read 87 vs 77 ms; **10 ms saved**
   if the QA clears (single seed 8/10 vs 9/10).
 
@@ -449,7 +449,7 @@ representation must attack the weight path itself, and the candidates are:
 | lever | measured | verdict |
 |---|---|---|
 | default 500K | **67-68 ms / 14.29-14.45 tok/s** | stands, 2 runs, bit-identical |
-| P3 seq GEMV | 71 ms vs 67 | bit-exact 312/312, QA 10/10, **slower**; re-run in `ab-clean` |
+| P3 seq GEMV | 71 (1-row), **72 (vec4)** vs 67 | bit-exact 312/312, QA 10/10, identical text, **slower - rejected** |
 | fused attention | 71 ms vs 67 (clean setup) | one-run negative; re-run in `ab-clean` |
 | sparse KV | pq88w 5.5% at 12% union | quality-blocked; oracle chunk 7.7, CISA 12.4, Razor no-go |
 | fast kernels | 8.6 ms | 9/10 vs 10/10 at the standard seed; rule keeps off |
