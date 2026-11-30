@@ -1,0 +1,148 @@
+#version 450
+#extension GL_EXT_control_flow_attributes : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+// pq_scan_eng: pq_scan.comp on the live key range.
+//
+// The measured kernel (docs/kv-sparse-engine.md, 4.31-4.34 ms for 8 layers at
+// 500K) is unchanged in structure: one workgroup per (KV head, 2048-key chunk),
+// one 8-byte code per key, three query heads scored from it, hits compacted into
+// chunk-ordered slots. Two engine facts replace two dump facts:
+//
+//   * the distance is the position (dd = min(1024, qpos - j)) instead of a dumped
+//     index table, so there is no IDX binding;
+//   * the forced sink/recent window [0, s0) u [r0, n) is excluded from the pool,
+//     because the attention kernel reads that window unconditionally. Selecting
+//     a key twice would double its weight in the reduce.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer CO { uvec2 cod[]; };      // [kv][nmax]
+layout(binding = 1) readonly buffer L { float lut[]; };       // [head][2049]
+layout(binding = 2) readonly buffer BI { float bias[]; };     // [head][1025]
+layout(binding = 3) readonly buffer TH { float thr[]; };      // [head]
+layout(binding = 4) writeonly buffer SEL { uint sel[]; };     // [kv][n_chunks][2048]
+layout(binding = 5) writeonly buffer CNT { uint cnt[]; };     // [kv][n_chunks]
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint nmax;
+    uint n_heads;
+    uint n_chunks;
+    uint qpos;
+    uint s0;
+    uint r0;
+    uint mask;   // 0 = width-dispatched ballot, 1 = per-invocation atomicOr
+} p;
+
+const uint CHUNK = 2048u;
+const uint WORDS = CHUNK / 32u;      // 64
+const uint PT = CHUNK / 128u;        // 16 keys per thread
+
+shared uint bits[WORDS];
+shared uint offs[128];
+shared float thb[3];
+shared float thf[3];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint kv = gl_WorkGroupID.x;
+    uint chunk = gl_WorkGroupID.y;
+    uint start = chunk * CHUNK;
+    if (start >= p.n_keys) { return; }
+    uint end = min(start + CHUNK, p.n_keys);
+    uint h0 = kv * 3u;
+
+    for (uint i = lane; i < WORDS; i += 128u) { bits[i] = 0u; }
+    if (lane < 3u) {
+        uint bi = (h0 + lane) * 1025u + 1024u;
+        thf[lane] = thr[h0 + lane];
+        thb[lane] = thr[h0 + lane] - bias[bi];
+    }
+    barrier();
+
+    uint lb = h0 * 2049u;
+    float m0 = lut[lb + 2048u], m1 = lut[lb + 2049u + 2048u], m2 = lut[lb + 2u * 2049u + 2048u];
+    uint deep_end = p.n_keys > 1024u ? p.n_keys - 1024u : 0u;
+    uint s = lane / 32u;
+    uint r = lane % 32u;
+    uint base = start + s * 32u + r;
+    uint last = end > start ? end - 1u : start;
+    bool full = (end - start) == CHUNK;
+    for (uint t = 0u; t < PT; t += 4u) {
+        uint j0 = base + 128u * t;
+        uvec2 c0 = cod[kv * p.nmax + min(j0, last)];
+        uvec2 c1 = cod[kv * p.nmax + min(j0 + 128u, last)];
+        uvec2 c2 = cod[kv * p.nmax + min(j0 + 256u, last)];
+        uvec2 c3 = cod[kv * p.nmax + min(j0 + 384u, last)];
+        [[unroll]] for (uint u = 0u; u < 4u; ++u) {
+            uvec2 c = u == 0u ? c0 : (u == 1u ? c1 : (u == 2u ? c2 : c3));
+            uint j = j0 + 128u * u;
+            bool any = false;
+            if (full || j < end) {
+                float s0 = m0, s1 = m1, s2 = m2;
+                for (uint q = 0u; q < 4u; ++q) {
+                    uint cc = (c.x >> (8u * q)) & 0xFFu;
+                    s0 += lut[lb + q * 256u + cc];
+                    s1 += lut[lb + 2049u + q * 256u + cc];
+                    s2 += lut[lb + 2u * 2049u + q * 256u + cc];
+                }
+                for (uint q = 0u; q < 4u; ++q) {
+                    uint cc = (c.y >> (8u * q)) & 0xFFu;
+                    s0 += lut[lb + (4u + q) * 256u + cc];
+                    s1 += lut[lb + 2049u + (4u + q) * 256u + cc];
+                    s2 += lut[lb + 2u * 2049u + (4u + q) * 256u + cc];
+                }
+                bool pool = j >= p.s0 && j < p.r0;
+                if (j < deep_end) {
+                    any = pool && (s0 > thb[0] || s1 > thb[1] || s2 > thb[2]);
+                } else {
+                    uint dd = min(1024u, p.qpos - j);
+                    uint bi = h0 * 1025u + dd;
+                    any = pool && (s0 + bias[bi] > thf[0]
+                                || s1 + bias[bi + 1025u] > thf[1]
+                                || s2 + bias[bi + 2050u] > thf[2]);
+                }
+            }
+            if (p.mask == 0u) {
+                uvec4 bal = subgroupBallot(any);
+                if (gl_SubgroupSize == 32u) {
+                    if (r == 0u) { bits[s + 4u * (t + u)] = bal.x; }
+                } else if (gl_SubgroupSize == 64u) {
+                    if (gl_SubgroupInvocationID == 0u) {
+                        uint w = 4u * (t + u) + 2u * (lane / 64u);
+                        bits[w] = bal.x;
+                        bits[w + 1u] = bal.y;
+                    }
+                } else if (any) {
+                    atomicOr(bits[s + 4u * (t + u)], 1u << r);
+                }
+            } else if (any) {
+                atomicOr(bits[s + 4u * (t + u)], 1u << r);
+            }
+        }
+    }
+    barrier();
+
+    uint c = lane < WORDS ? uint(bitCount(bits[lane])) : 0u;
+    offs[lane] = c;
+    barrier();
+    uint acc = 0u;
+    for (uint i = 0u; i < lane; ++i) { acc += offs[i]; }
+    if (lane == 0u) {
+        uint total = 0u;
+        for (uint i = 0u; i < 128u; ++i) { total += offs[i]; }
+        cnt[kv * p.n_chunks + chunk] = total;
+    }
+
+    uint slot = (kv * p.n_chunks + chunk) * CHUNK;
+    for (uint w = lane; w < WORDS; w += 128u) {
+        uint x = bits[w];
+        uint b = w * 32u;
+        while (x != 0u) {
+            uint q = uint(findLSB(x));
+            sel[slot + acc] = start + b + q;
+            acc += 1u;
+            x &= x - 1u;
+        }
+    }
+}

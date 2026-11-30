@@ -1,0 +1,88 @@
+#version 450
+// tail_sel: one (kbar, vbar, count) per KV head per layer as an extra softmax
+// contribution, with the residual taken exactly.
+//
+// The measured analyzer arm (docs/kv-sparse-engine.md, lambda 1.4) keeps the
+// selector's top-f keys and represents everything it dropped by a single mean
+// vector per KV head. The one thing that must not be approximated is WHICH mean:
+// the dropped set is all keys minus the selected ones, so
+//
+//   kbar_res = (sum_all - sum_selected) / residual_count
+//   mass     = lambda * residual_count            (lambda = 1.4)
+//   value    = lambda * (sum_all - sum_selected)  [the V residual sum]
+//
+// sums_selected come from attn_sel (it accumulates every row it reads), so this
+// kernel costs one 128-float reduction per KV head plus a 3x128 dot. The tail is
+// written as chunk record `tail_chunk`, so attn_fused_reduce folds it with the
+// partials and the learned sink without a second reducer.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer KS { float ksum[]; };
+layout(binding = 2) readonly buffer VS { float vsum[]; };
+layout(binding = 3) readonly buffer CNT { uint cnt[]; };
+layout(binding = 4) readonly buffer KT { float ktot[]; };   // sum over all keys
+layout(binding = 5) readonly buffer VT { float vtot[]; };
+layout(binding = 6) readonly buffer BI { float bias[]; };   // [head][1025]
+layout(binding = 7) writeonly buffer A { float acc[]; };
+layout(binding = 8) writeonly buffer C { float cst[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint n_chunks;    // selection chunks (CNT stride)
+    uint n_out;       // n_chunks + 2 (ACC/CST stride)
+    uint s0;
+    uint r0;
+    float scale;
+    float tau;
+    float lambda;
+} p;
+
+shared float red[128];
+
+void main() {
+    uint d = gl_LocalInvocationID.x;
+    uint kv = gl_WorkGroupID.x;
+    uint tail = p.n_chunks + 1u;
+
+    float ksel = 0.0, vsel = 0.0;
+    uint nsel = 0u;
+    for (uint c = 0u; c < p.n_chunks + 1u; ++c) {
+        uint o = (kv * p.n_out + c) * 128u + d;
+        ksel += ksum[o];
+        vsel += vsum[o];
+        if (c < p.n_chunks) { nsel += cnt[kv * p.n_chunks + c]; }
+    }
+    uint nf = (p.n_keys >= p.s0 ? p.s0 : p.n_keys)
+            + (p.n_keys > p.r0 ? p.n_keys - p.r0 : 0u);
+    nsel += nf;
+
+    float r = float(p.n_keys > nsel ? p.n_keys - nsel : 0u);
+    if (r < 1.0) { r = 1.0; }
+    float kres = (ktot[kv * 128u + d] - ksel) / r;
+    float vsum_res = vtot[kv * 128u + d] - vsel;
+
+    for (uint j = 0u; j < 3u; ++j) {
+        uint head = kv * 3u + j;
+        red[d] = q[head * 128u + d] * kres;
+        barrier();
+        for (uint st = 64u; st > 0u; st >>= 1u) {
+            if (d < st) { red[d] += red[d + st]; }
+            barrier();
+        }
+        if (d == 0u) {
+            float s_tail = (p.scale * red[0] + bias[head * 1025u + 1024u]) * p.tau;
+            uint co = (kv * p.n_out + tail) * 6u + j * 2u;
+            cst[co] = s_tail;
+            cst[co + 1u] = p.lambda * r;
+        }
+        barrier();
+        red[d] = 0.0;
+        barrier();
+    }
+    // value contribution: lambda * residual V sum, written by every lane for its
+    // own dim in each of the 3 query heads (same V mean, different head mass)
+    for (uint j = 0u; j < 3u; ++j) {
+        acc[((kv * p.n_out + tail) * 3u + j) * 128u + d] = p.lambda * vsum_res;
+    }
+}

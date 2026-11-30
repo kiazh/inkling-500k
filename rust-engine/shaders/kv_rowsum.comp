@@ -1,0 +1,50 @@
+#version 450
+#extension GL_EXT_control_flow_attributes : require
+// kv_rowsum: sum of the dequantised K and V rows over the whole cache, per KV
+// head. The tail term needs sum_all to recover the residual mean of the keys the
+// selector did not read. One pass over the cache at bank build (5.12 GB at
+// 500K); the value is exact, so the tail's mean is exact.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer K { uint k[]; };
+layout(binding = 1) readonly buffer V { uint v[]; };
+layout(binding = 2) writeonly buffer KT { float ktot[]; };
+layout(binding = 3) writeonly buffer VT { float vtot[]; };
+
+layout(push_constant) uniform Pc {
+    uint max_keys;
+    uint n_keys;
+} p;
+
+void main() {
+    uint d = gl_LocalInvocationID.x;
+    uint kv = gl_WorkGroupID.x;
+    uint g = d / 32u;
+    uint j0 = d % 32u;
+    uint jb = j0 % 16u;
+    bool high = j0 >= 16u;
+    uint wid = jb < 2u ? 0u : 1u + (jb - 2u) / 4u;
+    uint boff = jb < 2u ? (jb == 0u ? 16u : 24u) : 8u * ((jb - 2u) & 3u);
+
+    float ks = 0.0, vs = 0.0;
+    uint n = p.n_keys;
+    for (uint j = 0u; j < n; j += 4u) {
+        [[unroll]] for (uint u = 0u; u < 4u; ++u) {
+            uint jj = j + u;
+            if (jj >= n) { break; }
+            uint base = (kv * p.max_keys + jj) * 20u + g * 5u;
+            float kd = unpackHalf2x16(k[base]).x;
+            uint kw = k[base + wid];
+            uint kb0 = (kw >> boff) & 0xFFu;
+            int kq = high ? int(kb0 >> 4u) - 8 : int(kb0 & 15u) - 8;
+            ks += kd * float(kq);
+            float vd = unpackHalf2x16(v[base]).x;
+            uint vw = v[base + wid];
+            uint vb0 = (vw >> boff) & 0xFFu;
+            int vq = high ? int(vb0 >> 4u) - 8 : int(vb0 & 15u) - 8;
+            vs += vd * float(vq);
+        }
+    }
+    ktot[kv * 128u + d] = ks;
+    vtot[kv * 128u + d] = vs;
+}

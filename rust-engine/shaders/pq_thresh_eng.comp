@@ -1,0 +1,93 @@
+#version 450
+// pq_thresh_eng: the per-head read budget for the engine, from a strided
+// subsample of the live key range.
+//
+// pq_thresh.comp scores a subsample whose positions come from a dumped index
+// table (`idx[j]`), which the engine does not carry. Here the distance is the
+// position itself: dd = min(1024, qpos - j), the same clamp the attention bias
+// uses (EXTENT = 1024). The forced sink/recent window [0, s0) u [r0, n) is
+// excluded from the pool so the selector never re-selects a key the attention
+// kernel already reads unconditionally.
+//
+// The stride is chosen on the host so that MAXS samples cover the whole pool;
+// at 500K a fixed stride of 64 would sample only the first 262K keys and the
+// threshold would come from the old end of the document.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer CO { uvec2 cod[]; };   // [kv][nmax]
+layout(binding = 1) readonly buffer L { float lut[]; };    // [head][2049]
+layout(binding = 2) readonly buffer BI { float bias[]; };  // [head][1025]
+layout(binding = 3) writeonly buffer TH { float thr[]; };  // [head]
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint nmax;
+    uint n_heads;
+    uint stride;
+    float frac;
+    uint qpos;
+    uint s0;
+    uint r0;
+} p;
+
+const uint MAXS = 4096u;
+shared float sc[MAXS];
+shared float red[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint head = gl_WorkGroupID.x;
+    uint kv = head / 3u;
+    uint nsp = 8u;
+    uint ksub = 256u;
+    uint base = head * (nsp * ksub + 1u);
+    float mdot = lut[base + nsp * ksub];
+    uint bhead = head * 1025u;
+
+    uint pool = p.r0 > p.s0 ? p.r0 - p.s0 : 0u;
+    uint n_samp = min(MAXS, (pool + p.stride - 1u) / p.stride);
+
+    for (uint ord = lane; ord < n_samp; ord += 128u) {
+        uint j = p.s0 + ord * p.stride;
+        if (j >= p.r0) { sc[ord] = -1.0e30; continue; }
+        uvec2 cw = cod[kv * p.nmax + j];
+        uint dd = min(1024u, p.qpos - j);
+        float s = mdot + bias[bhead + dd];
+        for (uint q = 0u; q < 4u; ++q) { s += lut[base + q * ksub + ((cw.x >> (8u * q)) & 0xFFu)]; }
+        for (uint q = 0u; q < 4u; ++q) { s += lut[base + (4u + q) * ksub + ((cw.y >> (8u * q)) & 0xFFu)]; }
+        sc[ord] = s;
+    }
+    barrier();
+    if (n_samp == 0u) { if (lane == 0u) { thr[head] = 1.0e30; } return; }
+
+    float lo = 1.0e30, hi = -1.0e30;
+    for (uint i = lane; i < n_samp; i += 128u) {
+        lo = min(lo, sc[i]);
+        hi = max(hi, sc[i]);
+    }
+    red[lane] = lo; barrier();
+    for (uint i = 0u; i < 128u; ++i) { lo = min(lo, red[i]); }
+    barrier();
+    red[lane] = hi; barrier();
+    for (uint i = 0u; i < 128u; ++i) { hi = max(hi, red[i]); }
+    barrier();
+
+    // the frozenset of valid samples is n_samp; -1e30 padding is never above a
+    // threshold that lies in [lo, hi]
+    uint want = uint(ceil(float(n_samp) * p.frac));
+    want = clamp(want, 1u, n_samp);
+
+    float a = lo, b = hi;
+    for (uint it = 0u; it < 26u; ++it) {
+        float mid = 0.5 * (a + b);
+        uint c = 0u;
+        for (uint i = lane; i < n_samp; i += 128u) { if (sc[i] > mid) { c += 1u; } }
+        red[lane] = float(c);
+        barrier();
+        float t = 0.0;
+        for (uint i = 0u; i < 128u; ++i) { t += red[i]; }
+        barrier();
+        if (t >= float(want)) { a = mid; } else { b = mid; }
+    }
+    if (lane == 0u) { thr[head] = b; }
+}
