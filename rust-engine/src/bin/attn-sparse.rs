@@ -17,7 +17,7 @@ use std::time::Instant;
 
 #[path = "../gpu.rs"]
 mod gpu;
-use gpu::{Buf, Gpu};
+use gpu::{Gpu, Pipe};
 
 const GATHER_SPV: &[u8] = include_bytes!("../../shaders/kv_gather.spv");
 const PQ_LUT_SPV: &[u8] = include_bytes!("../../shaders/pq_lut.spv");
@@ -249,8 +249,11 @@ struct ThrPush { n_keys: u32, nmax: u32, n_heads: u32,
                  stride: u32, t: u32, nkv_t: u32, frac: f32 }
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct ScanPush { n_keys: u32, nmax: u32, n_heads: u32, n_chunks: u32, t: u32, nkv_t: u32, mode: u32 }
+struct ScanPush { n_keys: u32, nmax: u32, n_heads: u32, n_chunks: u32, t: u32, nkv_t: u32, mode: u32, mask: u32 }
 
+fn scan_want() -> String {
+    std::env::var("MODE").unwrap_or_else(|_| "auto".to_string())
+}
 fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     let gpu = Gpu::new()?;
     println!("GPU: {}", gpu.name);
@@ -286,12 +289,13 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
     gpu.bind(&plut, &[&qb, &wht, &cent, &mub, &lut]);
     let pthr = gpu.pipe(PQ_THRESH_SPV, 5, 36)?;
     gpu.bind(&pthr, &[&codes, &lut, &idxb, &biasb, &thr]);
-    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
+    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 32)?;
     gpu.bind(&pscn, &[&codes, &lut, &idxb, &biasb, &thr, &selb, &cntb]);
+    // 1 = atomicOr (default: measured fastest correct path, 3.81 vs 4.30 ms),`n    // 0 = width-dispatched ballot (correct for 32/64-wide subgroups).
+    // 1 = atomicOr (default), 0 = width-dispatched ballot. Both correct; the`n    // default is chosen by the measured A/B in docs/kv-sparse-engine.md.
+    let scan_mode: u32 = if scan_want() == "ballot" || scan_want() == "0" { 0 } else { 1 };
 
     let frac_v: f32 = std::env::var("FRAC").ok().and_then(|s| s.parse().ok()).unwrap_or(FRAC);
-    // 0 = atomicOr bitmask (correct on wave64), 2 = the old ballot path (A/B timing).
-    let scan_mode: u32 = std::env::var("MODE").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
     // One submission for all tokens: per token the whole selection is three
     // dispatches (LUT over 24 heads, thresholds over 24 heads, scan over
     // 8 KV heads x chunks). The first version submitted and waited per token and
@@ -316,7 +320,7 @@ fn selector(dir: &str, pqpath: &str, outp: &str) -> Result<()> {
             }
             if stages & 4 != 0 {
                 let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
-                    n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: scan_mode };
+                    n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: 0, mask: scan_mode };
                 gpu.dispatch(cmd, &pscn, bytemuck::bytes_of(&sp), (NKV as u32, ch as u32, 1));
                 gpu.barrier(cmd);
             }
@@ -451,17 +455,18 @@ fn sel_debug(dir: &str, pqpath: &str, outdir: &str, t: usize) -> Result<()> {
     gpu.bind(&plut, &[&qb, &wht, &cent, &mub, &lut]);
     let pthr = gpu.pipe(PQ_THRESH_SPV, 5, 36)?;
     gpu.bind(&pthr, &[&codes, &lut, &idxb, &biasb, &thr]);
-    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
+    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 32)?;
     gpu.bind(&pscn, &[&codes, &lut, &idxb, &biasb, &thr, &selb, &cntb]);
+    // 1 = atomicOr (default), 0 = width-dispatched ballot. Both correct; the`n    // default is chosen by the measured A/B in docs/kv-sparse-engine.md.
+    let scan_mode: u32 = if scan_want() == "ballot" || scan_want() == "0" { 0 } else { 1 };
 
     let lp = LutPush { n_split: 8, ksub: 256, dim: 16, hd: 128, scale: d.scale,
                        qbase: (t * NH * HD) as u32 };
     let frac_v: f32 = std::env::var("FRAC").ok().and_then(|s| s.parse().ok()).unwrap_or(FRAC);
-    let scan_mode: u32 = std::env::var("MODE").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
     let tp = ThrPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
         stride: STRIDE as u32, t: t as u32, nkv_t: d.nkv_t as u32, frac: frac_v };
     let sp = ScanPush { n_keys: n as u32, nmax: d.nmax as u32, n_heads: NH as u32,
-        n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: scan_mode };
+        n_chunks: ch as u32, t: t as u32, nkv_t: d.nkv_t as u32, mode: 0, mask: scan_mode };
     gpu.run(|cmd| {
         gpu.dispatch(cmd, &plut, bytemuck::bytes_of(&lp), (NH as u32, 1, 1));
         gpu.barrier(cmd);
@@ -531,13 +536,14 @@ fn sel_bench(pqpath: &str, n_keys: usize) -> Result<()> {    let gpu = Gpu::new(
     let selb = gpu.create_buffer((NKV * n_chunks * CHUNK * 4) as u64, us, false)?;
     let cntb = gpu.create_buffer((NKV * n_chunks * 4) as u64, us, false)?;
 
-    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 28)?;
+    let pscn = gpu.pipe(PQ_SCAN_SPV, 7, 32)?;
     gpu.bind(&pscn, &[&codes, &lutb, &idxb, &biasb, &thr, &selb, &cntb]);
+    // 1 = atomicOr (default), 0 = width-dispatched ballot. Both correct; the
+    // default is chosen by the measured A/B in docs/kv-sparse-engine.md.
+    let scan_mode: u32 = if scan_want() == "ballot" || scan_want() == "0" { 0 } else { 1 };
     let mut sp = ScanPush { n_keys: n_keys as u32, nmax: nm as u32, n_heads: NH as u32,
-        n_chunks: n_chunks as u32, t: 0, nkv_t: n_keys as u32, mode: 0 };
-    sp.mode = std::env::var("MODE").ok().and_then(|s| s.parse().ok())
-        .or_else(|| std::env::var("NOLUT").ok().and_then(|s| s.parse().ok()))
-        .unwrap_or(0);
+        n_chunks: n_chunks as u32, t: 0, nkv_t: n_keys as u32, mode: 0, mask: scan_mode };
+    if let Ok(m) = std::env::var("NOLUT") { if let Ok(v) = m.parse() { sp.mode = v; } }
     let bytes = (NKV * n_keys * 8) as f64;
     println!("one layer-visit: {:.1} MB of codes, {} workgroups of 128", bytes / 1e6,
         NKV * n_chunks);
@@ -730,6 +736,14 @@ fn gather(max_keys: usize, union: f64) -> Result<()> {
     }
     Ok(())
 }
+
+
+
+
+
+
+
+
 
 
 
