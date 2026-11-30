@@ -1019,6 +1019,13 @@ fn main() {
                         let dst = &mut merged[ai][fi][ti];
                         dst.err.extend_from_slice(&sv.err);
                         dst.cos.extend_from_slice(&sv.cos);
+                        dst.m_keep.extend_from_slice(&sv.m_keep);
+                        dst.mt_keep.extend_from_slice(&sv.mt_keep);
+                        dst.mp_keep.extend_from_slice(&sv.mp_keep);
+                        dst.t10_keep.extend_from_slice(&sv.t10_keep);
+                        dst.ent.extend_from_slice(&sv.ent);
+                        dst.maxp.extend_from_slice(&sv.maxp);
+                        dst.ptail.extend_from_slice(&sv.ptail);
                         dst.union += sv.union;
                         dst.mass += sv.mass;
                         dst.tailcap += sv.tailcap;
@@ -1058,7 +1065,7 @@ fn main() {
     eprintln!("eval: {pairs} pairs, chunk {chunk}, {el:.1} s");
 
     let mut csv = String::from(
-        "arm,tail,chunk,f,union,eff_union,mass,tail_mass_captured,exact_Bkey,cent_Bkey,gb_token,attn_ms,token_ms,toks,out_err,cos,p90,p99,worst,worst_t,worst_h\n",
+        "arm,tail,chunk,f,union,eff_union,mass,tail_mass_captured,exact_Bkey,cent_Bkey,gb_token,attn_ms,token_ms,toks,out_err,cos,p90,p99,worst,worst_t,worst_h,margin_keep,margin_keep_tail,maxp_keep,top10_keep,entropy,maxp,p_tail\n",
     );
     let mut json = String::from("{\n  \"dump\": \"");
     json.push_str(&dir.replace('\\', "/"));
