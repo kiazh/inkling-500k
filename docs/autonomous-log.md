@@ -4012,17 +4012,16 @@ L2-hot repeats. The original "rest 10" was ffnctrl 8.6 + gather 4.1 + mix/hist
 1.0 + head/fills 2.2, minus the cold/barrier undercount in the named rows.
 
 **FFN 114 GB/s is the dequant, not the copy path.** Shipped IQ2_XXS gate/up
-154.6 GB/s hot / 109.3 in-token; Q2_0 down 177.7 hot / 108.3 in-token; pure
-uvec4 stream over the same 8-expert range **362.4 GB/s**. Coalesced shared
+154.6 GB/s hot / 109.3 in-token; Q2_0 down 177.7 hot / 108.3 in-token; pure uvec4 stream over the same 8-expert range **362.4 GB/s** (11.28 MB hot slice; 256 MiB DRAM stream 312.5). Coalesced shared
 staging (111.5 GU, 156.1 DN) and a 4-row ILP rewrite (116.9) are bit-exact and
 **slower**. The gate (<=4.5 ms) is not met: 7.89 ms in-token, 5.28 ms even hot.
-Next representation: 4-bit pre-dequant tile (1.9x bytes at 362 = 4.97 ms, still
-above gate) or a 3.5-bit/LUT tile; immediate win is the 4.1 ms PCIe gather.
+Next representation: 4-bit pre-dequant tile (1.9x bytes at 312.5 = 5.76 ms, still
+above gate) or a <=3.5-bit/LUT tile; immediate win is the 4.1 ms PCIe gather.
 
-**Floor.** 2.67 GB at 255 = 10.5 ms; at the measured 362 stream = 7.4 ms; at
+**Floor.** 2.67 GB at 255 = 10.5 ms; at the 312.5 GB/s DRAM stream = 8.5 ms; at
 today's effective rates ~20.0 ms. Current non-attention 35.55 = 20.0 bytes +
 15.55 overhead. Remove all overhead, keep bandwidth: 44.8 ms / 22.3 tok/s.
-Reach 255, keep overhead: 50.8 ms / 19.7 tok/s. Both: 35.3 ms / 28.3 tok/s.
+Reach 255, keep overhead: 50.8 ms / 19.7 tok/s. Both: 35.3 ms / 28.3 tok/s; both at 312.5 = 33.3 ms / 30.0 tok/s.
 
 Env note: with the 1440p desktop and other agents holding VRAM, the 5.0 GB bank
 no longer allocated (57 MiB slot at layer 20). The tree uses 4.75 GB / 26 tail
