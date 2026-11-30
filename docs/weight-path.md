@@ -920,6 +920,12 @@ bucket by 0.75 GB, not in the host bucket.
    That is the term a bank-size or pin change moves. At the 1.6 GB bank the
    same counter reads 229-237 MB/token, which is where the 84 ms token's extra
    weight time lives -- not in a dense stream.
+   **Cross-check against that 84 ms token** [A]: 229-237 MB/token at the
+   12.6 GB/s measured host read is 18.2-18.8 ms, versus 3.0 ms at the 4.75 GB
+   bank. Dense 11.94 + head 2.02 + experts ~22 (7.51 at the 4.75 GB bank plus
+   ~15 of bank misses) = **~36 ms**, the order of the 39.6 ms "weights" row.
+   The 84 ms weight term is therefore mostly bank-cold expert traffic; only
+   ~12 ms of it is dense, and that 12 ms is VRAM.
 
 ### 6.5 Gates and honesty notes
 

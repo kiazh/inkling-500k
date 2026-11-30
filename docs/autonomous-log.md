@@ -5401,3 +5401,10 @@ Probe is additive counters only: same logits hashes as the pre-probe binary
 (step 0 4cefdaa735d806d6 argmax 25, step 24 f0d57b54b4086a42 argmax 171960).
 Raw: `results/raw/dense-residency/`. Doc: `docs/weight-path.md` section 6 and
 the Task 3 pointer. One co-tenant run (`serve-500k`) was waited out, not killed.
+
+Arithmetic cross-check [A], not a new measurement: at the 84 ms configuration
+(1.6 GB bank) the cold counter read 229-237 MB/token; at 12.6 GB/s that is
+18.2-18.8 ms of host read versus 3.0 ms at the 4.75 GB bank. Dense 11.94 +
+head 2.02 + experts ~22 ~= 36 ms, the order of the 39.6 ms weights row. So the
+84 ms weight term is mostly bank-cold expert traffic; ~12 ms is dense, and
+that 12 ms is VRAM at the 136-141 GB/s plateau.
