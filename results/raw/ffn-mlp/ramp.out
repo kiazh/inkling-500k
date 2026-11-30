@@ -1,0 +1,19 @@
+layer 7: 128 experts, gu 1.410 MB/expert, dn 0.829 MB/expert
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+ramp  0:   140.9 GB/s     82.0 ms / 64 x 180 MB
+ramp  1:   140.5 GB/s     82.2 ms / 64 x 180 MB
+ramp  2:   140.4 GB/s     82.3 ms / 64 x 180 MB
+ramp  3:   140.8 GB/s     82.0 ms / 64 x 180 MB
+ramp  4:   140.3 GB/s     82.3 ms / 64 x 180 MB
+ramp  5:   140.4 GB/s     82.3 ms / 64 x 180 MB
+ramp  6:   140.9 GB/s     82.0 ms / 64 x 180 MB
+ramp  7:   140.4 GB/s     82.3 ms / 64 x 180 MB
+ramp  8:   140.6 GB/s     82.2 ms / 64 x 180 MB
+ramp  9:   140.9 GB/s     82.0 ms / 64 x 180 MB
+ramp 10:   140.4 GB/s     82.3 ms / 64 x 180 MB
+ramp 11:   140.4 GB/s     82.3 ms / 64 x 180 MB

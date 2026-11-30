@@ -1,0 +1,5 @@
+clock warm: 2512 x 160 MB flush in 3.01 s (140185.4 GB/s), cache cold after
+  gu-bwide2: first diff at row 0: -1.9437192e3 vs -1.2311584e31
+  gu-bwide4: first diff at row 0: -1.9437192e3 vs -7.407899e31
+  gu-bwide8: first diff at row 0: -1.9437192e3 vs -5.247426e34
+  gu-bwide16: first diff at row 0: -1.9437192e3 vs 7.3332003e34

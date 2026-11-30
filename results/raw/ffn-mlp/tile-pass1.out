@@ -1,0 +1,20 @@
+layer 7: 128 experts, gu 1.410 MB/expert, dn 0.829 MB/expert
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+== gate/up IQ2_XXS, 180.49 MB
+gu-t24x96    hot    2.682 ms   67.3 GB/s   ts   2.628 ms   68.7 GB/s   diffbits 0 max_abs 0.000e0   cold   68.6 [68.5-68.7] GB/s
+gu-t24x128   hot    1.906 ms   94.7 GB/s   ts   1.885 ms   95.7 GB/s   diffbits 0 max_abs 0.000e0   cold   95.6 [95.5-95.7] GB/s
+gu-t24x160   hot    2.479 ms   72.8 GB/s   ts   2.461 ms   73.3 GB/s   diffbits 0 max_abs 0.000e0   cold   73.6 [73.5-73.6] GB/s
+gu-t28x96    hot    2.554 ms   70.7 GB/s   ts   2.497 ms   72.3 GB/s   diffbits 0 max_abs 0.000e0   cold   72.3 [72.2-72.3] GB/s
+gu-t28x128   hot    1.663 ms  108.5 GB/s   ts   1.655 ms  109.1 GB/s   diffbits 0 max_abs 0.000e0   cold  108.9 [108.8-109.0] GB/s
+gu-t28x160   hot    2.180 ms   82.8 GB/s   ts   2.145 ms   84.2 GB/s   diffbits 0 max_abs 0.000e0   cold   84.3 [84.2-84.4] GB/s
+gu-t32x96    hot    2.406 ms   75.0 GB/s   ts   2.401 ms   75.2 GB/s   diffbits 0 max_abs 0.000e0   cold   75.2 [75.1-75.3] GB/s
+gu-t32x128   hot    2.654 ms   68.0 GB/s   ts   2.639 ms   68.4 GB/s   diffbits 0 max_abs 0.000e0   cold   68.3 [68.3-68.3] GB/s
+gu-t32x160   hot    1.909 ms   94.5 GB/s   ts   1.889 ms   95.6 GB/s   diffbits 0 max_abs 0.000e0   cold   95.4 [95.4-95.6] GB/s
+gu-stream    pure uvec4 over the same 180 MB: cold  141.3 [141.2-141.8] GB/s
+gu-streamc   contiguous uvec4 over the same 180 MB: cold  140.5 [140.5-140.6] GB/s
+== down Q2_0, 106.17 MB

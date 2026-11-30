@@ -1,0 +1,10 @@
+layer 7: 128 experts, gu 1.410 MB/expert, dn 0.829 MB/expert
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+control 8exp-11MB-hot :   507.4 GB/s  64 x 11.28 MB  1.4 ms
+control bank-180MB    :   140.6 GB/s  16 x 180.49 MB  20.5 ms
+control buf-268MB     :   140.7 GB/s  16 x 268.44 MB  30.5 ms

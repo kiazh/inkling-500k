@@ -45,6 +45,57 @@ const DN_LUT28: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_lut28.spv");
 const GU_DNOG: &[u8] = include_bytes!("../../shaders/iq2xxs_diag_nog.spv");
 const GU_DNOX: &[u8] = include_bytes!("../../shaders/iq2xxs_diag_nox.spv");
 const GU_DNOGX: &[u8] = include_bytes!("../../shaders/iq2xxs_diag_nogx.spv");
+const GU_D2: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_depth2.spv");
+const GU_D4: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_depth4.spv");
+const GU_D8: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_depth8.spv");
+const GU_D16: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_depth16.spv");
+const GU_P2: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_pipe2.spv");
+const GU_P4: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_pipe4.spv");
+const GU_P8: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_pipe8.spv");
+const GU_T24X96: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile24x96.spv");
+const GU_T24X128: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile24x128.spv");
+const GU_T24X160: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile24x160.spv");
+const GU_T28X96: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile28x96.spv");
+const GU_T28X128: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile28x128.spv");
+const GU_T28X160: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile28x160.spv");
+const GU_T32X96: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile32x96.spv");
+const GU_T32X128: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile32x128.spv");
+const GU_T32X160: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_tile32x160.spv");
+const GU_BR2: &[u8] = include_bytes!("../../shaders/iq2xxs_blockread2.spv");
+const GU_BR4: &[u8] = include_bytes!("../../shaders/iq2xxs_blockread4.spv");
+const GU_BR8: &[u8] = include_bytes!("../../shaders/iq2xxs_blockread8.spv");
+const GU_BR16: &[u8] = include_bytes!("../../shaders/iq2xxs_blockread16.spv");
+const GU_BW2: &[u8] = include_bytes!("../../shaders/iq2xxs_blockwide2.spv");
+const GU_BW4: &[u8] = include_bytes!("../../shaders/iq2xxs_blockwide4.spv");
+const GU_BW8: &[u8] = include_bytes!("../../shaders/iq2xxs_blockwide8.spv");
+const GU_BW16: &[u8] = include_bytes!("../../shaders/iq2xxs_blockwide16.spv");
+const GU_DW2: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_depthwide2.spv");
+const STREAM_SUM: &[u8] = include_bytes!("../../shaders/stream_sum.spv");
+const STREAM_CONTIG: &[u8] = include_bytes!("../../shaders/stream.spv");
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct StreamPush {
+    n4: u32,
+    _pad: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct StreamPush2 {
+    n_words: u32,
+    per_wg: u32,
+}
+
+struct Cold<'a> {
+    pipe: &'a gpu::Pipe,
+    buf: &'a gpu::Buf,
+    out: &'a gpu::Buf,
+    push: StreamPush,
+    grid: (u32, u32, u32),
+    rounds: u32,
+}
+
 const GU_I4A28: &[u8] = include_bytes!("../../shaders/iq2xxs_ilp4a_28.spv");
 const GU_I4A56: &[u8] = include_bytes!("../../shaders/iq2xxs_ilp4a_56.spv");
 const GU_I4A112: &[u8] = include_bytes!("../../shaders/iq2xxs_ilp4a_112.spv");
@@ -154,7 +205,7 @@ fn main() -> Result<()> {
         | vk::BufferUsageFlags::TRANSFER_DST
         | vk::BufferUsageFlags::TRANSFER_SRC;
     let mk = |bytes: u64| gpu.create_buffer(bytes, usage, false);
-    let w_gu = mk(gu.len() as u64)?;
+    let w_gu = mk(gu.len() as u64 + 64)?;
     let w_dn = mk(dn.len() as u64)?;
     gpu.upload(&w_gu, bytemuck::cast_slice(&words_gu))?;
     gpu.upload(&w_dn, bytemuck::cast_slice(&words_dn))?;
@@ -195,7 +246,7 @@ fn main() -> Result<()> {
 
     // ---- pipes
     // (label, spv, rows_per_wg, is_lut_table)
-    let gu_vars: [(&str, &[u8], u32, bool); 30] = [
+    let gu_vars: Vec<(&str, &[u8], u32, bool)> = vec![
         ("gu-shipped", GU_SHPR, 112, false),
         ("gu-s112", GU_S112, 112, false),
         ("gu-s56", GU_S56, 56, false),
@@ -226,6 +277,39 @@ fn main() -> Result<()> {
         ("gu-r4p56", GU_R4P56, 56, false),
         ("gu-r2p56", GU_R2P56, 56, false),
         ("gu-smem56", GU_SMEM, 56, false),
+        // MLP depth curve: independent row blocks per thread (2 = shipped shape).
+        ("gu-depth2", GU_D2, 28, false),
+        ("gu-depth4", GU_D4, 56, false),
+        ("gu-depth8", GU_D8, 112, false),
+        ("gu-depth16", GU_D16, 224, false),
+        // Software pipeline: PP row pairs per thread, one pair of lookahead.
+        ("gu-pipe2", GU_P2, 56, false),
+        ("gu-pipe4", GU_P4, 112, false),
+        ("gu-pipe8", GU_P8, 224, false),
+        // Workgroup shape sweep: rows/WG x threads/WG.
+        ("gu-t24x96", GU_T24X96, 24, false),
+        ("gu-t24x128", GU_T24X128, 24, false),
+        ("gu-t24x160", GU_T24X160, 24, false),
+        ("gu-t28x96", GU_T28X96, 28, false),
+        ("gu-t28x128", GU_T28X128, 28, false),
+        ("gu-t28x160", GU_T28X160, 28, false),
+        ("gu-t32x96", GU_T32X96, 32, false),
+        ("gu-t32x128", GU_T32X128, 32, false),
+        ("gu-t32x160", GU_T32X160, 32, false),
+        // TIMING PROBE (wrong output): the same 17 words per block, no decode,
+        // no gather, no x. Isolates request depth from arithmetic.
+        ("gu-bread2", GU_BR2, 28, false),
+        ("gu-bread4", GU_BR4, 56, false),
+        ("gu-bread8", GU_BR8, 112, false),
+        ("gu-bread16", GU_BR16, 224, false),
+        // TIMING PROBE (wrong output): the same block read as 5 aligned uvec4
+        // (80 B window, 12 B over-read). Request width at fixed layout.
+        ("gu-bwide2", GU_BW2, 28, false),
+        ("gu-bwide4", GU_BW4, 56, false),
+        ("gu-bwide8", GU_BW8, 112, false),
+        ("gu-bwide16", GU_BW16, 224, false),
+        // Real arithmetic on 5 aligned uvec4 loads per block (80 B window).
+        ("gu-dwide2", GU_DW2, 28, false),
     ];
     let dn_vars: [(&str, &[u8], u32, bool); 5] = [
         ("dn-shipped", DN_SHPR, 56, false),
@@ -265,6 +349,152 @@ fn main() -> Result<()> {
             gpu.bind(&p, &[&w_dn, &x_dn, &y_dn, &ids_b]);
         }
         dns.push((label, p, rows));
+    }
+
+    // ---- cold-flush harness: 160 MB read (>= 96 MB IC) before every timed
+    // GEMV, GPU timestamps around the GEMV only. `--cold-mb 0` disables it.
+    let cold_mb = av("--cold-mb", 0);
+    let cold_rounds = av("--cold-rounds", 3);
+    let flush_buf = if cold_mb > 0 { Some(mk((cold_mb as u64) << 20)?) } else { None };
+    let flush_out = mk(4096 * 4)?;
+    let p_flush = if cold_mb > 0 {
+        let p = gpu.pipe(STREAM_SUM, 2, 8)?;
+        gpu.bind(&p, &[flush_buf.as_ref().unwrap(), &flush_out]);
+        Some(p)
+    } else {
+        None
+    };
+    let flush_push = StreamPush { n4: (cold_mb as u64 * 1_048_576 / 16) as u32, _pad: 0 };
+    let cold = if cold_mb > 0 {
+        Some(Cold {
+            pipe: p_flush.as_ref().unwrap(),
+            buf: flush_buf.as_ref().unwrap(),
+            out: &flush_out,
+            push: flush_push,
+            grid: (4096, 1, 1),
+            rounds: cold_rounds,
+        })
+    } else {
+        None
+    };
+
+    // ---- clock/power ramp probe: is the ~140 GB/s cold plateau a memory
+    // property or a pre-boost clock state? 64 contiguous uvec4 streams
+    // (180 MB each) per block, host-timed, 12 blocks.
+    let ramp = args.iter().any(|a| a == "--ramp");
+    let warm_s: f64 = args.iter().position(|a| a == "--warm-s")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.0);
+    if ramp {
+        let p = gpu.pipe(STREAM_CONTIG, 2, 8)?;
+        let nw = (gu.len() / 4) as u32;
+        let per = 8192u32;
+        let gridw = (nw + per - 1) / per;
+        let out = mk((gridw as u64) * 4)?;
+        gpu.bind(&p, &[&w_gu, &out]);
+        let push = StreamPush2 { n_words: nw, per_wg: per };
+        for blk in 0..12 {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..64 { gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (gridw, 1, 1)); }
+            })?;
+            let dt = t.elapsed().as_secs_f64();
+            println!("ramp {blk:2}: {:7.1} GB/s  {:7.1} ms / 64 x {} MB",
+                64.0 * gu.len() as f64 / dt / 1e9, dt * 1e3, gu.len() / 1_000_000);
+        }
+        return Ok(());
+    }
+    if warm_s > 0.0 {
+        if let Some(c) = &cold {
+            let t = Instant::now();
+            let mut n = 0u32;
+            while t.elapsed().as_secs_f64() < warm_s {
+                gpu.run(|cmd| {
+                    for _ in 0..16 { gpu.dispatch(cmd, c.pipe, bytemuck::bytes_of(&c.push), c.grid); }
+                })?;
+                n += 16;
+            }
+            eprintln!("clock warm: {n} x {cold_mb} MB flush in {:.2} s ({:.1} GB/s), cache cold after",
+                t.elapsed().as_secs_f64(),
+                n as f64 * cold_mb as f64 * 1e-3 / t.elapsed().as_secs_f64());
+        }
+    }
+
+    // ---- unbarriered-vs-barriered stream control: the recorded 312.5 GB/s
+    // came from vk-bench's dispatch_repeat (no barrier between dispatches,
+    // explicitly noted as inflating bandwidth). Same 268 MB constant buffer.
+    if args.iter().any(|a| a == "--streamcmp") {
+        if let Some(c) = &cold {
+            let big = mk(268_435_456)?;
+            let constv = vec![0x9E37_79B9u32; 67_108_864];
+            gpu.upload(&big, bytemuck::cast_slice(&constv))?;
+            drop(constv);
+            let p = gpu.pipe(STREAM_CONTIG, 2, 8)?;
+            let nw = 67_108_864u32;
+            let per = 8192u32;
+            let gridw = (nw + per - 1) / per;
+            let out = mk((gridw as u64) * 4)?;
+            gpu.bind(&p, &[&big, &out]);
+            let push = StreamPush2 { n_words: nw, per_wg: per };
+            let reps = 16u32;
+            let cases = [("const-unbar", false, false), ("const-flush-unbar", true, false), ("const-flush-bar", true, true)];
+            for (label, do_flush, do_bar) in cases {
+                if do_flush {
+                    gpu.run(|cmd| {
+                        gpu.dispatch(cmd, c.pipe, bytemuck::bytes_of(&c.push), c.grid);
+                        gpu.barrier(cmd);
+                    })?;
+                }
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..reps {
+                        gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (gridw, 1, 1));
+                        if do_bar { gpu.barrier(cmd); }
+                    }
+                })?;
+                let dt = t.elapsed().as_secs_f64();
+                println!("cmp {label:18}: {:7.1} GB/s  {} x 268.44 MB  {:.1} ms",
+                    reps as f64 * 268_435_456.0 / dt / 1e9, reps, dt * 1e3);
+            }
+        }
+        return Ok(());
+    }
+    // kernel on 8 experts (11.28 MB, IC-resident after the first rep), on the
+    // full 180 MB bank, and on the exact 268 MB x 16 pattern the recorded
+    // 312.5 GB/s number used.
+    if args.iter().any(|a| a == "--stream268") {
+        if let Some(c) = &cold {
+            let big = mk(268_435_456)?;
+            let cases: [(&str, &gpu::Buf, u64, u32, bool); 3] = [
+                ("8exp-11MB-hot", &w_gu, 11_280_384, 64, false),
+                ("bank-180MB", &w_gu, gu.len() as u64, 16, true),
+                ("buf-268MB", &big, 268_435_456, 16, true),
+            ];
+            for (label, buf, nbytes, reps, do_flush) in cases {
+                let p = gpu.pipe(STREAM_CONTIG, 2, 8)?;
+                let nw = (nbytes / 4) as u32;
+                let per = 8192u32;
+                let gridw = (nw + per - 1) / per;
+                let out = mk((gridw as u64) * 4)?;
+                gpu.bind(&p, &[buf, &out]);
+                let push = StreamPush2 { n_words: nw, per_wg: per };
+                if do_flush {
+                    gpu.run(|cmd| {
+                        gpu.dispatch(cmd, c.pipe, bytemuck::bytes_of(&c.push), c.grid);
+                        gpu.barrier(cmd);
+                    })?;
+                }
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..reps { gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (gridw, 1, 1)); }
+                })?;
+                let dt = t.elapsed().as_secs_f64();
+                println!("control {label:14}: {:7.1} GB/s  {} x {:.2} MB  {:.1} ms",
+                    reps as f64 * nbytes as f64 / dt / 1e9, reps, nbytes as f64 / 1e6, dt * 1e3);
+            }
+        }
+        return Ok(());
     }
 
     // ---- reference output from the shipped kernels
@@ -307,7 +537,25 @@ fn main() -> Result<()> {
         })?;
         let ts = gpu.ts_read(2)?;
         let ts_ms = gpu.ts_ms(ts[1].saturating_sub(ts[0]));
-        println!("{label:12} hot {hot:8.3} ms {:6.1} GB/s   ts {ts_ms:7.3} ms {:6.1} GB/s   diffbits {diff} max_abs {max_abs:.3e}",
+        let mut cold_txt = String::new();
+        if let Some(c) = &cold {
+            let mut v: Vec<f64> = Vec::new();
+            for _ in 0..c.rounds {
+                gpu.run(|cmd| {
+                    gpu.dispatch(cmd, c.pipe, bytemuck::bytes_of(&c.push), c.grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_reset(cmd);
+                    gpu.ts_write(cmd, 0);
+                    gpu.dispatch(cmd, pipe, push, grid);
+                    gpu.ts_write(cmd, 1);
+                })?;
+                let t = gpu.ts_read(2)?;
+                v.push(bytes as f64 / (gpu.ts_ms(t[1].saturating_sub(t[0])) * 1e6));
+            }
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            cold_txt = format!("   cold {:6.1} [{:.1}-{:.1}] GB/s", v[v.len() / 2], v[0], v[v.len() - 1]);
+        }
+        println!("{label:12} hot {hot:8.3} ms {:6.1} GB/s   ts {ts_ms:7.3} ms {:6.1} GB/s   diffbits {diff} max_abs {max_abs:.3e}{cold_txt}",
             bytes as f64 / (hot * 1e6), bytes as f64 / (ts_ms * 1e6));
         Ok(())
     };
@@ -317,6 +565,54 @@ fn main() -> Result<()> {
         if !only.is_empty() && !label.contains(only.as_str()) { continue; }
         let grid = ((N_ROWS + rows - 1) / *rows, n_exp, 1);
         cmp(label, pipe, bytemuck::bytes_of(&gu_push), grid, bytes_gu, &y_gu, n_y, &ref_gu)?;
+    }
+    if let Some(c) = &cold {
+        let p = gpu.pipe(STREAM_SUM, 2, 8)?;
+        let out2 = mk(4096 * 4)?;
+        gpu.bind(&p, &[&w_gu, &out2]);
+        let push = StreamPush { n4: (gu.len() / 16) as u32, _pad: 0 };
+        let mut v: Vec<f64> = Vec::new();
+        for _ in 0..c.rounds {
+            gpu.run(|cmd| {
+                gpu.dispatch(cmd, c.pipe, bytemuck::bytes_of(&c.push), c.grid);
+                gpu.barrier(cmd);
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), (4096, 1, 1));
+                gpu.ts_write(cmd, 1);
+            })?;
+            let t = gpu.ts_read(2)?;
+            v.push(gu.len() as f64 / (gpu.ts_ms(t[1].saturating_sub(t[0])) * 1e6));
+        }
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("gu-stream    pure uvec4 over the same {} MB: cold {:6.1} [{:.1}-{:.1}] GB/s",
+            gu.len() / 1_000_000, v[v.len() / 2], v[0], v[v.len() - 1]);
+
+        // Contiguous 32 KB/wg stream (`stream.comp`), the kernel behind the
+        // recorded 312.5 GB/s 256 MiB DRAM number, now under the same flush.
+        let p2 = gpu.pipe(STREAM_CONTIG, 2, 8)?;
+        let nw = (gu.len() / 4) as u32;
+        let per = 8192u32;
+        let gridw = (nw + per - 1) / per;
+        let out3 = mk((gridw as u64) * 4)?;
+        gpu.bind(&p2, &[&w_gu, &out3]);
+        let push2 = StreamPush2 { n_words: nw, per_wg: per };
+        let mut v2: Vec<f64> = Vec::new();
+        for _ in 0..c.rounds {
+            gpu.run(|cmd| {
+                gpu.dispatch(cmd, c.pipe, bytemuck::bytes_of(&c.push), c.grid);
+                gpu.barrier(cmd);
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                gpu.dispatch(cmd, &p2, bytemuck::bytes_of(&push2), (gridw, 1, 1));
+                gpu.ts_write(cmd, 1);
+            })?;
+            let t = gpu.ts_read(2)?;
+            v2.push(gu.len() as f64 / (gpu.ts_ms(t[1].saturating_sub(t[0])) * 1e6));
+        }
+        v2.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("gu-streamc   contiguous uvec4 over the same {} MB: cold {:6.1} [{:.1}-{:.1}] GB/s",
+            gu.len() / 1_000_000, v2[v2.len() / 2], v2[0], v2[v2.len() - 1]);
     }
     println!("== down Q2_0, {:.2} MB", bytes_dn as f64 / 1e6);
     for (label, pipe, rows) in &dns {

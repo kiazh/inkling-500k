@@ -1,0 +1,5 @@
+clock warm: 2512 x 160 MB flush in 3.01 s (140169.9 GB/s), cache cold after
+  gu-bread2: first diff at row 0: -1.9437192e3 vs 2.8989885e27
+  gu-bread4: first diff at row 0: -1.9437192e3 vs 2.8989885e27
+  gu-bread8: first diff at row 0: -1.9437192e3 vs 2.8989885e27
+  gu-bread16: first diff at row 0: -1.9437192e3 vs 2.8989885e27
