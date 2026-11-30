@@ -20,10 +20,11 @@ No GPU job. All quotes are from the sources named in §7.
    scale); even a per-head oracle is 19% / 12%. QSA works because its softmax was trained
    to be that concentrated, and because 36 of its 48 layers hold a full-prefix recurrent
    state.
-3. **The port is the micro-block, not the 2K.** Score 4-token blocks, select blocks, gather
-   blocks. On our measured pq88w design that cuts the selector scan 4x (2.02 -> ~0.5 ms)
-   and makes the gather contiguous, at a measured cost of 1.3-5.7 error points versus
-   token-granular selection. Bytes at 500K: 1.32 GB/token versus 4.61 GB today.
+3. **The port is the token-granular selector we already measured — not the 2K, and not the
+   block.** Block granularity is a *gather* trick with a measured price: in the per-KV-head
+   shape it needs ~2x the KV bytes for the same error (oracle: 7.41% at 12.7% of keys
+   block-granular vs 5.37% token-granular), which cancels the 1.5 ms it saves on the scan.
+   Token-granular pq88w at 500K: 1.32 GB/token versus 4.61 GB today.
 
 ---
 
@@ -174,7 +175,9 @@ can beat — reads the top-K, and computes the exact renormalized output error p
 
 Four arms: `shared` (one set per query, all 24 heads — QSA's structure), `blocks4` (the same
 but whole 4-token blocks — QSA's granularity), `per-kv` (one set per KV head), `per-head`
-(one set per query head, the absolute ceiling).
+(one set per query head, the absolute ceiling). A fifth, `kv-blk4` (per-KV-head, whole
+blocks — the shape we would ship), is measured in §3.2a because it answers a different
+question.
 
 | budget | read % | arm | mean err | p90 | worst (t,h) | mass captured |
 |---:|---:|---|---:|---:|---:|---:|
@@ -227,35 +230,49 @@ perfect knowledge of the mass. Nothing we can build post-hoc beats an oracle.
 
 ### 3.2 What is portable, and it is worth having
 
-**(a) Micro-block scoring and block-granular gather.** QSA's r = 4 pooling exists to cut the
-indexer's O(n²) to O(n²/r). On our side it attacks two measured problems at once:
+**(a) Micro-block scoring and block-granular gather — measured, and it loses at r = 4.**
+QSA's r = 4 pooling exists to cut the indexer's O(n²) to O(n²/r). On our side it would attack
+two measured problems at once:
 
-- the *selector scan* is 2.02 ms/token at 500K for pq88w (`docs/read-selector.md`) — no
-  longer the larger of the two terms (the KV read is 4.16 ms), but it is 32x the scan of a
-  4-token block sketch and it is ALU/latency-bound at a measured 127 GB/s, so bytes are the
-  only lever left on it;
-- the *gather* is the real risk: the only measured sparse gather is 34 GB/s, 12.6 ms/layer,
-  latency-bound on one workgroup reading 25% contiguous keys (`docs/read-sparse.md`).
-  Selecting 4-token blocks turns every selected key into 4 consecutive rows (4 x 128 B per
-  head at q4), which is the difference between a scattered gather and a strided one.
+- the *selector scan*: 2.02 ms/token at 500K for pq88w (`docs/read-selector.md`), 32x the
+  scan of a 4-token block sketch, ALU/latency-bound at a measured 127 GB/s;
+- the *gather*: the only measured sparse gather is 34 GB/s, latency-bound on one workgroup
+  reading 25% keys (`docs/read-sparse.md`). A 4-token block makes every selected key 4
+  consecutive rows (4 x 128 B per head at q4), which is the difference between scattered and
+  strided.
 
-Pooling 4 keys before the sketch divides scan bytes by 4 (8 B/key -> 8 B per 4-key block =
-2 B/key; 256 -> 64 MB/token at 500K) and cuts the scan's ALU by 4.
+**The price, measured in the shape we would ship (new `kv-blk4` arm, one set per KV head,
+whole blocks, oracle-ranked):**
 
-**Its cost is measured above.** At equal token budget, block selection is worse than token
-selection by 4.64 points at 2,048 (30.08 vs 25.44), 2.77 at 8,192, 2.16 at 16K, 1.68 at 32K,
-1.27 at 64K — i.e. 15-25% relative, converging as the budget grows. At the quality point we
-actually use (shared/token 6.38% at 32K) the block arm needs ~1.6x the budget (~50K tokens)
-for the same error. That cost is affordable at a 23% union but must be measured for the *per-KV-head*
-pq88w shape, which is the design we would ship — the oracle here is layer-shared by
-construction, so this table bounds the block penalty, it does not replace the test.
+| budget | read % | per-KV token-granular | per-KV block-granular | penalty |
+|---:|---:|---:|---:|---:|
+| 2048 | 1.59% | 15.28% | 19.12% | +3.84 |
+| 8192 | 6.34% | 8.18% | 10.74% | +2.56 |
+| 16384 | 12.69% | 5.37% | 7.41% | +2.04 |
+| 32768 | 25.37% | 3.00% | 4.60% | +1.60 |
+| 65536 | 50.74% | 1.12% | 2.31% | +1.19 |
+
+So at our quality point the block design needs **~2x the KV bytes** (12.7% token-granular is
+5.37%; block-granular reaches 5.37% only near 22-25%). That is +1.06 GB and +4.2 ms at
+255 GB/s, against 1.5 ms saved on the scan. **Token granularity wins on time by ~2.7 ms**,
+and the block arm also carries a heavy tail (a p99 of 26-30% and a worst pair of 86% at
+16K-65K, where one head's mass straddles block boundaries).
+
+The reason is structural, and it is the same reason QSA works: **block alignment is trained,
+not assumed.** QSA's Stage-1 target is the dense distribution **max-pooled to blocks**
+(Tech Report Eq. 17), so the model learns to put mass in contiguous blocks. Ours never did,
+so a 4-token block spends 3 slots on neighbours that carry nothing.
+
+Keep the micro-block as **plan B for the gather only**: if a contiguous block gather measures
+>=2x the scattered rate, the 4.2 ms is recoverable; otherwise the chunked token gather
+(K4 in `docs/read-selector.md`) is the design.
 
 **Reconciliation with `read-selector.md`'s "block means do not rank keys".** That result
 (blk64/blk128 candidate recall 0.31-0.39, 14.6-17.8% output error) is about 64- and 128-token
-blocks ranked by a raw mean with no learned scorer and no whitening. QSA's block is 4 tokens,
-pooled *before* RoPE, scored by a trained 4-head ReLU sum. The oracle table shows the gap
-between "4-token block" and "any token set" is 1.3-4.6 points — not the 10+ points that
-killed 64/128-token blocks. The idea was not wrong; the block size and the statistic were.
+blocks ranked by a raw mean with no whitening. A 4-token block is a different object: the
+oracle penalty is 1.2-3.8 points, not 10+. But "not catastrophic" is not "free": the table
+above shows it costs 2x the bytes at the operating point, which is the opposite of what the
+survey's mechanism-harvest row assumed.
 
 **(b) The r-compressed prefill scorer.** Prefill is 90% global attention at ~35% of its issue
 ceiling (`docs/engine-survey.md`). Scoring 4-token blocks first and running exact attention
@@ -277,8 +294,8 @@ against its own baseline and our pq88w design is 3.5x against ours.
 | | selector scan | KV read | attention total | vs our dense |
 |---|---:|---:|---:|---:|
 | Inkling today (dense) | — | 4.61 GB | **4.61 GB / 25.3 ms** | 1.0x |
-| Inkling + pq88w 10% per head (measured quality 4.82%, 23.05% union) | 0.256 GB | 1.06 GB | **1.32 GB / 6.2 ms** | 3.5x |
-| Inkling + pq88w-blk4 10% (scan/4, contiguous gather) | 0.064 GB | 1.06 GB | **1.13 GB / ~4.2 ms** | 4.1x |
+| Inkling + pq88w 10% per head, token-granular (measured quality 4.82%, 23.05% union) | 0.256 GB | 1.06 GB | **1.32 GB / 6.2 ms** | 3.5x |
+| Inkling + a block-granular selector at the same 5.37% error (measured penalty, §3.2a) | 0.064 GB | ~2.1 GB | **~2.2 GB / ~8.7 ms** | 2.1x |
 | Strata / Flash-Next QSA at 477K (measured) | 0.73 GB (fp32) | 0.05 GB (fp16) | **0.78 GB** | 5.9x |
 
 Two things fall out of that table and they change the story we told ourselves:
@@ -347,18 +364,22 @@ touches.** That is the case for building the gather now rather than waiting for 
 
 ## 4. Gates
 
-1. **Block-pooled pq88w on the real dump (CPU, today).** Pool K over 4 adjacent keys before
-   the whitened PQ sketch, select blocks per KV head, measure union-softmax error at the
-   same *token* budget as pq88w 10%. Pass: <=5.5% mean at <=25% union (0.7 points of slack
-   over the 4.82% token-granular point). This decides (a) and (b) in §3.2 and costs one
-   `attn-select2` mode.
-2. **Contiguous gather kernel.** Selected block = 4 consecutive rows per head. Gate:
-   >=200 GB/s at a 23% union on the 6700, versus the 34 GB/s scattered measurement. If this
-   does not pass, the whole sparse read stays a projection and the student is the only path.
-3. **One 128K needle run, dense vs pq88w-blk4 at 23% union.** Gate: same answer, and
+1. **Chunked token gather (the decision point).** 4,096-key chunks, dequant q4 K in shared
+   memory, exact dot, accumulate V, at a 23% union. Gate: **>=200 GB/s on the 6700** versus
+   the 34 GB/s scattered measurement. If this does not pass, the sparse read stays a
+   projection and the student is the only path to 50+.
+2. **Block gather A/B, only if gate 1 fails.** A contiguous 4-row block gather against the
+   chunked token gather above. Gate: **>=2.0x** the token gather's rate, which is the ratio
+   the measured 2x byte penalty requires to break even (§3.2a). Pass makes the micro-block
+   the design; fail retires it.
+3. **Block-pooled pq88w sketch, if gate 2 passes.** Pool K over 4 adjacent keys before the
+   whitened PQ sketch, select blocks per KV head. Gate: <=6.4% mean at <=25% union — the
+   oracle says 4.60% for a perfect block selector at 25.4%, and the sketch costs ~1.5-1.8
+   points against the oracle at equal bytes (pq88w 4.82% vs 3.00%). One `attn-select2` mode.
+4. **One 128K needle run, dense vs pq88w at 23% union.** Gate: same answer, and
    attention-output error <=5.5% on a second layer (11 or 17 — everything here is il=5).
-4. **Index reuse across the verify window.** Gate: selection time per *accepted* token
-   falls 4x, no quality change on the 128K harness.
+5. **Index reuse across the verify window.** Gate: selection time per *accepted* token
+   falls 4x, no quality change on the 128K harness. Free, do it either way.
 
 ## 5. Limits of this document
 
@@ -370,6 +391,12 @@ touches.** That is the case for building the gather now rather than waiting for 
 - Strata's indexer size at 477K (0.73 GB/token) is arithmetic from `qsa.hpp`'s 128 B/token/
   layer, cross-checked against their decode slope (1.38 measured vs 1.4 predicted ns/token);
   it is not a byte counter from their run.
+- The `kv-blk4` arm bounds a **block selector**, not a block-pooled **sketch**. The sketch's
+  own cost is the pq88w-vs-oracle gap (4.82% vs 3.00% at ~25% union), which is why gate 3
+  uses 6.4% rather than 4.60% as its target.
+- The oracle ranks by the mass of the *same* query it evaluates, so it is a per-query oracle.
+  A real selector only sees the query through an 8 B/key sketch; the oracle's advantage is
+  exactly what `read-selector.md` measures (1.5-1.8 points at this operating point).
 
 ## 6. Reproduction
 
@@ -379,9 +406,9 @@ cargo build --release --bin attn-qsa-oracle
 .\target\release\attn-qsa-oracle.exe ..\results\raw\sparse-128k-final\dump ..\results\raw\qsa-oracle
 ```
 
-Runtime ~3 min on the i7-8700, 6 threads, CPU only. The self-check is the last two rows of
-the 25.37% budget: per-head 2.03% mean (published 2.07%), and the 12.69% row at 3.83%
-(between the published 3.36% at 10% and 2.30% at 15%).
+Runtime ~3 min on the i7-8700, 6 threads, CPU only. The self-check is the 25.37% block of
+the table: per-head 2.03% mean (published 2.07%), and the 12.69% row at 3.83% (between the
+published 3.36% at 10% and 2.30% at 15%).
 
 ## 7. Sources
 
