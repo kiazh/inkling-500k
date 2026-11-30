@@ -5939,6 +5939,46 @@ available mechanism is now measured. The next representation must change the
 2.81 GB: a trained draft 2.5-3x better than the oracle, a smaller model, or
 relaxing the quantisation constraint. None exists on this box today.
 
+## 11:58 - fused rejected on quality: 7/10 vs 10/10 [M]
+
+Seed `11400714819323198485` at 16K, full 5.10 GB bank, same binary:
+
+| arm | QA | p50 |
+|---|---:|---:|
+| two-pass | **10/10** | 60 ms |
+| fused | **7/10** (k02, k07, k10) | 58 ms |
+
+The 7 ms at 500K (71 vs 78) is not admissible. The greedy divergence at word 9
+of the 500K answer was the first symptom, not a rounding footnote. The QA was
+stopped after seed 1 - a 3-point loss cannot be recovered by two more seeds and
+the remaining runs would have cost 14 minutes. Fused stays **off**.
+
+## 12:05 - the barrier target was a saving, not a count: 480-528 [M]
+
+The plan's "per-j control scratch (-336)" was the *saving* of the full cut, not
+the number of barriers, and its "7 x 48" factorisation was wrong. The control
+path runs on **24** pass-1/2 visits (not 48) and costs **21-22 barriers per
+visit**:
+
+| path | barriers/visit | visits | total |
+|---|---:|---:|---:|
+| 3 x `record_ctrl_v` (j=0,1,2) | 15 | 24 | 360 |
+| default j=3 `record_ctrl` | 6 | 24 | 144 |
+| outer consumer | 1 | 24 | 24 |
+| **default total** | **22** | | **528** |
+
+Each of the 5 per-j barriers is a true RAW hazard (msg->pair/down, pair->add,
+add->gain/forget, gain/forget->apply, apply->next). Per-j scratch removes only
+the **cross-j WAR** serialisation: stage-grouping j=0..2 gives 5 barriers per
+visit instead of 15, **-240 barriers = 0.89 ms**. The remaining 96 of the 336
+is a fused j=3 FFN-control kernel, which is the QA-blocked fast path. A
+single-producer/single-consumer per visit would be -432 but the five RAW stages
+make it impossible without fusion.
+
+The design and the `INKLING_CTRL_SCRATCH=0` A/B gate are in `docs/bar-cut.md`
+(worktree `bar-cut`, `fc6c8b0`); no code was changed, so there is no build or
+measurement. The 0.89 ms is available and bit-exact if wanted.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
