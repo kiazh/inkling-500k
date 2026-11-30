@@ -377,9 +377,12 @@ Queue, revised:
    before it can be judged. The decode path only needs the answer branch, and
    that branch's QA is now measured and off. Union cap for any future retry:
    <=30% (at 50% density the sparse read is 105 GB/s and loses to dense).
-3. **Barriers 1,915 -> <=1,200**: the next cut is per-j control scratch
-   (-336), then the gated SWA cut stays behind `INKLING_ATTN_GATE=1` until the
-   e2e logits gate passes (it did not: 0/47 hashes, divergence at step 0).
+3. **Barriers: the control path is 528 of 1,915, not 336.** The 336 was the
+   saving of the full cut. Per-j scratch removes the cross-j WAR only:
+   **-240 barriers = 0.89 ms**, bit-exact, design in `docs/bar-cut.md`. The
+   remaining 96 needs the fused j=3 control kernel (QA-blocked). The gated SWA
+   cut stays behind `INKLING_ATTN_GATE=1` until the e2e logits gate passes (it
+   did not: 0/47 hashes, divergence at step 0).
 4. **Head candidate list** 0.25 -> 0.2 GB (32K candidates, exact for greedy),
    ~1.4 ms.
 5. **m=1 alarm: CLOSED.** `docs/m1-audit.md` proves the 104 is
@@ -453,7 +456,7 @@ representation must attack the weight path itself, and the candidates are:
 |---|---|---|
 | default 500K | **78 ms / 12.8 sustained**; 67-68 / 14.45 cool-state | 4 paired runs; 78 text byte-identical to 67; machine state, not code |
 | P3 seq GEMV | 71 (1-row), **72 (vec4)** vs 67 | bit-exact 312/312, QA 10/10, identical text, **slower - rejected** |
-| fused attention | **71 vs 78 paired (-7 ms, -9%)** | order-independent over 4+4 clean runs; not bit-exact (greedy diverges at word 9); 3-seed 16K QA running |
+| fused attention | 71 vs 78 (-7 ms), order-independent | **rejected: 16K QA 7/10 vs 10/10** (k02,k07,k10); the 500K greedy divergence at word 9 was the symptom |
 | sparse KV | pq88w 5.5% at 12% union | quality-blocked; oracle chunk 7.7, CISA 12.4, Razor no-go |
 | fast kernels | 8.6 ms | 9/10 vs 10/10 at the standard seed; rule keeps off |
 | bytes/token | **8.35 GB** | 124.6 GB/s = 39% of 320 |
