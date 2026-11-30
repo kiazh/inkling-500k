@@ -5742,6 +5742,35 @@ The 7.6 ms projection is withdrawn from the plan. Near-term ladder: fused only,
 4 rows/thread; its ceiling is the 8.6 ms fast path, which is still QA-blocked
 at 9/10 vs 10/10 single seed.
 
+## 11:20 - Razor no-go; P3's re-run blocked by host RAM; corrected state [M]
+
+**RazorAttention is a no-go at L5** (`docs/razor-prescreen.md`, commit
+`b27b11c`). The head split is not bimodal: remote mass is a high plateau
+(mean 0.801, median 0.915, sd 0.266). **21 of 24 heads carry >=52% of their
+mass outside the 1,028-key window; only one head is below 0.05 and three below
+0.50.** The method assumes the inverse. Arms A/B/C were not run because putting
+21 retrieval-heavy heads on window+compensation is a null experiment. Other
+global layers are not dumped, so the no-go is L5-specific.
+
+**P3's re-run is not a result.** It died at layer 12 with a host allocation
+failure (10.9 MB) while a co-tenant `target-sel` serve held 4.8 GB RAM and
+6.19 GB VRAM. The first P3 run (71 ms) also built its bank in 26 s against 12 s
+for the baseline, so its delta is **unconfirmed**, not rejected. Fused's run
+(71 ms) had a clean setup (16.6 s, bank 14 s), so that one stands as a
+one-run negative.
+
+The host box is now a second arbitration resource: one 500K serve (8.5 GB model
+mmap + 4.0 GB host store + 2.6 GB checkpoint) plus a co-tenant does not leave
+enough RAM for a second. Any A/B must be alone on both GPU and host, not just
+GPU.
+
+Selector frontier at 11-12.5% union, all measured on our data: **pq88w 5.5%**,
+oracle chunk 7.7%, Squeezed 10.7%, CISA 12.4%, Quest 12.6%, Attention Matching
+14-17%, Razor no-go (inverted head mass), 2-bit/3-bit KV 12-24%. None reaches
+4.5. Sparse KV is quality-blocked for this selector family; the remaining
+quality-neutral speed work is the 4-rows/thread seq GEMV and the fast-path
+n=60 decision.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
