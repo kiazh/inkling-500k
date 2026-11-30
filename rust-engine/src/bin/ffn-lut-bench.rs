@@ -145,6 +145,10 @@ fn main() -> Result<()> {
     println!("layer {layer}: {n_exp} experts, gu {:.3} MB/expert, dn {:.3} MB/expert",
         gu_eb as f64 / 1e6, dn_eb as f64 / 1e6);
 
+    if args.iter().any(|a| a == "--f16probe") {
+        return f16_probe(&gu, n_exp, av("--rows", 256) as usize);
+    }
+
     let gpu = Gpu::new()?;
     let usage = vk::BufferUsageFlags::STORAGE_BUFFER
         | vk::BufferUsageFlags::TRANSFER_DST
@@ -191,7 +195,7 @@ fn main() -> Result<()> {
 
     // ---- pipes
     // (label, spv, rows_per_wg, is_lut_table)
-    let gu_vars: [(&str, &[u8], u32, bool); 18] = [
+    let gu_vars: [(&str, &[u8], u32, bool); 22] = [
         ("gu-shipped", GU_SHPR, 112, false),
         ("gu-s112", GU_S112, 112, false),
         ("gu-s56", GU_S56, 56, false),
@@ -210,6 +214,10 @@ fn main() -> Result<()> {
         ("gu-m28o", GU_MAP28O, 28, false),
         ("gu-m56o", GU_MAP56O, 56, false),
         ("gu-m14o", GU_MAP14O, 14, false),
+        ("gu-lds28", GU_LDS28, 28, false),
+        ("gu-lds56", GU_LDS56, 56, false),
+        ("gu-par28", GU_PAR28, 28, false),
+        ("gu-ldsp28", GU_LDSP28, 28, false),
     ];
     let dn_vars: [(&str, &[u8], u32, bool); 5] = [
         ("dn-shipped", DN_SHPR, 56, false),
@@ -325,3 +333,127 @@ fn half_bits(v: f32) -> u16 {
 const GU_MAP28O: &[u8] = include_bytes!("../../shaders/iq2xxs_map28o.spv");
 const GU_MAP56O: &[u8] = include_bytes!("../../shaders/iq2xxs_map56o.spv");
 const GU_MAP14O: &[u8] = include_bytes!("../../shaders/iq2xxs_map14o.spv");
+
+// ---------------------------------------------------------------- f16 probe
+// Does an f16-pair inner product (Flint's `hfma2` / `dot2c_f32_f16` shape)
+// preserve the numerics of the f32 expert GEMV? CPU-only, on the real weights
+// of this layer, same accumulation order as the kernel:
+//   per 8 values: ((p0+p1)+(p2+p3))+((p4+p5)+(p6+p7))
+//   per group:    a += tree  over l = 0..3, then acc += db*a over ib = 0..7
+//   per output:   sum over the 9 blocks in ascending order
+// Modes: ref = f32 x and f32 products; f16x = x rounded to f16, f32 products;
+// f16p = f16 x and products rounded to f16, f32 accumulate (dot2c_f32_f16);
+// f16a = f16 x, f16 products, f16 accumulate (hfma2 with an f16 accumulator).
+
+fn f16_to_f32(h: u16) -> f32 {
+    let s = ((h >> 15) & 1) as u32;
+    let e = ((h >> 10) & 0x1F) as u32;
+    let m = (h & 0x3FF) as u32;
+    let bits = if e == 0 {
+        if m == 0 { s << 31 } else {
+            // subnormal
+            let mut m = m;
+            let mut e: i32 = -1;
+            while m & 0x400 == 0 { m <<= 1; e -= 1; }
+            let exp = (127 - 15 + 1 + e) as u32;
+            (s << 31) | (exp << 23) | ((m & 0x3FF) << 13)
+        }
+    } else if e == 31 {
+        (s << 31) | (0xFF << 23) | (m << 13)
+    } else {
+        (s << 31) | ((e + 127 - 15) << 23) | (m << 13)
+    };
+    f32::from_bits(bits)
+}
+
+fn f16r(v: f32) -> f32 {
+    let b = v.to_bits();
+    let s = (b >> 16) & 0x8000;
+    let mut e = ((b >> 23) & 0xFF) as i32 - 127 + 15;
+    let mut m = (b >> 13) & 0x3FF;
+    let rem = b & 0x1FFF;
+    if e <= 0 {
+        // flush tiny values to zero; the probe values are O(1)
+        return f32::from_bits(s << 16);
+    }
+    if rem > 0x1000 || (rem == 0x1000 && (m & 1) == 1) {
+        m += 1;
+        if m == 0x400 { m = 0; e += 1; }
+    }
+    if e >= 31 { return f32::from_bits((s << 16) | 0x7C00); }
+    f16_to_f32(((s as u32) | ((e as u32) << 10) | m) as u16)
+}
+
+fn f16_probe(gu: &[u8], n_exp: u32, rows: usize) -> anyhow::Result<()> {
+    let w: Vec<u32> = gu.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+    let x: Vec<f32> = (0..N_ROWS as usize)
+        .map(|i| ((i as f32) * 0.00037).sin() * 0.5 + 1.0).collect();
+    let xh: Vec<f32> = x.iter().map(|&v| f16r(v)).collect();
+    let mut max_abs = [0f64; 4];
+    let mut sum_sq = [0f64; 4];
+    let mut max_out = 0f64;
+    let mut n = 0usize;
+    for e in 0..n_exp as usize {
+        for r in 0..rows {
+            let base = (e * N_ROWS as usize + r) * 9 * 17;
+            let mut acc = [0f32; 4];
+            let mut acc16 = 0f32;
+            for k in 0..9usize {
+                let b0 = base + k * 17;
+                let d = f16_to_f32((w[b0] & 0xFFFF) as u16);
+                for ib in 0..8usize {
+                    let q00 = w[b0 + 1 + 2 * ib];
+                    let q10 = w[b0 + 2 + 2 * ib];
+                    let db = d * (0.5 + ((q10 >> 28) as f32)) * 0.25;
+                    for mode in [0usize, 1, 2, 3] {
+                        let mut a = 0f32;
+                        for l in 0..4usize {
+                            let gi = ((q00 >> (8 * l)) & 0xFF) as usize;
+                            let sc = ((q10 >> (7 * l)) & 127) as usize;
+                            let mask = iq2_tables::KSIGNS_IQ2XS[sc];
+                            let g = iq2_tables::IQ2XXS_GRID[gi];
+                            let mut p = [0f32; 8];
+                            let xb = k * 256 + ib * 32 + l * 8;
+                            for j in 0..8usize {
+                                let mag = ((g >> (8 * j)) & 0xFF) as f32;
+                                let v = if (mask >> j) & 1 == 1 { -mag } else { mag };
+                                let xv = if mode == 0 { x[xb + j] } else { xh[xb + j] };
+                                p[j] = v * xv;
+                                if mode >= 2 { p[j] = f16r(p[j]); }
+                            }
+                            let tree = ((p[0] + p[1]) + (p[2] + p[3])) + ((p[4] + p[5]) + (p[6] + p[7]));
+                            if mode == 3 { a = f16r(a + tree); } else { a += tree; }
+                        }
+                        let t = db * a;
+                        if mode == 3 {
+                            acc16 = f16r(acc16 + f16r(t));
+                        } else {
+                            acc[mode] += t;
+                        }
+                    }
+                }
+            }
+            let reference = acc[0] as f64;
+            max_out = max_out.max(reference.abs());
+            for mode in 1..4 {
+                let v = if mode == 3 { acc16 as f64 } else { acc[mode] as f64 };
+                let d = (v - reference).abs();
+                max_abs[mode] = max_abs[mode].max(d);
+                sum_sq[mode] += d * d;
+            }
+            n += 1;
+        }
+    }
+    println!("f16 probe: {n} outputs from layer rows, |out| max {max_out:.3e}");
+    let names = ["ref(f32)", "f16 x, f32 mult", "f16 x+mult, f32 acc", "f16 x+mult+acc"];
+    for mode in 1..4 {
+        println!("  {:20} max_abs {:.4e}  rel {:.3e}  rms_rel {:.3e}",
+            names[mode], max_abs[mode], max_abs[mode] / max_out,
+            (sum_sq[mode] / n as f64).sqrt() / max_out);
+    }
+    Ok(())
+}
+const GU_LDS28: &[u8] = include_bytes!("../../shaders/iq2xxs_lds28.spv");
+const GU_LDS56: &[u8] = include_bytes!("../../shaders/iq2xxs_lds56.spv");
+const GU_PAR28: &[u8] = include_bytes!("../../shaders/iq2xxs_par28.spv");
+const GU_LDSP28: &[u8] = include_bytes!("../../shaders/iq2xxs_ldsp28.spv");

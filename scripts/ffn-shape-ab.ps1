@@ -56,6 +56,13 @@ try {
                 '--plan', $Plan, '--questions', $Qs, '--skip-fast-check', '--bench-rpt')
     Run 'rpt-shape112' $common @{ 'INKLING_GU_S112' = '1' }
     Run 'rpt-shape28'  $common @{}
+    $e2e = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'srv30', '--ctx', '499995',
+             '--plan', $Plan, '--questions', $Qs, '--skip-fast-check',
+             '--decode', '64', '--temp', '0.6', '--top-p', '1.0', '--logits-hash')
+    Run 'e2e-shape112' ($e2e + @('--out', (Join-Path $Raw 'e2e-shape112.txt'),
+        '--jsonl', (Join-Path $Raw 'e2e-shape112.jsonl'))) @{ 'INKLING_GU_S112' = '1' }
+    Run 'e2e-shape28' ($e2e + @('--out', (Join-Path $Raw 'e2e-shape28.txt'),
+        '--jsonl', (Join-Path $Raw 'e2e-shape28.jsonl'))) @{}
 }
 finally {
     Remove-Item -Path $Marker -Force -ErrorAction SilentlyContinue
