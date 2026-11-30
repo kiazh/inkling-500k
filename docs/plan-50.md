@@ -216,6 +216,51 @@ age" instead of "He was twenty."
 | Dense GEMV e2e confirm | −3.1 ms | pending |
 | 32K head candidate list | 0.2 GB | not started |
 
+## Where we are, 07:35 — the binding term moved off KV
+
+| | dense | `--sel-gpu` |
+|---|---:|---:|
+| p50 @500K | 99 ms | **84 ms** |
+| bytes/token | 8.35 GB | **4.07 GB** |
+| achieved rate | 84 GB/s (26%) | **48 GB/s (15%)** |
+| attention, 8 visits | 45.2 ms | **26.7 ms** |
+| tok/s | 9.69 | 11.32 |
+
+**50 tok/s = 20 ms = 4.07 GB at 204 GB/s (64% of peak).** Current rate is 48 GB/s.
+
+Token decomposition at 84 ms: **attention 26.7 · weights 39.6 · other 17.7.**
+
+> **The weight path is now the largest term and has been since attention fell below 27 ms.** KV is no longer the binding constraint; further KV work buys single-digit milliseconds.
+
+### Why the weight path is stuck at ~135 GB/s cold
+Measured with three probes (`docs/weight-path.md` §4.3):
+- removing the dependent grid gather: **no change cold**
+- removing the shared-x reads: **no change cold**
+- both removed: 403 GB/s **hot**, still ~135 cold
+- **coalesced staging is 103.6 GB/s cold — 23% SLOWER**, so sector amplification from 68-byte blocks is **dead**
+
+Cold, every variant converges to ~135 GB/s while hot they differ 3×. That is **memory-level parallelism**, not ALU, not layout amplification. FFN 7.51 ms = 126 GB/s is already **93% of this layout's cold ceiling**; the 6.5 ms gate needs 145, which is 7% above it.
+
+### The night's ledger — what survived contact with the token
+| change | measured | status |
+|---|---|---|
+| Prefill v2 (q4d1) | **1.316× at 475K, cos 1.0, better accuracy check** | landed, default |
+| Host store out of VRAM | **+3.73 GB freed** (was allocating DEVICE_LOCAL) | landed |
+| Expert pin, sampled trace | **+1.75 ms, 8/8 answers identical** | landed |
+| FFN 28-row shape | **+8.3% at 16K, output-identical** | landed |
+| Barrier elision | 1,875 → 1,419, bit-exact per cut | landed |
+| Tau correctness | **matches llama.cpp at 9,216** | verified |
+| Sparse KV wiring | **−15 ms but 21.85% error, QA 7/10** | behind `--sel-gpu`, off |
+| Dense/dynk/j=3 fast paths | 25/30 vs 24/30, **Fisher p = 1.0** | old kept by pre-set rule |
+
+### Rules this night forced
+1. **Cold measurements only for decisions.** Hot numbers produced two wrong conclusions (the LUT, the sector theory).
+2. **A kernel A/B must run at the shape the token uses (m=1) and pass QA, not just cos.** Three substitutions passed `cos 1.000000000` and moved QA points.
+3. **A ten-question gate cannot resolve two points.** Three "decisive" QA results were noise at n=30 (p = 1.0). Use 3 seeds minimum, and state the rule before seeing the numbers.
+4. **Isolated wins do not compose.** Fused attention reported +19% e2e; the controlled term was +8%; at 26-tail banks it was nothing.
+5. **Never trust a commit that a worktree branch holds.** 19 commits sat unmerged for hours and every "after" measurement ran a stale binary.
+6. **Prefer the same binary, same bank, same seed, twice.** The 500K p50 has read 77, 84, 87, 99, 104, 108, 116 across configs tonight; no single figure is a result until it repeats.
+
 ## What "done" means tonight
 
 Not necessarily 50. But: **no unmeasured term left in the 60 ms table**, and at least one of
