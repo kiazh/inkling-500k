@@ -444,6 +444,41 @@ representation must attack the weight path itself, and the candidates are:
    single copy win is the conditional 800 KB logits download (0.064 ms,
    bit-exact, greedy does not need it).
 
+## Where we are, 11:30 - three rejections and the weight-byte bound
+
+| lever | measured | verdict |
+|---|---|---|
+| default 500K | **67-68 ms / 14.29-14.45 tok/s** | stands, 2 runs, bit-identical |
+| P3 seq GEMV | 71 ms vs 67 | bit-exact 312/312, QA 10/10, **slower**; re-run in `ab-clean` |
+| fused attention | 71 ms vs 67 (clean setup) | one-run negative; re-run in `ab-clean` |
+| sparse KV | pq88w 5.5% at 12% union | quality-blocked; oracle chunk 7.7, CISA 12.4, Razor no-go |
+| fast kernels | 8.6 ms | 9/10 vs 10/10 at the standard seed; rule keeps off |
+| bytes/token | **8.35 GB** | 124.6 GB/s = 39% of 320 |
+
+**The 50 tok/s arithmetic with this model.** The weight bytes alone are
+dense/loop 1.70 + experts 0.86 + head 0.25 = **2.81 GB/token**. At the measured
+140-142 GB/s plateau that is **20.1 ms = 49.8 tok/s with zero KV, zero
+attention, zero barriers and zero dispatch overhead**. Every real token adds
+KV and overhead, so the achievable ceiling of this representation is
+**~21-25 tok/s**, not 50. 50 at 500K requires the weight bytes per token to
+fall, and the only mechanisms are:
+
+1. **Further quantization** - excluded by the operating constraint.
+2. **A model with fewer active weight bytes** - the 8.35 GB Unbound v3 is the
+   same size; no smaller 500K model is on this box.
+3. **Speculative batching** - one weight read for m tokens. Prompt-lookup
+   failed at 1.06x; a trained draft does not exist here.
+4. **A trained linear/hybrid attention model** - not trainable on this box.
+
+This is not a kernel wall: it is the arithmetic of 2.81 GB of weights at the
+card's measured dependent-read rate. The engine work that remains is real but
+bounded: barriers 7.1 ms, the 4-row seq GEMV, the SWA ring, and the head list
+are together worth ~5-8 ms (67 -> ~59-62 ms, 16-17 tok/s). The next
+representation must attack the 2.81 GB, and the only one available without
+training or further quantization is **speculative batching with a draft that
+actually accepts** - the one line of work not yet exhausted (prompt lookup did
+not, but a copy/retrieval draft over the KV-selected spans might).
+
 ### The sparse quality gate is context-dependent
 
 At 16K the forced recent window is 1,028 keys and an 11.34% union is only
