@@ -1,0 +1,22 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16wht`, document 16384 tokens
+- max_keys 16708, decode 256, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific question about the text Leo Tolstoy's War and Peace. I need to find who suggested to Prince Vasili that Anatole should Anatole Anatole Anatole should marry Princess Mary Bolkonskaya.
+
+Let me look at the text. In CHAPTER I, Anna Pavlovna Scherer says:
+
+"Have you never thought of Anatole Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole should Anatole Anatole Anatole should Anatole Anatole Anatole should Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole
+```
+
+- question 36 tokens, answer 256; TTFT 24790 ms
+- decode 13.70 s = 18.62 tok/s; p50 44 ms, p95 47 ms
+- cache: hits 110481, misses 1647, evictions 1023, cold 3992.18 MB (13.63 MB/tok)
+- KV +0.75 MB, end pos 16676; allocated 10.58 GB
+

@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16wht`, document 16384 tokens
+- max_keys 16484, decode 32, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific question about the text Leo Tolstoy's War and Peace. I need to find who suggested to Prince Vasili that Anatole
+```
+
+- question 36 tokens, answer 32; TTFT 1840 ms
+- decode 1.49 s = 20.83 tok/s; p50 45 ms, p95 47 ms
+- cache: hits 25051, misses 1061, evictions 439, cold 2563.22 MB (37.15 MB/tok)
+- KV +0.17 MB, end pos 16452; allocated 10.58 GB
+

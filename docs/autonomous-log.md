@@ -4212,3 +4212,43 @@ change was swept into 012cacd by a concurrent session that committed the shared
 tree; the doc and raw logs are in this commit.
 
 Raw: results/raw/m1-audit/, docs/m1-audit.md.
+
+## 2026-11-30 02:05 - wake 2: prefill 1.316x at 475K; dense kernels 2.4x; WHT failed QA
+
+EQUATION: tok/s = 320 GB/s x efficiency / bytes. Baseline 60.1 ms / 13.9 tok/s.
+
+MEASURED THIS HOUR
+- **Prefill v2 q4 bk64 deq1 at 475K: 45,051.6 ms vs 59,269.1 ms = 1.316x**, 2.160 vs 1.642
+  TFLOP/s, cos 1.0000000, max_abs 1.70e-6. Cold 500K prefill projects **110-115 min**
+  (was 151.7). This is the largest user-facing win so far: ~40 min off every cold document.
+  METHOD NOTE: the 16K projection was 102.9 min vs 151.7 measured (32% optimistic); the 475K
+  projection is 139.9 vs 151.7 (8% off). Quote the 475K-derived figure; the 16K shape is not
+  representative of a 31-chunk run with growing history.
+
+- **Dense kernel swap (012cacd)**: Q6_K q 103.7->42.8 (2.42x), Q6_K gate 104.7->42.7
+  (2.45x), Q8_0 o 43.1->30.1 (1.43x), Q4_K gate 109.6->65.6 (1.67x), Q5_K o 120.9->43.9
+  (2.76x). 64 rows x 14 real tensors, AMD and Intel, max_abs <= 3.6e-7, cos 1.000000000.
+  **Projected ~3.1 ms/token - NOT measured.** e2e measurement queued.
+
+- **m=1 class eliminated and guarded**: detector prints `m1-audit: clean: 0` per token;
+  INKLING_OLD_FFNCTRL=1 reintroduces the historical path and fires (positive control).
+  The fifth occurrence was dynk/dynv on the 32x2304 prefill GEMM (8 dispatches/token, ~0.06
+  ms). Remaining known-not-this-class: IQ3_XXS q on layers 20-22, 9 of 64 threads, ~0.2 ms;
+  needs a multi-row IQ3 kernel.
+
+- **WHT FAILED THE QUALITY GATE.** q16wht scores **6/10** vs baseline q16d1 **10/10**, same
+  sampler (temp 0.6/top_p 1), same decode 320, same max_keys. WHT had LESS cold traffic
+  (20.2/17.1 vs 26.8/28.1 MB/tok) so the bank is not the explanation. Failures: k06 (emitted
+  10, answer is 20) and k10 (lost the restless rubric). A -33% KV storage-error win cost 4 QA
+  points. Investigating: engine WHT vs analyzer WHT, per-head/p99 error, fixed-seed A/B.
+  If confirmed, revert - storage error is the wrong instrument.
+
+- **Fused attention v2** (branch score-plane, merging): -0.58 ms/visit x 8 = -4.6 ms measured
+  controlled; cos 1.000000000, raw scores bit-identical. v1 kept as documented negative
+  (+0.44 ms/visit, half the wavefronts idle at 119 GB/s).
+
+RULE ADDED: fixed seed is mandatory for every token and QA A/B. The first fused A/B reported
++19% when the controlled term was +8% because the arms diverged in routing.
+
+PROJECTED IF BOTH LAND: 60.1 - 4.6 - 3.1 = 52.4 ms = 19.1 tok/s. Largest remaining term would
+be attention at 20.3 ms, which is what Attention Matching targets.

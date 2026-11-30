@@ -1,0 +1,20 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16708, decode 256, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific factual question about the text. I need to find who suggested to Prince Vasili that Anatole should Anatole marry Princess Mary Bolkonskaya.
+
+Let Anna Pavlovna Pavlovna Scherer Anna Pavlovna Scherer Anna Pavlovna Scherer Anna Pavlovna Scherer Anna Pavlovna Scherer Anna Pavlovna Scherer Anna Pavlovna Scherer Anna Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole Anatole
+```
+
+- question 36 tokens, answer 256; TTFT 1845 ms
+- decode 11.80 s = 21.61 tok/s; p50 43 ms, p95 46 ms
+- cache: hits 110707, misses 1421, evictions 797, cold 3428.32 MB (11.70 MB/tok)
+- KV +0.75 MB, end pos 16676; allocated 10.58 GB
+

@@ -1,0 +1,30 @@
+GPU: AMD Radeon RX 6700  reps=1 shapes=475k,128k,16k
+synthetic q4 KV in the engine layout; one global layer; causal pairs counted exactly
+
+500K schedule: 12.3 PFLOP of global attention over 31 chunks (8 visits)
+run69 implies 136.5 min of global attention inside a 151.7 min prefill
+
+== shape 475k : q0=475136 n_q=16384 n_keys=491520 (one global layer, 97.31 TFLOP) ==
+  data generated in 0.88 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64    59310.9     1.641      8.01 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 124.8 min, prefill 140.0 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 140.0 min (1.08x vs 151.7)
+  best: v1-old q4 BQ64 at 1.641 TFLOP/s
+
+== shape 128k : q0=114688 n_q=16384 n_keys=131072 (one global layer, 24.74 TFLOP) ==
+  data generated in 0.32 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64    11214.5     2.206     10.78 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 92.8 min, prefill 108.0 min
+  best: v1-old q4 BQ64 at 2.206 TFLOP/s
+
+== shape 16k : q0=0 n_q=16384 n_keys=16384 (one global layer, 1.65 TFLOP) ==
+  data generated in 0.17 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64      730.1     2.259     11.12 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 90.6 min, prefill 105.8 min
+  best: v1-old q4 BQ64 at 2.259 TFLOP/s
+
+No end-to-end prefill and no tok/s claim: this is one layer's attention.
+The prefill projection charges the measured non-attention minutes unchanged.

@@ -46,7 +46,7 @@ def deq_q4(raw):
 
 
 class Dump:
-    def __init__(self, dump=DUMP):
+    def __init__(self, dump=DUMP, cache=True):
         self.path = dump
         self.q = _read(os.path.join(dump, "q.bin"), np.float32).reshape(NQ, NH, D)
         self.bias = _read(os.path.join(dump, "bias.bin"), np.float32).reshape(NQ, NH, 1025)
@@ -55,16 +55,28 @@ class Dump:
         self.ntok = self.idx.shape[1]
         self.valid = np.array([np.isfinite(self.mask[t]).sum() for t in range(NQ)], np.int64)
         self.scale = 0.0883883461
-        self.K = self._load_kv("k.bin")
-        self.V = self._load_kv("v.bin")
+        self.K = self._load_kv("k.bin", "k.f32.npy", cache)
+        self.V = self._load_kv("v.bin", "v.f32.npy", cache)
 
-    def _load_kv(self, name):
+    def _load_kv(self, name, cache_name, cache):
+        cpath = os.path.join(OUT, "cache", cache_name)
+        if cache and os.path.exists(cpath):
+            return np.load(cpath, mmap_mode="r")
         raw = np.fromfile(os.path.join(self.path, name), np.uint8)
         raw = raw.reshape(self.ntok, NKV, 72)
-        out = np.empty((NKV, self.ntok, D), np.float32)
+        if not cache:
+            out = np.empty((NKV, self.ntok, D), np.float32)
+            for h in range(NKV):
+                out[h] = deq_q4(raw[:, h, :])
+            return out
+        os.makedirs(os.path.dirname(cpath), exist_ok=True)
+        arr = np.lib.format.open_memmap(cpath, mode="w+", dtype=np.float32,
+                                        shape=(NKV, self.ntok, D))
         for h in range(NKV):
-            out[h] = deq_q4(raw[:, h, :])
-        return out
+            arr[h] = deq_q4(raw[:, h, :])
+        arr.flush()
+        del arr, raw
+        return np.load(cpath, mmap_mode="r")
 
     def refs(self, t):
         """Exact dense attention on the dump's q4 K/V for one query position.

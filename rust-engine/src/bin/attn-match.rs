@@ -147,6 +147,13 @@ struct Kv {
     a: usize,
     k: Vec<f32>,
     v: Vec<f32>,
+    bias: Vec<f32>, // [head][bucket 0..=1024]
+}
+#[inline]
+fn bucket_bias(bias: &[f32], head: usize, pos: i64, j: usize) -> f32 {
+    let d = pos - j as i64;
+    let b = if d > 1024 { 1024 } else if d < 0 { 0 } else { d as usize };
+    bias[head * 1025 + b]
 }
 fn load_kv(dir: &str, a: usize) -> Kv {
     let meta = fs::read_to_string(format!("{dir}/meta.txt")).unwrap_or_default();
@@ -155,8 +162,12 @@ fn load_kv(dir: &str, a: usize) -> Kv {
         .find_map(|t| t.strip_prefix("kq_scale="))
         .and_then(|v| v.parse::<f32>().ok())
         .unwrap_or(0.0);
-    let kb = fs::read(format!("{dir}/l5_k.bin")).expect("k");
-    let vb = fs::read(format!("{dir}/l5_v.bin")).expect("v");
+    let pick = |stem: &str| {
+        let a = format!("{dir}/l5_{stem}.bin");
+        if std::path::Path::new(&a).exists() { a } else { format!("{dir}/{stem}.bin") }
+    };
+    let kb = fs::read(pick("k")).expect("k");
+    let vb = fs::read(pick("v")).expect("v");
     assert!(kb.len() >= a * NKV * 72, "k too short: {} {}", kb.len(), a * NKV * 72);
     assert_eq!(kb.len(), vb.len());
     let mut k = vec![0.0f32; NKV * a * DIM];
@@ -175,8 +186,21 @@ fn load_kv(dir: &str, a: usize) -> Kv {
             }
         }
     }
+    let bias = {
+        let b = fs::read(format!("{dir}/l5_bias.bin")).or_else(|_| fs::read(format!("{dir}/bias.bin")));
+        match b {
+            Ok(b) => {
+                let mut v = vec![0.0f32; b.len() / 4];
+                for i in 0..v.len() {
+                    v[i] = f32::from_le_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]]);
+                }
+                v
+            }
+            Err(_) => vec![0.0f32; NKV * 3 * 1025],
+        }
+    };
     eprintln!("kv: a={a} scale={scale} {:.0} MB/tensor", (k.len() * 4) as f64 / 1e6);
-    Kv { scale, a, k, v }
+    Kv { scale, a, k, v, bias }
 }
 
 fn load_qrows(dir: &str, a: usize, nrows: usize) -> (Vec<f32>, Vec<i64>, usize, i64) {
@@ -186,7 +210,28 @@ fn load_qrows(dir: &str, a: usize, nrows: usize) -> (Vec<f32>, Vec<i64>, usize, 
         .find_map(|t| t.strip_prefix("end_pos="))
         .and_then(|v| v.parse().ok())
         .unwrap_or(-1);
-    let txt = fs::read_to_string(format!("{dir}/l5_qrows.txt")).expect("qrows index");
+    let qidx = format!("{dir}/l5_qrows.txt");
+    if !std::path::Path::new(&qidx).exists() {
+        // single-shot dump (one ubatch): 128 rows at the end of the prompt
+        let qb = {
+            let b = fs::read(format!("{dir}/q.bin")).expect("q.bin");
+            let mut v = vec![0.0f32; b.len() / 4];
+            for i in 0..v.len() {
+                v[i] = f32::from_le_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]]);
+            }
+            v
+        };
+        let nt = qb.len() / (NH * DIM);
+        let nkv = meta
+            .split_whitespace()
+            .find_map(|t| t.strip_prefix("n_kv="))
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(nt as i64);
+        let pos: Vec<i64> = (0..nt).map(|i| nkv - nt as i64 + i as i64).collect();
+        eprintln!("qrows: single-shot dump, {nt} rows, positions {}..{}", pos[0], pos[nt - 1]);
+        return (qb, pos, nt, nkv - 1);
+    }
+    let txt = fs::read_to_string(&qidx).expect("qrows index");
     let mut all: Vec<i64> = Vec::new();
     for line in txt.lines() {
         let f: Vec<i64> = line.split_whitespace().filter_map(|x| x.parse().ok()).collect();
@@ -198,7 +243,7 @@ fn load_qrows(dir: &str, a: usize, nrows: usize) -> (Vec<f32>, Vec<i64>, usize, 
         }
     }
     let gtotal = all.len();
-    let lo = a as i64 + 1088;
+    let lo = a as i64 + 1024;
     let cand: Vec<(usize, i64)> = all
         .iter()
         .enumerate()
@@ -260,11 +305,12 @@ fn main() {
     let perq_rows = geti("PERQ_ROWS", 2000);
     let fit_mod = geti("FIT_MOD", 5);
     let fit_rem = geti("FIT_REM", 3);
+    let fitcap = geti("FITCAP", usize::MAX);
 
     let (qq, pos, gtotal, end_pos) = load_qrows(dir, a_keys, nrows);
     let kv = load_kv(dir, a_keys);
     let n = pos.len();
-    assert!(n > 200);
+    assert!(n >= 32, "need at least 32 reference queries, got {n}");
 
     let mut is_fit = vec![false; n];
     for i in 0..n {
@@ -290,6 +336,8 @@ fn main() {
                 let sel_rows = &sel_rows;
                 let qq = &qq;
                 let kvk = &kv.k;
+                let kvb = &kv.bias;
+                let posr = &pos;
                 let scale = kv.scale;
                 s.spawn(move || {
                     let mut sbuf = vec![0.0f32; a_keys];
@@ -298,16 +346,26 @@ fn main() {
                             let qh = &qq[(ri * NH + h * 3 + j3) * DIM..][..DIM];
                             let kb = &kvk[h * a_keys * DIM..][..a_keys * DIM];
                             let mut mx = f32::NEG_INFINITY;
+                            let p = posr[ri];
+                            let head = h * 3 + j3;
                             for j in 0..a_keys {
-                                let x = scale * dot128(&kb[j * DIM..][..DIM], qh);
+                                let x = scale * dot128(&kb[j * DIM..][..DIM], qh)
+                                    + bucket_bias(kvb, head, p, j);
                                 sbuf[j] = x;
                                 if x > mx {
                                     mx = x;
                                 }
                             }
                             let off = j3 * a_keys;
+                            // normalise per query: summing raw exp(s-max) is dominated by
+                            // diffuse queries, and then the set is tuned to the wrong ones
+                            let mut z = 0.0f64;
                             for j in 0..a_keys {
-                                mh[off + j] += fexp(sbuf[j] - mx) as f64;
+                                z += fexp(sbuf[j] - mx) as f64;
+                            }
+                            let iz = 1.0 / z.max(1e-30);
+                            for j in 0..a_keys {
+                                mh[off + j] += fexp(sbuf[j] - mx) as f64 * iz;
                             }
                         }
                     }
@@ -324,11 +382,23 @@ fn main() {
                 sc[j] += mass[(h * 3 + j3) * a_keys + j];
             }
         }
+        // mass is the primary key; the tie-break is the value itself, so nothing to do
         let mut idx: Vec<u32> = (0..a_keys as u32).collect();
         idx.sort_unstable_by(|&x, &y| sc[y as usize].partial_cmp(&sc[x as usize]).unwrap());
         urank.push(idx);
     }
     mass.clear();
+    {
+        let mut seen = 0usize;
+        for i in 0..n {
+            if is_fit[i] {
+                seen += 1;
+                if seen > fitcap {
+                    is_fit[i] = false;
+                }
+            }
+        }
+    }
     let umax = unions.iter().cloned().fold(0.0f64, f64::max);
     let tmax = ((umax * a_keys as f64).round() as usize).max(8).min(a_keys);
     eprintln!("selection: {tmax} keys/head at union {umax}");
@@ -408,6 +478,8 @@ fn main() {
                 let cids_h = &cids[h];
                 let kvk = &kv.k[h * a_keys * DIM..][..a_keys * DIM];
                 let kvv = &kv.v[h * a_keys * DIM..][..a_keys * DIM];
+                let kvb = &kv.bias;
+                let posr = &pos;
                 let scale = kv.scale;
                 s.spawn(move || {
                     let mut sbuf = vec![0.0f32; a_keys];
@@ -418,8 +490,11 @@ fn main() {
                         for j3 in 0..3 {
                             let qh = &qq[(ri * NH + h * 3 + j3) * DIM..][..DIM];
                             let mut mx = f32::NEG_INFINITY;
+                            let p = posr[ri];
+                            let head = h * 3 + j3;
                             for j in 0..a_keys {
-                                let x = scale * dot128(&kvk[j * DIM..][..DIM], qh);
+                                let x = scale * dot128(&kvk[j * DIM..][..DIM], qh)
+                                    + bucket_bias(kvb, head, p, j);
                                 sbuf[j] = x;
                                 if x > mx {
                                     mx = x;
@@ -503,6 +578,7 @@ fn main() {
         let mut bcnt = 0usize;
         for h in 0..NKV {
             let mut bh = vec![0.0f32; tmax];
+            let _ = &bh;
             let mut chv = vec![0.0f32; tmax * DIM];
             let nf = nfit as f64;
             for c in 0..nch {
@@ -523,8 +599,18 @@ fn main() {
                     for (j, &q) in keep.iter().enumerate() {
                         mat[i * m + j] = mat0[p * tt + q];
                     }
-                    mat[i * m + i] += lam_b * nf;
-                    rhs[i] = at0[p] + lam_b * nf;
+                    rhs[i] = at0[p];
+                }
+                // ridge relative to the Gram trace: an absolute ridge either freezes the
+                // fit (lambda >> trace) or lets it run wild (lambda << trace)
+                let mut tr = 0.0f64;
+                for i in 0..m {
+                    tr += mat[i * m + i];
+                }
+                let lam_b_eff = lam_b * tr / m as f64 + 1e-12;
+                for i in 0..m {
+                    mat[i * m + i] += lam_b_eff;
+                    rhs[i] += lam_b_eff;
                 }
                 if solve_spd(&mut mat, m, &mut rhs, 1) {
                     for i in 0..m {
@@ -537,22 +623,32 @@ fn main() {
                     for (j, &q) in keep.iter().enumerate() {
                         mat2[i * m + j] = x[i] * mat0[p * tt + q] * x[j];
                     }
-                    mat2[i * m + i] += lam_v * nf;
                     let key = c * chunk + rl[h][cr[p] as usize] as usize;
                     for d in 0..DIM {
-                        rhs2[i * DIM + d] = x[i] * xy0[p * DIM + d]
-                            + lam_v * nf * kv.v[h * a_keys * DIM + key * DIM + d] as f64;
+                        rhs2[d * m + i] = x[i] * xy0[p * DIM + d];
+                    }
+                }
+                let mut tr2 = 0.0f64;
+                for i in 0..m {
+                    tr2 += mat2[i * m + i];
+                }
+                let lam_v_eff = lam_v * tr2 / m as f64 + 1e-12;
+                for i in 0..m {
+                    mat2[i * m + i] += lam_v_eff;
+                    for d in 0..DIM {
+                        let key = c * chunk + rl[h][cr[keep[i]] as usize] as usize;
+                        rhs2[d * m + i] += lam_v_eff * kv.v[h * a_keys * DIM + key * DIM + d] as f64;
                     }
                 }
                 if solve_spd(&mut mat2, m, &mut rhs2, DIM) {
                     for (i, &p) in keep.iter().enumerate() {
                         let g = cr[p] as usize;
                         let b = (x[i].ln()) as f32;
-                        beta[h][g] = b;
+                        bh[g] = b;
                         babs += b.abs() as f64;
                         bcnt += 1;
                         for d in 0..DIM {
-                            chv[g * DIM + d] = rhs2[i * DIM + d] as f32;
+                            chv[g * DIM + d] = rhs2[d * m + i] as f32;
                         }
                     }
                 }
@@ -583,7 +679,8 @@ fn main() {
                 let mut mx = f32::NEG_INFINITY;
                 for g in 0..nret {
                     let key = rk[h][g] as usize * chunk + rl[h][g] as usize;
-                    let s = kv.scale * dot128(&kv.k[h * a_keys * DIM + key * DIM..][..DIM], qh);
+                    let s = kv.scale * dot128(&kv.k[h * a_keys * DIM + key * DIM..][..DIM], qh)
+                        + bucket_bias(&kv.bias, h * 3 + j3, pos[ri], key);
                     sr[g] = s;
                     if s > mx {
                         mx = s;
@@ -684,7 +781,8 @@ fn main() {
                             let off = j3 * a_keys;
                             for j in 0..a_keys {
                                 let s =
-                                    kv.scale * dot128(&kv.k[h * a_keys * DIM + j * DIM..][..DIM], qh);
+                                    kv.scale * dot128(&kv.k[h * a_keys * DIM + j * DIM..][..DIM], qh)
+                                        + bucket_bias(&kv.bias, h * 3 + j3, pos[ri], j);
                                 sc3[off + j] = s;
                                 if s > mx[j3] {
                                     mx[j3] = s;
@@ -734,7 +832,9 @@ fn main() {
                                         continue;
                                     }
                                     let kb = &ksum[(h * nch + c) * DIM..][..DIM];
-                                    let ec = fexp(kv.scale * dot128(kb, qh) / ccnt[h * nch + c] - mx[j3])
+                                    let ec = fexp(kv.scale * dot128(kb, qh) / ccnt[h * nch + c]
+                                        + bucket_bias(&kv.bias, h * 3 + j3, pos[ri], c * chunk)
+                                        - mx[j3])
                                         as f64
                                         * tail_lam;
                                     // residual = chunk V sum minus the picked part

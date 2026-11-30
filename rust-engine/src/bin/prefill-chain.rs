@@ -3768,8 +3768,67 @@ fn cpu_attention_rows(
     out
 }
 
-fn test_ffn_layer(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {
-    let f = load_ffn(g, il, true)?.ok_or_else(|| anyhow::anyhow!("blk.{il}: no supported FFN"))?;
+/// The same attention arithmetic with K/V read from f32 rows instead of the q4
+/// cache. This is the "infinite precision storage" reference for the probe:
+/// kf/vf are [token][kv head][128], the layout of dkc/dvr, and may be in either
+/// the rotated or the model basis. Output stays in the input basis.
+fn cpu_attention_rows_f32(
+    q: &[f32], r: &[f32], sink: &[f32], kf: &[f32], vf: &[f32],
+    kv_rows: usize, q0: usize, nq: usize, window: u32, alpha: f32, rel_bias: &[f32],
+) -> Vec<f32> {
+    let mut out = vec![0.0f32; nq * NH * HD];
+    for qi in 0..nq {
+        let pos = q0 + qi;
+        let tau = tau_of(pos, alpha);
+        for h in 0..NH {
+            let kvh = h / (NH / NKV);
+            let mut scores = Vec::new();
+            let mut keys = Vec::new();
+            for s in 0..=pos {
+                if window > 0 && pos - s >= window as usize { continue; }
+                let kvec = &kf[s * kv_rows + kvh * HD..][..HD];
+                let mut sc = 0.0f64;
+                for c in 0..HD { sc += q[(qi * NH + h) * HD + c] as f64 * kvec[c] as f64; }
+                sc *= 1.0 / (HD as f64).sqrt();
+                let dd = (pos - s).min(EXTENT as usize);
+                if dd < EXTENT as usize {
+                    for j in 0..NREL { sc += rel_bias[j + NREL * dd] as f64 * r[(qi * NH + h) * NREL + j] as f64; }
+                }
+                scores.push(sc * tau);
+                keys.push(s);
+            }
+            let m = scores.iter().fold(sink[qi * NH + h] as f64, |a, b| a.max(*b));
+            let mut den = (sink[qi * NH + h] as f64 - m).exp();
+            for s in &scores { den += (s - m).exp(); }
+            for (i, sc) in scores.iter().enumerate() {
+                let p = (sc - m).exp() / den;
+                let vvec = &vf[keys[i] * kv_rows + kvh * HD..][..HD];
+                for c in 0..HD { out[(qi * NH + h) * HD + c] += (p * vvec[c] as f64) as f32; }
+            }
+        }
+    }
+    out
+}
+
+fn rel_pair(a: &[f32], b: &[f32]) -> f64 {
+    let mut num = 0.0f64;
+    let mut den = 0.0f64;
+    for (x, y) in a.iter().zip(b.iter()) {
+        let d = *x as f64 - *y as f64;
+        num += d * d;
+        den += (*y as f64) * (*y as f64);
+    }
+    (num / den.max(1e-300)).sqrt()
+}
+
+fn pctl(mut v: Vec<f64>, p: f64) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    if v.is_empty() { return 0.0; }
+    let i = ((v.len() - 1) as f64 * p).round() as usize;
+    v[i]
+}
+
+fn test_ffn_layer(gpu: &Gpu, g: &Gguf, il: usize) -> Result<()> {    let f = load_ffn(g, il, true)?.ok_or_else(|| anyhow::anyhow!("blk.{il}: no supported FFN"))?;
     println!("blk.{il} FFN gu_type={} down_type={}", f.gu.ty, f.down.ty);
     let m = 16usize;
     let mut dfn = vec![0.0f32; m * 2304];
@@ -4109,6 +4168,106 @@ fn main() -> Result<()> {
         let w64: Vec<f64> = want.iter().map(|v| *v as f64).collect();
         let (ba, _, bcos) = diff(&a8, &w64);
         println!("global l5 boundary 8 queries @ {q0}: max_abs={ba:.3e} cos={bcos:.9}  {}", if ba < 5e-3 && bcos > 0.999 { "PASS" } else { "FAIL" });
+        return Ok(());
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--probe-q4") {
+        // Engine-side storage-error probe: compare the engine's q4 cache
+        // against an f32 attention over the same post-norm K/V, with the same
+        // queries. Also builds the direct (unrotated) q4 cache from the same
+        // data, so the WHT and direct errors are measured on one instrument.
+        let li: usize = args.get(pos + 1).and_then(|s| s.parse().ok()).unwrap_or(5);
+        let nq: usize = args.iter().position(|a| a == "--probe-nq")
+            .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(32);
+        let xs0 = if let Some(ids) = &ids { load_x_ids(&g, t_embd, &tok_norm, &ids[..chunk], eps)? } else { load_x(&g, t_embd, &tok_norm, 1000, chunk, eps)? };
+        gpu.upload(&chain.acts.x0, &f32_bytes(&xs0))?;
+        chain.zero_state(&gpu, chunk)?;
+        chain.clear_hist(&gpu)?;
+        for l in 0..=li { chain.run_layer(&gpu, l, chunk, 0, chunk, false)?; }
+        let l = &chain.layers[li];
+        let cap = (l.kcache.size / (NKV as u64 * 80)) as usize;
+        let kb = gpu.download(&l.kcache, l.kcache.size)?;
+        let vb = gpu.download(&l.vcache, l.vcache.size)?;
+        let kf = dl_f32(&gpu, &chain.acts.dkc, chunk * NKV_ROWS)?;
+        let vf = dl_f32(&gpu, &chain.acts.dvr, chunk * NKV_ROWS)?;
+        let q0 = chunk - nq;
+        let q = bytes_to_f32(&gpu.download_range(&chain.acts.dqc, (q0 * NQ_ROWS * 4) as u64, (nq * NQ_ROWS * 4) as u64)?);
+        let r = bytes_to_f32(&gpu.download_range(&chain.acts.drc, (q0 * NREL_ROWS * 4) as u64, (nq * NREL_ROWS * 4) as u64)?);
+        let s = bytes_to_f32(&gpu.download_range(&chain.acts.dsink, (q0 * NH * 4) as u64, (nq * NH * 4) as u64)?);
+        let a = bytes_to_f32(&gpu.download_range(&chain.acts.dattn, (q0 * NQ_ROWS * 4) as u64, (nq * NQ_ROWS * 4) as u64)?);
+        let rel_bias = &chain.specs[li].rel_bias;
+        let ref_wht = cpu_attention_rows_f32(&q, &r, &s, &kf, &vf, NKV_ROWS, q0, nq, 0, TAU_ALPHA, rel_bias);
+        let out_wht = cpu_attention_rows(&q, &r, &s, &kb, &vb, cap, q0, nq, 0, TAU_ALPHA, rel_bias);
+        // Direct path: undo the rotation on the same post-norm f32 rows.
+        let mut qu = q.clone(); if wht_on() { wht_rows(&mut qu); }
+        let mut ku = kf.clone(); if wht_on() { wht_rows(&mut ku); }
+        let mut vu = vf.clone(); if wht_on() { wht_rows(&mut vu); }
+        let ref_dir = cpu_attention_rows_f32(&qu, &r, &s, &ku, &vu, NKV_ROWS, q0, nq, 0, TAU_ALPHA, rel_bias);
+        let kq = q4_quantize(&ku);
+        let vq = q4_quantize(&vu);
+        let mut kc = vec![0u8; NKV * chunk * 80];
+        let mut vc = vec![0u8; NKV * chunk * 80];
+        for t in 0..chunk {
+            for kv in 0..NKV {
+                let src = (t * NKV + kv) * 80;
+                let dst = (kv * chunk + t) * 80;
+                kc[dst..dst + 80].copy_from_slice(&kq[src..src + 80]);
+                vc[dst..dst + 80].copy_from_slice(&vq[src..src + 80]);
+            }
+        }
+        let out_dir = cpu_attention_rows(&qu, &r, &s, &kc, &vc, chunk, q0, nq, 0, TAU_ALPHA, rel_bias);
+        // The engine cache must be q4 of the dumped f32 rows (0 mismatches
+        // means the write path is the quantiser + rotation, not something else).
+        let kcheck = q4_quantize(&kf);
+        let vcheck = q4_quantize(&vf);
+        let mut mism = 0usize;
+        for t in 0..chunk {
+            for kv in 0..NKV {
+                let src = (t * NKV + kv) * 80;
+                let dst = (kv * cap + t) * 80;
+                mism += (0..80).filter(|&i| kb[dst + i] != kcheck[src + i]).count();
+                mism += (0..80).filter(|&i| vb[dst + i] != vcheck[src + i]).count();
+            }
+        }
+        let mut ew = Vec::with_capacity(nq * NH);
+        let mut ed = Vec::with_capacity(nq * NH);
+        let mut ew_h = vec![0.0f64; NH];
+        let mut ed_h = vec![0.0f64; NH];
+        let mut cos_w = 0.0f64;
+        let mut na = 0.0f64;
+        let mut nb = 0.0f64;
+        for qi in 0..nq {
+            for h in 0..NH {
+                let o = (qi * NH + h) * HD;
+                let e_w = rel_pair(&out_wht[o..o + HD], &ref_wht[o..o + HD]);
+                let e_d = rel_pair(&out_dir[o..o + HD], &ref_dir[o..o + HD]);
+                ew.push(e_w);
+                ed.push(e_d);
+                ew_h[h] += e_w;
+                ed_h[h] += e_d;
+                for c in 0..HD {
+                    cos_w += out_wht[o + c] as f64 * ref_wht[o + c] as f64;
+                    na += (out_wht[o + c] as f64).powi(2);
+                    nb += (ref_wht[o + c] as f64).powi(2);
+                }
+            }
+        }
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let (amax, _arel, acos) = diff(&a, &out_wht.iter().map(|v| *v as f64).collect::<Vec<_>>());
+        println!("== probe-q4 layer {li}, {nq} queries @ {chunk}, {} pairs ==", nq * NH);
+        println!("  cache vs q4(f32 post-norm): {mism} bytes differ");
+        println!("  WHT q4 vs f32: mean {:.2}%  p50 {:.2}%  p90 {:.2}%  p99 {:.2}%  worst {:.2}%  cos {:.9}",
+            100.0 * mean(&ew), 100.0 * pctl(ew.clone(), 0.50), 100.0 * pctl(ew.clone(), 0.90),
+            100.0 * pctl(ew.clone(), 0.99), 100.0 * ew.iter().cloned().fold(0.0, f64::max),
+            cos_w / (na.sqrt() * nb.sqrt()).max(1e-30));
+        println!("  direct q4 vs f32: mean {:.2}%  p50 {:.2}%  p90 {:.2}%  p99 {:.2}%  worst {:.2}%",
+            100.0 * mean(&ed), 100.0 * pctl(ed.clone(), 0.50), 100.0 * pctl(ed.clone(), 0.90),
+            100.0 * pctl(ed.clone(), 0.99), 100.0 * ed.iter().cloned().fold(0.0, f64::max));
+        let hw: Vec<String> = ew_h.iter().map(|v| format!("{:.2}", 100.0 * v / nq as f64)).collect();
+        let hd: Vec<String> = ed_h.iter().map(|v| format!("{:.2}", 100.0 * v / nq as f64)).collect();
+        println!("  per-head WHT mean %: {}", hw.join(" "));
+        println!("  per-head direct mean %: {}", hd.join(" "));
+        println!("  dattn vs inverse(WHT q4): max_abs {amax:.3e} cos {acos:.9}");
         return Ok(());
     }
 

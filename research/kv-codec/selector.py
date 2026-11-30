@@ -36,7 +36,13 @@ def kmeans(X, k, iters=20, seed=0, sample=16384):
     if X.shape[0] > sample:
         X = X[rng.choice(X.shape[0], sample, replace=False)]
     X = np.ascontiguousarray(X, np.float32)
-    C = X[rng.choice(X.shape[0], k, replace=False)].copy()
+    C = np.empty((k, X.shape[1]), np.float32)
+    C[0] = X[rng.integers(X.shape[0])]
+    d2 = ((X - C[0]) ** 2).sum(1)
+    for i in range(1, k):
+        p = d2 / max(d2.sum(), 1e-30)
+        C[i] = X[rng.choice(X.shape[0], p=p)]
+        d2 = np.minimum(d2, ((X - C[i]) ** 2).sum(1))
     for _ in range(iters):
         c2 = (C * C).sum(1)
         lab = np.empty(X.shape[0], np.int32)
@@ -124,16 +130,18 @@ def eval_pipeline(d, outs, score_fn, tag, fs, lam=LAM, tail=True, tlist=None, ve
                 U = np.zeros(n, bool)
                 for j3 in range(3):
                     U[np.argpartition(-SS[kv, j3], k - 1)[:k]] = True
-                res[f]["unions"].append(U.sum() / n)
+                idxU = np.flatnonzero(U)
+                VU = np.asarray(d.V[kv, idxU, :])       # [|U|,128], compact copy
+                res[f]["unions"].append(len(idxU) / n)
                 for j3 in range(3):
-                    wf = W[kv, j3] * U
-                    den = wf.sum()
-                    num = wf @ d.V[kv, :n]
+                    w = W[kv, j3][idxU]
+                    den = w.sum()
+                    num = w @ VU
                     if tail:
                         e = np.exp(d.scale * (q[kv, j3] @ kbar[kv]) +
                                    d.bias[t, kv * 3 + j3, 1024] - m[kv, j3, 0])
-                        num = num + lam * e * (sumv[kv] - U.astype(np.float32) @ d.V[kv, :n])
-                        den = den + lam * e * (n - U.sum())
+                        num = num + lam * e * (sumv[kv] - VU.sum(0))
+                        den = den + lam * e * (n - len(idxU))
                     res[f]["errs"].append(relerr(num / den, outs[t, kv, j3]))
     out = []
     for f in fs:
@@ -159,17 +167,13 @@ def make_pq_scorer(d, W, Wi, mu, sks, codes, rots=None):
             luts_kv = []
             for j3 in range(3):
                 q = d.q[t, kv * 3 + j3, :]
-                qt = Wi[kv] @ q
-                if rots is not None:
-                    qt = rots[kv] @ qt
+                qt0 = Wi[kv] @ q
+                qt = rots[kv] @ qt0 if rots is not None else qt0
                 dim = D // sks[kv].nsplit
                 lut = np.empty((sks[kv].nsplit, sks[kv].k), np.float32)
                 for sp in range(sks[kv].nsplit):
                     lut[sp] = sks[kv].cent[sp] @ qt[sp * dim:(sp + 1) * dim]
-                if rots is None:
-                    lut_extra = (W[kv] @ mu[kv]) @ qt
-                else:
-                    lut_extra = (W[kv] @ mu[kv]) @ qt  # mean term is constraint-free
+                lut_extra = (W[kv] @ mu[kv]) @ qt0
                 luts_kv.append((lut, lut_extra))
             luts.append(luts_kv)
         lut_cache[key] = luts
