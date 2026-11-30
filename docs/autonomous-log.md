@@ -5903,6 +5903,42 @@ is not bit-exact: its 500K greedy transcript diverges from two-pass at word 9
 running at the full 5.10 GB bank; the gate is >=9/10 and not below two-pass on
 any seed.
 
+## 12:40 - spec-verify is a 1.39x multiplier, not the 50 path [M/P]
+
+Design in `docs/spec-verify.md` (commit `abf46dc`), with three CPU scripts.
+The k=4 pass is **73 ms [P]**, not the 55-60 the earlier arithmetic assumed:
+
+| term | m=1 | k=4 |
+|---|---:|---:|
+| attention | 24.5 | 23-28 (KV read once, but QK+AV 49->196 GFLOP; ALU crossover k~6) |
+| FFN control | 12.0 | 12.0 (96 single-WG preflights, per token) |
+| FFN experts | 10.4 | 13-16 (routing per token: 0.86 -> 2.07 GB) |
+| dense/loop | 11.9 | 11.9 (needs the 4-accumulator GEMV) |
+| head | 2.0 | 2.5-4 batched |
+| copies+norms | 6.2 | 6.4 |
+
+Acceptance measured on 8,791 real generated QA tokens: **1.46 tokens/pass**
+(n=2 suffix copy), **1.728 cheating oracle** (sees the whole 500K context),
+1.196 prose. 73 ms / 1.46 = 50 ms = **20.0 tok/s (1.39x)**, not 36 or 55.
+
+50 tok/s needs **2.65 tokens/pass at 73 ms**, or 2.0 at 60 ms - beyond the
+oracle. The prefill graph cannot run the pass at all: `run_chunk` re-uploads
+7.2 GB of packed experts (11.2 s per 16K chunk) and writes a 2.6 GB checkpoint
+per chunk, so an m=4 pass through it costs 20-30 s. The verify must live in
+`serve-500k::record_token` with the resident bank, and both m=4 launch traps
+(`prefill_gemm` and `attn_prefill2` collapse to 24 WGs) need the split-K/QPT
+kernel. Rollback is free: absolute-address KV overwrite, 64 rows of SWA slack,
+1.9 MB of conv history (0.02 ms).
+
+Composed with fused (-7) and SWA (-0.93): 70 / 1.46 = 48 ms = **20.8 tok/s
+[P]**. The weight bound remains: 2.81 GB at 140 GB/s = 20.1 ms with zero KV and
+zero overhead; the non-amortizing terms keep any real pass at 60-73 ms.
+
+Under the fixed constraints (same model, no further quantization) every
+available mechanism is now measured. The next representation must change the
+2.81 GB: a trained draft 2.5-3x better than the oracle, a smaller model, or
+relaxing the quantisation constraint. None exists on this box today.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
