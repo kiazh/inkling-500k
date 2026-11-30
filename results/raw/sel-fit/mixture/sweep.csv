@@ -20,3 +20,6 @@ alpha,query,union_pool,union_all,err_pct,cos,p_tail,margin_ratio,log
 0.4,ans-t3000,12.28,12.46,6.073,0.998298,0.0948,1.6854,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-ans-t3000.log
 0.4,ans-t4000,13.02,13.20,8.647,0.996342,0.1489,2.8790,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a04-ans-t4000.log
 0.5,doc-t0,12.96,13.14,4.750,0.998937,0.0444,1.4778,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-doc-t0.log
+0.5,ans-t1500,12.42,12.60,5.451,0.998565,0.1068,4.5144,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-ans-t1500.log
+0.5,ans-t3000,12.23,12.41,23.527,0.973288,0.0964,1.6976,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-ans-t3000.log
+0.5,ans-t4000,13.09,13.26,9.138,0.995916,0.1513,2.9267,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a05-ans-t4000.log
