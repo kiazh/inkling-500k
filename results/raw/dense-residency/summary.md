@@ -35,7 +35,7 @@ Allocation ledger (same binary, `INKLING_MAT_LOG=1`, `--dense-info`):
 | `h2d-2tok.err` | full stderr: chain/checkpoint/total H2D, per-step deltas, cache counters, logits hashes |
 | `h2d-2tok.out` | stdout (empty metrics) |
 | `h2d-2tok.txt` | transcript of the 2 decoded tokens |
-| `matlog.err` | one `mat` line per `MatGpu::new` (392 allocations) + dense total |
+| `matlog.err` | one `mat` line per `MatGpu::new` (392 allocations, all `memtype 0 device_local true`) + dense total |
 | `driver.log` | claim/wait/release timestamps (one co-tenant, waited for, not killed) |
 
 ## Measured
@@ -64,3 +64,7 @@ Measured: 0 B.
 Output check: probe vs pre-probe binary, same checkpoint:
 step 0 `4cefdaa735d806d6` argmax 25; step 24 `f0d57b54b4086a42` argmax 171960.
 Identical in both builds.
+
+Memory-type control (added after the first commit): every one of the 392
+MatGpu allocations prints `memtype 0 device_local true`. The ledger is not a
+bucket inference; each dense matrix names its own heap.
