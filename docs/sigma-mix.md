@@ -153,6 +153,11 @@ are conservative. See table 4.1.
 **This is the split reconstructed and used for the primary table.** The six
 answer tokens plus `doc-t0` are the only queries that were never in any fit.
 
+Note that the 9.3 audit predates both protocols: its `Sigma_q(A)` and
+`Sigma_q(D)` fits had **no skip at all**, so the scored token was in the fit.
+The six-token protocol is the first held-out one; the mixture script's
+four-token hold was a proxy design check, not the engine audit.
+
 ### 3.2 The wider hold used for the position sweep
 
 A per-position table over `t=0..5000` cannot use a fit that contains those
