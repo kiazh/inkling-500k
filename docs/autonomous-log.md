@@ -3658,3 +3658,66 @@ Verified on a clean worktree at f0d8501, one single-shot prefill per length:
 
 The ring code is correct; `window_copy.comp`, `attn_window.comp` and the ring
 gating were not changed.
+
+---
+
+## 2026-11-29 - Ports on the real KV: 4 bits is the floor, WHT is a 33% quality win, Quest pages lose
+
+**Validity first: our analyzers read q4_0 nibbles wrong.** Every analyzer before
+`attn-ports` decoded q4_0 as dims `2j, 2j+1`; llama.cpp stores dim `j` and dim `j+16`. A
+20,063-block re-encode test of the dump against itself reproduces the stored bytes
+**100.0000%** under the standard layout and **0.0000%** under the old one, and the stored
+scale equals `max_signed / -8` in 100.0000% of blocks (`results/raw/ports/layout-check.txt`).
+So K and V were permuted inside every 32-value block while Q was not. That is an isometry of
+the score problem (a consistent K/V permutation is a permuted query), so the selection
+statistics were valid but not the model's own dims. Re-measured: exact per-head top-25% is
+**1.27% at 44.08% union** (was 1.22% / 49.36%), pq88w top-10% is **4.56% at 20.84%** (was
+4.82% / 23.05%). The quality claim survives and improves; **the union was overstated by
+2.2-5.3 points**. `read-sparse.md` and `read-selector.md` now carry a correction notice.
+
+**Bit depth: 4 bits is the floor at 128K on this model.** K isolated, V exact, 100% union:
+q8 0.15%, q4 2.30%, q3 **7.07%** (best axis), q2 **10.89%** (best, asymmetric + per-channel).
+V isolated: q4 1.67%, q3 4.74%, q2 12.45%. Joint: q4 3.35%, q3 9.55%, q2 21.8%. The
+whole-pipeline gate is 4.82%; 3-bit K alone exceeds it before V is quantised. The published
+anchors (KVQuant +0.07 PPL at 3-bit, KIVI -0.76 GSM8K at 2-bit) are 4K-13K; no 500K 2-bit
+evidence exists anywhere. 5 bits/value is not waste, it is the last depth that keeps the
+output. Every depth cut trades 20-45% of the bytes for 2.5-3x the error.
+
+**KIVI's axis: the K half is wrong for us, the V half does not survive the union.** At equal
+bytes and 4 bits, K per-block-32 **2.30%** vs per-channel **3.50%** (1.5x, stable at 8 bits).
+Mechanism measured: channel energy is near-uniform (top 1% of dims = 2.6%, uniform would be
+1%), so there are no per-channel outliers; what exists is a per-(token, 32-dim block)
+magnitude with a 10.3% CV, which a per-block scale captures and a per-channel scale cannot.
+V per-token wins the dense average (1.67 vs 2.07) but **loses in the union** (6.40 vs 5.69 at
+20.8%), because the union renormalisation weights the top keys and their individual V error
+survives. Keep the current axes.
+
+**WHT rotation is the one port that pays, and it pays in quality.** On a new f16 dump
+(`results/raw/kv16-16k`, 16,160 keys, 96 queries) a per-(token, KV head) orthonormal
+Hadamard before the existing q4_0 /8 quantiser takes dense error from **8.14% to 5.44% at the
+same 144 B/key** (cos 0.99662 -> 0.99811, p99 21.37 -> 16.58), and the end-to-end pq88w
+pipeline at a 21.3% union from **10.06% to 8.17%**. Read cost is one 128x128 matvec per
+query head and one per output, zero bytes. Proofs: H(H(x))=x to 7.15e-7 on f32; q4_0
+encode->dequant->encode 0/16,384 blocks differ; the layout check above. It does not buy a
+bit (WHT+q3 11.94% at 112 B). This confirms `ports-flint.md` independently and larger.
+
+**Quest page criticality loses on both axes.** Page 16, exact per-channel min/max, 32 B/key
+(4x pq88w): **12.55% at an 18.85% page union** vs pq88w 4.56% at 20.84%; recall of the true
+top-10% 0.210 vs 0.600. Page 64 with int8 metadata (4 B/key, half of pq88w) is still 14.68%.
+Int8 changes nothing, and computing only the top-f keys inside the pages changes nothing, so
+the loss is the bound's looseness, not precision or granularity. The "matches at 1/16th of
+the metadata" hypothesis is false by 14x.
+
+**The binding term moved.** Against f16, q4 storage alone costs 8.14% and pq88w selection
+4.56%; at a 21% union the total is 10.06% and the WHT takes it to 8.17%. Selector work is
+capped at ~4 points; storage work just bought 2.7. The smallest representation that holds
+the quality: pq88w (8 B/key, 2.02 ms) + WHT q4 (144 B/key, 4.75 ms at 20.84% union) = 4.56%
+selection / 8.17% end to end, 6.8 ms attention.
+
+**Specified, not run** (both need the card): a 32K PPL gate for 3-bit (`-ctk q3_K -ctv q3_K`
+vs `q4_0`, gate <= +0.5%; the measurement predicts it fails), and the expert-pin
+calibration, which is blocked on one sampled-routing trace - the existing trace is 316
+tokens, greedy. Routing bias: do not build, maya's 0.1 costs 0.030 KL against our 0.01 gate.
+
+Docs: `docs/ports-kv.md`, `docs/kv-wht.md`. Analyzer: `rust-engine/src/bin/attn-ports.rs`.
+Raw: `results/raw/ports/`. Stats: `scripts/kv-axis-stats.py`.

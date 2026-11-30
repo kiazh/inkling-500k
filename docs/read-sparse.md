@@ -1,3 +1,14 @@
+> **Correction 2026-11-29 (q4_0 nibble order).** Every analyzer before `attn-ports` decoded
+> q4_0 nibbles as dims `2j, 2j+1`; llama.cpp's layout is `j, j+16`. A 20,063-block
+> re-encode test reproduces the dump byte-for-byte under the standard layout (100.0000%)
+> and never under the old one (0.0000%), so the old dequant permuted the 128 head dims
+> inside every 32-value block of K and V while leaving Q unpermuted. Re-measured on the same
+> dump with the correct layout: per-head exact top-25% is **1.27% at 44.08% union** (was
+> 1.22% at 49.36%) and top-10% is **3.41% at 20.66% union** (was 3.36% at 23.06%). The error
+> curve survives; **the union was overstated by 2.4-5.3 points**, so every bytes/token
+> figure below that uses 49.36% should use 44.08%. The permuted numbers were statistically
+> valid (a consistent K/V permutation is equivalent to a permuted query) but were not the
+> model's own dims. See `docs/ports-kv.md` and `results/raw/ports/layout-check.txt`.
 # Read-side KV selector: measured union, gate pass, and the scan that eats it
 
 Status: offline CPU analysis on the real 128K dump (`results/raw/sparse-128k-final/dump`,
@@ -316,3 +327,4 @@ Runtime ~81 s on the i7-8700, 6 threads, CPU only. The dump itself is not commit
 - Analyzer: `rust-engine/src/bin/attn-readsel.rs`.
 - Prior anchors: `docs/sparse-kv.md`, `docs/novel-kv.md`,
   `results/raw/sparse-kv/`, `results/raw/novel-kv/`.
+

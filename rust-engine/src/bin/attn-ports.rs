@@ -86,11 +86,14 @@ fn half_to_f32(h: u16) -> f32 {
 }
 #[inline]
 fn deq_block(src: &[u8], out: &mut [f32]) {
+    // llama.cpp q4_0: byte j carries dim j in the low nibble and dim j+16 in the
+    // high nibble (not 2j / 2j+1). attn-readsel/select2/ports used 2j/2j+1, which
+    // permutes the 128 head dims inside each 32-value block.
     let d = half_to_f32(u16::from_le_bytes([src[0], src[1]]));
     for j in 0..16 {
         let b = src[2 + j];
-        out[2 * j] = d * (((b & 0xF) as i32) - 8) as f32;
-        out[2 * j + 1] = d * (((b >> 4) as i32) - 8) as f32;
+        out[j] = d * (((b & 0xF) as i32) - 8) as f32;
+        out[j + 16] = d * (((b >> 4) as i32) - 8) as f32;
     }
 }
 
@@ -432,27 +435,42 @@ impl Dump {
         let meta = fs::read_to_string(format!("{dir}/meta.txt")).unwrap_or_default();
         let mut il = -1i32;
         let mut scale = 0.0f32;
-        for line in meta.lines() {
-            if let Some(v) = line.strip_prefix("il=") {
-                il = v.parse().unwrap();
+        for tok in meta.split_whitespace() {
+            if let Some(v) = tok.strip_prefix("il=") {
+                il = v.parse().unwrap_or(-1);
             }
-            if let Some(v) = line.strip_prefix("kq_scale=") {
-                scale = v.parse().unwrap();
+            if let Some(v) = tok.strip_prefix("kq_scale=") {
+                scale = v.parse().unwrap_or(0.0);
             }
         }
-        let q = read_f32(&format!("{dir}/q.bin"));
-        let bias = read_f32(&format!("{dir}/bias.bin"));
-        let idx = read_i32(&format!("{dir}/index.bin"));
-        let mask = read_f16(&format!("{dir}/mask.bin"));
-        let kb = fs::read(format!("{dir}/k.bin")).unwrap();
-        let vb = fs::read(format!("{dir}/v.bin")).unwrap();
+        // accept both file naming schemes (k.bin / l5_k.bin) and both KV formats
+        let pick = |stem: &str| -> String {
+            let a = format!("{dir}/{stem}.bin");
+            if std::path::Path::new(&a).exists() {
+                a
+            } else {
+                format!("{dir}/l5_{stem}.bin")
+            }
+        };
+        let q = read_f32(&pick("q"));
+        let bias = read_f32(&pick("bias"));
+        let idx = read_i32(&pick("index"));
+        let mask = read_f16(&pick("mask"));
+        let kb = fs::read(pick("k")).unwrap();
+        let vb = fs::read(pick("v")).unwrap();
         let nt = q.len() / (NQ * NH);
         let nkv_t = idx.len() / nt;
         assert_eq!(q.len(), NQ * NH * nt);
         assert_eq!(bias.len(), 1025 * NH * nt);
         assert_eq!(mask.len(), nkv_t * nt);
-        assert_eq!(kb.len(), 72 * NKV * nkv_t);
-        assert_eq!(vb.len(), 72 * NKV * nkv_t);
+        let f16kv = kb.len() == nkv_t * NKV * 256;
+        assert!(
+            f16kv || kb.len() == 72 * NKV * nkv_t,
+            "k neither q4_0 nor f16: {} bytes, {} keys",
+            kb.len(),
+            nkv_t
+        );
+        assert_eq!(vb.len(), kb.len());
         let mut valid = vec![0usize; nt];
         for t in 0..nt {
             let mut n = 0;
@@ -468,21 +486,36 @@ impl Dump {
         let mut vf = vec![0.0f32; NKV * nmax * 128];
         for h in 0..NKV {
             for j in 0..nmax {
-                let src = &kb[(j * NKV + h) * 72..][..72];
                 let dst = &mut kf[(h * nmax + j) * 128..][..128];
-                for b in 0..4 {
-                    deq_block(&src[b * 18..], &mut dst[b * 32..]);
+                if f16kv {
+                    let src = &kb[(j * NKV + h) * 256..][..256];
+                    for i in 0..128 {
+                        dst[i] = half_to_f32(u16::from_le_bytes([src[2 * i], src[2 * i + 1]]));
+                    }
+                } else {
+                    let src = &kb[(j * NKV + h) * 72..][..72];
+                    for b in 0..4 {
+                        deq_block(&src[b * 18..], &mut dst[b * 32..]);
+                    }
                 }
-                let src = &vb[(j * NKV + h) * 72..][..72];
                 let dst = &mut vf[(h * nmax + j) * 128..][..128];
-                for b in 0..4 {
-                    deq_block(&src[b * 18..], &mut dst[b * 32..]);
+                if f16kv {
+                    let src = &vb[(j * NKV + h) * 256..][..256];
+                    for i in 0..128 {
+                        dst[i] = half_to_f32(u16::from_le_bytes([src[2 * i], src[2 * i + 1]]));
+                    }
+                } else {
+                    let src = &vb[(j * NKV + h) * 72..][..72];
+                    for b in 0..4 {
+                        deq_block(&src[b * 18..], &mut dst[b * 32..]);
+                    }
                 }
             }
         }
         eprintln!(
-            "dump: il={il} nt={nt} n_kv_tensor={nkv_t} valid_max={nmax} scale={scale} pairs={}",
-            nt * NH
+            "dump: il={il} nt={nt} n_kv_tensor={nkv_t} valid_max={nmax} scale={scale} pairs={} kv={}",
+            nt * NH,
+            if f16kv { "f16" } else { "q4_0" }
         );
         Dump { q, bias, idx, valid, kf, vf, nt, nkv_t, nmax, scale, il }
     }
@@ -734,18 +767,10 @@ fn main() {
             ("q4blk32blk32", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Blk(32), false, 4)),
             ("q4blk32", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Tok, false, 4)),
             ("q4chan32", QS::new(Axis::Chan(32), false, 4), QS::new(Axis::Tok, false, 4)),
-            ("q3chan32", QS::new(Axis::Chan(32), false, 3), QS::new(Axis::Tok, false, 3)),
-            ("q3blk32", QS::new(Axis::Blk(32), false, 3), QS::new(Axis::Tok, false, 3)),
-            ("q2chan32", QS::new(Axis::Chan(32), false, 2), QS::new(Axis::Tok, false, 2)),
-            ("q2chan32a", QS::new(Axis::Chan(32), true, 2), QS::new(Axis::Tok, false, 2)),
-            ("q2chan32o2", QS::with_outl(Axis::Chan(32), false, 2, 2), QS::new(Axis::Tok, false, 2)),
-            ("q2blk32", QS::new(Axis::Blk(32), false, 2), QS::new(Axis::Tok, false, 2)),
-            // asymmetric depth: K keeps 4 bits, V drops (the isolated table decides this)
             ("k4blk32_v3tok", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Tok, false, 3)),
             ("k4blk32_v2tok", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Tok, false, 2)),
-            ("k4chan32_v2tok", QS::new(Axis::Chan(32), false, 4), QS::new(Axis::Tok, false, 2)),
-            ("k3chan32_v2tok", QS::new(Axis::Chan(32), false, 3), QS::new(Axis::Tok, false, 2)),
-            ("k3tile8_v2tok", QS::new(Axis::Tile(8, 32), false, 3), QS::new(Axis::Tok, false, 2)),
+            ("q3chan32", QS::new(Axis::Chan(32), false, 3), QS::new(Axis::Tok, false, 3)),
+            ("q2chan32", QS::new(Axis::Chan(32), false, 2), QS::new(Axis::Tok, false, 2)),
         ];
         let mut cfgs = vec![
             SelCfg { name: "exact".into(), kind: SelKind::Exact, bytes: 0.0, i8mm: false },
@@ -784,6 +809,12 @@ fn main() {
     if phase == "heads" {
         run_heads(&d, &outdir);
     }
+    if phase == "check" {
+        check_layout(dir, &outdir);
+    }
+    if phase == "f16" {
+        run_f16(&d, &outdir, &outname);
+    }
     if phase == "var" {
         run_var(&d, &outdir);
     }
@@ -791,6 +822,222 @@ fn main() {
         run_refine(&d, &dense, &pq, &outdir, &outname);
     }
     let _ = &pq;
+}
+
+// ---------------- f16 dump: WHT storage path, end to end ----------------
+fn q4_encode_block(v: &[f32; 32], out: &mut [u8; 18]) -> f32 {
+    // llama.cpp q4_0: d = signed_max / -8, offset-binary nibbles, dim j and j+16
+    let mut smax = 0.0f32;
+    for &x in v.iter() {
+        if x.abs() > smax.abs() {
+            smax = x;
+        }
+    }
+    let d = smax / -8.0;
+    let id = if d != 0.0 { 1.0 / d } else { 0.0 };
+    out[0..2].copy_from_slice(&f32_to_f16_bits(d).to_le_bytes());
+    for j in 0..16 {
+        let c = |x: f32| -> u8 {
+            if id == 0.0 {
+                8
+            } else {
+                (((x * id) + 8.5) as i32).clamp(0, 15) as u8
+            }
+        };
+        out[2 + j] = c(v[j]) | (c(v[j + 16]) << 4);
+    }
+    d
+}
+fn f32_to_f16_bits(x: f32) -> u16 {
+    let b = x.to_bits();
+    let s = ((b >> 16) & 0x8000) as u16;
+    let e = ((b >> 23) & 0xFF) as i32;
+    let m = b & 0x7F_FFFF;
+    if e == 0xFF {
+        return s | 0x7C00;
+    }
+    let ee = e - 127 + 15;
+    if ee >= 0x1F {
+        return s | 0x7C00;
+    }
+    if ee <= 0 {
+        return s;
+    }
+    let mm = ((m + 0x1000) >> 13) as u16;
+    (s | ((ee as u16) << 10)) + mm
+}
+fn run_f16(d: &Dump, outdir: &str, outname: &str) {
+    let mut out = String::new();
+    // --- round-trip proofs ---
+    let mut hsign = [[1.0f32; 128]; NKV];
+    let mut ssign = [[0.0f32; 128]; NKV];
+    for kv in 0..NKV {
+        ssign[kv] = had_signs(kv as u64 + 11);
+    }
+    {
+        let x: Vec<f32> = (0..128).map(|i| (i as f32 * 0.37).sin() * 3.0 + 0.1).collect();
+        let mut a = vec![0.0f32; 128];
+        let mut b = vec![0.0f32; 128];
+        rotate(&x, &mut a, &hsign[0]);
+        rotate(&a, &mut b, &hsign[0]);
+        let e = x.iter().zip(b.iter()).map(|(p, q)| (p - q).abs()).fold(0.0f32, f32::max);
+        writeln!(out, "WHT self-inverse on f32: max |H(H(x)) - x| = {e:.3e}").unwrap();
+    }
+    {
+        // quantise f16 -> q4 codes -> dequant -> quantise again: must reproduce the codes
+        let mut mism = 0usize;
+        let mut n = 0usize;
+        let mut src = [0.0f32; 32];
+        let mut re = [0.0f32; 32];
+        let mut c1 = [0u8; 18];
+        let mut c2 = [0u8; 18];
+        for j in 0..d.nmax.min(4096) {
+            for b in 0..4 {
+                src.copy_from_slice(&d.kf[(0 * d.nmax + j) * 128 + b * 32..][..32]);
+                q4_encode_block(&src, &mut c1);
+                deq_block(&c1, &mut re);
+                q4_encode_block(&re, &mut c2);
+                if c1 != c2 {
+                    mism += 1;
+                }
+                n += 1;
+            }
+        }
+        writeln!(
+            out,
+            "q4_0 round-trip (encode -> dequant -> encode) on f16 K: {}/{} blocks differ",
+            mism, n
+        )
+        .unwrap();
+    }
+    // --- rotation bases ---
+    let build = |sg: &[[f32; 128]; NKV]| -> (Vec<f32>, Vec<f32>, Vec<f32>) {
+        let mut kr = vec![0.0f32; d.kf.len()];
+        let mut vr = vec![0.0f32; d.vf.len()];
+        let mut qr = vec![0.0f32; d.q.len()];
+        for kv in 0..NKV {
+            let mut tmp = [0.0f32; 128];
+            let kb = &d.kf[kv * d.nmax * 128..][..d.nmax * 128];
+            let vb = &d.vf[kv * d.nmax * 128..][..d.nmax * 128];
+            for j in 0..d.nmax {
+                rotate(&kb[j * 128..][..128], &mut tmp, &sg[kv]);
+                kr[(kv * d.nmax + j) * 128..][..128].copy_from_slice(&tmp);
+                rotate(&vb[j * 128..][..128], &mut tmp, &sg[kv]);
+                vr[(kv * d.nmax + j) * 128..][..128].copy_from_slice(&tmp);
+            }
+        }
+        for t in 0..d.nt {
+            for h in 0..NH {
+                let kv = h / 3;
+                let mut tmp = [0.0f32; 128];
+                rotate(&d.q[(t * NH + h) * 128..][..128], &mut tmp, &sg[kv]);
+                qr[(t * NH + h) * 128..][..128].copy_from_slice(&tmp);
+            }
+        }
+        (kr, vr, qr)
+    };
+    let (kp, vp, qp) = build(&hsign);
+    let (ks, vs, _qs) = build(&ssign);
+    let dense = attention_pass(d, &d.kf, &d.vf, &d.q, false, &hsign);
+    let selfchk = stats(&dense, &dense);
+    assert!(selfchk.iter().all(|(e, _)| *e < 1e-9));
+
+    let mut rev = vec![0.0f32; d.kf.len()];
+    let mut revv = vec![0.0f32; d.vf.len()];
+    // variants: (name, K scheme, V scheme, rotation set: 0 none 1 plainH 2 signed, rotate K, rotate V)
+    let variants: Vec<(&str, QS, QS, u8, bool, bool)> = vec![
+        ("q4_0 blk32 direct", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Blk(32), false, 4), 0, false, false),
+        ("WHT + q4_0 blk32", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Blk(32), false, 4), 1, true, true),
+        ("WHT + q4_0 per-head", QS::new(Axis::Tok, false, 4), QS::new(Axis::Tok, false, 4), 1, true, true),
+        ("WHT V only + q4_0 blk32", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Blk(32), false, 4), 1, false, true),
+        ("WHT K only + q4_0 blk32", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Blk(32), false, 4), 1, true, false),
+        ("signed DHD + q4_0 blk32", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Blk(32), false, 4), 2, true, true),
+        ("WHT + q3 blk32", QS::new(Axis::Blk(32), false, 3), QS::new(Axis::Blk(32), false, 3), 1, true, true),
+        ("WHT + q4 K, q2 V", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Tok, false, 2), 1, true, true),
+    ];
+    let mut csv = String::from("format,k_bytes,v_bytes,total,err,cos,p90,p99,worst,worst_t,worst_h\n");
+    let mut kq = vec![0.0f32; d.kf.len()];
+    let mut vq = vec![0.0f32; d.vf.len()];
+    for (name, kqs, vqs, rot, rk, rv) in variants.iter() {
+        let (ksrc, vsrc, sg): (&[f32], &[f32], &[[f32; 128]; NKV]) = match rot {
+            0 => (&d.kf, &d.vf, &hsign),
+            1 => (&kp, &vp, &hsign),
+            _ => (&ks, &vs, &ssign),
+        };
+        // quantise in the storage basis
+        if *rk {
+            quantize(ksrc, d.nmax, kqs, &mut kq);
+        } else {
+            quantize(&d.kf, d.nmax, kqs, &mut kq);
+        }
+        if *rv {
+            quantize(vsrc, d.nmax, vqs, &mut vq);
+        } else {
+            quantize(&d.vf, d.nmax, vqs, &mut vq);
+        }
+        // un-rotate back to the q basis for the metric (mathematically identical to
+        // folding R into Q at read time, which is what the kernel does)
+        let mut tmp = [0.0f32; 128];
+        let mut katt = vec![0.0f32; d.kf.len()];
+        let mut vatt = vec![0.0f32; d.vf.len()];
+        for kv in 0..NKV {
+            for j in 0..d.nmax {
+                if *rk {
+                    rotate(&kq[(kv * d.nmax + j) * 128..][..128], &mut tmp, &sg[kv]);
+                } else {
+                    tmp.copy_from_slice(&kq[(kv * d.nmax + j) * 128..][..128]);
+                }
+                katt[(kv * d.nmax + j) * 128..][..128].copy_from_slice(&tmp);
+                if *rv {
+                    rotate(&vq[(kv * d.nmax + j) * 128..][..128], &mut tmp, &sg[kv]);
+                } else {
+                    tmp.copy_from_slice(&vq[(kv * d.nmax + j) * 128..][..128]);
+                }
+                vatt[(kv * d.nmax + j) * 128..][..128].copy_from_slice(&tmp);
+            }
+        }
+        let (err, cos) = eval_rows(d, &katt, &vatt, &d.q, false, &hsign, &dense);
+        let mut wi = 0usize;
+        for (i, e) in err.iter().enumerate() {
+            if *e > err[wi] {
+                wi = i;
+            }
+        }
+        writeln!(
+            csv,
+            "{},{:.0},{:.0},{:.0},{:.5},{:.7},{:.5},{:.5},{:.5},{},{}",
+            name,
+            kqs.bytes(),
+            vqs.bytes(),
+            kqs.bytes() + vqs.bytes(),
+            mean(&err),
+            mean(&cos),
+            100.0 * pct(&err, 0.90),
+            100.0 * pct(&err, 0.99),
+            100.0 * err[wi],
+            wi / NH,
+            wi % NH
+        )
+        .unwrap();
+        eprintln!(
+            "  {name}: err {:.3}% cos {:.6}  {:.0}+{:.0} B",
+            100.0 * mean(&err),
+            mean(&cos),
+            kqs.bytes(),
+            vqs.bytes()
+        );
+        let _ = (&rev, &revv);
+        // end-to-end at the union for the two 4-bit candidates
+        if (*name == "q4_0 blk32 direct" || *name == "WHT + q4_0 blk32" || *name == "WHT + q4_0 per-head") && d.nt >= 8 {
+            let pq = build_pq88w(d);
+            let cfgs = vec![SelCfg { name: "pq88w".into(), kind: SelKind::Pq, bytes: 8.0, i8mm: false }];
+            let tag = format!("{outname}-union-{}", name.replace([' ', '+'], "_"));
+            run_select(d, &dense, &pq, &cfgs, &katt, &vatt, outdir, &tag, name);
+        }
+    }
+    fs::write(format!("{outdir}/{outname}-f16.csv"), &csv).unwrap();
+    fs::write(format!("{outdir}/{outname}-f16.txt"), &out).unwrap();
+    println!("{out}\n{csv}");
 }
 
 // ---------------- page-statistic information content ----------------
@@ -898,6 +1145,75 @@ fn run_var(d: &Dump, outdir: &str) {
     }
     fs::write(format!("{outdir}/pagevar.csv"), &csv).unwrap();
     println!("{csv}");
+}
+
+// ---------------- q4_0 layout / round-trip check ----------------
+/// Re-encode the dump's own q4_0 blocks with llama.cpp's rule under both candidate
+/// nibble layouts and count byte-exact reproductions. A clean 100% under one layout
+/// and ~0% under the other is the proof of the layout; the same test gives the
+/// bit-identical dequant round-trip the WHT path needs.
+fn check_layout(dir: &str, outdir: &str) {
+    let kb = fs::read(format!("{dir}/k.bin")).unwrap();
+    let nblk = kb.len() / 18;
+    let mut std_ok = 0usize;
+    let mut alt_ok = 0usize;
+    let mut d_ok = 0usize;
+    let mut n = 0usize;
+    let step = (nblk / 20000).max(1);
+    for bi in (0..nblk).step_by(step) {
+        let src = &kb[bi * 18..][..18];
+        let d = half_to_f32(u16::from_le_bytes([src[0], src[1]]));
+        if d == 0.0 || !d.is_finite() {
+            continue;
+        }
+        let id = 1.0f32 / d;
+        let mut v = [0.0f32; 32];
+        for j in 0..16 {
+            let b = src[2 + j];
+            v[j] = d * (((b & 0xF) as i32) - 8) as f32;
+            v[j + 16] = d * (((b >> 4) as i32) - 8) as f32;
+        }
+        // llama.cpp's scale rule: d = max_signed / -8
+        let mut smax = 0.0f32;
+        for &x in v.iter() {
+            if x.abs() > smax.abs() {
+                smax = x;
+            }
+        }
+        if (smax / -8.0 - d).abs() < 1e-6 {
+            d_ok += 1;
+        }
+        let mut re_std = [0u8; 18];
+        let mut re_alt = [0u8; 18];
+        re_std[0..2].copy_from_slice(&src[0..2]);
+        re_alt[0..2].copy_from_slice(&src[0..2]);
+        for j in 0..16 {
+            let c = |x: f32| -> u8 { (((x * id) + 8.5) as i32).clamp(0, 15) as u8 };
+            re_std[2 + j] = c(v[j]) | (c(v[j + 16]) << 4);
+            re_alt[2 + j] = c(v[2 * j]) | (c(v[2 * j + 1]) << 4);
+        }
+        if re_std == src {
+            std_ok += 1;
+        }
+        if re_alt == src {
+            alt_ok += 1;
+        }
+        n += 1;
+    }
+    let mut out = String::new();
+    writeln!(
+        out,
+        "q4_0 block re-encode, {n} sampled blocks of k.bin:\n\
+         \x20 standard layout (dim j, dim j+16): {:.4}% byte-identical\n\
+         \x20 old layout (dim 2j, dim 2j+1)     : {:.4}% byte-identical\n\
+         \x20 stored scale equals max_signed/-8 : {:.4}%",
+        100.0 * std_ok as f64 / n as f64,
+        100.0 * alt_ok as f64 / n as f64,
+        100.0 * d_ok as f64 / n as f64
+    )
+    .unwrap();
+    fs::write(format!("{outdir}/layout-check.txt"), &out).unwrap();
+    println!("{out}");
 }
 
 // ---------------- DuoAttention head split: mass outside the recent window ----------------
@@ -1609,10 +1925,10 @@ fn run_select(
                         }
                     }
                     let a = &mut accs[ci];
-                    a.mass[fi] += mass_sum;
+                    a.mass[fi] += mass_sum / 3.0;
                     a.ku[fi] += ku / n as f64;
                     a.pu[fi] += pu / n as f64;
-                    a.rec[fi] += rec;
+                    a.rec[fi] += rec / 3.0;
                 }
                 accs[ci].n += 1;
             }
@@ -2090,6 +2406,9 @@ fn run_kv(    d: &Dump,
         });
     }
     write_kv_csv(&res, outdir, &format!("{outname}-k.csv"));
+    if env::var("KVSUB").map(|v| v == "k").unwrap_or(false) {
+        return;
+    }
     drop(kbuf);
 
     // B. V only: K stays exact.

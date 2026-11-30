@@ -1,0 +1,67 @@
+dump: il=5 nt=128 n_kv_tensor=129280 valid_max=129152 scale=0.088388346 pairs=3072 kv=q4_0
+rotation applied to exact K/V
+reference dense pass done
+  pq88w kv0 built
+  pq88w kv1 built
+  pq88w kv2 built
+  pq88w kv3 built
+  pq88w kv4 built
+  pq88w kv5 built
+  pq88w kv6 built
+  pq88w kv7 built
+# ports-comb-q4blk32blk32: selector vs exact q4 K/V union-softmax. note: KV read = q4blk32blk32 (K 72.0 B, V 72.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.9010,0.2066,0.2066,4.93,8.47,18.45,65.61,(75,5),79992
+pq88w,8.00,0.10,0.6000,0.8572,0.2084,0.2084,5.69,10.26,20.67,65.61,(75,5),79993
+quest16_f16,16.00,0.10,0.2102,0.5247,0.1885,0.1885,12.70,22.71,44.65,80.82,(75,10),79993
+
+  combine q4blk32blk32: K 72.0 B V 72.0 B done
+# ports-comb-q4blk32: selector vs exact q4 K/V union-softmax. note: KV read = q4blk32 (K 72.0 B, V 66.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.9010,0.2066,0.2066,5.56,9.88,19.62,66.13,(75,5),79401
+pq88w,8.00,0.10,0.6000,0.8572,0.2084,0.2084,6.40,11.29,21.74,66.13,(75,5),79402
+quest16_f16,16.00,0.10,0.2102,0.5247,0.1885,0.1885,13.46,23.40,44.85,81.40,(75,10),79402
+
+  combine q4blk32: K 72.0 B V 66.0 B done
+# ports-comb-q4chan32: selector vs exact q4 K/V union-softmax. note: KV read = q4chan32 (K 72.0 B, V 66.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.9003,0.2066,0.2066,6.42,11.29,21.75,50.53,(5,5),81721
+pq88w,8.00,0.10,0.6000,0.8566,0.2084,0.2084,7.22,12.64,22.91,50.53,(5,5),81722
+quest16_f16,16.00,0.10,0.2102,0.5254,0.1885,0.1885,13.85,23.94,49.81,87.98,(75,10),81722
+
+  combine q4chan32: K 72.0 B V 66.0 B done
+# ports-comb-k4blk32_v3tok: selector vs exact q4 K/V union-softmax. note: KV read = k4blk32_v3tok (K 72.0 B, V 50.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.9010,0.2066,0.2066,9.03,19.36,25.87,68.55,(75,5),79586
+pq88w,8.00,0.10,0.6000,0.8572,0.2084,0.2084,9.78,20.15,26.44,68.55,(75,5),79587
+quest16_f16,16.00,0.10,0.2102,0.5247,0.1885,0.1885,16.18,26.16,47.22,83.07,(75,10),79587
+
+  combine k4blk32_v3tok: K 72.0 B V 50.0 B done
+# ports-comb-k4blk32_v2tok: selector vs exact q4 K/V union-softmax. note: KV read = k4blk32_v2tok (K 72.0 B, V 34.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.9010,0.2066,0.2066,17.30,35.27,49.40,71.65,(75,5),79950
+pq88w,8.00,0.10,0.6000,0.8572,0.2084,0.2084,17.77,35.63,49.40,71.65,(75,5),79950
+quest16_f16,16.00,0.10,0.2102,0.5247,0.1885,0.1885,22.82,40.33,55.55,86.37,(75,10),79951
+
+  combine k4blk32_v2tok: K 72.0 B V 34.0 B done
+# ports-comb-q3chan32: selector vs exact q4 K/V union-softmax. note: KV read = q3chan32 (K 56.0 B, V 50.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.8951,0.2066,0.2066,11.61,22.12,35.08,103.83,(75,5),78618
+pq88w,8.00,0.10,0.6000,0.8507,0.2084,0.2084,12.23,22.39,36.10,103.83,(75,5),78619
+quest16_f16,16.00,0.10,0.2102,0.5198,0.1885,0.1885,17.46,28.67,55.77,104.75,(45,11),78619
+
+  combine q3chan32: K 56.0 B V 50.0 B done
+# ports-comb-q2chan32: selector vs exact q4 K/V union-softmax. note: KV read = q2chan32 (K 40.0 B, V 34.0 B per key); selector on exact K
+# recall = true top-f keys inside the computed set; page_union = bytes read / n
+selector,mm_B/key,f,recall,mass,key_union,page_union,out_err%,p90,p99,worst,worst(t,h),ms
+exact,0.00,0.10,1.0000,0.8650,0.2066,0.2066,23.28,42.16,67.10,139.28,(85,11),78224
+pq88w,8.00,0.10,0.6000,0.8176,0.2084,0.2084,23.56,42.23,67.91,140.33,(85,11),78224
+quest16_f16,16.00,0.10,0.2102,0.5022,0.1885,0.1885,27.10,46.23,76.82,170.43,(85,11),78225
+
+  combine q2chan32: K 40.0 B V 34.0 B done

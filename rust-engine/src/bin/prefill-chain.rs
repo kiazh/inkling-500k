@@ -2808,6 +2808,12 @@ impl<'a> Chain<'a> {
             gpu.upload(&s.hp, &vec![0u8; 3 * 2304 * 4])?;
             gpu.upload(&s.hf, &vec![0u8; 3 * 2304 * 4])?;
         }
+        for (hk, hv, hp, hf) in self.shared_hist.iter().flatten() {
+            gpu.upload(hk, &vec![0u8; 3 * NKV_ROWS * 4])?;
+            gpu.upload(hv, &vec![0u8; 3 * NKV_ROWS * 4])?;
+            gpu.upload(hp, &vec![0u8; 3 * 2304 * 4])?;
+            gpu.upload(hf, &vec![0u8; 3 * 2304 * 4])?;
+        }
         Ok(())
     }
 }
