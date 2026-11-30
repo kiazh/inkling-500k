@@ -4027,3 +4027,78 @@ no longer allocated (57 MiB slot at layer 20). The tree uses 4.75 GB / 26 tail
 slots, host store in 4-layer groups, small buffers pre-allocated; the baseline
 is 60.9 ms with cold 49.2 MB/token, not the old 39.4. Docs: `docs/weight-path.md`.
 Raw: `results/raw/weight-path/`. Shaders/experiments kept, none shipped.
+
+## 2026-11-30 - SwaT: the learned part is a translator, not a codec; the compaction part is free and beats us
+
+**Read the paper, not the abstract.** arXiv 2610.15095v1 in full (App. A-G), plus its
+compaction reference arXiv 2602.16284v2 (Attention Matching, AM), because every compression
+number in SwaT is `SwaT+AM` and SwaT reports no compression axis of its own. Docs:
+`docs/swat.md`.
+
+**The decomposition is the finding.** SwaT's learned object is a ~300M-param transformer
+(`B=7-9`, `D=1024`, `H=16`, `F=4096`) that emits **one cache entry per receiver token per
+layer** (S3, "Cache outputs") - a full-length cross-family *translator*, no rate, no
+bottleneck. All compression comes from AM, which is **training-free, per-context,
+closed-form**: select keys, fit a per-key scalar bias `beta` by NNLS against attention mass,
+refit `C_v` by least squares against attention outputs (AM S3.2). So the paper is evidence
+that the compression half needs no learning at 20x on 8B-class models, and that learning
+buys *alignment*, not rate.
+
+**Numbers that matter.** AM at 5% cache keeps 93.7% of QASPER F1 (0.416 vs 0.444) and 91.3%
+of LongBench-v2 (66.0 vs 72.3); at 1%, 76.1% / 85.3% (AM Tables 1-2). SwaT's own compression
+is 2x-17x, because the budget is matched to a text summary, not maximised (Table 3). Our
+frontier is 11.34% union at 4.41% output error, i.e. **their operating point is ~2.3x more
+aggressive than ours at plausibly comparable quality**. Not like-for-like (downstream score
+vs attention-output error) - treat as "much stronger, exact comparison unmeasured".
+
+**The ablation that answers the question is Table 18 - and it says no.** Only numeric
+ablation in the paper, 13 benchmarks, Qwen3-4B->Llama3-8B: headwise MLP **-14.71**,
+cache-MSE only **-36.97**, NLL only **-36.96**. No width sweep, no depth sweep, no rank
+sweep, no bottleneck arm; `D` is fixed at 1024. "A tiny adapter suffices" is neither shown
+nor excluded. The headwise-MLP row is the useful one: **a pointwise map is the weak form;
+across-token structure is worth 14.7 points.** Every codec we have built is pointwise in the
+key index, and our one cross-token device (chunk mean + tail) was worth 2.9 points - same
+story, different mechanism.
+
+**Table 7 is the one that should stop the GPU-day.** Same family (Qwen3-4B->8B): closed-form
+linear 59.9, trained Dense-latent **73.5**, SwaT 72.3. Cross-family: linear 30.5, SwaT 63.5.
+The linear map gets 81% of the trained score on the same-family pair, and the 300M
+transformer is *not the winner there*; its advantage only appears when families differ. We
+have no sender - the pair we would train is the row where the big mapper loses. Reading
+Table 7 as a compression result is the error the paper invites: it measures the cross-model
+*map*, not KV redundancy.
+
+**Two hard preconditions AM does not advertise.** (1) The adapter is 300M bf16 = 600 MB =
+**23% of our 2.62 GB cache**; any learned codec for us must be <=~2M params and the paper
+says nothing about that regime. (2) AM fits with `n_ref <= 50k` queries per head (S4); on
+our dump, 129,280 keys x 8 KV heads and 128 query tokens x 24 heads = **384 queries per KV
+head**. At our 11.34% union that is 14,660 retained keys against 384 queries:
+**n/t = 0.026** vs their ~17-80. Least squares in that regime interpolates and will not
+generalise - we *cannot* test their fit on the current dump, and getting into their regime at
+500K needs ~1M+ reference queries per head. Also: AM Table 3 is 60K context on an H200 at
+104-565 s for OMP alone; at 500K that is ~1.2 ks before query generation. Not "seconds".
+
+**What is directly portable, and free.** Our analyzer **already adds a per-key bias to every
+logit** (`attn-refine.rs` L1065, `bb[ib[j] + 1025*head]` from `bias.bin`), so AM's fitted
+`beta` is a second additive term: no kernel change, ~0.45 B/key at 11% union. And our
+single global shrinkage `lambda=1.4` on the tail mean (`docs/refinekv-port.md` item 5) is the
+1-parameter degenerate case of their per-key `beta`. That is independent corroboration that
+the fitted-value/fitted-bias family works on *our* data.
+
+**Gates (P1, CPU only).** Keep pq88w selection fixed; fit `beta` (ridge NNLS on mass) and
+refit `C_v` (ridge LS on outputs), even queries fit / odd evaluate, re-quantise to 5 bits.
+Pass: out_err <= 4.0% at 11.34% union, or <= 4.4% at <= 8.0% union (<= 12.8 B/key + 0.5).
+Kill: if ridge LS at n/t = 0.026 overfits, the dump is query-poor - next step is a reference
+pass, not a codec. **Do not** train a per-key autoencoder on KV reconstruction: Table 18's
+-36.97 says reconstruction is the wrong signal for a map, our box cannot supply the right
+one (NLL through a frozen 26B MoE), and AM gets 20x with no training at all.
+
+**Byte arithmetic, so this track stays honest.** At 5% union instead of 11.34%, exact B/key
+18.1 -> 8.0, GB/token 0.581 -> 0.256, attention 4.51 -> 3.12 ms (the 2.02 ms scan term does
+not shrink), token 44.11 -> 42.7 ms, **+0.6 tok/s**. Zero KV still caps the token at
+25.3 tok/s and 58 tok/s still lives in the 39.6 ms. This is a KV-bytes win, not the tok/s
+lever.
+
+Unverified/flagged: `Dense loss only` (-55.11) is undefined in the paper and is used in no
+conclusion; AM/SwaT ablation figures print no numbers, so only their rankings are cited;
+nothing in either paper goes past 97K context, so the 500K numbers here are arithmetic.
