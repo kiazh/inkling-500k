@@ -5253,3 +5253,47 @@ identical union, so the **whitening metric is the first defect**: the measured r
 the query covariance, the engine fitted the key covariance because it has no reference-query
 pass. That is the next change (dump dqc during a real 500K run, fit Sigma_q, re-audit), not a
 kernel change. Until then the flag stays off. Docs: `docs/kv-sparse-engine.md` section 8.
+
+## 08:35 - the FFN weight path is at its cold read ceiling; 145 GB/s is above it
+
+The MLP hypothesis is refuted by the depth curve it predicted. On the real
+layer-7 bank, with a 160 MB flush (>= 96 MB IC) before every timed dispatch
+and GPU timestamps around the GEMV only, bit-exact variants with 2/4/8/16
+independent row blocks per thread read **136.8 / 81.7 / 70.8 / 63.3 GB/s**.
+The same curve with the decode removed (17 scalar words per 68 B block, no
+gather, no x) is **139.4 / 140.1 / 117.4 / 91.9**: flat from 2 to 4, then down.
+Five aligned uvec4 loads per block instead of 17 scalar loads is **139.5 /
+140.2 / 138.5 / 138.3** (no decode) and **137.1** for the real bit-exact wide
+kernel. A double-buffered pipeline (4 blocks in flight, 2 blocks of registers,
+`diffbits 0`) reads **131.8 / 107.8 / 77.3** -- 3% slower at PP=2.
+
+Every cold pattern converges to the same place: a contiguous uvec4 stream over
+the same 180 MB is **140.6 GB/s**, a 16 MB-stride stream **141.3**, and the
+exact old 268 MB x 16 pattern is **140.3 unbarriered / 140.5 flushed / 140.2
+with a storage barrier after every dispatch**. The recorded **312.5 GB/s**
+does not reproduce. The same kernel on an 11.28 MB IC-resident slice reads
+**507.4 GB/s**, so the instrument and the card's cache path are fine; the
+cold read path is ~140. A 3 s pre-warm and a 12 x 64-dispatch sustained ramp
+(138 GB, ~1 s) do not change it: 140.3-140.9 in every block. The old 180 MB
+"lower bound" was already cold (s28 136.2 vs 135.9).
+
+Consequences. The in-token FFN is 7.51 ms = 126 GB/s; the best real cold
+kernel is 136.6 (6.92 ms/token) and the pure-read ceiling 140.6 (6.72). The
+gate 6.5 ms needs 145.4, which is 3.4% above the pure-read ceiling and 6.4%
+above the real kernel. The per-visit 8-expert cold rate is 102.0 (the token's
+dispatch size, not steady state). Nothing ships: dwide2 +0.7% is inside the
++-0.5% spread, the pipeline is slower, and the generic tile family (best
+28x128 = 109.0) is below the paired shipped 28/128 = 136.0. No token delta
+was measured because no engine kernel changed.
+
+Corrections that matter beyond the FFN: section 3's 255/312-based 28-35 ms
+token floors are not supported (2.67 GB / 140.6 = 19.0 ms, not 8.5-10.5 ms),
+and the "cold ceiling 312" should not be used in any projection until the
+discrepancy is explained. The 16K regime is the counter-example that keeps
+the gate alive: with the experts IC-resident the FFN is 4.65 ms (203 GB/s),
+gate met; at 500K the ~5 GB of KV between visits evicts them. The next attack
+is fewer bytes (<=0.914 GB/token at 140.6, -3.3%) or visit-aware residency,
+not another weight-layout kernel.
+
+Raw: `results/raw/ffn-mlp/` (bench, depth, bread, bwide, pipe, tile, ramp,
+warm, controls, streamcmp, pervisit). Doc: `docs/weight-path.md` section 5.
