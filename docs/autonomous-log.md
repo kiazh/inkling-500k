@@ -5481,3 +5481,26 @@ dense attention and gives ~53 ms (18.9 tok/s) [P]; fused attention gives ~58 ms
 (17.2 tok/s) [P from the measured 10 ms delta]. 50 tok/s needs the residual,
 barriers and dense to move as well. Raw:
 `results/raw/token-freedbank.log`, `results/raw/token-bank51-verify.log`.
+
+## 10:45 - prompt-lookup speculative decoding fails the acceptance gate [M, proxy]
+
+The one method that attacks bytes/token rather than a kernel: verify m draft
+tokens in one weight pass, so the 11.94 ms dense read is amortised over m+1
+tokens. No draft model exists and training is out of scope, so the cheap draft
+is prompt lookup - copy the continuation of the last 3 words from the 500K
+document.
+
+Word-level proxy on the real answers (`scripts/copy-draft-proxy.py`): mean
+accepted run **0.06** (16K QA answers), **0.00** (the 500K greedy answer),
+projected **1.06x**. The gate was >=0.8 (1.8x). The answers are not verbatim
+document spans; they paraphrase and repeat. Prompt-lookup is rejected at this
+output distribution. A model or trained-head draft is the only remaining form
+of this method, and neither exists here.
+
+The proxy also surfaced a gate caveat: the 16K dense transcript contains
+literal `<|end_message|><|message_model|><|content_text|>` and then 300 tokens
+of babble, and still scores 10/10 because the expected name appears in the
+babble. That is the documented "keyword salad" gap (`docs/qa-groundtruth.md`
+section "What the scorer cannot catch"), not a new regression - but the QA
+gate is a floor, and the deterministic logits/token comparison is the
+stronger instrument for a kernel change.
