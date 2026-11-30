@@ -3608,3 +3608,53 @@ future 65 ms token. Not the attention lever.
 
 Next: port the zero-byte rotation into the engine KV write and Q/output path;
 run the 32K PPL/NIAH gate; then decide per-head 4.125 vs the 3.5 bpw PPL run.
+
+## 2026-11-29 - SWA misses at 1,024/1,088 were the loop's missing K/V controls
+
+The 1,024- and 1,088-token top-1 misses (198393 vs 149975; 146193 vs 53) were
+not a ring off-by-one.
+
+Code and CPU evidence:
+
+- `ring` is `l.is_swa && mkeys == WINDOW_CAP` (`prefill-chain.rs:2691`,
+  `serve-500k.rs:1255`), where `mkeys` is the allocated cache size. In the
+  48-visit path every SWA slot is allocated at WINDOW_CAP = 1,088, so `ring`
+  is 1 for all 40 SWA visits and the `ring: 0` branch is unreachable. `>=`
+  would be more robust than `==`, but the equality is not the defect.
+- The window is inclusive of the current token: visible iff pos-key < 1,024,
+  exactly `attn_window.comp:221` and `window_copy.comp:36`. A CPU f64 check
+  over the real 1,088-key ring at q0 = 1,016..1,023 gives max_abs 3.9e-5,
+  cos 1.0. Global layer 5 at the same q0: 3.0e-5. The ring slot for key 1,023
+  is q4 of that token's K/V (0 byte diffs) and compact plane 15 matches the
+  ring for all 1,024 keys.
+- Position 1,023's hidden state was not causal: it differed (rel 0.137)
+  between 1,024- and 1,025-token runs. The first divergent visit was 11
+  (layer 11), rows 0..2, with identical mix, K-projection and dyn inputs:
+  `clear_hist` did not reset `shared_hist`, so the timed run loaded the
+  warm-up run's last 3 shortconv taps for layers 11/17. Zeroing shared_hist in
+  `clear_hist` made all 48 visits identical at row 1,023 across chunk lengths.
+  That change is in the working tree, not in the fix commit.
+- The remaining misses were the numeral-continuation positions: at 1,024 the
+  prompt ends "CHAPTER", at 1,088 "CHAPTER XX", and llama predicts " V"
+  both times. The one-token-later positions end a completed numeral and
+  predict newline (68014), which was always easy. The engine's numeral ranking
+  was wrong because prefill-chain still dispatched only the Q control for SWA
+  visits in passes 1/2. The K/V control plumbing was already in HEAD; only
+  `record_visit` still passed `js = [0]`.
+
+Fix (f0d8501, one line): dispatch controls 0, 1, 2 for SWA too, matching
+llama `inkling2.cpp:330-340` and the serve-500k path.
+
+Verified on a clean worktree at f0d8501, one single-shot prefill per length:
+
+| n | llama | ours |
+|---:|---:|---:|
+| 1,023 | 146875 | 146875 |
+| 1,024 | 149975 | 149975 |
+| 1,025 | 68014 | 68014 |
+| 1,088 | 53 | 53 |
+| 1,089 | 68014 | 68014 |
+| 4,096 | 1255 | 1255 |
+
+The ring code is correct; `window_copy.comp`, `attn_window.comp` and the ring
+gating were not changed.
