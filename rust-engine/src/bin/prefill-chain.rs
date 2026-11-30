@@ -94,6 +94,14 @@ const ATTN1_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_1.spv");
 const ATTN_WINDOW_SPV: &[u8] = include_bytes!("../../shaders/attn_window.spv");
 const WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy.spv");
 const WINDOW_CAP: usize = 1088;
+
+// KV Hadamard rotation. On by default; --no-wht restores the pre-rotation
+// container and can load a checkpoint written with basis 0. One binary, one
+// schedule, same bank plan: the A/B is the flag.
+static WHT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+fn wht_on() -> bool { WHT_ON.load(std::sync::atomic::Ordering::Relaxed) }
+fn set_wht(on: bool) { WHT_ON.store(on, std::sync::atomic::Ordering::Relaxed); }
+
 const GEMM_Q8_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q8.spv");
 const GEMM_Q6K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q6k.spv");
 const GEMM_Q5K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q5k.spv");
@@ -1698,6 +1706,7 @@ struct LayerGpu {
     p_attn1: Option<Pipe>,
     p_wcopy: Option<Pipe>,
     p_sigmul: Pipe,
+    p_sigmul_wht: Pipe,
     p_mix: Option<Pipe>,
     p_ffnmix: Option<Pipe>,
     p_ffnnorm: Option<Pipe>,
@@ -1952,8 +1961,10 @@ impl LayerGpu {
             gpu.bind(&p1, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
             (p, Some(p1), None)
         };
-        let p_sigmul = gpu.pipe(SIGMUL_WHT_SPV, 3, 4)?;
+        let p_sigmul = gpu.pipe(SIGMUL_SPV, 3, 4)?;
         gpu.bind(&p_sigmul, &[&acts.dattn, &acts.dgate, &acts.dgated]);
+        let p_sigmul_wht = gpu.pipe(SIGMUL_WHT_SPV, 3, 4)?;
+        gpu.bind(&p_sigmul_wht, &[&acts.dattn, &acts.dgate, &acts.dgated]);
 
         let mut mix_q = acts.dummy;
         let p_mix = if spec.il == 0 {
@@ -1979,7 +1990,7 @@ impl LayerGpu {
             p_norm_qc, p_norm_kc, p_norm_vc,
             p_head_q, p_head_r, p_head_k, p_head_v,
             p_conv_k, p_conv_v, p_conv_post,
-            p_append_k, p_append_v, p_attn, p_attn1, p_wcopy, p_sigmul, p_mix,
+            p_append_k, p_append_v, p_attn, p_attn1, p_wcopy, p_sigmul, p_sigmul_wht, p_mix,
             p_ffnmix: ffn_pipes.0,
             p_ffnnorm: ffn_pipes.1,
             p_top8: ffn_pipes.2,
@@ -2108,7 +2119,7 @@ impl LayerGpu {
         }
         gpu.barrier(cmd);
 
-        let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: self.cap_q, eps: self.eps, mode: 0, rot: 1 };
+        let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: self.cap_q, eps: self.eps, mode: 0, rot: wht_on() as u32 };
         let rp2 = HeadPush { n_heads: NH as u32, hd: NREL as u32, cap: self.cap_r, eps: self.eps, mode: 0 };
         gpu.dispatch(cmd, &self.p_head_q, bytemuck::bytes_of(&qp), (m as u32, NH as u32, 1));
         gpu.dispatch(cmd, &self.p_head_r, bytemuck::bytes_of(&rp2), (m as u32, NH as u32, 1));
@@ -2127,8 +2138,8 @@ impl LayerGpu {
         gpu.dispatch(cmd, &self.p_conv_v, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
         gpu.barrier(cmd);
 
-        let kp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: self.cap_q, eps: self.eps, mode: 0, rot: 1 };
-        let vp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: self.eps, mode: 1, rot: 1 };
+        let kp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: self.cap_q, eps: self.eps, mode: 0, rot: wht_on() as u32 };
+        let vp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: self.eps, mode: 1, rot: wht_on() as u32 };
         gpu.dispatch(cmd, &self.p_head_k, bytemuck::bytes_of(&kp), (m as u32, NKV as u32, 1));
         gpu.dispatch(cmd, &self.p_head_v, bytemuck::bytes_of(&vp), (m as u32, NKV as u32, 1));
         gpu.barrier(cmd);
@@ -2237,7 +2248,11 @@ impl LayerGpu {
 
     fn record_post(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, p_add: &Pipe) {
         let sp = StorePush { n: (m * NQ_ROWS) as u32 };
-        gpu.dispatch(cmd, &self.p_sigmul, bytemuck::bytes_of(&sp), grid_rows(m * NH));
+        if wht_on() {
+            gpu.dispatch(cmd, &self.p_sigmul_wht, bytemuck::bytes_of(&sp), grid_rows(m * NH));
+        } else {
+            gpu.dispatch(cmd, &self.p_sigmul, bytemuck::bytes_of(&sp), grid64(m * NQ_ROWS));
+        }
         gpu.barrier(cmd);
         self.o.dispatch(gpu, cmd, m);
         gpu.barrier(cmd);
@@ -2625,19 +2640,24 @@ impl<'a> Chain<'a> {
     fn run_layer(&mut self, gpu: &Gpu, li: usize, m: usize, q0: usize, n_keys: usize, timed: bool) -> Result<f64> {
         self.ensure_ffn(gpu, li)?;
         let l = &self.layers[li];
+        // SWA layers are allocated at WINDOW_CAP in the 48-visit schedule and
+        // append with the ring wrap; the old call passed the global stride and
+        // wrote past the window buffer on the validation path.
+        let mkeys = (l.kcache.size / (NKV as u64 * 80)) as usize;
+        let ring = l.is_swa && mkeys == WINDOW_CAP;
         let mut total = 0.0f64;
         if timed {
             let (_, ms) = gpu.run_timed(|cmd| {
                 let count = if li == 0 { 1 } else { 1 + (li - 1) / 6 };
                 l.record_mix(gpu, cmd, &self.acts, m, (count + 1) as u32);
-                l.record_pre_rest(gpu, cmd, &self.acts, m, q0, self.max_keys, false, false, false);
+                l.record_pre_rest(gpu, cmd, &self.acts, m, q0, mkeys, false, ring, false);
             })?;
             total += ms;
         } else {
             let count = if li == 0 { 1 } else { 1 + (li - 1) / 6 };
             gpu.run(|cmd| {
                 l.record_mix(gpu, cmd, &self.acts, m, (count + 1) as u32);
-                l.record_pre_rest(gpu, cmd, &self.acts, m, q0, self.max_keys, false, false, false);
+                l.record_pre_rest(gpu, cmd, &self.acts, m, q0, mkeys, false, ring, false);
             })?;
         }
         let nblk = (m + BQ - 1) / BQ;
@@ -2883,7 +2903,7 @@ impl<'a> Chain<'a> {
             }
             std::fs::write(format!("{pref}.v{vi:02}.mix.f32"), f32_bytes(&mb))?;
             let mut dk = dl_f32(gpu, &self.acts.dkc, m * NKV_ROWS)?;
-            wht_rows(&mut dk);
+            if wht_on() { wht_rows(&mut dk); }
             std::fs::write(format!("{pref}.v{vi:02}.dkc.f32"),
                 f32_bytes(&dk[r * NKV_ROWS..]))?;
             let kb = gpu.download(&l.kcache, l.kcache.size)?;
@@ -2912,7 +2932,7 @@ impl<'a> Chain<'a> {
                 }
                 std::fs::write(format!("{pref}.v{vi:02}.kvfull.bin"), &full)?;
                 let mut dv = dl_f32(gpu, &self.acts.dvr, m * NKV_ROWS)?;
-                wht_rows(&mut dv);
+                if wht_on() { wht_rows(&mut dv); }
                 std::fs::write(format!("{pref}.v{vi:02}.dk_first.f32"),
                     f32_bytes(&dk[0..4 * NKV_ROWS]))?;
                 std::fs::write(format!("{pref}.v{vi:02}.dv_first.f32"),
@@ -2934,7 +2954,7 @@ impl<'a> Chain<'a> {
                 }
                 std::fs::write(format!("{pref}.v{vi:02}.mix_first.f32"), f32_bytes(&mf))?;
                 let mut q = dl_f32(gpu, &self.acts.dqc, m * NQ_ROWS)?;
-                wht_rows(&mut q);
+                if wht_on() { wht_rows(&mut q); }
                 let rr = dl_f32(gpu, &self.acts.drc, m * NREL_ROWS)?;
                 let ss = dl_f32(gpu, &self.acts.dsink, m * NH)?;
                 std::fs::write(format!("{pref}.v{vi:02}.q.f32"), f32_bytes(&q[r * NQ_ROWS..]))?;
@@ -3179,7 +3199,7 @@ fn cpu_chain(
             let sv: Vec<f32> = (0..NH).map(|r| sp.sink.cpu_dot(r, &nq) as f32).collect();
             let gv: Vec<f32> = (0..NQ_ROWS).map(|r| sp.gate.cpu_dot(r, &nq) as f32).collect();
             let mut qc = head_clip(&q, Some(&sp.q_clip), NH, HD, cap_q);
-            wht_rows(&mut qc);
+            if wht_on() { wht_rows(&mut qc); }
             let rc = head_clip(&rv, Some(&sp.r_clip), NH, NREL, cap_r);
             let (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq) = if shared {
                 (Vec::new(), Vec::new(), None, None, Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())
@@ -3193,8 +3213,10 @@ fn cpu_chain(
                 let vconv = conv_step(&v, &sp.v_conv, &mut hv, NKV_ROWS, NKV, inv, dv.as_deref());
                 let mut kclip = head_clip(&kconv, None, NKV, HD, cap_q);
                 let mut vr = rms_head(&vconv, NKV, HD, eps);
-                wht_rows(&mut kclip);
-                wht_rows(&mut vr);
+                if wht_on() {
+                    wht_rows(&mut kclip);
+                    wht_rows(&mut vr);
+                }
                 let kq = q4_quantize(&kclip);
                 let vq = q4_quantize(&vr);
                 (k, v, dk, dv, kconv, vconv, kclip, vr, kq, vq)
@@ -3238,9 +3260,10 @@ fn cpu_chain(
                     for c in 0..HD { attn[h * HD + c] += p * vvec[c] as f64; }
                 }
             }
-            let mut attn32: Vec<f32> = attn.iter().map(|v| *v as f32).collect();
-            wht_rows(&mut attn32);
-            let gated: Vec<f32> = attn32.iter().zip(gv.iter()).map(|(&a, &g)| (a as f64 * sigmoid(g as f64)) as f32).collect();
+            let attn32: Vec<f32> = attn.iter().map(|v| *v as f32).collect();
+            let mut attn_out = attn32.clone();
+            if wht_on() { wht_rows(&mut attn_out); }
+            let gated: Vec<f32> = attn_out.iter().zip(gv.iter()).map(|(&a, &g)| (a as f64 * sigmoid(g as f64)) as f32).collect();
             let o: Vec<f32> = (0..2304).map(|r| sp.o.cpu_dot(r, &gated) as f32).collect();
             let post = conv_step(&o, &sp.post_conv, &mut hp, 2304, 0, 1.0 / 5.0f32.sqrt(), None);
             let pin = &prevs[i][t * 2304..(t + 1) * 2304];
@@ -3611,8 +3634,8 @@ fn save_parts(gpu: &Gpu, dir: &std::path::Path, name: &str, parts: &[&Buf]) -> R
     h[8..16].copy_from_slice(&(payload.len() as u64).to_le_bytes());
     h[16..24].copy_from_slice(&fnv1a(&payload).to_le_bytes());
     // bytes 24..28: KV basis. 1 = K/V were written through the 128-point
-    // Hadamard rotation (head_norm_rot) and MUST be read that way.
-    h[24..28].copy_from_slice(&1u32.to_le_bytes());
+    // Hadamard rotation (head_norm_rot) and MUST be read that way; 0 = legacy.
+    h[24..28].copy_from_slice(&(wht_on() as u32).to_le_bytes());
     let f = File::create(dir.join(name))?;
     let mut w = BufWriter::new(f);
     w.write_all(&h)?;
@@ -3626,7 +3649,7 @@ fn load_parts(gpu: &Gpu, dir: &std::path::Path, name: &str, parts: &[&Buf]) -> R
     File::open(dir.join(name))?.read_to_end(&mut all)?;
     if all.len() < 32 || &all[0..8] != b"INKP48\0\0" { bail!("bad part header {name}"); }
     let wht = u32::from_le_bytes(all[24..28].try_into().unwrap());
-    if wht != 1 { bail!("checkpoint {name} predates the KV WHT rotation (basis {wht}); re-prefill it"); }
+    if wht != wht_on() as u32 { bail!("checkpoint {name} has KV basis {wht}, engine is at {}; pass --no-wht or re-prefill", wht_on() as u32); }
     let total = u64::from_le_bytes(all[8..16].try_into().unwrap()) as usize;
     let hash = u64::from_le_bytes(all[16..24].try_into().unwrap());
     let p = &all[32..];
@@ -3649,7 +3672,7 @@ fn checkpoint_header(slot: u32, n_keys: usize, max_keys: usize, payload: &[u8]) 
     h[20..24].copy_from_slice(&(NKV as u32).to_le_bytes());
     h[24..32].copy_from_slice(&(payload.len() as u64).to_le_bytes());
     h[32..40].copy_from_slice(&fnv1a(payload).to_le_bytes());
-    h[40..44].copy_from_slice(&1u32.to_le_bytes()); // WHT KV basis
+    h[40..44].copy_from_slice(&(wht_on() as u32).to_le_bytes()); // KV basis
     h
 }
 
@@ -3739,9 +3762,9 @@ fn cpu_attention_rows(
             }
         }
     }
-    // The cache holds R v; the weighted sum is therefore R out. Undo it so the
-    // reference matches the GPU's post-sigmul dattn, which is in model basis.
-    wht_rows(&mut out);
+    // Cache V is R v, so this reference is in the rotated basis. The engine's
+    // dattn is also in that basis; sigmul_wht performs the single inverse
+    // rotation on the way to the output projection.
     out
 }
 
@@ -3984,6 +4007,8 @@ fn test_mat(gpu: &Gpu, g: &Gguf, il: usize, which: &str) -> Result<()> {
 fn main() -> Result<()> {
     m1_init();
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
+    println!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128" } else { "none, legacy q4" });
     let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
     let n_layers: usize = args.iter().position(|a| a == "--layers")
         .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(4);
@@ -4750,7 +4775,7 @@ fn main() -> Result<()> {
         let mut all = Vec::new(); f.read_to_end(&mut all)?;
         if all.len() < 64 || &all[0..8] != b"INKCH02\0" { bail!("bad header blk.{li}"); }
         let wht = u32::from_le_bytes(all[40..44].try_into().unwrap());
-        if wht != 1 { bail!("checkpoint blk.{li} predates the KV WHT rotation (basis {wht})"); }
+        if wht != wht_on() as u32 { bail!("checkpoint blk.{li} has KV basis {wht}, engine is at {}; pass --no-wht or re-prefill", wht_on() as u32); }
         let (nk, _mk, plen, hash) = parse_header(&all[..64]);
         if nk as usize != chunk || all.len() != 64 + plen as usize { bail!("bad size blk.{li}"); }
         let p = &all[64..];

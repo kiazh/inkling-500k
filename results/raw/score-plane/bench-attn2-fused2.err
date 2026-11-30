@@ -1,0 +1,31 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.0 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 14.7 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+bench-attn2 (n_keys 499995, one visit, best of 5):
+  pass A scores+stats    1.25 ms
+  pass B stats reduce    0.05 ms
+  pass B V sum           1.54 ms
+  pass B V reduce        0.06 ms
+  pass B total           1.66 ms
+  one visit              2.91 ms; 8 visits 23.3 ms
+  fused pass             3.65 ms
+  fused reduce           0.08 ms
+  fused one visit        3.73 ms; 8 visits 29.9 ms
+  fused vs score-plane dattn: max_abs 3.433e0 cos 1.000000000 nonfinite 0
+  score plane removed: 48.0 MB write + 48.0 MB read per visit, 768 MB/token

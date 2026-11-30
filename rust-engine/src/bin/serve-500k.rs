@@ -48,6 +48,13 @@ mod engine {
     const Q6K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
     const Q5K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
     const Q4K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv.spv");
+    const Q8_WARPS_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv_warps.spv");
+    const Q6K_FAST_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast.spv");
+    const Q5K_FAST_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast.spv");
+    const Q4K_FAST_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast.spv");
+    const Q6K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast21.spv");
+    const Q5K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast21.spv");
+    const Q4K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast21.spv");
     const IQ3_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq3xxs_gemv.spv");
     const IQ1S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn_fast.spv");
     const IQ2XXS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
@@ -342,7 +349,7 @@ mod engine {
         File::open(path)?.read_to_end(&mut all)?;
         if all.len() < 32 || &all[0..8] != b"INKP48\0\0" { bail!("bad part header {}", path.display()); }
         let wht = u32::from_le_bytes(all[24..28].try_into().unwrap());
-        if wht != 1 { bail!("{} predates the KV WHT rotation (basis {wht}); re-prefill it", path.display()); }
+        if wht != wht_on() as u32 { bail!("{} has KV basis {wht}, engine is at {}; pass --no-wht or re-prefill", path.display(), wht_on() as u32); }
         let total = u64::from_le_bytes(all[8..16].try_into().unwrap()) as usize;
         let hash = u64::from_le_bytes(all[16..24].try_into().unwrap());
         let p = &all[32..];
@@ -930,16 +937,23 @@ mod engine {
         what: &'static str) -> Result<DMat> {
         let w = &m._w;
         let row = w.size / n_rows.max(1) as u64;
-        // Q8_0 and the K-type dense weights are one-row GEMVs (one WG per row).
-        // The coalesced multi-row variants are measured in bench_mats / dense-diff;
-        // binding them is the kernel-selection change in the next commit.
-        let (spv, second, rows_per_wg) = if row == (k as u64 / 32) * 36 { (Q8_GEMV_SPV, k / 32, 1) }
-            else if row == (k as u64 / 256) * 212 { (Q6K_GEMV_SPV, k / 256, 1) }
-            else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
-            else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
-            else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
-            else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
-            else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") };
+        // Q8_0 and the K-type dense weights have a coalesced multi-row GEMV in the
+        // tree; the one-WG-per-row kernels below are 1.3-2.5x slower on this card.
+        // Q8_0: 8-row warp kernel, but only when there are enough rows to fill it
+        // (384-row rel is faster on the old 1-row kernel).
+        // K types: one block per thread. 28 rows/WG needs 28*(k/256) <= 256, so
+        // k=3072 (attn_output) uses the 21-row variant; k=2304 uses 28.
+        let (spv, second, rows_per_wg) = if row == (k as u64 / 32) * 36 {
+            if n_rows >= 1024 { (Q8_WARPS_SPV, k / 32, 8) } else { (Q8_GEMV_SPV, k / 32, 1) }
+        } else if row == (k as u64 / 256) * 212 {
+            if k == 3072 { (Q6K_FAST21_SPV, k / 256, 21) } else { (Q6K_FAST_SPV, k / 256, 28) }
+        } else if row == (k as u64 / 256) * 176 {
+            if k == 3072 { (Q5K_FAST21_SPV, k / 256, 21) } else { (Q5K_FAST_SPV, k / 256, 28) }
+        } else if row == (k as u64 / 256) * 144 {
+            if k == 3072 { (Q4K_FAST21_SPV, k / 256, 21) } else { (Q4K_FAST_SPV, k / 256, 28) }
+        } else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+        else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
+        else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") };
         let p = if row == (k as u64 / 256) * 100 {
             let g = m._grid.as_ref().ok_or_else(|| anyhow::anyhow!("{what}: iq3 grid"))?;
             let sc = m._signs.as_ref().ok_or_else(|| anyhow::anyhow!("{what}: iq3 signs"))?;
@@ -982,8 +996,8 @@ mod engine {
             let rm = l.router.as_ref().ok_or_else(|| anyhow::anyhow!("no router"))?;
             let router = dense_mat(gpu, rm, &acts.dfn, &acts.dlogits, 128, 2304, "router")?;
             // The two dynamic conv projections are 32x2304 F32. They were the last
-            // prefill-GEMM dispatches on the decode path: grid (1,1,1) at m=1,
-            // 8.97/1.78 us per occurrence. One WG per row is ~2-3 us.
+            // prefill-GEMM dispatches left on the decode path: grid (1,1,1) at m=1,
+            // ~8-12 us each. One WG per row is ~3 us.
             let dynk = match &l.dynk {
                 Some(mm) => Some(dense_mat(gpu, mm, xk, &acts.ddynk, mm.n_rows, mm.k, "dynk")?),
                 None => None,
@@ -1060,7 +1074,11 @@ mod engine {
         acts: &Acts, m: usize, p_add: &Pipe) {
         let sp = StorePush { n: (m * NQ_ROWS) as u32 };
         for _ in 0..rn(R_FFNPOST) {
-        gpu.dispatch(cmd, &l.p_sigmul, bytemuck::bytes_of(&sp), grid_rows(m * NH));
+        if wht_on() {
+            gpu.dispatch(cmd, &l.p_sigmul_wht, bytemuck::bytes_of(&sp), grid_rows(m * NH));
+        } else {
+            gpu.dispatch(cmd, &l.p_sigmul, bytemuck::bytes_of(&sp), grid64(m * NQ_ROWS));
+        }
         gpu.barrier(cmd);
         }
         for _ in 0..rn(R_O) { dense_or_old(gpu, cmd, &dv.o, &l.o, m); }
@@ -1311,7 +1329,7 @@ mod engine {
             }
         }
         gpu.barrier(cmd);
-        let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: 1 };
+        let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: wht_on() as u32 };
         let rp2 = HeadPush { n_heads: NH as u32, hd: NREL as u32, cap: l.cap_r, eps: l.eps, mode: 0 };
         for _ in 0..rn(R_HEADQR) {
         gpu.dispatch(cmd, &l.p_head_q, bytemuck::bytes_of(&qp), (m as u32, NH as u32, 1));
@@ -1326,8 +1344,8 @@ mod engine {
         gpu.dispatch(cmd, &l.p_conv_v, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
         }
         gpu.barrier(cmd);
-        let kp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: 1 };
-        let vp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: l.eps, mode: 1, rot: 1 };
+        let kp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: l.cap_q, eps: l.eps, mode: 0, rot: wht_on() as u32 };
+        let vp = HeadRotPush { n_heads: NKV as u32, hd: HD as u32, cap: 0.0, eps: l.eps, mode: 1, rot: wht_on() as u32 };
         gpu.dispatch(cmd, &l.p_head_k, bytemuck::bytes_of(&kp), (m as u32, NKV as u32, 1));
         gpu.dispatch(cmd, &l.p_head_v, bytemuck::bytes_of(&vp), (m as u32, NKV as u32, 1));
         gpu.barrier(cmd);
@@ -2398,6 +2416,9 @@ mod engine {
         ];
         let tok = doc_ids[ctx - 1];
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
+        // Bench-only filter: INKLING_RPT_ONLY=q,gate,o runs just those phases, so a
+        // 16K slope check fits a short gap between co-tenant jobs.
+        let only = std::env::var("INKLING_RPT_ONLY").ok();
         let mut run = |bit: u32, n: u32, pos: usize| -> Result<f64> {
             RPT_BIT.store(bit, std::sync::atomic::Ordering::Relaxed);
             RPT.store(n, std::sync::atomic::Ordering::Relaxed);
@@ -2416,6 +2437,9 @@ mod engine {
         eprintln!("rpt baseline {base:7.2} ms/token");
         let mut tot = 0.0f64;
         for (name, bit, occ) in phases {
+            if let Some(o) = &only {
+                if !o.split(',').any(|s| s == name) { continue; }
+            }
             let m1 = run(bit, 1, ctx)?;
             let m5 = run(bit, 5, ctx)?;
             let slope = m5 - m1;
@@ -2605,7 +2629,7 @@ mod engine {
         run("sink", &|cmd| l.sink.dispatch(gpu, cmd, 1))?;
         run("gate", &|cmd| l.gate.dispatch(gpu, cmd, 1))?;
         run("head_q", &|cmd| {
-            let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps, mode: 0, rot: 1 };
+            let qp = HeadRotPush { n_heads: NH as u32, hd: HD as u32, cap: l.cap_q, eps, mode: 0, rot: wht_on() as u32 };
             gpu.dispatch(cmd, &l.p_head_q, bytemuck::bytes_of(&qp), (1, NH as u32, 1));
         })?;
         run("conv_k", &|cmd| {
@@ -2636,6 +2660,80 @@ mod engine {
                 ((h.n_vocab + 7) / 8, 1, 1));
         })?;
 
+        // Dense-kernel A/B on the real operands. serve binds the 64-thread,
+        // one-WG-per-row kernels; graph48 measured the 8-row warp Q8_0 and the
+        // 28-row K-type variants 1.3-1.8x faster. Time both, then compare outputs.
+        // The 28-row kernels need 28*n_blocks <= 256 threads, so k=3072 (o) must
+        // use the 21-row variant.
+        let vv: Vec<f32> = (0..3072).map(|i| ((i as f32) * 0.001).sin() + 0.5).collect();
+        for b in [&acts.dnorm, &acts.dnk, &acts.dnv, &acts.dgated] {
+            gpu.upload(b, &f32_bytes(&vv[..(b.size / 4) as usize]))?;
+        }
+        let mk = |spv: &[u8], w: &Buf, x: &Buf, y: &Buf| -> Result<Pipe> {
+            let p = gpu.pipe(spv, 3, 8)?;
+            gpu.bind(&p, &[w, x, y]);
+            Ok(p)
+        };
+        let bench2 = |name: &str, p: &Pipe, n_rows: u32, n_blocks: u32, grid: u32| -> Result<f64> {
+            let push = GemvPushQC { n_rows, n_blocks };
+            let (_, ms) = gpu.run_timed(|cmd| {
+                for _ in 0..n {
+                    gpu.dispatch(cmd, p, bytemuck::bytes_of(&push), (grid, 1, 1));
+                    gpu.barrier(cmd);
+                }
+            })?;
+            let us = ms * 1e3 / n as f64;
+            eprintln!("mat-bench {name:22} {us:9.2} us/call  grid {grid}");
+            Ok(us)
+        };
+        let chk_pair = |name: &str, pa: &Pipe, pb: &Pipe, push: &GemvPushQC,
+                        ya: &Buf, yb: &Buf, ga: u32, gb: u32, cnt: usize| -> Result<()> {
+            gpu.run(|cmd| gpu.dispatch(cmd, pa, bytemuck::bytes_of(push), (ga, 1, 1)))?;
+            let va = dl_f32(gpu, ya, cnt)?;
+            gpu.run(|cmd| gpu.dispatch(cmd, pb, bytemuck::bytes_of(push), (gb, 1, 1)))?;
+            let vb = dl_f32(gpu, yb, cnt)?;
+            let (mut md, mut dot, mut na, mut nb) = (0f64, 0f64, 0f64, 0f64);
+            for (x, z) in va.iter().zip(vb.iter()) {
+                md = md.max((x - z).abs() as f64);
+                dot += (x * z) as f64; na += (x * x) as f64; nb += (z * z) as f64;
+            }
+            eprintln!("check-kernel {name:14} max_abs {md:.3e} cos {:.9}", dot / (na.sqrt() * nb.sqrt()).max(1e-30));
+            Ok(())
+        };
+        for (li, names) in [(0usize, "L0"), (20usize, "L20")] {
+            let l = &chain.layers[li];
+            for (name, w, x, y, rows, k) in [
+                ("q", &l.q._w, &acts.dnorm, &acts.dq, l.q.n_rows, l.q.k),
+                ("k", &l.k._w, &acts.dnk, &acts.dk, l.k.n_rows, l.k.k),
+                ("v", &l.v._w, &acts.dnv, &acts.dv, l.v.n_rows, l.v.k),
+                ("rel", &l.rel._w, &acts.dnorm, &acts.dr, l.rel.n_rows, l.rel.k),
+                ("gate", &l.gate._w, &acts.dnorm, &acts.dgate, l.gate.n_rows, l.gate.k),
+                ("o", &l.o._w, &acts.dgated, &acts.do_, l.o.n_rows, l.o.k),
+            ] {
+                let row = w.size / rows as u64;
+                let (old_spv, fast_spv, nblk, fast_rpw) = if row == (k as u64 / 32) * 36 {
+                    (Q8_GEMV_SPV, Q8_WARPS_SPV, k / 32, 8)
+                } else if row == (k as u64 / 256) * 212 {
+                    if k == 3072 { (Q6K_GEMV_SPV, Q6K_FAST21_SPV, k / 256, 21) }
+                    else { (Q6K_GEMV_SPV, Q6K_FAST_SPV, k / 256, 28) }
+                } else if row == (k as u64 / 256) * 176 {
+                    if k == 3072 { (Q5K_GEMV_SPV, Q5K_FAST21_SPV, k / 256, 21) }
+                    else { (Q5K_GEMV_SPV, Q5K_FAST_SPV, k / 256, 28) }
+                } else if row == (k as u64 / 256) * 144 {
+                    if k == 3072 { (Q4K_GEMV_SPV, Q4K_FAST21_SPV, k / 256, 21) }
+                    else { (Q4K_GEMV_SPV, Q4K_FAST_SPV, k / 256, 28) }
+                } else { continue };
+                let push = GemvPushQC { n_rows: rows, n_blocks: nblk };
+                let grid_old = rows;
+                let grid_new = (rows + fast_rpw - 1) / fast_rpw;
+                let po = mk(old_spv, w, x, y)?;
+                let pn = mk(fast_spv, w, x, y)?;
+                let a = bench2(&format!("{names}_{name}_old"), &po, rows, nblk, grid_old)?;
+                let b = bench2(&format!("{names}_{name}_fast"), &pn, rows, nblk, grid_new)?;
+                eprintln!("mat-delta {names}_{name:5} old {a:7.2} new {b:7.2} us  {:.2}x", a / b.max(1e-9));
+                chk_pair(&format!("{names}_{name}"), &po, &pn, &push, y, y, grid_old, grid_new, rows as usize)?;
+            }
+        }
         Ok(())
     }
 
@@ -2646,7 +2744,7 @@ mod engine {
         for b in [&acts.dnorm, &acts.dnq, &acts.dnk, &acts.dnv, &acts.dfn, &acts.dgated] {
             gpu.upload(b, &f32_bytes(&v))?;
         }
-        for li in [0usize, 5] {
+        for li in [0usize, 5, 20, 23] {
             let l = &chain.layers[li];
             let dv = &dvs[li];
             let chk = |name: &str, d: &DMat, old: &MatGpu, y: &Buf, n: usize, f32m: bool| -> Result<()> {
@@ -2817,6 +2915,8 @@ mod engine {
     pub fn serve_main() -> Result<()> {
         m1_init();
         let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
+        eprintln!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128" } else { "none, legacy q4" });
         if args.iter().any(|a| a == "--test-cache") { return test_cache(); }
         if args.iter().any(|a| a == "--test-tokens") {
             let d = Detok::new(Path::new(args.get(1).map(|s| s.as_str()).unwrap_or(r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf")))?;
@@ -3584,7 +3684,7 @@ mod engine {
             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
             bytes += save_parts(gpu, dir, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
         }
-        fs::write(dir.join(format!("serve-{tag}.meta")), format!("n_keys={n_keys}\nmax_keys={max_keys}\n"))?;
+        fs::write(dir.join(format!("serve-{tag}.meta")), format!("n_keys={n_keys}\nmax_keys={max_keys}\nbasis={}\n", wht_on() as u32))?;
         Ok(bytes)
     }
 }

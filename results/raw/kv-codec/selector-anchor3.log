@@ -1,0 +1,21 @@
+loaded 3.0s
+Traceback (most recent call last):
+  kv0 fit
+  kv1 fit
+  kv2 fit
+  kv3 fit
+  kv4 fit
+  kv5 fit
+  kv6 fit
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\selector.py", line 243, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\selector.py", line 233, in main
+    W, Wi, mu, sks, codes = build_cached(d, fit_t, "pq88w-full.npz", 8, 8)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\selector.py", line 216, in build_cached
+    sks.append(s); codes[kv] = s.encode(Xw)
+                               ^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\selector.py", line 76, in encode
+    codes[a:a + batch, s] = ((z * z).sum(1)[:, None] - 2.0 * (z @ c.T) + c2).argmin(1)
+                                                       ~~~~^~~~~~~~~~~
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 64.0 MiB for an array with shape (65536, 256) and data type float32

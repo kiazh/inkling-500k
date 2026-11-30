@@ -186,8 +186,7 @@ fn top_order(sc: &[f32], n: usize, kmax: usize, buf: &mut Vec<u32>) {
 }
 
 // ---------------- rotation (QuaRot / prism.hadamard port) ----------------
-fn had_signs(seed: u64) -> [f32; 128] {
-    let mut s = [0.0f32; 128];
+fn had_signs(seed: u64) -> [f32; 128] {    let mut s = [0.0f32; 128];
     let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(0x1234_5678);
     for v in s.iter_mut() {
         x ^= x << 13;
@@ -219,6 +218,24 @@ fn rotate(src: &[f32], out: &mut [f32], signs: &[f32; 128]) {
     let s = 1.0 / (128.0f32).sqrt();
     for d in 0..128 {
         out[d] *= s * signs[d];
+    }
+}
+
+/// Unscaled H_128 in f64: exact for f16-representable inputs (18 bits).
+fn wht64(x: &mut [f64]) {
+    let mut h = 1;
+    while h < 128 {
+        let mut i = 0;
+        while i < 128 {
+            for j in i..i + h {
+                let a = x[j];
+                let b = x[j + h];
+                x[j] = a + b;
+                x[j + h] = a - b;
+            }
+            i += 2 * h;
+        }
+        h *= 2;
     }
 }
 
@@ -941,6 +958,82 @@ fn run_f16(d: &Dump, outdir: &str, outname: &str) {
     let dense = attention_pass(d, &d.kf, &d.vf, &d.q, false, &hsign);
     let selfchk = stats(&dense, &dense);
     assert!(selfchk.iter().all(|(e, _)| *e < 1e-9));
+
+    // --- f16 round-trip gates for the rotation itself ---
+    // The dump's K/V are f16 values. H sums 128 of them exactly in f32 (an
+    // 11-bit significand needs 7 more bits to sum 128), and the 1/sqrt(128)
+    // scale is the same on both passes, so R(R(x)) must return the same f16
+    // bits. This is the bit-identity proof for the orthonormal transform.
+    {
+        let mut mism = 0usize;
+        let mut n = 0usize;
+        let mut maxe = 0.0f32;
+        let mut a = [0.0f32; 128];
+        let mut b = [0.0f32; 128];
+        for src in [&d.kf, &d.vf] {
+            for row in src.chunks_exact(128) {
+                rotate(row, &mut a, &hsign[0]);
+                rotate(&a, &mut b, &hsign[0]);
+                for i in 0..128 {
+                    maxe = maxe.max((b[i] - row[i]).abs());
+                    if f32_to_f16_bits(b[i]) != f32_to_f16_bits(row[i]) { mism += 1; }
+                    n += 1;
+                }
+            }
+        }
+        writeln!(out, "WHT round-trip on every f16 K/V value, f32 butterflies: f16 bits differ {mism}/{n}, max_abs {maxe:.3e}")
+            .unwrap();
+    }
+    // Exact-arithmetic gate: unscaled H in f64 twice then /128 is bit-identical
+    // on the f16 grid (H(H(x)) = 128x; the power-of-two scale is exact).
+    {
+        let mut mism = 0usize;
+        let mut n = 0usize;
+        let mut maxe = 0.0f64;
+        let mut a = [0.0f64; 128];
+        for src in [&d.kf, &d.vf] {
+            for row in src.chunks_exact(128) {
+                for i in 0..128 { a[i] = row[i] as f64; }
+                wht64(&mut a);
+                wht64(&mut a);
+                for i in 0..128 {
+                    let z = a[i] / 128.0;
+                    maxe = maxe.max((z - row[i] as f64).abs());
+                    if f32_to_f16_bits(z as f32) != f32_to_f16_bits(row[i]) { mism += 1; }
+                    n += 1;
+                }
+            }
+        }
+        writeln!(out, "WHT round-trip on every f16 K/V value, f64 exact: f16 bits differ {mism}/{n}, max_abs {maxe:.3e}")
+            .unwrap();
+    }
+    // Full attention with f16 storage and no quantiser: unrotated vs rotated.
+    // The rotated pass reads R k, R v and R q in f32 and applies R to the
+    // weighted sum. Exact arithmetic gives the same output; report the f32 gap.
+    {
+        let fro = attention_pass(d, &kp, &vp, &qp, true, &hsign);
+        let mut max_abs = 0.0f64;
+        let mut dot = 0.0f64;
+        let mut na = 0.0f64;
+        let mut nb = 0.0f64;
+        let mut bitdiff = 0usize;
+        let mut nval = 0usize;
+        for (a, b) in fro.iter().zip(dense.iter()) {
+            for i in 0..128 {
+                let x = a[i];
+                let y = b[i];
+                max_abs = max_abs.max((x as f64 - y as f64).abs());
+                dot += x as f64 * y as f64;
+                na += (x as f64) * (x as f64);
+                nb += (y as f64) * (y as f64);
+                if x.to_bits() != y.to_bits() { bitdiff += 1; }
+                nval += 1;
+            }
+        }
+        let cos = dot / (na.sqrt() * nb.sqrt()).max(1e-30);
+        writeln!(out, "f16 attention, rot vs unrot: max_abs {max_abs:.3e}, cos {cos:.9}, bit-different {bitdiff}/{nval}")
+            .unwrap();
+    }
 
     let mut rev = vec![0.0f32; d.kf.len()];
     let mut revv = vec![0.0f32; d.vf.len()];

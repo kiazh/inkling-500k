@@ -1,0 +1,9 @@
+2026-11-30T01:22:06.1605605-05:00 step c16k-gemvfix-rpt attempt 1 free 11.53 GB
+2026-11-30T01:22:11.2958205-05:00   exception: GPU busy: serve-500k:6092,serve-500k:18528
+2026-11-30T01:22:11.3132164-05:00 step c16k-gemvfix-rpt failed exit 1; retry
+2026-11-30T01:23:01.5650532-05:00 step c16k-gemvfix-rpt attempt 2 free 7.14 GB
+2026-11-30T01:23:06.6259089-05:00   exception: GPU busy: serve-500k:5400,serve-500k:17756
+2026-11-30T01:23:06.6425144-05:00 step c16k-gemvfix-rpt failed exit 1; retry
+2026-11-30T01:27:27.7308524-05:00 step c16k-gemvfix-rpt attempt 3 free 3.9 GB
+2026-11-30T01:27:32.9792511-05:00   exception: GPU busy: serve-500k:3308,serve-500k:16836
+2026-11-30T01:27:33.0008396-05:00 step c16k-gemvfix-rpt failed exit 1; retry

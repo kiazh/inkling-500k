@@ -1,0 +1,11 @@
+tag=attn-match-smoke ctx=4096 n_cpu_moe=10 b=2048 ub=256 dump_layer=5 min_kv=2 kv=q4_0/q4_0 qfull=1
+pid=15620
+ready_s=18.76
+prompt_chars=4275
+templated_chars=4397
+expected_tokens=1037
+qrows_b=3145728 s=48.9
+qrows_b=6291456 s=63.9
+qrows_b=9437184 s=78.9
+qrows_b=12742656 s=93.9
+dump_ok=True dump_s=93.9

@@ -25,7 +25,6 @@ function Wait-Quiet {
 $steps = @(
     @{ tag = 'dense-diff';           kind = 'tool';  exe = 'rust-engine\target-serve\release\dense-diff.exe' },
     @{ tag = 'gemvfix-check';        kind = 'check'; exe = 'results\raw\m1-audit\bin\m1-gemvfix.exe' },
-    @{ tag = 'gemvfix-mats';         kind = 'mats';  exe = 'results\raw\m1-audit\bin\m1-gemvfix.exe' },
     @{ tag = 'dynfix2-rpt';          kind = 'rpt';   exe = 'results\raw\m1-audit\bin\m1-dynfix.exe' },
     @{ tag = 'gemvfix-rpt';          kind = 'rpt';   exe = 'results\raw\m1-audit\bin\m1-gemvfix.exe' },
     @{ tag = 'oldctrl-rpt';          kind = 'rpt';   exe = 'results\raw\m1-audit\bin\m1-gemvfix.exe'; extra = 'INKLING_OLD_FFNCTRL=1' },

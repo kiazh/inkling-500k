@@ -1,0 +1,37 @@
+loaded 2.5s
+out residual share (out - mean_V): mean 40.1%  p10 16.4%  p90 72.0%
+per-head ||mean_V|| [7.67 5.59 5.13 3.89 5.89 4.37 4.92 7.59]  V rms 1.000
+
+-- scalar split (other tensor exact) --
+K 4b wht                     n= 3072 mean   4.030%  p90  10.509%  p99  24.112%  worst  63.562%  B/key 144.0  (23.5s)
+V 4b wht                     n= 3072 mean   1.720%  p90   4.100%  p99  10.786%  worst  18.534%  B/key 144.0  (21.5s)
+K 3b wht                     n= 3072 mean  10.072%  p90  24.683%  p99  57.541%  worst 103.823%  B/key 112.0  (24.0s)
+V 3b wht                     n= 3072 mean   4.508%  p90  10.172%  p99  24.968%  worst  41.841%  B/key 112.0  (22.6s)
+
+-- V mean-removed scalar (K exact) --
+V-mean 4b direct             n= 3072 mean   2.845%  p90   4.430%  p99   7.827%  worst   9.759%  B/key 144.0  (23.2s)
+V-mean 3b direct             n= 3072 mean   3.647%  p90   7.616%  p99  17.808%  worst  22.457%  B/key 112.0  (23.2s)
+V-mean 2b direct             n= 3072 mean  10.968%  p90  24.546%  p99  53.872%  worst  70.240%  B/key 80.0  (22.6s)
+
+-- PQ frontier (8 splits, centered, WHT space, other tensor exact) --
+  fit K 2b 3.9s
+PQ2 K cwht                   n= 3072 mean  34.929%  p90  67.557%  p99  93.639%  worst 167.820%  B/key 2.0  (23.2s)
+  fit K 3b 4.3s
+PQ3 K cwht                   n= 3072 mean  32.223%  p90  62.246%  p99  92.435%  worst 144.046%  B/key 3.0  (21.5s)
+  fit K 4b 5.3s
+PQ4 K cwht                   n= 3072 mean  29.814%  p90  58.105%  p99  90.055%  worst 164.673%  B/key 4.0  (21.6s)
+  fit K 6b 15.7s
+PQ6 K cwht                   n= 3072 mean  25.775%  p90  52.653%  p99  82.567%  worst 117.670%  B/key 6.0  (23.7s)
+  fit K 8b 44.3s
+PQ8 K cwht                   n= 3072 mean  22.329%  p90  46.872%  p99  78.736%  worst 151.861%  B/key 8.0  (28.7s)
+  fit V 2b 6.7s
+PQ2 V cwht                   n= 3072 mean  31.618%  p90  58.002%  p99  79.508%  worst 108.644%  B/key 2.0  (24.5s)
+  fit V 3b 5.1s
+PQ3 V cwht                   n= 3072 mean  28.137%  p90  52.344%  p99  75.232%  worst 106.778%  B/key 3.0  (25.6s)
+  fit V 4b 5.6s
+PQ4 V cwht                   n= 3072 mean  25.126%  p90  47.076%  p99  69.649%  worst 102.318%  B/key 4.0  (25.0s)
+  fit V 6b 14.0s
+PQ6 V cwht                   n= 3072 mean  20.313%  p90  38.089%  p99  61.853%  worst  91.326%  B/key 6.0  (27.3s)
+  fit V 8b 42.4s
+PQ8 V cwht                   n= 3072 mean  16.673%  p90  31.580%  p99  56.515%  worst  83.397%  B/key 8.0  (23.7s)
+total 566.3s

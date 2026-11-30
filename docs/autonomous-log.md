@@ -4133,3 +4133,42 @@ plan-50.md, names the largest term, and spawns the next experiments. Runs overni
 Rule for the run: never declare a ceiling. State the equation, name the term that moved,
 run the next experiment. When stuck, survey and port - someone has already attacked the
 binding term.
+
+## 2026-11-30 01:40 - wake 1: m=1 class eliminated; prefill v2 at 1.395x (16K)
+
+EQUATION: tok/s = 320 GB/s x efficiency / bytes. Last measured 8.35 GB at ~40% = 13.3-13.9
+tok/s. Target for 50: 4.3 GB at 67%.
+
+MOVED SINCE LAST WAKE
+- **m=1 class eliminated from the default decode path.** m1-audit added a runtime detector
+  (INKLING_M1_LOG) that prints every decode matmul with grid and m and alarms on row-tiled
+  GEMMs at m<8. It reports clean: 0 at token 0 on both 500K and 16K checkpoints;
+  INKLING_OLD_FFNCTRL=1 reintroduces the historical #4 path and fires, which is the positive
+  control. dynk/dynv moved off the 32x2304 prefill GEMM (8 m=1 GEMMs/token). That change is
+  small (~0.06 ms) but it is the same class. Commits fffe8b4, 4027218.
+  Remaining known-not-this-class: IQ3_XXS q on layers 20-22 runs the 1-WG-per-row kernel with
+  9 of 64 threads active, ~65 us x 3 dispatches/token (~0.2 ms). Needs a multi-row IQ3
+  kernel; specified, not built.
+
+- **Prefill v2 q4 bk64 deq1 = 1.395x over the bench's v1-old at 16K.** 506.1 ms vs 706.4 ms,
+  3.259 vs 2.335 TFLOP/s, cos 1.0000000, max_abs 8.34e-7. Nine variants measured; the q4
+  BQ64 arm wins, q2 arms are 2.5-2.7 TFLOP/s, nosplit is worst (2.016).
+  Projection from the bench: 500K global attention 87.7 -> 62.8 min, prefill ~102.9 -> ~78.0
+  min. CAVEAT being chased: v1-old projects a 102.9-min prefill but production measured
+  151.7, so the synthetic shape is more forgiving than the real 31-chunk sequence. Reconcile
+  before quoting.
+  The 128K shape crashed twice: "logical device has been lost", then
+  "allocate 192 MiB ... (in use 0.49 GB) failed" - not memory pressure, a lost or wedged
+  device. Being fixed before any landing.
+
+- Score plane: fused v1 LOSES (+0.44 ms/visit, +3.5 ms/token) because the V phase uses 64
+  lanes per KV head so half the wavefronts idle (V-only 2.70 ms at 119 GB/s vs 1.41 ms at
+  222 GB/s unfused). v2 = 4 KV heads per workgroup + 2048-key partials, queued on the card.
+  Correct figure for those bytes: 769 MB at 227 GB/s = **3.35 ms**, not the brief's 5 ms.
+
+- Heap hygiene: llama-server keeps respawning at 2.9-7.9 GB and is the cause of three
+  build_bank deaths. Killed again. Policy in plan-50.md; killing on sight.
+
+NEXT: confirm prefill v2 at 475K; score-plane v2; expert pin recalibration on a sampled
+routing trace (93.3% -> ~98.5% hit, 60.7 -> ~16.6 MB/token, ~3.5 ms); WHT quality score on
+the q16wht checkpoint.

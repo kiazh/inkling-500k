@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16b`, document 16384 tokens
+- max_keys 16446, decode 1, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The
+```
+
+- question 29 tokens, answer 1; TTFT 1902 ms
+- decode 0.00 s = NaN tok/s; p50 0 ms, p95 0 ms
+- cache: hits 10670, misses 850, evictions 160, cold 2083.55 MB (67.21 MB/tok)
+- KV +0.08 MB, end pos 16414; allocated 10.81 GB
+

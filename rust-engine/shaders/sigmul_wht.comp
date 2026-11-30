@@ -1,0 +1,44 @@
+#version 450
+
+// out[i] = (H_128 x[i] / sqrt(128)) * sigmoid(gate[i])
+//
+// x is the attention output in the Hadamard-rotated KV basis (V was rotated on
+// write). The inverse rotation must happen BEFORE the elementwise gate: the
+// gate is diagonal in the model's original basis, so (R x) * g != R (x * g).
+// One workgroup per 128-value head vector.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer G { float g[]; };
+layout(binding = 2) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+} p;
+
+shared float red[128];
+
+void main() {
+    uint wg = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    uint base = wg * 128u;
+    uint t = gl_LocalInvocationID.x;
+    if (base >= p.n) {
+        return;
+    }
+    red[t] = x[base + t];
+    barrier();
+    for (uint st = 1u; st < 128u; st <<= 1u) {
+        uint j = t & (st - 1u);
+        uint i = (t & ~(2u * st - 1u)) + j;
+        if ((t & st) == 0u) {
+            float a = red[i];
+            float b = red[i + st];
+            red[i] = a + b;
+            red[i + st] = a - b;
+        }
+        barrier();
+    }
+    float v = g[base + t];
+    float s = v >= 0.0 ? 1.0 / (1.0 + exp(-v)) : exp(v) / (1.0 + exp(v));
+    o[base + t] = red[t] * (1.0 / sqrt(128.0)) * s;
+}

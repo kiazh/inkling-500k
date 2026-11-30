@@ -138,10 +138,34 @@ rows 22-27 of each group unwritten, so this is not a cosmetic choice.
 
 Correctness on real GGUF rows (64 rows x 14 tensors, AMD and Intel iGPU):
 `max_abs <= 3.6e-7`, `rel <= 2.5e-7`, `cos 1.000000000`, 0 bad rows
-(`dense-diff-amd.txt`, `dense-diff-intel.txt`). The new GEMV path is also A/B'd
-against the reference prefill GEMM on layers 0/5/20/23 by `--check-gemv`.
+(`dense-diff-amd-final.txt`, `dense-diff-intel-final.txt`). The new GEMV path is
+also A/B'd against the reference prefill GEMM on layers 0/5/20/23 by
+`--check-gemv`.
 
-Measured (TBD).
+Isolated A/B, 100 back-to-back dispatches with a barrier each, real layer 0/20
+weights (`kern-mats.err`; the A/B was taken in a quiet window before the
+co-tenant started):
+
+| layer | operand | old us | new us | speedup |
+|---|---|---:|---:|---:|
+| 0 | q (Q6_K) | 103.66 | 42.83 | 2.42x |
+| 0 | gate (Q6_K) | 104.74 | 42.71 | 2.45x |
+| 0 | k (Q8_0) | 19.54 | 15.25 | 1.28x |
+| 0 | v (Q8_0) | 18.73 | 14.35 | 1.31x |
+| 0 | o (Q8_0, k=3072) | 43.08 | 30.05 | 1.43x |
+| 0 | rel (Q8_0, 384 rows) | 9.17 | 12.76 | **0.72x -> keep old** |
+| 20 | k (Q4_K) | 51.77 | 34.91 | 1.48x |
+| 20 | v (Q5_K) | 45.62 | 19.95 | 2.29x |
+| 20 | gate (Q4_K) | 109.58 | 65.57 | 1.67x |
+| 20 | o (Q5_K, k=3072) | 120.93 | 43.89 | 2.76x |
+| 20 | rel (Q5_K, 384 rows) | 17.70 | 15.49 | 1.14x |
+
+The rel rows are why the selection is per operand, not per type: at 384 rows the
+8-row warp kernel does not fill the card and is slower for Q8_0. rel is kept on
+the old kernel for Q8_0 and moved only for K types (where it still wins).
+
+In-graph (TBD).
+
 
 
 ## Task 4 - the detector
@@ -164,9 +188,40 @@ Cost when off: one relaxed load in `m1_note` and (for GEMMs only) one relaxed
 add. The GEMV path has no add. The detector is independent of the ablation
 machinery (`ABL`) and of `RPT_BIT`.
 
-The first token under `INKLING_M1_LOG=1` printed 21 distinct matmuls (the table
-above); after the fixes the same run prints `clean: 0` and no ALARM line.
+The first token under `INKLING_M1_LOG=1` printed 19 distinct matmul lines (the
+table above; commit fffe8b4's message says 21, but the two expert operands appear
+twice, once per pinned grid). After the fixes the same run prints `clean: 0` and
+no ALARM line.
 
 ## Honesty notes
 
-TBD
+- **The class is now absent from the default decode path.** The detector reports
+  `clean: 0` at token 0 on both the 500K and 16K checkpoints. `INKLING_OLD_FFNCTRL=1`
+  reintroduces the historical #4 path and the detector fires, which is the
+  positive control for the assertion.
+- **dynk/dynv is small.** Its measured token delta is below the rpt noise floor;
+  the reported ~0.06 ms/token is arithmetic from the per-dispatch slopes, not a
+  direct token measurement. It is fixed because it is the same class, not because
+  it is a large term.
+- **The kernel swap is not bit-identical.** `cos 1.000000000` on 14 real tensors
+  (64 rows each, AMD and Intel) and `max_abs <= 3.6e-7`; the new kernels are
+  compared with the old kernels on the same buffers. The sampled e2e token can
+  still change for the same reason the j=3 control fix changed it; the dumped
+  logits cos is the gate, not an exact hash.
+- **16K vs 500K.** The GPU was held by a concurrent 500K session for most of this
+  audit; the paired token A/B was run on the 16K `unb16` checkpoint, which leaves
+  enough VRAM/RAM to coexist. The dense phases are context-independent (same
+  weights, same 48 visits); the absolute token times are not comparable across
+  contexts, only the deltas.
+- **Run-to-run noise.** rpt p50s move by 0.3-0.5 ms between runs on this box when
+  a co-tenant is resident. The per-phase before numbers are the range of two
+  baseline runs, not a single sample.
+- **Still slow, not this bug class:** IQ3_XXS q on layers 20-22 runs the
+  one-WG-per-row IQ3 kernel with 9 of 64 threads active (k=2304 -> 9 blocks),
+  ~65 us, 3 dispatches/token (~0.2 ms). It is already on the 1-row path; the fix
+  is a multi-row IQ3 kernel, not a dispatch change. Specified, not built.
+- **The attention rows are not matmul dispatches.** QK^T and AV run inside the
+  fused `attn_scores`/`attn_vsum` kernels; their grid is over keys and heads, not
+  over the 64-row prefill tile, and they have a dedicated m=1 path
+  (`attn_prefill_1` / the two-pass kernels). They are listed as OK, not ignored.
+

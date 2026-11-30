@@ -1,0 +1,88 @@
+#version 450
+
+// Batched per-head normalization over a token-major tensor, with an optional
+// orthonormal Walsh-Hadamard rotation of each 128-value head vector.
+// Grid: (n_tokens, n_heads). Row base = (token*n_heads + head)*hd.
+//
+// mode 0: clip(x * scale) = x*scale * min(1, cap/max(||x*scale||, cap))
+// mode 1: RMS norm per head, no weight: x / sqrt(mean(x^2) + eps)
+// The scale layout is [head][hd] (same as head_norm.comp).
+//
+// rot != 0 applies H_128 / sqrt(128) after the norm, in the same workgroup.
+// H is symmetric and H^2 = 128 I, so the same routine is the inverse; the
+// caller applies the same scale on both sides (R^2 = I in exact arithmetic).
+// Only hd == 128 rotates; the relative-bias head (hd = 64) passes rot = 0.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) readonly buffer S { float s[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint hd;
+    float cap;
+    float eps;
+    uint mode;
+    uint rot;
+} p;
+
+shared float red[128];
+
+void main() {
+    uint tok = gl_WorkGroupID.x;
+    uint h = gl_WorkGroupID.y;
+    uint t = gl_LocalInvocationID.x;
+    if (h >= p.n_heads) {
+        return;
+    }
+    uint base = (tok * p.n_heads + h) * p.hd;
+    float v = 0.0;
+    if (t < p.hd) {
+        v = x[base + t];
+        if (p.mode == 0u) {
+            v *= s[h * p.hd + t];
+        }
+    }
+    red[t] = v * v;
+    barrier();
+    for (uint st = 64u; st > 0u; st >>= 1u) {
+        if (t < st) {
+            red[t] += red[t + st];
+        }
+        barrier();
+    }
+    float outv = 0.0;
+    if (t < p.hd) {
+        if (p.mode == 0u) {
+            float norm = sqrt(red[0]);
+            float f = min(1.0, p.cap / max(norm, p.cap));
+            outv = v * f;
+        } else {
+            float inv = 1.0 / sqrt(red[0] / float(p.hd) + p.eps);
+            outv = x[base + t] * inv;
+        }
+    }
+    // All reads of red[0] are done before red[] is reused for the transform.
+    barrier();
+    red[t] = outv;
+    if (p.rot != 0u && p.hd == 128u) {
+        barrier();
+        // In-place butterflies. One barrier per stage; only the even thread
+        // of each pair writes, so no two threads race on a value.
+        for (uint st = 1u; st < 128u; st <<= 1u) {
+            uint j = t & (st - 1u);
+            uint i = (t & ~(2u * st - 1u)) + j;
+            if ((t & st) == 0u) {
+                float a = red[i];
+                float b = red[i + st];
+                red[i] = a + b;
+                red[i + st] = a - b;
+            }
+            barrier();
+        }
+        y[base + t] = red[t] * (1.0 / sqrt(128.0));
+    } else if (t < p.hd) {
+        y[base + t] = outv;
+    }
+}

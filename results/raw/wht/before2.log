@@ -1,0 +1,39 @@
+KV basis: 0 (none, legacy q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16484, decode 32 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 3.5 s, allocated 1.48 GB
+  bank plan: pin 4.56 GB, tail 26 slots/layer 1.54 GB, host store 3.00 GB
+  bank: 4 / 24 layers, host store 0.43 GB, 2 s
+  bank: 8 / 24 layers, host store 0.86 GB, 5 s
+  bank: 12 / 24 layers, host store 1.38 GB, 8 s
+  bank: 16 / 24 layers, host store 1.79 GB, 11 s
+  bank: 20 / 24 layers, host store 2.45 GB, 14 s
+  bank: 24 / 24 layers, host store 3.00 GB, 17 s
+  bank ready: 3.00 GB host store written, 17 s
+  two-pass attention: scores 1.6 MB, blocks 65, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 21.6 s, allocated 10.58 GB
+== loading q16d1 (16384 tokens) ==
+  checkpoint q16d1: source stride 32768, target stride 16484, n_keys 16384
+  checkpoint q16d1: 226.99 MB in 0.7 s
+  allocated 10.58 GB total; host store 3.00 GB; device-local ~7.58 GB
+
+== q1/1 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 36 tok: TTFT 1570 ms, first answer tok 371
+  decode 29/32: 34.5 ms, rec 3.8 ms, 25.76 tok/s mean, cold 30.5 MB/tok
+  decode 31/32: 37.1 ms, rec 2.9 ms, 25.74 tok/s mean, cold 30.1 MB/tok
+  answer 32 tok (31 decode after the first) in 1.20 s = 25.74 tok/s; p50 34 ms p95 40 ms
+  cache: hits 25265 misses 847 evictions 233 cold 2059.25 MB (29.84 MB/tok)
+transcript: ..\results\raw\wht\before2.txt
+The user is asking a specific factual question about the text. I need to find who suggested to Prince Vasili that Anatole should Anatole marry Prin
