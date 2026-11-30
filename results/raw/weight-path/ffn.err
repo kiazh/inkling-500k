@@ -1,0 +1,14 @@
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 3.0 s, allocated 3.96 GB
+  bank plan: pin 3.60 GB, tail 30 slots/layer 1.77 GB, host store 3.97 GB
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 5 s
+  bank: 12 / 24 layers, host store 1.85 GB, 9 s
+  bank: 16 / 24 layers, host store 2.37 GB, 12 s
+  bank: 20 / 24 layers, host store 3.18 GB, 16 s
+  bank: 24 / 24 layers, host store 3.97 GB, 19 s
+  bank ready: 3.97 GB host store written, 19 s
+Error: allocate 45 MiB on type 0 (in use 13.29 GB, 1616 live) failed: A device memory allocation has failed

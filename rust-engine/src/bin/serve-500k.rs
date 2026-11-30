@@ -55,10 +55,20 @@ mod engine {
     const IQ2S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn_fast.spv");
     const Q2_ILP4_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_ilp4.spv");
     const NVFP4_FAST2_SPV: &[u8] = include_bytes!("../../shaders/nvfp4_gemv_dyn_fast2.spv");
+    const IQ2XXS_SMEM_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_smem.spv");
+    const IQ2XXS_ILP4_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_ilp4.spv");
+    const Q2_SMEM_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_smem.spv");
+    const STREAM_SPV: &[u8] = include_bytes!("../../shaders/stream_sum.spv");
 
     const FCHUNK: usize = 2048;
-    const TAIL_SLOTS: usize = 30;
-    const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024;
+    // 30 slots/layer needs 5.37 GB of device-local bank. With the 1440p desktop
+    // holding ~100-200 MB of VRAM, the 57 MB slot buffer at layer 20 no longer
+    // fits (the same code built at 3:07 PM). 26 slots frees ~236 MB; the pinned
+    // 3.6 GB still covers the measured hot experts.
+    const TAIL_SLOTS: usize = 26;
+    // 5.0 GB bank + 3.96 GB chain + 48 MB scores is exactly at the device
+    // budget with the desktop holding VRAM; 4.75 GB leaves ~250 MB of slack.
+    const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024 - 256 * 1024 * 1024;
 
     const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
     const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
@@ -85,6 +95,8 @@ mod engine {
     const A_WSUM: u32 = 1 << 13;
     const A_FFNPOST: u32 = 1 << 14;
     const A_HIST: u32 = 1 << 15;
+    const A_FFNCTRL: u32 = 1 << 16;
+    const A_PASS0: u32 = 1 << 17;
 
     fn abl(b: u32) -> bool { ABL.load(std::sync::atomic::Ordering::Relaxed) & b != 0 }
 
@@ -98,6 +110,8 @@ mod engine {
     const R_CTRL: u32 = 16; const R_ATTNG: u32 = 17; const R_ATTNS: u32 = 18;
     const R_LOOKUP: u32 = 19; const R_MIX: u32 = 20; const R_FFNMIX: u32 = 21; const R_HIST: u32 = 22;
     const R_ROUTER: u32 = 23; const R_HEAD: u32 = 24;
+    const R_FFNCTRL: u32 = 25; const R_COPY: u32 = 26; const R_PASS0: u32 = 27;
+    const R_NOPD: u32 = 28; const R_NOPDB: u32 = 29;
 
     fn rn(bit: u32) -> u32 {
         if RPT_BIT.load(std::sync::atomic::Ordering::Relaxed) == bit {
@@ -112,6 +126,8 @@ mod engine {
             "situ" => R_SITU, "dn" => R_DN, "wsum" => R_WSUM, "ctrl" => R_CTRL,
             "attng" => R_ATTNG, "attns" => R_ATTNS, "lookup" => R_LOOKUP, "mix" => R_MIX,
             "ffnmix" => R_FFNMIX, "hist" => R_HIST, "router" => R_ROUTER,
+            "ffnctrl" => R_FFNCTRL, "copy" => R_COPY, "pass0" => R_PASS0,
+            "nopd" => R_NOPD, "nopdb" => R_NOPDB,
             _ => return None,
         })
     }
@@ -122,6 +138,7 @@ mod engine {
             "pre" => A_PRE, "attn" => A_ATTN, "post" => A_POST, "ffnmix" => A_FFNMIX,
             "router" => A_ROUTER, "lookup" => A_LOOKUP, "gu" => A_GU, "situ" => A_SITU,
             "dn" => A_DN, "wsum" => A_WSUM, "ffnpost" => A_FFNPOST, "hist" => A_HIST,
+            "ffnctrl" => A_FFNCTRL, "pass0" => A_PASS0,
             _ => return None,
         })
     }
@@ -477,6 +494,20 @@ mod engine {
 
     // ---------------------------------------------------------------- expert bank
 
+    #[derive(Clone, Copy)]
+    struct LayerSmall {
+        map: Buf,
+        age: Buf,
+        se: Buf,
+        slots: Buf,
+        miss: Buf,
+        off_gu: Buf,
+        off_dn: Buf,
+        bias: Buf,
+        gus: Buf,
+        dns: Buf,
+    }
+
     struct LayerBank {
         gu: Buf,
         dn: Buf,
@@ -490,6 +521,8 @@ mod engine {
         _bias: Buf,
         _gus: Buf,
         _dns: Buf,
+        _grid: Option<Buf>,
+        _signs: Option<Buf>,
         p_route: Pipe,
         p_slot: Pipe,
         p_gather_gu: Pipe,
@@ -579,7 +612,48 @@ mod engine {
 
         let counters = buf(gpu, 16)?;
         gpu.upload(&counters, &[0u8; 16])?;
+        // The host store used to be one buffer per layer. At 24 x ~165 MB the
+        // host-visible heap fragments: when another process holds ~1 GB, a
+        // 57 MiB per-layer allocation fails at layer 20 even though 5 GB is
+        // reported free. Allocate in groups of four layers, before any layer is
+        // packed, so the heap sees six large blocks instead of 24 medium ones.
+        const STORE_GROUP: usize = 4;
+        let n_groups = (n_layers + STORE_GROUP - 1) / STORE_GROUP;
+        let mut group_bytes = vec![0u64; n_groups];
+        for l in 0..n_layers {
+            group_bytes[l / STORE_GROUP] += ((128 - pin[l].len()) as u64) * per[l];
+        }
         let mut stores: Vec<Buf> = Vec::new();
+        let mut group_ptr: Vec<*mut u8> = Vec::new();
+        for g in 0..n_groups {
+            let b = gpu.create_buffer(group_bytes[g].max(16),
+                ash::vk::BufferUsageFlags::STORAGE_BUFFER | ash::vk::BufferUsageFlags::TRANSFER_SRC, true)?;
+            let p = unsafe { gpu.device.map_memory(b.memory, 0, group_bytes[g].max(16),
+                ash::vk::MemoryMapFlags::empty())? as *mut u8 };
+            stores.push(b);
+            group_ptr.push(p);
+        }
+        let mut group_used = vec![0usize; n_groups];
+        // Allocate every per-layer small buffer before the 5.3 GB of gu/dn
+        // slots. The device heap has ~0.5 GB of headroom; a 512 B map[] at
+        // layer 20 cannot find a hole after 40 large slot buffers exist.
+        let mut small: Vec<LayerSmall> = Vec::new();
+        for l in 0..n_layers {
+            let f = chain.specs[l].ffn.as_ref().unwrap();
+            let ns = pin[l].len() + TAIL_SLOTS;
+            small.push(LayerSmall {
+                map: buf(gpu, 512)?,
+                age: buf(gpu, (ns * 4) as u64)?,
+                se: buf(gpu, (ns * 4) as u64)?,
+                slots: buf(gpu, 32)?,
+                miss: buf(gpu, 68)?,
+                off_gu: buf(gpu, 512)?,
+                off_dn: buf(gpu, 512)?,
+                bias: buf(gpu, (f.bias.len() * 4) as u64)?,
+                gus: buf(gpu, (f.gu_scale.len() * 4) as u64)?,
+                dns: buf(gpu, (f.down_scale.len() * 4) as u64)?,
+            });
+        }
         let mut host_bytes = 0u64;
         let mut grid19: Option<Buf> = None;
         let mut grid16: Option<Buf> = None;
@@ -593,14 +667,13 @@ mod engine {
             let f = chain.specs[l].ffn.as_ref().unwrap();
             let n_pin = pin[l].len();
             let n_slots = n_pin + TAIL_SLOTS;
-            // One host-visible store per layer keeps each allocation far below
-            // maxMemoryAllocationSize and bounds the mapped window.
+            // One host-visible group store; each layer's experts are packed at
+            // group_used[g] and addressed by absolute 16-byte offsets.
+            let grp = l / STORE_GROUP;
             let layer_host = (128 - n_pin) * per[l] as usize;
-            let store = gpu.create_buffer(layer_host.max(16) as u64,
-                ash::vk::BufferUsageFlags::STORAGE_BUFFER | ash::vk::BufferUsageFlags::TRANSFER_SRC, true)?;
-            let ptr = unsafe { gpu.device.map_memory(store.memory, 0, layer_host.max(16) as u64,
-                ash::vk::MemoryMapFlags::empty())? as *mut u8 };
-            let mut cursor = 0usize;
+            let store = stores[grp];
+            let ptr = group_ptr[grp];
+            let mut cursor = group_used[grp];
             let gu = buf(gpu, (n_slots * gu_eb[l]) as u64)?;
             let dn = buf(gpu, (n_slots * dn_eb[l]) as u64)?;
             let t_gu = g.tensor_required(&format!("blk.{l}.ffn_gate_up_exps.weight"))?;
@@ -650,16 +723,17 @@ mod engine {
                 mapv[e as usize] = s as u32;
                 sev[s] = e;
             }
-            let map = buf(gpu, 512)?; gpu.upload(&map, bytemuck::cast_slice(&mapv))?;
-            let age = buf(gpu, (n_slots * 4) as u64)?; gpu.upload(&age, &vec![0u8; n_slots * 4])?;
-            let se = buf(gpu, (n_slots * 4) as u64)?; gpu.upload(&se, bytemuck::cast_slice(&sev))?;
-            let slots = buf(gpu, 32)?; gpu.upload(&slots, &[0u8; 32])?;
-            let miss = buf(gpu, 68)?; gpu.upload(&miss, &[0u8; 68])?;
-            let off_gu_b = buf(gpu, 512)?; gpu.upload(&off_gu_b, bytemuck::cast_slice(&off_gu))?;
-            let off_dn_b = buf(gpu, 512)?; gpu.upload(&off_dn_b, bytemuck::cast_slice(&off_dn))?;
-            let bias = buf(gpu, (f.bias.len() * 4) as u64)?; gpu.upload(&bias, &f32_bytes(&f.bias))?;
-            let gus = buf(gpu, (f.gu_scale.len() * 4) as u64)?; gpu.upload(&gus, &f32_bytes(&f.gu_scale))?;
-            let dns = buf(gpu, (f.down_scale.len() * 4) as u64)?; gpu.upload(&dns, &f32_bytes(&f.down_scale))?;
+            let sb = small[l];
+            let map = sb.map; gpu.upload(&map, bytemuck::cast_slice(&mapv))?;
+            let age = sb.age; gpu.upload(&age, &vec![0u8; n_slots * 4])?;
+            let se = sb.se; gpu.upload(&se, bytemuck::cast_slice(&sev))?;
+            let slots = sb.slots; gpu.upload(&slots, &[0u8; 32])?;
+            let miss = sb.miss; gpu.upload(&miss, &[0u8; 68])?;
+            let off_gu_b = sb.off_gu; gpu.upload(&off_gu_b, bytemuck::cast_slice(&off_gu))?;
+            let off_dn_b = sb.off_dn; gpu.upload(&off_dn_b, bytemuck::cast_slice(&off_dn))?;
+            let bias = sb.bias; gpu.upload(&bias, &f32_bytes(&f.bias))?;
+            let gus = sb.gus; gpu.upload(&gus, &f32_bytes(&f.gu_scale))?;
+            let dns = sb.dns; gpu.upload(&dns, &f32_bytes(&f.down_scale))?;
 
             let p_route = gpu.pipe(ROUTER_PAR_SPV, 7, 12)?;
             gpu.bind(&p_route, &[&acts.dlogits, &bias, &gus, &dns, &acts.dids, &acts.deffw, &acts.dguw]);
@@ -674,7 +748,7 @@ mod engine {
             let p_wsum = gpu.pipe(WEIGHTED_SUM_SPV, 3, 8)?;
             gpu.bind(&p_wsum, &[&acts.deffw, &acts.ddn, &acts.dmoe]);
 
-            let (p_gu, gu_grid) = match f.gu.ty {
+            let (p_gu, gu_grid, gu_grid_b, gu_signs_b) = match f.gu.ty {
                 19 => {
                     if grid19.is_none() {
                         let b = buf(gpu, (iq1s_table::IQ1S_GRID.len() * 8) as u64)?;
@@ -683,7 +757,7 @@ mod engine {
                     }
                     let p = gpu.pipe(IQ1S_DYN_SPV, 5, 16)?;
                     gpu.bind(&p, &[&gu, grid19.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
-                    (p, (2304 + 27) / 28)
+                    (p, (2304 + 27) / 28, grid19, None)
                 }
                 16 => {
                     if grid16.is_none() {
@@ -693,9 +767,15 @@ mod engine {
                         let s = buf(gpu, 128)?; gpu.upload(&s, &iq2_tables::KSIGNS_IQ2XS)?;
                         signs = Some(s);
                     }
-                    let p = gpu.pipe(IQ2XXS_DYN_SPV, 6, 16)?;
-                    gpu.bind(&p, &[&gu, grid16.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
-                    (p, (2304 + 111) / 112)
+                    if std::env::var("INKLING_FFN_ILP4").is_ok() {
+                        let p = gpu.pipe(IQ2XXS_ILP4_SPV, 6, 16)?;
+                        gpu.bind(&p, &[&gu, grid16.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
+                        (p, (2304 + 55) / 56, grid16, signs)
+                    } else {
+                        let p = gpu.pipe(IQ2XXS_DYN_SPV, 6, 16)?;
+                        gpu.bind(&p, &[&gu, grid16.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
+                        (p, (2304 + 111) / 112, grid16, signs)
+                    }
                 }
                 17 => {
                     if grid17.is_none() {
@@ -707,7 +787,7 @@ mod engine {
                     }
                     let p = gpu.pipe(IQ2XS_DYN_SPV, 6, 16)?;
                     gpu.bind(&p, &[&gu, grid17.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
-                    (p, (2304 + 111) / 112)
+                    (p, (2304 + 111) / 112, grid17, signs)
                 }
                 _ => {
                     if grid22.is_none() {
@@ -719,7 +799,7 @@ mod engine {
                     }
                     let p = gpu.pipe(IQ2S_DYN_SPV, 6, 16)?;
                     gpu.bind(&p, &[&gu, grid22.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
-                    (p, (2304 + 111) / 112)
+                    (p, (2304 + 111) / 112, grid22, signs)
                 }
             };
             let (p_dn, dn_grid) = if f.down.ty == 42 {
@@ -732,22 +812,26 @@ mod engine {
                 (p, (2304 + 13) / 14)
             };
             if l % 4 == 3 {
+                let done: usize = group_used[..grp].iter().sum::<usize>() + cursor;
                 eprintln!("  bank: {} / {} layers, host store {:.2} GB, {:.0} s",
-                    l + 1, n_layers, (host_bytes + cursor as u64) as f64 / 1e9,
+                    l + 1, n_layers, done as f64 / 1e9,
                     t0.elapsed().as_secs_f64());
             }
             layers.push(LayerBank {
                 gu, dn, map, age, se, slots, miss, off_gu: off_gu_b, off_dn: off_dn_b,
-                _bias: bias, _gus: gus, _dns: dns,
+                _bias: bias, _gus: gus, _dns: dns, _grid: gu_grid_b, _signs: gu_signs_b,
                 p_route, p_slot, p_gather_gu, p_gather_dn, p_gu, p_situ, p_dn, p_wsum,
                 n_slots: n_slots as u32, n_pin: n_pin as u32,
                 gu_words4: (gu_eb[l] / 16) as u32, dn_words4: (dn_eb[l] / 16) as u32,
                 gu_grid, dn_grid,
             });
-            unsafe { gpu.device.unmap_memory(store.memory); }
-            host_bytes += cursor as u64;
-            stores.push(store);
+            debug_assert_eq!(cursor - group_used[grp], layer_host);
+            group_used[grp] = cursor;
         }
+        for b in &stores {
+            unsafe { gpu.device.unmap_memory(b.memory); }
+        }
+        host_bytes = group_used.iter().sum::<usize>() as u64;
         eprintln!("  bank ready: {:.2} GB host store written, {:.0} s", host_bytes as f64 / 1e9, t0.elapsed().as_secs_f64());
         Ok(Bank { layers, stores, host_bytes, counters, _tables: Vec::new() })
     }
@@ -1225,7 +1309,7 @@ mod engine {
 
         if !abl(A_COPIES) {
             if let Some((p, push)) = &vp.copy_pre {
-                gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1));
+                for _ in 0..rn(R_COPY) { gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1)); }
             }
         }
         gpu.barrier(cmd);
@@ -1293,7 +1377,15 @@ mod engine {
                 for _ in 0..rn(R_FFNMIX) { gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (1, 1, 1)); }
                 gpu.barrier(cmd);
             }
-            if v.pass > 0 && !abl(A_CTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
+            if v.pass > 0 && !abl(A_FFNCTRL) {
+                // j=3 was the last control still on `LayerGpu::record_ctrl`,
+                // i.e. four 64x2304 prefill-GEMM projections at m=1: 357 us per
+                // visit, 8.6 ms/token. record_ctrl_v is the same arithmetic on
+                // f32_gemv (the path j=0..2 already use) at ~60 us.
+                for _ in 0..rn(R_FFNCTRL) {
+                    record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, 3, v.pass);
+                }
+            }
             }
             if !abl(A_ROUTER) {
             for _ in 0..rn(R_ROUTER) {
@@ -1366,7 +1458,27 @@ mod engine {
             }
             gpu.barrier(cmd);
             if let Some((p, push)) = &vp.copy_post {
-                gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1));
+                for _ in 0..rn(R_COPY) { gpu.dispatch(cmd, p, bytemuck::bytes_of(push), (push.n, 1, 1)); }
+            }
+        }
+        // Pass 0 owns its shortconv state; snapshot it before passes 1/2 reuse
+        // the layer's hist_* scratch. record_token restores it after the visits.
+        if v.pass == 0 && chain.pass0_on {
+            if let Some(p) = &chain.pass0[li] {
+                for _ in 0..rn(R_PASS0) {
+                    gpu.cmd_copy(cmd, &l.hist_k, 0, &p.hk, 0, nk);
+                    gpu.cmd_copy(cmd, &l.hist_v, 0, &p.hv, 0, nk);
+                    gpu.cmd_copy(cmd, &l.hist_post, 0, &p.hp, 0, np);
+                    gpu.cmd_copy(cmd, &l.hist_ffn, 0, &p.hf, 0, np);
+                }
+            }
+        }
+        let nopbit = RPT_BIT.load(std::sync::atomic::Ordering::Relaxed);
+        if nopbit == R_NOPD || nopbit == R_NOPDB {
+            let nopb = nopbit == R_NOPDB;
+            for _ in 0..rn(nopbit) {
+                gpu.dispatch(cmd, &l.p_sigmul, bytemuck::bytes_of(&StorePush { n: 1 }), (1, 1, 1));
+                if nopb { gpu.barrier(cmd); }
             }
         }
         gpu.barrier(cmd);
@@ -1375,6 +1487,8 @@ mod engine {
     struct HeadStatic {
         mix: Pipe,
         states: Buf,
+        /// Per-visit `acts.prev` snapshots for the INKLING_VISDUMP bisect.
+        vis_prev: Buf,
     }
 
     /// Two pre-allocated command buffers so the next token's recording overlaps
@@ -1475,6 +1589,7 @@ mod engine {
         head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf, logitsh: &Buf,
         q0: usize, token_idx: usize, attn_mode: u8) {
         let acts = &chain.acts;
+        let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         unsafe {
             gpu.device.cmd_fill_buffer(cmd, acts.prev.buffer, 0, acts.prev.size, 0);
             for b in &acts.blocks {
@@ -1488,7 +1603,26 @@ mod engine {
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
             record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2);
+            if dump_vis {
+                gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
+                gpu.barrier(cmd);
+            }
         }
+        // Leave every loop layer at its pass-0 shortconv state for the next
+        // token. Without this, pass 0 would continue from pass 2's history.
+        for li in 6..18usize {
+            if !chain.pass0_on || li == 11 || li == 17 { continue; }
+            if let Some(p) = &chain.pass0[li] {
+                let l = &chain.layers[li];
+                for _ in 0..rn(R_PASS0) {
+                    gpu.cmd_copy(cmd, &p.hk, 0, &l.hist_k, 0, (3 * NKV_ROWS * 4) as u64);
+                    gpu.cmd_copy(cmd, &p.hv, 0, &l.hist_v, 0, (3 * NKV_ROWS * 4) as u64);
+                    gpu.cmd_copy(cmd, &p.hp, 0, &l.hist_post, 0, (3 * 2304 * 4) as u64);
+                    gpu.cmd_copy(cmd, &p.hf, 0, &l.hist_ffn, 0, (3 * 2304 * 4) as u64);
+                }
+            }
+        }
+        gpu.barrier(cmd);
         let h = chain.head.as_ref().unwrap();
         for _ in 0..rn(R_HEAD) {
         // serve's head mix is DEPTH_MIX over one 5-state buffer (HeadGpu's own
@@ -1718,8 +1852,9 @@ mod engine {
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
         g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
         doc_ids: &[u32], ctx: usize) -> Result<()> {
-        let configs: [(&str, u32); 17] = [
+        let configs: [(&str, u32); 19] = [
             ("baseline", 0), ("copies", A_COPIES), ("mix", A_MIX), ("ctrl", A_CTRL),
+            ("ffnctrl", A_FFNCTRL), ("pass0", A_PASS0),
             ("norms", A_NORMS), ("pre", A_PRE), ("attn", A_ATTN), ("post", A_POST),
             ("ffnmix", A_FFNMIX), ("router", A_ROUTER), ("lookup", A_LOOKUP),
             ("gu", A_GU), ("situ", A_SITU), ("dn", A_DN), ("wsum", A_WSUM),
@@ -1727,9 +1862,9 @@ mod engine {
         ];
         let n = 8usize;
         let tok = doc_ids[ctx - 1];
+        let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
         for (name, bit) in configs {
             ABL.store(bit, std::sync::atomic::Ordering::Relaxed);
-            let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
             let mut pos = ctx;
             let mut tidx = 0usize;
             let mut walls = Vec::new();
@@ -1900,6 +2035,155 @@ mod engine {
         Ok(())
     }
 
+    /// FFN bank A/B: the shipped expert GEMVs vs shared-staged variants, on the
+    /// real slot buffers, hot and after a 128 MB L2 flush. Also measures the
+    /// cold streaming ceiling over the same 8-expert byte range.
+    fn bench_ffn(gpu: &Gpu, chain: &Chain, bank: &Bank, n: u32) -> Result<()> {
+        let li = (6..18).find(|&i| bank.layers[i].gu_grid == 21 && bank.layers[i].dn_grid == 42)
+            .unwrap_or(11);
+        let lb = &bank.layers[li];
+        eprintln!("ffn-bench layer {li} n_pin {} gu {:.3} MB/expert dn {:.3} MB/expert",
+            lb.n_pin, (lb.gu_words4 as f64 * 16.0) / 1e6, (lb.dn_words4 as f64 * 16.0) / 1e6);
+        let ids: Vec<u32> = (0..8).collect();
+        gpu.upload(&lb.slots, bytemuck::cast_slice(&ids))?;
+        let mut x: Vec<f32> = (0..2304).map(|i| ((i as f32) * 0.00037).sin() * 0.5).collect();
+        for v in x.iter_mut() { *v += 1.0; }
+        gpu.upload(&chain.acts.dfn, &f32_bytes(&x))?;
+        let xa: Vec<f32> = (0..8 * 1152).map(|i| ((i as f32) * 0.00021).cos() * 0.5 + 1.0).collect();
+        gpu.upload(&chain.acts.dact, &f32_bytes(&xa))?;
+
+        let grid = lb._grid.ok_or_else(|| anyhow::anyhow!("layer {li} has no IQ grid table"))?;
+        let signs = lb._signs.ok_or_else(|| anyhow::anyhow!("layer {li} has no IQ sign table"))?;
+
+        let p_gu = gpu.pipe(IQ2XXS_SMEM_SPV, 6, 16)?;
+        gpu.bind(&p_gu, &[&lb.gu, &grid, &signs, &chain.acts.dfn, &chain.acts.dgu, &lb.slots]);
+        let p_gu4 = gpu.pipe(IQ2XXS_ILP4_SPV, 6, 16)?;
+        gpu.bind(&p_gu4, &[&lb.gu, &grid, &signs, &chain.acts.dfn, &chain.acts.dgu, &lb.slots]);
+        let p_dn = gpu.pipe(Q2_SMEM_SPV, 4, 16)?;
+        gpu.bind(&p_dn, &[&lb.dn, &chain.acts.dact, &chain.acts.ddn, &lb.slots]);
+
+        let gu_push = DynPush4 { n_rows: 2304, n_blocks: 9, rows_per_expert: 2304, x_stride: 0 };
+        let dn_push = DynPush4 { n_rows: 2304, n_blocks: 18, rows_per_expert: 2304, x_stride: 1152 };
+        let gu_grid = ((2304 + 55) / 56, 8, 1);
+        let dn_grid = ((2304 + 55) / 56, 8, 1);
+        let bytes_gu = 8 * lb.gu_words4 as u64 * 16;
+        let bytes_dn = 8 * lb.dn_words4 as u64 * 16;
+
+        // exactness: shipped vs smem, one dispatch each, same x/ids/slots
+        gpu.run(|cmd| { gpu.dispatch(cmd, &lb.p_gu, bytemuck::bytes_of(&gu_push), (lb.gu_grid, 8, 1)); })?;
+        let ref_gu = dl_f32(gpu, &chain.acts.dgu, 8 * 2304)?;
+        gpu.run(|cmd| { gpu.dispatch(cmd, &p_gu, bytemuck::bytes_of(&gu_push), gu_grid); })?;
+        let new_gu = dl_f32(gpu, &chain.acts.dgu, 8 * 2304)?;
+        let mut max_gu = 0.0f32;
+        for (a, b) in ref_gu.iter().zip(new_gu.iter()) { max_gu = max_gu.max((a - b).abs()); }
+        gpu.run(|cmd| { gpu.dispatch(cmd, &p_gu4, bytemuck::bytes_of(&gu_push), gu_grid); })?;
+        let new4_gu = dl_f32(gpu, &chain.acts.dgu, 8 * 2304)?;
+        let mut max_gu4 = 0.0f32;
+        for (a, b) in ref_gu.iter().zip(new4_gu.iter()) { max_gu4 = max_gu4.max((a - b).abs()); }
+        gpu.run(|cmd| { gpu.dispatch(cmd, &lb.p_dn, bytemuck::bytes_of(&dn_push), (lb.dn_grid, 8, 1)); })?;
+        let ref_dn = dl_f32(gpu, &chain.acts.ddn, 8 * 2304)?;
+        gpu.run(|cmd| { gpu.dispatch(cmd, &p_dn, bytemuck::bytes_of(&dn_push), dn_grid); })?;
+        let new_dn = dl_f32(gpu, &chain.acts.ddn, 8 * 2304)?;
+        let mut max_dn = 0.0f32;
+        for (a, b) in ref_dn.iter().zip(new_dn.iter()) { max_dn = max_dn.max((a - b).abs()); }
+        eprintln!("ffn-bench exact: gu max_abs {max_gu:.3e}  gu-ilp4 max_abs {max_gu4:.3e}  dn max_abs {max_dn:.3e}");
+
+        // NOTE: the host-visible 128 MB fill used by bench_head takes 18 ms here
+        // and does not flush the device-side L2, so a fill-subtracted "cold"
+        // number is not usable. Hot repeats + the in-token --bench-rpt slope are
+        // the two honest rates in this log.
+        // one warm-up each
+        gpu.run(|cmd| {
+            gpu.dispatch(cmd, &lb.p_gu, bytemuck::bytes_of(&gu_push), (lb.gu_grid, 8, 1));
+            gpu.dispatch(cmd, &p_gu, bytemuck::bytes_of(&gu_push), gu_grid);
+            gpu.dispatch(cmd, &p_gu4, bytemuck::bytes_of(&gu_push), gu_grid);
+        })?;
+
+        let bench = |label: &str, pipe: &Pipe, push: &DynPush4, g: (u32, u32, u32),
+                     bytes: u64| -> Result<()> {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..n { gpu.dispatch(cmd, pipe, bytemuck::bytes_of(push), g); }
+            })?;
+            let hot = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+            eprintln!("ffn-bench {label:12} hot {hot:8.3} ms {:6.1} GB/s",
+                bytes as f64 / (hot * 1e6));
+            Ok(())
+        };
+        bench("gu-shipped", &lb.p_gu, &gu_push, (lb.gu_grid, 8, 1), bytes_gu)?;
+        bench("gu-smem", &p_gu, &gu_push, gu_grid, bytes_gu)?;
+        bench("gu-ilp4", &p_gu4, &gu_push, gu_grid, bytes_gu)?;
+        bench("dn-shipped", &lb.p_dn, &dn_push, (lb.dn_grid, 8, 1), bytes_dn)?;
+        bench("dn-smem", &p_dn, &dn_push, dn_grid, bytes_dn)?;
+
+        // pure-stream ceiling over the same 8 expert gate/up slots
+        let p_stream = gpu.pipe(STREAM_SPV, 2, 4)?;
+        let n4 = (bytes_gu / 16) as u32;
+        gpu.bind(&p_stream, &[&lb.gu, &chain.acts.ddn]);
+        let gg = ((n4 + 255) / 256, 1, 1);
+        let sp = bytemuck::bytes_of(&n4);
+        let t = Instant::now();
+        gpu.run(|cmd| {
+            for _ in 0..n { gpu.dispatch(cmd, &p_stream, sp, gg); }
+        })?;
+        let hot = t.elapsed().as_secs_f64() * 1e3 / n as f64;
+        eprintln!("ffn-bench stream-{n4} hot {hot:8.3} ms {:6.1} GB/s",
+            bytes_gu as f64 / (hot * 1e6));
+        Ok(())
+    }
+
+
+    /// Cumulative ablation: remove phases in a fixed order and report the p50
+    /// drop at each step. Unlike the independent table, the drops are additive
+    /// by construction and sum to baseline - residual.
+    #[allow(clippy::too_many_arguments)]
+    fn bench_cum(gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
+        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
+        g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
+        doc_ids: &[u32], ctx: usize) -> Result<()> {
+        let seq: [(&str, u32); 10] = [
+            ("baseline", 0),
+            ("-attn", A_ATTN),
+            ("-pre", A_ATTN | A_PRE),
+            ("-post", A_ATTN | A_PRE | A_POST),
+            ("-ctrl", A_ATTN | A_PRE | A_POST | A_CTRL),
+            ("-ffnctrl", A_ATTN | A_PRE | A_POST | A_CTRL | A_FFNCTRL),
+            ("-moe", A_ATTN | A_PRE | A_POST | A_CTRL | A_FFNCTRL | A_GU | A_SITU | A_DN | A_WSUM | A_FFNPOST),
+            ("-router", A_ATTN | A_PRE | A_POST | A_CTRL | A_FFNCTRL | A_GU | A_SITU | A_DN | A_WSUM | A_FFNPOST | A_ROUTER | A_LOOKUP | A_FFNMIX),
+            ("-mixhist", A_ATTN | A_PRE | A_POST | A_CTRL | A_FFNCTRL | A_GU | A_SITU | A_DN | A_WSUM | A_FFNPOST | A_ROUTER | A_LOOKUP | A_FFNMIX | A_MIX | A_HIST),
+            ("-copies", A_ATTN | A_PRE | A_POST | A_CTRL | A_FFNCTRL | A_GU | A_SITU | A_DN | A_WSUM | A_FFNPOST | A_ROUTER | A_LOOKUP | A_FFNMIX | A_MIX | A_HIST | A_COPIES),
+        ];
+        let n = 10usize;
+        let tok = doc_ids[ctx - 1];
+        let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
+        let mut prev = 0.0f64;
+        for (name, bits) in seq {
+            ABL.store(bits, std::sync::atomic::Ordering::Relaxed);
+            let mut pos = ctx;
+            let mut walls = Vec::new();
+            for s in 0..(n + 2) {
+                let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, head, pos, s, 2)?;
+                tp.commit(gpu, &xs)?;
+                let (_, _, _, _, wall) = tp.wait(gpu)?;
+                if s >= 2 { walls.push(wall); }
+                pos += 1;
+            }
+            walls.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let p50 = walls[walls.len() / 2];
+            if prev > 0.0 {
+                eprintln!("cum {name:10} p50 {p50:7.2} ms   drop {:6.2} ms", prev - p50);
+            } else {
+                eprintln!("cum {name:10} p50 {p50:7.2} ms");
+            }
+            prev = p50;
+        }
+        ABL.store(0, std::sync::atomic::Ordering::Relaxed);
+        eprintln!("cum residual {prev:.2} ms (head, fills, x0, pass0, submit, empty visits)");
+        Ok(())
+    }
+
+
     /// In-graph phase slope: repeat one phase N times inside the recorded token
     /// and read the p50 slope. This is the method that resolved the router.
     #[allow(clippy::too_many_arguments)]
@@ -1907,7 +2191,7 @@ mod engine {
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic,
         g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
         doc_ids: &[u32], ctx: usize) -> Result<()> {
-        let phases: [(&str, u32, u32); 25] = [
+        let phases: [(&str, u32, u32); 30] = [
             ("norms", R_NORMS, 64), ("q", R_Q, 48), ("k", R_K, 48), ("v", R_V, 48),
             ("rel", R_REL, 48), ("sink", R_SINK, 48), ("gate", R_GATE, 48),
             ("headqr", R_HEADQR, 48), ("conv", R_CONV, 48), ("append", R_APPEND, 48),
@@ -1916,6 +2200,8 @@ mod engine {
             ("ctrl", R_CTRL, 24), ("attng", R_ATTNG, 8), ("attns", R_ATTNS, 40),
             ("lookup", R_LOOKUP, 48), ("mix", R_MIX, 48), ("ffnmix", R_FFNMIX, 48),
             ("hist", R_HIST, 48), ("router", R_ROUTER, 48), ("head", R_HEAD, 1),
+            ("ffnctrl", R_FFNCTRL, 24), ("copy", R_COPY, 48), ("pass0", R_PASS0, 10),
+            ("nopd", R_NOPD, 48), ("nopdb", R_NOPDB, 48),
         ];
         let tok = doc_ids[ctx - 1];
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
@@ -1946,7 +2232,9 @@ mod engine {
         }
         RPT_BIT.store(u32::MAX, std::sync::atomic::Ordering::Relaxed);
         RPT.store(1, std::sync::atomic::Ordering::Relaxed);
-        eprintln!("rpt sum of slopes {tot:.2} ms/token");
+        eprintln!("rpt sum of slopes {tot:.2} ms (raw 5x delta; /4 = {:.2} ms/token)", tot / 4.0);
+        eprintln!("rpt this sum is HOT-repeat marginal: each phase is read 5x back-to-back, \
+            so dense/expert phases are L2-resident on repeats 2..5");
         Ok(())
     }
 
@@ -2366,6 +2654,9 @@ mod engine {
         let no_fast_req = flag(&args, "--no-fast-attn");
         let skip_check = flag(&args, "--skip-fast-check");
         let load_only = flag(&args, "--load-only");
+        let dump_prefix = arg_val(&args, "--dump-step0");
+        let dump_steps: usize = arg_val(&args, "--dump-steps")
+            .and_then(|v| v.parse().ok()).unwrap_or(1);
         let save_tag = arg_val(&args, "--save-tag");
 
         let questions = load_questions(Path::new(&qpath))?;
@@ -2381,9 +2672,10 @@ mod engine {
             let cv = chat::Vocab::load(&path)?;
             let mut cc = chat::ChatConfig::default();
             if let Some(e) = effort { cc.effort = e; }
+            let doc_turn = flag(&args, "--doc-turn");
             let st = chat::SpecialTokens::from_vocab(&cv).map_err(|x| anyhow::anyhow!(x))?;
             force3 = st.force_end_of_thinking();
-            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p}",
+            eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p} doc_turn {doc_turn}",
                 cc.effort, force3);
             for q in questions.iter_mut() {
                 // Segments with special ids inserted directly: the markers must
@@ -2391,17 +2683,26 @@ mod engine {
                 // reference). encode(render(...)) produced 77 ids and the model
                 // continued the template.
                 let mut ids = Vec::new();
-                ids.push(st.message_system);
-                ids.push(st.content_text);
-                ids.extend(cv.encode(&format!("Thinking effort level: {}", cc.effort.render())));
-                ids.push(st.end_message);
+                if doc_turn {
+                    // Canonical template: the checkpoint already holds
+                    // <|message_system|>effort<|end_message|> and the document as a
+                    // <|message_user|> turn, so the question turn only closes that
+                    // message and opens the next one. This is llama16k-prompt.txt's
+                    // shape (render([user(doc), user(q)])), 15,802 ids exact.
+                    ids.push(st.end_message);
+                } else {
+                    ids.push(st.message_system);
+                    ids.push(st.content_text);
+                    ids.extend(cv.encode(&format!("Thinking effort level: {}", cc.effort.render())));
+                    ids.push(st.end_message);
+                }
                 ids.push(st.message_user);
                 ids.push(st.content_text);
                 ids.extend(cv.encode(&q.text));
                 ids.push(st.end_message);
                 ids.push(st.message_model);
                 ids.push(st.content_thinking);
-                if q.text.contains("capital of France") {
+                if !doc_turn && q.text.contains("capital of France") {
                     let ok = ids.len() == 29 && ids[0] == st.message_system
                         && ids[ids.len() - 2] == st.message_model
                         && ids[ids.len() - 1] == st.content_thinking
@@ -2594,7 +2895,12 @@ mod engine {
         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
         eprintln!("  chain ready {:.1} s, allocated {:.2} GB",
             t0.elapsed().as_secs_f64(), gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
+        // Reserve the 48 MB two-pass score buffer after the 5.3 GB bank. The
+        // bank's big slot buffers are the hard allocation; the score buffer fits
+        // in the remaining headroom on this device.
         let bank = build_bank(&gpu, &g, &chain, &plan)?;
+        let mut attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
+        attn2.win = Some(Box::new(Attn2::new(&gpu, &chain, WINDOW_CAP, true)?));
         if flag(&args, "--dense-info") {
             for l in chain.layers.iter() {
                 let r = |m: &MatGpu| format!("{}x{} w{}", m.n_rows, m.k, m._w.size);
@@ -2611,8 +2917,6 @@ mod engine {
             eprintln!("--check-gemv: done");
             return Ok(());
         }
-        let mut attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
-        attn2.win = Some(Box::new(Attn2::new(&gpu, &chain, WINDOW_CAP, true)?));
         let acts = &chain.acts;
         let fa_part = buf(&gpu, (NH * ((max_keys + FCHUNK - 1) / FCHUNK) * 4 * 130 * 4) as u64)?;
         let p_comb = gpu.pipe(FAST_COMBINE_SPV, 3, 12)?;
@@ -2630,7 +2934,17 @@ mod engine {
         let head_states = buf(&gpu, (5 * 2304 * 4) as u64)?;
         let head_mix = gpu.pipe(DEPTH_MIX_SPV, 3, 20)?;
         gpu.bind(&head_mix, &[&head_states, &h.resq, &h.outmix]);
-        let head = HeadStatic { mix: head_mix, states: head_states };
+        // The per-visit dump buffer is only needed by the INKLING_VISDUMP bisect;
+        // at 500K the device-local heap has <1 MB of headroom, so do not reserve
+        // 432 KB on every run.
+        let vis_prev = if std::env::var("INKLING_VISDUMP").is_ok() {
+            buf(&gpu, (chain.visits.len() * 2304 * 4) as u64)?
+        } else {
+            // 500K leaves no device-local headroom for an extra allocation;
+            // the field is never written unless the env var is set.
+            head_states
+        };
+        let head = HeadStatic { mix: head_mix, states: head_states, vis_prev };
         let x0h = gpu.create_buffer(9216, ash::vk::BufferUsageFlags::STORAGE_BUFFER
             | ash::vk::BufferUsageFlags::TRANSFER_SRC | ash::vk::BufferUsageFlags::TRANSFER_DST, true)?;
         let idxh = gpu.create_buffer(4, ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
@@ -2817,9 +3131,28 @@ mod engine {
             bench_head2(&gpu, &chain, n.max(1))?;
             return Ok(());
         }
+        if flag(&args, "--bench-all") {
+            bench_visits(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
+            bench_cum(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
+            bench_rpt(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
+            bench_ffn(&gpu, &chain, &bank, 12)?;
+            return Ok(());
+        }
+        if flag(&args, "--bench-cum") {
+            bench_cum(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
+                &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
+            return Ok(());
+        }
         if flag(&args, "--bench-rpt") {
             bench_rpt(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
                 &g, t_embd, &tok_norm, eps, &doc_ids, ctx)?;
+            return Ok(());
+        }
+        if let Some(n) = arg_val(&args, "--bench-ffn").and_then(|v| v.parse::<u32>().ok()) {
+            bench_ffn(&gpu, &chain, &bank, n.max(1))?;
             return Ok(());
         }
         if flag(&args, "--bench-vseg") {
@@ -2893,6 +3226,29 @@ mod engine {
                         let fnn = fin.iter().filter(|v| !v.is_finite()).count();
                         eprintln!("serve step0: logits nan={nn}/{} finaln nan={fnn}/2304 argmax={argmax}",
                             raw.len());
+                    }
+                    if let Ok(pref) = std::env::var("INKLING_VISDUMP") {
+                        let all = gpu.download(&head.vis_prev, head.vis_prev.size)?;
+                        for vi in 0..chain.visits.len() {
+                            let off = vi * 9216;
+                            let _ = fs::write(format!("{pref}.v{vi:02}.prev.f32"), &all[off..off + 9216]);
+                        }
+                        eprintln!("  dumped {} per-visit prev rows to {pref}.v*.prev.f32", chain.visits.len());
+                    }
+                }
+                if let Some(p) = dump_prefix.as_ref() {
+                    if step < dump_steps {
+                        if let Some(h) = chain.head.as_ref() {
+                            let capped = h.logits(&gpu)?;
+                            let raw = h.raw_logits(&gpu)?;
+                            let fin = h.finaln_dump(&gpu)?;
+                            let st = gpu.download(&head.states, head.states.size)?;
+                            fs::write(format!("{p}.step{step}.logits.f32"), f32_bytes(&capped))?;
+                            fs::write(format!("{p}.step{step}.raw.f32"), f32_bytes(&raw))?;
+                            fs::write(format!("{p}.step{step}.finaln.f32"), f32_bytes(&fin))?;
+                            fs::write(format!("{p}.step{step}.states.f32"), &st)?;
+                            eprintln!("  dumped step {step} logits/raw/finaln/states to {p}.step{step}.*");
+                        }
                     }
                 }
                 if logits_hash {

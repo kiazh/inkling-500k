@@ -175,8 +175,8 @@ impl Gpu {
                     .allocation_size(req.size)
                     .memory_type_index(idx),
                 None,
-            ).map_err(|e| anyhow!("allocate {} MiB on type {} (in use {:.2} GB, {} live) failed: {e}",
-                req.size / (1 << 20), idx,
+            ).map_err(|e| anyhow!("allocate {} B ({} MiB) on type {} (in use {:.2} GB, {} live) failed: {e}",
+                req.size, req.size / (1 << 20), idx,
                 ALLOCATED.load(Ordering::Relaxed) as f64 / 1e9, LIVE.load(Ordering::Relaxed)))?
         };
         unsafe { self.device.bind_buffer_memory(buffer, memory, 0)? };
