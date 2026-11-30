@@ -147,7 +147,9 @@ impl Gpu {
         };
 
         let mut s = Self { _entry: entry, instance, device, queue, cmd, qfam, mem_props, name, timestamp_period, timestamps, no_barrier: false, barrier_lite: false, query_pool, staging: None };
-        s.staging = Some(s.create_buffer(256 << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
+        let staging_mb = std::env::var("INKLING_STAGING_MB").ok()
+            .and_then(|v| v.parse::<u64>().ok()).unwrap_or(256).max(1);
+        s.staging = Some(s.create_buffer(staging_mb << 20, vk::BufferUsageFlags::TRANSFER_SRC | vk::BufferUsageFlags::TRANSFER_DST, true)?);
         Ok(s)
     }
 
@@ -252,7 +254,7 @@ impl Gpu {
 
     pub fn upload(&self, dst: &Buf, data: &[u8]) -> Result<()> {
         assert!(data.len() as u64 <= dst.size);
-        let reuse = data.len() as u64 <= (256 << 20);
+        let reuse = data.len() as u64 <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
@@ -275,7 +277,7 @@ impl Gpu {
 
     pub fn upload_range(&self, dst: &Buf, offset: u64, data: &[u8]) -> Result<()> {
         assert!(offset + data.len() as u64 <= dst.size);
-        let reuse = data.len() as u64 <= (256 << 20);
+        let reuse = data.len() as u64 <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
@@ -299,7 +301,7 @@ impl Gpu {
     }
 
     pub fn download_range(&self, src: &Buf, offset: u64, size: u64) -> Result<Vec<u8>> {
-        let reuse = size <= (256 << 20);
+        let reuse = size <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
@@ -329,7 +331,7 @@ impl Gpu {
     }
 
     pub fn download(&self, src: &Buf, size: u64) -> Result<Vec<u8>> {
-        let reuse = size <= (256 << 20);
+        let reuse = size <= self.staging.map_or(0, |b| b.size);
         let staging = if reuse {
             self.staging.unwrap()
         } else {
