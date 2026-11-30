@@ -3720,3 +3720,95 @@ tokens, greedy. Routing bias: do not build, maya's 0.1 costs 0.030 KL against ou
 
 Docs: `docs/ports-kv.md`, `docs/kv-wht.md`. Analyzer: `rust-engine/src/bin/attn-ports.rs`.
 Raw: `results/raw/ports/`. Stats: `scripts/kv-axis-stats.py`.
+
+## 2026-11-29 - D1 landed: the 16K document set answers (10/10 at budget 32 on base), but generation still degenerates
+
+Context: `f0d8501` dispatches all three controls for SWA visits in looped passes
+1/2 (`let js: &[usize] = &[0, 1, 2];`). Every llama.cpp reference point now
+matches, including 1,024 and 1,088. The old `c0`/`unb16` KV is invalid because
+K/V construction changed, so both 16K checkpoints were rebuilt with the fixed
+binary.
+
+Task 1, `clear_hist`. The fix (also zero `shared_hist`, so layers 11/17 do not
+inherit the warm-up run's last three short-conv taps) was already committed by a
+concurrent session inside `e8b1948`; `77d2380` records it as its own commit (the
+tree is identical because the content had already landed). `git diff e8b1948
+HEAD` is empty.
+
+Task 2, base model, 16,384-token prefix, `fixtures/qa-gt16k.json`, decode 320,
+temp 0.6, top_p 1.0, effort high, rebuilt tag `q16d1` (16384 ids, 74.7 s wall,
+219.4 tok/s, 54.4 s GPU; 48-slot checkpoint 227 MB, reload PASS). `serve-500k`
+with `--think-budget` 0 / 32 / 96, scored with
+`scripts/qa-groundtruth.py --fixture fixtures/qa-gt16k.json --transcript`.
+
+| model | budget | score | low-risk |
+|---|---:|---:|---:|
+| base, pre-fix (`qa16k-b0`) | 0 | 3/10 | 1/4 |
+| **base, D1 (`qa16k-d1-b0`)** | 0 | **6/10** | 3/4 |
+| **base, D1 (`qa16k-d1-b32`)** | 32 | **10/10** | **4/4** |
+| **base, D1 (`qa16k-d1-b96`)** | 96 | **7/10** | 3/4 |
+| Unbound, pre-fix (`qa16k-b0`) | 0 | 3/10 | 1/4 |
+| **Unbound, D1 (`qa16k-unb-d1-b0`)** | 0 | **4/10** | 2/4 |
+| **Unbound, D1 (`qa16k-unb-d1-b32`)** | 32 | **6/10** | 3/4 |
+| **Unbound, D1 (`qa16k-unb-d1-b96`)** | 96 | **7/10** | 3/4 |
+
+Unbound prefill tag `unb16d1`: 16384 ids, 69.1 s wall, 237.2 tok/s, 53.1 s GPU.
+Base TTFT 1.7-2.5 s, 13.6-14.3 tok/s decode, p50 59-60 ms.
+
+The answers, verbatim (from `results/raw/serve-500k/qa16k-d1-b32.txt`):
+
+- k01: "The user is asking a specific factual question about the text. I need to
+  find who suggested Prince VasAnatole should marry Princess Mary Bolkonskaya
+  Prin<|end_message|><|message_model|><|content_text|>Anna Anna Pavlovna
+  (Annette)Scherer, as described in the chapter: she asks Prince
+  HipHippolyte/Prince Andrew's wife..." -> PASS, but the name appears inside a
+  loop.
+- k02: "The little Princess Bolkonskya herself asked Prince HipHip Hippolyte to
+  fetch her workbag" -> PASS.
+- k03: "In which city was Count Bezukhov dying? The only explicit statement is
+  that he lay dying Moscow. ... He lay dying in Moscow.<|end_message|>
+  <|content_model_end_sampling|>" -> **clean one-line answer**, PASS.
+- k04: "The opening soiree took place in St Petersburg, Russia." then a 300-token
+  re-derivation -> PASS.
+- k05: "Anatole is costing me forty thousand rub..." and later "forty thousand
+  rubles a year" -> PASS (numbers 40000).
+- k06: "Pierre was ten years old when ... he came of age ... Pierre was twenty
+  years old" -> PASS (20).
+- k07: "Count Bezukhov's illegitimate son is the stout, heavily built young man
+  with close-cropped hair and spectacles Pierre ..." -> PASS.
+- k08: "His wife Princess is little Princess Bolkonskaya" -> PASS.
+- k09: "The vicomte ... was telling a story about Duc d'Enghien" -> PASS.
+- k10: "In the study, Prince Andrew is restless and unsettled; Pierre tells him
+  he doesn't know w..." -> PASS.
+
+Honest read. The retrieval failure was D1: the facts are now reachable. **But the
+prose is still degenerate.** Most "answers" are 320-token reasoning loops that
+invent sub-word salad ("HipHip", "Bol bol bol", "VicVicvic", "VasVasili") and then
+occasionally emit the right name. k03 is the only clean answer. The 10/10 is the
+fixture's keyword gate, not clean question answering: the same run is 6/10 at
+budget 0 and 7/10 at 96, so the pass count is sampler-sensitive. Unbound never
+reaches 10/10 (best 7/10 at 96). Treat "10/10 by keyword gate" and "answers
+cleanly" as different claims; only the first is measured here.
+
+Also, `docs/autonomous-log.md` already records that wrapping the document in a
+user turn was tested (2/10) and is not the unlock, so the remaining degeneration
+is not the prompt wrapper.
+
+Instrumentation kept in the tree: `qa-ids.rs` (exact id construction, `turn` /
+`inline` / `docpre` / `fixed` / `render2`), serve `--dump-step0` /
+`--dump-steps`, `INKLING_VISDUMP` / `INKLING_VISROW`, and a gated
+`INKLING_PASS0_HIST` snapshot/restore for the loop layers' pass-0 short-conv
+state (default off; see below).
+
+Measured but not committed as a fix: the three loop passes share
+`LayerGpu::hist_*`, so at a chunk/token boundary the layer's own buffers hold
+pass 2's short-conv history and pass 0 continues from it. `INKLING_PASS0_HIST=1`
+snapshots pass 0's state and restores it at the boundary; it changes serve's
+step-0 states but did not close the serve-vs-live gap measured before D1 (first
+divergence at visit 8, layer 8 pass 0, 1e-3, growing to 3.8 by layer 11 pass 0).
+That comparison needs a re-run on the D1 build before any conclusion.
+
+Next: the fixture gate only measures keyword presence. The degeneration needs a
+gate of its own (e.g. a repetition/novel-token rate over the 320 tokens), then
+the 500K 20-question set and Unbound on the D1 checkpoints.
+
