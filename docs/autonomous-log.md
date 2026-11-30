@@ -5105,3 +5105,22 @@ not the win. The 2.65 ms number is withdrawn: it was never a selector.
 
 The correctness numbers in the entry above are unaffected (4.217%, cos 0.99875, verified
 against the analyzer and key-for-key against the CPU emulator).
+
+### QA gate: 10/10 on main at the selector-fix commit - and why that is not a selector pass
+
+`scripts/bisect-qa.ps1` runs the specified gate: `fixtures/qa-gt16k.json` (the k01..k10
+questions, served from `qa-gt16k-serve.tsv`) with `--think-budget 32 --seed
+11400714819323198485` (0x9e3779b97f4a7c15), scored by `qa-groundtruth.py --gate 10`.
+
+    main @ 094753c (the selector fix)   10/10   fail=-
+    main @ 04dd2d9                      10/10   fail=-
+    main @ allfast                      9/10    fail=k02
+
+So the gate that killed WHT passes on main at the commit that carries the selector fix, with
+no failures to report. **It does not test the selector**: `serve-500k` has no selector flag
+and runs the dense all-old attention path; the selector's evidence is `attn-refine` on the
+128K dump (4.217%, cos 0.99875, union 12.23%). Wiring `sel-gpu` into the serve read path is
+the step that would make this gate a selector gate.
+
+The other readings in the bisect (7/10 on several branch tags, 9/10 on allfast) are
+host-model results from different commits; they are neither caused nor fixed by this kernel.

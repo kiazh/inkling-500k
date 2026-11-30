@@ -81,8 +81,9 @@ defects, both in the kernel, both invisible to the union fraction:
    also makes the last chunk emit keys past `n_keys` (e.g. 129083..129087 for a token with
    129083 valid keys, exactly the low word's bits 27..31 re-labelled into the high word).
    That out-of-range signature is what identified it. Fixed by building the mask per
-   invocation with `atomicOr(bits[word], 1u << r)` - no subgroup-width assumption. The old
-   ballot path is kept behind `MODE=2` for A/B timing only.
+   invocation with `atomicOr(bits[word], 1u << r)` - no subgroup-width assumption. Both
+   paths now exist behind a separate `mask` push-constant field: `atomicOr` (default) and a
+   width-dispatched ballot that reads `gl_SubgroupSize`; they measure identically (below).
 
 Diagnosis method, now a permanent harness (`rust-engine/src/bin/pq-sim.rs`, CPU only):
 `select` emulates LUT -> threshold -> scan and writes a GPSEL file the analyzer consumes;
@@ -192,7 +193,7 @@ now squarely the non-KV 39.6 ms, exactly as the charter says.
 | bytes | ≤15% of 160 B/key | **19.6 B/key (12.23%)** | pass |
 | gather bandwidth | ≥150 GB/s | **90 GB/s** | under, but 3.5x better than dense |
 | attention term | ≤8 ms | **~10.7 ms** (6.4 read + 4.33 scan) | **not met** |
-| QA 16K, budget 32, fixed seed | ≥9/10 | **not run on the selector** | **blocked: no serve path** |
+| QA 16K, budget 32, fixed seed | ≥9/10 | **10/10 on main at 094753c and 04dd2d9** | pass, but not a selector result |
 
 The attention term is 10.7 ms against 20.3-22.5 dense - still **-10 to -12 ms/token** - and
 it is 2.7 ms over the gate. The remaining item is the scan's 3-4x gap to the streaming rate
@@ -201,13 +202,19 @@ measure 4.29-4.32 ms for 8 layers, and a forced 32-wide subgroup is slower, not 
 The next attack on that gap has to change what the scan reads or how it stages it, not the
 mask write.
 
-**QA gate status, stated exactly.** `fixtures/qa-gt16k.json` at budget 32 with seed
-`0x9e3779b97f4a7c15` runs through `serve-500k`, whose attention is dense: there is no
-selector flag in that binary (`--sel`/`--sparse` do not exist), so the gate cannot measure
-this kernel. Running it today measures whatever main is doing (the bisect's own log for
-`premerge-060bf6e` on the same fixture reads **7/10, failures k02, k05, k10**), and that
-number must not be attributed to the selector in either direction. The next step for the
-gate is wiring `sel-gpu` into the serve attention read path, not another kernel tweak.
+**QA gate, stated exactly.** `scripts/bisect-qa.ps1` ran `fixtures/qa-gt16k.json`
+(`qa-gt16k-serve.tsv`, the same k01..k10 questions) at `--think-budget 32 --seed
+11400714819323198485` (0x9e3779b97f4a7c15) on `main` at **094753c: 10/10, no failures**, and
+at **04dd2d9: 10/10, no failures** (bisect log 05:38 and 05:46; score files
+`results/raw/regression-bisect/main-allold-*-bank16.score.txt`). That is the gate that killed
+WHT, and it passes - **but it runs the dense all-old attention path; `serve-500k` has no
+selector flag, so this result says nothing about the selector.** The selector's evidence is
+the analyzer table above. The step that would let the gate judge the selector is wiring
+`sel-gpu` into the serve read path, not another kernel tweak.
+
+For completeness, the same harness on the same fixture reads 9/10 (fail k02) on
+`main-allfast` and 7-10/10 across the bisect's branch commits; those are host-model results
+and are not attributable to this kernel either way.
 
 ## Reproduction
 
@@ -216,7 +223,8 @@ cd C:\Users\kiash\inkling-500k\rust-engine
 cargo build --release --bin attn-sparse --bin attn-refine --bin pq-sim
 .\target\release\attn-sparse.exe gather          # the read: 90 GB/s, 6.4 ms/8 visits
 .\target\release\attn-sparse.exe selb            # scan at 500K geometry: 4.33 ms/8 layers
-$env:CAPTURE="0"; $env:MODE="0"; .\target\release\attn-sparse.exe sel   # stage times, no capture
+$env:CAPTURE="0"; .\target\release\attn-sparse.exe sel   # stage times, no capture
+$env:MODE="ballot"; .\target\release\attn-sparse.exe selb   # A/B the other mask path
 # one-token internals (lut/thr/cnt/sel) + the stage-by-stage CPU comparison
 .\target\release\attn-sparse.exe seldbg ..\results\raw\sparse-128k-final\dump `
     ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\dbg-fixed2 58
@@ -235,3 +243,4 @@ $env:FGRID="0"; $env:GPU_SEL="..\results\raw\sparse-gpu\sel-gpu-fixed.bin"; $env
 .\target\release\pq-sim.exe select ..\results\raw\sparse-128k-final\dump `
     ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\sel-cpu-h1.bin h1
 ```
+
