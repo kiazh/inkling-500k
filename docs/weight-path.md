@@ -47,8 +47,9 @@ The 65 ms / 13.3 tok/s token in the task was measured on 2026-11-29 14:33 with a
 had to rebuild the bank: with the 1440p desktop and another agent's jobs holding
 VRAM, the 57 MiB slot buffer at layer 20 no longer allocated. The working tree
 now uses `BANK_BUDGET = 4.75 GB` and `TAIL_SLOTS = 26`, and allocates the small
-per-layer bank buffers before the 5.3 GB of `gu`/`dn` slots. That costs ~1-3 ms
-of extra cold reads: the measured baseline is **60.88 ms mean / 59.07 ms rpt**
+per-layer bank buffers before the 5.3 GB of `gu`/`dn` slots. That costs ~1 ms
+of extra cold reads (cold 39.4 -> 49.2 MB/token at 12.6 GB/s = 0.8 ms [A]): the
+measured baseline is **60.88 ms mean / 59.07 ms rpt**
 after the fix, with cold **49.2 MB/token** vs the old 39.4 [M].
 
 The original 65 ms table is `results/raw/decode/w1-bench-rpt.err` (14:47) and
@@ -161,8 +162,9 @@ Layer 7, 75 pinned experts, 8 active slots, real IQ2_XXS weights [M]. Hot =
 | pure uvec4 stream, 256 MiB (DRAM) | 268 MB | 13.7 | **312.5** | - | - |
 | FFN per token (48 visits) | 0.945 GB | 5.28 [A] | - | **7.89** | 120 |
 
-The gate is 4.5 ms = 191 GB/s over 0.945 GB. Even the hot kernels are at 163
-GB/s (5.28 ms), and the in-token kernels at 109 (7.89 ms). **Gate not met.**
+The gate is 4.5 ms = 210 GB/s over 0.945 GB. Even the hot kernels project to
+5.28 ms (179 GB/s token-average; layer 7 measures 163), and the in-token kernels
+to 7.89 ms (120 GB/s). **Gate not met.**
 
 ### 2b. Variants, all bit-exact, all slower
 
@@ -200,9 +202,10 @@ resident, so this is latency/issue, not lookup bandwidth.
 
 ### 2c. The next representation
 
-A 4-bit pre-dequant tile is the only arithmetic that closes 4.5 ms here:
+A 4-bit pre-dequant tile is the obvious next representation, but the arithmetic
+does not close 4.5 ms on this stream:
 1.9x the bytes (0.945 -> 1.80 GB) at 312.5 GB/s = **5.76 ms** [A], before any
-dequant. That is above 4.5; it needs 400 GB/s or a <=3.2-bit tile. A 4-bit tile
+dequant. A <=3.2-bit tile or 400 GB/s would be needed. A tile
 with a 16-entry LUT and no codebook would still remove the dependent load, so
 its effective rate may approach the stream more than IQ2's 43%. **Specified,
 not built.** The cheaper immediate win is the
@@ -260,8 +263,8 @@ removed 8 ms** and the **expert gather is 4.1 ms**.
 
 - The j=3 control change is not bit-identical to the old m=1 prefill GEMM. The
   f32_gemv dot is A/B'd at max_abs 3.9e-6 (decode-opt), and j=0..2 already use
-  it. End-to-end, the greedy token diverges after step 86 at temp 0.6
-  (171498 -> 196980), so a PPL/NIAH gate is still required before calling the
+  it. End-to-end, the step-86 argmax changes at temp 0.6 (171498 -> 196980), so
+  a PPL/NIAH gate is still required before calling the
   quality unchanged. The performance number does not depend on that claim.
 - The 60.3 ms baseline is with the 4.75 GB bank, not the 5.0 GB bank of the
   65 ms measurement. Same-environment before/after is 69.0 -> 60.9 ms.
