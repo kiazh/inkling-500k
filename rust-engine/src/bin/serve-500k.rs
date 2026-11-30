@@ -989,13 +989,21 @@ fn tail_slots() -> usize {
         what: &'static str) -> Result<DMat> {
         let w = &m._w;
         let row = w.size / n_rows.max(1) as u64;
-        // Q8_0 and the K-type dense weights have a coalesced multi-row GEMV in the
-        // tree; the one-WG-per-row kernels below are 1.3-2.5x slower on this card.
-        // Q8_0: 8-row warp kernel, but only when there are enough rows to fill it
-        // (384-row rel is faster on the old 1-row kernel).
-        // K types: one block per thread. 28 rows/WG needs 28*(k/256) <= 256, so
-        // k=3072 (attn_output) uses the 21-row variant; k=2304 uses 28.
-        let (spv, second, rows_per_wg) = if row == (k as u64 / 32) * 36 {
+        // The multi-row dense kernels are opt-in. Their isolated A/B is
+        // cos 1.000000000 / max_abs 3.6e-7, but that did not predict the
+        // 16K QA loss (k01, k02, k10) on the q16d1 checkpoint. Default is
+        // the old one-WG-per-row kernel that produced 10/10.
+        let dense_fast = std::env::var("INKLING_DENSE_FAST").map(|v| v != "0").unwrap_or(false);
+        let (spv, second, rows_per_wg) = if !dense_fast {
+            // Pre-012cacd selection, preserved verbatim.
+            if row == (k as u64 / 32) * 36 { (Q8_GEMV_SPV, k / 32, 1) }
+            else if row == (k as u64 / 256) * 212 { (Q6K_GEMV_SPV, k / 256, 1) }
+            else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
+            else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
+            else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+            else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
+            else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") }
+        } else if row == (k as u64 / 32) * 36 {
             if n_rows >= 1024 { (Q8_WARPS_SPV, k / 32, 8) } else { (Q8_GEMV_SPV, k / 32, 1) }
         } else if row == (k as u64 / 256) * 212 {
             if k == 3072 { (Q6K_FAST21_SPV, k / 256, 21) } else { (Q6K_FAST_SPV, k / 256, 28) }
