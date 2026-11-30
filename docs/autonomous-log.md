@@ -4632,3 +4632,25 @@ from 8.35 to ~3.8 (KV 5.12 -> 0.58, score plane already gone).
 
 NEXT: land the indirect in-place read (staging is dead), close the 0.7 ms with pq84w, then the
 QA gate at >=9/10 fixed seed - the gate that killed WHT and Attention Matching.
+
+## 2026-11-30 03:05 - combined dense+fused token A/B: blocked by the AM queue
+
+The dense-swap + fused-attention + barrier A/B is built (before 4027218, after
+7fc2d8c) and scripted (scripts/combined-ab.ps1). Attempted 02:00-03:02; every
+500K arm died in build_bank with a co-tenant holding the device budget:
+
+  allocate 126 MiB on type 0 (in use 12.28 GB) failed
+  allocate  45 MiB on type 0 (in use 13.05 GB) failed
+  allocate 512 B   on type 0 (in use  7.95 GB) failed
+
+Processes at 03:02: serve-500k pid 6744 (74 s CPU, 4.0 GB WS, started 03:00:54),
+with 11688/18972/14704/8856/16700 in the same ~3-min loop;
+attn-refine/attn-sparse/prefill-chain/wht-serve earlier in the window. No
+llama-server was left running.
+
+This is a block, not a result. No combined token is claimed. The last measured
+full token is 60.1 ms / 13.9 tok/s / 43.4% at 8.35 GB/token. The next quiet
+window runs scripts/combined-ab.ps1 unchanged. The largest remaining term is
+attention (20.3 ms with the measured fused delta), and AM is the next move.
+
+Raw: results/raw/combined-ab/ (driver.log, block-0300.txt, before-1.err).
