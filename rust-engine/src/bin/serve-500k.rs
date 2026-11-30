@@ -89,6 +89,8 @@ mod engine {
     const ATTN_CHUNK: usize = 8192;
 
     static ABL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    /// `--trace-routes`: copy each visit's router top-8 into `Bank::trace`.
+    static TRACE_ROUTES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     const A_COPIES: u32 = 1 << 0;
     const A_MIX: u32 = 1 << 1;
     const A_CTRL: u32 = 1 << 2;
@@ -602,6 +604,9 @@ mod engine {
         stores: Vec<Buf>,
         host_bytes: u64,
         counters: Buf,
+        /// visits x 8 router ids, host-visible. Filled only with
+        /// `--trace-routes`; one 32 B copy + barrier per visit on that run.
+        trace: Buf,
         _tables: Vec<Buf>,
     }
 
@@ -671,9 +676,14 @@ mod engine {
         eprintln!("  bank plan: pin {:.2} GB, tail {} slots/layer {:.2} GB, host store {:.2} GB",
             (budget - tail_bytes - pin_budget) as f64 / 1e9, TAIL_SLOTS,
             tail_bytes as f64 / 1e9, total_host as f64 / 1e9);
+        eprintln!("  bank expert bytes: {}", per.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
 
         let counters = buf(gpu, 16)?;
         gpu.upload(&counters, &[0u8; 16])?;
+        let trace = gpu.create_buffer((chain.visits.len() * 8 * 4) as u64,
+            ash::vk::BufferUsageFlags::STORAGE_BUFFER
+                | ash::vk::BufferUsageFlags::TRANSFER_DST
+                | ash::vk::BufferUsageFlags::TRANSFER_SRC, true)?;
         // The host store used to be one buffer per layer. At 24 x ~165 MB the
         // host-visible heap fragments: when another process holds ~1 GB, a
         // 57 MiB per-layer allocation fails at layer 20 even though 5 GB is
@@ -895,7 +905,7 @@ mod engine {
         }
         host_bytes = group_used.iter().sum::<usize>() as u64;
         eprintln!("  bank ready: {:.2} GB host store written, {:.0} s", host_bytes as f64 / 1e9, t0.elapsed().as_secs_f64());
-        Ok(Bank { layers, stores, host_bytes, counters, _tables: Vec::new() })
+        Ok(Bank { layers, stores, host_bytes, counters, trace, _tables: Vec::new() })
     }
 
     // ---------------------------------------------------------------- visit pipes
@@ -1391,7 +1401,7 @@ mod engine {
     #[allow(clippy::too_many_arguments)]
     fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &LayerBank,
         vp: &VisitPipes, vi: usize, q0: usize, clock: u32, attn_mode: u8,
-        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2) {
+        p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, trace: Option<&Buf>) {
         let v = &chain.visits[vi];
         let li = v.phys;
         let l = &chain.layers[li];
@@ -1525,6 +1535,10 @@ mod engine {
                 bytemuck::bytes_of(&RoutePush { n_expert: 128, n_used: 8, w_scale: 8.0 }), (1, 1, 1));
             gpu.barrier(cmd);
             }
+            }
+            if let Some(tb) = trace {
+                gpu.cmd_copy(cmd, &acts.dids, 0, tb, (vi * 32) as u64, 32);
+                gpu.barrier(cmd);
             }
             if !abl(A_LOOKUP) {
             for _ in 0..rn(R_LOOKUP) {
@@ -1732,7 +1746,10 @@ mod engine {
         for vi in 0..chain.visits.len() {
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
-            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2);
+            let trace = if TRACE_ROUTES.load(std::sync::atomic::Ordering::Relaxed) {
+                Some(&bank.trace)
+            } else { None };
+            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, trace);
             if dump_vis {
                 gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
                 gpu.barrier(cmd);
@@ -2495,7 +2512,7 @@ mod engine {
                 }
                 let li = chain.visits[vi].phys;
                 record_visit(gpu, *cb, chain, &bank.layers[li], &vps[vi], vi, q0, 0, 2,
-                    p_fast, p_comb, attn2);
+                    p_fast, p_comb, attn2, None);
                 unsafe { gpu.device.end_command_buffer(*cb)?; }
             }
             let empty = cbs[n];
@@ -2955,6 +2972,10 @@ mod engine {
         let no_fast_req = flag(&args, "--no-fast-attn");
         let skip_check = flag(&args, "--skip-fast-check");
         let load_only = flag(&args, "--load-only");
+        let trace_path = arg_val(&args, "--trace-routes").map(PathBuf::from);
+        if trace_path.is_some() {
+            TRACE_ROUTES.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         let dump_prefix = arg_val(&args, "--dump-step0");
         let dump_steps: usize = arg_val(&args, "--dump-steps")
             .and_then(|v| v.parse().ok()).unwrap_or(1);
@@ -3502,6 +3523,17 @@ mod engine {
         let mut rng: u64 = 0x9e37_79b9_7f4a_7c15;
         let mut recent: Vec<u32> = Vec::new();
         let logits_hash = flag(&args, "--logits-hash");
+        use std::io::Write as _;
+        let mut trace_w: Option<std::io::BufWriter<fs::File>> = match &trace_path {
+            Some(p) => {
+                if let Some(d) = p.parent() { fs::create_dir_all(d)?; }
+                let mut w = std::io::BufWriter::new(fs::File::create(p)?);
+                writeln!(w, "# serve-500k route trace: token visit layer pass expert0..expert7")?;
+                writeln!(w, "# checkpoint {ckpt_tag} ctx {ctx} sampler temp {temp} top_p {top_p} decode {decode_n}")?;
+                Some(w)
+            }
+            None => None,
+        };
 
         for (qi, q) in questions.iter().enumerate() {
             pos = ctx;
@@ -3512,6 +3544,8 @@ mod engine {
             let total_steps = q.ids.len() + decode_n; // q prefill + decode + flush
             let mut tp = TokPipe::new(&gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
             let mut ctot = [0u64; 4];
+            let mut dtot = [0u64; 4];
+            let mut dfwd = 0u64;
             let t_start = Instant::now();
             let mut first = 0u32;
             let mut ttft = 0.0f64;
@@ -3533,6 +3567,23 @@ mod engine {
                         base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
+                if let Some(tw) = trace_w.as_mut() {
+                    let tb = map_read(&gpu, &bank.trace, chain.visits.len() * 8 * 4)?;
+                    let ids: Vec<u32> = tb.chunks_exact(4)
+                        .map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+                    let gt = base_tok + step;
+                    writeln!(tw, "# t {gt} q {qi} step {step} pos {} np {}", base_pos + step, q.ids.len())?;
+                    for vi in 0..chain.visits.len() {
+                        let v = &chain.visits[vi];
+                        write!(tw, "{gt} {vi} {} {} ", v.phys, v.pass)?;
+                        for k in 0..8 {
+                            if k > 0 { write!(tw, " ")?; }
+                            write!(tw, "{}", ids[vi * 8 + k])?;
+                        }
+                        writeln!(tw)?;
+                    }
+                    tw.flush()?;
+                }
                 if step == 0 {
                     if let Some(h) = chain.head.as_ref() {
                         let raw = h.raw_logits(&gpu)?;
@@ -3587,6 +3638,10 @@ mod engine {
                     }
                 }
                 for k in 0..4 { ctot[k] += cnt[k] as u64; }
+                if step + 1 >= q.ids.len() {
+                    for k in 0..4 { dtot[k] += cnt[k] as u64; }
+                    dfwd += 1;
+                }
                 if step == q.ids.len() - 1 {
                     first = out;
                     ttft = t_start.elapsed().as_secs_f64() * 1e3;
@@ -3639,6 +3694,11 @@ mod engine {
                 n_dec as f64 - 1.0, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95));
             eprintln!("  cache: hits {} misses {} evictions {} cold {:.2} MB ({:.2} MB/tok)",
                 ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64);
+            let d_cold = dtot[3] as f64 * 4.0 / 1e6;
+            let d_tot = (dtot[0] + dtot[1]).max(1) as f64;
+            eprintln!("  cache (answer path, {} forwards): hits {} misses {} evictions {} cold {:.2} MB ({:.2} MB/tok, hit {:.2}%)",
+                dfwd, dtot[0], dtot[1], dtot[2], d_cold, d_cold / dfwd.max(1) as f64,
+                100.0 * dtot[0] as f64 / d_tot);
             transcript.push_str(&format!("## {} — {}\n\n```\n{}\n```\n\n", q.id, q.text, text.trim()));
             transcript.push_str(&format!("- question {} tokens, answer {n_dec}; TTFT {ttft:.0} ms\n", q.ids.len()));
             transcript.push_str(&format!("- decode {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms\n",
@@ -3649,10 +3709,11 @@ mod engine {
                 (kv_after - kv_before) as f64 / 1e6,
                 gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9));
             jsonl.push_str(&format!(
-                "{{\"q\":\"{}\",\"answer_ids\":[{}],\"question_tokens\":{},\"answer_tokens\":{},\"ttft_ms\":{:.0},\"decode_s\":{:.3},\"tok_s\":{:.3},\"p50_ms\":{:.1},\"p95_ms\":{:.1},\"hits\":{},\"misses\":{},\"evictions\":{},\"cold_mb\":{:.2},\"pos\":{}}}\n",
+                "{{\"q\":\"{}\",\"answer_ids\":[{}],\"question_tokens\":{},\"answer_tokens\":{},\"ttft_ms\":{:.0},\"decode_s\":{:.3},\"tok_s\":{:.3},\"p50_ms\":{:.1},\"p95_ms\":{:.1},\"hits\":{},\"misses\":{},\"evictions\":{},\"cold_mb\":{:.2},\"pos\":{},\"dec_forwards\":{},\"dec_hits\":{},\"dec_misses\":{},\"dec_evictions\":{},\"dec_cold_mb\":{:.2},\"dec_cold_mb_tok\":{:.2},\"dec_hit_pct\":{:.3}}}\n",
                 q.id, out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
                 q.ids.len(), n_dec, ttft, dec_wall, tok_s, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95),
-                ctot[0], ctot[1], ctot[2], cold_mb, pos));
+                ctot[0], ctot[1], ctot[2], cold_mb, pos, dfwd, dtot[0], dtot[1], dtot[2], d_cold,
+                d_cold / dfwd.max(1) as f64, 100.0 * dtot[0] as f64 / d_tot));
         }
         fs::write(&out_path, transcript)?;
         fs::write(&jsonl_path, jsonl)?;
