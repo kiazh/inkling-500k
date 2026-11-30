@@ -22,3 +22,6 @@ wt-scoreplane/
 wt-*/
 *.npy
 results/raw/kv-codec/cache/
+
+# SWA gate dumps: 202 MB of per-step f32, the comparator log is the artifact
+results/raw/swa-gate1/*.f32

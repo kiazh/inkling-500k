@@ -6006,6 +6006,30 @@ The ring is numerically identical on a real ring. Gate 1 (64-step 16K A/B via
 `--dump-steps 64` + `swa-ring-compare.py`, max_abs 0 every step) is running;
 Gate 2 (16K QA 10/10) follows.
 
+**Gate 1 passes too** (`results/raw/swa-gate1/compare.log`): all 64 steps
+`max_abs 0.000e+00`, `worst cos 1.000000000`, PASS. The SWA ring is bit-exact
+end-to-end on a 64-token 16K run, not only on one visit. 16K p50 was 65 ms
+(copy) vs 66 ms (ring) - noise; the 0.93 ms claim is a 500K figure and needs
+its own paired run. Gate 2 (16K QA) is running; bit-exactness predicts 10/10.
+
+**Gate 2 passes: 10/10**, 320 tokens per question, p50 60-62 ms at 16K. The
+ring is bit-exact at one visit, bit-exact over 64 steps, and QA-clean. The
+500K paired copy-vs-ring is the only remaining number for the 0.93 ms claim.
+
+**500K pair: copy 79 ms, ring 79 ms, text identical.** The 0.93 ms [A]
+projection is **not measurable** at the token level. The ring does remove the
+work - 111 MB/token of window copies plus 40 dispatch+barrier pairs - but at
+237 GB/s and 40 x 5.75 us those are <=0.93 ms against a p50 whose resolution is
++/-1 ms, and they overlap with attention. Verdict: bit-exact, QA 10/10, **no
+measured speed win**. It stays on branch `swa-ring` (`a09b5a2`), not merged;
+the main tree also holds another track's uncommitted Sigma_mix edits in the
+same file, so a merge would be a conflict, not a landing.
+
+This is the last quality-neutral time lever measured at 500K. Every remaining
+time change is either below p50 resolution (SWA, the 0.89 ms barrier scratch)
+or quality-blocked (fused 7/10, sparse 20/30, fast kernels 9/10). The only
+>1 ms lever left is the m=4 verify build, whose arithmetic is 1.39x.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
