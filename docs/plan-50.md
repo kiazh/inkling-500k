@@ -60,6 +60,26 @@ is -0.58 ms/visit = **-4.6 ms/token** (2.54 vs 3.12 ms per global visit).
 If all overhead were removed at today's effective bandwidth the token would be 44.8 ms
 (22.3 tok/s). Bytes and efficiency must move together: 4.3 GB at 67% is 20 ms.
 
+## Measured: prefill attention v2, landed 2026-11-30
+
+Cold-document latency is a prefill term, not the steady-state token equation above.
+The production 500K prefill was 151.7 min; 136.5 min of it is global attention (inferred).
+
+- **475K, one global layer: 59,269.1 -> 45,051.6 ms = 1.316x**, 1.642 -> 2.160 TFLOP/s,
+  cos 1.0000000, max_abs 1.70e-6. 128K: 1.284x. 16K: 1.392x.
+- **Landed:** `attn_prefill2_q4d1` in `prefill-chain` for the m>1 global branch; the m==1
+  branch keeps `attn_prefill_1`. `INKLING_ATTN_V2=0` restores the old kernel for A/B.
+- **Projection: 110-119 min for a cold 500K prefill, central ~115 min.** Bases: 12.3 PFLOP
+  at the measured 2.160 TFLOP/s + 15.2 min non-attention = 110.0; whole-wall ratio
+  151.7 / 1.3156 = 115.3; fixed non-attention 15.2 + 136.5 / 1.3156 = 119.0. Labelled a
+  projection from the measured 475K rate; the 500K prefill was not rerun.
+- **Withdrawn:** the 78/103-min numbers derived from the 16K shape. That shape's 2.335
+  TFLOP/s is the first-chunk rate and is 1.55x above the schedule-average 1.503 TFLOP/s
+  implied by run69, so applying it to the whole schedule was 32% optimistic. At 475K the
+  old kernel's projection is 139.9 vs 151.7 measured, within 8%, so 475K is the basis.
+- Correctness: 16K synthetic cos 1.0000000; the real 16K prefill A/B is in
+  `docs/prefill-attn.md` section 10 and `results/raw/prefill-chain/attn2-16k-*`.
+
 ## Queue, in order
 
 1. Score-plane round-trip -> 0.77 GB. **Landed:** fused one-pass, 2.54 vs 3.12 ms

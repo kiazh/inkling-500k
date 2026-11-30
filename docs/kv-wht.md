@@ -1,6 +1,9 @@
 # WHT rotation on the KV write and read path: -33% storage error, zero bytes
 
-Status: measured on the real model, CPU only, 2026-11-29. Two dumps, one layer (il=5):
+Status: measured on the real model, CPU only, 2026-11-29. **Engine-integrated
+2026-11-30, then held back (opt-in `--wht`) after the 16K QA gate: the storage
+error improves on every head and the tail, but the fixed-seed budget-32 score
+fell 10/10 -> 6/10. See "Engine integration" below.** Two dumps, one layer (il=5):
 `results/raw/kv16-16k/dump` (**f16** K/V, 16,160 keys, 96 queries, 2,304 pairs) is the
 instrument; `results/raw/sparse-128k-final/dump` (**q4_0**) supplies the end-to-end
 selector numbers and the layout check. No GPU job, no re-prefill. Analyzer:

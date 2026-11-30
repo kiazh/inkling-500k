@@ -4252,3 +4252,78 @@ RULE ADDED: fixed seed is mandatory for every token and QA A/B. The first fused 
 
 PROJECTED IF BOTH LAND: 60.1 - 4.6 - 3.1 = 52.4 ms = 19.1 tok/s. Largest remaining term would
 be attention at 20.3 ms, which is what Attention Matching targets.
+
+## 2026-11-30 - Attention Matching port (arXiv 2602.16284): beta lands, the fixed union set does not
+
+Analyzer `rust-engine/src/bin/attn-match.rs` (new), doc `docs/attn-matching.md`, raw
+`results/raw/attn-match/`. CPU only on the real 128K dump; the 192K reference-query pass is
+built, patched and armed but the card was taken twice by other tracks.
+
+- **Pipeline validated**: union 100% -> 0.009% error vs dense; per-query top-f at 11.22%
+  union -> 7.543% against the recorded 7.307% at 11.35% (3% relative, different code path).
+- **beta works**: per-retained-key ridge LS on attention mass takes the fixed-set held-out
+  error 19.06 -> 16.82% at 12% union and p90 49.5 -> 30.9%, worth 1.5-2.2 points at every
+  union 16..4%. Bytes: +6 B per retained key = +3.75% on the exact term, 0.68 B/key at
+  11.34% union (not 0.45; three query heads each need their own bias).
+- **beta is second-order by construction**: the output is normalised by the fitted mass, so
+  a uniform rescale cancels. AM's bias cannot recover dropped mass alone.
+- **C_v refit FAILS at 64 fit rows**: +2.3 to +2.9 points WORSE than beta, and the penalty
+  grows with n (n=8 better than beta, n=64 worse). That is overfitting at n/t_c=3, the
+  brief's n/t blocker arriving at chunk scale. Fix is more reference queries, not a codec.
+- **Learning curve (eval set held fixed)**: beta at 8% union = 35.6 / 30.5 / 25.0 / 20.8%
+  for nfit = 8 / 16 / 32 / 64. Still falling ~5 points per doubling at the last point.
+- **A fixed union set is 5-6x worse than our per-query selection at equal union**: 11.2%
+  union per-query+chunk-tail = 3.07%; fixed+beta = 16.8% at 12%; fixed+AM needs a 6-point
+  fit gain to compete and delivers 2. This is the useful negative: selection adaptivity is
+  worth more than the AM fit in this workload.
+- **GPU pass armed**: `fixtures/attn-match-192k.txt` = the identical 128K document + 58K
+  tokens of continuation, 192,605 tokens, dump 2,048 rows from the last full ubatch =
+  6,144 queries/KV head (n/t_c ~ 100 against ~20-30 retained per 256-key chunk). Runner
+  `scripts/attn-match-gpu-once.ps1` gated on no project GPU binary being alive; automation
+  `attn-match reference-query pass` retries every 15 min.
+
+Patch note: dumping q on every ubatch forces K/V/bias/mask as graph outputs every time and
+takes the graph 1,263 -> 11,507 nodes, 116 -> 17 tok/s prefill. Fixed by arming once on the
+final ubatch (`INKLING_ATTN_DUMP_END_POS_FILE`) and dumping 2,048 rows in one shot with the
+ubatch cap raised to 4,096.
+
+## 2026-11-30 02:20 - wake 3: Attention Matching rejected on our data; fixed-seed baseline is 9/10
+
+EQUATION: tok/s = 320 GB/s x efficiency / bytes. 16K decode now measures **17.5 tok/s at
+p50 44 ms** (cold traffic falling 22.4 -> 14.3 MB/tok as the run warms). 500K pending.
+
+REJECTED THIS WAKE - ATTENTION MATCHING (arXiv:2602.16284, via SwaT)
+Measured on our real dump, 1536 queries, chunk 256:
+
+| arm | union | err_mean | p90 |
+|---|---:|---:|---:|
+| fix | 16% | 16.50% | 41.5 |
+| beta | 16% | 14.22% | 25.9 |
+| am | 16% | 17.25% | 32.7 |
+| beta | 8% | 24.97% | 58.5 |
+| am | 5% | 30.06% | 67.2 |
+
+Against pq88w at **4.56% @ 20.84% union**, every AM arm is 3-8x worse. The beta (per-key
+bias) arm helps at 16% (16.5 -> 14.2) but nowhere near enough, and it never reaches our
+operating point. Likely cause, already measured: their fit uses ~50k reference queries per
+head against ~17-80 n/t; our dump has 384 queries per head at n/t = 0.026, so ridge LS
+interpolates. Do not tune further. Their 5%-cache/93.7%-retention result does not transfer
+to Inkling.
+
+SAME FOR THE REST OF THE FRONTIER: Quest 12.55% @ 18.85%, KIVI per-channel worse than our
+axis, 3-bit 12.2% end-to-end, 2-bit 23.6%. pq88w + one global tail vector at 11.34% union
+and 4.41% error remains the only viable sparse point.
+
+MEASUREMENT DISCIPLINE
+- Fixed-seed baseline is **9/10**, not 10/10: k02 fails because the scorer wants a clean
+  token and the model emits "Prince HipHippolyte". The 10/10 was unfixed-seed luck. All QA
+  comparisons now reference 9/10 fixed-seed.
+- The WHT fixed-seed run OOM'd building the bank: pin 4.26 + tail 1.54 + host 3.30 + chain
+  1.48 = 10.58 GB against a 10 GB card. Being rerun with pin 3.4 GB / 20 tail slots. A/B
+  needs both arms identical, not maximal.
+
+SPAWNED: sparse KV in the engine - pq88w selector scan (<=2.1 ms for 8 visits), union gather,
+one (kbar, vbar, count) tail term per head per layer (33 KB total, lambda 1.4). Gate:
+attention 20.3 -> <=8 ms at 16K, <=4.5% output error vs dense, QA >=9/10. The gather
+bandwidth is the deciding number: only 34 GB/s scattered has ever been measured against a
+255 GB/s ceiling, so the gather gets built and measured first.

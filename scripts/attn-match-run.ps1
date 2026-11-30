@@ -17,8 +17,8 @@ param(
 
 # Attention Matching reference-query pass.
 # Same 128K document as results/raw/sparse-128k-final, followed by a ~62K-token
-# continuation. dumps q for every prefill ubatch (INKLING_ATTN_DUMP_QFULL) and
-# K/V/bias/index once, on the ubatch whose last position is the end of the prompt.
+# continuation. Dumps q once, on the last full ubatch (2,048 rows), plus
+# K/V/bias on the same ubatch.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $serverExe = Join-Path $root 'build\llama-b12810\build-vulkan\bin\llama-server.exe'
@@ -55,10 +55,10 @@ $env:GGML_VK_ALLOW_GRAPHICS_QUEUE = '1'
 $env:INKLING_ATTN_DUMP = $dumpDir
 $env:INKLING_ATTN_DUMP_LAYER = "$DumpLayer"
 $env:INKLING_ATTN_DUMP_MIN_KV = "$DumpMinKv"
-$env:INKLING_ATTN_DUMP_QFULL = '1'
+Remove-Item Env:\INKLING_ATTN_DUMP_QFULL -ErrorAction SilentlyContinue
 $env:INKLING_ATTN_DUMP_END_POS_FILE = $endPosFile
 Remove-Item Env:\INKLING_ATTN_DUMP_END_POS -ErrorAction SilentlyContinue
-"tag=$Tag ctx=$Ctx n_cpu_moe=$Ncmoe b=$Batch ub=$UBatch dump_layer=$DumpLayer min_kv=$DumpMinKv kv=$Ctk`/$Ctv qfull=1" | Set-Content $loadPath
+"tag=$Tag ctx=$Ctx n_cpu_moe=$Ncmoe b=$Batch ub=$UBatch dump_layer=$DumpLayer min_kv=$DumpMinKv kv=$Ctk`/$Ctv qfull=0" | Set-Content $loadPath
 
 if ($WaitGpu) {
     $waitStart = Get-Date

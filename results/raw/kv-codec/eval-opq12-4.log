@@ -1,0 +1,27 @@
+
+=== OPQ 16x6 = 12 B uniform ===
+opq16x6                  f=0.040 mean  7.197% p90  15.93% p99  31.39% worst  48.26% union  9.15%
+opq16x6                  f=0.050 mean  6.330% p90  14.33% p99  28.57% worst  44.55% union 11.19%
+opq16x6                  f=0.060 mean  5.654% p90  12.95% p99  26.34% worst  41.40% union 13.18%
+opq16x6                  f=0.080 mean  4.643% p90  10.81% p99  22.71% worst  36.05% union 16.98%
+opq16x6                  f=0.100 mean  3.917% p90   9.35% p99  20.13% worst  31.76% union 20.60%
+opq16x6+tail             f=0.020 mean  5.781% p90  10.91% p99  20.62% worst  74.27% union  4.84%
+opq16x6+tail             f=0.030 mean  4.557% p90   8.81% p99  16.75% worst  22.15% union  7.04%
+opq16x6+tail             f=0.040 mean  3.776% p90   7.30% p99  14.42% worst  18.31% union  9.15%
+opq16x6+tail             f=0.050 mean  3.213% p90   6.38% p99  12.81% worst  17.19% union 11.19%
+opq16x6+tail             f=0.060 mean  2.794% p90   5.59% p99  11.48% worst  16.29% union 13.18%
+opq16x6+tail             f=0.080 mean  2.210% p90   4.77% p99   9.69% worst  14.88% union 16.98%
+
+=== OPQ 8x4 = 4 B uniform ===
+opq8x4                   f=0.040 mean  8.669% p90  18.37% p99  36.23% worst  51.50% union  8.89%
+opq8x4                   f=0.050 mean  7.651% p90  16.64% p99  32.73% worst  47.33% union 10.85%
+opq8x4                   f=0.060 mean  6.840% p90  15.03% p99  29.73% worst  44.13% union 12.75%
+opq8x4                   f=0.080 mean  5.633% p90  12.54% p99  25.48% worst  38.77% union 16.39%
+opq8x4                   f=0.100 mean  4.774% p90  10.87% p99  22.50% worst  34.50% union 19.86%
+opq8x4+tail              f=0.020 mean  7.766% p90  14.39% p99  27.78% worst  72.21% union  4.74%
+opq8x4+tail              f=0.030 mean  6.208% p90  11.71% p99  22.53% worst  35.96% union  6.86%
+opq8x4+tail              f=0.040 mean  5.201% p90   9.91% p99  20.07% worst  30.46% union  8.89%
+opq8x4+tail              f=0.050 mean  4.469% p90   8.62% p99  18.24% worst  29.00% union 10.85%
+opq8x4+tail              f=0.060 mean  3.904% p90   7.72% p99  15.89% worst  23.04% union 12.75%
+opq8x4+tail              f=0.080 mean  3.100% p90   6.35% p99  13.08% worst  18.34% union 16.39%
+total 410.0s

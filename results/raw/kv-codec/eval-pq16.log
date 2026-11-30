@@ -1,0 +1,13 @@
+
+=== pq 16x8 = 16 B uniform ===
+pq-16x8                  f=0.040 mean  7.420% p90  16.32% p99  31.49% worst  48.42% union  9.39%
+pq-16x8                  f=0.050 mean  6.531% p90  14.67% p99  29.08% worst  44.70% union 11.49%
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\eval_sketch.py", line 47, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\eval_sketch.py", line 42, in main
+    eval_pipeline(d, outs, fn, f"{spec}+tail", fs=(0.03, 0.04, 0.05), tail=True)
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\selector.py", line 117, in eval_pipeline
+    S = np.empty((NKV, 3, n), np.float32)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 11.8 MiB for an array with shape (8, 3, 129058) and data type float32

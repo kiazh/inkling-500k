@@ -1,0 +1,21 @@
+
+=== pq 8x4 = 4 B uniform ===
+pq-8x4                   f=0.040 mean 11.619% p90  24.37% p99  46.18% worst  86.23% union  9.61%
+pq-8x4                   f=0.050 mean 10.216% p90  21.63% p99  41.83% worst  86.58% union 11.66%
+pq-8x4+tail              f=0.030 mean 10.238% p90  19.96% p99  46.24% worst  86.07% union  7.47%
+pq-8x4+tail              f=0.040 mean  8.582% p90  16.82% p99  37.75% worst  86.18% union  9.61%
+pq-8x4+tail              f=0.050 mean  7.439% p90  14.68% p99  33.56% worst  86.28% union 11.66%
+
+=== pq 16x8 = 16 B uniform ===
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\eval_sketch.py", line 47, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\eval_sketch.py", line 41, in main
+    eval_pipeline(d, outs, fn, f"{spec}", fs=(0.04, 0.05), tail=False)
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\selector.py", line 134, in eval_pipeline
+    VU = np.asarray(d.V[kv, idxU, :])       # [|U|,128], compact copy
+                    ~~~^^^^^^^^^^^^^
+  File "C:\Users\kiash\AppData\Local\Programs\Python\Python312\Lib\site-packages\numpy\_core\memmap.py", line 359, in __getitem__
+    res = super().__getitem__(index)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 4.48 MiB for an array with shape (9170, 128) and data type float32

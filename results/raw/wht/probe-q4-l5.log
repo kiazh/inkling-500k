@@ -1,0 +1,21 @@
+KV basis: 1 (WHT-128)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 16384 (first 371 last 331)
+loading 6 layer specs ...
+  FFN weights: 1.59 GB, resident mode
+  weights+layer buffers ready in 7.89 s
+  device memory in use: 6.54 GB
+== probe-q4 layer 5, 32 queries @ 16384, 768 pairs ==
+  cache vs q4(f32 post-norm): 2 bytes differ
+  WHT q4 vs f32: mean 4.23%  p50 3.24%  p90 8.84%  p99 14.50%  worst 40.57%  cos 0.997921763
+  direct q4 vs f32: mean 5.26%  p50 4.40%  p90 10.01%  p99 18.57%  worst 50.78%
+  per-head WHT mean %: 3.20 5.32 1.31 0.84 8.60 11.02 2.17 1.77 5.69 7.65 7.80 7.07 2.07 7.25 5.04 3.02 3.54 1.59 2.44 2.43 6.00 3.72 1.16 0.77
+  per-head direct mean %: 5.82 7.37 1.81 0.84 9.47 12.38 2.31 1.98 5.73 8.29 9.06 9.80 2.98 8.72 5.36 4.50 4.50 2.56 3.89 3.68 8.14 4.17 1.73 1.13
+  dattn vs inverse(WHT q4): max_abs 1.831e-4 cos 1.000000000

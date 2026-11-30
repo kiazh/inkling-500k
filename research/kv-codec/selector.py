@@ -131,16 +131,20 @@ def eval_pipeline(d, outs, score_fn, tag, fs, lam=LAM, tail=True, tlist=None, ve
                 for j3 in range(3):
                     U[np.argpartition(-SS[kv, j3], k - 1)[:k]] = True
                 idxU = np.flatnonzero(U)
-                VU = np.asarray(d.V[kv, idxU, :])       # [|U|,128], compact copy
                 res[f]["unions"].append(len(idxU) / n)
                 for j3 in range(3):
-                    w = W[kv, j3][idxU]
-                    den = w.sum()
-                    num = w @ VU
+                    num = np.zeros(D, np.float32); sumU = np.zeros(D, np.float32); den = 0.0
+                    for a in range(0, len(idxU), 4096):
+                        ii = idxU[a:a + 4096]
+                        Vc = np.asarray(d.V[kv, ii, :])
+                        wc = W[kv, j3][ii]
+                        num += wc @ Vc
+                        sumU += Vc.sum(0)
+                        den += wc.sum()
                     if tail:
                         e = np.exp(d.scale * (q[kv, j3] @ kbar[kv]) +
                                    d.bias[t, kv * 3 + j3, 1024] - m[kv, j3, 0])
-                        num = num + lam * e * (sumv[kv] - VU.sum(0))
+                        num = num + lam * e * (sumv[kv] - sumU)
                         den = den + lam * e * (n - len(idxU))
                     res[f]["errs"].append(relerr(num / den, outs[t, kv, j3]))
     out = []
@@ -156,40 +160,31 @@ def eval_pipeline(d, outs, score_fn, tag, fs, lam=LAM, tail=True, tlist=None, ve
 
 
 def make_pq_scorer(d, W, Wi, mu, sks, codes, rots=None):
-    """LUT scorer. sks[kv], codes[kv], optional rots[kv] (query-side rotation)."""
-    scale = d.scale
-    lut_cache = {}
+    """LUT scorer. sks[kv], codes[kv], optional rots[kv] (query-side rotation).
 
-    def build_luts(t):
-        key = t
-        luts = []
-        for kv in range(NKV):
-            luts_kv = []
-            for j3 in range(3):
-                q = d.q[t, kv * 3 + j3, :]
-                qt0 = Wi[kv] @ q
-                qt = rots[kv] @ qt0 if rots is not None else qt0
-                dim = D // sks[kv].nsplit
-                lut = np.empty((sks[kv].nsplit, sks[kv].k), np.float32)
-                for sp in range(sks[kv].nsplit):
-                    lut[sp] = sks[kv].cent[sp] @ qt[sp * dim:(sp + 1) * dim]
-                lut_extra = (W[kv] @ mu[kv]) @ qt0
-                luts_kv.append((lut, lut_extra))
-            luts.append(luts_kv)
-        lut_cache[key] = luts
-        return luts
+    No cache: a full LUT cache at 16x256 is 200 MB across 128 queries, which is
+    over the process memory ceiling. Building a LUT is 786K MAC, i.e. free.
+    """
+    scale = d.scale
 
     def fn(t, n):
-        luts = lut_cache.get(t) or build_luts(t)
         out = np.empty((NKV, 3, n), np.float32)
         bias = d.bias[t]
         for kv in range(NKV):
             c = codes[kv]
+            nsplit = sks[kv].nsplit
+            dim = D // nsplit
             for j3 in range(3):
-                lut, extra = luts[kv][j3]
-                s = extra + np.zeros(n, np.float32)
-                for sp in range(sks[kv].nsplit):
+                q = d.q[t, kv * 3 + j3, :]
+                qt0 = Wi[kv] @ q
+                qt = rots[kv] @ qt0 if rots is not None else qt0
+                lut = np.empty((nsplit, sks[kv].k), np.float32)
+                for sp in range(nsplit):
+                    lut[sp] = sks[kv].cent[sp] @ qt[sp * dim:(sp + 1) * dim]
+                s = np.zeros(n, np.float32)
+                for sp in range(nsplit):
                     s += lut[sp][c[:n, sp]]
+                s += (W[kv] @ mu[kv]) @ qt0
                 out[kv, j3] = s * scale + bias[kv * 3 + j3][d.idx[t, :n]]
         return out
     return fn
