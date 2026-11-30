@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16503, decode 64, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who wrote War and War Peace. The Project Guten eBook cover/first page says "War and Peace by Leo Tolstoy Tolstoi ... Translators:Louise..." Need answer concise. We can mentionLeo TolstoTolstoy, translator not needed unless asked Who is the author? Answer
+```
+
+- question 23 tokens, answer 64; TTFT 1431 ms
+- decode 4.41 s = 14.29 tok/s; p50 47 ms, p95 57 ms
+- cache: hits 31534, misses 1874, evictions 1250, cold 4505.35 MB (51.20 MB/tok)
+- KV +0.22 MB, end pos 16471; allocated 10.58 GB
+
