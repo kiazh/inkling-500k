@@ -1,0 +1,18 @@
+C:\Users\kiash\inkling-500k\research\kv-codec\gguf_svd.py:65: RuntimeWarning: invalid value encountered in multiply
+  return (q * d).reshape(ne1, ne0)
+gguf parsed 0.37s; data base 11979968
+dump loaded 0.55s
+
+== model write-basis spectra (left singular vectors = K/V output space) ==
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\gguf_svd.py", line 144, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\gguf_svd.py", line 96, in main
+    s = np.linalg.svd(W[h * 128:(h + 1) * 128], compute_uv=False)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\AppData\Local\Programs\Python\Python312\Lib\site-packages\numpy\linalg\_linalg.py", line 1850, in svd
+    s = _umath_linalg.svd(a, signature=signature)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\AppData\Local\Programs\Python\Python312\Lib\site-packages\numpy\linalg\_linalg.py", line 153, in _raise_linalgerror_svd_nonconvergence
+    raise LinAlgError("SVD did not converge")
+numpy.linalg.LinAlgError: SVD did not converge

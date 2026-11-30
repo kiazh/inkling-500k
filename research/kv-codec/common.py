@@ -99,6 +99,21 @@ class Dump:
             out[kv] = W[kv] @ self.V[kv, :n]
         return S, W, out, n
 
+    def eval_head(self, out_ref, kv, Kh, Vh, tlist=None):
+        """Output relerr for one KV head (Kh, Vh: [ntok,128])."""
+        errs = []
+        for t in (tlist if tlist is not None else range(NQ)):
+            n = int(self.valid[t])
+            idx = self.idx[t, :n]
+            q = self.q[t].reshape(NKV, 3, D)[kv]
+            s = (Kh[:n] @ q.T) * self.scale + self.bias[t][HEADS[kv]][:, idx].T
+            s = np.where(np.isfinite(s), s, -1e30)
+            s -= s.max(axis=0, keepdims=True)
+            w = np.exp(s)
+            w /= w.sum(axis=0, keepdims=True)
+            errs.append(relerr(w.T @ Vh[:n], out_ref[t, kv]).ravel())
+        return np.concatenate(errs)
+
     def eval_with(self, out_ref, Khat, Vhat, tlist=None):
         """Output relerr of a decoded (Khat, Vhat) pair on all queries."""
         errs = []

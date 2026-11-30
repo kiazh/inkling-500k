@@ -4556,3 +4556,44 @@ Raw: `results/raw/prefill-attn/run11-v2.txt`, `run10-v2-crash.txt`;
 10, `docs/plan-50.md`. The selector was swept into 4d486b3 with other work by
 a concurrent session before it could be committed alone; no history rewrite
 was attempted.
+
+## 2026-11-30 03:05 - prefill v2 LANDED: 1.316x at 475K, 110-119 min projected (151.7 today)
+
+Landed: attn_prefill2_q4d1 now selects for the m>1 global branch of prefill-chain; the m==1
+branch keeps attn_prefill_1; INKLING_ATTN_V2=0 restores the old kernel. BQ=64, grid and step
+split unchanged.
+
+MEASURED ACROSS SHAPES (cos 1.0000000 at all three, max_abs <= 1.70e-6):
+| shape | old ms | v2 ms | speedup | TFLOP/s old -> v2 |
+|---|---:|---:|---:|---|
+| 16K | 706.4 | 506.1 | 1.395x | 2.335 -> 3.259 |
+| 128K | 11,735.8 | 9,141.2 | 1.284x | 2.108 -> 2.706 |
+| 475K | 59,269.1 | 45,051.6 | 1.316x | 1.642 -> 2.160 |
+Old 475K reference reproduced across two runs to 0.07%.
+
+PROJECTION CORRECTED - the 16K-derived 78/103 min is WITHDRAWN. 16K is the first-chunk
+shape (2.335 TFLOP/s) against the schedule-average 1.503 implied by run69, so applying it to
+all 12.3 PFLOP was 32% optimistic (102.9 vs 151.7 actual). At 475K the old kernel projects
+139.9 min, within 8% of 151.7, so 475K is the basis.
+- scaling from the measured rate: 151.7 x (45051.6/59269.1) = **115.3 min**
+- schedule model: 12.3 PFLOP / 2.160 + 15.2 = **110.0 min**
+- fixed non-attention: 15.2 + 136.5/1.3156 = **119.0 min**
+RANGE 110-119 min, central ~115. Labelled projection; the 500K prefill was not rerun.
+
+REAL 16K PREFILL, both arms: v2 48-visit CPU check worst max_abs 1.133e-2, router id
+mismatches 0, non-finite 0, ring boundary PASS 5.245e-6 cos 1.0. Old arm worst 1.236e0 with
+1 id mismatch (pre-existing pass-1 blk.6 knife-edge at visit 18; v2 there is 2.670e-5). So v2
+is also MORE accurate on the CPU check, not just faster.
+
+TWO CRASHES DIAGNOSED, neither a kernel bug:
+1. Device lost at 128K = **TDR**. The bench submitted a full 16K-query tile in one dispatch
+   (~10 s at 128K, ~65 s at 475K) over the 2 s Windows watchdog. The engine always split
+   (record_attn: 64*16384/n_keys blocks/submit); the bench now does the same.
+2. The 192 MiB allocation failure was **co-tenant pressure** plus a leak: Buf has no Drop, so
+   the bench leaked ~0.45 GB per shape. Both fixed.
+
+HOST MEMORY IS NOW A REAL CONSTRAINT: the v2 checkpoint reload was killed by host VM
+exhaustion - System log 02:22-02:23 shows serve-500k 10.0 GB + barrier-inst 5.5-7.1 GB +
+attn-sparse 1.4 GB against a 31.86 GB commit limit. Reload confirmed on the old arm with the
+same checkpoint format. Same class as the llama-server problem: parallel agents exhaust 31.86
+GB of host commit long before the 10 GB card matters.
