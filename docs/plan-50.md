@@ -320,3 +320,48 @@ the fused kernel measures -4.6 ms of that (2.54 vs 3.12 ms/visit), leaving
 Do not run the 500K A/B while a serve/prefill/attn process is live. The next
 quiet window should run `scripts/combined-ab.ps1` unchanged; it reports
 p50/mean/tok_s/cold MB/token and the two command counts.
+
+## Where we are, 10:00 - 67 ms / 14.45 tok/s measured, attention is 66% again
+
+The bank plan is now the default and it is deterministic: `BANK_BUDGET =
+5 GiB - 256 MiB`, `TAIL_SLOTS_DEFAULT = 26` -> pin 3.56 GB + tail 1.54 GB +
+4.00 GB host store. Two cold runs, same binary and seed:
+
+| | Value |
+|---|---|
+| 500K decode | **67-68 ms p50 / 14.29-14.45 tok/s** [M, 2 runs] |
+| bytes/token | 8.35 GB -> 123 GB/s effective = **38%** of 320 |
+| attention | **45.2 ms, 66%** of the token |
+| dense + head + experts | 11.94 + 2.02 + 2.4 = 16.4 ms |
+| barriers | 1,915 x 3.7 us ~= 7.1 ms |
+| quality | logits hashes and all 64 answer tokens identical to the pre-bank reference |
+
+This supersedes the 84 ms / 11.32 row: that was a **1.6 GB** bank held by an
+`INKLING_BANK_MB` override, not this plan. The 3.73 GB freed by `e6f45d3` is
+what made the default 5.10 GB plan fit.
+
+The target arithmetic has changed shape. Non-attention is 23.5 ms, so **50
+tok/s (20 ms) cannot be reached by attention alone**. The measured sparse KV
+term is 11.1 ms; landing it at 11.34% union gives ~34 ms / 29 tok/s [P]. The
+next terms after that are barriers (7.1 ms) and dense (11.94 ms, already at the
+140 GB/s plateau).
+
+Queue, revised:
+
+1. **Sparse KV quality**: Sigma_mix = alpha*Sigma_doc + (1-alpha)*Sigma_ans on
+   held-out queries, gate mean <=4.5% with the worst query reported; then
+   `--sel-gpu` with a 3-seed QA run. This is the only path to <30 ms.
+2. **Fused attention re-test at the 5.10 GB bank**: the 87 vs 77 ms in-graph
+   result was measured at a 1.6 GB bank under contention. Gate: QA >=9/10 and
+   p50, not cos alone.
+3. **Barriers 1,915 -> <=1,200**: the next cut is per-j control scratch
+   (-336), then the gated SWA cut stays behind `INKLING_ATTN_GATE=1` until the
+   e2e logits gate passes (it did not: 0/47 hashes, divergence at step 0).
+4. **Head candidate list** 0.25 -> 0.2 GB (32K candidates, exact for greedy),
+   ~1.4 ms.
+5. **m=1 alarm**: close the audit; do not add a fifth occurrence.
+
+The m=1 detector alarms 104 dispatches at token 0, dominated by `dynk`/`dynv`
+at grid (1,1,1). The logits are bit-identical to the reference, so this is a
+detector/guard question, not an observed output change - but it stays on the
+list until `docs/m1-audit.md` closes it.
