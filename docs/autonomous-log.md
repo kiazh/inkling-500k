@@ -4754,3 +4754,37 @@ two-pass on the same binary 9/10, main's pre-merge binary 7/10, greedy fused
 with any attention path. The merge is not the cause (8 vs 7), but the quality
 item is now the top of the board: find which post-D1 change moved it before
 adding more decode speed.
+
+## 2026-11-30 05:35 - the 500K token on main is 77-87 ms and the QA regressed from 10/10 to 7-9/10
+
+Two things surfaced when the merged tree was finally measured end to end.
+
+SPEED: 500K decode on main measures **p50 77-87 ms, 11.1-12.4 tok/s** across six runs at two
+bank sizes and both attention modes. The pre-tonight p50 was 60 ms. The 60 ms figure CANNOT be
+reproduced: its commit (4027218) references shaders added later and does not build from a clean
+checkout, so there is no like-for-like baseline binary in the tree. The spread 77 vs 87 also
+tracks GPU contention (a co-tenant inflated an attention A/B by 1.9x in the same window), so the
+attention-mode difference is NOT established - my earlier "+10 ms for fused" reading was
+confounded and is withdrawn.
+
+QUALITY: the 16K QA gate is no longer 10/10 on main.
+| arm | score |
+|---|---:|
+| fused (merged), budget 32, q16d1 | 8/10 (k07, k10) |
+| two-pass, same binary | 9/10 (k02) |
+| main PRE-merge | 7/10 (k02, k05, k10) |
+
+So the D1-era 10/10 belongs to an older build and main had already drifted to 7/10 BEFORE the
+fused merge. The fused kernel does not break the gate (8 vs 7). Quality attribution: k07 answers
+"Prince Andrew Bolkonski" for Bezukhov's illegitimate son (it is Pierre); k10 opens on the
+Helene/Vasili scene and never reaches the restless/dissatisfied content.
+
+**A faster token that answers worse is not a product.** Finding the commit that had 10/10 and
+60 ms is now the top item, ahead of every optimisation - it is a bisect, not a design question.
+
+Also measured on main, 16K: **43 ms p50 / 18.4 tok/s**, dispatch 2896, barrier 1875, cold 34.8
+MB/tok. That is the best short-context decode this project has recorded.
+
+Default changed to two-pass attention (9/10 vs 8/10); `--fused` keeps the one-pass kernel, which
+is verified clean (cos 1.000000000, max_abs 2.384e-6) and 0.826x on the isolated 500K attention
+A/B.
