@@ -55,7 +55,7 @@ $firstSel = -not ($done.Keys | Where-Object { $_ -like 'sel-ans|*' })
 
 function Run-Arm([string]$arm, [string]$seed, [hashtable]$envs, [string[]]$extra, [bool]$refit) {
     $out = Join-Path $Qa "$arm-seed$seed.txt"
-    $log = Join-Path $Qa "$arm-seed$seed.log"
+    $runLog = Join-Path $Qa "$arm-seed$seed.log"
     $jsonl = Join-Path $Qa "$arm-seed$seed.jsonl"
     for ($try = 1; $try -le $Retries; $try++) {
         if (-not (Wait-Quiet)) { Log "ABORT $arm seed ${seed}: no quiet window"; return }
@@ -68,7 +68,7 @@ function Run-Arm([string]$arm, [string]$seed, [hashtable]$envs, [string[]]$extra
             '--seed', $seed, '--skip-fast-check', '--out', $out, '--jsonl', $jsonl) + $extra
         $t0 = Get-Date
         $p = Start-Process -FilePath $Exe -WorkingDirectory $Wd -ArgumentList $argv -NoNewWindow -Wait -PassThru `
-            -RedirectStandardOutput (Join-Path $Qa "$arm-seed$seed.out") -RedirectStandardError $log
+            -RedirectStandardOutput (Join-Path $Qa "$arm-seed$seed.out") -RedirectStandardError $runLog
         foreach ($k in $envs.Keys) { if ($null -eq $old[$k]) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue } else { Set-Item -Path "Env:$k" -Value $old[$k] } }
         $dt = ((Get-Date) - $t0).TotalSeconds
         Log ("  exit {0} in {1:N0} s" -f $p.ExitCode, $dt)

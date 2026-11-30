@@ -718,10 +718,11 @@ adjacent `a*-*.log.err` (the `.log` is stdout only).
 | 0.1 | 6.138 | 4.707 | 5.499 | 7.192 | **5.884** | **7.192** |
 | 0.2 | 12.633 | 5.113 | 5.476 | 7.900 | 7.781 | 12.633 |
 | 0.3 | 5.006 | 5.081 | 6.822 | 9.289 | 6.550 | 9.289 |
+| 0.4 | 5.125 | 5.353 | 6.073 | 8.647 | 6.300 | 8.647 |
 | 0.5 (control, see 10.4) | 4.750 | 5.451 | 23.527 | 9.138 | 10.717 | 23.527 |
 
 Unions are 11.8-13.6% of the pool, reported per row in the CSV; the comparison
-is at a fixed fraction, not at a matched union. The 0.4-1.0 rows are incomplete
+is at a fixed fraction, not at a matched union. The 0.5-1.0 rows are incomplete
 because a co-tenant took the GPU at 10:12 and did not release it (10.6). The 0.5
 row is a separate fresh-cache control with the same 6-token answer holdout, not
 the same driver pass.
@@ -733,6 +734,12 @@ single-doc-query mean is correspondingly noisy. That is why the 6-doc extension
 was planned, and why the answer side, where the fit is the matched metric, is
 the side the gate conclusion rests on.
 
+The answer degradation is not a union artifact: ans-t4000's union is 13.24,
+13.22, 13.26% at alpha 0.1, 0.2, 0.3 while its error rises 7.192 -> 7.900 ->
+9.289%. At a matched union the mixture is still worse on the answer query, and
+the doc query's non-monotonicity (6.138 -> 12.633 -> 5.006 at unions 13.39 ->
+13.17 -> 13.08) is likewise a selection flip, not a budget change.
+
 **Gate arithmetic, measured, no projection about the missing rows.** A 4.5%
 mean over the four queries requires the four errors to sum to <=18.0. For each
 measured alpha, the first three queries already sum to:
@@ -743,14 +750,16 @@ measured alpha, the first three queries already sum to:
 | 0.1 | 16.344 | **<=1.656** |
 | 0.2 | 23.222 | -5.222 (impossible) |
 | 0.3 | 16.909 | **<=1.091** |
+| 0.4 | 16.551 | **<=1.449** |
 
-Every observed ans-t4000 is 6.915-9.138. For alpha=0.1 and 0.3 the missing
-fourth row would have to be under 1.7%, which no answer query in this audit has
-ever produced (the best is 3.806, ans-t5000, a different query); for alpha=0
-and 0.2 the sum is already over 18 before the fourth query. So **every measured
+Every observed ans-t4000 is 6.915-9.138. For alpha=0.1, 0.3 and 0.4 the
+missing fourth row would have to be under 1.7%, which no answer query in this
+audit has ever produced (the best is 3.806, ans-t5000, a different query); for
+alpha=0 and 0.2 the sum is already over 18 before the fourth query. So **every measured
 alpha fails the mean gate on the measured queries alone**, and the failure is
-not a missing-data artifact. The worst query is 7.192% (alpha=0.1) among the
-rows with all four queries, and 21.008% at the alpha=0 endpoint.
+not a missing-data artifact. The smallest worst-query value among the fully
+measured rows is 7.192% at alpha=0.1; the alpha=0 endpoint's worst is 21.008%,
+alpha=0.2's is 12.633%, alpha=0.3's is 9.289%, alpha=0.4's is 8.647%.
 
 **What the measured points say.** The best complete row is alpha=0.1:
 mean 5.884%, worst 7.192%. The gate in the task was mean <=4.5% on held-out
