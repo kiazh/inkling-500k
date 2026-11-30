@@ -4370,3 +4370,11 @@ k06 is the clean example: baseline "He was twenty."; WHT "the novel does not sta
 exact age for him at that moment." A 4.23% mean output error does not guarantee the rank
 of a marginal key; the rotated q4 changes that key's score enough to lose the fact. The
 missing instrument is retrieval rank, not output MSE.
+
+CORRECTION (same day): the AM arm above is **rejected**, not pending. The analyzer ran on the
+full key set and the result is conclusive: at 11.2% union per-query+chunk-tail = 3.07% while
+fixed+beta = 16.8% at 12% and fixed+beta+C_v = 19.6%; at 8% union fixed+beta = 20.8% against
+~5.5% interpolated for pq88w. Every AM arm is 3-8x worse than pq88w at equal union. beta is
+second-order under renormalisation (1.5-2.2 points, p90 halved) and the C_v refit overfits at
+n/t_c = 3. The 192K reference-query pass was built and then cancelled by the operator; it is
+not being run. `docs/attn-matching.md` is the negative.
