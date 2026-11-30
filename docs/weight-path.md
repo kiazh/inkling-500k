@@ -345,10 +345,10 @@ values and is **bit-identical** (`diffbits 0`, `max_abs 0`) at every shape.
 |---|---:|---:|
 | gu shipped (112 rows/WG, 512 thr) | 151-157 | - |
 | gu **f32 LUT**, same shape | 99-106 | **-31%** |
-| gu **f16 LUT** (`unpackHalf2x16`, half the gather bytes), same shape | 121-122 | -21% |
-| gu f32 LUT, 28 rows/WG | 154-158 | ~0 |
-| dn shipped (Q2_0 ilp4) | 213-227 | - |
-| dn **f32 LUT**, same shape | 165-182 | **-22%** |
+| gu **f16 LUT** (`unpackHalf2x16`, half the gather bytes), same shape | 121 | -21% |
+| gu f32 LUT, 28 rows/WG (best LUT shape) | 123-155 | ~0 hot, **-9% cold** |
+| dn shipped (Q2_0 ilp4) | 213-259 | - |
+| dn **f32 LUT**, same shape | 165-201 | **-18..-22%** |
 
 Removing decode instructions made it slower, so **the dequant arithmetic is not
 the binding term**, and neither is vector width, row mapping or coalescing
@@ -441,6 +441,13 @@ limited by something the standalone cold sweep does not reproduce. The rpt
 slope is measured by adding four extra dispatches per visit, and those repeats
 re-read the same 8 experts, so the slope is closer to the IC-hot marginal rate
 than to the real cold pass. **The gate (FFN <= 6.5 ms) is not met: 7.51 ms.**
+
+That 7.51 ms is 126 GB/s over the 0.945 GB/token of expert weights, and the cold
+ceiling measured for this *layout* is 135 GB/s (section 4.3). So the in-token
+FFN is already at 93% of what this byte layout can do cold: the gate needs
+145 GB/s, which is 7% above the layout's ceiling. **No amount of instruction
+work reaches 6.5 ms from here**; only a read pattern that wastes fewer sectors
+(1.41x today) or fewer bytes can. That is the honest state of the FFN gate.
 
 ### 4.5 Task 2: the `lop3` + `hfma2` pair, and where it stops
 
