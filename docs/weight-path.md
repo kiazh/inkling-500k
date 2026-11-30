@@ -699,7 +699,8 @@ workgroups, more live state). It is not shipped.
 | 268 MB x 16, flushed, unbarriered | 140.5 |
 | 268 MB x 16, flushed, storage barrier after every dispatch | 140.2 |
 | 11.28 MB (8 experts) `uvec4` stream, IC-resident | **507.4** |
-| gu-s28 real kernel, best cold | 136.6 |
+| gu-s28 (shipped), cold | 136.0-136.2 |
+| best real variant (depthwide2), cold | 137.1 |
 
 The recorded **312.5 GB/s** (`results/raw/weight-path/vk-bench.txt`, "stream:
 256 MiB x 16, 13.7 ms") is **not reproducible today** on the same kernel,
@@ -755,7 +756,7 @@ shipped paired 28/128 remains the fastest measured shape.
 
 | rate used | ms/token | vs gate |
 |---|---:|---|
-| best real cold kernel 136.6 | 6.92 | +6.4% |
+| best real cold kernel 137.1 | 6.89 | +6.0% |
 | pure-read cold ceiling 140.6 | 6.72 | +3.4% |
 | in-token 126 | 7.51 | +15.5% |
 
@@ -766,14 +767,15 @@ bound, and is not used here.
 **The gate is not met, and it is above the measured pure-read ceiling of this
 box's cold path.** No kernel, layout, request-width or pipeline change tested
 here reaches 145: every cold pattern with >=180 MB converges to 139.5-141.4,
-and the real kernel is 136.6. This is a statement about this representation at
-0.945 GB/token on this read path, not about the goal. Three ways to break it:
+the shipped kernel measures 136.0-136.2 and the best real variant 137.1. This
+is a statement about this representation at 0.945 GB/token on this read path,
+not about the goal. Three ways to break it:
 
 1. **Fewer bytes.** At 140.6 GB/s the gate needs <=0.914 GB/token (-3.3%); at
-   the real kernel's 136.6, <=0.888 GB (-6.0%); at the in-token 126, <=0.819 GB
-   (-13%). The 68 B IQ2_XXS block is already 2.125 bits/weight, so this means a
-   smaller code or fewer active experts, not a wider tile (the 4-bit tile is
-   1.9x the bytes and its own break-even was 3.2 bits).
+   the best real variant's 137.1, <=0.891 GB (-5.7%); at the in-token 126,
+   <=0.819 GB (-13%). The 68 B IQ2_XXS block is already 2.125 bits/weight, so
+   this means a smaller code or fewer active experts, not a wider tile (the
+   4-bit tile is 1.9x the bytes and its own break-even was 3.2 bits).
 2. **Residency.** At 16K the same 8 experts stay in the 96 MB IC and the FFN is
    **4.65 ms/token (203 GB/s), gate met**. At 500K the ~5 GB of KV between
    visits evicts them. `docs/loop-reuse.md` proves no legal cross-pass weight
@@ -795,7 +797,7 @@ and the real kernel is 136.6. This is a statement about this representation at
   `scripts/gen-ffn-mlp-kernels.py` (fully unrolled, no scratch arrays).
 - `scripts/ffn-mlp-{run,ramp,control,streamcmp,final}.ps1`.
 - **No engine change ships.** The best real variant (dwide2, 137.1) is +0.7%
-  over the shipped 136.0-136.2, inside run spread and 6.0% short of the gate;
+  over the shipped 136.0-136.2, inside run spread and 6.1% short of the gate;
   the pipeline is 3% slower; the tile family is slower than the paired kernel.
   Token delta: none measured because no kernel changed.
 
