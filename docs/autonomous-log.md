@@ -3368,3 +3368,44 @@ accuracy. Do not map them to our +10% PPL gate without the 32K run.
 Next: build the chunk-mean summary and measure the scan; then the 4x PPL gate; then the
 shared-selection overlap across passes. Do not port MoBA for decode, NSA for retrofit,
 or any hybrid without a weight conversion.
+
+## 2026-11-29 - Step 1: 4096-doc + question turn, engine and llama.cpp agree on top-1
+
+Goal: prove the serve *append* path. Same ids, two implementations, one position.
+
+Ids. `rust-engine/src/bin/qa-ids.rs` (new, CPU only, uses `chat::Vocab` and
+`chat::SpecialTokens`) slices the first 4,096 ids of `fixtures/prompt-500k.ids`
+and appends the turn the task specifies:
+`[end_message, message_user, content_text] + chat::Vocab::encode("How much money
+does Prince Vasili give his son Anatole?") + [end_message, message_model,
+content_thinking]` = `[200010, 200000, 200004, 1592, 150548, 152061, 150441,
+165373, 167143, 31803, 150865, 150085, 150088, 220, 64799, 30, 200010, 200001,
+200008]`, 19 ids, 4,115 total. Artifact `results/ref-logits/prompt-4096q.ids`
+(16,460 B). Detokenised tail is exactly
+`<|end_message|><|message_user|><|content_text|>How much money does Prince
+Vasili give his son Anatole?<|end_message|><|message_model|><|content_thinking|>`.
+The question is 13 ids.
+
+Engine: `target-d1/release/prefill-chain.exe ... --ids prompt-4096q.ids --ctx
+4115 --chunk 4115 --layers 24 --visits48 --no-validate --probe-last`, 23.9 s
+wall (13.0 s GPU), full 200,058 capped logits dumped. Top-1 **371** (`The`)
+25.1502.
+llama.cpp: `ref-logits-dump.exe ... prompt-4096q.ids 4115 llama-4096q 12 auto`
+one `llama_process(DECODE)` of 4,115 tokens, n_ctx/n_batch 4,115. Top-1 **371**
+(`The`) **29.4409**, min -22.4105, NaN 0. **MATCH.**
+
+Verdict on the gate: the append/turn construction is not the serve bug. The
+question turn crosses the 4,096-token SWA boundary and the 48-visit graph still
+picks llama.cpp's token.
+
+Honest caveat, same run: top-1 agrees, the rest of the vector does not.
+`cos = 0.1642`, `max|d| = 23.48`, RMS 9.65, Pearson 0.766, top-32 overlap
+13/32; engine rank-1 25.150 vs llama 29.441 and engine rank-4096 13.582 vs
+llama 7.373 (both capped at 30). So "forward pass correct" currently means
+top-1 only, not logit-vector equality. That is a separate head/norm-scale hunt,
+recorded here so it is not silently promoted to "reproduces llama.cpp". It does
+not invalidate the serve test: serve and the live probe share the same head.
+
+Next: Step 2, serve step-0 logits against the live-state probe from the same
+checkpoint position.
+
