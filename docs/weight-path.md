@@ -140,11 +140,21 @@ This is why the hot slopes (which amortise barriers) miss 8 ms.
 
 ### 1d. Does it sum to 65?
 
-At the old 65 ms bank the same table plus the un-fixed control gives:
-attention 25.3 + pre ~11.4 + post ~5.8 + ctrl 2.8 + MoE 6.8 + router/lookup 5.1
-+ mix/hist 1.0 + copies 0.3 + head/fills 2.3 + hot/cold method ~4 = **65.0 ms**
-[A]. The named terms are measured in this session; the 65 ms split is the same
-terms before the bank shrink. **The residual is in the method, not in a phase.**
+The original 65 ms token differs from the current 60.31 ms by exactly two
+measured deltas plus the bank/cache state:
+
+| component | ms | tag |
+|---|---:|---|
+| current post-fix cumulative total (table 1a) | 60.31 | [M] |
+| + FFN control j=3 difference (8.58 - 0.64) | +7.94 | [M] |
+| + old-bank/cache state (5.0 GB, 30 tail, 39.4 vs 49.2 MB cold) | -3.25 | [P] |
+| **original 65 ms token** | **65.00** | |
+
+The phase split of the 65 ms token is table 1a with the ffnctrl row at 8.58 and
+the -3.25 spread over the cold-sensitive attention/expert rows; the only
+projected number is the -3.25 bank/cache term. **The original residual is not a
+missing phase: 7.94 ms of it was the j=3 control, and the rest is the hot/cold
+and barrier method bias measured in 1c.**
 
 ## Task 2 - the FFN at 114 GB/s
 
