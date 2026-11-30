@@ -5771,6 +5771,27 @@ oracle chunk 7.7%, Squeezed 10.7%, CISA 12.4%, Quest 12.6%, Attention Matching
 quality-neutral speed work is the 4-rows/thread seq GEMV and the fast-path
 n=60 decision.
 
+## 11:30 - the first ab-clean pair is invalid; 30 s continuous quiet [M]
+
+The 11:13 pair started in the same second as a co-tenant: `main-two-r1` read
+**78 ms** with a 27 s setup (vs 15 s clean) and `main-fused-r1` 71 ms. The pair
+is not used for any p50. Its **-7 ms delta** is directionally the old 87 -> 77
+fused record, but an absolute 71 is the clean baseline's number and 78 is
+inflated, so the pair says nothing about the clean arms.
+
+The waiter's single zero-owner check was not enough: both scripts' Wait-Quiet
+see only live processes, so both grabbed the box in the same instant. It now
+requires **30 s of continuous quiet (six 5 s checks) plus a 5 s re-check**, and
+the runs are same-binary pairs: worktree binary with/without
+`INKLING_M1_SEQ` for P3, main binary with/without `--fused`. Relaunched once at
+11:31; no duplicate waiters (checked by PID, excluding the shell itself).
+
+The 50 path is now the m=k verify design (`docs/spec-verify.md`, in flight): a
+k=4 pass reads the 2.81 GB of weights and the KV once for four positions, so
+A=0 accepted still yields one correct token at ~18 tok/s, A=1 at 36, A=2 at 55.
+That is the only mechanism that attacks the weight-byte bound without further
+quantization or training.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
