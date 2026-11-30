@@ -1,15 +1,16 @@
-# Sparse KV in the engine: the indirect in-place read wins 3.5x; the GPU selector is not yet correct
+# Sparse KV in the engine: the indirect in-place read wins 3.5x; wired, measured, and the quality gate fails
 
 Status: measured on the RX 6700, 2026-11-30. **Stage 1 (the read) is decided and is a
-win. Stage 2 (the selector kernel) is now correct against the analyzer (4.217% at a 12.23%
-union, cos 0.99875) and costs 4.33 ms per token for 8 layers at 500K geometry.** No
-end-to-end claim is made: the selector is not wired into `serve-500k`, so the QA gate cannot
-see it yet. Raw logs: `results/raw/sparse-gpu/`.
+win. Stage 2 (the selector kernel) is correct against the analyzer and now wired into
+`serve-500k` behind `--sel-gpu`. Stage 3 (the engine gate) is measured and FAILS on
+output error and on QA: 9.1-21.8% at a 13.5% union against a 4.5% gate, and 7/10 QA
+against a 9/10 gate. The flag stays off.** Raw logs: `results/raw/sel-gpu/`.
 
 Frontier this builds on (`docs/refinekv-port.md`): pq88w at f=5% plus one `(k̄,v̄,count)` per
 KV head per layer, λ=1.4 — **4.412% output error at an exact union of 11.34%, 18.2 B/key**.
 The open question was never quality; it was whether 0.581 GB of scattered rows can be read
 fast enough to beat the 5.12 GB dense read. It can.
+
 
 ## 1. The read: indirect in place, not a staging gather
 
@@ -247,3 +248,152 @@ $env:FGRID="0"; $env:GPU_SEL="..\results\raw\sparse-gpu\sel-gpu-fixed.bin"; $env
     ..\results\raw\refine\refine-pq88w.bin ..\results\raw\sparse-gpu\sel-cpu-h1.bin h1
 ```
 
+
+## 8. The wiring: `--sel-gpu` is in the decode graph, and the gate is measured
+
+Added 2026-11-30 07:05. `serve-500k --sel-gpu` (default off) runs attention mode 4 on every
+global visit. Per visit, in the token's command buffer:
+
+| stage | kernel | what it does |
+|---|---|---|
+| sketch (only when the cache grew) | `pq_encode` | q4 K row -> dequant -> `wkey` -> 8 nearest centroids -> 8 B code |
+| LUT | `pq_lut` | per query head, 2048 entries from the current query |
+| threshold | `pq_thresh_eng` | f-quantile of a 1/stride subsample of the live pool |
+| scan | `pq_scan_eng` | union of the 3 query heads per KV head, chunk-ordered slots |
+| attention | `attn_sel` | **reads the selected K/V rows in place through the index list** |
+| tail | `tail_sel` | one (kbar, vbar, count) per head, exact residual, lambda 1.4 |
+| combine | `attn_fused_reduce` | unchanged: selected chunks + forced window + tail + sink |
+
+Design facts that matter:
+
+- **No staging buffer.** `attn_sel` is `attn_fused4` with the dense key range replaced by
+  `sel[idx]`; it writes the same (kv, chunk, head, dim) partials, so the reducer is shared.
+- **The forced window is a chunk, not a special case.** Keys `[0,4)` and `[n-1024,n)` are
+  excluded from the selector's pool and read unconditionally as chunk `n_chunks`; without
+  that, a key could appear in both the selection and the forced window and be counted twice.
+- **The tail is exact, not a mean over everything.** `attn_sel` accumulates the selected K
+  and V row sums while it reads them, so `tail_sel` can use
+  `kbar_res = (sum_all - sum_selected)/r` — the same residual the analyzer used — and the
+  reducer folds it as an extra (max, sumexp, acc) record. `sum_all` is built once per
+  checkpoint by `kv_rowsum`.
+- **The engine fits its own codebook.** The measured pq88w used the *query* covariance as
+  the whitening metric (`Sigma_q`, `docs/refinekv-port.md`); the engine has no reference-query
+  pass, so the shipped fit uses the *key* covariance (`Sigma_k^+1/2` on keys,
+  `Sigma_k^-1/2` on the query). Both keep `q_w . k_w = q . k` exactly; only the quantiser's
+  residual metric differs. That substitution is measured below and it is expensive.
+- `INKLING_SEL_FIT_FILE=<RFQP2>` swaps in the analyzer's fitted codebook for an A/B.
+
+Correctness of the implementation, independent of quality: at 16K and at 500K the kernel's
+output matches a CPU recomputation of the same selection, the same scores and the same tail
+to **0.000%** (identical cos), and the CPU dense reference matches the dense kernel to
+0.000% / cos 1.000000 (`results/raw/sel-gpu/audit-16k-fix3.log`,
+`audit-500k-c30.log`). The selected K sums match the exact row sums bit for bit
+(`cpu == ktot == sel` in the log). Three bugs were found and fixed getting there: the
+per-dim K sum was accumulated only for each lane's own key subset (moved to the V phase,
+where all 128 dims of a key are covered once across 64 lanes); the tail read one chunk
+count past `n_chunks`; and `vbase` omitted the lane's 32-dim block offset, so lanes 16-63
+read block 0 of every V row.
+
+### 8.1 The four gates, measured
+
+500K, checkpoint `c30`, layer 5, one real query (the 128K dump's q, token 127), one visit.
+"engine fit" is the shipped codebook; "analyzer cb" is the same pipeline with the measured
+RFQP2 codebook.
+
+| gate | target | engine fit | analyzer cb | status |
+|---|---|---|---|---|
+| output error vs dense | <=4.5% | **21.85%** | **9.12%** | **FAIL** |
+| cos vs dense | >=0.998 | 0.97733 | 0.99599 | fail |
+| margin vs dense | >=0.98 | **1.803** | **1.686** | pass |
+| p_tail reported | - | 0.0536 | 0.0594 | pass |
+| union (pool / all keys) | <=15% of 160 B | 13.48% / 13.66% | 13.48% / 13.66% | pass |
+| QA 16K budget 32, fixed seed | >=9/10 | **7/10** (k07, k08, k10) | - | **FAIL** |
+
+16K, same protocol (checkpoint `q16d1`): engine fit 12.55% / cos 0.99232 / margin 1.933 /
+p_tail 0.0718; analyzer cb 11.42% / cos 0.99386 / margin 2.025 / p_tail 0.0732.
+QA at 16K, same binary, same seed 11400714819323198485: **dense 10/10, selector 7/10**,
+failing k07 (relationship: missing pierre), k08 (relationship: missing lise|liza) and k10
+(summary). Raw: `results/raw/sel-gpu/qa-16k-{dense,sel-gpu}.{txt,score.txt}`.
+
+So the selector *sharpens* the row — margin 1.69-2.03x dense, exactly as the analyzer
+measured — and still loses the answer, because the mass it does not read is more than the
+tail vector can carry at this union. p_tail 0.05-0.07 is the same order the analyzer
+reported, which is why the error is the informative number and the margin is not.
+
+### 8.2 Why the engine is 2-5x worse than the analyzer at a similar union
+
+The instrument that explains it is the pq score against the true score, per head, over the
+live pool (`SEL_DIAG=1`):
+
+| fit | pq-vs-true Pearson | mass captured by the pq top-f | out err |
+|---|---|---|---|
+| engine (Sigma_k) | 0.39-0.75 | 0.12-0.84 of the row | 21.85% |
+| analyzer cb (Sigma_q) | 0.13-0.74 | 0.11-0.997 | 9.12% |
+
+The whitening metric is worth **2.4x on output error** (21.85 -> 9.12) at an identical union,
+so the engine's fit is the first defect and it is fixable: the measured recipe needs the
+query covariance, which needs a reference-query pass (the same blocker Attention Matching
+has, `docs/plan-50.md` queue item 3). That is the next wiring change, not a kernel change.
+
+What is *not* established: whether a Sigma_q fit in the engine closes the remaining 9.12% to
+4.5%. The analyzer's 4.412% was measured on llama.cpp's 128K KV dump with 128 averaged
+queries; this audit runs our own q4 caches with one dumped query from a different prefill.
+The two numbers are not the same experiment, and no claim is made that they are. The
+honest statement is: **the engine's selector at 13.5% union loses 9.1% of the output with
+the best codebook we have, and that fails the 4.5% gate.**
+
+### 8.3 The token, flag on and off
+
+500K, checkpoint `srv30`, 64 greedy tokens, same binary, alternating arms, two reps each
+(`scripts/sel-token-ab.ps1`):
+
+| arm | p50 | tok/s | cold MB/token | reps |
+|---|---:|---:|---:|---|
+| dense (reference) | **99 ms** | 9.69-9.71 | 41.90 | 2 |
+| `--sel-gpu` | **84 ms** | 11.32-11.33 | 34.17 | 2 |
+
+**-15 ms/token (-15.2%), +1.63 tok/s, -7.7 MB/token of cold traffic.** The absolute 99 ms is
+not the plan's 60.1 ms row (different tree, `--no-wht`, score-plane default, machine state);
+the A/B is same-binary and alternating, so the delta is the measurement.
+
+The attention term, isolated at 500K on layer 5 (one visit, `run_timed`, best of 3, x8 for
+the token's eight global visits): **dense 45.2 ms -> sparse 26.7 ms, -18.5 ms** (5.65 vs
+3.34 ms/visit). In-graph the delta is 15 ms, so ~3.5 ms of the isolated gain is not recovered
+in the token. Both agree in sign and order with the 6.4 + 4.3 + 0.3 projection; the read is
+measured on **separate K/V planes** (60 GB/s), not the 90 GB/s interleaved layout, because
+interleaving is a KV write-path change (prefill + append + checkpoint) that this wiring did
+not touch.
+
+### 8.4 What the wiring does not do
+
+- It does not interleave K/V. That is the measured 1.53x on the read (60 -> 90 GB/s, ~3.3 ms
+  per token) and it needs the prefill and append writers changed, not the sparse kernel.
+- It does not fit Sigma_q. See 8.2.
+- It does not run the selector for SWA layers (they keep the 1088-key window).
+- The 16K context is a hostile regime for this method: the forced recent window is 6.3% of
+  the keys and the rows are flatter (maxp 0.13 vs 0.16 at 500K), so the same union reads a
+  larger fraction of the bytes than at 500K. At 16K the sparse visit measured **slower** than
+  dense (5.76 vs 4.20 ms per eight visits); it is only a win when the context is long enough
+  for the union to be a small fraction of the cache.
+
+### 8.5 Reproduction
+
+```powershell
+cd C:\Users\kiash\inkling-500k\rust-engine
+cargo build --release --bin serve-500k --target-dir target-sel
+# four-gate audit at 500K, one visit, no bank (fits beside a co-tenant)
+.\target-sel\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag c30 --ctx 499995 --no-wht `
+  --questions ..\fixtures\qa-gt16k-serve.tsv --bench-sel --sel-frac 0.055 --sel-lambda 1.4
+$env:SEL_DIAG="1"      # pq-vs-true correlation and captured mass per head
+$env:INKLING_SEL_FIT_FILE="..\results\raw\refine\refine-pq88w.bin"   # codebook A/B
+# the 16K gate, selector in the path
+.\target-sel\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag q16d1 --ctx 16384 --no-wht `
+  --plan ..\fixtures\serve-500k-expert-plan.txt --questions ..\fixtures\qa-gt16k-serve.tsv `
+  --decode 320 --think-budget 32 --temp 0.6 --top-p 1.0 --effort high `
+  --seed 11400714819323198485 --skip-fast-check --sel-gpu --out qa-sel.txt
+python ..\scripts\qa-groundtruth.py --fixture ..\fixtures\qa-gt16k.json --transcript qa-sel.txt
+# the token, both arms
+pwsh -File ..\scripts\sel-token-ab.ps1 -Repeats 2
+```
