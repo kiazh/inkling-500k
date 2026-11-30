@@ -1573,14 +1573,17 @@ fn tail_slots() -> usize {
                 // j=3 was the last control still on `LayerGpu::record_ctrl`,
                 // i.e. four 64x2304 prefill-GEMM projections at m=1: 357 us per
                 // visit, 8.6 ms/token. record_ctrl_v is the same arithmetic on
-                // f32_gemv (the path j=0..2 already use) at ~60 us.
-                // INKLING_OLD_FFNCTRL keeps the old path for the A/B raw log.
-                if std::env::var("INKLING_OLD_FFNCTRL").is_ok() {
-                    for _ in 0..rn(R_FFNCTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
-                } else {
+                // f32_gemv at ~60 us, but the dot is not bit-identical and it
+                // is the first QA drop (10/10 -> 8/10 at 7e57012). Default is
+                // the old path; INKLING_FAST_FFNCTRL=1 opts into the fast one.
+                let fast_ffnctrl = std::env::var("INKLING_FAST_FFNCTRL").is_ok()
+                    && std::env::var("INKLING_OLD_FFNCTRL").is_err();
+                if fast_ffnctrl {
                     for _ in 0..rn(R_FFNCTRL) {
                         record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, 3, v.pass);
                     }
+                } else {
+                    for _ in 0..rn(R_FFNCTRL) { l.record_ctrl(gpu, cmd, acts, 1, 3, v.pass); }
                 }
             }
             }
