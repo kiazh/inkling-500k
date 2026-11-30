@@ -86,8 +86,9 @@ Preferring a non-device-local heap moves the store to system RAM, as the
 bank builds and runs at 500K. This is an independent enabler: without it the
 500K bank cannot be larger than ~4 GiB.
 
-The fix is in `wt-expert-pin` commits `d89e33b` (staging cap) and `0c8a2fb`
-(host-heap preference, `INKLING_TAIL_SLOTS`). It is not yet on `master`.
+The host-heap preference is on `master` in `e6f45d3`; the worktree branch
+`expert-pin` also carries the 16 MB staging cap (`d89e33b`) and the
+`INKLING_TAIL_SLOTS` / per-heap diagnostics (`0c8a2fb`).
 
 ## 4. Measured A/B
 
