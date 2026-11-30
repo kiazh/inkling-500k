@@ -859,6 +859,20 @@ command-buffer copies that cross the host-visible boundary, and
 
 ### 6.2 What is resident and what is read
 
+Per-visit dense read for one loop layer (`blk.6`, GGUF bytes; the engine's
+packed sizes are 1-6% larger because of row padding):
+
+| tensor | MB | | tensor | MB |
+|---|---:|---|---|---:|
+| attn_q (Q8_0) | 7.520 | | loop_q_ctrl_down | 1.180 |
+| attn_k (Q8_0) | 2.507 | | loop_q_ctrl_gain | 0.590 |
+| attn_v (Q8_0) | 2.507 | | loop_q_ctrl_forget | 0.590 |
+| attn_output (Q8_0) | 7.520 | | loop_k_ctrl_* (3) | 2.360 |
+| attn_gate (Q8_0) | 7.520 | | loop_v_ctrl_* (3) | 2.360 |
+| attn_rel (Q8_0) | 0.940 | | loop_ffn_ctrl_* (3) | 2.360 |
+| attn_sink_proj (BF16) | 0.111 | | loop_msg_query | 0.037 |
+| ffn_gate_inp (router) | 1.180 | | norms, convs, clips, biases | ~0.20 |
+
 `INKLING_MAT_LOG` gives 392 `MatGpu` allocations. Summed by layer segment:
 
 | class | resident (one copy) | touched/token (loop x3) |
@@ -873,6 +887,9 @@ command-buffer copies that cross the host-visible boundary, and
 The q,k,v,o,gate part of the loop block alone is **329.05 MB resident**
 (987.15 MB touched); the "205 MB" estimate undercounted the Q8_0 q/o/gate
 (7.96 MB each) and the 9.44 MB/layer control block.
+
+Split by layer set: loop block 6..17 **471.74 MB resident / 1415.22 MB
+touched**; the other 12 layers **280.66 MB / 280.66 MB** (visited once).
 
 The 1.5 GB/token in Task 3 is this touched volume: 1695.88 MB = 1.70 GB =
 1.62 GiB (the doc's 1.53 GiB comes from 1188.42 MiB attention + 325.27 MiB
@@ -932,11 +949,12 @@ bucket by 0.75 GB, not in the host bucket.
 - **Task 2 (pin) is not applicable**: nothing streams, so no pin was made and
   no token delta is claimed. The gate that matters is met without a change:
   H2D per token is 0 B against a predicted 1.42 GB.
-- **Output unchanged**: the probe adds counters, no arithmetic. The same
-  checkpoint gives identical logits hashes to the pre-probe binary (step 0
-  `4cefdaa735d806d6`, step 24 `f0d57b54b4086a42`, argmax 25 -> 171960).
+- **Output unchanged across builds**: the probe adds counters, no arithmetic.
+  The same checkpoint and plan give identical logits hashes on the `5d650a7`
+  build and on `e88488d` + this probe (step 0 `4cefdaa735d806d6`, step 24
+  `f0d57b54b4086a42`, argmax 25 -> 171960).
 - The 142 GB/s is the rpt hot-marginal slope sum, the same method as table 1c;
   it is not a cold ablation. It is used only to place the dense term next to
   the measured cold plateau, and the two agree within 4%.
-- `--h2d-report` is a probe flag; the harness lives on `dense-residency`
-  (`c598d04`), merged to master. No production path changed.
+- `--h2d-report` is a probe flag; the harness lives on `c598d04` + `306f9b7`,
+  merged to master. No arithmetic path changed.
