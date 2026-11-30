@@ -330,13 +330,18 @@ The bank plan is now the default and it is deterministic: `BANK_BUDGET =
 | | Value |
 |---|---|
 | 500K decode | **67-68 ms p50 / 14.29-14.45 tok/s** [M, 2 runs] |
-| bytes/token | 8.35 GB -> 123 GB/s effective = **38%** of 320 |
-| attention | **~26 ms, 38%** of the token (5.97 GB at 228-247 GB/s) |
+| bytes/token | 8.35 GB -> 124.6 GB/s effective = **39%** of 320 |
+| attention | **~24.5 ms, 37%** of the token (5.97 GB at 228-247 GB/s) |
 | dense + head | 11.94 + 2.02 = 13.96 ms |
-| FFN (compute + expert reads) | ~7.5 ms |
+| FFN experts | ~10.4 ms (m=1 latency, ~11 GB/s effective) |
+| FFN control | ~12.0 ms (the P3 target) |
 | barriers | 1,915 x 3.7 us ~= 7.1 ms |
-| residual (control, router, norms, copies) | ~13 ms, phase sweep queued |
+| copies + norms | ~3.3 + 0.7 ms |
 | quality | logits hashes and all 64 answer tokens identical to the pre-bank reference |
+
+The corrected term table with the ablation evidence is in "Where we are,
+10:35" below; this row set replaces the earlier "attention 45.2 / residual 13"
+version.
 
 **Correction 10:35.** The 45.2 ms attention row was a contended-run artifact
 (5.65 ms/visit against a clean 3.12); three in-graph measurements agree at
