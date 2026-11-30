@@ -1,0 +1,10 @@
+# RefineKV tail centroids, real 128K dump, 3072 pairs, chunk 200000 (0.00 B/key), 34 s.
+# exact B/key = union*160; GB/token = (exact+cent)*500000*64/1e9;
+# attn_ms = GB/233*1000 + 2.02; token_ms = attn + 39.6
+
+arm          tail              f   union  eff_un out_err      cos GB/tok   attn  tok_ms  tok/s   tcap
+pq88w        none          0.000  12.49%  12.49% 28.775%  0.93990  0.639   4.76  44.36  22.54  0.000  mrg 105.050 tail 105.050 maxp  5.756 t10  2.746 ptail 0.000
+pq88w        chunk-100     0.000  12.49%  12.49% 25.422%  0.94566  0.640   4.76  44.36  22.54  0.089  mrg 105.050 tail 97.318 maxp  5.756 t10  2.746 ptail 0.186
+pq88w        chunk-50      0.000  12.49%  12.49% 25.422%  0.94566  0.640   4.76  44.36  22.54  0.089  mrg 105.050 tail 97.318 maxp  5.756 t10  2.746 ptail 0.186
+pq88w        chunk-100+mass  0.000  12.49%  12.49% 25.422%  0.94566  0.640   4.76  44.36  22.54  0.089  mrg 105.050 tail 97.318 maxp  5.756 t10  2.746 ptail 0.186
+

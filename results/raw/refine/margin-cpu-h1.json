@@ -1,0 +1,15 @@
+{
+  "dump": "../results/raw/sparse-128k-final/dump",
+  "pairs": 3072,
+  "chunk": 200000,
+  "cent_B_key": 0.0026,
+  "cost_model": {"keys": 500000, "head_visits": 64, "B_key_exact": 160, "BW_GBs": 233, "scan_ms": 2.02, "nonkv_ms": 39.6},
+
+  "rows": [
+    {"arm": "pq88w", "tail": "none", "chunk": 200000, "f": 0.000, "union": 0.12227, "eff_union": 0.12227, "mass": 0.78732, "tail_cap": 0.00000, "exact_Bkey": 19.56, "cent_Bkey": 0.00, "gb_token": 0.6260, "attn_ms": 4.707, "token_ms": 44.31, "toks": 22.57, "out_err": 6.9987, "cos": 0.996510, "p90": 15.533, "p99": 29.639, "worst": 50.488, "margin_keep": 1.70338, "margin_keep_tail": 1.70338, "maxp_keep": 1.37623, "top10_keep": 1.37117, "entropy": 6.1709, "maxp": 0.17315, "p_tail": 0.00000}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 200000, "f": 0.000, "union": 0.12227, "eff_union": 0.12228, "mass": 0.78732, "tail_cap": 0.07890, "exact_Bkey": 19.56, "cent_Bkey": 0.00, "gb_token": 0.6261, "attn_ms": 4.707, "token_ms": 44.31, "toks": 22.57, "out_err": 4.2177, "cos": 0.998748, "p90": 8.216, "p99": 17.105, "worst": 50.253, "margin_keep": 1.70338, "margin_keep_tail": 1.46112, "maxp_keep": 1.37623, "top10_keep": 1.37117, "entropy": 6.1709, "maxp": 0.17315, "p_tail": 0.09662}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 200000, "f": 0.000, "union": 0.12227, "eff_union": 0.12228, "mass": 0.78732, "tail_cap": 0.07890, "exact_Bkey": 19.56, "cent_Bkey": 0.00, "gb_token": 0.6261, "attn_ms": 4.707, "token_ms": 44.31, "toks": 22.57, "out_err": 4.2177, "cos": 0.998748, "p90": 8.216, "p99": 17.105, "worst": 50.253, "margin_keep": 1.70338, "margin_keep_tail": 1.46112, "maxp_keep": 1.37623, "top10_keep": 1.37117, "entropy": 6.1709, "maxp": 0.17315, "p_tail": 0.09662}
+    ,
+{"arm": "pq88w", "tail": "chunk-100+mass", "chunk": 200000, "f": 0.000, "union": 0.12227, "eff_union": 0.12228, "mass": 0.78732, "tail_cap": 0.07890, "exact_Bkey": 19.56, "cent_Bkey": 0.00, "gb_token": 0.6261, "attn_ms": 4.707, "token_ms": 44.31, "toks": 22.57, "out_err": 4.2177, "cos": 0.998748, "p90": 8.216, "p99": 17.105, "worst": 50.253, "margin_keep": 1.70338, "margin_keep_tail": 1.46112, "maxp_keep": 1.37623, "top10_keep": 1.37117, "entropy": 6.1709, "maxp": 0.17315, "p_tail": 0.09662}
