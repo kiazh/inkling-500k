@@ -3297,3 +3297,74 @@ global KV across the 3 loop passes (8 -> 4 slots) and neither caches across visi
 floor is 9.39 GB device + a 4-5 GiB host bank on a **16 GB RAM** box; every other 500K
 result assumes 32-128 GB of host RAM. The open gate is quality: still zero verified
 answers at 499K, so "usable 500K" is not claimed.
+
+## 2026-11-29 - Long-context SOTA survey: 4x KV reads is now a no-retrain result; 4x tokens is not
+
+Web-only survey, no GPU, no engine change. Full write-up `docs/longctx-sota.md`. The
+question was whether the literature has any route to 4x fewer KV reads at 500K at
+acceptable quality, or whether the answer is "only with retraining."
+
+**The 2025 answer was "only with retraining." The 2026 answer is not.** CISA
+(arXiv:2611.03200, NVIDIA, Nov 2026) reports **8x fewer remote KV reads at 512K with
+RULER -1.62 points on Nemotron Ultra (95.92 -> 94.31) and -1.85 on Nano (91.37 ->
+89.52)**, with **no gradient updates** - only a KL-calibrated index query and a
+16-token chunk-index kernel. At 1M the 16x point is -1.07 / -0.74. RTPurbo
+(arXiv:2605.16928) reports >97% average compute sparsity at 512K after ~600
+self-distillation steps (~1M label tokens), with 64K RULER -0.74 (85.49 vs 86.23) and
+LongBench +0.44 (54.24 vs 53.80). These are the only two papers found that measure a
+dense-vs-sparse quality delta at 512K.
+
+**But the wall-clock gain is 2-3x, not 8x.** CISA's own decode speedup is 3.0x
+including chunk scoring at 1M and 2.29x end-to-end on 4x B300. RTPurbo's decode is
+2.01x at 1M. The 8x is a read-volume number; the selector scan is inside the critical
+path. DeepSeek's DSA has the same shape: at 128K the lightning indexer is two thirds
+of attention decode time (arXiv:2611.03768). This is the 2026 version of our q2 scan
+wall.
+
+**Our arithmetic is the hard part.** 25.3 ms KV at 39% of the token implies a 64.9 ms
+token (15.4 tok/s) and 39.6 ms of non-KV work. 4x KV -> 6.3 ms -> 45.9 ms -> 21.8
+tok/s. 8x -> 23.4 tok/s. Zero KV -> 25.3 tok/s. **50 tok/s needs 20 ms total, so the
+39.6 ms non-KV term must also fall to <=13.7 ms (~2.9x). KV reduction alone cannot
+get there, even if it were free.** The current q2 scan (9.05 ms/8 visits) makes a 4x
+read cut only 1.6x attention (15.4 ms). A CISA-style 16-token mean-key summary is
+~512 MB/token vs 1.15 GB for the q2 sketch, ~2.5 ms at 202 GB/s, which would give
+~8.8 ms attention and ~20.7 tok/s.
+
+**Quality budget.** The +6.27% cross-pass share (docs: 16,384-token PPL; +6.39% at
+28,672) leaves +3.5% relative under the +10% gate. Our 4x point is per-head ~10% /
+23.06% union, q2 output error 4.44% mean, 24.4% worst pair (hard head t=25,h=0). Exact
+per-head 25% is only 2.0x (49.36% union, 1.22% error). CISA's -1.6/-1.9 RULER points
+at 8x is a different metric and a different model, but it is the right order of
+magnitude: 4x may fit in +3.5%, 8x is tight. The decisive experiment is a 32K PPL run
+with the 4x selector on top of the existing cross-pass share. Not run here.
+
+**What is ruled out.** MoBA is prefill-only in the paper ("we switch to full attention
+during generation"), so it does not touch our decode KV read. NSA has no 128K result
+(max 64K, 11.6x decode at 64K) and no retrofit. YOCO/CLA/MLKV/hybrids all require
+from-scratch or uptrained weights; YOCO reports loss-curve parity, not a PPL delta, and
+its 8-needle 128K is 0.56 vs 0.62. DuoAttention is the best 2025 deployable number:
+1.67x GQA memory, 1.50x decode, 2,000 gate steps, LongBench ~full. RazorAttention is
+training-free 3.125x with LongBench -0.16 to -0.58 points, but only measured to 100K.
+
+**Mechanism to port now.** Not a model, a cache layout: one mean key per 16 tokens (1/32
+of K+V), one index query per KV group (not per query head), top-k chunks + 128-page
+recent window + current-chunk tail, selection shared across the 3 passes and the 4
+global slots. That attacks the 25.3 ms read and the 9.05 ms scan together. Gate 1:
+chunk-mean scan <=4 ms/8 visits at 500K on the real dump. Gate 2: 32K PPL <=+10% with
+the 4x selector. Gate 3: gather >=150 GB/s effective (the current one-workgroup gather
+is 34 GB/s). If gate 1 fails, the CISA mechanism does not transfer to this card and the
+4x route is dead here, not in the literature.
+
+**Caveat on CISA's "Inkling-Small."** The paper evaluates a 42-block, 7-global-layer,
+35-SWA, 8-KV-head model it calls Inkling-Small at 512K/1M. That is close to, but not
+identical with, our 24-block / 8-global / 40-SWA graph. Its table shows 512K 81.33 vs
+82.78 (-1.45) at 8x; the prose claims +1.93 above dense at 512K and +4.71 at 1M, which
+the table does not support. I used the table, not the prose. The positive claim is
+unverified.
+
+No PPL at 500K exists in the literature. All 500K-class numbers are RULER or task
+accuracy. Do not map them to our +10% PPL gate without the 32K run.
+
+Next: build the chunk-mean summary and measure the scan; then the 4x PPL gate; then the
+shared-selection overlap across passes. Do not port MoBA for decode, NSA for retrofit,
+or any hybrid without a weight conversion.
