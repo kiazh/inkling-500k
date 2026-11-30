@@ -1,17 +1,30 @@
 #version 450
 
-// Q2_0 down GEMV with a 256-entry dequant LUT in shared memory.
-// A byte carries four 2-bit values in {-1,0,1,2}. The old kernel extracts each with
-// shift/and/int->float (about 19 ops per byte); here the byte indexes a vec4 table
-// (4 KiB shared) and one dot(lut[b], x4) replaces the four extracts, so the inner
-// loop is 1 LDS.128 (table) + 1 LDS.128 (x) + 4 FMA instead of 4 LDS + 12 ALU + 4 FMA.
-// Same weights, same dynamic expert base; the sum order per byte changes (<=1e-7).
-layout(local_size_x = 256) in;
+// Q2_0 down GEMV, dynamic expert id, dequant via a float LUT.
+//
+// Same arithmetic, row assignment, per-row accumulator split and reduction
+// order as `q2_0_gemv_dyn_ilp4.comp` (shipped), so the output is bit-identical:
+// a 2-bit code c means the weight float(c) - 1, and this kernel reads that
+// exact float out of a 256-entry `qlut[f32x4]` (4 KiB, L1-resident) indexed by
+// the packed byte instead of extracting, subtracting and converting each code.
+//
+// Removed per value: `and 3`, `add -1`, `cvt i32->f32`. Added per 4 values:
+// one 16-byte gather. The four fma's, the (a0+a1)+(a2+a3) tree and the
+// cross-block sum are untouched. Four rows per thread, as shipped.
+#ifndef ROWS_PER_WG
+#define ROWS_PER_WG 56u
+#endif
+#ifndef WG_THREADS
+#define WG_THREADS 256u
+#endif
+
+layout(local_size_x = WG_THREADS) in;
 
 layout(binding = 0) readonly buffer W { uint w[]; };
 layout(binding = 1) readonly buffer X { float x[]; };
 layout(binding = 2) writeonly buffer Y { float y[]; };
 layout(binding = 3) readonly buffer ID { uint ids[]; };
+layout(binding = 4) readonly buffer Q { vec4 qlut[]; };
 
 layout(push_constant) uniform P {
     uint n_rows;
@@ -20,66 +33,105 @@ layout(push_constant) uniform P {
     uint x_stride;
 } p;
 
-shared vec4 xs4[288];
-shared vec4 lut[256];
-shared float red[256];
-
-const uint ROWS_PER_WG = 14u;
+const uint BATCH = ROWS_PER_WG / 4u;
 const uint BLOCK_U32 = 5u;
+
+shared float xs[1152];
+shared float r0[WG_THREADS];
+shared float r1[WG_THREADS];
+shared float r2[WG_THREADS];
+shared float r3[WG_THREADS];
 
 void main() {
     uint tid = gl_LocalInvocationID.x;
     uint e = gl_WorkGroupID.y;
     uint wg = gl_WorkGroupID.x;
-    for (uint i = tid; i < 288u; i += 256u) {
-        vec4 v;
-        v.x = x[i * 4u]; v.y = x[i * 4u + 1u]; v.z = x[i * 4u + 2u]; v.w = x[i * 4u + 3u];
-        xs4[i] = v;
-    }
-    // lut[b] = (b&3 - 1, (b>>2)&3 - 1, (b>>4)&3 - 1, (b>>6)&3 - 1)
-    {
-        vec4 v;
-        v.x = float(int(tid & 3u) - 1);
-        v.y = float(int((tid >> 2u) & 3u) - 1);
-        v.z = float(int((tid >> 4u) & 3u) - 1);
-        v.w = float(int((tid >> 6u) & 3u) - 1);
-        lut[tid] = v;
-    }
+    for (uint i = tid; i < 1152u; i += WG_THREADS) { xs[i] = x[e * p.x_stride + i]; }
     barrier();
 
     uint local_row = tid / p.n_blocks;
     uint b = tid % p.n_blocks;
-    uint row = wg * ROWS_PER_WG + local_row;
-    bool valid = local_row < ROWS_PER_WG && row < p.n_rows;
-    float val = 0.0;
-    if (valid) {
-        uint wrow = ids[e] * p.rows_per_expert + row;
-        uint base = (wrow * p.n_blocks + b) * BLOCK_U32;
-        uint w0 = w[base];
-        float d = unpackHalf2x16(w0).x;
-        uint w1 = w[base + 1u];
-        uint w2 = w[base + 2u];
-        uint w3 = w[base + 3u];
-        uint w4 = w[base + 4u];
-        float a = 0.0;
-        uint xb = b * 16u; // vec4 index base
+    uint rowA = wg * ROWS_PER_WG + local_row;
+    uint rowB = rowA + BATCH;
+    uint rowC = rowA + 2u * BATCH;
+    uint rowD = rowA + 3u * BATCH;
+    bool vA = local_row < BATCH && rowA < p.n_rows;
+    bool vB = local_row < BATCH && rowB < p.n_rows;
+    bool vC = local_row < BATCH && rowC < p.n_rows;
+    bool vD = local_row < BATCH && rowD < p.n_rows;
+
+    float aA0 = 0.0, aA1 = 0.0, aA2 = 0.0, aA3 = 0.0;
+    float aB0 = 0.0, aB1 = 0.0, aB2 = 0.0, aB3 = 0.0;
+    float aC0 = 0.0, aC1 = 0.0, aC2 = 0.0, aC3 = 0.0;
+    float aD0 = 0.0, aD1 = 0.0, aD2 = 0.0, aD3 = 0.0;
+    if (vA || vB || vC || vD) {
+        uint wrow = ids[e] * p.rows_per_expert;
+        uint baseA = ((wrow + rowA) * p.n_blocks + b) * BLOCK_U32;
+        uint baseB = baseA + BATCH * p.n_blocks * BLOCK_U32;
+        uint baseC = baseA + 2u * BATCH * p.n_blocks * BLOCK_U32;
+        uint baseD = baseA + 3u * BATCH * p.n_blocks * BLOCK_U32;
+        uint A0=0u,A1=0u,A2=0u,A3=0u,A4=0u, B0=0u,B1=0u,B2=0u,B3=0u,B4=0u;
+        uint C0=0u,C1=0u,C2=0u,C3=0u,C4=0u, D0=0u,D1=0u,D2=0u,D3=0u,D4=0u;
+        float dA=0.0, dB=0.0, dC=0.0, dD=0.0;
+        if (vA) { A0=w[baseA]; dA=unpackHalf2x16(A0).x; A1=w[baseA+1u]; A2=w[baseA+2u]; A3=w[baseA+3u]; A4=w[baseA+4u]; }
+        if (vB) { B0=w[baseB]; dB=unpackHalf2x16(B0).x; B1=w[baseB+1u]; B2=w[baseB+2u]; B3=w[baseB+3u]; B4=w[baseB+4u]; }
+        if (vC) { C0=w[baseC]; dC=unpackHalf2x16(C0).x; C1=w[baseC+1u]; C2=w[baseC+2u]; C3=w[baseC+3u]; C4=w[baseC+4u]; }
+        if (vD) { D0=w[baseD]; dD=unpackHalf2x16(D0).x; D1=w[baseD+1u]; D2=w[baseD+2u]; D3=w[baseD+3u]; D4=w[baseD+4u]; }
+        uint xb = b * 64u;
         for (uint bi = 0u; bi < 16u; ++bi) {
-            uint word = bi < 2u ? (w0 >> 16u) : bi < 6u ? w1 : bi < 10u ? w2 : bi < 14u ? w3 : w4;
+            uint xo = xb + bi * 4u;
+            float x0 = xs[xo], x1 = xs[xo + 1u], x2 = xs[xo + 2u], x3 = xs[xo + 3u];
             uint sh = bi < 2u ? bi * 8u : ((bi - 2u) & 3u) * 8u;
-            uint byte = (word >> sh) & 0xFFu;
-            a += dot(lut[byte], xs4[xb + bi]);
+            if (vA) {
+                uint wa = bi < 2u ? (A0 >> 16u) : bi < 6u ? A1 : bi < 10u ? A2 : bi < 14u ? A3 : A4;
+                vec4 qv = qlut[(wa >> sh) & 0xFFu];
+                aA0 += qv.x * x0;
+                aA1 += qv.y * x1;
+                aA2 += qv.z * x2;
+                aA3 += qv.w * x3;
+            }
+            if (vB) {
+                uint wb = bi < 2u ? (B0 >> 16u) : bi < 6u ? B1 : bi < 10u ? B2 : bi < 14u ? B3 : B4;
+                vec4 qv = qlut[(wb >> sh) & 0xFFu];
+                aB0 += qv.x * x0;
+                aB1 += qv.y * x1;
+                aB2 += qv.z * x2;
+                aB3 += qv.w * x3;
+            }
+            if (vC) {
+                uint wc = bi < 2u ? (C0 >> 16u) : bi < 6u ? C1 : bi < 10u ? C2 : bi < 14u ? C3 : C4;
+                vec4 qv = qlut[(wc >> sh) & 0xFFu];
+                aC0 += qv.x * x0;
+                aC1 += qv.y * x1;
+                aC2 += qv.z * x2;
+                aC3 += qv.w * x3;
+            }
+            if (vD) {
+                uint wd = bi < 2u ? (D0 >> 16u) : bi < 6u ? D1 : bi < 10u ? D2 : bi < 14u ? D3 : D4;
+                vec4 qv = qlut[(wd >> sh) & 0xFFu];
+                aD0 += qv.x * x0;
+                aD1 += qv.y * x1;
+                aD2 += qv.z * x2;
+                aD3 += qv.w * x3;
+            }
         }
-        val = d * a;
+        aA0 = dA * ((aA0 + aA1) + (aA2 + aA3));
+        aB0 = dB * ((aB0 + aB1) + (aB2 + aB3));
+        aC0 = dC * ((aC0 + aC1) + (aC2 + aC3));
+        aD0 = dD * ((aD0 + aD1) + (aD2 + aD3));
     }
-    red[tid] = val;
+    r0[tid] = aA0; r1[tid] = aB0; r2[tid] = aC0; r3[tid] = aD0;
     barrier();
-    if (tid < ROWS_PER_WG) {
-        uint r = wg * ROWS_PER_WG + tid;
-        if (r < p.n_rows) {
-            float s = 0.0;
-            uint rb = tid * p.n_blocks;
-            for (uint i = 0u; i < p.n_blocks; ++i) { s += red[rb + i]; }
-            y[e * p.n_rows + r] = s;
+    if (tid < BATCH) {
+        float s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+        uint rb = tid * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += r0[rb + i]; s1 += r1[rb + i]; s2 += r2[rb + i]; s3 += r3[rb + i];
         }
+        uint base = wg * ROWS_PER_WG + tid;
+        if (base < p.n_rows) { y[e * p.n_rows + base] = s0; }
+        if (base + BATCH < p.n_rows) { y[e * p.n_rows + base + BATCH] = s1; }
+        if (base + 2u * BATCH < p.n_rows) { y[e * p.n_rows + base + 2u * BATCH] = s2; }
+        if (base + 3u * BATCH < p.n_rows) { y[e * p.n_rows + base + 3u * BATCH] = s3; }
     }
 }
