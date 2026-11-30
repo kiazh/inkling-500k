@@ -886,7 +886,7 @@ packed sizes are 1-6% larger because of row padding):
 
 The q,k,v,o,gate part of the loop block alone is **329.05 MB resident**
 (987.15 MB touched); the "205 MB" estimate undercounted the Q8_0 q/o/gate
-(7.96 MB each) and the 9.44 MB/layer control block.
+(7.52 MB each in the GGUF, 7.96 packed) and the 9.44 MB/layer control block.
 
 Split by layer set: loop block 6..17 **471.74 MB resident / 1415.22 MB
 touched**; the other 12 layers **280.66 MB / 280.66 MB** (visited once).
@@ -949,6 +949,11 @@ bucket by 0.75 GB, not in the host bucket.
 - **Task 2 (pin) is not applicable**: nothing streams, so no pin was made and
   no token delta is claimed. The gate that matters is met without a change:
   H2D per token is 0 B against a predicted 1.42 GB.
+- **There is also no room to pin anything new.** Device-local is 8.85 GB of
+  10 GB at setup, and the bank alone is 5.10 GB (pin 3.56 + tail 1.54). The
+  3.73 GB freed by `e6f45d3` was spent on that pin+tail. Pinning the 471.74 MB
+  loop block would mean shrinking the bank, and it would change nothing: the
+  block is already resident.
 - **Output unchanged across builds**: the probe adds counters, no arithmetic.
   The same checkpoint and plan give identical logits hashes on the `5d650a7`
   build and on `e88488d` + this probe (step 0 `4cefdaa735d806d6`, step 24

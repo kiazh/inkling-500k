@@ -5408,3 +5408,8 @@ Arithmetic cross-check [A], not a new measurement: at the 84 ms configuration
 head 2.02 + experts ~22 ~= 36 ms, the order of the 39.6 ms weights row. So the
 84 ms weight term is mostly bank-cold expert traffic; ~12 ms is dense, and
 that 12 ms is VRAM at the 136-141 GB/s plateau.
+
+No headroom either: device-local is 8.85 GB of 10 GB at setup and the bank is
+5.10 GB (pin 3.56 + tail 1.54); the 3.73 GB freed by e6f45d3 went into that
+pin+tail. Pinning the 471.74 MB loop block would need a smaller bank and would
+change nothing - it is already resident. No dense bytes were moved.
