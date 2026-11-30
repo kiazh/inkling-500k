@@ -195,7 +195,7 @@ fn main() -> Result<()> {
 
     // ---- pipes
     // (label, spv, rows_per_wg, is_lut_table)
-    let gu_vars: [(&str, &[u8], u32, bool); 22] = [
+    let gu_vars: [(&str, &[u8], u32, bool); 29] = [
         ("gu-shipped", GU_SHPR, 112, false),
         ("gu-s112", GU_S112, 112, false),
         ("gu-s56", GU_S56, 56, false),
@@ -216,8 +216,15 @@ fn main() -> Result<()> {
         ("gu-m14o", GU_MAP14O, 14, false),
         ("gu-lds28", GU_LDS28, 28, false),
         ("gu-lds56", GU_LDS56, 56, false),
-        ("gu-par28", GU_PAR28, 28, false),
-        ("gu-ldsp28", GU_LDSP28, 28, false),
+        ("gu-par28", GU_PAR28, 28, false),(
+        "gu-ldsp28", GU_LDSP28, 28, false),
+        ("gu-r2", GU_R2, 28, false),
+        ("gu-r2p", GU_R2P, 28, false),
+        ("gu-r1", GU_R1, 28, false),
+        ("gu-r1p", GU_R1P, 28, false),
+        ("gu-r4p", GU_R4P, 28, false),
+        ("gu-r4p56", GU_R4P56, 56, false),
+        ("gu-r2p56", GU_R2P56, 56, false),
     ];
     let dn_vars: [(&str, &[u8], u32, bool); 5] = [
         ("dn-shipped", DN_SHPR, 56, false),
@@ -457,3 +464,10 @@ const GU_LDS28: &[u8] = include_bytes!("../../shaders/iq2xxs_lds28.spv");
 const GU_LDS56: &[u8] = include_bytes!("../../shaders/iq2xxs_lds56.spv");
 const GU_PAR28: &[u8] = include_bytes!("../../shaders/iq2xxs_par28.spv");
 const GU_LDSP28: &[u8] = include_bytes!("../../shaders/iq2xxs_ldsp28.spv");
+const GU_R2: &[u8] = include_bytes!("../../shaders/iq2xxs_rows2.spv");
+const GU_R2P: &[u8] = include_bytes!("../../shaders/iq2xxs_rows2p.spv");
+const GU_R1: &[u8] = include_bytes!("../../shaders/iq2xxs_rows1.spv");
+const GU_R1P: &[u8] = include_bytes!("../../shaders/iq2xxs_rows1p.spv");
+const GU_R4P: &[u8] = include_bytes!("../../shaders/iq2xxs_rows4p.spv");
+const GU_R4P56: &[u8] = include_bytes!("../../shaders/iq2xxs_rows4p56.spv");
+const GU_R2P56: &[u8] = include_bytes!("../../shaders/iq2xxs_rows2p56.spv");

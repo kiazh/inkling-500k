@@ -4896,3 +4896,46 @@ Docs: `docs/expert-pin.md`. Pin: `fixtures/serve-500k-sampled-expert-plan.txt`. 
 NEXT: clean baseline + greedy trace when the card is quiet; port the host-heap fix to master
 (it is the enabler for any 500K bank >= 4 GiB); then the bank-size lever when Attention
 Matching frees the KV bytes.
+
+## 2026-11-30 04:25 - FFN expert GEMV: the LUT is not the fix, the load diet is (gate not met)
+
+Two published tricks were ported and measured on the real bank. Both are
+bit-exact. Both LOSE. The measurement they produced is the useful part.
+
+1. LEXI LUT (256-entry f32/f16 table replacing compare/select decode):
+   gate/up 151-157 -> 99-106 GB/s (-31%), down 213-227 -> 165-182 (-22%),
+   all `diffbits 0`. Removing 16 of 46 decode ops per 8 values makes the kernel
+   slower, so the decode arithmetic is not the binding term. The LUT's 32-byte
+   gather is 4x the shipped 8-byte grid gather.
+2. FLINT lop3+hfma2: the weight side is exact in f16 (grid values are only
+   +/-8/25/43) and RADV already emits `v_lop3_32` for the sign fold. The
+   activation side is not: f16 x with f32 accumulation is 3.3e-4 relative
+   (max_abs 29.7 on |out| 9.1e4), and an f16 accumulator (`hfma2`) saturates -
+   81% relative error, because the outputs exceed f16's 65504. Not shipped; the
+   only bit-exact f16-operand form is `v_fma_mix_f32`, which has no SPIR-V
+   spelling. CPU probe: `ffn-lut-bench --f16probe`, raw `f16-probe.txt`.
+
+DIAGNOSIS (three timing probes, 28-row shape, 11.28 MB): full 167-187 GB/s;
+no grid gather 189; no shared x reads 190; BOTH removed 403. The pure weight
+stream reaches 403 GB/s, above the recorded 362 stream_sum. So the FFN is bound
+by the mix of 2 grid gathers + 2 sign loads + 2 shared x reads per 16 FMAs
+(7 load ops per 16 FMAs), not by ALU, vector width, coalescing or DRAM.
+
+SHIPPED: workgroup shape. `iq2xxs_gemv_shape.comp` is the shipped kernel with
+ROWS_PER_WG/WG_THREADS as parameters, `diffbits 0`. 112 rows/512 thr (21 WGs,
+15 of 36 CUs idle) -> 28 rows/128 thr (84 WGs): hot 151-157 -> 174-187,
+DRAM-cold (180 MB sweep, the regime the token sees) 103.4 -> 133.9 = +29.5%.
+In-token `--bench-rpt` gu 100.13 -> 94.85 us/occ (-5.3%), dn flat, FFN
+7.78 -> 7.51 ms/token. **The 6.5 ms gate is not met** (7.51), and the gap
+between +29.5% cold and -5.3% in-token is the rpt method: its four extra
+dispatches re-read the same 8 experts, so the slope is the IC-hot marginal rate.
+
+NEXT (built, queued behind the co-tenant jobs): grid+sign tables in LDS
+(`iq2xxs_gemv_lds.comp`; in-token 17.9 MB streams through L1 and evicts the
+2 KiB grid every group), parity instead of the sign table (E8 convention:
+KSIGNS[c] == c | (parity(c)<<7), verified on all 128 entries), and a
+16-byte-aligned qs/d split layout that is byte-neutral and turns 17 scalar
+loads per 68 bytes into 4 uvec4 + 1 scalar.
+
+Artifacts: `results/raw/ffn-shape/` (rpt-shape112/28, f16-probe, driver.log),
+`docs/weight-path.md` section 4, commits 5df2735 + the shape commit.

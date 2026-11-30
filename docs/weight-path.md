@@ -288,3 +288,187 @@ removed 8 ms** and the **expert gather is 4.1 ms**.
   GB/s** on a 256 MiB DRAM stream, 254.1 GB/s q4 KV attention, and 362 GB/s on
   the 11.28 MB hot expert slice today (`vk-bench.txt`). The 8.5 ms / 30.0 tok/s
   rows use the 312.5 DRAM number, not the hot-slice 362.
+
+## 4. The expert GEMV, attacked again (2026-11-30)
+
+The task's two published tricks were ported and measured. **Neither is the
+binding term**; the thing that is, is a per-thread load diet that the shape of
+the workgroup controls. Every kernel in this section is committed with its
+measured delta, and every one is diffed against the shipped kernel as raw f32
+bits (`ffn-lut-bench`).
+
+New harness: `rust-engine/src/bin/ffn-lut-bench.rs`. It reads one layer's real
+`ffn_gate_up_exps.weight` (IQ2_XXS) and `ffn_down_exps.weight` (Q2_0) expert
+slices out of the GGUF, repacks them byte-for-byte as `build_bank` does (66->68
+B, 18->20 B), and runs each kernel against the same x / ids / slots. `hot` is
+16 back-to-back dispatches in one submit (IC-resident); `--experts 128` reads
+180 MB, which exceeds the 96 MB Infinity Cache, and is the DRAM-cold rate the
+token actually sees. Run from `rust-engine/`:
+
+    ffn-lut-bench ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf --layer 7 --experts 8 --reps 16
+
+### 4.1 Instruction count per 16 useful FMAs
+
+The ISA dump is not available on this box: the Vulkan driver on Windows is AMD's
+proprietary one, not RADV, so `RADV_DEBUG=shaderstats`/`asm` produce nothing.
+The count below is from the source semantics of
+`iq2xxs_gemv_dyn_fast.comp` per `madd8` (8 values, one row) and is the count the
+compiler is asked to emit; the *effect* of changing it is measured in 4.2.
+
+| step per 8 values | ops |
+|---|---:|
+| extract 8 grid bytes from `uvec2` (6 shr, 8 and) | 14 |
+| `cvt u32->f32` per value | 8 |
+| sign mask: `(signs>>j)&1)<<31` per value | 16 |
+| xor sign into the float | 8 |
+| multiply by x | 8 |
+| 8-term tree (`((a0+a1)+(a2+a3))+((a4+a5)+(a6+a7))`) | 7 |
+| **VALU per 8 FMAs** | **61** |
+| **VALU per 16 FMAs** (2 rows, the shipped thread shape) | **122** |
+| loads per 16 FMAs: 1.06 weight word + 2 grid gathers + 2 sign bytes + 2 LDS.128 x | **7.06** |
+
+So the shipped expert GEMV is at ~129 instructions per 16 FMAs, not the 55 of
+the prefill GEMM — the prefill kernel carries four times the useful work per
+instruction because it walks a 16-value dot per instruction. That is the number
+the task asked for.
+
+### 4.2 The Lexi LUT: bit-exact, and 30% slower
+
+`iq2xxs_gemv_dyn_lut.comp` replaces the byte->float->sign chain with one
+256-entry `float8` table (8 KiB, L1-resident) built from the GGUF's own grid
+bytes, plus the same xor and multiply. It removes 16 of the 46 decode ops per 8
+values and is **bit-identical** (`diffbits 0`, `max_abs 0`) at every shape.
+`q2_0_gemv_dyn_lut.comp` does the same for the 2-bit down path with a 4 KiB
+`float4` table.
+
+| kernel (8 experts, hot) | GB/s | vs shipped |
+|---|---:|---:|
+| gu shipped (112 rows/WG, 512 thr) | 151-157 | - |
+| gu **f32 LUT**, same shape | 99-106 | **-31%** |
+| gu **f16 LUT** (`unpackHalf2x16`, half the gather bytes), same shape | 121-122 | -21% |
+| gu f32 LUT, 28 rows/WG | 154-158 | ~0 |
+| dn shipped (Q2_0 ilp4) | 213-227 | - |
+| dn **f32 LUT**, same shape | 165-182 | **-22%** |
+
+Removing decode instructions made it slower, so **the dequant arithmetic is not
+the binding term**, and neither is vector width, row mapping or coalescing
+(already closed in section 2b). The LUT's 32-byte gather is 4x the shipped
+8-byte grid gather, which is the direction that costs.
+
+### 4.3 What is the binding term: the load classes, together
+
+Three timing probes (wrong output by design, committed as `iq2xxs_diag_*`), on
+the same 11.28 MB slice, 28-row shape:
+
+| probe | GB/s | us |
+|---|---:|---:|
+| full kernel | 167-187 | 60-67 |
+| grid index forced to a constant (no dependent gather) | 189 | 59 |
+| no shared-memory x reads | 190 | 59 |
+| **both removed** | **403** | **28** |
+
+Removing either load class alone buys 1-2%; removing both buys 2.4x, and the
+pure weight stream then runs at **403 GB/s** — above the 362 GB/s the recorded
+`stream_sum` reaches, so the weight path itself is not the limit. The FFN is
+bound by the *mix* of 2 grid gathers + 2 sign loads + 2 shared x reads per 16
+FMAs (7 load ops per 16 FMAs, ~4.5x the useful work per load the stream kernel
+does), not by ALU and not by DRAM.
+
+### 4.4 The one change that paid: workgroup shape, bit-exact
+
+`iq2xxs_gemv_shape.comp` is the shipped kernel with `ROWS_PER_WG`/`WG_THREADS`
+as compile-time parameters. Nothing else changes: same `(pair, block)` slot
+mapping, same in-thread order, same ascending-b reduction, `diffbits 0`.
+
+| shape | hot GB/s (11.28 MB) | **DRAM-cold GB/s (180 MB)** |
+|---|---:|---:|
+| 112 rows / 512 thr (shipped, 21 WGs per expert plane) | 151-157 | **103.4** |
+| 56 / 256 (42 WGs) | 170-180 | 130.4 |
+| **28 / 128 (84 WGs)** | **174-187** | **133.9 (+29.5%)** |
+| 14 / 64 (168 WGs) | 156-165 | 131.6 |
+
+Every shape launches the same 86k threads and the same 2,688 warps (21x8 = 168
+workgroups for the shipped shape, 664 for the 28-row one); what changes is how
+many workgroups a CU can keep resident (2.5 of 512 threads versus 10 of 128 at
+the 40-wave-per-CU limit) and how expensive each barrier is. The cold number is
+the one the token sees (11.28 MB per visit cannot stay in a 96 MB IC that
+attention streams 5 GB through), and it is **+29.5%**, not the +19% the hot
+slice shows.
+
+In-token, `--bench-rpt` with `INKLING_RPT_ONLY=gu,dn` on the same binary, srv30
+@ 499995 (`results/raw/ffn-shape/`):
+
+| phase | 112-row | 28-row | delta |
+|---|---:|---:|---:|
+| gu us/occ x48 | 100.13 | 94.85 | **-5.3%** |
+| dn us/occ x48 | 62.01 | 61.61 | -0.6% |
+| FFN (gu+dn) ms/token | 7.78 | 7.51 | -0.27 ms |
+
+So the in-token gain is 5.3%, not 29.5%: in the token the gu dispatch is
+limited by something the standalone cold sweep does not reproduce. The rpt
+slope is measured by adding four extra dispatches per visit, and those repeats
+re-read the same 8 experts, so the slope is closer to the IC-hot marginal rate
+than to the real cold pass. **The gate (FFN <= 6.5 ms) is not met: 7.51 ms.**
+
+### 4.5 Task 2: the `lop3` + `hfma2` pair, and where it stops
+
+Flint's trick is two BF16 values per instruction with no int->float convert and
+no compare/select. Two facts settle it for this kernel:
+
+1. **The weight side is already exact in f16.** IQ2_XXS grid values are only
+   +/-{8, 25, 43}, all exactly representable in f16 (11-bit mantissa), so a
+   `f16 LUT` is bit-identical — measured, `diffbits 0`, and 21% slower (4.2).
+   The `lop3` half of the trick is already what RADV emits: the sign fold
+   `(mask & 1) << 31` xor `floatBitsToUint(v)` is a 3-input bitwise op and comes
+   out as `v_lop3_32` from ordinary GLSL, no inline asm needed.
+2. **The activation side is not exact, and `hfma2` cannot accumulate these
+   outputs.** CPU probe on the real layer-7 weights, 2048 outputs, same
+   accumulation order as the kernel (`ffn-lut-bench --f16probe`):
+
+| variant | max_abs | relative | rms relative |
+|---|---:|---:|---:|
+| f16 x, f32 products, f32 acc (`dot2c_f32_f16` shape) | 26.2 | 2.88e-4 | 6.9e-5 |
+| f16 x + f16 products, f32 acc | 29.7 | 3.27e-4 | 8.9e-5 |
+| f16 x + f16 products + **f16 acc** (`hfma2` with an f16 accumulator) | 7.37e4 | **0.81** | 0.13 |
+
+   The outputs reach 9.1e4, above f16's 65504, so an f16 accumulator saturates:
+   81% relative error. Even with f32 accumulation, rounding x to f16 costs
+   3.3e-4 relative — four orders of magnitude more than the 3.9e-6 that already
+   flipped a temp-0.6 argmax when the j=3 control moved to `f32_gemv`
+   (section "Honesty notes"). **Verdict: an f16-pair inner product does not
+   preserve the numerics of this path, so it is not shipped.** The only
+   bit-exact way to use f16 *operands* with f32 arithmetic is `v_fma_mix_f32`
+   (f16 x f32 + f32), which has no SPIR-V/GLSL spelling — RADV's
+   `llvm.amdgcn.fma.mix` is reachable only from HIP/OpenCL. That is a toolchain
+   gap, not a precision one.
+
+### 4.6 What did not pay, recorded as data
+
+| variant | change | result |
+|---|---|---|
+| `iq2xxs_gemv_dyn_lut` / `q2_0_gemv_dyn_lut` | LUT decode, bit-exact | -22..-31% |
+| `iq2xxs_gemv_lut16` | f16 LUT (exact values), bit-exact | -21% |
+| `iq2xxs_gemv_ilp4a` | 4 *adjacent* rows/thread to amortise x 2x | -30%, and it is not bit-exact (the `d*(0.5+s)*0.25*a` expression reassociates; abandoned, not fixed) |
+| `iq2xxs_gemv_map` B_OUTER | `b = tid/n_pair` so a wave's x read is a broadcast | no gain; the variant is numerically wrong for tid >= n_pair*n_blocks and was not pursued |
+| `q2_0_gemv_shape` 28 rows | more WGs for the down path | 202 vs 213 GB/s, no |
+
+### 4.7 Next
+
+The measured decomposition says the next representation must cut **load ops per
+FMA**, not arithmetic:
+
+1. **Grid + sign tables in LDS** (`iq2xxs_gemv_lds.comp`, built and queued).
+   In-token the 17.9 MB of weights stream through L1, so the 2 KiB grid table
+   and the 128 B sign table are evicted between groups and every gather is an
+   L2 round trip. 2.1 KiB of LDS per workgroup removes that; the earlier
+   shared-codebook test was 9% slower *hot*, where L1 was never the problem.
+2. **Parity instead of the sign table.** The E8 convention makes the 8th sign
+   the parity of the other seven: `KSIGNS[c] == c | (parity(c) << 7)`, verified
+   against all 128 entries. That turns 2 of the 7 load ops per 16 FMAs into
+   `bitCount`, with no bytes and no table (`iq2xxs_gemv_lds.comp` `-DPARITY_SIGN`).
+3. **A 16-byte-aligned weight layout.** The block is 68 B, so it is 4-byte
+   aligned and a thread needs 17 scalar loads for 68 bytes. Splitting the block
+   into `qs[64]` (16-byte aligned) and a separate `d` array is byte-neutral
+   (68 -> 64+4) and turns those 17 loads into 4 `uvec4` + 1 scalar. This touches
+   `build_bank`, the gather kernel and the prefill layout, so it is the next
+   planned change, not this one.
