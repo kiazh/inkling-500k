@@ -1,1 +1,1 @@
-wht exit 
+wht exit 0
