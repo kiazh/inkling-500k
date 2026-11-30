@@ -1,25 +1,13 @@
-2026-11-30T02:27:55.4135100-05:00 wait 0s free 4.09 GB busy: attn-sparse:15656
-2026-11-30T02:28:25.6240672-05:00 wait 30s free 3.56 GB busy: attn-sparse:15656
-2026-11-30T02:28:56.1139189-05:00 wait 60s free 5.25 GB busy: attn-sparse:15656,serve-500k:2604
-2026-11-30T02:29:26.6604351-05:00 wait 90s free 0.01 GB busy: attn-sparse:15656,serve-500k:20016
-2026-11-30T02:29:57.0505876-05:00 wait 120s free 4.3 GB busy: attn-sparse:15656
-2026-11-30T02:30:27.5049354-05:00 wait 150s free 1.15 GB busy: attn-sparse:15656,serve-500k:1924
-2026-11-30T02:30:57.8486564-05:00 wait 180s free 5.41 GB busy: attn-sparse:15656,serve-500k:2316
-2026-11-30T02:31:28.0500279-05:00 wait 210s free 5.09 GB busy: attn-sparse:15656,serve-500k:16300
-2026-11-30T02:31:58.2068762-05:00 wait 240s free 1.88 GB busy: attn-sparse:15656,serve-500k:14044
-2026-11-30T02:32:28.4847266-05:00 wait 270s free 6.69 GB busy: attn-sparse:15656,serve-500k:13492
-2026-11-30T02:32:58.7090846-05:00 wait 300s free 5.41 GB busy: attn-sparse:15656,serve-500k:8856
-2026-11-30T02:33:29.0707832-05:00 wait 330s free 4.83 GB busy: attn-sparse:15656
-2026-11-30T02:33:59.3256200-05:00 wait 360s free 12.03 GB busy: attn-sparse:15656
-2026-11-30T02:34:29.4838056-05:00 wait 390s free 9.46 GB busy: attn-sparse:15656,prefill-chain:16952
-2026-11-30T02:34:59.6495041-05:00 wait 420s free 8.64 GB busy: attn-sparse:15656,prefill-chain:16952
-2026-11-30T02:35:29.7913881-05:00 wait 450s free 8.6 GB busy: attn-sparse:15656,prefill-chain:16952
-2026-11-30T02:35:59.9387091-05:00 wait 480s free 8.58 GB busy: attn-sparse:15656,prefill-chain:16952
-2026-11-30T02:36:30.0987526-05:00 wait 510s free 8.57 GB busy: attn-sparse:15656,prefill-chain:16952
-2026-11-30T02:37:00.2770320-05:00 wait 540s free 5.67 GB busy: serve-500k:18000
-2026-11-30T02:37:30.4080330-05:00 wait 570s free 6.13 GB busy: serve-500k:18000
-2026-11-30T02:38:00.5462282-05:00 wait 600s free 6.19 GB busy: serve-500k:18000
-2026-11-30T02:38:30.6713898-05:00 wait 630s free 6.17 GB busy: serve-500k:18000
-2026-11-30T02:39:00.7908338-05:00 wait 660s free 6.15 GB busy: serve-500k:18000
-2026-11-30T02:39:30.9491204-05:00 wait 690s free 4.55 GB busy: serve-500k:18000
-2026-11-30T02:39:56.2178044-05:00 run before-1 try 1
+2026-11-30T02:57:02.6367505-05:00 wait 0s free 1.56 GB busy: serve-500k:18972
+2026-11-30T02:57:32.8693205-05:00 wait 30s free 6.72 GB busy: serve-500k:18972
+2026-11-30T02:58:03.0398471-05:00 wait 60s free 5.77 GB busy: serve-500k:18972
+2026-11-30T02:58:33.1867938-05:00 wait 90s free 6.11 GB busy: serve-500k:18972
+2026-11-30T02:59:03.3274862-05:00 wait 120s free 3.68 GB busy: serve-500k:18972
+2026-11-30T02:59:33.4858795-05:00 wait 150s free 4.26 GB busy: serve-500k:18972
+2026-11-30T03:00:03.6559052-05:00 wait 180s free 3.91 GB busy: serve-500k:18972
+2026-11-30T03:00:13.8191405-05:00 run before-1 try 1
+2026-11-30T03:00:40.3393273-05:00   before-1 exit 1 in 26.5 s ok=False
+2026-11-30T03:00:48.5717117-05:00 wait 0s free 2.55 GB busy: 
+2026-11-30T03:01:18.9330941-05:00 wait 30s free 2.3 GB busy: serve-500k:6744
+2026-11-30T03:01:49.1643083-05:00 wait 60s free 6.52 GB busy: serve-500k:6744
+2026-11-30T03:02:19.3576065-05:00 wait 90s free 6.19 GB busy: serve-500k:6744

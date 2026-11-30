@@ -28,7 +28,7 @@ function Wait-Quiet {
             Log "kill llama-server $($_.Id)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
         }
         $g = GpuBusy
-        if ($g.Count -eq 0 -and (FreeGB) -gt 8.0) { return }
+        if ($g.Count -eq 0 -and (FreeGB) -gt 3.5) { return }
         if ($k % 6 -eq 0) {
             $b = @(); if ($g.Count) { $b += ($g | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) }
             Log "wait $($k*5)s free $(FreeGB) GB busy: $($b -join ',')"
@@ -92,3 +92,4 @@ $b = Start-Process -FilePath $After -WorkingDirectory (Join-Path $Root 'wt-merge
         '--questions', $Qs, '--skip-fast-check', '--count-commands'))
 Log "count after exit $($b.ExitCode)"
 Log 'combined-ab complete'
+

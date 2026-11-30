@@ -12,8 +12,16 @@ tok/s = 320 GB/s x efficiency / bytes_per_token
 320 GB/s is the RX 6700's DRAM. Everything else — bytes, efficiency — is representation, and
 representations change. Do not restate a ceiling. Restate this equation and name what moved.
 
-At the last measurement: **8.35 GB/token at ~40% of peak = 65 ms = 13.3 tok/s** (13.9 after
-the ffn-ctrl fix).
+Last measured full token (pre-combined build, weight-path `e2e-64`, `srv30`,
+64 tokens): **60.1 ms p50 = 13.9 tok/s**, which is **43.4%** at 8.35 GB/token
+(8.35 / 0.0601 / 320). The earlier 65 ms row was the 4.75 GB bank before the
+ffn-ctrl fix.
+
+The combined build (dense swap `012cacd` + fused attention `ac2accc` + barriers
+`7fc2d8c`) is built and its A/B is scripted, but **not measured**: the card was
+held continuously by the Attention Matching / prefill jobs for 60+ min and every
+500K attempt died in `build_bank` with a co-tenant holding the device budget.
+No combined token is claimed in this plan; see "Measurement status" at the end.
 
 For 50 tok/s the token must be **20 ms**, so:
 
@@ -102,7 +110,9 @@ The production 500K prefill was 151.7 min; 136.5 min of it is global attention (
 1. Score-plane round-trip -> 0.77 GB. **Landed:** fused one-pass, 2.54 vs 3.12 ms
    per global visit (-4.6 ms attention term), cos 1.000000000 / max_abs 2.4e-6.
    v1 (2 KV heads/workgroup) measured +0.44 ms/visit and is the documented negative.
-2. m=1 sweep -> prevent the fifth occurrence. **In flight.**
+2. m=1 sweep -> prevent the fifth occurrence. **Landed:** detector clean: 0,
+   dynk/dynv off the prefill GEMM (`4027218`), dense kernel selection 1.28-2.76x
+   isolated (`012cacd`). The combined token is unmeasured (see Measurement status).
 3. Attention Matching: needs a **reference-query pass** (our dump has 384 queries/head,
    AM needs ~50k). Dump more queries, then fit per-key beta + refit C_v. Gate: <=4.0% error
    at 11.34% union, or <=4.4% at <=8.0% union.
@@ -209,3 +219,38 @@ died with `in use 12.28 GB` because a stray `llama-server` held **7.88 GB**. Rul
    end-to-end confirmation, alone on the card.
 5. Record every measurement's device usage in the raw log, so a contended run is identifiable
    after the fact and never mistaken for a clean one.
+
+## Measurement status - combined A/B blocked (2026-11-30 03:02)
+
+The combined build is `scoreplane-merge` 7fc2d8c (dense swap + fused attention
++ barrier merges); the before arm is 4027218 (old dense, two-pass, 2104
+barriers). `scripts/combined-ab.ps1` runs three alternating 64-token greedy
+pairs plus `--bench-visits` / `--count-commands` and writes
+`results/raw/combined-ab/`.
+
+It was attempted from 02:00 to 03:02. The card never had a clean window. The
+process list at 03:02 (and repeating every ~3 min through the hour):
+
+  serve-500k   pid 6744   74 s CPU   4.0 GB WS   started 03:00:54
+  (earlier: 11688, 18972, 14704, 8856, 16700 ... same loop)
+  attn-refine, attn-sparse, prefill-chain, wht-serve in the same window.
+
+Every 500K attempt died in `build_bank` with the co-tenant holding the device
+budget:
+
+  allocate 126 MiB on type 0 (in use 12.28 GB) failed
+  allocate  45 MiB on type 0 (in use 13.05 GB) failed
+  allocate 512 B   on type 0 (in use  7.95 GB) failed
+
+The graph needs ~13 GB across both heaps; one co-tenant serve is enough to kill
+it. This is a block, not a result: no combined token is claimed. The last
+measured full token remains **60.1 ms / 13.9 tok/s / 43.4%**.
+
+**Largest remaining term:** attention. 24.76 ms in the last full phase table;
+the fused kernel measures -4.6 ms of that (2.54 vs 3.12 ms/visit), leaving
+20.3 ms in the combined graph. The next move is Attention Matching
+(KV 5.12 -> 2.4 GB at 5% union), not another dense kernel.
+
+Do not run the 500K A/B while a serve/prefill/attn process is live. The next
+quiet window should run `scripts/combined-ab.ps1` unchanged; it reports
+p50/mean/tok_s/cold MB/token and the two command counts.
