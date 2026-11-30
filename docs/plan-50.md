@@ -470,6 +470,13 @@ fall, and the only mechanisms are:
    failed at 1.06x; a trained draft does not exist here.
 4. **A trained linear/hybrid attention model** - not trainable on this box.
 
+The one untested form of (3) does not need a good draft. A verify pass at
+m=k reads the weights and the KV **once** for k positions: at k=4 and a 55-60
+ms pass, A=0 accepted still yields the target's one correct token at ~18
+tok/s, A=1 yields 36, A=2 yields 55. The draft only has to be cheap, not
+accurate. `docs/spec-verify.md` is the design; the first measurement is the
+k=4 forward cost on the srv30 KV, then exact-greedy output on 64 tokens.
+
 This is not a kernel wall: it is the arithmetic of 2.81 GB of weights at the
 card's measured dependent-read rate. The engine work that remains is real but
 bounded: barriers 7.1 ms, the 4-row seq GEMV, the SWA ring, and the head list

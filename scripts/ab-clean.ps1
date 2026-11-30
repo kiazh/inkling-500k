@@ -27,14 +27,29 @@ function MemFree {
     }
 }
 function Wait-Clean([int]$minutes) {
+    # 30 s of CONTINUOUS quiet (six 5 s checks) plus a final re-check. The
+    # 11:14 race started between a single check and Start-Process; the
+    # co-tenant's Wait-Quiet only sees a live process, so both grabbed the box.
     $start = Get-Date
+    $quiet = 0
     while ($true) {
         $o = GpuOwners
         $m = MemFree
-        if ($o.Count -eq 0 -and $m.commit -ge 14 -and $m.phys -ge 8) { return $true }
+        if ($o.Count -eq 0 -and $m.commit -ge 14 -and $m.phys -ge 8) {
+            $quiet++
+            if ($quiet -ge 6) {
+                Start-Sleep -Seconds 5
+                if ((GpuOwners).Count -eq 0 -and (MemFree).commit -ge 14) { return $true }
+                $quiet = 0
+            }
+        } else {
+            $quiet = 0
+        }
         if (((Get-Date) - $start).TotalMinutes -gt $minutes) { return $false }
-        Log ("wait: owners=" + (($o | ForEach-Object { $_.ProcessName }) -join ',') + " commit=$($m.commit) phys=$($m.phys)")
-        Start-Sleep -Seconds 20
+        if ($quiet -eq 0) {
+            Log ("wait: owners=" + (($o | ForEach-Object { $_.ProcessName }) -join ',') + " commit=$($m.commit) phys=$($m.phys)")
+        }
+        Start-Sleep -Seconds 5
     }
 }
 $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
