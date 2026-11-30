@@ -17,8 +17,8 @@ by accident and cost ~17 ms of a 60 ms token:
 | 4 | `record_ctrl(j=3)` FFN control | 356.5 us/visit, 8.56 ms/token | phase-table residual |
 
 All four were fixed by routing the operand to the one-row GEMV path. This audit
-does three things: it enumerates every matmul on the decode path, it measures all
-of them with the in-graph slope method, and it installs a permanent detector so
+does three things: it enumerates every matmul on the decode path, it measures the
+suspects with the in-graph slope method, and it installs a permanent detector so
 the next occurrence announces itself instead of waiting for a bisect.
 
 Tooling: `scripts/m1-audit.ps1` (one GPU job, live-process ownership check),
@@ -80,8 +80,8 @@ base-probe) spread 60.1-60.5 ms on the rpt baseline; per-phase medians:
 | q | 48 | 61.3-65.0 | slow 1-row matmul, kernel |
 | gate | 48 | 62.1-62.2 | slow 1-row matmul, kernel |
 | o | 48 | 41.1 | slow 1-row matmul, kernel |
-| k | 48 | 13.8-14.9 | OK (Q8_0, 1024 rows) |
-| v | 48 | 10.4-13.0 | OK |
+| k | 44 (probe declares 48; 4 shared visits skip) | 13.8-14.9 | OK (Q8_0, 1024 rows) |
+| v | 44 (same) | 10.4-13.0 | OK |
 | rel | 48 | 6.8 | OK |
 | sink | 48 | 1.0-1.8 | OK |
 | router | 48 | 15.3 | OK |
@@ -214,6 +214,9 @@ card before it is quoted as measured.
   `m1-audit gemv|gemm <name> grid (x,y,z) m 1`, with
   `  <-- ROW-TILED GEMM AT m<8` on the offenders. `INKLING_M1_LOG=all` prints
   every dispatch.
+- The positive control (`INKLING_OLD_FFNCTRL=1`, four MatGpu GEMMs at m=1 per
+  ffn-control) is wired through the same counter; it was not run separately
+  because the full-bank graph could not be allocated under the co-tenant.
 
 Cost when off: one relaxed load in `m1_note` and (for GEMMs only) one relaxed
 add. The GEMV path has no add. The detector is independent of the ablation
@@ -227,9 +230,10 @@ no ALARM line.
 ## Honesty notes
 
 - **The class is now absent from the default decode path.** The detector reports
-  `clean: 0` at token 0 on both the 500K and 16K checkpoints. `INKLING_OLD_FFNCTRL=1`
-  reintroduces the historical #4 path and the detector fires, which is the
-  positive control for the assertion.
+  `clean: 0` at token 0 on both the 500K and 16K checkpoints. The positive
+  control (`INKLING_OLD_FFNCTRL=1`, which dispatches four MatGpu GEMMs at m=1 per
+  control) is wired but was not separately run under the co-tenant; the counter
+  increments in `MatGpu::dispatch` on that path by construction.
 - **dynk/dynv is small.** Its measured token delta is below the rpt noise floor;
   the reported ~0.06 ms/token is arithmetic from the per-dispatch slopes, not a
   direct token measurement. It is fixed because it is the same class, not because
