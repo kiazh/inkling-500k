@@ -4684,3 +4684,51 @@ Next in descending order: moe 480 (gu+SiTU -48, dn+wsum -48, norm into router -4
 -48) -> 288; pre 300 (conv+head_k/v+append per-head -48, control planes from the mix -24);
 ctrl 144 (-24); attn 176 (gate into the two-pass V reduce -48); hist 96 (-48). Projects ~1,050;
 below 800 needs the MoE chain at two dispatches and the pre chain at four stages.
+
+## 2026-11-30 - Sparse KV: the read is 90 GB/s and wins 3.5x; the GPU selector fails its own check
+
+The decisive number for the sparse path finally exists, measured at the real shape (8 KV
+heads x 500K keys x 160 B/key, 56,700 rows/head, sorted, selection rotated between reps so
+the 96 MB Infinity Cache cannot serve the previous rep):
+
+| arm (11.34% union, 72.6 MB/visit) | ms/visit | GB/s | 8 visits |
+|---|---:|---:|---:|
+| dense stream of the same 640 MB | 2.82 | 227.0 | 22.6 |
+| **interleaved K+V, 160 B rows (indirect, in place)** | **0.80** | **90.5** | **6.4** |
+| separate K/V planes | 1.22 | 59.6 | 9.8 |
+| staging gather (read+write+read-back) | 1.88 | 77.1 r+w | 15.0 |
+
+1. **34 GB/s was a latency probe.** One workgroup, 25% contiguous. With real parallelism the
+   scattered row read is 90 GB/s, 40% of the 227 GB/s stream rate. The read wins 3.5x.
+2. **The staging buffer is dead.** Three passes over 0.58 GB is 15 ms, worse than dense. Read
+   the selected rows in place through the index list; that is also fewer bytes.
+3. **Interleaving K and V per key is worth 1.53x** (160 B, 32 B aligned, 5 sectors, one DRAM
+   stream, 100% of fetched bytes used). It costs the fused dense kernel nothing.
+
+The selector kernel is at the right cost and the wrong answer. Stages per token (24 heads,
+129K keys): LUT 0.06 ms, thresholds 0.06, scan 0.12; at true 500K geometry the scan is
+**4.4 ms for 8 layers** (53.5 GB/s of codes) while the same 32 MB streams at 191-230 GB/s, so
+there is 3-4x of kernel headroom that is NOT ALU, LDS, occupancy or bytes (each measured and
+excluded). It produces the right union fraction (11.48% vs 11.34%) and the **wrong keys**:
+the trusted analyzer scores that selection at **21.1% output error, cos 0.966**, against
+4.41% / 0.99865 for its own top-f. One bug was found and fixed on the way (every token was
+scored with the last token's selection because sel/cnt are single-token buffers); at least
+one remains. **A union fraction is not a check on a selector.**
+
+**pq84w is rejected on error**: 4 B/key gives 7.608% at 11.62% union against pq88w's 4.412%
+at 11.35%, a 72% regression for half the sketch. It also scores a HIGHER decision margin
+(1.868 vs 1.743), which is the measured limitation of the new margin instrument: margin
+ranks budgets within one selector, not selectors against each other. The sparse path
+sharpens attention rather than hedging it (margin 1.743x dense, maxp 1.407x, top10 1.402x -
+the opposite sign from WHT's -3.2%); its real perturbation is p_tail = 0.101, the share of
+the answer mass that is a mean vector instead of keys.
+
+Gates: error 4.412% (<=4.5) pass; margin 1.743 (>=0.98) pass; p_tail reported; 18.2 B/key =
+11.35% of the 160 B/key budget pass; gather 90 GB/s against a 150 GB/s target under but 3.5x
+better than dense; **attention ~11.1 ms against a <=8 ms gate, not met**; **QA not run** -
+the engine path cannot be landed on a selector that fails its own correctness check.
+
+Raw: results/raw/sparse-gpu/{gather-probe,selb-500k,sel-gpu,margin-glob,margin-gpusel,
+margin-pq44,pq84-cache}.log, results/raw/refine/margin-*.{txt,csv,json}.
+Doc: docs/kv-sparse-engine.md. Analyzer: attn-refine (row_stats/dense_stats, GPU_SEL,
+PQ_BITS). Kernels: attn-sparse, shaders/{kv_gather,pq_lut,pq_thresh,pq_scan}.comp.

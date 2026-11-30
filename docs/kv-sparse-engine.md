@@ -1,112 +1,142 @@
-# Sparse KV in the engine: the gather is 90 GB/s, the staging buffer loses, the indirect read wins 3.5x
+# Sparse KV in the engine: the indirect in-place read wins 3.5x; the GPU selector is not yet correct
 
-Status: measured on the RX 6700, 2026-11-30. Stages 1 (gather bandwidth) and the
-decision-margin instrument are complete; the selector kernel and the tail term are in
-progress. Raw logs: `results/raw/sparse-gpu/`.
+Status: measured on the RX 6700, 2026-11-30. **Stage 1 (the read) is decided and is a
+win. Stage 2 (the selector kernel) runs at the right cost but its selected set fails the
+correctness check, so no end-to-end claim is made here.** Raw logs: `results/raw/sparse-gpu/`.
 
-The frontier this builds on is settled (`docs/refinekv-port.md`): pq88w at f=5% plus one
-`(k̄,v̄,count)` per KV head per layer, λ=1.4, **4.412% output error at an exact union of
-11.34%, 18.2 B/key, 33 KB of stored tail**. The open question was never the quality; it was
-whether the 0.581 GB the sparse path reads can be read fast enough to beat the 5.12 GB dense
-read. **It can: 3.55x faster on the read, and the layout that does it is not the one the
-plan assumed.**
+Frontier this builds on (`docs/refinekv-port.md`): pq88w at f=5% plus one `(k̄,v̄,count)` per
+KV head per layer, λ=1.4 — **4.412% output error at an exact union of 11.34%, 18.2 B/key**.
+The open question was never quality; it was whether 0.581 GB of scattered rows can be read
+fast enough to beat the 5.12 GB dense read. It can.
 
-## 1. The number that decides: sparse read bandwidth at real geometry
+## 1. The read: indirect in place, not a staging gather
 
-`attn-sparse gather` allocates the true shape — 8 KV heads x 500,000 keys, 80 B of K and
-80 B of V per key (640 MB per tensor) — picks 56,700 rows per head (11.34%), sorts them,
-and reads them with tens of thousands of 128-thread workgroups. Three layouts, cold
-(every rep rotates the selection by a stride, so no rep reads what the Infinity Cache kept
-from the previous rep; the eight global visits are eight different 72.6 MB sets and cannot
-share it).
+`attn-sparse gather` allocates the true shape (8 KV heads × 500,000 keys × 80 B K + 80 B V),
+selects 56,700 rows per head (11.34%), sorts them, and reads them with ~21,000 workgroups.
+Every rep rotates the selection by a stride so the 96 MB Infinity Cache cannot serve the
+previous rep (the eight global visits are eight different 72.6 MB sets and cannot share it).
 
 | arm (11.34% union, 72.6 MB/visit) | ms/visit | GB/s useful | 8 visits |
 |---|---:|---:|---:|
 | dense stream of the same 640 MB (calibration) | 2.82 | **227.0** | 22.6 |
 | separate K/V planes, 3 sectors/row | 1.22 | 59.6 | 9.8 |
 | **interleaved K+V, 160 B rows, 5 sectors** | **0.80** | **90.5** | **6.4** |
-| interleaved, one thread per row (10 uvec4) | 0.78 | 93.0 | 6.2 |
-| interleaved + compacting write (the staging gather) | 1.88 | 77.1 r+w | 15.0 |
+| interleaved, one thread per row | 0.78 | 93.0 | 6.2 |
+| staging gather (read + write + read-back) | 1.88 | 77.1 r+w | **15.0 - the loser** |
 
-Density sweep, interleaved, cold (the shape of the wall):
+Three findings, in order of consequence:
 
-| union | 100% | 50% | 25% | 11.34% | 5% |
-|---|---:|---:|---:|---:|---:|
-| GB/s | 137 | 105 | 89 | **90** | 261* |
-| ms/visit | 4.66 | 3.05 | 1.80 | **0.80** | 0.12 |
+1. **The old 34 GB/s figure was a latency probe, not a bandwidth.** It was one workgroup
+   over 25% contiguous keys. At the real density with real parallelism the read is
+   **90 GB/s**, 40% of the card's 227 GB/s stream rate. The gain over dense is **3.5x on
+   the read** (22.6 → 6.4 ms for the eight visits).
+2. **The staging gather is dead and measured dead.** Read 0.58 GB + write 0.58 GB + read
+   it back is 15.0 ms — worse than reading dense. Read the selected rows **in place,
+   indirectly inside the attention kernel**. That is also fewer bytes.
+3. **K/V interleaving is worth 1.53x.** One key as a 32 B aligned 160 B row (80 B K then
+   80 B V) is exactly 5 sectors, 100% used, one DRAM stream. Two separate 80 B planes are
+   3 sectors each (96 B fetched for 80 B used) and two streams 320 MB apart: 1.22 → 0.80 ms.
+   This is a cache-layout change, and the fused dense kernel already reads K and V of the
+   same chunk in one workgroup, so it costs the dense path nothing.
 
-\* the 5% row is a cache artifact, not a bandwidth: 36 MB of working set sits inside the
-96 MB Infinity Cache and all six reps hit it. The 11.34% set is 72.6 MB and does not.
+Density sweep, interleaved (the shape of the wall): 100% 137 GB/s, 50% 105, 25% 89,
+**11.34% 90**, 5% 261\*. \* the 5% row is a cache artifact — 36 MB fits in the 96 MB
+Infinity Cache; the 11.34% set is 72.6 MB and does not.
 
-Three findings, in the order they matter:
+## 2. The selector: right cost, wrong keys
 
-1. **The gather is not 34 GB/s.** The previous 34 GB/s figure was one workgroup over 25%
-   contiguous keys — a latency measurement. At the real density with real parallelism it is
-   **90 GB/s**, 40% of the card's 227 GB/s streaming rate. The brief's 150 GB/s gate is
-   **not met**, so the 4.5 ms attention projection is **not met** either: the honest number
-   is 6.4 ms for the read plus the scan.
-2. **The staging gather is the wrong design and is now measured as such.** Read 0.58 GB +
-   write 0.58 GB + read 0.58 GB is 15.0 ms/visit-set — worse than reading dense. The
-   win comes from reading the selected rows **in place, indirectly inside the attention
-   kernel**, with no staging buffer. That is also fewer bytes than the plan assumed.
-3. **K/V interleaving is worth 1.53x.** A key stored as one 160 B row (80 B K then 80 B V,
-   both 32 B aligned) reads as exactly 5 sectors, 100% useful, one DRAM stream. Two
-   separate 80 B planes read as 3 sectors each (96 B fetched for 80 B used) and split one
-   row into two streams 320 MB apart. 1.22 ms -> 0.80 ms. This is a cache-layout change,
-   not a kernel trick, and the fused dense kernel reads K and V for the same chunk in one
-   workgroup, so interleaving costs the dense path nothing.
+`attn-sparse sel` scores the pq88w sketch on the GPU: one LUT per query head (2048 entries
+from the whitened query), a per-head threshold from a 1/64 subsample found by 26 bisections,
+then one scan pass per KV head that scores all three query heads of a KV head from one 8-byte
+code and stream-compacts the union into chunk-ordered slots.
 
-## 2. Cost of the whole attention term at 500K, measured pieces
+| stage (per token, 24 heads, 129K keys) | ms |
+|---|---:|
+| LUT build (24 heads) | 0.06 |
+| thresholds (24 heads, subsample 1/64) | 0.06 |
+| scan (8 KV heads × 64 chunks) | 0.12 |
+| **union fraction produced** | **11.48%** (in-process top-f: 11.34%) |
 
-| term | measured | source |
-|---|---:|---|
-| sparse read, 8 visits, interleaved | **6.4 ms** | this doc, 0.80 ms/visit |
-| pq88w selector scan, 8 visits | 2.0 ms | `read-selector.md`, 32 MB/layer at 127 GB/s |
-| unpack + 3-head dot + V sum on 11.34% of the keys | ~0.3 ms | 11% of the dense kernel's ALU |
-| **total** | **~8.7 ms** | vs **20.3-22.5 ms** dense |
+At the true 500K geometry (codes tiled to 516,608 keys, `selb`): **4.4 ms for 8 layers**
+(53.5 GB/s of codes). The same 32 MB with the streaming pattern runs at **191-230 GB/s
+(0.14-0.17 ms)**, so the scan has a 3-4x kernel headroom that is not ALU, not LDS, not
+occupancy and not bytes — those were each measured and excluded (a no-LUT-gather variant is
+within 3%; dropping the LDS staging changes nothing; 4x more workgroups buys 15%).
 
-That is **-12 to -14 ms per token**, 1.6-1.7x on the attention term, and it is 0.7 ms over
-the <=8 ms gate. The gap is the scan, not the gather: a 4 B/key sketch (pq84w) is 1.0 ms
-instead of 2.0 and closes it. Recorded as the next lever, not as a ceiling.
+**The correctness check fails.** Feeding the GPU's selection into the trusted analyzer
+(`GPU_SEL=... attn-refine`) at the same 11.48% union gives **21.1% output error and cos
+0.966**, against **4.41% and 0.99865** for the in-process selection. The union *size* is
+right; the *keys* are not. One bug was found and fixed on the way (all tokens wrote into one
+`sel`/`cnt` buffer, so every token was scored with the last token's selection — that alone
+read 21.3% at an identical union), and at least one more remains. **Lesson: the union
+fraction is not a check on a selector. Only the analyzer's error, margin and p_tail are.**
 
-## 3. Decision margin: the sparse path sharpens, it does not hedge
+## 3. pq84w: measured, rejected
 
-The WHT investigation (`docs/kv-wht.md`) showed a change can improve reconstruction error and
-still lose QA because the winning key stops being decisive. That instrument is now in
-`attn-refine` (`row_stats` / `dense_stats`): for every configuration it reports attention
-entropy, top-10 mass, max probability and **top1-top2 margin**, each against the dense row of
+Halving the sketch to 4 B/key was the planned way to close the scan gap (2.0 → 1.0 ms).
+It does not hold quality:
+
+| sketch | union | out err | cos | margin/dense | p_tail | bytes/key |
+|---|---:|---:|---:|---:|---:|---:|
+| pq88w (8 bit, 8 B) | 11.35% | **4.412%** | 0.99865 | 1.743 | 0.101 | 18.2 |
+| **pq44w (4 bit, 4 B)** | 11.62% | **7.608%** | 0.99490 | **1.868** | 0.115 | 14.2 |
+| pq44w | 9.55% | 8.805% | 0.99339 | 2.092 | 0.127 | 12.9 |
+
+-72% worse output error at the same union. Rejected. Note the margin column: the 4-bit
+selector looks *better* on decision margin (1.868 vs 1.743) while being much worse on error.
+
+## 4. Decision margin: the instrument works, and it has a measured limitation
+
+The WHT investigation showed reconstruction error is not the gate: WHT reconstructed better
+on every metric and lost 3 QA points because it flattened attention. `attn-refine` now reports
+attention entropy, top-10 mass, max probability and top1-top2 margin against the dense row of
 the same query, next to error and bytes.
 
-| union | out err | cos | **margin / dense** | with tail item | maxp / dense | top10 / dense | p_tail | entropy |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| dense (reference) | - | 1.0 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 7.20 |
-| **11.35%** | **4.412%** | 0.99865 | **1.743** | **1.480** | 1.407 | 1.402 | **0.101** | 2.97 |
-| 13.35% | 3.898% | 0.99891 | 1.405 | 1.203 | 1.345 | 1.341 | 0.093 | - |
-| 15.11% | 3.518% | 0.99909 | 1.334 | 1.156 | 1.302 | 1.299 | 0.086 | - |
-| 20.84% | 2.580% | 0.99950 | 1.228 | 1.104 | 1.207 | 1.205 | 0.070 | - |
-| 29.29% | 1.719% | 0.99976 | 1.130 | 1.055 | 1.129 | 1.129 | 0.052 | - |
-| 37.02% | 1.216% | 0.99987 | 1.089 | 1.036 | 1.088 | 1.087 | 0.040 | - |
+| union | out err | cos | margin/dense | with tail item | maxp | top10 | p_tail |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| dense (reference) | - | 1.0 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 |
+| **11.35%** | **4.412%** | 0.99865 | **1.743** | **1.480** | 1.407 | 1.402 | **0.101** |
+| 13.35% | 3.898% | 0.99891 | 1.405 | 1.203 | 1.345 | 1.341 | 0.093 |
+| 15.11% | 3.518% | 0.99909 | 1.334 | 1.156 | 1.302 | 1.299 | 0.086 |
+| 20.84% | 2.580% | 0.99950 | 1.228 | 1.104 | 1.207 | 1.205 | 0.070 |
+| 37.02% | 1.216% | 0.99987 | 1.089 | 1.036 | 1.088 | 1.087 | 0.040 |
 
-**The margin does not collapse at 11.34%; it rises 74%.** Dropping the low-weight keys
-renormalises their mass onto the winner, so the row gets sharper, not flatter — the exact
-opposite of the WHT mechanism (maxp 0.1670 -> 0.1632, margin -3.2%). By the new gate
-("more than ~2% of the reference margin lost is suspect") every union tested passes with
-margin to spare.
+**Sparse selection sharpens the row instead of flattening it** — the opposite of WHT's
+mechanism (maxp 0.1670 → 0.1632, margin −3.2%). Dropping low-weight keys renormalises their
+mass onto the winner. Every union tested passes the "lose no more than ~2%" gate easily.
 
-What the margin instrument **cannot** see is the 10.1% of the mass the tail term replaces
-with a mean vector; that is `p_tail`, and it is the sparse path's real perturbation. Both
-numbers are therefore reported together from now on: margin (is the decision still
-decisive) and p_tail (how much of the answer is no longer keys). Error, bytes, margin,
-p_tail — four numbers, never fewer.
+**Limitation, measured:** margin cannot compare *selectors*, only *budgets of one selector*.
+pq44w scores a higher margin (1.868) than pq88w (1.743) while being 72% worse on error,
+because a worse selector drops more mass and sharpens more. Use margin to tune f; use error
+and the QA gate to choose a selector. `p_tail` (10.1% of the answer mass is a mean vector,
+not keys) is the sparse path's real perturbation and must be read beside the margin.
+
+## 5. Where the gates stand
+
+| gate | target | measured | status |
+|---|---|---|---|
+| output error vs dense | ≤4.5% | **4.412%** | pass |
+| margin vs dense | ≥0.98 | **1.743** | pass |
+| p_tail reported | - | 0.101 | pass |
+| bytes | ≤15% of 160 B/key | **18.2 B/key (11.35%)** | pass |
+| gather bandwidth | ≥150 GB/s | **90 GB/s** | under, but 3.5x better than dense |
+| attention term | ≤8 ms | **~10.8 ms** (6.4 read + 4.4 scan) | **not met** |
+| QA 16K, budget 32, fixed seed | ≥9/10 | not run | **not met / not attempted** |
+
+The attention term is 10.8 ms against 20.3-22.5 dense — still **−10 to −12 ms/token** — and
+it is 2.8 ms over the gate. Both open items are kernel work, not statistics: the selector's
+correctness, then its 3-4x headroom (the same bytes stream at 191-230 GB/s).
 
 ## Reproduction
 
 ```powershell
 cd C:\Users\kiash\inkling-500k\rust-engine
 cargo build --release --bin attn-sparse --bin attn-refine
-.\target\release\attn-sparse.exe gather          # stage 1: gather bandwidth
-$env:PHASE="eval"; $env:THREADS="8"; $env:CHUNKSZ="200000"; $env:LAMBDA="1.4"
-$env:ARMS="pq"; $env:FGRID="0.03,0.04,0.05,0.06,0.069,0.10,0.15,0.20"
-$env:OUTNAME="margin-glob"
+.\target\release\attn-sparse.exe gather          # the read: 90 GB/s, 6.4 ms/8 visits
+.\target\release\attn-sparse.exe selb            # scan at 500K geometry: 4.4 ms/8 layers
+$env:FRAC="0.05"; .\target\release\attn-sparse.exe sel     # the selection -> sel-gpu.bin
+# correctness of that selection against the trusted analyzer (currently FAILS: 21.1%)
+$env:PHASE="eval"; $env:THREADS="8"; $env:CHUNKSZ="200000"; $env:LAMBDA="1.4"; $env:ARMS="pq"
+$env:GPU_SEL="..\results\raw\sparse-gpu\sel-gpu.bin"; $env:OUTNAME="margin-gpusel"
 .\target\release\attn-refine.exe ..\results\raw\sparse-128k-final\dump ..\results\raw\refine
 ```

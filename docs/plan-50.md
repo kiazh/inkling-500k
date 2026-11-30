@@ -48,9 +48,13 @@ suggested, and the indirect in-place read wins **3.5×** over a staging buffer:
 | **interleaved, one thread per row** | **0.78** | **93.0** | **6.2** |
 | staging gather (read+write+read) | 1.88 | 77.1 r+w | 15.0 — **wrong design** |
 
-Pipeline: sparse read 6.4 + selector scan 2.0 + kernel work 0.3 = **~8.7 ms** against
-20.3–22.5 dense. **−12 to −14 ms**, 1.6–1.7× on the attention term, 0.7 ms over the ≤8 ms
-gate. The gap is the scan: a 4 B/key sketch (pq84w) is 1.0 ms instead of 2.0.
+CORRECTED 2026-11-30 by measurement: the scan is **4.4 ms, not 2.0** (the 2.0 was a
+projection at 127 GB/s; the kernel measures 53.5 GB/s at true 500K geometry), and **pq84w is
+rejected on error** — 7.61% at 11.62% union against pq88w's 4.41%, a 72% regression. So the
+attention term is **6.4 + 4.4 + 0.3 = ~11.1 ms**, still −10 to −12 ms/token against dense but
+**2.8 ms over the ≤8 ms gate**, and the gap is a kernel gap (the same 32 MB streams at
+191–230 GB/s), not a bytes gap. The GPU selector also fails its correctness check at this
+date (21.1% vs 4.41% at an identical union). See docs/kv-sparse-engine.md.
 
 And the sparse path **sharpens** attention rather than hedging it — margin **1.743× dense**,
 maxp 1.407×, top10 1.402×. The exact opposite of WHT's −3.2%. Its real perturbation is
@@ -189,7 +193,7 @@ age" instead of "He was twenty."
 
 | Item | Expected | Status |
 |---|---|---|
-| **Sparse KV in the engine** | attention 20.3 → ≤8 ms | building; gather BW decides |
+| **Sparse KV in the engine** | attention 20.3 -> <=8 ms | read 6.4 ms measured, scan 4.4 ms not yet correct, ~11.1 ms |
 | Barriers 1,875 → 800 | ~4 ms | in progress |
 | Expert pin on sampled trace | ~3.5 ms | validated, queued |
 | Dense GEMV e2e confirm | −3.1 ms | pending |
