@@ -4365,3 +4365,8 @@ which was 6.05% mean but a worse tail) and be gated on the QA pass count first.
 
 Raw: results/raw/wht/ (probe-q4-l5.log, wht-bench.log, seed-b32-base.score.txt,
 qa16k-wht-b0/b32.score.txt, prefill-q16wht.log).
+
+k06 is the clean example: baseline "He was twenty."; WHT "the novel does not state an
+exact age for him at that moment." A 4.23% mean output error does not guarantee the rank
+of a marginal key; the rotated q4 changes that key's score enough to lose the fact. The
+missing instrument is retrieval rank, not output MSE.
