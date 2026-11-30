@@ -8,6 +8,13 @@ the *same query regime* the selector is scored against, output error is **4.13-7
 (3.2-5.6x better than the key-covariance fit) and cos passes. The QA gate stays at 7/10
 with a different failure set. Raw logs: `results/raw/sel-gpu/`, `results/raw/sel-fit/`.
 
+**Section 10 corrects the summary numbers in the paragraph above.** The 4.13% doc
+error and the 4.37-7.00% answer errors were fitted on the same tokens they were
+audited on (in-sample for the audited token). On a disjoint holdout the doc query
+is **7.61%** and the answer queries are **4.40/5.03/6.92%**; the full mixture
+curve is 5.88-15.51% mean and **no alpha passes the 4.5% gate**. The 3-seed QA
+gate is measured nowhere yet: the GPU was held by a co-tenant (section 10.6).
+
 Frontier this builds on (`docs/refinekv-port.md`): pq88w at f=5% plus one `(k̄,v̄,count)` per
 KV head per layer, λ=1.4 — **4.412% output error at an exact union of 11.34%, 18.2 B/key**.
 The open question was never quality; it was whether 0.581 GB of scattered rows can be read
@@ -723,13 +730,14 @@ adjacent `a*-*.log.err` (the `.log` is stdout only).
 | 0.6 | 4.968 | 5.876 | **23.583** | 9.818 | 11.061 | 23.583 |
 | 0.7 | 5.003 | 6.339 | **23.656** | 11.825 | 11.706 | 23.656 |
 | 0.8 | 7.133 | 6.993 | 7.732 | 10.945 | 8.201 | 10.945 |
-| 0.9 | 5.896 | 7.669 | - | - | - | - |
+| 0.9 | 5.896 | 7.669 | 25.607 | 14.091 | 13.316 | 25.607 |
+| 1.0 (doc) | 7.609 | 11.831 | 25.217 | 17.383 | 15.510 | 25.217 |
 
 Unions are 11.8-13.6% of the pool, reported per row in the CSV; the comparison
-is at a fixed fraction, not at a matched union. The 0.9-1.0 rows are incomplete
-because a co-tenant took the GPU at 10:12 and did not release it (10.6). The 0.5
-through 0.8 rows are from the same driver pass and reproduce the earlier
-fresh-cache smoke.
+is at a fixed fraction, not at a matched union. The sweep completed at 10:44;
+all eleven alphas are measured. The 0.5-0.8 rows are from the same driver pass
+and reproduce the earlier fresh-cache smoke; the alpha=1.0 row is the held-out
+doc endpoint (doc token 0 excluded from its fit).
 
 The doc column is the warning: 21.008 (alpha 0), 6.138 (0.1), 12.633 (0.2),
 5.006 (0.3). The document query's error does not fall monotonically with doc
@@ -758,9 +766,10 @@ Alpha=0.8 then recovers to **7.732%** on the same query (doc-t0 7.133%), so the
 23.583 (0.6), 23.656 (0.7), 7.732 (0.8). The doc sequence is 21.008, 6.138,
 12.633, 5.006, 5.125, 4.750, 4.968, 5.003, 7.133. Neither is a function of
 alpha in any smooth sense. The stable statement is the endpoint one: the matched
-answer metric is best for answers (4.402/5.031/6.915) and the matched doc metric
-is best for docs (4.13), and no measured interpolation beats either on its own
-regime.
+answer metric is best for answers (4.402/5.031/6.915); the matched doc metric's
+held-out doc number is 7.609, and the best measured doc number is the alpha=0.5
+mixture at 4.750, whose ans-t3000 is 23.527. No measured state is good on both
+regimes.
 
 **Gate arithmetic, measured, no projection about the missing rows.** A 4.5%
 mean over the four queries requires the four errors to sum to <=18.0. For each
@@ -777,12 +786,15 @@ measured alpha, the first three queries already sum to:
 | 0.6 | 34.427 | -16.427 (impossible) |
 | 0.7 | 34.998 | -16.998 (impossible) |
 | 0.8 | 21.858 | -3.858 (impossible) |
+| 0.9 | 39.172 | -21.172 (impossible) |
+| 1.0 | 44.657 | -26.657 (impossible) |
 
-Every observed ans-t4000 is 6.915-9.138. For alpha=0.1 and 0.3 the missing
-fourth row would have to be under 1.7%, which no answer query in this audit has
-ever produced (the best is 3.806, ans-t5000, a different query); alpha=0.4's
-fourth row measured 8.647, and for alpha=0 and 0.2 the sum is already over 18
-before the fourth query. So **every measured
+Every observed ans-t4000 is 6.915-17.383. For alpha=0.1 and 0.3 the first-three
+sum leaves room only if the fourth row were under 1.7%, which no answer query in
+this audit has ever produced (the best is 3.806, ans-t5000, a different query);
+the measured fourth rows are 7.192 and 9.289. Alpha=0.4's fourth row measured
+8.647, and for alpha=0, 0.2 and 0.5-1.0 the sum is already over 18 before the
+fourth query. So **every measured
 alpha fails the mean gate on the measured queries alone**, and the failure is
 not a missing-data artifact. The smallest worst-query value among the fully
 measured rows is 7.192% at alpha=0.1; the alpha=0 endpoint's worst is 21.008%,
@@ -810,16 +822,18 @@ other, and the regime it loses on is the one that fails the gate. An unmeasured
 alpha could in principle reverse that direction, but the burden is on it: the
 matched metric is the best measured point on both target queries.
 
-The diagonal is the per-visit choice. Its doc side is 4.13% (the matched
-measurement in 9.3, in-sample for that token) and its answer side is the
-alpha=0 row above: 4.402, 5.031, 6.915. A projected diagonal mean over these
-four queries is (4.13+4.402+5.031+6.915)/4 = **5.12%**, worst **6.915%**. That
-is a projection, not a held-out measurement: the alpha=1 doc row is blocked. It
-is above both the 4.5 mean and the 5 worst bound. No measured mixture point
-beats the per-regime metric on either regime: the best doc number is still the
-doc metric's own 4.13, and the best answer numbers are the answer metric's own
-4.402/5.031/6.915. The mixture is a trade, and at these points it is a losing
-one.
+The diagonal is the per-visit choice, and the full sweep makes it measured for
+this query set: doc-t0 uses alpha=1.0 (**7.609%**) and the three answer queries
+use alpha=0.0 (4.402, 5.031, 6.915). Mean = (7.609 + 4.402 + 5.031 + 6.915)/4 =
+**5.989%**, worst **7.609%**. That is above both the 4.5 mean and the 5
+worst-case bound. The prior 4.13% doc number in 9.3 was in-sample (doc token 0
+was in its fit) and does not survive a one-token holdout: the same query, held
+out, is 7.609%. The held-out doc metric still beats the answer metric on a doc
+query (7.609 vs 21.008), but by 2.8x, not 5x. On the doc side the best measured
+point is the alpha=0.5 mixture at 4.750, but that state's ans-t3000 is 23.527.
+There is no measured state that is good on both regimes. The per-visit diagonal
+is the best *matched* combination, and it still fails the gate by 1.49 points on
+the mean and 2.61 on the worst query.
 
 ### 10.4 The 4x fit sensitivity, and why one curve is not a smooth function
 
@@ -887,10 +901,13 @@ The protocol is written before the numbers in `scripts/sel-mix-qa3.ps1`:
 held the GPU from 10:12 with `INKLING_BANK_GB=0.8`, cold 390-399 MB/token, and
 was on its first question at ~20 min when this section was written. The GPU
 counter showed 90% utilization by that PID. Killing a co-tenant is not allowed;
-starting a second 4 GB allocation beside it is how runs get corrupted. The
-driver was left armed with a 6-hour wait (`-WaitMinutes 360`), so it starts on
-the next quiet window and writes `results/raw/sel-mix/qa3/`. Until that exists,
-the flag decision is unchanged: **`--sel-gpu` stays off by default**.
+starting a second 4 GB allocation beside it is how runs get corrupted. A later
+attempt by this driver caught a gap, and a 500K co-tenant started in the same
+second: the dense arm failed with `allocate 119439360 B ... in use 9.68 GB`. The
+driver was stopped rather than retry into the same race. The sibling then
+queued `after-sweep.ps1` (a one-seed 500K frac sweep and QA), which owns the
+card next. Until a clean run exists, the flag decision is unchanged:
+**`--sel-gpu` stays off by default**.
 
 Resume:
 
@@ -901,16 +918,16 @@ pwsh -NoProfile -File scripts\sel-mix-qa3.ps1 -Tag qa3 -WaitMinutes 360
 ### 10.7 What is measured, what is projected, what is blocked
 
 - **Measured:** the mixture exists and is auditable; the 10.2 token split and
-  HS matrix; the alpha=0/0.1/0.2 curve above; the alpha=0.5 control; the 4x
-  fit sensitivity.
-- **Projected:** the per-visit diagonal (5.12 mean, 6.915 worst) uses the
-  prior matched doc 4.13 and the measured alpha=0 answer row; the alpha=1 doc
-  row is blocked. It is labelled projected in 10.3.
-- **Blocked:** the rest of the alpha curve, the 6-doc-query extension, and the
-  3-seed QA gate. The co-tenant is the cause, not the method.
+  HS matrix; the full alpha=0-1.0 curve (11 alphas, 44 audits); the measured
+  per-visit diagonal (5.989 mean, 7.609 worst); the 4x fit sensitivity; the
+  answer-side gate arithmetic.
+- **Projected:** none of the gate numbers. The union lever (10.7's last bullet)
+  is a next measurement, not a projected result.
+- **Blocked:** the 3-seed 16K QA gate and the 6-doc-query extension. The GPU is
+  held by a sibling session's after-sweep chain (a one-seed 500K frac sweep and
+  QA), not by this experiment. The 16K driver is armed but not running.
 - **Next quality lever, not the mixture:** at alpha=0 the two target queries
   are 5.031 and 6.915 at unions 11.98% and 12.98%. A larger `--sel-frac` buys
   precision for bytes; the selector at a 15-18% union still reads 82-85% fewer
-  KV bytes than dense. That sweep is the next measurement, and it is cheaper
-  than another metric family.
+  KV bytes than dense. That sweep is running in the sibling chain, not here.
 
