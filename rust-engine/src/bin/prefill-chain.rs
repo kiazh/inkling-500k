@@ -1005,8 +1005,9 @@ impl MatGpu {
         let w = buf(gpu, mat.packed.len() as u64)?;
         gpu.upload(&w, &mat.packed)?;
         if std::env::var("INKLING_MAT_LOG").is_ok() {
-            eprintln!("mat {:<14} {}x{:<5} {:8.3} MB", name, mat.n_rows, mat.k,
-                mat.packed.len() as f64 / 1e6);
+            eprintln!("mat {:<14} {}x{:<5} {:8.3} MB  memtype {} device_local {}",
+                name, mat.n_rows, mat.k, mat.packed.len() as f64 / 1e6,
+                w.memtype, w.device_local);
         }
         let spv = match mat.ty {
             TYPE_Q8 => GEMM_Q8_SPV,

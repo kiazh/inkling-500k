@@ -848,6 +848,8 @@ command-buffer copies that cross the host-visible boundary, and
   `create_buffer(.., host=false)`; that branch (`gpu.rs:233-236`) demands
   `DEVICE_LOCAL` and has no host fallback. The weight and its GEMV pipe are
   built together and stored in `chain.layers[il].q/k/v/...`.
+  Measured, not just read: all **392** `MatGpu` allocations print
+  `memtype 0 device_local true` under `INKLING_MAT_LOG` (`matlog.err`).
 - `build_dense` (`serve-500k.rs:1934`) allocates **no weights**: it binds a
   `DMat` pipe to `m._w` for each matrix and fills `dvs[physical_layer]`.
   Measured: `dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls`.

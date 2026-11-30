@@ -61,6 +61,10 @@ pub struct Buf {
     /// store, the x0/logits mailboxes). A command-buffer copy out of one of
     /// these is a PCIe transfer even though no upload() call is involved.
     pub host: bool,
+    /// Chosen Vulkan memory type and whether it carries DEVICE_LOCAL. Printed
+    /// per MatGpu so a residency claim names the heap the bytes landed in.
+    pub memtype: u32,
+    pub device_local: bool,
 }
 
 pub struct Pipe {
@@ -282,7 +286,10 @@ impl Gpu {
         } else {
             DEVICE_LOCAL_BYTES.fetch_add(req.size, Ordering::Relaxed);
         }
-        Ok(Buf { buffer, memory, size, host })
+        let device_local = self.mem_props.memory_types[idx as usize]
+            .property_flags
+            .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL);
+        Ok(Buf { buffer, memory, size, host, memtype: idx as u32, device_local })
     }
 
     pub fn destroy_buffer(&self, b: &Buf) {

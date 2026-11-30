@@ -3,400 +3,400 @@ answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] t
 == serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     5.861 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     4.866 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     1.954 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat dynk           32x2304     0.295 MB
-mat dynv           32x2304     0.295 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat dynk           32x2304     0.295 MB
-mat dynv           32x2304     0.295 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     5.861 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     7.963 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     7.963 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     5.861 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     1.954 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     5.861 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     4.866 MB
-mat k              1024x2304     1.954 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     5.861 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     5.861 MB
-mat k              1024x2304     2.654 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     7.963 MB
-mat gate           3072x2304     5.861 MB
-mat rel            384x2304     0.995 MB
-mat sink           24x2304     0.221 MB
-mat dynk           32x2304     0.295 MB
-mat dynv           32x2304     0.295 MB
-mat router         128x2304     1.180 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat ctrl_down_cur  64x2304     0.590 MB
-mat ctrl_down_msg  64x2304     0.590 MB
-mat ctrl_gain      2304x64       0.590 MB
-mat ctrl_forget    2304x64       0.590 MB
-mat q              3072x2304     3.981 MB
-mat k              1024x2304     1.622 MB
-mat v              1024x2304     2.654 MB
-mat o              2304x3072     5.861 MB
-mat gate           3072x2304     4.866 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     3.981 MB
-mat k              1024x2304     1.622 MB
-mat v              1024x2304     1.954 MB
-mat o              2304x3072     4.866 MB
-mat gate           3072x2304     3.981 MB
-mat rel            384x2304     0.733 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     2.765 MB
-mat k              1024x2304     1.327 MB
-mat v              1024x2304     1.622 MB
-mat o              2304x3072     4.866 MB
-mat gate           3072x2304     3.981 MB
-mat rel            384x2304     0.608 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     2.765 MB
-mat k              1024x2304     1.327 MB
-mat v              1024x2304     1.622 MB
-mat o              2304x3072     4.866 MB
-mat gate           3072x2304     3.981 MB
-mat rel            384x2304     0.498 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     2.765 MB
-mat k              1024x2304     1.327 MB
-mat v              1024x2304     1.622 MB
-mat o              2304x3072     4.866 MB
-mat gate           3072x2304     3.981 MB
-mat rel            384x2304     0.498 MB
-mat sink           24x2304     0.221 MB
-mat router         128x2304     1.180 MB
-mat q              3072x2304     3.981 MB
-mat k              1024x2304     1.622 MB
-mat v              1024x2304     1.622 MB
-mat o              2304x3072     4.866 MB
-mat gate           3072x2304     3.981 MB
-mat rel            384x2304     0.498 MB
-mat sink           24x2304     0.221 MB
-mat dynk           32x2304     0.295 MB
-mat dynv           32x2304     0.295 MB
-mat router         128x2304     1.180 MB
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     5.861 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     4.866 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     1.954 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat dynk           32x2304     0.295 MB  memtype 0 device_local true
+mat dynv           32x2304     0.295 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat dynk           32x2304     0.295 MB  memtype 0 device_local true
+mat dynv           32x2304     0.295 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     5.861 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     7.963 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     7.963 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     5.861 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     1.954 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     5.861 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     4.866 MB  memtype 0 device_local true
+mat k              1024x2304     1.954 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     5.861 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     5.861 MB  memtype 0 device_local true
+mat k              1024x2304     2.654 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     7.963 MB  memtype 0 device_local true
+mat gate           3072x2304     5.861 MB  memtype 0 device_local true
+mat rel            384x2304     0.995 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat dynk           32x2304     0.295 MB  memtype 0 device_local true
+mat dynv           32x2304     0.295 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_down_cur  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_down_msg  64x2304     0.590 MB  memtype 0 device_local true
+mat ctrl_gain      2304x64       0.590 MB  memtype 0 device_local true
+mat ctrl_forget    2304x64       0.590 MB  memtype 0 device_local true
+mat q              3072x2304     3.981 MB  memtype 0 device_local true
+mat k              1024x2304     1.622 MB  memtype 0 device_local true
+mat v              1024x2304     2.654 MB  memtype 0 device_local true
+mat o              2304x3072     5.861 MB  memtype 0 device_local true
+mat gate           3072x2304     4.866 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     3.981 MB  memtype 0 device_local true
+mat k              1024x2304     1.622 MB  memtype 0 device_local true
+mat v              1024x2304     1.954 MB  memtype 0 device_local true
+mat o              2304x3072     4.866 MB  memtype 0 device_local true
+mat gate           3072x2304     3.981 MB  memtype 0 device_local true
+mat rel            384x2304     0.733 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     2.765 MB  memtype 0 device_local true
+mat k              1024x2304     1.327 MB  memtype 0 device_local true
+mat v              1024x2304     1.622 MB  memtype 0 device_local true
+mat o              2304x3072     4.866 MB  memtype 0 device_local true
+mat gate           3072x2304     3.981 MB  memtype 0 device_local true
+mat rel            384x2304     0.608 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     2.765 MB  memtype 0 device_local true
+mat k              1024x2304     1.327 MB  memtype 0 device_local true
+mat v              1024x2304     1.622 MB  memtype 0 device_local true
+mat o              2304x3072     4.866 MB  memtype 0 device_local true
+mat gate           3072x2304     3.981 MB  memtype 0 device_local true
+mat rel            384x2304     0.498 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     2.765 MB  memtype 0 device_local true
+mat k              1024x2304     1.327 MB  memtype 0 device_local true
+mat v              1024x2304     1.622 MB  memtype 0 device_local true
+mat o              2304x3072     4.866 MB  memtype 0 device_local true
+mat gate           3072x2304     3.981 MB  memtype 0 device_local true
+mat rel            384x2304     0.498 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
+mat q              3072x2304     3.981 MB  memtype 0 device_local true
+mat k              1024x2304     1.622 MB  memtype 0 device_local true
+mat v              1024x2304     1.622 MB  memtype 0 device_local true
+mat o              2304x3072     4.866 MB  memtype 0 device_local true
+mat gate           3072x2304     3.981 MB  memtype 0 device_local true
+mat rel            384x2304     0.498 MB  memtype 0 device_local true
+mat sink           24x2304     0.221 MB  memtype 0 device_local true
+mat dynk           32x2304     0.295 MB  memtype 0 device_local true
+mat dynv           32x2304     0.295 MB  memtype 0 device_local true
+mat router         128x2304     1.180 MB  memtype 0 device_local true
   chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
-  chain ready 3.0 s, allocated 3.96 GB
+  chain ready 3.3 s, allocated 3.96 GB
   bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
   bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
   bank: 4 / 24 layers, host store 0.57 GB, 2 s
