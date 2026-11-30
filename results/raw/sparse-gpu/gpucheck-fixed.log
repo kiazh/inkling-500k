@@ -24,14 +24,10 @@ dump n=129083 ; gpu n=129083 ch=64 n_chunks=64 frac=0.055000003 ; emulator frac=
   head 22  max|lut diff| 9.537e-7  |mdot diff| 7.153e-7  thr gpu 2.763928 emu 2.763927 (d 9.537e-7)
   head 23  max|lut diff| 1.192e-6  |mdot diff| 5.960e-7  thr gpu 4.240648 emu 4.240648 (d 0.000e0)
 stage 1 LUT: worst |diff| 2.384e-6 at head 8; mdot worst 9.537e-6 at head 9; thr worst 9.537e-6 at head 9
-  cnt mismatch kv 1 chunk 0: gpu 255 emu 2048
-  cnt mismatch kv 1 chunk 1: gpu 288 emu 2048
-  cnt mismatch kv 1 chunk 2: gpu 229 emu 2048
-  cnt mismatch kv 1 chunk 3: gpu 266 emu 2048
-  cnt mismatch kv 1 chunk 4: gpu 217 emu 2048
-  cnt mismatch kv 1 chunk 5: gpu 243 emu 2048
-  cnt mismatch kv 1 chunk 6: gpu 243 emu 2048
-  cnt mismatch kv 1 chunk 7: gpu 239 emu 2048
-stage 2 counts: 448 of 512 (kv,chunk) cells differ
+  cnt mismatch kv 1 chunk 27: gpu 275 emu 276
+  cnt mismatch kv 2 chunk 37: gpu 282 emu 281
+  cnt mismatch kv 5 chunk 36: gpu 369 emu 368
+  cnt mismatch kv 7 chunk 22: gpu 432 emu 431
+stage 2 counts: 4 of 512 (kv,chunk) cells differ
 stage 3 kv 0: gpu 17999 emu 17999 inter 17999
 stage 3 kv 1: gpu 15521 emu 15522 inter 15521

@@ -612,15 +612,17 @@ fn gpucheck_cmd(dir: &str, pqp: &str, dbg: &str, t: usize, v: Hyp, stride: usize
     }
     println!("stage 1 LUT: worst |diff| {:.3e} at head {}; mdot worst {:.3e} at head {}; thr worst {:.3e} at head {}",
         worst_lut.0, worst_lut.1, worst_md.0, worst_md.1, worst_thr.0, worst_thr.1);
-    for j3 in 0..3 {
-        mds[j3] = kernel_lut(&pq, &d, t, j3, v, &mut luts[j3 * 2049..][..2048]);
-        thr[j3] = threshold(&pq, &d, t, j3, stride, frac, v);
-    }
 
-    // stage 2: per-chunk counts, KV head by KV head
+    // stage 2: per-chunk counts, KV head by KV head (thresholds are per head,
+    // so they must be rebuilt for each KV head, not reused from kv 0)
     let mut cnt_bad = 0usize;
     let mut cnt_show = 0usize;
     for kv in 0..NKV {
+        for j3 in 0..3 {
+            let head = kv * 3 + j3;
+            mds[j3] = kernel_lut(&pq, &d, t, head, v, &mut luts[j3 * 2049..][..2048]);
+            thr[j3] = threshold(&pq, &d, t, head, stride, frac, v);
+        }
         for c in 0..gpu_ch {
             let start = c * CHUNK;
             let end = (start + CHUNK).min(n);
