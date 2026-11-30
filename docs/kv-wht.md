@@ -259,8 +259,8 @@ project should keep:
 | direct q4 | 5.26% | 18.57 | **9/10** |
 | **WHT q4** | **4.23%** | **14.50** | **6/10** |
 
-WHT wins on mean, p99, worst pair, and 24/24 heads (4.23 vs 5.26 engine probe; the
-f16-dump analyzer's own 2304-pair run is 5.44 direct vs 4.23 WHT). No implementation bug:
+WHT wins on mean, p99, worst pair, and 24/24 heads (4.23 vs 5.26 on the engine probe;
+the f16-dump analyzer's own 2304-pair run is 8.14 direct vs 5.44 WHT). No implementation bug:
 cache == `q4(f32 K/V)` to 2 bytes, `dattn` == CPU q4 attention at 1.8e-4, cos 1.0; the
 f16 transform is 0 bit flips at f64 and 0.056% at 1 f16 ulp at f32. The answer changed:
 baseline k06 **"He was twenty."**; WHT k06 **"the novel does not state an exact age."**
