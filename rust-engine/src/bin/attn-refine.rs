@@ -34,7 +34,6 @@ const NQ: usize = 128;
 const NH: usize = 24;
 const NKV: usize = 8;
 const DIM: usize = 128;
-const CHUNK: usize = 32;
 
 // ---- cost model: the project's official 500K accounting ----
 // dense q4 KV = 4.608 GB/token = 8 visits x 500K keys x 8 heads x 144 B.
@@ -48,7 +47,6 @@ const NONKV_MS: f64 = 39.6;
 
 // chunk record: 256 + 256 + 6 + 1 = 519 -> 520 B
 const CHUNK_BYTES: f64 = 520.0;
-const CENT_B_KEY: f64 = CHUNK_BYTES / CHUNK as f64; // 16.25
 
 // ---------------- io ----------------
 fn read_f32(path: &str) -> Vec<f32> {
@@ -698,7 +696,6 @@ impl Ser {
 
 struct Scratch {
     chunk: usize,
-    nch: usize,
     gstride: usize,
     fit: bool,
     gsum: Vec<f32>,
@@ -743,7 +740,6 @@ impl Scratch {
         let gstride = nch;
         Scratch {
             chunk,
-            nch,
             gstride,
             fit: false,
             gsum: vec![0.0; NKV * 3 * gstride],
@@ -1363,6 +1359,7 @@ fn add_key(d: &Dump, sc: &mut Scratch, kv: usize, j: usize) {
         sc.rw[j3][c] += sc.w[j3][j];
     }
 }
+
 
 
 
