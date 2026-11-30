@@ -1,0 +1,8 @@
+2026-11-29T15:09:03.9692528-05:00 idle; waiting 90 s for a stable window
+2026-11-29T15:10:34.0942284-05:00 busy: prefill-chain:15892
+2026-11-29T15:10:54.1909561-05:00 busy: prefill-chain:15892
+2026-11-29T15:11:14.2156230-05:00 busy: prefill-chain:15892
+2026-11-29T15:11:34.2374663-05:00 idle; waiting 90 s for a stable window
+2026-11-29T15:13:04.2517488-05:00 claimed C:\Users\kiash\inkling-500k\.gpu-owner-decode-nanfix-final-ctx64
+2026-11-29T15:13:31.1569611-05:00 exit 0 in 21.9 s -> C:\Users\kiash\inkling-500k\results\raw\decode\nanfix-final-ctx64.err
+2026-11-29T15:13:31.1845883-05:00 released C:\Users\kiash\inkling-500k\.gpu-owner-decode-nanfix-final-ctx64

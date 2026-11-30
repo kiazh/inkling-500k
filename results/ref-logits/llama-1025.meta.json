@@ -1,0 +1,21 @@
+{
+  "model": "models\\Inkling-2-Mini-UD-IQ2_XXS.gguf",
+  "model_sha256": "2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544",
+  "ids_file": "results\\ref-logits\\prompt-1025.ids",
+  "n_tokens": 1025,
+  "n_vocab": 200058,
+  "n_threads": 12,
+  "n_ctx": 1025,
+  "n_batch": 1025,
+  "n_ubatch": 1025,
+  "flash_attn": "auto",
+  "logit_min": -9.42600918,
+  "logit_max": 28.6638031,
+  "n_nan": 0,
+  "n_inf": 0,
+  "argmax_id": 68014,
+  "argmax_logit": 28.6638031,
+  "argmax_text": "ĊĊ",
+  "system_info": "CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | ",
+  "final_logit_softcapping": 30.0
+}

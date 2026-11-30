@@ -1,0 +1,25 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 499995 (first 371 last 13)
+loading 24 layer specs ...
+  decode geometry from c30: max_keys 500507 (not the --ctx default 32768)
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 6.42 s
+  device memory in use: 3.96 GB
+== decode 1 tokens at ctx 64 from c30 (max_keys 500507) ==
+  ckpt l5 history: hist_k nan=0/3072 inf=0  hist_v nan=0/3072 inf=0  hist_post nan=0/6912 inf=0  hist_ffn nan=0/6912 inf=0
+  state after zero_state: x0 nan=0/2304 [-5.243,15.193]  prev nan=0/2304 [0.000,0.000]  b0 nan=0/2304 [0.000,0.000]  b1 nan=0/2304 [0.000,0.000]  b2 nan=0/2304 [0.000,0.000]
+  state after run_chunk: x0 nan=0/2304 [-5.243,15.193]  prev nan=0/2304 [-24.488,35.280]  b0 nan=0/2304 [-82.271,171.748]  b1 nan=0/2304 [-53.881,110.279]  b2 nan=0/2304 [-82.659,150.212]
+  decode   0: tok 186501 GPU    384.2 ms wall   2493.4 ms (0.40 tok/s)
+  logits top5: 186501:27.6273 220:26.0607 82:25.1005 149876:24.7681 198:24.6856
+  head: outmix nan=0/2304 inf=0 [-9.475,12.458]  resq nan=0/2304 inf=0 [-1.590,4.196]  finaln nan=0/2304 inf=0 [-45.424,34.541]  rawlogits nan=0/200058 inf=0 [-13.391,47.849]
+  raw nan 0 inf 0 min -13.391 max 47.849 med 2.158 | top8 finite id:raw/capped 186501:47.849/27.627 220:39.832/26.061 82:36.301/25.101 149876:35.225/24.768 198:34.968/24.686 150080:34.220/24.439 152578:33.494/24.190 25:33.412/24.161
+  first nan ids: []
+  finaln nan 0/2304 min -45.4239 max 34.5413
+== decode 1 tokens: 2.5 s = 0.40 tok/s ==

@@ -1608,11 +1608,9 @@ struct LayerGpu {
     p_norm_q: Pipe,
     p_norm_k: Pipe,
     p_norm_v: Pipe,
-    p_norm_swa: Pipe,
     p_norm_qc: Pipe,
     p_norm_kc: Pipe,
     p_norm_vc: Pipe,
-    p_norm_swac: Pipe,
     p_head_q: Pipe,
     p_head_r: Pipe,
     p_head_k: Pipe,
@@ -1661,13 +1659,15 @@ struct LayerGpu {
 
 impl LayerGpu {
     fn new(gpu: &Gpu, spec: &Spec, acts: &Acts, m: usize, max_keys: usize, cache_keys: usize, eps: f32, cap_q: f32, cap_r: f32, resident_ffn: bool) -> Result<Self> {
-        let q = MatGpu::new(gpu, &spec.q, if spec.is_swa { &acts.dnorm } else { &acts.dnq }, &acts.dq, &acts.dummy)?;
-        let k = MatGpu::new(gpu, &spec.k, if spec.is_swa { &acts.dnorm } else { &acts.dnk }, &acts.dk, &acts.dummy)?;
-        let v = MatGpu::new(gpu, &spec.v, if spec.is_swa { &acts.dnorm } else { &acts.dnv }, &acts.dv, &acts.dummy)?;
+        // Q, K and V each read their own control output (llama inkling2.cpp:330-340).
+        // dnorm aliases dnq, so the Q plane is the same buffer as before.
+        let q = MatGpu::new(gpu, &spec.q, &acts.dnorm, &acts.dq, &acts.dummy)?;
+        let k = MatGpu::new(gpu, &spec.k, &acts.dnk, &acts.dk, &acts.dummy)?;
+        let v = MatGpu::new(gpu, &spec.v, &acts.dnv, &acts.dv, &acts.dummy)?;
         let o = MatGpu::new(gpu, &spec.o, &acts.dgated, &acts.do_, &acts.dummy)?;
-        let gate = MatGpu::new(gpu, &spec.gate, if spec.is_swa { &acts.dnorm } else { &acts.dnq }, &acts.dgate, &acts.dummy)?;
-        let rel = MatGpu::new(gpu, &spec.rel, if spec.is_swa { &acts.dnorm } else { &acts.dnq }, &acts.dr, &acts.dummy)?;
-        let sink = MatGpu::new(gpu, &spec.sink, if spec.is_swa { &acts.dnorm } else { &acts.dnq }, &acts.dsink, &acts.dummy)?;
+        let gate = MatGpu::new(gpu, &spec.gate, &acts.dnorm, &acts.dgate, &acts.dummy)?;
+        let rel = MatGpu::new(gpu, &spec.rel, &acts.dnorm, &acts.dr, &acts.dummy)?;
+        let sink = MatGpu::new(gpu, &spec.sink, &acts.dnorm, &acts.dsink, &acts.dummy)?;
         let dynk = match &spec.dynk {
             Some(mm) => Some(MatGpu::new(gpu, mm, &acts.dnk, &acts.ddynk, &acts.dummy)?),
             None => None,
@@ -1705,17 +1705,15 @@ impl LayerGpu {
         gpu.bind(&p_norm_k, &[mix_src, &norm_w_k, &acts.dnk]);
         let p_norm_v = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_v, &[mix_src, &norm_w_v, &acts.dnv]);
-        // SWA uses one normed input for Q/K/V; the GEMMs were bound to dnorm.
-        let p_norm_swa = gpu.pipe(RMS_W_SPV, 3, 12)?;
-        gpu.bind(&p_norm_swa, &[mix_src, &norm_w_q, &acts.dnorm]);
+        // The three control outputs land in dnq/dnk/dnv (CtrlGpu::apply 0..3), so
+        // the controlled norm is in-place on the same three planes for SWA and
+        // global layers alike (llama inkling2.cpp:330-340).
         let p_norm_qc = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_qc, &[&acts.dnq, &norm_w_q, &acts.dnq]);
         let p_norm_kc = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_kc, &[&acts.dnk, &norm_w_k, &acts.dnk]);
         let p_norm_vc = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm_vc, &[&acts.dnv, &norm_w_v, &acts.dnv]);
-        let p_norm_swac = gpu.pipe(RMS_W_SPV, 3, 12)?;
-        gpu.bind(&p_norm_swac, &[&acts.dnq, &norm_w_q, &acts.dnq]);
 
         let p_head_q = gpu.pipe(HEAD_ROWS_SPV, 3, 20)?;
         gpu.bind(&p_head_q, &[&acts.dq, &q_clip, &acts.dqc]);
@@ -1903,8 +1901,8 @@ impl LayerGpu {
             il: spec.il, is_swa: spec.is_swa,
             window: if spec.is_swa { SWA } else { 0 },
             q, k, v, o, gate, rel, sink, dynk, dynv,
-            p_norm_q, p_norm_k, p_norm_v, p_norm_swa,
-            p_norm_qc, p_norm_kc, p_norm_vc, p_norm_swac,
+            p_norm_q, p_norm_k, p_norm_v,
+            p_norm_qc, p_norm_kc, p_norm_vc,
             p_head_q, p_head_r, p_head_k, p_head_v,
             p_conv_k, p_conv_v, p_conv_post,
             p_append_k, p_append_v, p_attn, p_attn1, p_wcopy, p_sigmul, p_mix,
@@ -1999,11 +1997,11 @@ impl LayerGpu {
     }
 
     fn record_pre_rest(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, m: usize, q0: usize, max_keys: usize, ctl: bool, ring: bool, kv_ro: bool) {
-        if self.is_swa {
-            let rp = RmsPush { n: 2304, eps: self.eps, row0: 0 };
-            let p = if ctl { &self.p_norm_swac } else { &self.p_norm_swa };
-            gpu.dispatch(cmd, p, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
-        } else if ctl {
+        if ctl {
+            // record_ctrl(0..3) already wrote the three control outputs to dnq,
+            // dnk and dnv, one per query/key/value controller. Normalise each in
+            // place with the attention norm: llama inkling2.cpp:330-340 gives a
+            // SWA layer three different normed inputs in a looped pass.
             let rp = RmsPush { n: 2304, eps: self.eps, row0: 0 };
             gpu.dispatch(cmd, &self.p_norm_qc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
             if !kv_ro {
@@ -2011,7 +2009,10 @@ impl LayerGpu {
                 gpu.dispatch(cmd, &self.p_norm_vc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
             }
         } else {
-            for (p, row0) in [(&self.p_norm_q, 0u32), (&self.p_norm_k, m as u32), (&self.p_norm_v, 2 * m as u32)] {
+            // SWA mixes a single plane; Q, K and V all normalise it (llama
+            // inkling2.cpp:326,341-343), so their row offsets are all zero.
+            let rows = if self.is_swa { [0u32; 3] } else { [0, m as u32, 2 * m as u32] };
+            for (p, row0) in [(&self.p_norm_q, rows[0]), (&self.p_norm_k, rows[1]), (&self.p_norm_v, rows[2])] {
                 if kv_ro && row0 != 0 { continue; }
                 let rp = RmsPush { n: 2304, eps: self.eps, row0 };
                 gpu.dispatch(cmd, p, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
@@ -2214,7 +2215,10 @@ impl LayerGpu {
         gpu.dispatch(cmd, msg_pipe, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
         gpu.barrier(cmd);
         if j < 3 {
-            gpu.cmd_copy(cmd, &acts.dmix, (j * m * 2304 * 4) as u64, &acts.dfin, 0, (m * 2304 * 4) as u64);
+            // SWA mixes one plane and every control starts from it (llama
+            // inkling2.cpp:326); the global layers mix one plane per control.
+            let row = if self.is_swa { 0 } else { j };
+            gpu.cmd_copy(cmd, &acts.dmix, (row * m * 2304 * 4) as u64, &acts.dfin, 0, (m * 2304 * 4) as u64);
             gpu.barrier(cmd);
         }
         let pp = PairInvPush { n: 2304, n_tokens: m as u32, eps: self.eps };
@@ -2922,10 +2926,16 @@ fn cpu_chain(
                     depth_mix_cpu(&states, qv, eps)
                 }).collect()
             };
+            // SWA mixes one plane and every control starts from it, so Q, K and
+            // V each carry their own controlled copy (llama inkling2.cpp:326,333).
+            if sp.is_swa {
+                let p0 = planes[0].clone();
+                planes = vec![p0.clone(), p0.clone(), p0];
+            }
             if let Some(vs) = visit {
                 if let Some(cs) = vs.ctrl {
                     if cs.pass > 0 && li > 0 {
-                        let js = if sp.is_swa { 1 } else { sp.nq };
+                        let js = planes.len();
                         let ba = &cs.bank_a[t * 2304..(t + 1) * 2304];
                         let bb = &cs.bank_b[t * 2304..(t + 1) * 2304];
                         for j in 0..js {
@@ -2939,12 +2949,8 @@ fn cpu_chain(
             }
             let nq = rms_norm(&planes[0], &sp.norm_q, eps);
             let shared = shared_kv.is_some();
-            let nk = if shared { Vec::new() } else if sp.is_swa { nq.clone() } else {
-                rms_norm(&planes[1], &sp.norm_k, eps)
-            };
-            let nv = if shared { Vec::new() } else if sp.is_swa { nq.clone() } else {
-                rms_norm(&planes[2], &sp.norm_v, eps)
-            };
+            let nk = if shared { Vec::new() } else { rms_norm(&planes[1], &sp.norm_k, eps) };
+            let nv = if shared { Vec::new() } else { rms_norm(&planes[2], &sp.norm_v, eps) };
             let q: Vec<f32> = (0..NQ_ROWS).map(|r| sp.q.cpu_dot(r, &nq) as f32).collect();
             let rv: Vec<f32> = (0..NREL_ROWS).map(|r| sp.rel.cpu_dot(r, &nq) as f32).collect();
             let sv: Vec<f32> = (0..NH).map(|r| sp.sink.cpu_dot(r, &nq) as f32).collect();
@@ -3164,15 +3170,9 @@ fn capture_layer(gpu: &Gpu, chain: &Chain, li: usize, m: usize) -> Result<GpuSta
     if li > 0 {
         s.mix = dl_f32(gpu, &a.dmix, nq * m * 2304)?;
     }
-    if l.is_swa {
-        s.norm_q = dl_f32(gpu, &a.dnorm, m * 2304)?;
-        s.norm_k = s.norm_q.clone();
-        s.norm_v = s.norm_q.clone();
-    } else {
-        s.norm_q = dl_f32(gpu, &a.dnq, m * 2304)?;
-        s.norm_k = dl_f32(gpu, &a.dnk, m * 2304)?;
-        s.norm_v = dl_f32(gpu, &a.dnv, m * 2304)?;
-    }
+    s.norm_q = dl_f32(gpu, &a.dnq, m * 2304)?;
+    s.norm_k = dl_f32(gpu, &a.dnk, m * 2304)?;
+    s.norm_v = dl_f32(gpu, &a.dnv, m * 2304)?;
     s.q = dl_f32(gpu, &a.dq, m * NQ_ROWS)?;
     s.k = dl_f32(gpu, &a.dk, m * NKV_ROWS)?;
     s.v = dl_f32(gpu, &a.dv, m * NKV_ROWS)?;
@@ -4193,6 +4193,9 @@ fn main() -> Result<()> {
     chain.clear_hist(&gpu)?;
     let t_wall0 = Instant::now();
     let chunk_ms = chain.run_chunk(&gpu, chunk, 0, chunk, true)?;
+    // NOTE: no extra head step here. `--probe-last` already runs mix->norm->head on the
+    // finished chunk and prints "prefill last-token logits". An extra step() re-consumes
+    // the state and prints different (wrong) numbers.
     let chunk_wall = t_wall0.elapsed().as_secs_f64() * 1e3;
     println!("  GPU sum {:.1} ms, wall {:.1} ms ({:.0} tok/s wall for this chain)", chunk_ms, chunk_wall, chunk as f64 / (chunk_wall / 1e3));
 
@@ -4201,6 +4204,13 @@ fn main() -> Result<()> {
         let lg = h.probe(&gpu,
             [&chain.acts.x0, &chain.acts.blocks[0], &chain.acts.blocks[1], &chain.acts.blocks[2], &chain.acts.prev],
             chunk - 1, eps)?;
+        // TEMP measurement hook: full capped logits + the last hidden row.
+        if let Ok(p) = std::env::var("INKLING_DUMP") {
+            std::fs::write(format!("{p}.logits.f32"), f32_bytes(&lg))?;
+            let hd = dl_f32(&gpu, &chain.acts.prev, chunk * 2304)?;
+            std::fs::write(format!("{p}.hidden.f32"), f32_bytes(&hd[(chunk - 1) * 2304..]))?;
+            println!("  dumped {} logits and 2304 hidden values to {p}.*", lg.len());
+        }
         let mut top: Vec<usize> = (0..lg.len()).collect();
         top.sort_by(|&a, &b| lg[b].partial_cmp(&lg[a]).unwrap());
         let s: Vec<String> = top[..10].iter().map(|&i| format!("{i}:{:.4}", lg[i])).collect();
@@ -4290,8 +4300,9 @@ fn main() -> Result<()> {
         let mut lin_k = vec![0u8; NKV * chunk * 80];
         let mut lin_v = vec![0u8; NKV * chunk * 80];
         for kv in 0..NKV {
-            for j in 0..cap {
-                let abs = chunk - cap + j;
+            let n = cap.min(chunk);
+            for j in 0..n {
+                let abs = chunk - n + j;
                 let ri = abs % cap;
                 let src = (kv * cap + ri) * 80;
                 let dst = (kv * chunk + abs) * 80;
