@@ -1,0 +1,4 @@
+WHT 6/10 Wilson 95%: (31.3, 83.2)
+baseline 9/10 Wilson 95%: (59.6, 98.2)
+Fisher exact two-sided p (6/10 vs 9/10): 0.3034
+point difference: -30 points; interval excludes 0? False

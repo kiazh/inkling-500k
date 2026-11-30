@@ -1049,6 +1049,13 @@ fn run_f16(d: &Dump, outdir: &str, outname: &str) {
         ("WHT + q4 K, q2 V", QS::new(Axis::Blk(32), false, 4), QS::new(Axis::Tok, false, 2), 1, true, true),
     ];
     let mut csv = String::from("format,k_bytes,v_bytes,total,err,cos,p90,p99,worst,worst_t,worst_h\n");
+    // Mechanism: reference attention distribution and its per-key K/V errors.
+    let (ent_ref, top_ref, max_ref, marg_ref) = score_stats(d, &d.kf, &d.q);
+    let mut mech = String::from(
+        "format,entropy,top10,maxp,margin,delta_ent_vs_ref,delta_top10_vs_ref,delta_margin_vs_ref,kv_err_cos,k_err_norm,v_err_norm,bias,abs_bias,orth\n");
+    let mut mech_txt = String::new();
+    writeln!(mech_txt, "reference f32: entropy {:.4} top10 {:.4} maxp {:.4} margin {:.4}",
+        mean(&ent_ref), mean(&top_ref), mean(&max_ref), mean(&marg_ref)).unwrap();
     let mut kq = vec![0.0f32; d.kf.len()];
     let mut vq = vec![0.0f32; d.vf.len()];
     for (name, kqs, vqs, rot, rk, rv) in variants.iter() {
@@ -1089,7 +1096,7 @@ fn run_f16(d: &Dump, outdir: &str, outname: &str) {
                 vatt[(kv * d.nmax + j) * 128..][..128].copy_from_slice(&tmp);
             }
         }
-        let (err, cos) = eval_rows(d, &katt, &vatt, &d.q, false, &hsign, &dense);
+        let (err, cos, bias, abs_bias, orth) = eval_rows3(d, &katt, &vatt, &d.q, &dense);
         let mut wi = 0usize;
         for (i, e) in err.iter().enumerate() {
             if *e > err[wi] {
@@ -1119,6 +1126,34 @@ fn run_f16(d: &Dump, outdir: &str, outname: &str) {
             kqs.bytes(),
             vqs.bytes()
         );
+        if *name == "q4_0 blk32 direct" || *name == "WHT + q4_0 blk32" {
+            let (ent, top10, maxp, margin) = score_stats(d, &katt, &d.q);
+            let (kvc, ek, ev) = kv_err_corr(d, &katt, &vatt);
+            writeln!(
+                mech,
+                "{},{:.4},{:.4},{:.4},{:.4},{:+.4},{:+.4},{:+.4},{:+.4},{:.4},{:.4},{:+.4},{:.4},{:.4}",
+                name, mean(&ent), mean(&top10), mean(&maxp), mean(&margin),
+                mean(&ent) - mean(&ent_ref), mean(&top10) - mean(&top_ref),
+                mean(&margin) - mean(&marg_ref),
+                kvc, ek, ev, bias, abs_bias, orth
+            )
+            .unwrap();
+            let hm = |v: &[f64], h: usize| v.iter().skip(h).step_by(NH).sum::<f64>() / d.nt as f64;
+            let hd: Vec<String> = (0..NH).map(|h| format!("{:.4}", hm(&ent, h))).collect();
+            let ht: Vec<String> = (0..NH).map(|h| format!("{:.4}", hm(&top10, h))).collect();
+            writeln!(
+                mech_txt,
+                "{name}: entropy {:.4} ({:+.4} vs ref)  top10 {:.4} ({:+.4})  maxp {:.4}  \
+                 margin {:.4} ({:+.4})  kv_err_cos {:+.4}  |eK| {:.4} |eV| {:.4}  \
+                 bias {:+.4} |bias| {:.4} orth {:.4}",
+                mean(&ent), mean(&ent) - mean(&ent_ref), mean(&top10),
+                mean(&top10) - mean(&top_ref), mean(&maxp), mean(&margin),
+                mean(&margin) - mean(&marg_ref), kvc, ek, ev, bias, abs_bias, orth
+            )
+            .unwrap();
+            writeln!(mech_txt, "  per-head entropy: {}", hd.join(" ")).unwrap();
+            writeln!(mech_txt, "  per-head top10:   {}", ht.join(" ")).unwrap();
+        }
         let _ = (&rev, &revv);
         // end-to-end at the union for the two 4-bit candidates
         if (*name == "q4_0 blk32 direct" || *name == "WHT + q4_0 blk32" || *name == "WHT + q4_0 per-head") && d.nt >= 8 {
@@ -1130,6 +1165,9 @@ fn run_f16(d: &Dump, outdir: &str, outname: &str) {
     }
     fs::write(format!("{outdir}/{outname}-f16.csv"), &csv).unwrap();
     fs::write(format!("{outdir}/{outname}-f16.txt"), &out).unwrap();
+    fs::write(format!("{outdir}/{outname}-mechanism.csv"), &mech).unwrap();
+    fs::write(format!("{outdir}/{outname}-mechanism.txt"), &mech_txt).unwrap();
+    println!("{mech}\n{mech_txt}");
     println!("{out}\n{csv}");
 }
 
@@ -2408,6 +2446,154 @@ fn eval_rows(
     let out = attention_pass(d, kq, vq, qev, vrot, signs);
     let st = stats(&out, dense);
     (st.iter().map(|x| x.0).collect(), st.iter().map(|x| x.1).collect())
+}
+
+/// eval_rows plus the signed output-error decomposition. For each pair,
+/// out = ref + e; beta = (e . ref)/|ref|^2 is the relative along-reference
+/// bias and orth = |e - beta ref|/|ref| is the part orthogonal to the answer.
+/// A correlated K/V error is allowed to move the output even when its norm is
+/// small; this separates "shrunk towards zero" from "rotated away".
+fn eval_rows3(
+    d: &Dump,
+    kq: &[f32],
+    vq: &[f32],
+    qev: &[f32],
+    dense: &[[f32; 128]],
+) -> (Vec<f64>, Vec<f64>, f64, f64, f64) {
+    let out = attention_pass(d, kq, vq, qev, false, &[[1.0f32; 128]; NKV]);
+    let st = stats(&out, dense);
+    let mut bs = 0.0f64;
+    let mut ab = 0.0f64;
+    let mut orth = 0.0f64;
+    let mut n = 0usize;
+    for (a, b) in out.iter().zip(dense.iter()) {
+        let mut dot = 0.0f64;
+        let mut bb = 0.0f64;
+        for i in 0..128 {
+            let e = a[i] as f64 - b[i] as f64;
+            dot += e * b[i] as f64;
+            bb += b[i] as f64 * b[i] as f64;
+        }
+        let beta = dot / bb.max(1e-30);
+        let mut e2 = 0.0f64;
+        for i in 0..128 {
+            let e = a[i] as f64 - b[i] as f64;
+            let along = beta * b[i] as f64;
+            e2 += (e - along) * (e - along);
+        }
+        bs += beta;
+        ab += beta.abs();
+        orth += (e2 / bb.max(1e-30)).sqrt();
+        n += 1;
+    }
+    let n = n.max(1) as f64;
+    (st.iter().map(|x| x.0).collect(), st.iter().map(|x| x.1).collect(),
+     bs / n, ab / n, orth / n)
+}
+
+/// Softmax entropy, top-10 mass and max probability over the same pairs that
+/// eval_rows scores. kq is in the same basis as qev (both rotated or both not).
+/// The sink is omitted because it is identical for direct and WHT and the
+/// comparison is the difference; the key scores are exactly attention_pass's.
+fn score_stats(d: &Dump, kq: &[f32], qev: &[f32]) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let nt = d.nt;
+    let mut out: Vec<(f64, f64, f64, f64)> = vec![(0.0, 0.0, 0.0, 0.0); nt * NH];
+    let nthreads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(6);
+    let per = nt.div_ceil(nthreads).max(1);
+    std::thread::scope(|s| {
+        for (ci, chunk) in out.chunks_mut(per * NH).enumerate() {
+            let d = d;
+            let kq = kq;
+            let qev = qev;
+            s.spawn(move || {
+                let tt = chunk.len() / NH;
+                for k in 0..tt {
+                    let t = ci * per + k;
+                    let n = d.valid[t];
+                    for kv in 0..NKV {
+                        let kb = &kq[kv * d.nmax * 128..][..d.nmax * 128];
+                        let h0 = kv * 3;
+                        for j3 in 0..3usize {
+                            let head = h0 + j3;
+                            let qh = &qev[(t * NH + head) * 128..][..128];
+                            let ib = &d.idx[t * d.nkv_t..][..d.nkv_t];
+                            let bb = &d.bias[t * NH * 1025..][..NH * 1025];
+                            let mut s = vec![0.0f32; n];
+                            let mut mx = f32::NEG_INFINITY;
+                            for j in 0..n {
+                                let v = d.scale * dot128(&kb[j * 128..][..128], qh)
+                                    + bb[ib[j] as usize + 1025 * head];
+                                let v = if v.is_finite() { v } else { -1e30 };
+                                s[j] = v;
+                                mx = mx.max(v);
+                            }
+                            let mut e = vec![0.0f64; n];
+                            let mut sum = 0.0f64;
+                            for j in 0..n {
+                                let x = ((s[j] - mx) as f64).exp();
+                                e[j] = x;
+                                sum += x;
+                            }
+                            let mut ent = 0.0f64;
+                            let mut maxp = 0.0f64;
+                            for x in e.iter_mut() {
+                                let p = *x / sum.max(1e-300);
+                                *x = p;
+                                ent -= p * p.max(1e-300).ln();
+                                maxp = maxp.max(p);
+                            }
+                            e.sort_by(|a, b| b.partial_cmp(a).unwrap());
+                            let top10: f64 = e.iter().take(10).sum();
+                            let margin = if e.len() > 1 { e[0] - e[1] } else { e[0] };
+                            chunk[k * NH + head] = (ent, top10, maxp, margin);
+                        }
+                    }
+                }
+            });
+        }
+    });
+    (out.iter().map(|x| x.0).collect(),
+     out.iter().map(|x| x.1).collect(),
+     out.iter().map(|x| x.2).collect(),
+     out.iter().map(|x| x.3).collect())
+}
+
+/// Mean cosine between the per-key K error and V error in the model basis, and
+/// the mean error norms. A high positive cosine means the quantiser made K and
+/// V wrong in the same direction, which can move sum(p v) more than the
+/// per-vector norms suggest.
+fn kv_err_corr(d: &Dump, kq: &[f32], vq: &[f32]) -> (f64, f64, f64) {
+    let mut sum_cos = 0.0f64;
+    let mut n = 0usize;
+    let mut ek_sum = 0.0f64;
+    let mut ev_sum = 0.0f64;
+    let mut keys = 0usize;
+    for kv in 0..NKV {
+        for j in 0..d.nmax {
+            let ke = &kq[(kv * d.nmax + j) * 128..][..128];
+            let kr = &d.kf[(kv * d.nmax + j) * 128..][..128];
+            let ve = &vq[(kv * d.nmax + j) * 128..][..128];
+            let vr = &d.vf[(kv * d.nmax + j) * 128..][..128];
+            let mut dot = 0.0f64;
+            let mut nk = 0.0f64;
+            let mut nv = 0.0f64;
+            for i in 0..128 {
+                let a = ke[i] as f64 - kr[i] as f64;
+                let b = ve[i] as f64 - vr[i] as f64;
+                dot += a * b;
+                nk += a * a;
+                nv += b * b;
+            }
+            if nk > 1e-24 && nv > 1e-24 {
+                sum_cos += dot / (nk.sqrt() * nv.sqrt());
+                n += 1;
+            }
+            ek_sum += nk.sqrt();
+            ev_sum += nv.sqrt();
+            keys += 1;
+        }
+    }
+    (sum_cos / n.max(1) as f64, ek_sum / keys.max(1) as f64, ev_sum / keys.max(1) as f64)
 }
 
 fn run_tile(

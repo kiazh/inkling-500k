@@ -4378,3 +4378,26 @@ fixed+beta = 16.8% at 12% and fixed+beta+C_v = 19.6%; at 8% union fixed+beta = 2
 second-order under renormalisation (1.5-2.2 points, p90 halved) and the C_v refit overfits at
 n/t_c = 3. The 192K reference-query pass was built and then cancelled by the operator; it is
 not being run. `docs/attn-matching.md` is the negative.
+
+### WHT mechanism: the mean error improved, the decision margin shrank
+
+CPU-only mechanism run on the same f16 dump (2304 pairs, layer 5), direct vs WHT q4:
+
+| storage | entropy | top10 | maxp | top1-top2 | K/V err cos | bias | orth |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| f32 | 5.9327 | 0.3274 | 0.1670 | 0.1243 | - | - | - |
+| q4 direct | 5.9728 | 0.3221 | 0.1642 | 0.1222 | +0.0126 | -0.0334 | 0.0685 |
+| WHT q4 | 5.9758 | 0.3223 | 0.1632 | **0.1203** | +0.0050 | -0.0170 | 0.0499 |
+
+Hypothesis A (attention smoothing) is partially supported: both q4 paths flatten the
+softmax vs f32, and WHT flattens slightly more (entropy +0.003 nats, top1-top2 margin
+-3.2% vs direct -1.7%, maxp -2.3% vs -1.7%) even though its error norm is smaller. That is
+the plausible route from "4.23% instead of 5.26%" to "the novel does not state an exact
+age": a slightly less decisive top key. Hypothesis B is rejected: WHT's K/V error cosine
+is lower (+0.005 vs +0.013) and both the shrinkage bias and the orthogonal output error
+are smaller. Hypothesis C cannot be excluded on the pass count: 6/10 Wilson 95%
+31.3-83.2% vs 9/10 59.6-98.2%, Fisher p = 0.303; two 6/10 runs show reproducibility, not
+significance. The mechanism is deterministic, which is why the gate stands.
+
+The missing instrument is retrieval rank / decision margin, not output MSE. Raw:
+results/raw/wht/wht-mechanism.ndjson, results/raw/ports/wht-mech-mechanism.txt.
