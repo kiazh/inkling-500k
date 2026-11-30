@@ -5358,3 +5358,46 @@ on both regimes at matched union, then 3 seeds. Interleaved K/V (60 -> 90 GB/s,
 
 Raw: `results/raw/sel-fit/`, `results/raw/sel-gpu/sigmaq-*`, `16k-*`, `ans-*`.
 Doc: `docs/kv-sparse-engine.md` section 9, with the corrections to 8.1/8.2.
+
+## 08:45 - the loop dense weights are resident; H2D per token is 0 B
+
+The plan has been reading `docs/weight-path.md`'s "1.5 GB/token dense" as a
+host stream and looking for 1.0 GB of avoidable PCIe in the 3-pass loop.
+Measured: **it is not PCIe**. Every dense matrix is allocated `DEVICE_LOCAL`
+once in `MatGpu::new` (`prefill-chain.rs:1004` -> `create_buffer(host=false)`
+-> `gpu.rs:233`, no host fallback) and uploaded once. `build_dense` only binds
+pipes to those buffers; `clone_dense`/`dvs[v.phys]` share one 471.74 MB set
+across all three loop passes.
+
+Token probe, `srv30` @ 499,995, 4.75 GB bank, cold, on `e88488d` + `c598d04`:
+`upload()` H2D at chain build 1008.57 MB (dense 752.40 + head 246.05 + small
+10.12), checkpoint 2619.19 MB once, **0 B in 0 calls during every one of the 25
+decode steps**. Host->device per token is the 9,216 B x0 mailbox; device->host
+is the 800,252 B logits copy. Device-local 8.85 GB closes as chain 3.69 (dense
+0.75 + head 0.25 + KV 2.62 + acts) + bank 5.10 + score 0.05; the 4.27 GB
+host-visible is the 4.00 host store + 0.26 staging + mailboxes. Dense is in the
+device-local bucket by 0.75 GB.
+
+Dense ledger (`INKLING_MAT_LOG`, 392 allocations): resident **752.40 MB**
+(attn+router 639.12, loop ctrl 113.28; loop block 6-17 = 471.74). Touched
+**1695.88 MB/token** = 2.254x, of which the extra 943.48 MB is the loop block's
+two extra passes, from VRAM. The doc's 1.53 GiB is exactly this touched volume
+(1188.42 + 325.27 + 54.45 MiB before the engine's 1-6% repack). q,k,v,o,gate in
+the loop block alone is 329.05 MB resident, not 205.
+
+So the avoidable-PCIe term is 0, and Task 2 (pin) is not applicable: nothing
+streams, no pin was made, no token delta is claimed. What is left of the dense
+cost is real but is a VRAM read at **142 GB/s** (9.20 ms q/k/v/rel/sink/gate/O +
+0.91 router + 1.83 ctrl = 11.94 ms for 1695.88 MB), i.e. already at the box's
+136-141 GB/s cold-read plateau. The 943 MB loop re-read is worth at most ~6.7 ms
+and needs a pass-order or representation change, not resident weights.
+
+The per-token PCIe that does exist is the expert bank: 37.44 MB/token at the
+4.75 GB bank (96.01% hit), 71.19 MB/forward including the 500K question
+prefill. At the 1.6 GB bank the same counter read 229-237 MB/token. That, not a
+dense stream, is where the 84 ms token's extra weight time lives.
+
+Probe is additive counters only: same logits hashes as the pre-probe binary
+(step 0 4cefdaa735d806d6 argmax 25, step 24 f0d57b54b4086a42 argmax 171960).
+Raw: `results/raw/dense-residency/`. Doc: `docs/weight-path.md` section 6 and
+the Task 3 pointer. One co-tenant run (`serve-500k`) was waited out, not killed.

@@ -240,6 +240,15 @@ gather with attention.
 Weights per token: 1.5 GB dense + 0.92 GB experts + 0.25 GB head = **2.67 GB**
 [A, from the model's tensor bytes and 8 experts x 48 visits].
 
+> **Residency correction, 2026-11-30 (section 6).** These are bytes *read*,
+> not bytes streamed from host. Measured `upload()` host->device traffic during
+> a decode token is **0 B**; the dense weights are allocated `DEVICE_LOCAL`
+> once (752 MB resident) and the 1.70 GB/token figure is their re-read volume
+> from VRAM across the 3-pass loop. The only per-token host traffic is the
+> expert-bank miss path (37 MB at the 4.75 GB bank) plus a 9 KB in / 0.8 MB out
+> mailbox. The 20.0 ms row therefore still sums as time, but its dense and head
+> parts are VRAM terms, not PCIe terms.
+
 | quantity | ms | tok/s |
 |---|---:|---:|
 | 2.67 GB at 255 GB/s (the task's ceiling) | **10.50** | - |
@@ -816,3 +825,110 @@ not about the goal. Three ways to break it:
   cold columns are unaffected.
 - All cold decisions use the flush median. The `hot` column is in-cache and is
   reported only for continuity; `ts` is the old 180 MB number.
+
+## 6. Residency: the dense weights are in VRAM, and H2D per token is 0 B (2026-11-30)
+
+The open question was whether the 3-pass loop re-uploads layers 6-17's dense
+weights from host on every visit: 471.74 MB x 3 would be 1.42 GB/token, or
+112 ms at the 12.6 GB/s measured upload rate, more than the whole 60-84 ms
+token. Measured, it is **0 B/token**. The dense weights are allocated
+`DEVICE_LOCAL` once and all three passes read the same buffer.
+
+Probe: branch `dense-residency` commit `c598d04` on `e88488d`. `gpu::H2D_BYTES`
+counts every `upload()`/`upload_range()`, `H2D_COPY`/`D2H_COPY` count
+command-buffer copies that cross the host-visible boundary, and
+`INKLING_MAT_LOG` prints every `MatGpu` packed size. One cold token at 500K,
+`srv30` @ 499,995, 4.75 GB bank, `--h2d-report`. Raw:
+`results/raw/dense-residency/{h2d-2tok.err,matlog.err,driver.log}`.
+
+### 6.1 The allocation site
+
+- `MatGpu::new` (`prefill-chain.rs:1004`) does `let w = buf(gpu, packed.len())`
+  then `gpu.upload(&w, ..)` **once**. `buf()` (`:985`) calls
+  `create_buffer(.., host=false)`; that branch (`gpu.rs:233-236`) demands
+  `DEVICE_LOCAL` and has no host fallback. The weight and its GEMV pipe are
+  built together and stored in `chain.layers[il].q/k/v/...`.
+- `build_dense` (`serve-500k.rs:1934`) allocates **no weights**: it binds a
+  `DMat` pipe to `m._w` for each matrix and fills `dvs[physical_layer]`.
+  Measured: `dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls`.
+- `build_visit_pipes` calls `clone_dense(&dvs[v.phys])` (`:2240`), which copies
+  pipe handles (`:1867`), not buffers. Pass 0, 1 and 2 of layer 6 share one
+  471.74 MB set.
+
+### 6.2 What is resident and what is read
+
+`INKLING_MAT_LOG` gives 392 `MatGpu` allocations. Summed by layer segment:
+
+| class | resident (one copy) | touched/token (loop x3) |
+|---|---:|---:|
+| q,k,v,o,gate,rel,sink,router, all 24 | 639.12 MB | 1356.04 MB |
+| loop control, 12 loop layers | 113.28 MB | 339.84 MB |
+| **dense total** | **752.40 MB** | **1695.88 MB** |
+| of which loop block 6..17 | 471.74 MB | 1415.22 MB |
+| output head (VRAM) | 246.05 MB | 246.05 MB |
+| experts: pin 3.56 + tail 1.54 GB | 5.10 GB of 7.56 GB | 920.35 MB (37.44 from host) |
+
+The q,k,v,o,gate part of the loop block alone is **329.05 MB resident**
+(987.15 MB touched); the "205 MB" estimate undercounted the Q8_0 q/o/gate
+(7.96 MB each) and the 9.44 MB/layer control block.
+
+The 1.5 GB/token in Task 3 is this touched volume: 1695.88 MB = 1.70 GB =
+1.62 GiB (the doc's 1.53 GiB comes from 1188.42 MiB attention + 325.27 MiB
+control + 54.45 MiB ffn-dense before the engine's repack, which adds 1-6%).
+The **0.94 GB above the resident 752.40 MB is exactly the loop block read
+twice more** -- from VRAM.
+
+### 6.3 The token measurement
+
+| probe | measured |
+|---|---:|
+| `upload()` H2D at chain build (dense + head + small) | 1008.57 MB in 1048 calls |
+| dense / head / small in that 1008.57 | 752.40 / 246.05 / 10.12 MB |
+| checkpoint H2D (once) | 2619.19 MB in 320 calls |
+| **`upload()` H2D per decode token** | **0 B in 0 calls** (all 25 steps) |
+| host->device `cmd_copy` per token (x0 mailbox) | 9,216 B |
+| device->host `cmd_copy` per token (logits) | 800,252 B |
+| device-local / host-visible allocated at setup | 8.85 / 4.27 GB |
+
+The device-local 8.85 GB closes as chain 3.69 (dense 0.75 + head 0.25 + KV
+2.62 + acts) + bank 5.10 + score 0.05. The host-visible 4.27 GB is the 4.00 GB
+expert host store + 0.26 GB staging + mailboxes. Dense is in the device-local
+bucket by 0.75 GB, not in the host bucket.
+
+### 6.4 What this does to the plan
+
+1. **The 1.0 GB/token of avoidable PCIe does not exist.** The loop re-read is
+   0.94 GB, but it is VRAM traffic from already-resident buffers. Pinning it is
+   a no-op; it was never unpinned.
+2. **The 20.0 ms weight term is still real, but it is not a PCIe term.** At the
+   recorded phase slopes the dense path costs 9.20 ms q/k/v/rel/sink/gate/O +
+   0.91 router + 1.83 ctrl = **11.94 ms for 1695.88 MB = 142 GB/s**, against
+   the box's measured cold-read plateau of 136-141 GB/s (section 5). Head is
+   2.02 ms at 122; experts 7.51 at 126. The dense path is already at the
+   representation's read ceiling, so its only lever is fewer bytes, not a
+   residency or prefetch change.
+3. **The 2x loop re-read is schedule, not residency.** 943.48 MB (~6.7 ms at
+   140 GB/s) would need a different pass order or a smaller loop-layer
+   representation. `docs/loop-reuse.md` already rules out cross-pass weight
+   reuse; this measurement adds that even the *legal* re-read is VRAM-only, so
+   the saving is bounded by 6.7 ms and cannot come from a pin.
+4. **Where the PCIe time actually is: the bank, not the dense path.** Steady
+   decode reads 37.44 MB/token from the host store (96.01% slot hit, answer
+   path) and 71.19 MB/forward including the 23-token 500K question prefill.
+   That is the term a bank-size or pin change moves. At the 1.6 GB bank the
+   same counter reads 229-237 MB/token, which is where the 84 ms token's extra
+   weight time lives -- not in a dense stream.
+
+### 6.5 Gates and honesty notes
+
+- **Task 2 (pin) is not applicable**: nothing streams, so no pin was made and
+  no token delta is claimed. The gate that matters is met without a change:
+  H2D per token is 0 B against a predicted 1.42 GB.
+- **Output unchanged**: the probe adds counters, no arithmetic. The same
+  checkpoint gives identical logits hashes to the pre-probe binary (step 0
+  `4cefdaa735d806d6`, step 24 `f0d57b54b4086a42`, argmax 25 -> 171960).
+- The 142 GB/s is the rpt hot-marginal slope sum, the same method as table 1c;
+  it is not a cold ablation. It is used only to place the dense term next to
+  the measured cold plateau, and the two agree within 4%.
+- `--h2d-report` is a probe flag; the harness lives on `dense-residency`
+  (`c598d04`), merged to master. No production path changed.

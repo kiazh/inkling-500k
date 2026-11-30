@@ -19,8 +19,9 @@ $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
 $Qs = Join-Path $Root 'fixtures\serve-500k-questions-1.tsv'
-$Exe = Join-Path $Root 'wt-resident\rust-engine\target-serve\release\serve-500k.exe'
-$Wd = Join-Path $Root 'wt-resident\rust-engine'
+$Exe = $env:INKLING_SERVE_EXE
+if (-not $Exe) { $Exe = Join-Path $Root 'wt-resident\rust-engine\target-serve\release\serve-500k.exe' }
+$Wd = Split-Path (Split-Path (Split-Path $Exe))
 foreach ($e in @($Exe, $Model, $Plan, $Qs, $Wd)) { if (-not (Test-Path $e)) { throw "missing $e" } }
 
 $start = Get-Date
