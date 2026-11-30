@@ -472,3 +472,41 @@ FMA**, not arithmetic:
    (68 -> 64+4) and turns those 17 loads into 4 `uvec4` + 1 scalar. This touches
    `build_bank`, the gather kernel and the prefill layout, so it is the next
    planned change, not this one.
+
+## What changed in the tree (this round)
+
+- `rust-engine/src/bin/ffn-lut-bench.rs` (new): standalone expert-GEMV harness on
+  the real GGUF slices, hot and 180 MB sweep, bit-diff + max_abs per variant,
+  `--f16probe` for the precision question.
+- `rust-engine/shaders/iq2xxs_gemv_shape.comp` + `.spv` (shipped): shipped
+  kernel with `ROWS_PER_WG`/`WG_THREADS` parametrised; the 28/128 build is now
+  the default in `serve-500k.rs` (`INKLING_GU_S112=1` restores the old shape).
+- `rust-engine/shaders/iq2xxs_gemv_dyn_lut.comp`, `q2_0_gemv_dyn_lut.comp`
+  (measured, not shipped): the Lexi LUT decode, f32 and f16 tables.
+- `rust-engine/shaders/iq2xxs_gemv_lds.comp` (built, queued): grid+sign tables
+  in LDS, and `-DPARITY_SIGN` (the verified E8 identity).
+- `rust-engine/shaders/iq2xxs_gemv_rows.comp` (built, queued): NROWS 1/2/4
+  adjacent rows per thread x parity sign, the load-diet matrix.
+- `rust-engine/shaders/iq2xxs_gemv_ilp4a.comp`, `iq2xxs_gemv_map.comp`
+  (probes, not shipped): 4 adjacent rows and the b-outer thread mapping.
+- `rust-engine/shaders/iq2xxs_diag_{nog,nox,nogx}.spv` (probes): the three
+  timing kernels behind section 4.3. Wrong output by design.
+- `scripts/ffn-shape-run.ps1`: one claimed GPU window for the bench, rpt, cum
+  and e2e arms.
+- Raw: `results/raw/ffn-shape/` (bench-hot, bench-cold, rpt-shape112/28,
+  e2e-shape112/28, cum-shape112/28, f16-probe.txt, driver.log).
+
+## Honesty notes (this round)
+
+- The rpt in-token numbers were taken on a tree whose token baseline is 86 ms,
+  not the 60.3 ms of section 1 (other agents' in-flight work); the **FFN rows
+  reproduce** (gu 100.13 vs the recorded 103.2 us/occ), so the FFN comparison
+  stands, the token total in that binary does not.
+- The 180 MB sweep is a thrash through the 96 MB Infinity Cache, not a clean
+  first-touch: it is a lower bound on cold cost, and its 3 reps share the IC.
+- The instruction count in 4.1 is from source semantics. There is no ISA dump
+  on Windows (proprietary Vulkan driver, no RADV, no RGA). The *effect* of the
+  change is measured, which is the claim that matters.
+- `gu-i4a28` is not bit-exact (its `d*(0.5+s)*0.25*a` reassociates). It was
+  abandoned rather than fixed because it was 30% slower anyway; the bit-exact
+  rows kernel replaces it.
