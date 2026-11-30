@@ -333,7 +333,7 @@ The bank plan is now the default and it is deterministic: `BANK_BUDGET =
 | bytes/token | 8.35 GB -> 124.6 GB/s effective = **39%** of 320 |
 | attention | **~24.5 ms, 37%** of the token (5.97 GB at 228-247 GB/s) |
 | dense + head | 11.94 + 2.02 = 13.96 ms |
-| FFN experts | ~10.4 ms (m=1 latency, ~11 GB/s effective) |
+| FFN experts | ~10.4 ms for **860 MB/token** = 82 GB/s in-graph (bytes, not latency) |
 | FFN control | ~12.0 ms (the P3 target) |
 | barriers | 1,915 x 3.7 us ~= 7.1 ms |
 | copies + norms | ~3.3 + 0.7 ms |
@@ -417,13 +417,15 @@ representation: ~20-21 tok/s.**
 even zero attention leaves ~42 ms of weights/FFN/copies. The next
 representation must attack the weight path itself, and the candidates are:
 
-1. **FFN m=1 latency, not a pipeline.** A two-layer overlap is not available:
-   layer L's FFN output feeds layer L+1's attention, and the router runs inside
-   the FFN, so nothing downstream can start early. The FFN experts read
-   ~120 MB/token but take 10.4 ms (~11 GB/s effective): that is occupancy and
-   dependent-latency, not bytes. A persistent expert GEMV (more rows in flight,
-   one launch per visit) is the lever. Gate: bit-exact against the current
-   order (the P3 method), then p50.
+1. **FFN experts are bytes, not latency.** 48 visits (not 24) x 8 experts x
+   2.24 MB = **860 MB/token**; the phase table's 10.4 ms is **82 GB/s**
+   in-graph (hot 155-178). The "11 GB/s" was 120 MB of cold PCIe traffic
+   divided into the same 10.4 ms. A persistent expert GEMV (`m1seq` branch,
+   `7a66df4`) is bit-exact but removes only 2 of 3.1 wave drains and 4.5 MB of
+   x staging: **0.3-0.7 ms/token**, not 10. No two-layer overlap exists (strict
+   dependency). The only lever that changes 860 MB is reading one expert for
+   two tokens - speculative decode - and prompt lookup failed acceptance at
+   1.06x, so this term is fixed for this model.
 2. **CISA chunk-index** (`docs/lit-kv-2026.md`): training-free, 512K evidence
    on a 7-global/35-SWA topology; CPU pre-screen at 12.5% union, <=4.0% error,
    margin <=2%. It improves selection quality, so it is the way to make sparse

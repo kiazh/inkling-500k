@@ -5567,6 +5567,34 @@ engine's current fit, so this track has nothing left to change in decode.
 The selector lever is therefore the union (frac sweep) and a better selection
 mechanism (CISA chunk index), not the metric.
 
+## 10:40 - expert GEMV correction: 860 MB/token at 82 GB/s, persistence <1 ms [M/A]
+
+The P4 analysis (worktree branch `m1seq`, `7a66df4`) corrects the term I put in
+the plan an hour ago. The FFN runs on **48 visits, not 24** (both loop passes),
+and one visit reads 8 x (1.410 + 0.829) MB = 17.9 MB, so the expert traffic is
+**860 MB/token**, not 120 MB. Recorded rates:
+
+| | gu | dn |
+|---|---:|---:|
+| isolated hot | 154.6 GB/s | 177.7 GB/s |
+| in-graph (m=1 phase table) | 108 GB/s | 82 GB/s |
+
+So the 10.4 ms term is ~82 GB/s against a 160 GB/s DRAM ceiling and a 155-178
+hot rate: it is bytes plus the usual in-graph derating, not an 11 GB/s
+occupancy collapse. The "11 GB/s" came from dividing the **cold PCIe** 120 MB
+by the same 10.4 ms.
+
+A persistent expert kernel (one work-item loop over expert x row-batch, x
+staged once per WG) is bit-exact by construction and built clean. Its measured
+plan is 0.3-0.7 ms/token: 2 of 3.1 wave drains and 4.5 MB of the 6 MB x
+staging. It is a bonus, not the 10 ms term. The only representation that cuts
+860 MB is two tokens per expert read, i.e. speculative decode; prompt lookup
+failed at 1.06x on this output distribution, so the expert bytes are fixed for
+this model.
+
+Gates for P4 are E1 (144 bitwise pairs), E2 (16K QA 10/10) and E3 (500K p50
+<=60 ms, identical text); E1 needs the card for a ctx-512 route trace.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
