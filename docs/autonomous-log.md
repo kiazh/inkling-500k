@@ -3875,3 +3875,45 @@ wiki only, one run per cell, self-declared 3% drift.
 
 Ceiling of the current representation: 8.35 GB at 100% of 320 GB/s = 26.1 ms = 38 tok/s.
 No kernel work gets past that. Only Gap 1 does, and only if its quality gate passes.
+
+### Follow-up on the same D1 build: serve step-0 vs a live 16,385-token probe
+
+The keyword jump did not answer whether serve's decode-from-checkpoint is
+numerically right, so the step-0 test was run anyway on the validated D1 build.
+q16d1 checkpoint at 16,384; serve feeds one token (200002, the wrapper's
+`<|message_system|>`); the live reference runs a 16,385-token prefill and reads
+row 16,384 (`--probe-last`, 200,058 logits + 5x2,304 head states).
+
+| vector | max_abs | cos |
+|---|---:|---:|
+| x0 | 0 | 1.000000000 (2,304/2,304 bit-equal) |
+| blocks[0] | 4.58e-5 | 1.000000000 |
+| blocks[1] | **3.283** | **0.987348** |
+| blocks[2] | 1.356 | 0.995592 |
+| prev | 7.206 | 0.978125 |
+| finaln | 5.164 | 0.961619 |
+| capped logits | 4.750 | **0.984553** |
+
+Top-8 memberships are **identical**; only the order differs and the top-2 is a
+near tie: live `13 26.5571, 149879 26.1244`; serve `149879 25.5646, 13 25.5609`
+(gap 0.0037). Pre-D1 the same test was `blocks[1] cos 0.7419`, `blocks[2]
+0.8154`, `prev 0.8870`, logits `cos 0.9027`, so D1 removed most of the gap. The
+leftover ~1e-2 in cos is the serve kernels (dense GEMV + two-pass attention) vs
+the prefill GEMM/attention, amplified by top-8 routing, not a lost checkpoint
+buffer: x0 is bit-identical and the first six layers are at 1e-5.
+
+Greedy A/B at budget 32 on the same checkpoint: **6/10** (k01,k03,k04,k05,k06,
+k09), so the sampled 10/10 is partly luck. The greedy text shows the remaining
+failure mode plainly: k01 emits "Anna Pavlovna Scherer" then loops "Princess
+Bolkonskaya Princess Bolkonskaya ..." for 300 tokens; k07 emits "The
+illegitimate son of Count Bezuk" then "Be Be Be ..."; k10 "Pierre Pierre
+Pierre ...". The collapse is after a correct prefix, not sampler noise.
+
+Next discriminator (not run): chunk 0 = 16,384 + chunk 1 = 1 token through
+`prefill-chain`'s own chunked path with prefill kernels, then compare its logits
+to serve's step 0. If they match serve, the remaining gap is
+single-chunk-vs-chunked numerics, not the serve recorder; if they do not, the
+m=1 serve path still has a kernel difference. Separately, the pass-0 short-conv
+history experiment (`INKLING_PASS0_HIST=1`, gated off) is the only uncommitted
+state hypothesis that can still explain a per-token drift.
+
