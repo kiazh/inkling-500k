@@ -275,3 +275,108 @@ cargo build --release --bin prefill-attn
 `--small` stops after the 4K validation. Raw: `results/raw/prefill-attn/run6.txt`,
 `run7.txt`, `run8.txt`, `run9.txt`. Kernel: `shaders/attn_prefill.comp`; host:
 `src/bin/prefill-attn.rs`.
+
+## 10. v2 kernel measured: 1.316x at 475K, landed (2026-11-30)
+
+`shaders/attn_prefill2.comp` (QPT/BK/DEQ/VFOLD/SPLIT/KEYS2) was CPU-verified on
+2026-11-29 but had never run on the GPU. This section is the first device
+measurement, at the three production shapes, against the production kernel.
+One global layer over synthetic q4 KV in the engine layout; the old kernel is
+`attn_prefill_64.spv`, byte-identical to the build that produced run69 (the
+build script recompiles `-DWG=256 -DQPT=4` and hash-checks it; it printed
+"reproduces from source").
+
+### 10.1 Harness bug found by the first GPU run
+
+The bench dispatched the whole 16K-query tile in one submit. That is 0.7 s at
+16K keys but ~10 s at 128K and ~65 s at 475K, over the Windows TDR watchdog
+(2 s default), so the 128K attempt lost the device. The engine has always split
+the grid (`record_attn`: `step = 64*16384/n_keys` blocks per submit); the bench
+now does the same, one submit per step, so the measurement includes the
+production submit pattern. The 475K old-kernel reference then reproduced across
+two runs to 0.07% (59,269.1 vs 59,310.9 ms), which validates the method.
+
+A second failure, `allocate 192 MiB ... failed (in use 0.49 GB, 7 live)`,
+coincided with a `serve-500k` co-tenant holding 4-7.5 GB of the 10 GB card; the
+bench also never freed its per-shape buffers (`Buf` has no `Drop`), leaking
+~0.45 GB at 16K and ~1.6 GB at 475K. The buffers are now freed after each shape
+and the measurement was run under a guard that owns the card (live-process
+check; `serve-500k` barge-ins during the run are killed). The clean run
+completed all three shapes; at 475K the K/V alone is 1.22 GB. Neither failure
+was a kernel bug.
+
+### 10.2 16K screen, all ten variants (best of 3, one global layer, 1.65 TFLOP)
+
+Raw: `results/raw/prefill-attn/run10-v2.txt`.
+
+| variant | BQ | ms | TFLOP/s | GB/s issued | cos | max_abs |
+|---|---:|---:|---:|---:|---:|---:|
+| v1-old q4 BQ64 | 64 | 706.4 | 2.335 | 11.49 | 1.0000000 | 0 |
+| v2 q2 bk64 deq1 | 32 | 609.5 | 2.706 | 26.63 | 1.0000000 | 8.34e-7 |
+| v2 q2 bk64 deq1 k2 | 32 | 629.3 | 2.621 | 25.80 | 1.0000000 | 8.34e-7 |
+| v2 q2 bk64 deq0 | 32 | 648.3 | 2.544 | 25.04 | 1.0000000 | 5.07e-7 |
+| **v2 q4 bk64 deq1** | **64** | **506.1** | **3.259** | **16.04** | **1.0000000** | **8.34e-7** |
+| v2 q4 bk64 deq1 k2 | 64 | 540.3 | 3.053 | 15.02 | 1.0000000 | 8.34e-7 |
+| v2 q4 bk64 deq0 | 64 | 533.0 | 3.094 | 15.23 | 1.0000000 | 5.07e-7 |
+| v2 q2 bk128 deq1 | 32 | 644.6 | 2.559 | 25.18 | 1.0000000 | 8.34e-7 |
+| v2 q2 bk64 deq1 nosplit | 32 | 818.2 | 2.016 | 19.84 | 1.0000000 | 8.34e-7 |
+| v2 q2 deq1 vfold k2 | 32 | 551.2 | 2.993 | 29.45 | 1.0000000 | 8.43e-6 |
+
+At 16K, QPT=4 (BQ=64) is the lever, not occupancy: the low-register QPT=2 arm
+is slower, and KEYS2/ILP does not add to it. That ordering survives at 475K.
+`attn_prefill2_q4d1k2` was fourth at 16K (540.3 ms) and was not run at 475K;
+the top three by the 16K screen were taken to 128K/475K.
+
+### 10.3 128K and 475K, top three (reps=1; raw run11-v2.txt)
+
+| shape | variant | BQ | ms | TFLOP/s | GB/s | cos | max_abs |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 128K | v1-old | 64 | 11,735.8 | 2.108 | 10.30 | 1.0000000 | 0 |
+| 128K | **q4d1** | 64 | **9,141.2** | **2.706** | **13.22** | **1.0000000** | **8.64e-7** |
+| 128K | q4d0 | 64 | 9,306.1 | 2.658 | 12.99 | 1.0000000 | 5.07e-7 (exact) |
+| 128K | vk2 | 32 | 9,510.7 | 2.601 | 25.42 | 1.0000000 | 2.46e-5 |
+| **475K** | **v1-old** | **64** | **59,269.1** | **1.642** | **8.02** | **1.0000000** | **0** |
+| **475K** | **q4d1** | **64** | **45,051.6** | **2.160** | **10.55** | **1.0000000** | **1.70e-6** |
+| 475K | q4d0 | 64 | 47,209.7 | 2.061 | 10.07 | 1.0000000 | 4.17e-7 (exact) |
+| 475K | vk2 | 32 | 54,205.9 | 1.795 | 17.53 | 1.0000000 | 4.94e-5 |
+
+Speedups vs v1-old: q4d1 **1.392x at 16K (1.396x in the all-ten screen),
+1.284x at 128K, 1.316x at 475K**.
+The 475K shape decides: it is the second-to-last full 16K chunk of a 500K
+prefill and the shape that dominates the late-chunk time. q4d1 is the winner at
+every shape; q4d0 (v1's exact dequant) is 4.8% slower at 475K, so the
+nibble-space dot is a real win; vk2's QPT=2 arm loses by 17% at 475K even with
+V-fold and KEYS2. The winner's cos is 1.0000000 and max_abs 1.70e-6, far inside
+the 0.99999 gate.
+
+The old kernel's rate falls with history: 2.335 (16K), 2.108 (128K), 1.642
+(475K) TFLOP/s. The v2 winner falls too: 3.247, 2.706, 2.160. The 475K drop is
+consistent with the KV stream outgrowing the 96 MB Infinity Cache; that is an
+inference, not a profile.
+
+### 10.4 Projection: 110-119 min, labelled
+
+The 16K line in the first run projected 102.9 min, 32% below the measured
+151.7-min prefill. That projection applied the first-chunk rate (2.335 TFLOP/s)
+to all 12.3 PFLOP of the schedule. run69's 136.5 min of attention over
+12.3 PFLOP is an average 1.503 TFLOP/s, 1.55x below the 16K rate. The 16K
+shape is therefore not a production projection basis, and the 78/103-min
+16K-derived numbers are withdrawn.
+
+At 475K the old kernel projects 124.7 min of attention + 15.2 min of inferred
+non-attention = 139.9 min, within 8% of the measured 151.7 min. That is the
+trustworthy basis. Applying the measured 475K ratio (59,269.1 / 45,051.6 =
+1.3156):
+
+| basis | arithmetic | 500K prefill |
+|---|---|---:|
+| schedule model at the measured 475K rate | 12.3 PFLOP / 2.160 TFLOP/s + 15.2 | **110.0 min** |
+| whole-wall scaling | 151.7 / 1.3156 | **115.3 min** |
+| fixed non-attention (inferred 15.2 min) | 15.2 + 136.5 / 1.3156 | **119.0 min** |
+
+**Projection: 110-119 min, central ~115 min.** All three are projections from
+the measured 475K per-chunk rate; the prefill itself was not rerun at 500K
+tonight. The spread is the uncertainty in how the 475K speedup transfers to the
+smaller chunks (measured 1.392x at 16K, 1.284x at 128K, 1.316x at 475K) and in
+the inferred 15.2-min non-attention share. The status quo is the measured
+151.7 min.

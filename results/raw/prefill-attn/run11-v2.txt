@@ -36,3 +36,29 @@ run69 implies 136.5 min of global attention inside a 151.7 min prefill
 
 == shape 128k : q0=114688 n_q=16384 n_keys=131072 (one global layer, 24.74 TFLOP) ==
   data generated in 0.39 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64    11735.8     2.108     10.30 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 97.2 min, prefill 112.4 min
+  v2 q4 bk64 deq1                   64     9141.2     2.706     13.22 1.0000000  max_abs=8.64e-7
+                             -> schedule projection from this shape's rate: attention 75.7 min, prefill 90.9 min
+  v2 q4 bk64 deq0                   64     9306.1     2.658     12.99 1.0000000  max_abs=5.07e-7 exact-path
+                             -> schedule projection from this shape's rate: attention 77.0 min, prefill 92.2 min
+  v2 q2 deq1 vfold k2               32     9510.7     2.601     25.42 1.0000000  max_abs=2.46e-5
+                             -> schedule projection from this shape's rate: attention 78.7 min, prefill 93.9 min
+  best: v2 q4 bk64 deq1 at 2.706 TFLOP/s
+
+== shape 16k : q0=0 n_q=16384 n_keys=16384 (one global layer, 1.65 TFLOP) ==
+  data generated in 0.28 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64      706.9     2.333     11.48 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 87.8 min, prefill 103.0 min
+  v2 q4 bk64 deq1                   64      508.0     3.247     15.98 1.0000000  max_abs=8.34e-7
+                             -> schedule projection from this shape's rate: attention 63.1 min, prefill 78.3 min
+  v2 q4 bk64 deq0                   64      523.0     3.154     15.52 1.0000000  max_abs=5.07e-7 exact-path
+                             -> schedule projection from this shape's rate: attention 64.9 min, prefill 80.1 min
+  v2 q2 deq1 vfold k2               32      564.2     2.923     28.77 1.0000000  max_abs=8.43e-6
+                             -> schedule projection from this shape's rate: attention 70.1 min, prefill 85.3 min
+  best: v2 q4 bk64 deq1 at 3.247 TFLOP/s
+
+No end-to-end prefill and no tok/s claim: this is one layer's attention.
+The prefill projection charges the measured non-attention minutes unchanged.

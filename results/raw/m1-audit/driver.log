@@ -53,3 +53,10 @@
 2026-11-30T01:32:09.2818471-05:00 step c16k-gemvfix-rpt failed exit 1; retry
 2026-11-30T01:47:55.7965052-05:00 e2e c16k-e2e-before attempt 1 free 5.66 GB
 2026-11-30T01:53:07.7698346-05:00 e2e c16k-e2e-before done
+2026-11-30T01:57:31.5743092-05:00 step c16k-gemvfix-rpt attempt 5 free 2.97 GB
+2026-11-30T01:57:36.7007450-05:00   exception: GPU busy: serve-500k:12192
+2026-11-30T01:57:36.7188966-05:00 step c16k-gemvfix-rpt failed exit 1; retry
+2026-11-30T02:04:27.8260375-05:00 step c16k-gemvfix-rpt attempt 6 free 6.75 GB
+2026-11-30T02:04:32.9213227-05:00   exception: GPU busy: prefill-chain:11928
+2026-11-30T02:04:32.9327328-05:00 step c16k-gemvfix-rpt failed exit 1; retry
+2026-11-30T02:04:52.9531584-05:00 step c16k-gemvfix-rpt GAVE UP

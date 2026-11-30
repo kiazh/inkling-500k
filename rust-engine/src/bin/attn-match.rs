@@ -316,23 +316,48 @@ fn main() {
     for i in 0..n {
         is_fit[i] = i % fit_mod < fit_rem;
     }
-    let nfit = is_fit.iter().filter(|&&x| x).count();
-    eprintln!("rows: {n} (of {gtotal} dumped, end_pos {end_pos}), fit {nfit}, test {}", n - nfit);
+    let mut wfit = is_fit.clone();
+    {
+        let mut seen = 0usize;
+        for i in 0..n {
+            if wfit[i] {
+                seen += 1;
+                if seen > fitcap {
+                    wfit[i] = false;
+                }
+            }
+        }
+    }
+    let nfit = wfit.iter().filter(|&&x| x).count();
+    let nhold = is_fit.iter().filter(|&&x| x).count();
+    eprintln!(
+        "rows: {n} (of {gtotal} dumped, end_pos {end_pos}), fit rows used {nfit} of {nhold} held-out-split rows, test {}",
+        n - nhold
+    );
 
     let nch = a_keys.div_ceil(chunk);
 
+    let umax = unions.iter().cloned().fold(0.0f64, f64::max);
+    let tmax = ((umax * a_keys as f64).round() as usize).max(8).min(a_keys);
+    let selmode = env::var("SEL").unwrap_or_else(|_| "mass".into());
+
     // ---------------- selection: aggregated attention mass over a fit-row sample
-    let nsel = (nfit / 8).max(64).min(nfit);
+    // selection always uses the full held-out-split row set, never FITCAP, so the
+    // learning curve changes only the fit and not the retained set
+    let nsel = (nhold / 8).max(64).min(nhold);
     let sel_rows: Vec<usize> = (0..n)
         .filter(|&i| is_fit[i])
-        .step_by((nfit / nsel).max(1))
+        .step_by((nhold / nsel).max(1))
         .take(nsel)
         .collect();
     let mut mass = vec![0.0f64; NKV * 3 * a_keys];
+    let mut freq = vec![0.0f64; NKV * 3 * a_keys];
+    let topk = tmax;
     {
-        let mut parts: Vec<&mut [f64]> = mass.chunks_mut(3 * a_keys).collect();
+        let mut parts: Vec<(&mut [f64], &mut [f64])> =
+            mass.chunks_mut(3 * a_keys).zip(freq.chunks_mut(3 * a_keys)).collect();
         std::thread::scope(|s| {
-            for (h, mh) in parts.iter_mut().enumerate() {
+            for (h, (mh, fh)) in parts.iter_mut().enumerate() {
                 let sel_rows = &sel_rows;
                 let qq = &qq;
                 let kvk = &kv.k;
@@ -367,6 +392,15 @@ fn main() {
                             for j in 0..a_keys {
                                 mh[off + j] += fexp(sbuf[j] - mx) as f64 * iz;
                             }
+                            // frequency of being in this query's top-t
+                            let mut ord: Vec<u32> = (0..a_keys as u32).collect();
+                            ord.select_nth_unstable_by(topk - 1, |&a, &b| {
+                                sbuf[b as usize].partial_cmp(&sbuf[a as usize]).unwrap()
+                            });
+                            ord.truncate(topk);
+                            for &j in ord.iter() {
+                                fh[off + j as usize] += 1.0;
+                            }
                         }
                     }
                 });
@@ -379,7 +413,9 @@ fn main() {
         let mut sc = vec![0.0f64; a_keys];
         for j3 in 0..3 {
             for j in 0..a_keys {
-                sc[j] += mass[(h * 3 + j3) * a_keys + j];
+                let m = mass[(h * 3 + j3) * a_keys + j];
+                let f = freq[(h * 3 + j3) * a_keys + j];
+                sc[j] += if selmode == "freq" { f * 1e6 + m } else { m };
             }
         }
         // mass is the primary key; the tie-break is the value itself, so nothing to do
@@ -387,21 +423,7 @@ fn main() {
         idx.sort_unstable_by(|&x, &y| sc[y as usize].partial_cmp(&sc[x as usize]).unwrap());
         urank.push(idx);
     }
-    mass.clear();
-    {
-        let mut seen = 0usize;
-        for i in 0..n {
-            if is_fit[i] {
-                seen += 1;
-                if seen > fitcap {
-                    is_fit[i] = false;
-                }
-            }
-        }
-    }
-    let umax = unions.iter().cloned().fold(0.0f64, f64::max);
-    let tmax = ((umax * a_keys as f64).round() as usize).max(8).min(a_keys);
-    eprintln!("selection: {tmax} keys/head at union {umax}");
+    eprintln!("selection: {tmax} keys/head at union {umax} mode={selmode}");
 
     // retained union list per head in rank order, with chunk and local key
     let mut rk: Vec<Vec<u32>> = Vec::new();
@@ -473,7 +495,7 @@ fn main() {
         std::thread::scope(|s| {
             for (h, (dense_h, zsum_h, gram_h, xty_h, atm_h)) in parts.iter_mut().enumerate() {
                 let qq = &qq;
-                let is_fit = &is_fit;
+                let is_fit = &wfit;
                 let rl_h = &rl[h];
                 let cids_h = &cids[h];
                 let kvk = &kv.k[h * a_keys * DIM..][..a_keys * DIM];

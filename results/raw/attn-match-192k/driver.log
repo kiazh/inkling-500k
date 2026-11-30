@@ -1,0 +1,3 @@
+tag=attn-match-192k ctx=212992 n_cpu_moe=10 b=2048 ub=2048 dump_layer=5 min_kv=190000 kv=q4_0/q4_0 qfull=1
+pid=15580
+error=server exited during load

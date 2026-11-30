@@ -1,0 +1,38 @@
+qrows: single-shot dump, 128 rows, positions 129152..129279
+kv: a=129280 scale=0.088388346 530 MB/tensor
+rows: 128 (of 128 dumped, end_pos 129279), fit rows used 64 of 64 held-out-split rows, test 64
+selection: 20685 keys/head at union 0.16
+streaming pass: 20.2 s
+fix   target=16.00% union=16.00% err=16.496% p90=41.511% p99=87.424% max=152.585% bkey= 25.60 mass=0.663
+beta  target=16.00% union=16.00% err=14.216% p90=25.896% p99=88.558% max=139.698% bkey= 26.56 mass=0.663
+am    target=16.00% union=16.00% err=17.246% p90=32.658% p99=92.037% max=143.908% bkey= 26.56 mass=0.663
+fix   target=14.00% union=14.00% err=17.653% p90=45.147% p99=89.448% max=170.889% bkey= 22.40 mass=0.625
+beta  target=14.00% union=14.00% err=15.350% p90=27.771% p99=90.059% max=165.748% bkey= 23.24 mass=0.625
+am    target=14.00% union=14.00% err=18.384% p90=34.667% p99=91.378% max=129.370% bkey= 23.24 mass=0.625
+fix   target=12.00% union=12.00% err=19.055% p90=49.496% p99=89.731% max=180.058% bkey= 19.20 mass=0.586
+beta  target=12.00% union=12.00% err=16.820% p90=30.851% p99=90.245% max=182.016% bkey= 19.92 mass=0.586
+am    target=12.00% union=12.00% err=19.622% p90=37.445% p99=92.134% max=179.193% bkey= 19.92 mass=0.586
+fix   target=10.00% union=10.00% err=20.795% p90=53.724% p99=90.020% max=180.801% bkey= 16.00 mass=0.544
+beta  target=10.00% union=10.00% err=18.567% p90=34.575% p99=93.096% max=182.583% bkey= 16.60 mass=0.544
+am    target=10.00% union=10.00% err=20.907% p90=40.585% p99=91.310% max=168.162% bkey= 16.60 mass=0.544
+fix   target= 8.00% union= 8.00% err=22.770% p90=58.429% p99=93.090% max=136.459% bkey= 12.80 mass=0.496
+beta  target= 8.00% union= 8.00% err=20.823% p90=40.289% p99=95.259% max=144.804% bkey= 13.28 mass=0.496
+am    target= 8.00% union= 8.00% err=22.276% p90=44.409% p99=95.297% max=205.197% bkey= 13.28 mass=0.496
+fix   target= 6.00% union= 6.00% err=25.805% p90=66.047% p99=96.502% max=135.755% bkey=  9.60 mass=0.442
+beta  target= 6.00% union= 6.00% err=23.850% p90=47.236% p99=98.200% max=145.892% bkey=  9.96 mass=0.442
+am    target= 6.00% union= 6.00% err=24.158% p90=49.813% p99=100.754% max=220.051% bkey=  9.96 mass=0.442
+fix   target= 5.00% union= 5.00% err=27.592% p90=69.647% p99=98.751% max=133.695% bkey=  8.00 mass=0.410
+beta  target= 5.00% union= 5.00% err=25.534% p90=51.015% p99=99.472% max=137.309% bkey=  8.30 mass=0.410
+am    target= 5.00% union= 5.00% err=25.026% p90=51.934% p99=101.218% max=218.350% bkey=  8.30 mass=0.410
+fix   target= 4.00% union= 4.00% err=29.756% p90=73.614% p99=101.860% max=134.215% bkey=  6.40 mass=0.376
+beta  target= 4.00% union= 4.00% err=27.793% p90=57.321% p99=99.110% max=132.060% bkey=  6.64 mass=0.376
+am    target= 4.00% union= 4.00% err=26.297% p90=56.640% p99=100.560% max=224.791% bkey=  6.64 mass=0.376
+perq      f=0.040 union= 9.17% err= 8.463% p90=15.641% p99=69.521% max=75.153% bkey= 14.67 n=1536
+perq+tail f=0.040 union= 9.17% err= 3.516% p90= 7.668% p99=16.658% max=20.616% bkey= 14.67 n=1536
+perq      f=0.050 union=11.22% err= 7.543% p90=13.940% p99=65.709% max=71.409% bkey= 17.95 n=1536
+perq+tail f=0.050 union=11.22% err= 3.073% p90= 7.071% p99=16.616% max=21.468% bkey= 17.95 n=1536
+perq      f=0.060 union=13.22% err= 6.810% p90=12.601% p99=62.160% max=68.204% bkey= 21.15 n=1536
+perq+tail f=0.060 union=13.22% err= 2.756% p90= 6.632% p99=17.116% max=22.124% bkey= 21.15 n=1536
+perq      f=0.080 union=17.05% err= 5.696% p90=10.599% p99=56.125% max=62.438% bkey= 27.28 n=1536
+perq+tail f=0.080 union=17.05% err= 2.351% p90= 5.970% p99=18.142% max=23.032% bkey= 27.28 n=1536
+wrote results/raw/attn-match/oldsweep/attn-match.csv

@@ -1,0 +1,75 @@
+KV basis: 1 (WHT-128)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16775, decode 320 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain ready 2.2 s, allocated 1.48 GB
+  bank plan: pin 4.46 GB, tail 26 slots/layer 1.54 GB, host store 3.10 GB
+  bank: 4 / 24 layers, host store 0.46 GB, 2 s
+  bank: 8 / 24 layers, host store 0.88 GB, 4 s
+  bank: 12 / 24 layers, host store 1.40 GB, 7 s
+  bank: 16 / 24 layers, host store 1.81 GB, 9 s
+  bank: 20 / 24 layers, host store 2.50 GB, 12 s
+  bank: 24 / 24 layers, host store 3.10 GB, 14 s
+  bank ready: 3.10 GB host store written, 14 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 18.5 s, allocated 10.58 GB
+== loading q16wht (16384 tokens) ==
+  checkpoint q16wht: source stride 32768, target stride 16775, n_keys 16384
+  checkpoint q16wht: 226.99 MB in 1.0 s
+  allocated 10.58 GB total; host store 3.10 GB; device-local ~7.48 GB
+
+== q1/10 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=11
+  question prefill 36 tok: TTFT 1877 ms, first answer tok 371
+The user is asking a specific factual question about the Leo Tolstoy War and Peace passage Anna Bolkonskaya Princess Mary?"
+
+  decode 29/320: 45.0 ms, rec 1.6 ms, 17.54 tok/s mean, cold 34.2 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 61/320: 45.4 ms, rec 6.3 ms, 15.64 tok/s mean, cold 28.9 MB/tok
+Let's inspect<|end_message|><|message_model|><|content_text|>Anna Anna Vasili PrinceVasili. The text says: ΓÇ£Have you never thought of marrying your prodAnatole Princess MaryBolkonmary bol KonbolKonskMary BOKONSK Bol konskonBol KONBOKONS
+
+  decode 93/320: 44.3 ms, rec 1.5 ms, 15.39 tok/s mean, cold 25.5 MB/tok
+  decode 125/320: 45.2 ms, rec 3.9 ms, 15.55 tok/s mean, cold 22.5 MB/tok
+  decode 157/320: 44.8 ms, rec 6.3 ms, 15.40 tok/s mean, cold 20.7 MB/tok
+WaitΓÇöthe user's question is asking who suggested to Prince Vasvasilas Princess Mary Bolkonskaya? Let Anna AnnaVasilisPrinci VasiliPrince vasVasilin vasil. The text says: ΓÇ£Have you never thought of marrying your prodAnatole should be PrincessMary bolKonBolskonbol Kon konBOKONSK BO KONSBO S BOKONSK ?"
+
+  decode 189/320: 45.4 ms, rec 4.0 ms, 14.70 tok/s mean, cold 19.7 MB/tok
+  decode 221/320: 46.8 ms, rec 3.7 ms, 14.73 tok/s mean, cold 18.5 MB/tok
+  decode 253/320: 44.6 ms, rec 4.4 ms, 14.74 tok/s mean, cold 18.1 MB/tok
+  decode 285/320: 46.9 ms, rec 12.2 ms, 14.51 tok/s mean, cold 17.5 MB/tok
+Let's inspect the passageAnna Bolkonsk Mary Bolkonskaya? Anna VasiliPrinceVas vasil Vasilinvas vaso Prince. The text says: ΓÇ£Have you never thought of marrying your prodAnatole PrincessMary bolKonBol Kon konBOK BO KONSBOKONSKI??. Let me find exact wording in the provided passageAnna Anna vasilVasilisPrincess Mary Bolkonskaya," said she to VasiliPrince vaso Princevasvaso Vasilin ╨Æ╨░╤ü╨╕╨╗╨╕╨╣. The text says: ΓÇ£Have you never thought of marrying prodAnatole PrincessMary bolKonBol Kon konBOKONSK BO KONSBO KONSKI??.
+
+  decode 317/320: 45.2 ms, rec 4.1 ms, 14.53 tok/s mean, cold 17.0 MB/tok
+  decode 319/320: 48.2 ms, rec 4.7 ms, 14.53 tok/s mean, cold 17.0 MB/tok
+  answer 320 tok (319 decode after the first) in 21.95 s = 14.53 tok/s; p50 46 ms p95 50 ms
+  cache: hits 134115 misses 2589 evictions 1965 cold 6083.03 MB (17.04 MB/tok)
+
+== q2/10 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=11
+  question prefill 38 tok: TTFT 2061 ms, first answer tok 371
+  decode 27/320: 49.7 ms, rec 4.2 ms, 14.64 tok/s mean, cold 22.4 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 59/320: 43.9 ms, rec 1.5 ms, 15.83 tok/s mean, cold 21.4 MB/tok
+  decode 91/320: 45.0 ms, rec 1.6 ms, 16.56 tok/s mean, cold 18.7 MB/tok
+Let's inspect the passageAnna AnnaVas vasilPrVasilisPrincess Mary BolkonskayaThe user is asking a specific factual question from the text: Who fetched the little Prinprincess's workbag at Anna Pavlovna'Helene<|end_message|><|message_model|><|content_text|>No onefetching her workbag was Prince HipHippolyte. The "little PrinprincessBol BolbolPrincess bolprincess bol prinPrin Prin," who wanted to sit down and read (rather than continue VicVic vicuting the story of Bonaparte's Duc enghien):
+
+  decode 123/320: 45.2 ms, rec 1.6 ms, 16.88 tok/s mean, cold 18.4 MB/tok
+  decode 155/320: 45.7 ms, rec 1.5 ms, 17.12 tok/s mean, cold 16.9 MB/tok
+> *She said Anna AnnaAnna PavlovnaΓÇÖs little daughter HeleneHelene helped Prince HippolyteHip hip polyHip polyhippoly hipp Hippeted up to Princess BolPrinprincess bolprinPrin prin, and asked him for her workbag. "I want to sit down and read the story of Bonaparte's duceng enghien..."
+
+  decode 187/320: 47.7 ms, rec 1.5 ms, 17.25 tok/s mean, cold 16.6 MB/tok
+  decode 219/320: 44.5 ms, rec 2.4 ms, 17.35 tok/s mean, cold 15.7 MB/tok
+In context: The VicVicvic vicomte was narrating his Duc EngEngEng Eng d dENG ENG engengENG [The VicVicvic vicvikvice vice victVic vikVict Victvick VP Vice VictorviceVice VictVictorαª¡αª┐αªòvicc Victor victory.
+  decode 251/320: 44.0 ms, rec 1.6 ms, 17.45 tok/s mean, cold 15.0 MB/tok
+  decode 283/320: 44.2 ms, rec 1.5 ms, 17.52 tok/s mean, cold 14.3 MB/tok
+He said AnnaAnna AnnaAnnaanna Pavlovna's little daughter HeleneHelene helped Prince HipHippoly hip polyhippolyhipPoly hip HippHippeted up to Princess BolPrinprincess bolprinBol prin, and asked him for her workbag. "I want to sit down and read the story of Bonaparteeng eng

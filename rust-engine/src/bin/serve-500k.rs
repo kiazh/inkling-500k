@@ -738,46 +738,62 @@ mod engine {
             let mut cursor = group_used[grp];
             let gu = buf(gpu, (n_slots * gu_eb[l]) as u64)?;
             let dn = buf(gpu, (n_slots * dn_eb[l]) as u64)?;
+            // Pack in 8-expert groups. The old whole-tensor read allocated
+            // 128*expert_bytes (up to 200 MB) in one Vec and a second Vec for
+            // the repack; with the 4 GB host store mapped that transient was
+            // the allocation that failed at layer 16. Same bytes, 16x smaller
+            // peak. Expert rows are contiguous, so the repack is unchanged.
+            const EG: usize = 8;
+            let mut pin_slot = vec![-1i32; 128];
+            for (s, &e) in pin[l].iter().enumerate() { pin_slot[e as usize] = s as i32; }
             let t_gu = g.tensor_required(&format!("blk.{l}.ffn_gate_up_exps.weight"))?;
-            let raw = g.read_rows(t_gu, 0, (128 * 2304) as u64)?;
-            let packed = repack_bytes(&raw, f.gu.ty);
-            drop(raw);
-            if packed.len() != 128 * gu_eb[l] { bail!("blk.{l}: gu pack size"); }
             let mut pin_gu = vec![0u8; n_pin * gu_eb[l]];
-            for (s, &e) in pin[l].iter().enumerate() {
-                pin_gu[s * gu_eb[l]..(s + 1) * gu_eb[l]]
-                    .copy_from_slice(&packed[e as usize * gu_eb[l]..(e as usize + 1) * gu_eb[l]]);
+            let mut off_gu = vec![0xFFFF_FFFFu32; 128];
+            for ge in 0..128 / EG {
+                let e0 = ge * EG;
+                let raw = g.read_rows(t_gu, (e0 * 2304) as u64, (EG * 2304) as u64)
+                    .with_context(|| format!("blk.{l} gu group {ge}"))?;
+                let packed = repack_bytes(&raw, f.gu.ty);
+                if packed.len() != EG * gu_eb[l] { bail!("blk.{l}: gu pack size group {ge}"); }
+                for j in 0..EG {
+                    let e = e0 + j;
+                    let src = &packed[j * gu_eb[l]..(j + 1) * gu_eb[l]];
+                    let s = pin_slot[e];
+                    if s >= 0 {
+                        pin_gu[s as usize * gu_eb[l]..(s as usize + 1) * gu_eb[l]].copy_from_slice(src);
+                    } else {
+                        if cursor % 16 != 0 { bail!("host store misaligned"); }
+                        off_gu[e] = (cursor / 16) as u32;
+                        unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), ptr.add(cursor), gu_eb[l]); }
+                        cursor += gu_eb[l];
+                    }
+                }
             }
             if n_pin > 0 { gpu.upload(&gu, &pin_gu)?; }
-            let mut off_gu = vec![0xFFFF_FFFFu32; 128];
-            for e in 0..128usize {
-                if pinned[l].contains(&(e as u32)) { continue; }
-                if cursor % 16 != 0 { bail!("host store misaligned"); }
-                off_gu[e] = (cursor / 16) as u32;
-                unsafe { std::ptr::copy_nonoverlapping(packed[e * gu_eb[l]..].as_ptr(), ptr.add(cursor), gu_eb[l]); }
-                cursor += gu_eb[l];
-            }
-            drop(packed);
 
             let t_dn = g.tensor_required(&format!("blk.{l}.ffn_down_exps.weight"))?;
-            let raw = g.read_rows(t_dn, 0, (128 * 2304) as u64)?;
-            let packed = if f.down.ty == 42 { repack_q2_dyn(&raw) } else { repack_bytes(&raw, f.down.ty) };
-            drop(raw);
-            if packed.len() != 128 * dn_eb[l] { bail!("blk.{l}: dn pack size"); }
             let mut pin_dn = vec![0u8; n_pin * dn_eb[l]];
-            for (s, &e) in pin[l].iter().enumerate() {
-                pin_dn[s * dn_eb[l]..(s + 1) * dn_eb[l]]
-                    .copy_from_slice(&packed[e as usize * dn_eb[l]..(e as usize + 1) * dn_eb[l]]);
+            let mut off_dn = vec![0xFFFF_FFFFu32; 128];
+            for ge in 0..128 / EG {
+                let e0 = ge * EG;
+                let raw = g.read_rows(t_dn, (e0 * 2304) as u64, (EG * 2304) as u64)
+                    .with_context(|| format!("blk.{l} dn group {ge}"))?;
+                let packed = if f.down.ty == 42 { repack_q2_dyn(&raw) } else { repack_bytes(&raw, f.down.ty) };
+                if packed.len() != EG * dn_eb[l] { bail!("blk.{l}: dn pack size group {ge}"); }
+                for j in 0..EG {
+                    let e = e0 + j;
+                    let src = &packed[j * dn_eb[l]..(j + 1) * dn_eb[l]];
+                    let s = pin_slot[e];
+                    if s >= 0 {
+                        pin_dn[s as usize * dn_eb[l]..(s as usize + 1) * dn_eb[l]].copy_from_slice(src);
+                    } else {
+                        off_dn[e] = (cursor / 16) as u32;
+                        unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), ptr.add(cursor), dn_eb[l]); }
+                        cursor += dn_eb[l];
+                    }
+                }
             }
             if n_pin > 0 { gpu.upload(&dn, &pin_dn)?; }
-            let mut off_dn = vec![0xFFFF_FFFFu32; 128];
-            for e in 0..128usize {
-                if pinned[l].contains(&(e as u32)) { continue; }
-                off_dn[e] = (cursor / 16) as u32;
-                unsafe { std::ptr::copy_nonoverlapping(packed[e * dn_eb[l]..].as_ptr(), ptr.add(cursor), dn_eb[l]); }
-                cursor += dn_eb[l];
-            }
-            drop(packed);
 
             let mut mapv = vec![0xFFFF_FFFFu32; 128];
             let mut sev = vec![0xFFFF_FFFFu32; n_slots];
@@ -2915,8 +2931,9 @@ mod engine {
     pub fn serve_main() -> Result<()> {
         m1_init();
         let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|a| a == "--wht") { set_wht(true); }
         if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
-        eprintln!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128" } else { "none, legacy q4" });
+        eprintln!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128, opt-in" } else { "none, default q4" });
         if args.iter().any(|a| a == "--test-cache") { return test_cache(); }
         if args.iter().any(|a| a == "--test-tokens") {
             let d = Detok::new(Path::new(args.get(1).map(|s| s.as_str()).unwrap_or(r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf")))?;

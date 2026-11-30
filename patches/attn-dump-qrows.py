@@ -172,10 +172,10 @@ void llama_graph_attn_dump_now(void) {
 }"""
 
 GATE_OLD = """    if (dump_dir && bias_table && !g_attn_dump_done &&
-            dump_pos_ok && q->ne[2] > 1 && q->ne[2] <= 256) {"""
+            dump_pos_ok && q->ne[2] > 1 && q->ne[2] <= 4096) {"""
 GATE_NEW = """    static const bool qfull_gate = getenv("INKLING_ATTN_DUMP_QFULL") != nullptr;
     if (dump_dir && bias_table && (!g_attn_dump_done || qfull_gate) &&
-            dump_pos_ok && q->ne[2] > 1 && q->ne[2] <= 256) {"""
+            dump_pos_ok && q->ne[2] > 1 && q->ne[2] <= 4096) {"""
 
 FILL_OLD = """            d.mask         = kq_mask;
             d.il           = il;

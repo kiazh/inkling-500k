@@ -90,15 +90,22 @@ fn m1_take_gemm() -> u32 {
 }
 
 const ATTN64_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_64.spv");
+// v2 global-prefill attention: QPT=4 x 16-lane clusters (BQ=64, same grid),
+// BK=64 staging, nibble-space q4 dot, split key segments, cross-lane bias.
+// Same 7 bindings, push constant and math contract as attn_prefill_64.
+// Measured 45,051.6 vs 59,269.1 ms at 475K (1.316x), cos 1.0000000.
+const ATTN2_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d1.spv");
 const ATTN1_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_1.spv");
 const ATTN_WINDOW_SPV: &[u8] = include_bytes!("../../shaders/attn_window.spv");
 const WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy.spv");
 const WINDOW_CAP: usize = 1088;
 
-// KV Hadamard rotation. On by default; --no-wht restores the pre-rotation
-// container and can load a checkpoint written with basis 0. One binary, one
-// schedule, same bank plan: the A/B is the flag.
-static WHT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+// KV Hadamard rotation. DEFAULT OFF after the 2026-11-30 QA gate: it improves
+// the storage error (engine probe 5.26% -> 4.23%, p99 18.6 -> 14.5, every head)
+// but scored 6/10 vs 9/10 at budget 32 with a fixed seed, so it does not land
+// on the main path. --wht enables it for experiments; --no-wht is accepted and
+// is now the default. See docs/kv-wht.md.
+static WHT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn wht_on() -> bool { WHT_ON.load(std::sync::atomic::Ordering::Relaxed) }
 fn set_wht(on: bool) { WHT_ON.store(on, std::sync::atomic::Ordering::Relaxed); }
 
@@ -1948,6 +1955,9 @@ impl LayerGpu {
                 msg_p2: msg_p2.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
             })
         } else { None };
+        // The m==1 branch below keeps attn_prefill_1; this is the m>1 global
+        // kernel. INKLING_ATTN_V2=0 restores the old kernel for an A/B.
+        let attn_v2 = std::env::var("INKLING_ATTN_V2").map_or(true, |v| v != "0");
         let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
@@ -1955,7 +1965,7 @@ impl LayerGpu {
             gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
             (pw, None, Some(pc))
         } else {
-            let p = gpu.pipe(ATTN64_SPV, 7, 60)?;
+            let p = gpu.pipe(if attn_v2 { ATTN2_SPV } else { ATTN64_SPV }, 7, 60)?;
             gpu.bind(&p, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
             let p1 = gpu.pipe(ATTN1_SPV, 7, 60)?;
             gpu.bind(&p1, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
@@ -4066,8 +4076,9 @@ fn test_mat(gpu: &Gpu, g: &Gguf, il: usize, which: &str) -> Result<()> {
 fn main() -> Result<()> {
     m1_init();
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--wht") { set_wht(true); }
     if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
-    println!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128" } else { "none, legacy q4" });
+    println!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128, opt-in" } else { "none, default q4" });
     let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
     let n_layers: usize = args.iter().position(|a| a == "--layers")
         .and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(4);
