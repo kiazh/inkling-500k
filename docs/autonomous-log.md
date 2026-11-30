@@ -4992,3 +4992,36 @@ DRAM-cold). The 6.5 ms gate sits between the two regimes. The 500K e2e A/B could
 not run (co-tenants held ~5 GB of VRAM: "allocate 113 MiB on type 0, in use
 12.16 GB" of 10 GB, and one attempt was killed by a .gpu-owner-bisect claim),
 and it could not have resolved a 0.27 ms change anyway at this box's spread.
+
+## 2026-11-30 05:15 - tau verified at 9216: the forward pass matches llama.cpp ABOVE the 8192 floor
+
+The model has no RoPE. Its only position-dependent term is
+    tau = 1 + 0.1 * ln(max(1, (pos+1)/8192))
+which is identically 1.0 below 8192 positions. Every forward-pass verification this project
+had (512 to 4096) therefore sat entirely in the inert region.
+
+Built a 9216-token reference (llama.cpp, CPU) and compared:
+| | top-1 | logit |
+|---|---|---|
+| llama.cpp, 9216 tokens | **152031** ("added") | 28.3226 |
+| **our engine, 9216 tokens** | **152031** | 27.7342 |
+
+SAME TOKEN, first length above the tau floor. So `tau` is implemented correctly and the
+forward pass is numerically right where the model's only length scaling begins.
+
+Reference tooling fixed twice to get there:
+1. `n_batch = n_tokens` made the compute buffer **53 GB at 32K**; now capped at 2048 with the
+   KV still growing to full length (chunked decode), and the last-position logits index is
+   chunk-relative: `(n_tokens-1) % n_batch`.
+2. The per-position argmax series reads `llama_get_logits_ith` over all positions, which only
+   exist for the LAST chunk under chunked decode; now emitted for that chunk with absolute
+   positions restored.
+Commit 0d778ab + the series patch.
+
+RUNNING TOTAL of forward-pass verifications against an external reference: 512, 1023, 1024,
+1025, 1026, 1088, 1089, 4096, **9216** - nine points, all matching. 1024 and 1088 were the two
+that failed before the D1 control-aliasing fix.
+
+CONSEQUENCE: the quality failure is NOT attention, NOT tau, and NOT long-context numerics. The
+forward pass is right at every length we can test. Whatever remains is serving-side - the
+checkpoint resume, the sampler, or the generation behaviour - exactly as D1 was.

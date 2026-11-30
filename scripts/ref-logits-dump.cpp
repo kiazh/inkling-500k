@@ -244,7 +244,10 @@ int main(int argc, char ** argv) {
     {
         FILE * f = fopen((p + ".argmax.tsv").c_str(), "wb");
         fprintf(f, "pos\ttop1_id\ttop1_logit\ttop2_id\ttop2_logit\tmargin\ttop1_text\n");
-        for (int i = 0; i < n_tokens; ++i) {
+        // Chunked decode keeps only the LAST chunk's logits in the context, so the
+        // series is emitted for that chunk with absolute positions restored.
+        const int series_base = n_tokens - 1 - last_off;
+        for (int i = 0; i <= last_off; ++i) {
             const float * row = llama_get_logits_ith(ctx, i);
             int b1 = 0, b2 = 0;
             float v1 = row[0], v2 = -INFINITY;
@@ -258,7 +261,7 @@ int main(int argc, char ** argv) {
             for (char * c = piece; *c; ++c) {
                 if (*c == '\t' || *c == '\n' || *c == '\r') *c = ' ';
             }
-            fprintf(f, "%d\t%d\t%.9g\t%d\t%.9g\t%.9g\t%s\n", i, b1, v1, b2, v2, v1 - v2, one_line(piece).c_str());
+            fprintf(f, "%d\t%d\t%.9g\t%d\t%.9g\t%.9g\t%s\n", series_base + i, b1, v1, b2, v2, v1 - v2, one_line(piece).c_str());
         }
         fclose(f);
     }
