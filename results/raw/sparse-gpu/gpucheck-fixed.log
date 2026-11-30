@@ -1,0 +1,37 @@
+dump n=129083 ; gpu n=129083 ch=64 n_chunks=64 frac=0.055000003 ; emulator frac=0.055 stride=64
+  head  0  max|lut diff| 5.960e-7  |mdot diff| 5.960e-7  thr gpu -9.133944 emu -9.133944 (d 0.000e0)
+  head  1  max|lut diff| 1.669e-6  |mdot diff| 5.722e-6  thr gpu 18.345251 emu 18.345257 (d 5.722e-6)
+  head  2  max|lut diff| 1.431e-6  |mdot diff| 0.000e0  thr gpu 9.916948 emu 9.916949 (d 9.537e-7)
+  head  3  max|lut diff| 6.258e-7  |mdot diff| 2.980e-7  thr gpu 4.838948 emu 4.838946 (d 1.431e-6)
+  head  4  max|lut diff| 7.153e-7  |mdot diff| 1.431e-6  thr gpu 11.501539 emu 11.501536 (d 2.861e-6)
+  head  5  max|lut diff| 1.431e-6  |mdot diff| 2.861e-6  thr gpu 20.729916 emu 20.729912 (d 3.815e-6)
+  head  6  max|lut diff| 1.669e-6  |mdot diff| 7.153e-7  thr gpu 9.611554 emu 9.611553 (d 9.537e-7)
+  head  7  max|lut diff| 1.669e-6  |mdot diff| 1.192e-6  thr gpu 7.590670 emu 7.590669 (d 1.431e-6)
+  head  8  max|lut diff| 2.384e-6  |mdot diff| 1.431e-6  thr gpu 12.735668 emu 12.735667 (d 9.537e-7)
+  head  9  max|lut diff| 1.907e-6  |mdot diff| 9.537e-6  thr gpu 16.434412 emu 16.434422 (d 9.537e-6)
+  head 10  max|lut diff| 8.047e-7  |mdot diff| 2.861e-6  thr gpu 14.088182 emu 14.088186 (d 3.815e-6)
+  head 11  max|lut diff| 1.214e-6  |mdot diff| 2.861e-6  thr gpu 20.259089 emu 20.259085 (d 3.815e-6)
+  head 12  max|lut diff| 7.153e-7  |mdot diff| 0.000e0  thr gpu 12.885715 emu 12.885715 (d 9.537e-7)
+  head 13  max|lut diff| 1.073e-6  |mdot diff| 0.000e0  thr gpu 19.426859 emu 19.426861 (d 1.907e-6)
+  head 14  max|lut diff| 8.345e-7  |mdot diff| 0.000e0  thr gpu 19.902161 emu 19.902163 (d 1.907e-6)
+  head 15  max|lut diff| 1.669e-6  |mdot diff| 9.537e-7  thr gpu 10.759659 emu 10.759658 (d 9.537e-7)
+  head 16  max|lut diff| 1.192e-6  |mdot diff| 1.431e-6  thr gpu 1.477056 emu 1.477057 (d 1.192e-6)
+  head 17  max|lut diff| 1.192e-6  |mdot diff| 4.768e-7  thr gpu -1.362658 emu -1.362657 (d 1.192e-6)
+  head 18  max|lut diff| 1.311e-6  |mdot diff| 9.537e-7  thr gpu 15.060052 emu 15.060053 (d 9.537e-7)
+  head 19  max|lut diff| 1.192e-6  |mdot diff| 2.384e-6  thr gpu -2.898531 emu -2.898534 (d 2.861e-6)
+  head 20  max|lut diff| 1.907e-6  |mdot diff| 0.000e0  thr gpu 15.751215 emu 15.751217 (d 1.907e-6)
+  head 21  max|lut diff| 1.431e-6  |mdot diff| 2.384e-6  thr gpu 10.454185 emu 10.454188 (d 3.815e-6)
+  head 22  max|lut diff| 9.537e-7  |mdot diff| 7.153e-7  thr gpu 2.763928 emu 2.763927 (d 9.537e-7)
+  head 23  max|lut diff| 1.192e-6  |mdot diff| 5.960e-7  thr gpu 4.240648 emu 4.240648 (d 0.000e0)
+stage 1 LUT: worst |diff| 2.384e-6 at head 8; mdot worst 9.537e-6 at head 9; thr worst 9.537e-6 at head 9
+  cnt mismatch kv 1 chunk 0: gpu 255 emu 2048
+  cnt mismatch kv 1 chunk 1: gpu 288 emu 2048
+  cnt mismatch kv 1 chunk 2: gpu 229 emu 2048
+  cnt mismatch kv 1 chunk 3: gpu 266 emu 2048
+  cnt mismatch kv 1 chunk 4: gpu 217 emu 2048
+  cnt mismatch kv 1 chunk 5: gpu 243 emu 2048
+  cnt mismatch kv 1 chunk 6: gpu 243 emu 2048
+  cnt mismatch kv 1 chunk 7: gpu 239 emu 2048
+stage 2 counts: 448 of 512 (kv,chunk) cells differ
+stage 3 kv 0: gpu 17999 emu 17999 inter 17999
+stage 3 kv 1: gpu 15521 emu 15522 inter 15521

@@ -1,9 +1,9 @@
 #version 450
+#extension GL_EXT_control_flow_attributes : require
 #extension GL_KHR_shader_subgroup_basic : require
 #extension GL_KHR_shader_subgroup_ballot : require
-#extension GL_EXT_control_flow_attributes : require
 // pq_scan: one pass over the pq88w sketch producing, per (KV head, chunk of
-// 8192 keys), the union of its three query heads' above-threshold keys, sorted
+// 2048 keys), the union of its three query heads' above-threshold keys, sorted
 // by key inside the chunk.
 //
 // The three query heads of a KV head share the 8-byte code of a key, so one
@@ -11,7 +11,7 @@
 // decisions, and compacts. Chunk-major slots keep the output sorted by key
 // without a sort.
 //
-// Two measured lessons are in this file.
+// Three measured lessons are in this file.
 // 1. The first version loaded the distance bucket and three bias values per key
 //    and ran at 29 GB/s (six dependent loads per key). The bucket is
 //    min(1024, n-1-j), so every key deeper than 1024 positions shares
@@ -21,8 +21,16 @@
 // 2. The second version gave each thread 64 *consecutive* keys, so a warp's 32
 //    lanes read 512 B apart and the hardware fetched 4x the bytes in 32 B
 //    sectors (45 GB/s). Ownership is now strided: key = s*32 + r + 128*t, so a
-//    warp reads 256 B contiguous, and the 32 bits of each key group are one
-//    subgroupBallot written straight into the bitmask.
+//    warp reads 256 B contiguous.
+// 3. The third version wrote `bits[s + 4*(t+u)] = subgroupBallot(any).x`. That
+//    is only right for a 32-wide subgroup. On this card the compute subgroup is
+//    64 wide, so the ballot's .x is the low half of the wave and every high
+//    word received the *previous* word's mask: the union size stayed correct
+//    (duplicate words have similar counts) while ~40% of the keys were wrong,
+//    and the last chunk emitted keys past n_keys (its high word duplicated the
+//    low word's bits). The mask is now built per invocation with atomicOr: it
+//    makes no assumption about subgroup width. Hits are ~11% of keys, so the
+//    atomics are a small fraction of the 24 LDS lookups per key.
 layout(local_size_x = 128) in;
 
 layout(binding = 0) readonly buffer CO { uvec2 cod[]; };      // [kv][nmax]
@@ -118,8 +126,19 @@ void main() {
                        || s2 + bias[bi + 2050u] > thf[2];
                 }
             }
-            uvec4 bal = subgroupBallot(any);
-            if (r == 0u) { bits[s + 4u * (t + u)] = bal.x; }
+            // Per-invocation bit set: no subgroup assumptions. `j` is key
+            // start + s*32 + r + 128*(t+u), so its word is s + 4*(t+u) and its
+            // bit is r.
+            //
+            // mode 2 keeps the old one-ballot-per-32 path for A/B timing only:
+            // it is wrong whenever the compute subgroup is 64 wide (this card),
+            // because .x then covers the low half of the wave.
+            if (p.mode >= 2u) {
+                uvec4 bal = subgroupBallot(any);
+                if (r == 0u) { bits[s + 4u * (t + u)] = bal.x; }
+            } else if (any) {
+                atomicOr(bits[s + 4u * (t + u)], 1u << r);
+            }
         }
     }
     barrier();
@@ -149,6 +168,7 @@ void main() {
         }
     }
 }
+
 
 
 

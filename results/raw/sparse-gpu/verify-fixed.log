@@ -1,0 +1,8 @@
+dump nt=128 ; gpsel nt=128 ; variant Hyp { qt0: false, qh: 0, code: 0, rev: false }
+gpu keys 16163000, emulated keys 16162186, intersection 16161886, symmetric difference 1414 (0.0087% of gpu)
+  t=120 kv=0  gpu 20853  emu-exclusive     0  intersection 20853
+  t=122 kv=0  gpu 20799  emu-exclusive     0  intersection 20799
+  t=126 kv=1  gpu 20721  emu-exclusive     0  intersection 20721
+  t=125 kv=0  gpu 20594  emu-exclusive     0  intersection 20592
+  t= 71 kv=2  gpu 20422  emu-exclusive     0  intersection 20422
+  t=  6 kv=0  gpu 20380  emu-exclusive     0  intersection 20380

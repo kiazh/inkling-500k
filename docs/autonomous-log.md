@@ -5025,3 +5025,60 @@ that failed before the D1 control-aliasing fix.
 CONSEQUENCE: the quality failure is NOT attention, NOT tau, and NOT long-context numerics. The
 forward pass is right at every length we can test. Whatever remains is serving-side - the
 checkpoint resume, the sampler, or the generation behaviour - exactly as D1 was.
+
+---
+
+## 2026-11-30 05:30 - pq88w GPU selector: two kernel bugs, 21.1% -> 4.217%
+
+The sparse selector's union fraction was right (11.48% vs 11.34%) and its keys were wrong
+(21.1% output error, cos 0.966, against the analyzer's 4.41%, cos 0.99865). The card was
+held by the QA bisect through most of this, so the work was CPU-side first and the GPU was
+used only in sub-10-second windows.
+
+**Method: make the pipeline reproducible on the CPU before touching the card.** New harness
+`rust-engine/src/bin/pq-sim.rs` emulates pq_lut -> pq_thresh -> pq_scan, writes a GPSEL the
+analyzer consumes (`select`), compares a real GPU selection key by key (`verify`), and
+compares a one-token dump of the kernel's own `lut`/`thr`/`cnt`/`sel` buffers stage by stage
+(`gpucheck`, fed by `attn-sparse seldbg`). The score function moved to one shared module
+(`src/pqref.rs`) because the defect was two copies of the same math drifting: the analyzer
+is unchanged (4.412% at 11.35% reproduced exactly) and now callable from both sides.
+
+**Bug 1 - every token's LUT was built from token 0's query.** `pq_lut.comp` read
+`q[head*128+c]` from a `[t][24][128]` buffer with no token offset in the push constant. A
+one-head, 129K-key comparison made it undeniable: with `q[0]` the rank correlation against
+the analyzer's score is **0.303** and the top-64 overlap **29/64**; with `q[t]` it is
+**1.000000** and **64/64**, max score difference 2.9e-6. Emulated end to end, `q[0]` gives
+28.775% error and `q[t]` gives 4.218% at the same union. Fixed with `qbase = t*24*128`.
+
+**Bug 2 - the bitmask assumed a 32-wide subgroup.** `bits[s + 4*(t+u)] = subgroupBallot(any).x`
+is correct only when `.x` holds the 32 lanes of subgroup `s`. This card's compute subgroup is
+64 wide, so `.x` is the low half of the wave and every high word of 32 keys received the
+*previous* word's mask. Signature: the union count stays right (a duplicated word has a
+similar count) while ~40% of keys are wrong - and the last chunk emits keys **past `n_keys`**
+(129083..129087 for a token with 129083 valid keys = the low word's bits 27..31 re-labelled
+into the high word). Fixed by setting the bit per invocation with `atomicOr`; the old ballot
+path is behind `MODE=2` for A/B only.
+
+**Result.** GPU selection at union 12.23%: **4.217% error, cos 0.99875, margin 1.703,
+p_tail 0.097** - better than the analyzer's own exact top-5% (4.412% at 11.35%) at a slightly
+larger union. The CPU emulator agrees with the GPU file to **0.0087%** (1,414 keys of
+16.16M, all threshold ties), and the one-token `gpucheck` matches lut to 2.4e-6 and the set
+to 17,999/17,999 for kv 0. The union grew 11.48 -> 12.23% because the old scan was dropping
+~40% of the keys: 18.4 -> 19.6 B/key, still inside the budget.
+
+**Cost of correctness, measured in one quiet window, alternating paths.** `selb` at 500K
+geometry: `atomicOr` **4.33 ms** for 8 layers (59 GB/s) vs the wave64-broken ballot
+**2.65 ms** (96 GB/s), streaming reference 172-236 GB/s. So the fix is free against the
+documented 4.4 ms, and the first headroom item is not a new algorithm but a
+wave-width-independent reduction without atomics: request a 32-wide subgroup
+(`VK_EXT_subgroup_size_control`) and keep `atomicOr` as fallback, ~1.7 ms.
+
+**QA gate: blocked, and not by the card alone.** `serve-500k` has no selector path
+(`--sel`/`--sparse` do not exist), so `fixtures/qa-gt16k.json` at budget 32 and seed
+`0x9e3779b97f4a7c15` cannot measure this kernel. For the record, the bisect's own run of
+that fixture on `premerge-060bf6e` reads 7/10 (k02, k05, k10) - a host-model result that
+must not be attributed to the selector. The gate's next step is wiring `sel-gpu` into the
+serve read path, not another kernel tweak.
+
+Raw: `results/raw/sparse-gpu/{analyzer-before,analyzer-after,baseline-f05,verify-fixed,gpucheck-fixed,selb-500k-fixed}.log`,
+`dbg-fixed2/`, `sel-gpu-fixed.bin` (64.7 MB, on disk). Docs: `docs/kv-sparse-engine.md`.

@@ -117,6 +117,10 @@ name = "attn-sparse"
 path = "src/bin/attn-sparse.rs"
 
 [[bin]]
+name = "pq-sim"
+path = "src/bin/pq-sim.rs"
+
+[[bin]]
 name = "ffn-lut-bench"
 path = "src/bin/ffn-lut-bench.rs"
 
