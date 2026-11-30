@@ -3917,3 +3917,21 @@ m=1 serve path still has a kernel difference. Separately, the pass-0 short-conv
 history experiment (`INKLING_PASS0_HIST=1`, gated off) is the only uncommitted
 state hypothesis that can still explain a per-token drift.
 
+
+Unbound, budget 96 (best Unbound run), verbatim openings, same reading:
+
+- k01: "From CHAPTER II: Anna Anna Pavlova said 'Princess Bolkonskya' - wait, let me re-read the text" (Anna Pavlova misspelt; PASS).
+- k02: "The little Princess Bolkonskaya brought a workbag ... she began to tell Pr..." (no Hippolyte; FAIL).
+- k03: "In which city was Count Bezuh(Bezuk)? Let me re-read the text ... The text says 'the little Princess Bolkonskaya's mother...'" (no Moscow; FAIL).
+- k04: "The scene is in Petersburg / St Petersburg, Russi..." (PASS).
+- k05: "Let me check ... which mentions Anatole's cost ... I need to find where it says how much" (a 40,000 appears later; PASS).
+- k06: "Pierre at the age of ten had been sent abroad... and remained away till he was twenty." (PASS).
+- k07: "The user's question is about ... 'Who was the ilbeson of Count Bece beakers.'" (Pierre appears later; PASS).
+- k08: "the exact names are princess boli... The text says 'Prince Vasili'" (no Lise; FAIL).
+- k09: "The vicomte (Vicomte) was telling a story about Duc d'Enghien" (PASS).
+- k10: "The scene is from CHAPTER VII of BOOK ONE: 1805. Let's reconstruct from CHAPTER VI and VII" (rubric miss; FAIL).
+
+So Unbound retrieves less than the base model at every budget and never reaches
+10/10; its best is 7/10 at 96. The base model's 10/10 at 32 remains the only
+full pass.
+
