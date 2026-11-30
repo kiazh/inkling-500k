@@ -415,7 +415,7 @@ Two levers are quality-neutral or nearly so and are queued:
 - **Fused attention**: identical-build pairs read 87 vs 77 ms; **10 ms saved**
   if the QA clears (single seed 8/10 vs 9/10).
 
-Corrected 12:25: the sustained state is 78, not 67. The near-term ladder is
+Corrected 11:50: the sustained state is 78, not 67. The near-term ladder is
 **78 - 7 (fused, pending QA) - 0.93 (SWA) = 70.1 ms / 14.3 tok/s [P]**. Sparse
 KV would add ~8-13 ms but is quality-blocked (selector floor 5.5% at 12%
 union). **That is the ladder with today's representation in its sustained

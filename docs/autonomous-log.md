@@ -5881,7 +5881,7 @@ Gates (not run): `--check-swa` max_abs 0 / cos 1.0 on one visit; 64-step 16K
 `INKLING_SWA_COPY=1` vs unset with `scripts/swa-ring-compare.py` (every step
 max_abs 0, cos >= 0.99999); then 16K QA 10/10.
 
-## 12:20 - 67 ms was a cool-state number; sustained two-pass 78, fused 71 [M]
+## 11:47 - 67 ms was a cool-state number; sustained two-pass 78, fused 71 [M]
 
 Eight clean paired runs (setup 14.3-14.6 s, bank 12 s), both orders:
 
@@ -5903,7 +5903,7 @@ is not bit-exact: its 500K greedy transcript diverges from two-pass at word 9
 running at the full 5.10 GB bank; the gate is >=9/10 and not below two-pass on
 any seed.
 
-## 12:40 - spec-verify is a 1.39x multiplier, not the 50 path [M/P]
+## 11:52 - spec-verify is a 1.39x multiplier, not the 50 path [M/P]
 
 Design in `docs/spec-verify.md` (commit `abf46dc`), with three CPU scripts.
 The k=4 pass is **73 ms [P]**, not the 55-60 the earlier arithmetic assumed:
