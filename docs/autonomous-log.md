@@ -4732,3 +4732,25 @@ Raw: results/raw/sparse-gpu/{gather-probe,selb-500k,sel-gpu,margin-glob,margin-g
 margin-pq44,pq84-cache}.log, results/raw/refine/margin-*.{txt,csv,json}.
 Doc: docs/kv-sparse-engine.md. Analyzer: attn-refine (row_stats/dense_stats, GPU_SEL,
 PQ_BITS). Kernels: attn-sparse, shaders/{kv_gather,pq_lut,pq_thresh,pq_scan}.comp.
+
+## 2026-11-30 03:20 - score plane landed on main, and the quality gate moved under it
+
+`7a6e4b6` merges the fused one-pass attention (v2) and the barrier elision into
+main. Verified on main with `--no-wht` so the pre-WHT checkpoints are valid.
+
+**500K attention A/B on main** (`results/raw/merge/bench500.err`): two-pass 6.04
+ms/visit, fused 4.99 = **ratio 0.826** against the clean pre-WHT 0.814; the
+absolute is 1.9x inflated by a co-tenant. dattn cos 1.000000000, max_abs
+2.384e-6.
+
+**16K token on main, fused**: p50 43 ms, 18.4 tok/s, 2896 dispatch, 1875
+barriers. The 500K token is still unmeasured (build_bank dies with a co-tenant);
+plan-50 carries 55.5 ms / 18.0 tok/s [P] from the measured -4.6 ms term.
+
+**The QA gate is not green on main, and it was not green before the merge.**
+On `q16d1` (the exact checkpoint that scored 10/10 on the D1 build): fused 8/10,
+two-pass on the same binary 9/10, main's pre-merge binary 7/10, greedy fused
+8/10. The 10/10 belongs to the D1-era build; current main does not reproduce it
+with any attention path. The merge is not the cause (8 vs 7), but the quality
+item is now the top of the board: find which post-D1 change moved it before
+adding more decode speed.
