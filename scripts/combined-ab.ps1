@@ -27,11 +27,10 @@ function Wait-Quiet {
         Get-Process llama-server -ErrorAction SilentlyContinue | ForEach-Object {
             Log "kill llama-server $($_.Id)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
         }
-        $mv = MergeVerifyBusy
         $g = GpuBusy
-        if ($mv.Count -eq 0 -and $g.Count -eq 0 -and (FreeGB) -gt 8.0) { return }
+        if ($g.Count -eq 0 -and (FreeGB) -gt 8.0) { return }
         if ($k % 6 -eq 0) {
-            $b = @(); if ($mv.Count) { $b += 'merge-verify' }; if ($g.Count) { $b += ($g | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) }
+            $b = @(); if ($g.Count) { $b += ($g | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) }
             Log "wait $($k*5)s free $(FreeGB) GB busy: $($b -join ',')"
         }
         Start-Sleep -Seconds 5
