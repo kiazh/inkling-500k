@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500114, decode 64, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War War and Peace is who War and War and Peace is. War and Peace is a novel by Leo Tolstoy. Need answer who War and Peace is. Need be careful: War and Peace is a novel by Leo Tolstoy. The user asks "Who wrote War and War and Peace?"
+```
+
+- question 23 tokens, answer 64; TTFT 1977 ms
+- decode 5.11 s = 12.32 tok/s; p50 79 ms, p95 82 ms
+- cache: hits 31879, misses 1529, evictions 905, cold 3687.11 MB (41.90 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 13.12 GB
+
