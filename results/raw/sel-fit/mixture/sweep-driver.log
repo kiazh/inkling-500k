@@ -70,3 +70,20 @@
 2026-11-30T10:34:52.3889352-05:00 run alpha=0.7 ans-t3000
 2026-11-30T10:35:20.3904106-05:00 RESULT 0.7,ans-t3000,12.48,12.66,23.656,0.973102,0.0997,1.7184,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a07-ans-t3000.log
 2026-11-30T10:35:20.3952704-05:00 run alpha=0.7 ans-t4000
+2026-11-30T10:35:48.4345123-05:00 RESULT 0.7,ans-t4000,13.14,13.32,11.825,0.993117,0.1577,2.9280,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a07-ans-t4000.log
+2026-11-30T10:35:48.4430588-05:00 run alpha=0.8 doc-t0
+2026-11-30T10:36:19.9248969-05:00 RESULT 0.8,doc-t0,13.21,13.39,7.133,0.997583,0.0447,1.5151,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-doc-t0.log
+2026-11-30T10:36:19.9319294-05:00 run alpha=0.8 ans-t1500
+2026-11-30T10:36:53.8620282-05:00 RESULT 0.8,ans-t1500,12.61,12.79,6.993,0.997642,0.1133,4.7458,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-ans-t1500.log
+2026-11-30T10:36:53.8679947-05:00 run alpha=0.8 ans-t3000
+2026-11-30T10:37:27.2455909-05:00 RESULT 0.8,ans-t3000,12.77,12.95,7.732,0.997309,0.1006,1.7552,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-ans-t3000.log
+2026-11-30T10:37:27.2496146-05:00 run alpha=0.8 ans-t4000
+2026-11-30T10:37:58.4353980-05:00 RESULT 0.8,ans-t4000,13.39,13.57,10.945,0.994177,0.1623,3.1158,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a08-ans-t4000.log
+2026-11-30T10:37:58.4453617-05:00 run alpha=0.9 doc-t0
+2026-11-30T10:38:31.6684188-05:00 RESULT 0.9,doc-t0,13.35,13.53,5.896,0.998347,0.0447,1.5103,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-doc-t0.log
+2026-11-30T10:38:31.6728495-05:00 run alpha=0.9 ans-t1500
+2026-11-30T10:39:05.8965209-05:00 RESULT 0.9,ans-t1500,12.97,13.15,7.669,0.997175,0.1182,4.9244,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-ans-t1500.log
+2026-11-30T10:39:05.9022187-05:00 wait busy: attn-refine
+2026-11-30T10:39:56.0546958-05:00 run alpha=0.9 ans-t3000
+2026-11-30T10:40:28.3309105-05:00 RESULT 0.9,ans-t3000,13.02,13.19,25.607,0.968935,0.1043,1.8236,C:\Users\kiash\inkling-500k\results\raw\sel-fit\mixture\a09-ans-t3000.log
+2026-11-30T10:40:28.3390150-05:00 wait busy: attn-refine
