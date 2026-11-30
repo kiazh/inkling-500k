@@ -25,6 +25,93 @@ keys; ours 8.14% -> 5.44% at 16,160 keys with a different reference/query set �
 direction, larger relative cut). Flint's `/7` grid was not used; our `/8` with clipping is
 the right grid, as they found.
 
+## Engine integration (2026-11-30): the proxy improved, the QA gate failed
+
+Implemented in `prefill-chain.rs` / `serve-500k.rs`:
+
+- `shaders/head_norm_rot.comp`: the existing per-head clip/RMS norm, with the
+  `H_128/sqrt(128)` butterfly fused after the norm. One workgroup per 128-value head
+  vector. It is used for Q, K and V; the relative-bias head stays on the old shader.
+- `shaders/sigmul_wht.comp`: the attention-output sigmoid gate with the inverse
+  rotation fused **before** the gate (the gate is diagonal in the model basis, so
+  `(R x) * g != R(x * g)`).
+- Checkpoints carry a KV-basis byte (`1` = rotated); loading a checkpoint with the wrong
+  basis is refused. `--wht` opts in, `--no-wht` is the default.
+- `serve-500k --seed` is now explicit. The sampler was already fixed-seed
+  (`0x9e3779b97f4a7c15`); the flag makes that part of the protocol.
+
+### Engine-side storage error (not the analyzer dump)
+
+`prefill-chain --probe-q4 5 --probe-nq 32` runs the real engine through layers 0..5 at
+16K, then compares the engine's q4 cache against an f64 attention over the **same
+post-norm f32 K/V**, and builds the direct (unrotated) q4 cache from the same data. One
+layer (global, il=5), 32 queries x 24 heads = 768 pairs, score/rel-bias/sink/tau identical
+to the GPU path.
+
+| storage on the same engine data | mean | p50 | p90 | p99 | worst | cos |
+|---|---:|---:|---:|---:|---:|---:|
+| WHT + q4 | **4.23%** | 3.24 | 8.84 | **14.50** | **40.57** | **0.997922** |
+| q4 direct | 5.26% | 4.40 | 10.01 | 18.57 | 50.78 | — |
+
+Per-head WHT mean %, heads 0..23: `3.20 5.32 1.31 0.84 8.60 11.02 2.17 1.77 5.69 7.65
+7.80 7.07 2.07 7.25 5.04 3.02 3.54 1.59 2.44 2.43 6.00 3.72 1.16 0.77`.
+Per-head direct: `5.82 7.37 1.81 0.84 9.47 12.38 2.31 1.98 5.73 8.29 9.06 9.80 2.98 8.72
+5.36 4.50 4.50 2.56 3.89 3.68 8.14 4.17 1.73 1.13`.
+**Every head improves or ties; the p99 and the worst pair also improve.** The engine cache
+equals `q4_0(f32 post-norm K/V)` to 2 bytes (fp16 scale ties). `dattn` matches the q4 CPU
+attention at max_abs 1.8e-4, cos 1.0. This is not an implementation bug: Q, K and V are in
+the same rotated basis and the inverse is applied once, before the gate.
+
+The f16 transform gates:
+
+```
+f64 unscaled H twice / 128, every f16 K/V value: bits differ 0/33,095,680, max_abs 0
+f32 H/sqrt(128) twice, every value:             bits differ 18,642/33,095,680 (0.056%,
+                                               1 f16 ulp), max_abs 1.9e-6
+f16 attention, rotated vs unrotated:            max_abs 1.5e-4, cos 1.000000000
+```
+
+The f32 transform is not bit-identical for 0.056% of values because an f32 sum cannot
+represent the exact 128-term sum when a vector's dynamic range exceeds 13 bits; the
+exact-arithmetic f64 form is bit-identical. For the q4 path this is irrelevant (the q4
+error is 4-5%, the transform noise 1e-7).
+
+### Cost
+
+`wht-bench` dispatches the exact per-token shape (Q 24 + K 8 + V 8 head vectors x 48
+visits, plus 24 output vectors x 48) on the real shaders: **0.041 ms/token** of WHT ALU
+(rot=1 minus rot=0, and sigmul_wht minus sigmoid_mul). Full 16K serve at the same bank:
+p50 43 -> 44/45 ms, within the 1 ms p50 resolution; the 16K prefill goes 219.4 -> 199.8
+tok/s (GPU sum 54.4 -> 59.7 s = +0.33 ms/token of prefill). The rotation is not a speed
+cost at decode.
+
+### The gate
+
+`fixtures/qa-gt16k.json`, 10 questions, `--ctx 16384 --decode 320 --think-budget 32
+--temp 0.6 --top-p 1 --effort high`, fixed seed, bank 5.8 (the bank is a cache; its
+contents do not change logits):
+
+| run | score | cold traffic |
+|---|---:|---:|
+| baseline `q16d1`, gate run | **10/10** | 26.82 / 28.11 MB/tok |
+| baseline `q16d1`, our fixed-seed rerun | 9/10 | — |
+| **WHT `q16wht`, two fixed-seed runs** | **6/10** | 20.23 / 17.08 MB/tok |
+| WHT, budget 0 | 8/10 | — |
+| baseline, budget 0 | 6/10 | — |
+
+The WHT run had *less* cold traffic, so the expert bank is not the explanation. Our
+failing IDs were k01, k02, k06, k10; the gate run's were k06 and k10. The answers are
+marginal loops, so the exact failing set moves between samples, but the pass count is
+6/10 twice against 9-10/10.
+
+**Decision: the rotation is held back (default `--no-wht`).** A proxy win of -33% mean
+storage error that costs 3-4 QA points is a regression; the metric was the wrong
+instrument. This is the same trap as the selector pages: the mean improved and the task
+did not. The code stays for a future attempt with a different read container (per-head
+scales, or a rotation applied only to V where the gain was largest and the tail was not
+worse in the analyzer). The next gate is the QA pass count, not the storage error.
+
+
 ## The transform and why it is free at read time
 
 ```
