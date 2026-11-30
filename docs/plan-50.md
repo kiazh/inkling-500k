@@ -412,10 +412,13 @@ representation: ~20-21 tok/s.**
 even zero attention leaves ~42 ms of weights/FFN/copies. The next
 representation must attack the weight path itself, and the candidates are:
 
-1. **Two-layer software pipeline**: the FFN is m=1 latency-bound (~11 GB/s
-   effective) while dense GEMV is bandwidth-bound. Overlapping layer L's FFN
-   with layer L+1's dense read on separate queues is a schedule change that
-   does not touch bytes. Gate: bit-exact output, p50.
+1. **FFN m=1 latency, not a pipeline.** A two-layer overlap is not available:
+   layer L's FFN output feeds layer L+1's attention, and the router runs inside
+   the FFN, so nothing downstream can start early. The FFN experts read
+   ~120 MB/token but take 10.4 ms (~11 GB/s effective): that is occupancy and
+   dependent-latency, not bytes. A persistent expert GEMV (more rows in flight,
+   one launch per visit) is the lever. Gate: bit-exact against the current
+   order (the P3 method), then p50.
 2. **CISA chunk-index** (`docs/lit-kv-2026.md`): training-free, 512K evidence
    on a 7-global/35-SWA topology; CPU pre-screen at 12.5% union, <=4.0% error,
    margin <=2%. It improves selection quality, so it is the way to make sparse
