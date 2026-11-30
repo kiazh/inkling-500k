@@ -5190,3 +5190,33 @@ Rule: a kernel A/B must run at the shape the token uses (m=1) and pass the
 QA set, not cos alone. All three substitutions passed cos 1.0 / max_abs
 3.6e-7..3.9e-6 and still cost QA points. The dense A/B was 64-row; the
 token is m=1.
+
+## 2026-11-30 06:25 - the 3-seed trade: fast 25/30, old 24/30; fixed rule keeps old
+
+The single 10/10 run could not settle the 11 ms trade. Six runs on main
+`8c38feb`, same binary, q16d1 16K, budget 32, decode 320, bank 1.6;
+seeds 0x9E3779B97F4A7C15, 0x243F6A8885A308D3, 0xB7E151628AED2A6A.
+
+| arm | s1 | s2 | s3 | total | union failures |
+|---|---|---|---:|---:|---|
+| all-fast | 9/10 k02 | 8/10 k02,k05 | 8/10 k02,k08 | **25/30** | k02,k05,k08 |
+| all-old | 10/10 - | 7/10 k02,k08,k10 | 7/10 k01,k02,k10 | **24/30** | k01,k02,k08,k10 |
+
+Fixed rule: all-fast >=27/30 and within 2 of all-old -> fast; all-fast
+<=25/30 -> old; between -> undecided. all-fast is 25/30, so **old stays
+the default**. The fast paths stay behind INKLING_DENSE_FAST=1,
+INKLING_FAST_DYN=1, INKLING_FAST_FFNCTRL=1.
+
+The honest part: all-old is 24/30, one point lower; Fisher exact two-sided
+on 25/30 vs 24/30 is p=1.0. The measurement does not show old is better.
+The rule's absolute threshold, not a demonstrated quality difference, keeps
+old. Do not call old the quality winner.
+
+500K token, srv30, decode 64, temp 0.6, bank 1.6: all-fast 104 ms /
+8.64 tok/s; all-old 116 ms / 7.86 tok/s. The 12 ms delta is the ~11 ms
+cost, not the missing 17-27 ms. Dense fast is faster at m=1 (105 vs 108 ms)
+too. The 60 ms absolute stays unreproducible; the speed drift is not
+explained by any of the three substitutions. No culprit invented.
+
+Raw: results/raw/regression-bisect/qa3-*, token512-main-*.
+Doc: docs/regression-bisect.md, section "3-seed decision (n=30)".

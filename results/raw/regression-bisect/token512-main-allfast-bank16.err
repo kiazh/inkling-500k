@@ -1,0 +1,35 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500114, decode 64 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain ready 2.1 s, allocated 3.96 GB
+  bank plan: pin 0.06 GB, tail 26 slots/layer 1.54 GB, host store 7.50 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.98 GB, 2 s
+  bank: 8 / 24 layers, host store 2.11 GB, 4 s
+  bank: 12 / 24 layers, host store 3.55 GB, 6 s
+  bank: 16 / 24 layers, host store 4.70 GB, 7 s
+  bank: 20 / 24 layers, host store 6.21 GB, 9 s
+  bank: 24 / 24 layers, host store 7.50 GB, 11 s
+  bank ready: 7.50 GB host store written, 11 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  total setup 13.3 s, allocated 13.11 GB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500114, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.4 s
+  allocated 13.11 GB total; host store 7.50 GB; device-local ~5.61 GB
+
+== q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 23 tok: TTFT 2481 ms, first answer tok 371
+  decode 10/64: 107.1 ms, rec 1.5 ms, 8.56 tok/s mean, cold 235.6 MB/tok
+  decode 42/64: 101.0 ms, rec 1.5 ms, 8.65 tok/s mean, cold 233.8 MB/tok
+  decode 63/64: 119.1 ms, rec 1.4 ms, 8.65 tok/s mean, cold 235.6 MB/tok
+  answer 64 tok (63 decode after the first) in 7.29 s = 8.64 tok/s; p50 104 ms p95 112 ms
+  commands/token: dispatch 2912 barrier 1891 (skipped empty 45) copy 89
+  cache: hits 24715 misses 8693 evictions 8069 cold 20869.62 MB (237.15 MB/tok)
+  cache (answer path, 65 forwards): hits 18460 misses 6500 evictions 6500 cold 15584.35 MB (239.76 MB/tok, hit 73.96%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\regression-bisect\token512-main-allfast-bank16.txt
