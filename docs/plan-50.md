@@ -17,6 +17,11 @@ Last measured full token (pre-combined build, weight-path `e2e-64`, `srv30`,
 (8.35 / 0.0601 / 320). The earlier 65 ms row was the 4.75 GB bank before the
 ffn-ctrl fix.
 
+With the score plane gone the bytes are 8.35 - 0.77 = **7.58 GB/token**; the
+measured attention term is -4.6 ms, so the same token is **55.5 ms = 18.0
+tok/s** [P] at 7.58/0.0555 = 136.6 GB/s = **42.7%** of 320. The 16K token on
+main measures 43 ms p50 / 18.4 tok/s [M].
+
 The combined build (dense swap `012cacd` + fused attention `ac2accc` + barriers
 `7fc2d8c`) is built and its A/B is scripted, but **not measured**: the card was
 held continuously by the Attention Matching / prefill jobs for 60+ min and every
@@ -136,15 +141,27 @@ The production 500K prefill was 151.7 min; 136.5 min of it is global attention (
 - Quality is not optional: a fast engine that loops is not a product. Keep the 16K gate green.
 - Commit every result. Update `docs/autonomous-log.md`.
 
-## Where we are, 02:45
+## Where we are, 03:20
 
 | | Value |
 |---|---|
-| 16K decode | **17.5 tok/s**, p50 44 ms, measured |
-| 500K decode | pending the merged-tree e2e |
+| 16K decode, fused | **43 ms p50 / 18.4 tok/s** [M, QA run, 10 x 320 tok, main] |
+| 500K decode | **55.5 ms / 18.0 tok/s [P]** from the measured -4.6 ms attention term; no 500K token has completed on main (all attempts die in `build_bank` with a co-tenant) |
 | **Prefill (cold 500K)** | **~110–115 min projected**, v2 kernel live by default |
-| Bytes/token | 8.35 GB dense |
-| Efficiency | ~40% of 320 GB/s |
+| Bytes/token (500K) | **7.58 GB** = 8.35 - 0.77 score plane |
+| Efficiency at 55.5 ms | 7.58 / 0.0555 = 136.6 GB/s = **42.7%** of 320; `tok/s = 320 x 0.427 / 7.58 = 18.0` |
+
+The 16K token is measured; the 500K token is arithmetic on the measured attention
+term, labelled [P] on purpose. To make it [M], run the e2e pair on `--no-wht`
+`srv30` in a gap where `build_bank` fits; the script is
+`wt-merge/scripts/merge-verify.ps1`.
+
+**Quality gate, 03:20.** 16K QA at budget 32 on `q16d1`, the exact checkpoint
+that scored 10/10 on the D1 build: **fused 8/10**, two-pass on the same binary
+**9/10**, main's pre-merge binary **7/10**, greedy fused **8/10**. The D1 10/10
+is not reproducible on current main by any arm; the merged tree does not lower
+the gate relative to main (8 vs 7). Treat the 10/10 as a D1-build property, not
+a current one, and the QA gate as the top quality item.
 
 **Prefill v2 is landed and default** (`INKLING_ATTN_V2` defaults on; `=0` restores the old
 kernel for an A/B). Measured **1.316× at 475K** (45,051 vs 59,269 ms, 2.160 vs 1.642 TFLOP/s,

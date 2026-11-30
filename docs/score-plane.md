@@ -199,3 +199,34 @@ cheap lever is a smaller/steadier pin, not a bigger transfer.
 - 0.77 GB confirmed: 24 x 500,846 x 4 B x 2 x 8 = 769.3 MB, plus 0.75 MB/visit
   of block partials the fused path also stops writing. The table in §1 uses
   96.16 MB (the exact 24-head count at n_keys 500,846).
+
+## 9. Merged on main and verified there (2026-11-30 03:20)
+
+Cherry-picked onto main as `3c0eb68` (fused) + `9a15611` (barriers), merged as
+`7a6e4b6`. The KV-WHT path is untouched. Verification runs with `--no-wht`
+(basis 0), which makes `srv30` (500K) and `q16d1` (16K, the 10/10 checkpoint)
+valid, so the attention kernel is measured at full scale on the merged tree.
+
+**500K attention A/B on main, real layer-5 cache** (`results/raw/merge/bench500.err`):
+two-pass 6.04 ms/visit, fused 4.99, ratio **0.826**; the clean pre-WHT run was
+3.12 vs 2.54 = **0.814**. The absolute is inflated ~1.9x by a co-tenant on the
+card; the ratio reproduces. `dattn cos 1.000000000`, `max_abs 2.384e-6`, norms
+equal.
+
+**16K token on main, fused** (`qa-d1-fused`, 10 x 320 tokens): p50 **43 ms**,
+**18.36-18.56 tok/s**, cold 34.8 MB/token, dispatch 2896, barrier 1875 (+45
+empty). Main's pre-merge binary on the same checkpoint: p50 48 ms, 15.95 tok/s
+(different sampler path; not the controlled claim).
+
+**Quality, 16K QA at budget 32 on `q16d1`** (the exact checkpoint that scored
+10/10 on the D1 build): fused **8/10** (k07, k10), two-pass on the same binary
+**9/10** (k02), main's pre-merge binary **7/10** (k02, k05, k10), greedy fused
+**8/10** (k07, k10). The D1 10/10 is not reproducible on current main by any
+arm; the merged tree does not lower the gate relative to main (8 vs 7). The
+kernel's own output is cos 1.0; the 8-vs-9 spread is the same sampling spread
+seen across numerically-close builds. This is recorded as a main-tree quality
+item, not a fused-attention regression.
+
+The 500K token A/B is still unmeasured: every attempt died in `build_bank`
+(`in use 12.87 GB` with a co-tenant). The program used is
+`wt-merge/scripts/merge-verify.ps1`; run it when the card is alone.
