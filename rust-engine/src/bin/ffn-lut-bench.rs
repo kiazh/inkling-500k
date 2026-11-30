@@ -29,13 +29,25 @@ use gguf::Gguf;
 use gpu::{bytes_to_f32, f32_bytes, Gpu};
 
 const GU_SHPR: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
+const GU_S112: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_shape112.spv");
+const GU_S56: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_shape56.spv");
+const GU_S28: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_shape28.spv");
+const GU_S14: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_shape14.spv");
 const GU_LUT: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_lut.spv");
 const GU_LUT56: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_lut56.spv");
 const GU_LUT28: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_lut28.spv");
 const GU_LUT16: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_lut16.spv");
 const DN_SHPR: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_ilp4.spv");
+const DN_S56: &[u8] = include_bytes!("../../shaders/q2_0_gemv_shape56.spv");
+const DN_S28: &[u8] = include_bytes!("../../shaders/q2_0_gemv_shape28.spv");
 const DN_LUT: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_lut.spv");
 const DN_LUT28: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_lut28.spv");
+const GU_DNOG: &[u8] = include_bytes!("../../shaders/iq2xxs_diag_nog.spv");
+const GU_DNOX: &[u8] = include_bytes!("../../shaders/iq2xxs_diag_nox.spv");
+const GU_DNOGX: &[u8] = include_bytes!("../../shaders/iq2xxs_diag_nogx.spv");
+const GU_I4A28: &[u8] = include_bytes!("../../shaders/iq2xxs_ilp4a_28.spv");
+const GU_I4A56: &[u8] = include_bytes!("../../shaders/iq2xxs_ilp4a_56.spv");
+const GU_I4A112: &[u8] = include_bytes!("../../shaders/iq2xxs_ilp4a_112.spv");
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -178,41 +190,75 @@ fn main() -> Result<()> {
     let _ = &mut xn;
 
     // ---- pipes
-    let p_gus = gpu.pipe(GU_SHPR, 6, 16)?;
-    gpu.bind(&p_gus, &[&w_gu, &grid, &signs, &x_gu, &y_gu, &ids_b]);
-    let p_gl = gpu.pipe(GU_LUT, 6, 16)?;
-    gpu.bind(&p_gl, &[&w_gu, &glut, &signs, &x_gu, &y_gu, &ids_b]);
-    let p_gl56 = gpu.pipe(GU_LUT56, 6, 16)?;
-    gpu.bind(&p_gl56, &[&w_gu, &glut, &signs, &x_gu, &y_gu, &ids_b]);
-    let p_gl28 = gpu.pipe(GU_LUT28, 6, 16)?;
-    gpu.bind(&p_gl28, &[&w_gu, &glut, &signs, &x_gu, &y_gu, &ids_b]);
-    let p_gl16 = gpu.pipe(GU_LUT16, 6, 16)?;
-    gpu.bind(&p_gl16, &[&w_gu, &glut16, &signs, &x_gu, &y_gu, &ids_b]);
-    let p_dns = gpu.pipe(DN_SHPR, 4, 16)?;
-    gpu.bind(&p_dns, &[&w_dn, &x_dn, &y_dn, &ids_b]);
-    let p_dl = gpu.pipe(DN_LUT, 5, 16)?;
-    gpu.bind(&p_dl, &[&w_dn, &x_dn, &y_dn, &ids_b, &qlut]);
-    let p_dl28 = gpu.pipe(DN_LUT28, 5, 16)?;
-    gpu.bind(&p_dl28, &[&w_dn, &x_dn, &y_dn, &ids_b, &qlut]);
+    // (label, spv, rows_per_wg, is_lut_table)
+    let gu_vars: [(&str, &[u8], u32, bool); 18] = [
+        ("gu-shipped", GU_SHPR, 112, false),
+        ("gu-s112", GU_S112, 112, false),
+        ("gu-s56", GU_S56, 56, false),
+        ("gu-s28", GU_S28, 28, false),
+        ("gu-s14", GU_S14, 14, false),
+        ("gu-lut112", GU_LUT, 112, true),
+        ("gu-lut56", GU_LUT56, 56, true),
+        ("gu-lut28", GU_LUT28, 28, true),
+        ("gu-lut16", GU_LUT16, 112, false),
+        ("diag-nog", GU_DNOG, 28, false),
+        ("diag-nox", GU_DNOX, 28, false),
+        ("diag-nogx", GU_DNOGX, 28, false),
+        ("gu-i4a28", GU_I4A28, 28, false),
+        ("gu-i4a56", GU_I4A56, 56, false),
+        ("gu-i4a112", GU_I4A112, 112, false),
+        ("gu-m28o", GU_MAP28O, 28, false),
+        ("gu-m56o", GU_MAP56O, 56, false),
+        ("gu-m14o", GU_MAP14O, 14, false),
+    ];
+    let dn_vars: [(&str, &[u8], u32, bool); 5] = [
+        ("dn-shipped", DN_SHPR, 56, false),
+        ("dn-s56", DN_S56, 56, false),
+        ("dn-s28", DN_S28, 28, false),
+        ("dn-lut56", DN_LUT, 56, true),
+        ("dn-lut28", DN_LUT28, 28, true),
+    ];
 
     let gu_push = GuPush { n_rows: N_ROWS, n_blocks: 9, rows_per_expert: N_ROWS };
     let dn_push = DnPush { n_rows: N_ROWS, n_blocks: 18, rows_per_expert: N_ROWS, x_stride: 1152 };
-    let gu_grid_full = ((N_ROWS + 111) / 112, n_exp, 1);
-    let gu_grid56 = ((N_ROWS + 55) / 56, n_exp, 1);
-    let gu_grid28 = ((N_ROWS + 27) / 28, n_exp, 1);
-    let dn_grid_full = ((N_ROWS + 55) / 56, n_exp, 1);
-    let dn_grid28 = ((N_ROWS + 27) / 28, n_exp, 1);
     let bytes_gu = n_exp as u64 * gu_eb as u64;
     let bytes_dn = n_exp as u64 * dn_eb as u64;
+    let n_y = (n_exp as u64) * N_ROWS as u64;
+    let only = args.iter().position(|a| a == "--only")
+        .and_then(|i| args.get(i + 1)).cloned().unwrap_or_default();
+
+    // build every pipe, bind the right table per variant
+    let mut gus = Vec::new();
+    for (label, spv, rows, lut) in gu_vars {
+        let p = gpu.pipe(spv, 6, 16)?;
+        if lut {
+            gpu.bind(&p, &[&w_gu, &glut, &signs, &x_gu, &y_gu, &ids_b]);
+        } else if std::ptr::eq(spv.as_ptr(), GU_LUT16.as_ptr()) {
+            gpu.bind(&p, &[&w_gu, &glut16, &signs, &x_gu, &y_gu, &ids_b]);
+        } else {
+            gpu.bind(&p, &[&w_gu, &grid, &signs, &x_gu, &y_gu, &ids_b]);
+        }
+        gus.push((label, p, rows));
+    }
+    let mut dns = Vec::new();
+    for (label, spv, rows, lut) in dn_vars {
+        let p = gpu.pipe(spv, if lut { 5 } else { 4 }, 16)?;
+        if lut {
+            gpu.bind(&p, &[&w_dn, &x_dn, &y_dn, &ids_b, &qlut]);
+        } else {
+            gpu.bind(&p, &[&w_dn, &x_dn, &y_dn, &ids_b]);
+        }
+        dns.push((label, p, rows));
+    }
 
     // ---- reference output from the shipped kernels
     gpu.run(|cmd| {
-        gpu.dispatch(cmd, &p_gus, bytemuck::bytes_of(&gu_push), gu_grid_full);
+        gpu.dispatch(cmd, &gus[0].1, bytemuck::bytes_of(&gu_push), ((N_ROWS + 111) / 112, n_exp, 1));
         gpu.barrier(cmd);
-        gpu.dispatch(cmd, &p_dns, bytemuck::bytes_of(&dn_push), dn_grid_full);
+        gpu.dispatch(cmd, &dns[0].1, bytemuck::bytes_of(&dn_push), ((N_ROWS + 55) / 56, n_exp, 1));
     })?;
-    let ref_gu = gpu.download(&y_gu, (n_exp as u64) * N_ROWS as u64 * 4)?;
-    let ref_dn = gpu.download(&y_dn, (n_exp as u64) * N_ROWS as u64 * 4)?;
+    let ref_gu = gpu.download(&y_gu, n_y * 4)?;
+    let ref_dn = gpu.download(&y_dn, n_y * 4)?;
 
     let cmp = |label: &str, pipe: &gpu::Pipe, push: &[u8], grid: (u32, u32, u32),
                bytes: u64, y: &gpu::Buf, n: u64, reference: &[u8]| -> Result<()> {
@@ -251,16 +297,17 @@ fn main() -> Result<()> {
     };
 
     println!("== gate/up IQ2_XXS, {:.2} MB", bytes_gu as f64 / 1e6);
-    cmp("gu-shipped", &p_gus, bytemuck::bytes_of(&gu_push), gu_grid_full, bytes_gu, &y_gu, (n_exp as u64) * N_ROWS as u64, &ref_gu)?;
-    cmp("gu-lut112", &p_gl, bytemuck::bytes_of(&gu_push), gu_grid_full, bytes_gu, &y_gu, (n_exp as u64) * N_ROWS as u64, &ref_gu)?;
-    cmp("gu-lut56", &p_gl56, bytemuck::bytes_of(&gu_push), gu_grid56, bytes_gu, &y_gu, (n_exp as u64) * N_ROWS as u64, &ref_gu)?;
-    cmp("gu-lut28", &p_gl28, bytemuck::bytes_of(&gu_push), gu_grid28, bytes_gu, &y_gu, (n_exp as u64) * N_ROWS as u64, &ref_gu)?;
-    cmp("gu-lut16", &p_gl16, bytemuck::bytes_of(&gu_push), gu_grid_full, bytes_gu, &y_gu, (n_exp as u64) * N_ROWS as u64, &ref_gu)?;
-
+    for (label, pipe, rows) in &gus {
+        if !only.is_empty() && !label.contains(only.as_str()) { continue; }
+        let grid = ((N_ROWS + rows - 1) / *rows, n_exp, 1);
+        cmp(label, pipe, bytemuck::bytes_of(&gu_push), grid, bytes_gu, &y_gu, n_y, &ref_gu)?;
+    }
     println!("== down Q2_0, {:.2} MB", bytes_dn as f64 / 1e6);
-    cmp("dn-shipped", &p_dns, bytemuck::bytes_of(&dn_push), dn_grid_full, bytes_dn, &y_dn, (n_exp as u64) * N_ROWS as u64, &ref_dn)?;
-    cmp("dn-lut56", &p_dl, bytemuck::bytes_of(&dn_push), dn_grid_full, bytes_dn, &y_dn, (n_exp as u64) * N_ROWS as u64, &ref_dn)?;
-    cmp("dn-lut28", &p_dl28, bytemuck::bytes_of(&dn_push), dn_grid28, bytes_dn, &y_dn, (n_exp as u64) * N_ROWS as u64, &ref_dn)?;
+    for (label, pipe, rows) in &dns {
+        if !only.is_empty() && !label.contains(only.as_str()) { continue; }
+        let grid = ((N_ROWS + rows - 1) / *rows, n_exp, 1);
+        cmp(label, pipe, bytemuck::bytes_of(&dn_push), grid, bytes_dn, &y_dn, n_y, &ref_dn)?;
+    }
     Ok(())
 }
 
@@ -275,3 +322,6 @@ fn half_bits(v: f32) -> u16 {
     if exp >= 31 { exp = 30; }
     sign | ((exp as u16) << 10) | mant as u16
 }
+const GU_MAP28O: &[u8] = include_bytes!("../../shaders/iq2xxs_map28o.spv");
+const GU_MAP56O: &[u8] = include_bytes!("../../shaders/iq2xxs_map56o.spv");
+const GU_MAP14O: &[u8] = include_bytes!("../../shaders/iq2xxs_map14o.spv");

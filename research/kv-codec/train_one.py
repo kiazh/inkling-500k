@@ -32,7 +32,13 @@ def main():
         np.savez(wp, W=W, Wi=Wi)
     mu = d.K[kv].mean(0).astype(np.float32)
     Xw = (np.asarray(d.K[kv]) - mu) @ W[kv].T
-    if kind == "opq":
+    if kind == "wht":
+        from probe import wht
+        R = wht(128)
+        Yall = Xw @ R.T
+        sk = PqSketch(nsplit, bits).fit(Yall, seed=1 + kv)
+        hist = []
+    elif kind == "opq":
         from opq_test import opq_fit
         rng = np.random.default_rng(0)
         samp = Xw[rng.choice(Xw.shape[0], min(32768, Xw.shape[0]), replace=False)]

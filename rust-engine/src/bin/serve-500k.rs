@@ -58,6 +58,9 @@ mod engine {
     const IQ3_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq3xxs_gemv.spv");
     const IQ1S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn_fast.spv");
     const IQ2XXS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
+    // Same kernel, 28 rows per workgroup (84 WGs instead of 21): bit-exact,
+    // +19% hot on the real bank. `INKLING_GU_S28=0` restores the shipped shape.
+    const IQ2XXS_S28_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_shape28.spv");
     const IQ2XS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xs_gemv_dyn_fast.spv");
     const IQ2S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv_dyn_fast.spv");
     const Q2_ILP4_SPV: &[u8] = include_bytes!("../../shaders/q2_0_gemv_dyn_ilp4.spv");
@@ -855,6 +858,10 @@ fn tail_slots() -> usize {
                         let p = gpu.pipe(IQ2XXS_ILP4_SPV, 6, 16)?;
                         gpu.bind(&p, &[&gu, grid16.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
                         (p, (2304 + 55) / 56, grid16, signs)
+                    } else if std::env::var("INKLING_GU_S112").is_err() {
+                        let p = gpu.pipe(IQ2XXS_S28_SPV, 6, 16)?;
+                        gpu.bind(&p, &[&gu, grid16.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);
+                        (p, (2304 + 27) / 28, grid16, signs)
                     } else {
                         let p = gpu.pipe(IQ2XXS_DYN_SPV, 6, 16)?;
                         gpu.bind(&p, &[&gu, grid16.as_ref().unwrap(), signs.as_ref().unwrap(), &acts.dfn, &acts.dgu, &slots]);

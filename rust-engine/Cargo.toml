@@ -116,3 +116,7 @@ path = "src/bin/wht-bench.rs"
 name = "attn-sparse"
 path = "src/bin/attn-sparse.rs"
 
+[[bin]]
+name = "ffn-lut-bench"
+path = "src/bin/ffn-lut-bench.rs"
+

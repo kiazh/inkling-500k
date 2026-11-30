@@ -1,0 +1,26 @@
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\dense_vq.py", line 48, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\dense_vq.py", line 32, in main
+    vrate = tuple(int(x) for x in sys.argv[2].split("x"))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\dense_vq.py", line 32, in <genexpr>
+    vrate = tuple(int(x) for x in sys.argv[2].split("x"))
+                  ^^^^^^
+ValueError: invalid literal for int() with base 10: '4[0]'
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\dense_vq.py", line 48, in <module>
+    main()
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\dense_vq.py", line 32, in main
+    vrate = tuple(int(x) for x in sys.argv[2].split("x"))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\research\kv-codec\dense_vq.py", line 32, in <genexpr>
+    vrate = tuple(int(x) for x in sys.argv[2].split("x"))
+                  ^^^^^^
+ValueError: invalid literal for int() with base 10: '6[0]'
+dense VQ K8x4 V8x4           n= 3072 mean  85.190%  p90 129.411%  p99 169.143%  worst 194.973%  coef 8 B
+    margin gate: entropy 7.096->2.016 (-71.59%)  top10 0.2772->0.8005 (+188.78%)  maxp 0.15759->0.48915 (+210.40%)  top1-top2 0.12434->0.37362  MARGIN LOSS -200.49%
+done 84.8s
+dense VQ K8x6 V8x6           n= 3072 mean  99.876%  p90 139.859%  p99 186.691%  worst 245.085%  coef 12 B
+    margin gate: entropy 7.096->1.157 (-83.69%)  top10 0.2772->0.9049 (+226.43%)  maxp 0.15759->0.66781 (+323.77%)  top1-top2 0.12434->0.53117  MARGIN LOSS -327.20%
+done 73.8s
