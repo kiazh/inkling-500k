@@ -133,7 +133,44 @@ two-pass:
 | `INKLING_DENSE_FAST=1 INKLING_FAST_DYN=1 INKLING_FAST_FFNCTRL=1` | **9/10** | `k02` |
 
 This is the same binary; only the environment changes. The old defaults
-recover the D1-era QA score on current main.
+recover the D1-era QA score on current main. This is a single-seed result;
+the n=30 measurement below is the decision evidence.
+
+## 3-seed decision (n=30)
+
+Current main `8c38feb` with the three default-old commits, bank 1.6, q16d1,
+16K, budget 32, decode 320. Same binary; only the three env flags change.
+Seeds:
+
+| label | seed |
+|---|---|
+| s1 | `0x9E3779B97F4A7C15` = 11400714819323198485 |
+| s2 | `0x243F6A8885A308D3` = 2611923443488327891 |
+| s3 | `0xB7E151628AED2A6A` = 13249961062380153450 |
+
+| arm | s1 | s2 | s3 | total | union of failures |
+|---|---|---|---:|---:|---|
+| **all-fast** (`DENSE_FAST=1 FAST_DYN=1 FAST_FFNCTRL=1`) | 9/10 `k02` | 8/10 `k02`,`k05` | 8/10 `k02`,`k08` | **25/30** | `k02`, `k05`, `k08` |
+| **all-old** (defaults) | 10/10 — | 7/10 `k02`,`k08`,`k10` | 7/10 `k01`,`k02`,`k10` | **24/30** | `k01`, `k02`, `k08`, `k10` |
+
+Decision rule, fixed before the runs:
+
+> all-fast >= **27/30** and within **2 questions** of all-old -> keep fast
+> as default.
+> all-fast <= **25/30** -> keep old as default; 11 ms is not worth a real
+> quality drop.
+> between -> report it and say it is undecided at n=30; do not pick a winner.
+
+**Decision: all-fast is 25/30, in the <=25 bucket, so old stays the default.**
+The fast paths remain behind their flags (`INKLING_DENSE_FAST=1`,
+`INKLING_FAST_DYN=1`, `INKLING_FAST_FFNCTRL=1`) for re-testing.
+
+The honest qualification is required here: all-old scored **24/30**, one
+point *lower* than all-fast. A two-sided Fisher exact on 25/30 vs 24/30 is
+**p = 1.0**. The measurement does not show that old is better; it shows the
+two arms are indistinguishable at n=30. The rule's absolute threshold, not
+a demonstrated quality difference, keeps old. If the rule is revisited, this
+is the data point to argue from; do not describe old as the quality winner.
 
 ## The boundary, quoted
 
@@ -185,16 +222,35 @@ fused 7/10 is `k02`, `k05`, `k10`; the two-pass 9/10 is `k02`.
 | fast multi-row | **105 ms** | **8.55** | 237.2 MB/tok |
 
 Fast is ~3 ms **faster** (2.8%), not slower. The m=1 hypothesis did not
-hold at 500K. The absolute p50 is bank-constrained: 1.6 GB bank vs the 5 GB
-bank of the documented 60 ms run (49 MB/tok cold there, 229-237 MB/tok here).
-It is not comparable to 60 ms and is not a claim about main's 77-87 ms.
+hold at 500K.
+
+The same 500K run with the three flags together:
+
+| arm | p50 | tok/s |
+|---|---:|---:|
+| all-fast | **104 ms** | **8.64** |
+| all-old | **116 ms** | **7.86** |
+
+The 12 ms delta is the ~11 ms cost of the three reverts (mostly the FFN
+control j=3: 7.9 ms; dense contributes the other way, ~3 ms faster when
+fast; dynk/dynv ~0.06 ms). It is not a 60 ms reproduction.
+
+The absolute p50 is bank-constrained: 1.6 GB bank vs the 5 GB bank of the
+documented 60 ms run (49 MB/tok cold there, 219-240 MB/tok here). It is not
+comparable to 60 ms and is not a claim about main's 77-87 ms.
 
 The 60 ms commit `4027218` still does not build from a clean checkout, and
 it cannot load `q16d1` because it hard-requires WHT basis 1. There is no
 like-for-like 60 ms binary in the tree. The 77-87 ms drift therefore remains
 unattributed to these kernel changes; the measured dense delta points away
-from them. Bank shrink/cache state and co-tenant contention are the next
+from them, and the all-fast/all-old delta is the expected 11-12 ms, not the
+missing 17-27 ms. The 60 ms absolute stays unreproducible. Do not invent a
+culprit: bank shrink/cache state and co-tenant contention are the next
 things to measure, not another kernel revert.
+
+The finding that the dense fast kernels are faster at m=1 too (105 vs
+108 ms) is recorded plainly: the speed drift is **not** explained by any of
+the three substitutions.
 
 ## Fix
 

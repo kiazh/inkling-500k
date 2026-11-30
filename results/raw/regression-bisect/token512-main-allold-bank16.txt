@@ -1,0 +1,20 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500114, decode 64, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War and Peace is who wrote. Need answer based on BOOK NINE chapter I: Leo Tolstoi, Prince BolBolkonski Princess Mary? The book War and peace by Leo Tolstoi. But the user's prompt includes entireWar CHAPTER XXVIII
+
+Prince Andrew was to leave next
+```
+
+- question 23 tokens, answer 64; TTFT 2798 ms
+- decode 8.02 s = 7.86 tok/s; p50 116 ms, p95 125 ms
+- cache: hits 25254, misses 8154, evictions 7530, cold 19566.66 MB (222.35 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 13.12 GB
+
