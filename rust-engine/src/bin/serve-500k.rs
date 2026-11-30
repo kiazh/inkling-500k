@@ -1057,15 +1057,21 @@ fn tail_slots() -> usize {
             let router = dense_mat(gpu, rm, &acts.dfn, &acts.dlogits, 128, 2304, "router")?;
             // The two dynamic conv projections are 32x2304 F32. They were the last
             // prefill-GEMM dispatches left on the decode path: grid (1,1,1) at m=1,
-            // ~8-12 us each. One WG per row is ~3 us.
-            let dynk = match &l.dynk {
-                Some(mm) => Some(dense_mat(gpu, mm, xk, &acts.ddynk, mm.n_rows, mm.k, "dynk")?),
-                None => None,
-            };
-            let dynv = match &l.dynv {
-                Some(mm) => Some(dense_mat(gpu, mm, xv, &acts.ddynv, mm.n_rows, mm.k, "dynv")?),
-                None => None,
-            };
+            // ~8-12 us each. One WG per row is ~3 us, but the f32_gemv dot is not
+            // bit-identical and it is part of the QA drift; opt in only.
+            let fast_dyn = std::env::var("INKLING_FAST_DYN").map(|v| v != "0").unwrap_or(false);
+            let dynk = if fast_dyn {
+                match &l.dynk {
+                    Some(mm) => Some(dense_mat(gpu, mm, xk, &acts.ddynk, mm.n_rows, mm.k, "dynk")?),
+                    None => None,
+                }
+            } else { None };
+            let dynv = if fast_dyn {
+                match &l.dynv {
+                    Some(mm) => Some(dense_mat(gpu, mm, xv, &acts.ddynv, mm.n_rows, mm.k, "dynv")?),
+                    None => None,
+                }
+            } else { None };
             let mut ctl = Vec::with_capacity(16);
             if let Some(cg) = l.loop_gpu.as_ref() {
                 for j in 0..4usize {
