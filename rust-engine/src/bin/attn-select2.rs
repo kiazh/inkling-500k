@@ -85,8 +85,9 @@ fn deq_block(src: &[u8], out: &mut [f32]) {
     let d = half_to_f32(u16::from_le_bytes([src[0], src[1]]));
     for j in 0..16 {
         let b = src[2 + j];
-        out[2 * j] = d * (((b & 0xF) as i32) - 8) as f32;
-        out[2 * j + 1] = d * (((b >> 4) as i32) - 8) as f32;
+        // llama.cpp q4_0 layout: byte j holds dim j (low) and dim j+16 (high)
+        out[j] = d * (((b & 0xF) as i32) - 8) as f32;
+        out[j + 16] = d * (((b >> 4) as i32) - 8) as f32;
     }
 }
 #[inline]
