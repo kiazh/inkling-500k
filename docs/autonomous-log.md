@@ -4401,3 +4401,47 @@ significance. The mechanism is deterministic, which is why the gate stands.
 
 The missing instrument is retrieval rank / decision margin, not output MSE. Raw:
 results/raw/wht/wht-mechanism.ndjson, results/raw/ports/wht-mech-mechanism.txt.
+
+## 2026-11-30 02:35 - WHT closed: the mechanism is attention-margin loss, not reconstruction error
+
+The definitive comparison, fixed seed, same bytes:
+
+| storage | KV err mean | p99 | worst head | QA (fixed seed) |
+|---|---:|---:|---:|---:|
+| direct q4 | 5.26% | 18.57 | 50.78 | **9/10** |
+| WHT q4 | **4.23%** | **14.50** | **40.57** | **6/10** |
+
+WHT wins every reconstruction metric, 24/24 heads improve or tie, and there is NO
+implementation bug (cache matches q4(f32 K/V) to 2 bytes; dattn matches CPU q4 attention at
+1.8e-4; f64 rotation is 0/33,095,680 bit flips). And it loses 3 QA points.
+
+MECHANISM MEASURED (2,304 pairs, layer 5):
+| storage | entropy | top10 mass | maxp | top1-top2 margin |
+|---|---:|---:|---:|---:|
+| f32 ref | 5.9327 | 0.3274 | 0.1670 | 0.1243 |
+| q4 direct | 5.9728 | 0.3221 | 0.1642 | 0.1222 (-1.7%) |
+| WHT q4 | 5.9758 | 0.3223 | 0.1632 | 0.1203 (-3.2%) |
+
+WHT FLATTENS ATTENTION MORE despite its smaller error: higher entropy, lower maxp, and the
+top1-top2 margin loses 3.2% of the reference against direct's 1.7%. The best key becomes less
+decisive and the model hedges. The decisive quote: baseline k06 "He was twenty." vs WHT k06
+"the novel does not state an exact age."
+
+Hypothesis B (K/V error correlation) REJECTED: WHT's per-key K/V error cosine is LOWER
+(+0.005 vs +0.013), and both the shrinkage bias and the orthogonal output error are smaller.
+Hypothesis C (sampling variance) not excluded statistically: 6/10 Wilson 31.3-83.2%, 9/10
+59.6-98.2%, Fisher p = 0.303. But the margin signal is deterministic and sampler-independent,
+which is why the verdict stands.
+
+**THE INSTRUMENT WE WERE MISSING IS RETRIEVAL RANK / DECISION MARGIN, NOT OUTPUT MSE.**
+Applied immediately to the sparse KV gate: report entropy, top10 mass, maxp, and top1-top2
+margin relative to dense for every configuration, and reject >2% margin loss regardless of
+mean error. Decision margin is deterministic, so it pre-screens variants without the 10-question
+QA.
+
+State: --no-wht is the default, --wht stays documented and opt-in. Kept: wht-bench (0.041
+ms/token of WHT ALU), --probe-q4, and the f16 correctness result (0.056% at 1 ulp). The bank
+pack now streams 8 experts at a time (same bytes), removing a 200 MB allocation edge that had
+been blocking QA runs.
+
+Commits da870de, 2e64f7c, cc159e0, 8838842.

@@ -112,3 +112,7 @@ path = "src/bin/attn-refine.rs"
 name = "wht-bench"
 path = "src/bin/wht-bench.rs"
 
+[[bin]]
+name = "attn-sparse"
+path = "src/bin/attn-sparse.rs"
+

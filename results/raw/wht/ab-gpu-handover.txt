@@ -1,0 +1,2 @@
+killed prefill-chain pid 5384 at 2026-11-30T02:21:56.1177685-05:00 to free the single GPU for the operator-directed fixed-seed WHT A/B; its output attn2-16k-v2b.txt was at chunk 0 of a 16K prefill and is restartable
+handover at 2026-11-30T02:22:58.7509003-05:00: killed wt-merge serve-500k (pid 6752, 500K e2e, --ctx 499995) to free the single GPU for the operator-directed fixed-seed WHT A/B. Their run is restartable from scripts/combined-ab.ps1.

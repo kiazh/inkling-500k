@@ -72,7 +72,12 @@ mod engine {
     // holding ~100-200 MB of VRAM, the 57 MB slot buffer at layer 20 no longer
     // fits (the same code built at 3:07 PM). 26 slots frees ~236 MB; the pinned
     // 3.6 GB still covers the measured hot experts.
-    const TAIL_SLOTS: usize = 26;
+    const TAIL_SLOTS_DEFAULT: usize = 26;
+/// Tail slot count per layer. Shrink it when the card is contended: the bank is a
+/// budget, not a target, and an A/B only needs both arms to use the same one.
+fn tail_slots() -> usize {
+    std::env::var("INKLING_TAIL_SLOTS").ok().and_then(|v| v.parse().ok()).unwrap_or(TAIL_SLOTS_DEFAULT)
+}
     // 5.0 GB bank + 3.96 GB chain + 48 MB scores is exactly at the device
     // budget with the desktop holding VRAM; 4.75 GB leaves ~250 MB of slack.
     const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024 - 256 * 1024 * 1024;
@@ -650,7 +655,8 @@ mod engine {
             dn_eb[l] = f.down_expert_bytes;
             per[l] = (gu_eb[l] + dn_eb[l]) as u64;
         }
-        let tail_bytes: u64 = TAIL_SLOTS as u64 * per.iter().sum::<u64>();
+        let tail_slots = tail_slots();
+        let tail_bytes: u64 = tail_slots as u64 * per.iter().sum::<u64>();
         let budget = std::env::var("INKLING_BANK_GB").ok()
             .and_then(|v| v.parse::<f64>().ok())
             .map(|g| (g * 1e9) as u64)
@@ -669,7 +675,7 @@ mod engine {
         }
         let total_host: u64 = (0..n_layers).map(|l| (128 - pin[l].len() as u64) * per[l]).sum();
         eprintln!("  bank plan: pin {:.2} GB, tail {} slots/layer {:.2} GB, host store {:.2} GB",
-            (budget - tail_bytes - pin_budget) as f64 / 1e9, TAIL_SLOTS,
+            (budget - tail_bytes - pin_budget) as f64 / 1e9, tail_slots,
             tail_bytes as f64 / 1e9, total_host as f64 / 1e9);
 
         let counters = buf(gpu, 16)?;
@@ -702,7 +708,7 @@ mod engine {
         let mut small: Vec<LayerSmall> = Vec::new();
         for l in 0..n_layers {
             let f = chain.specs[l].ffn.as_ref().unwrap();
-            let ns = pin[l].len() + TAIL_SLOTS;
+            let ns = pin[l].len() + tail_slots;
             small.push(LayerSmall {
                 map: buf(gpu, 512)?,
                 age: buf(gpu, (ns * 4) as u64)?,
@@ -728,7 +734,7 @@ mod engine {
         for l in 0..n_layers {
             let f = chain.specs[l].ffn.as_ref().unwrap();
             let n_pin = pin[l].len();
-            let n_slots = n_pin + TAIL_SLOTS;
+            let n_slots = n_pin + tail_slots;
             // One host-visible group store; each layer's experts are packed at
             // group_used[g] and addressed by absolute 16-byte offsets.
             let grp = l / STORE_GROUP;
