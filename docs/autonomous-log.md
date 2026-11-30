@@ -5722,3 +5722,32 @@ stopped rather than retry into the race. The sibling's after-sweep chain (one-se
 frac sweep + QA) now owns the card. The 3-seed driver is ready but not running.
 
 Commits through 1ccc1d0 plus the completion commit; docs/kv-sparse-engine.md section 10.
+
+## 11:05 - the doc 4.13 was self-fit; 381 rows cannot estimate a 128x128 Sigma_q
+
+The 10:45 entry measured the doc endpoint at 7.609 with token 0 held out, but did not
+say why. The leave-one-token-out whitening mismatch q^T Sigma_{-t}^-1 q does: a matched
+metric has expectation 128. Over 239 sampled answer tokens the answer fit reads mean
+130.2 / median 128.1 / p95 176.8. Over all 128 document tokens the doc fit reads mean
+229.8 / median 228.4 / p95 329.6; token 0 is 286.7, the 84th percentile of its own
+leave-one-out population. The answer fit has 19,638 query rows; the doc fit has 381
+(128 tokens x 3 heads). The regimes are orthogonal (HS 0.07), but only the answer
+regime is estimable at this sample size. The 4.13 in 9.3 was the fit's own query.
+
+The doc column's non-monotonicity is the same noise. Shrinking the doc metric toward the
+answer metric cuts its LOO mismatch to 169.0 at alpha 0.5 and 166.4 at 0.6 (from 229.8),
+and the measured doc query follows: 4.750 at alpha 0.5, 4.968 at 0.6. It is a
+regularisation effect, not a better document operator.
+
+Per-visit choice with that measured doc number: (4.750 + 4.402 + 5.031 + 6.915)/4 =
+5.275 mean / 6.915 worst. The pure diagonal is 5.989 / 7.609; the best single global
+mixture is 5.884 / 7.192. All miss the 4.5 gate. The answer branch, the one the deployed
+decode path uses, still carries the 3.16x strict-holdout gain (5.449 vs 17.24).
+
+Next calibration, not another alpha: a document-regime reference pass with >=10k sampled
+tokens (stride across the document) before any sparse prefill selector. The 3-seed QA
+for the answer branch remains the only flag gate; the card is held by the sibling's
+500K after-sweep chain, so it is still a block, not a number.
+
+Raw: results/raw/sel-fit/mixture/{doc-cv,answer-cv,doc-shrink-cv,answer-stability}.log,
+sweep.csv. Docs: docs/kv-sparse-engine.md section 11.

@@ -1,0 +1,5 @@
+doc LOO whitening mismatch over 128 tokens (matched expectation 128):
+  mean 229.8  median 228.4  p95 329.6  max 360.3
+  token 0: 286.7  rank 109/128  percentile 84.4%
+  tokens below 160: 11/128; below 200: 40/128
+  even/odd HS mean 0.9750 range 0.9326-0.9959
