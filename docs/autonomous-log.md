@@ -4475,3 +4475,42 @@ scripts/wht-ab-report.py (per-question answer diff).
 GPU handover: two co-tenant jobs (prefill-chain pid 5384, wt-merge serve-500k pid 6752,
 --ctx 499995) were stopped to free the single card for this run; both are restartable and the
 stops are recorded in results/raw/wht/ab-gpu-handover.txt.
+
+## 2026-11-30 02:55 - barriers: 1875 -> 1251 (-624), every one attributed
+
+All 1,891 barriers (two-pass path) are now attributed by phase and the line reproduces
+exactly (dispatch 2912 barrier 1891 skipped-empty 46 copy 89). The fused path is 1,875.
+
+| phase | barriers | dispatches |
+|---|---:|---:|
+| moe | 528 | 576 |
+| ctrl | 480 | 840 |
+| pre | 300 | 852 |
+| attn | 192 | 192 |
+| post | 192 | 192 |
+| hist | 96 | 240 |
+| mix | 95 | 95 |
+| head | 8 | 19 |
+
+No phase has more barriers than dispatches; mix/attn/post are exactly 1:1. Four cuts landed,
+each A/B'd on one binary with runtime toggles:
+- control per-j scratch + fused gain/forget/apply: **-336 barriers** (ctrl 480 -> 144), hit
+  the prediction exactly;
+- single-pass gated SWA window + gated reduce: **-168** (attn 176 -> 56). Bigger than planned
+  because the 40 SWA visits were still two-pass (4 dispatches, 4 barriers, 98 KB score plane
+  each); the gated window is one dispatch writing both raw and gated outputs.
+- post-conv + FFN post-conv + residual add: **-96**
+- copy_pre shares the mix barrier: **-24**
+=> 1,875 -> **1,251**, -624.
+
+GATE NOT MET AND NOT CLAIMED: 1,251, not <=800. The saving is **2.31 ms arithmetic**
+(624 x 3.7 us, the project's measured barrier floor), not a measured token. The e2e A/B is
+queued under automation aut_22b55b38c001CKnZRQi9LuVrjs (every 10 min, 6 h) because the card
+was held by a co-tenant's 500K prefill; the verdict will land in results/raw/barriers/gap.log.
+
+Where the next 451 are: moe 480 (gu+SiTU, dn+wsum, norm-into-router, route+slot -48 each),
+pre 300 (conv+head_k/v+append, three control planes), ctrl 144 (j=3 msg), hist 96. Below 800
+needs the MoE chain at two dispatches and the pre chain at four stages; at that point barriers
+are ~3.2 ms against a 25 ms KV read.
+
+Commits 0b29bd9, a9a2fd6, 87b61b8, ea3c593, 4b4aee5.

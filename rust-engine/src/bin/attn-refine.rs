@@ -687,10 +687,21 @@ struct Ser {
     worst: f64,
     th: (usize, usize),
     n: usize,
+    // decision-margin instrument (2026-11-30). Ratios are against the dense row
+    // for the same query, so 1.0 = the selector changed nothing.
+    m_keep: Vec<f64>,
+    mt_keep: Vec<f64>,
+    mp_keep: Vec<f64>,
+    t10_keep: Vec<f64>,
+    ent: Vec<f64>,
+    maxp: Vec<f64>,
+    ptail: Vec<f64>,
 }
 impl Ser {
     fn new() -> Self {
-        Ser { err: Vec::new(), cos: Vec::new(), union: 0.0, mass: 0.0, tailcap: 0.0, worst: 0.0, th: (0, 0), n: 0 }
+        Ser { err: Vec::new(), cos: Vec::new(), union: 0.0, mass: 0.0, tailcap: 0.0, worst: 0.0,
+              th: (0, 0), n: 0, m_keep: Vec::new(), mt_keep: Vec::new(), mp_keep: Vec::new(),
+              t10_keep: Vec::new(), ent: Vec::new(), maxp: Vec::new(), ptail: Vec::new() }
     }
 }
 
@@ -733,6 +744,8 @@ struct Scratch {
     kvb: Vec<usize>,
     nsel: usize,
     tot_dense: [f64; 3],
+    usel: Vec<u32>,          // union members, in the order they entered
+    dm: [[f64; 5]; 3],       // dense row: ent, top10, maxp, margin, sum
 }
 impl Scratch {
     fn new(nmax: usize, chunk: usize) -> Self {
@@ -777,8 +790,94 @@ impl Scratch {
             kvb: vec![0; 3],
             nsel: 0,
             tot_dense: [0.0; 3],
+            usel: Vec::with_capacity(nmax / 4),
+            dm: [[0.0; 5]; 3],
         }
     }
+}
+
+/// Decision-margin instrument (2026-11-30). This is the statistic that caught
+/// the WHT regression: a change can lower reconstruction error and still make
+/// the model hedge, because the winning key stops being decisive. Reported for
+/// every configuration next to error and bytes:
+///
+///   ent   - mean attention entropy of the row
+///   t10   - top-10 mass
+///   maxp  - largest probability
+///   mrg   - top1 - top2 probability ("decision margin")
+///
+/// `sel` is the retained key list, `w` the dense weights exp(s - m) (the same
+/// scale the dense row used), `et` the tail term's unnormalised mass (0 when the
+/// tail is dropped). Two readings: normalised over retained keys only (mrg,
+/// comparable to the dense row) and with the tail item folded in (mrgT, the
+/// distribution the model actually multiplies). Returns
+/// [ent, t10, maxp, mrg, p_tail, entT, t10T, maxpT, mrgT].
+fn row_stats(w: &[f32], sel: &[u32], et: f64) -> [f64; 9] {
+    let mut sum = 0.0f64;
+    for &j in sel {
+        sum += w[j as usize] as f64;
+    }
+    let sum = sum.max(1e-30);
+    let den = sum + et;
+    let mut top = [0.0f64; 10];
+    let mut ent = 0.0f64;
+    let mut ent_t = 0.0f64;
+    for &j in sel {
+        let x = w[j as usize] as f64;
+        if x <= 0.0 {
+            continue;
+        }
+        let p = x / sum;
+        ent -= p * p.ln();
+        let pt = x / den;
+        ent_t -= pt * pt.ln();
+        if x > top[9] {
+            let mut i = 9usize;
+            while i > 0 && top[i - 1] < x {
+                top[i] = top[i - 1];
+                i -= 1;
+            }
+            top[i] = x;
+        }
+    }
+    let t10 = top.iter().sum::<f64>() / sum;
+    let maxp = top[0] / sum;
+    let mrg = (top[0] - top[1]) / sum;
+    let pt = et / den;
+    let t10_t = top.iter().sum::<f64>() / den;
+    let maxp_t = top[0] / den;
+    let mrg_t = (top[0] - top[1]) / den;
+    if pt > 0.0 {
+        ent_t -= pt * pt.ln();
+    }
+    [ent, t10, maxp, mrg, pt, ent_t, t10_t, maxp_t, mrg_t]
+}
+
+/// Dense reference row for the same instrument: [ent, t10, maxp, mrg, sum].
+fn dense_stats(w: &[f32], sum: f64) -> [f64; 5] {
+    let mut top = [0.0f32; 10];
+    let mut ent = 0.0f64;
+    for &x in w.iter() {
+        let x = x as f64;
+        if x <= 0.0 {
+            continue;
+        }
+        let p = x / sum;
+        ent -= p * p.ln();
+        let xf = x as f32;
+        if xf > top[9] {
+            let mut i = 9usize;
+            while i > 0 && top[i - 1] < xf {
+                top[i] = top[i - 1];
+                i -= 1;
+            }
+            top[i] = xf;
+        }
+    }
+    let t10 = top.iter().map(|&x| x as f64).sum::<f64>() / sum;
+    let maxp = top[0] as f64 / sum;
+    let mrg = (top[0] - top[1]) as f64 / sum;
+    [ent, t10, maxp, mrg, sum]
 }
 
 fn main() {
@@ -1001,25 +1100,30 @@ fn main() {
                 let tn = tail_name(*tail);
                 let _ = writeln!(
                     csv,
-                    "{},{},{},{:.3},{:.5},{:.5},{:.4},{:.4},{:.2},{:.2},{:.4},{:.3},{:.2},{:.2},{:.3},{:.6},{:.3},{:.3},{:.3},{},{}",
+                    "{},{},{},{:.3},{:.5},{:.5},{:.4},{:.4},{:.2},{:.2},{:.4},{:.3},{:.2},{:.2},{:.3},{:.6},{:.3},{:.3},{:.3},{},{},{:.5},{:.5},{:.5},{:.5},{:.4},{:.5},{:.5}",
                     arm.name, tn, chunk, f, union, (exact_b + cent_b) / B_KEY, mass, tcap, exact_b, cent_b, gb, attn, tok,
                     1000.0 / tok, 100.0 * mean(&s.err), mean(&s.cos), 100.0 * pct(&s.err, 0.90),
-                    100.0 * pct(&s.err, 0.99), 100.0 * s.worst, s.th.0, s.th.1
+                    100.0 * pct(&s.err, 0.99), 100.0 * s.worst, s.th.0, s.th.1,
+                    mean(&s.m_keep), mean(&s.mt_keep), mean(&s.mp_keep), mean(&s.t10_keep),
+                    mean(&s.ent), mean(&s.maxp), mean(&s.ptail)
                 );
                 let _ = writeln!(
                     json,
-                    "    {}{{\"arm\": \"{}\", \"tail\": \"{}\", \"chunk\": {}, \"f\": {:.3}, \"union\": {:.5}, \"eff_union\": {:.5}, \"mass\": {:.5}, \"tail_cap\": {:.5}, \"exact_Bkey\": {:.2}, \"cent_Bkey\": {:.2}, \"gb_token\": {:.4}, \"attn_ms\": {:.3}, \"token_ms\": {:.2}, \"toks\": {:.2}, \"out_err\": {:.4}, \"cos\": {:.6}, \"p90\": {:.3}, \"p99\": {:.3}, \"worst\": {:.3}}}",
+                    "    {}{{\"arm\": \"{}\", \"tail\": \"{}\", \"chunk\": {}, \"f\": {:.3}, \"union\": {:.5}, \"eff_union\": {:.5}, \"mass\": {:.5}, \"tail_cap\": {:.5}, \"exact_Bkey\": {:.2}, \"cent_Bkey\": {:.2}, \"gb_token\": {:.4}, \"attn_ms\": {:.3}, \"token_ms\": {:.2}, \"toks\": {:.2}, \"out_err\": {:.4}, \"cos\": {:.6}, \"p90\": {:.3}, \"p99\": {:.3}, \"worst\": {:.3}, \"margin_keep\": {:.5}, \"margin_keep_tail\": {:.5}, \"maxp_keep\": {:.5}, \"top10_keep\": {:.5}, \"entropy\": {:.4}, \"maxp\": {:.5}, \"p_tail\": {:.5}}}",
                     if first { "" } else { ",\n" },
                     arm.name, tn, chunk, f, union, (exact_b + cent_b) / B_KEY, mass, tcap, exact_b, cent_b, gb, attn, tok,
                     1000.0 / tok, 100.0 * mean(&s.err), mean(&s.cos), 100.0 * pct(&s.err, 0.90),
-                    100.0 * pct(&s.err, 0.99), 100.0 * s.worst
+                    100.0 * pct(&s.err, 0.99), 100.0 * s.worst,
+                    mean(&s.m_keep), mean(&s.mt_keep), mean(&s.mp_keep), mean(&s.t10_keep),
+                    mean(&s.ent), mean(&s.maxp), mean(&s.ptail)
                 );
                 first = false;
                 let _ = writeln!(
                     txt,
-                    "{:<12} {:<12} {:>6.3} {:>6.2}% {:>6.2}% {:>6.3}% {:>8.5} {:>6.3} {:>6.2} {:>6.2} {:>6.2} {:>6.3}",
+                    "{:<12} {:<12} {:>6.3} {:>6.2}% {:>6.2}% {:>6.3}% {:>8.5} {:>6.3} {:>6.2} {:>6.2} {:>6.2} {:>6.3}  mrg {:>6.3} tail {:>6.3} maxp {:>6.3} t10 {:>6.3} ptail {:>5.3}",
                     arm.name, tn, f, 100.0 * union, 100.0 * (exact_b + cent_b) / B_KEY,
-                    100.0 * mean(&s.err), mean(&s.cos), gb, attn, tok, 1000.0 / tok, tcap
+                    100.0 * mean(&s.err), mean(&s.cos), gb, attn, tok, 1000.0 / tok, tcap,
+                    mean(&s.m_keep), mean(&s.mt_keep), mean(&s.mp_keep), mean(&s.t10_keep), mean(&s.ptail)
                 );
             }
         }
@@ -1074,6 +1178,7 @@ fn eval_token(
                 tot += e;
             }
             sc.tot_dense[j3] = tot;
+            sc.dm[j3] = dense_stats(&sc.w[j3][..n], tot);
             let mut o = [0.0f32; DIM];
             for j in 0..n {
                 acc1(&vb[j * DIM..][..DIM], sc.w[j3][j], &mut o);
@@ -1215,6 +1320,7 @@ fn eval_token(
                 }
             }
             sc.touched.clear();
+            sc.usel.clear();
             sc.nsel = 0;
             sc.sv += 1;
             let sv = sc.sv;
@@ -1327,6 +1433,16 @@ fn eval_token(
                             s.worst = er;
                             s.th = (t, kv * 3 + j3);
                         }
+                        // decision margin, against the dense row of the same query
+                        let rs = row_stats(&sc.w[j3], &sc.usel, sc.tcap[j3]);
+                        let dm = &sc.dm[j3];
+                        s.m_keep.push(rs[3] / dm[3].max(1e-30));
+                        s.mt_keep.push(rs[8] / dm[3].max(1e-30));
+                        s.mp_keep.push(rs[2] / dm[2].max(1e-30));
+                        s.t10_keep.push(rs[1] / dm[1].max(1e-30));
+                        s.ent.push(rs[0]);
+                        s.maxp.push(rs[2]);
+                        s.ptail.push(rs[4]);
                     }
                 }
             }
@@ -1339,6 +1455,7 @@ fn eval_token(
 fn add_key(d: &Dump, sc: &mut Scratch, kv: usize, j: usize) {
     let kb = &d.kf[kv * d.nmax * DIM + j * DIM..][..DIM];
     let vb = &d.vf[kv * d.nmax * DIM + j * DIM..][..DIM];
+    sc.usel.push(j as u32);
     for j3 in 0..3 {
         let w = sc.w[j3][j];
         acc1(vb, w, &mut sc.acc[j3]);
