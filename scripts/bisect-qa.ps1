@@ -94,7 +94,10 @@ for ($try = 1; $try -le $MaxTries; $try++) {
     Log "  exit $($p.ExitCode) in $secs s"
     if ($p.ExitCode -eq 0 -and (Test-Path $out)) { $ran = $true; break }
     $tail = if (Test-Path $err) { (Get-Content $err -Tail 20) -join "`n" } else { '' }
-    if ($tail -match 'allocate|build_bank|device memory|out of memory|ERROR_OUT_OF_DEVICE_MEMORY') {
+    # Match the failure, not the success line "allocated N GB". The old
+    # 'allocate' pattern retried a missing-file error three times because
+    # the setup log contains "allocated".
+    if ($tail -match 'Error: allocate|failed: A device memory|ERROR_OUT_OF_DEVICE_MEMORY|Error: build_bank|out of memory') {
         Log "  allocation failure; retry"
         Start-Sleep -Seconds 8
         continue
