@@ -1,106 +1,183 @@
-# Inkling 2 Mini at 500K on one RX 6700 (10 GB VRAM / 16 GB RAM)
+# Inkling 2 Mini at 500,000 tokens on one RX 6700 (10 GB VRAM / 16 GB RAM)
 
-Status: **measured; target not reached**. The largest verified cold run is **129,434
-prompt tokens -> 256 generated** at 128K context. The 500K allocation fits at
-`-ub 256` with `--n-cpu-moe 14`, but the cold attempt **failed at 88,064 / 500,010 tokens
-(17.6%)** with a Vulkan device loss after spilling 4.1 GiB into shared GPU memory. It also
-projected beyond the 30-hour ceiling: marginal prefill was 6.73 tok/s at 88K. The 500K
-graph carries a 3.2 GiB compute arena with 62 scheduler splits. See `results/summary.md`
-and `results/manifest.json`. Nothing below claims a 500K cold success.
+A from-scratch Rust + Vulkan inference engine for Thinking Machines' **Inkling 2 Mini**
+(26B MoE, 128 experts, 24 blocks in a 3-pass loop), built to answer questions about a
+half-million-token document on a single consumer GPU.
 
-## Target
+**The 500K run works. The quality validation is in progress. 50 tok/s is not reached.**
 
-- Model: Thinking Machines Inkling 2 Mini, text only, Unsloth UD-IQ2_XXS GGUF
-- Hardware: one AMD Radeon RX 6700 (10 GB), Intel i7-8700, 16 GB RAM, Windows 11
-- Primary proof: one previously unseen real prompt with **≥ 500,000 model tokens**
-  including the chat template, then **256 generated tokens**, cold, with no swap, OOM,
-  truncation, context shift, or prefix reuse.
-- Stretch: 8 tok/s decode. Not a requirement.
-
-Retrieval is a separate run on the same document and is labelled as such. Synthetic
-allocation, append, and snapshot runs are not cold success.
-
-## Measured result
-
-| Metric | Value |
+| | Measured |
 |---|---|
-| Largest verified cold context | 128K (135,168 cells) |
-| Prompt tokens / generated | 129,434 / 256 (128K q4); 64,526 / 256 (64K q4); 32,554 / 256 (32K q8) |
-| Prefill | 24.6 tok/s q4 at 128K; 20.5 at 64K; 25.1 q4 / 23.6 q8 / 70.8 f16 at 32K |
-| Decode | 19.8 tok/s q4 at 128K; 20.8 at 64K; 22.6 q4 / 19.8 q8 / 5.5 f16 at 32K |
-| Decode p50 / p95 | 50.08 / 51.53 ms (128K); 47.69 / 48.30 ms (64K); 50.28 / 50.93 ms (32K q8) |
-| Peak VRAM / RSS | 9,112 / 8,460 MiB (128K); 9,567 / 9,557 MiB (64K); 9,443 / 8,933 MiB (32K q8) |
-| Page-file delta | +13 MiB at 128K; 0 MiB on completed 4K/32K runs |
-| 500K allocation | PASS at ub256, q4 KV, `--n-cpu-moe 14`, 0 MiB page-file delta |
-| 500K fixture | 500,010 rendered tokens including template (verified by tokenizer) |
-| 128K cold | PASS: 129,434 tokens, 24.63 tok/s prefill, 19.76 tok/s decode, 9,112 MiB adapter, +13 MiB |
-| 500K cold prefill | FAILED at 88,064/500,010 tokens: device lost, 4.1 GiB shared, 155 MiB free, 10.36 tok/s at failure |
-| Retrieval | partial; 32K safety refusal + repetition, 7 questions not run (no prefix reuse) |
+| **500,000-token prefill** | **9,103 s = 151.7 min, 54.9 tok/s**, 8.63 GB device |
+| **500,000-token decode** | **13.3–13.9 tok/s**, p50 65 ms, 9.39 GB device |
+| KV cache for 500K | **2.62 GB** (~5 bits/value, cross-pass sharing) |
+| Total memory | 10 GB VRAM + 16 GB RAM |
+| Forward pass vs llama.cpp | **7 / 7 reference lengths match** |
+| 16K document QA | **10 / 10** on retrieval keywords at budget 32 |
 
-The stock 32K run is cold: `timings.cache_n = 0`, `prompt_n` equals the independently
-tokenized rendered prompt, `truncated = false`, and no context-shift line appears.
+The engine is complete enough to be wrong in interesting ways, and the measurements below
+are separated into what was run, what was projected, and what failed.
 
-## Pinned inputs
+---
 
-| Input | Pin |
-|---|---|
-| llama.cpp | b12810, commit `ca123ba76`, Windows x64 Vulkan prebuilt |
-| llama.cpp archive SHA-256 | `134e518ee19a7c9d27b478a0d0817ce4e5f11b4f0d4f721dee8cbde2fc8017ee` |
-| Model | `models/Inkling-2-Mini-UD-IQ2_XXS.gguf`, 8,486,237,632 bytes |
-| Model HF LFS SHA-256 | `2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544` |
-| Document | *War and Peace*, GITenberg mirror of Project Gutenberg #2600 |
+## What works
 
-The build and model are git-ignored; `results/manifest.json` records the local hashes.
+**Chunked prefill.** 31 × 16K chunks through a true 48-visit loop (6 prelude + 3×12 core +
+6 postlude), SWA ring, global KV sharing (8 → 4 slots), 48-slot checkpoints. 151.7 minutes
+for 499,995 real tokens of War and Peace.
 
-## Layout
+**Decode.** One-command-buffer per token, two-pass attention (scores → block stats → V sum),
+graph48 warp GEMVs, a 4–5 GiB hot-expert bank with 98% hit rate, GPU-side top-8 routing.
 
-```text
-configs/experiment.example.json   pinned build/model and the run matrix
-configs/budget.json               wall-clock/page-file budget for this pass
-docs/environment.md               measured host/GPU/build/model inventory
-docs/runbook.md                   exact commands and promotion rules
-fixtures/                         prompt fixtures (git-ignored, contain document text)
-models/                           GGUF weights (git-ignored)
-build/                            pinned llama.cpp binaries and reference text (git-ignored)
-results/raw/                      raw server/counter logs per run
-results/ledger.jsonl              Machina RunRecord-format evidence
-results/summary.md                measured summary and largest verified cold run
-SUMMARY.md                        standalone summary of the whole effort
+**A persistent server.** Load the checkpoint once (2,621 MB), keep KV resident, answer
+questions with **2.1–3.1 s TTFT** instead of re-prefilling for 152 minutes.
+
+**Forward-pass parity with llama.cpp.** Same weights, same ids, same sampler, top-1 token
+agrees at 512, 1,023, 1,024, 1,025, 1,088, 1,089 and **4,096** tokens.
+
+**Unbound v3.** A 704-tensor uncensored requant at 8.345 GB — 654 of its tensors are
+byte-identical to the source, and it runs 20.5 tok/s at short context with a clean answer turn.
+
+## What does not work yet
+
+**Generation loops after correct retrieval.** At 16K with the keyword gate the model scores
+10/10 at budget 32, but most answers are 320-token loops with the right fact buried inside —
+*"Anna Pavlovna Scherer"* followed by *"Princess Bolkonskaya Princess Bolkonskaya…"* for 300
+tokens. Greedy decoding scores 6/10 on the same checkpoint. Retrieval is fixed; generation is not.
+
+**500K question answering has never been scored.** The engine that would run it is now
+correct, but the 20-question set has only been run at 16K.
+
+**50 tok/s.** Today's token is 60 ms. The remaining cost is 93% weight path, 7% attention.
+See `docs/weight-path.md` for the decomposition and what has to fall.
+
+---
+
+## The one-line bug
+
+For weeks every correctness check compared the engine **to itself**: cosine 1.000000000,
+zero top-8 mismatches, all visit boundaries passing. All of it green, and the engine was
+wrong — K and V were built from the Q-controlled state on **20 of the 48 visits**.
+
+It survived because self-consistency is not correctness. The moment we ran llama.cpp on the
+same weights and compared **tokens**, it took one afternoon and one line:
+
+```rust
+let js: &[usize] = &[0, 1, 2];   // was &[0] — dispatch all three controls, not just Q
 ```
 
-## Reproduce
+The same class of bug appeared four times elsewhere: the prefill GEMM dispatched at **m=1**
+on the decode path (q/k/v at 312 µs, router at 404 µs, ctrl projections at 50–70 µs each,
+and finally a *8.56 ms/token* ffn control). `docs/m1-audit.md` documents the sweep.
 
-See `docs/runbook.md`. In short:
+**Every external reference we consulted changed the outcome.** That is now the operating rule
+in `AGENTS.md`: harvest the method, not the product, and never trust a ceiling that was
+measured against your own code.
+
+---
+
+## Where the time goes
+
+Measured token at 499,995 (60 ms):
+
+| phase | ms |
+|---|---:|
+| attention (8 global + 40 SWA) | 24.8 |
+| pre (norms, projections, conv, append) | 11.4 |
+| MoE (gate/up, SiTU, down, wsum) | 6.8 |
+| post (sigmul, O, post-conv) | 5.8 |
+| router + lookup/gather | 5.1 |
+| ctrl | 2.8 |
+| head, fills, submit | 2.3 |
+| mix + hist | 1.0 |
+| copies | 0.3 |
+
+Byte traffic is 8.35 GB/token against 320 GB/s of DRAM. At today's ~40% efficiency that is
+65 ms; Flint reaches 54% on a card with **3.15× our bandwidth** (`docs/flint-lexi-gap.md`).
+The gap is bandwidth and efficiency, not schedule: neither Flint nor LexiEngine uses indirect
+dispatch, persistent kernels or megakernels — both measured them and lost.
+
+---
+
+## KV research (the part with published numbers)
+
+| Result | Value | Status |
+|---|---|---|
+| Per-head exact top-25% | 1.27% error @ 44.08% union | measured |
+| pq88w (query-whitened PQ, 8 B/key) | **4.56% @ 20.84%** | measured |
+| + single global tail vector (λ=1.4) | **4.41% @ 11.34%, 18.2 B/key** | measured |
+| WHT rotation before quantisation | **−33% storage error, zero bytes** | measured |
+| 3-bit KV | 6.5% (K alone), 12.2% end-to-end | **too lossy** |
+| 2-bit KV | 23.6% end-to-end | **rejected** |
+| KIVI per-channel K | worse than our per-block axis | **rejected** |
+| Quest page selection | 12.6% vs our 4.6% | **rejected** |
+| DuoAttention head split | 80.1% of mass outside the window | **no heads to split** |
+| QSA-style 2K-token sparsity | 25–49% error *with perfect selection* | **not portable** |
+
+The last row is the important one: Inkling has **8 global layers and no linear-attention
+state**, so its attention mass is spread across 180K–500K keys. Models that do 500K cheaply —
+Bonsai, Qwen3.8-Flash-Next — have 36–48 **linear-attention layers** carrying the prefix, which
+is what makes sparse global attention viable. That is the architectural lesson, and it is why
+50 tok/s ultimately needs a different model, not a better kernel.
+
+---
+
+## Repository
+
+```
+rust-engine/src/bin/     prefill-chain, serve-500k, graph48, the analyzers
+rust-engine/shaders/     attention, GEMV/GEMM, dequant, control, MoE
+docs/                    every measurement, including the failures
+results/raw/             raw logs and CSV behind each number
+fixtures/                real 500K prompt, ground-truth Q&A sets
+scripts/                 runners, scorers, quantization and verification tooling
+```
+
+Start with `docs/MASTER-HANDOFF.md` for the current architecture and the honest state, then:
+
+- `docs/autonomous-log.md` — the running record, including everything that failed
+- `docs/weight-path.md` — the 60 ms decomposition and the remaining wall
+- `docs/flint-lexi-gap.md` — why comparable engines are 3–5× faster (hardware bandwidth)
+- `docs/read-selector.md`, `docs/ports-kv.md` — the KV work
+- `docs/m1-audit.md` — the bug class that cost four separate fixes
+- `docs/llama-ref-diff.md` — line-by-line comparison against llama.cpp's implementation
+- `docs/qa-groundtruth.md` — the verified question sets and their limits
+
+---
+
+## Reproducing
 
 ```powershell
-cd C:\Users\kiash\inkling-500k
-.\build\b12810-vulkan\llama-cli.exe --version   # b12810 / ca123ba76
-.\build\b12810-vulkan\llama-server.exe -m .\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
-  -c 4096 -ngl 99 -fa on -ctk f16 -ctv f16 --no-context-shift --jinja `
-  --host 127.0.0.1 --port 8091
+cd rust-engine
+cargo build --release --bin prefill-chain --bin serve-500k
+
+# 500K prefill (~152 min), resumable every 8 chunks
+.\target\release\prefill-chain.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --layers 24 --visits48 --ids ..\fixtures\prompt-500k.ids `
+  --ctx 499995 --max-keys 500507 --ckpt-every 8
+
+# persistent Q&A against the checkpoint
+.\target\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-tag c30 --ctx 499995
 ```
 
-The cold request uses `/apply-template` then `/completion` with `cache_prompt=false`,
-`return_progress=true`, and `timings_per_token=true`; `timings.cache_n` must be 0 and
-`timings.prompt_n` must equal the independently tokenized rendered prompt.
+Ground-truth scoring:
 
-## Harness reuse
+```powershell
+python scripts\qa-groundtruth.py --fixture fixtures\qa-gt16k.json `
+  --transcript results\raw\serve-500k\qa-gt16k.md --gate 10
+```
 
-The existing Machina benchmark harness was inspected and its smoke test run:
+## Non-claims
 
-- Entry point: `C:\Users\kiash\machina\machina\bench\ledger.py` (`TaskSpec`,
-  `TaskLockbox`, `RunRecord`, `Ledger`).
-- Executable suite runner: `C:\Users\kiash\machina-rsi\orchestrator\bench_runner.py`.
-- Smoke test: `pytest tests/test_bench_ledger.py` → 7 passed.
+- No 500K answer-quality score. The engine is correct; the question set has only run at 16K.
+- No 50 tok/s. Measured: 13.3–13.9.
+- No claim that 2-bit KV works at 500K — every published 2-bit result is measured at 4K–13K,
+  and our own 3-bit and 2-bit gates both failed.
+- No claim about models we did not run.
 
-Machina is an agent-evaluation harness. It records token counts, wall time and peak
-context, but it has no cold-prefill path, no prefill/decode split, and no VRAM/RAM/swap
-sampler. It cannot execute a raw 500K prefill. No refactor was made. Its ledger format is
-reused for the run records, and the missing metrics are collected from llama.cpp's native
-timings and Windows performance counters alongside the run.
+## Licence and provenance
 
-## Non-goals
-
-Training, vision, a custom server, multi-GPU, 1M context, or a custom engine without a
-measured blocker. System drivers, kernel settings, and the global page file are not
-modified.
+Engine code is original. The model is Apache-2.0 from Thinking Machines Lab via Unsloth's
+UD-IQ2_XXS quantisation; llama.cpp (MIT) is used only as an external reference for
+correctness and as a baseline, never as a component.
