@@ -738,36 +738,83 @@ fn tail_slots() -> usize {
         cent
     }
 
-    /// One KV head: key covariance whitening (Sigma^+1/2 for keys, ^-1/2 for the
-    /// query) then pq88w on the centred whitened keys. The engine has no
-    /// reference-query pass, so the metric is the key covariance; both sides
-    /// commute, so q_w . k_w = q . k exactly and only the quantiser's residual is
-    /// approximated.
-    fn sel_fit_head(src: &[f32], ns: usize) -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>) {
+    /// What one KV head's whitening looks like, kept for the fit log. The
+    /// spectrum is the evidence for or against "the whitening is the defect".
+    struct SelSpec {
+        trace: f64,
+        lmax: f64,
+        lmin: f64,
+        cond: f64,
+        top1: f64,
+        top10: f64,
+        diag_ratio: f64,
+        clipped: usize,
+        vals: Vec<f64>,
+    }
+
+    /// One KV head: whitening (Sigma^+1/2 for keys, ^-1/2 for the query) then
+    /// pq88w on the centred whitened keys. Both sides commute, so
+    /// q_w . k_w = q . k exactly and only the quantiser's residual metric changes.
+    ///
+    /// `sig` selects the metric. `Some(Sigma_q)` is the measured recipe: the
+    /// query second moment, E[q q^T], uncentred, summed over the three query
+    /// heads of this KV head — this is what `attn-select2` fitted and what
+    /// measured 4.412% on the dump. `None` is the pre-2026-11-30 engine default
+    /// (the key covariance), kept so the two can be A/B'd on one binary.
+    fn sel_fit_head(src: &[f32], ns: usize, sig: Option<&[f64]>) -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, SelSpec) {
         let mut mu_k = vec![0.0f64; 128];
         for j in 0..ns { for d in 0..128 { mu_k[d] += src[j * 128 + d] as f64; } }
         for d in 0..128 { mu_k[d] /= ns as f64; }
-        let mut cov = vec![0.0f64; 128 * 128];
-        let mut x = vec![0.0f64; 128];
-        for j in 0..ns {
-            for d in 0..128 { x[d] = src[j * 128 + d] as f64 - mu_k[d]; }
+        let mut metric = if let Some(s) = sig {
+            s.to_vec()
+        } else {
+            let mut cov = vec![0.0f64; 128 * 128];
+            let mut x = vec![0.0f64; 128];
+            for j in 0..ns {
+                for d in 0..128 { x[d] = src[j * 128 + d] as f64 - mu_k[d]; }
+                for a in 0..128 {
+                    let xa = x[a];
+                    if xa == 0.0 { continue; }
+                    for b in a..128 { cov[a * 128 + b] += xa * x[b]; }
+                }
+            }
             for a in 0..128 {
-                let xa = x[a];
-                if xa == 0.0 { continue; }
-                for b in a..128 { cov[a * 128 + b] += xa * x[b]; }
+                for b in a..128 {
+                    let v = cov[a * 128 + b] / ns as f64;
+                    cov[a * 128 + b] = v;
+                    cov[b * 128 + a] = v;
+                }
             }
-        }
-        for a in 0..128 {
-            for b in a..128 {
-                let v = cov[a * 128 + b] / ns as f64;
-                cov[a * 128 + b] = v;
-                cov[b * 128 + a] = v;
-            }
-        }
-        let (vals, v) = sel_jacobi(&mut cov, 128);
+            cov
+        };
+        let diag: Vec<f64> = (0..128).map(|i| metric[i * 128 + i]).collect();
+        let dmax = diag.iter().cloned().fold(0.0f64, f64::max).max(1e-30);
+        let dmin = diag.iter().cloned().fold(f64::INFINITY, f64::min).max(1e-30);
+        let diag_ratio = dmax / dmin;
+        let diag_trace: f64 = diag.iter().sum();
+        let (vals, v) = sel_jacobi(&mut metric, 128);
         let lmax = vals.iter().cloned().fold(0.0f64, f64::max).max(1e-12);
-        let l0 = lmax * 1e-4;
-        let vals: Vec<f64> = vals.iter().map(|&x| x.max(l0)).collect();
+        let l10 = lmax * 1e-4;
+        let mut clipped = 0usize;
+        let vals: Vec<f64> = vals.iter().map(|&x| {
+            if x < l10 { clipped += 1; x.max(l10) } else { x }
+        }).collect();
+        let spec = {
+            let mut s: Vec<f64> = vals.clone();
+            s.sort_by(|a, b| b.partial_cmp(a).unwrap());
+            let trace: f64 = s.iter().sum::<f64>().max(1e-30);
+            SelSpec {
+                trace: diag_trace,
+                lmax: s[0],
+                lmin: s[127],
+                cond: s[0] / s[127].max(1e-30),
+                top1: s[0] / trace,
+                top10: s.iter().take(10).sum::<f64>() / trace,
+                diag_ratio,
+                clipped,
+                vals: vals.clone(),
+            }
+        };
         let mut wq = vec![0.0f64; 128 * 128];
         let mut wk = vec![0.0f64; 128 * 128];
         for i in 0..128 {
@@ -799,7 +846,7 @@ fn tail_slots() -> usize {
         let cent = sel_train_pq(&pts, ns, 6);
         let wq32: Vec<f32> = wq.iter().map(|&x| x as f32).collect();
         let wk32: Vec<f32> = wk.iter().map(|&x| x as f32).collect();
-        (wq32, wk32, cent, mu_w)
+        (wq32, wk32, cent, mu_w, spec)
     }
 
     struct SelFit {
@@ -809,34 +856,41 @@ fn tail_slots() -> usize {
         mu: Vec<f32>,
     }
 
-    fn sel_fit_layer(dec: &[f32], ns: usize) -> SelFit {
+    fn sel_fit_layer(dec: &[f32], ns: usize, qsig: Option<&[Vec<f64>]>) -> (SelFit, Vec<SelSpec>) {
         let mut wq = vec![0.0f32; NKV * 128 * 128];
         let mut wkey = vec![0.0f32; NKV * 128 * 128];
         let mut cent = vec![0.0f32; NKV * SEL_NSPLIT * SEL_KSUB * SEL_SDIM];
         let mut mu = vec![0.0f32; NKV * 128];
+        let mut specs = Vec::new();
         std::thread::scope(|s| {
             let mut hs = Vec::new();
             for h in 0..NKV {
                 let src = &dec[h * ns * 128..(h + 1) * ns * 128];
-                hs.push(s.spawn(move || sel_fit_head(src, ns)));
+                let sig = qsig.map(|q| q[h].as_slice());
+                hs.push(s.spawn(move || sel_fit_head(src, ns, sig)));
             }
             for (h, j) in hs.into_iter().enumerate() {
-                let (a, b, c, d) = j.join().unwrap();
+                let (a, b, c, d, spec) = j.join().unwrap();
                 wq[h * 16384..][..16384].copy_from_slice(&a);
                 wkey[h * 16384..][..16384].copy_from_slice(&b);
                 let cn = SEL_NSPLIT * SEL_KSUB * SEL_SDIM;
                 cent[h * cn..][..cn].copy_from_slice(&c);
                 mu[h * 128..][..128].copy_from_slice(&d);
+                specs.push(spec);
             }
         });
-        SelFit { wq, wkey, cent, mu }
+        (SelFit { wq, wkey, cent, mu }, specs)
     }
 
-    fn sel_fit_save(path: &Path, f: &SelFit) -> Result<()> {
-        let mut b = Vec::with_capacity(f.wq.len() * 4 * 2 + f.cent.len() * 4 + f.mu.len() * 4 + 16);
-        b.extend_from_slice(b"SLFIT1\0\0");
+    /// SLFIT2 carries the metric and the query count, so a Sigma_k cache can
+    /// never be loaded as a Sigma_q fit. SLFIT1 (metric 0 only) still loads.
+    fn sel_fit_save(path: &Path, f: &SelFit, metric: u32, nq: usize) -> Result<()> {
+        let mut b = Vec::with_capacity(f.wq.len() * 4 * 2 + f.cent.len() * 4 + f.mu.len() * 4 + 24);
+        b.extend_from_slice(b"SLFIT2\0\0");
         b.extend_from_slice(&(NKV as u32).to_le_bytes());
         b.extend_from_slice(&(SEL_NSPLIT as u32).to_le_bytes());
+        b.extend_from_slice(&metric.to_le_bytes());
+        b.extend_from_slice(&(nq as u32).to_le_bytes());
         for v in [&f.wq, &f.wkey, &f.cent, &f.mu] {
             for &x in v.iter() { b.extend_from_slice(&x.to_le_bytes()); }
         }
@@ -845,13 +899,20 @@ fn tail_slots() -> usize {
         Ok(())
     }
 
-    fn sel_fit_load(path: &Path) -> Option<SelFit> {
+    fn sel_fit_load(path: &Path, metric: u32) -> Option<SelFit> {
         let b = fs::read(path).ok()?;
-        if b.len() < 16 || &b[0..8] != b"SLFIT1\0\0" { return None; }
+        if b.len() < 24 { return None; }
+        let mut o = 24usize;
+        if &b[0..8] == b"SLFIT1\0\0" {
+            if metric != 0 { return None; }
+            o = 16;
+        } else if &b[0..8] == b"SLFIT2\0\0" {
+            let m = u32::from_le_bytes(b[16..20].try_into().ok()?);
+            if m != metric { return None; }
+        } else { return None; }
         let cn = SEL_NSPLIT * SEL_KSUB * SEL_SDIM;
-        let want = 16 + (NKV * 16384 * 2 + NKV * cn + NKV * 128) * 4;
+        let want = o + (NKV * 16384 * 2 + NKV * cn + NKV * 128) * 4;
         if b.len() != want { return None; }
-        let mut o = 16usize;
         let mut take = |n: usize| -> Vec<f32> {
             let v = b[o..o + n * 4].chunks_exact(4)
                 .map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
@@ -863,6 +924,94 @@ fn tail_slots() -> usize {
         let cent = take(NKV * cn);
         let mu = take(NKV * 128);
         Some(SelFit { wq, wkey, cent, mu })
+    }
+
+    // ---- the reference-query pass: dumped dqc -> Sigma_q per KV head ----
+
+    /// `INKLING_QDUMP=<file>` from serve-500k's `--qdump` run:
+    ///   "QDMP1\0\0", u32 n_slots, u32 nh, u32 hd, u32 n_tok,
+    ///   n_slots x u32 layer, then n_tok x n_slots x nh x hd f32.
+    /// One record per *visit*, not per layer: a global layer is visited once per
+    /// pass and each pass has its own hidden state, so both queries are real.
+    struct QDump {
+        n_slots: usize,
+        nh: usize,
+        hd: usize,
+        layer: Vec<usize>,
+        data: Vec<f32>,
+    }
+
+    fn qdump_load(path: &Path) -> Result<QDump> {
+        let b = fs::read(path)?;
+        if b.len() < 24 || &b[0..8] != b"QDMP1\0\0\0" { bail!("{}: not a QDMP1 file", path.display()); }
+        let g = |i: usize| u32::from_le_bytes(b[8 + i * 4..12 + i * 4].try_into().unwrap()) as usize;
+        let (n_slots, nh, hd, n_tok) = (g(0), g(1), g(2), g(3));
+        if nh != NH || hd != HD || n_slots == 0 { bail!("{}: shape {nh}x{hd} slots {n_slots}", path.display()); }
+        let ho = 24 + n_slots * 4;
+        if b.len() != ho + n_tok * n_slots * nh * hd * 4 { bail!("{}: size mismatch", path.display()); }
+        let layer: Vec<usize> = (0..n_slots)
+            .map(|i| u32::from_le_bytes(b[24 + i * 4..28 + i * 4].try_into().unwrap()) as usize)
+            .collect();
+        let data: Vec<f32> = b[ho..].chunks_exact(4)
+            .map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        Ok(QDump { n_slots, nh, hd, layer, data })
+    }
+
+    /// Sigma_q[kv] = (1/nq) sum over the three query heads of kv and every
+    /// dumped visit of `layer` of q q^T, uncentred — exactly `attn-select2`'s
+    /// fit. Returns the per-KV-head matrices and the number of query rows each
+    /// head contributed.
+    fn q_sigma(d: &QDump, layer: usize) -> (Vec<Vec<f64>>, usize) {
+        let mut sig = vec![vec![0.0f64; 128 * 128]; NKV];
+        let mut nq = 0usize;
+        let slots: Vec<usize> = (0..d.n_slots).filter(|&s| d.layer[s] == layer).collect();
+        let ntok = d.data.len() / (d.n_slots * d.nh * d.hd);
+        for t in 0..ntok {
+            for &s in &slots {
+                let base = ((t * d.n_slots + s) * d.nh) * d.hd;
+                for kv in 0..NKV {
+                    for j in 0..3usize {
+                        let h = kv * 3 + j;
+                        let q = &d.data[base + h * d.hd..base + h * d.hd + d.hd];
+                        let sp = &mut sig[kv];
+                        for a in 0..128 {
+                            let qa = q[a] as f64;
+                            if qa == 0.0 { continue; }
+                            for b in a..128 { sp[a * 128 + b] += qa * q[b] as f64; }
+                        }
+                    }
+                }
+                nq += 3;
+            }
+        }
+        // symmetrise and normalise
+        for sp in sig.iter_mut() {
+            for a in 0..128 {
+                for b in a..128 {
+                    let v = sp[a * 128 + b] / nq.max(1) as f64;
+                    sp[a * 128 + b] = v;
+                    sp[b * 128 + a] = v;
+                }
+            }
+        }
+        (sig, nq)
+    }
+
+    fn qspec_save(path: &Path, tag: &str, li: usize, specs: &[SelSpec], nq: usize) -> Result<()> {
+        let mut s = String::from("kv,nq,lmax,lmin,cond,top1,top10,diag_ratio,clipped,eig0..eig127\n");
+        for (kv, sp) in specs.iter().enumerate() {
+            s.push_str(&format!("{kv},{nq},{:.6e},{:.6e},{:.1},{:.6},{:.6},{:.3},{},", sp.lmax,
+                sp.lmin, sp.cond, sp.top1, sp.top10, sp.diag_ratio, sp.clipped));
+            for (i, v) in sp.vals.iter().enumerate() {
+                if i > 0 { s.push(','); }
+                s.push_str(&format!("{v:.6e}"));
+            }
+            s.push('\n');
+        }
+        if let Some(p) = path.parent() { fs::create_dir_all(p)?; }
+        fs::write(path, s)?;
+        let _ = tag;
+        Ok(())
     }
 
     /// Load the analyzer's fitted pq88w codebook (RFQP2, attn-refine) as an
@@ -1096,19 +1245,39 @@ fn tail_slots() -> usize {
                  cache: &Path, refit: bool) -> Result<()> {
             let t0 = Instant::now();
             let mut cache_hits = 0usize;
+            // The reference-query pass: one dump, fitted once per layer.
+            // Absent -> the historical Sigma_k fit, so the two metrics A/B on
+            // the same binary and the same checkpoint.
+            let qd = match std::env::var("INKLING_SEL_QDUMP") {
+                Ok(p) => { let q = qdump_load(Path::new(&p))?;
+                    eprintln!("  sel qdump {}: {} tokens x {} global visits, 3 rows per KV head per visit",
+                        p, q.data.len() / (q.n_slots * q.nh * q.hd), q.n_slots);
+                    Some(q) }
+                Err(_) => None,
+            };
+            let metric = if qd.is_some() { 1u32 } else { 0u32 };
             for (li, l) in chain.layers.iter().enumerate() {
                 if l.is_swa { continue; }
                 let sl = self.layers[li].as_ref().unwrap();
-                let path = cache.join(format!("{tag}-{n_keys}-L{li}.bin"));
+                let suffix = if metric == 1 { "-q" } else { "" };
+                let path = cache.join(format!("{tag}-{n_keys}-L{li}{suffix}.bin"));
                 let ext = std::env::var("INKLING_SEL_FIT_FILE").ok().map(PathBuf::from);
+                let qfit = match qd.as_ref() {
+                    Some(q) => { let (s, n) = q_sigma(q, li); Some((s, n)) }
+                    None => None,
+                };
+                let qsig = qfit.as_ref().map(|(s, _)| s);
                 let fit = if let Some(fp) = ext.as_ref() {
                     match sel_load_pqfile(fp) {
                         Some(f) => { if li == 5 { eprintln!("  sel L{li}: codebook from {} (A/B)", fp.display()); } f }
                         None => bail!("cannot parse {}", fp.display()),
                     }
                 } else if !refit {
-                    match sel_fit_load(&path) { Some(f) => { cache_hits += 1; f } , None => self.fit_one(gpu, l, n_keys, &path)? }
-                } else { self.fit_one(gpu, l, n_keys, &path)? };
+                    match sel_fit_load(&path, metric) { Some(f) => { cache_hits += 1; f } , None => self.fit_one(gpu, l, n_keys, &path, qfit.as_ref(), metric)? }
+                } else { self.fit_one(gpu, l, n_keys, &path, qfit.as_ref(), metric)? };
+                if let Some((_, nq)) = qfit.as_ref() {
+                    eprintln!("  sel L{li}: fit metric Sigma_q, {nq} query rows per KV head");
+                }
                 gpu.upload(&sl.wq, bytemuck::cast_slice(&fit.wq))?;
                 gpu.upload(&sl.wkey, bytemuck::cast_slice(&fit.wkey))?;
                 gpu.upload(&sl.cent, bytemuck::cast_slice(&fit.cent))?;
@@ -1150,10 +1319,19 @@ fn tail_slots() -> usize {
             Ok(())
         }
 
-        fn fit_one(&self, gpu: &Gpu, l: &LayerGpu, n_keys: usize, path: &Path) -> Result<SelFit> {
+        fn fit_one(&self, gpu: &Gpu, l: &LayerGpu, n_keys: usize, path: &Path,
+                   qfit: Option<&(Vec<Vec<f64>>, usize)>, metric: u32) -> Result<SelFit> {
+            // How many keys the codebook is trained on. 3072 is the historical
+            // value (4 windows of 768). The analyzer's codebook was trained on a
+            // 128K dump; with 8 splits x 256 centroids, 3072 keys is ~1 point per
+            // centroid and the k-means cannot resolve the codebook. This is the
+            // knob that tests "the fit is the data, not the metric".
+            let total: usize = std::env::var("INKLING_SEL_FIT_KEYS").ok()
+                .and_then(|v| v.parse().ok()).unwrap_or(3072).max(256);
             let per = 768usize.min(n_keys.max(1));
-            let wins = 4usize;
+            let wins = (total / per).max(1).min(n_keys.max(1));
             let ns = per * wins;
+            eprintln!("  sel fit: {ns} K rows per KV head (INKLING_SEL_FIT_KEYS {total})");
             let mut dec = vec![0.0f32; NKV * ns * 128];
             let mut row = vec![0.0f32; 128];
             for kv in 0..NKV {
@@ -1168,8 +1346,26 @@ fn tail_slots() -> usize {
                     }
                 }
             }
-            let fit = sel_fit_layer(&dec, ns);
-            sel_fit_save(path, &fit)?;
+            let qsig = qfit.map(|(s, _)| s.as_slice());
+            let nq = qfit.map(|(_, n)| *n).unwrap_or(0);
+            let (fit, specs) = sel_fit_layer(&dec, ns, qsig);
+            // The spectrum is the evidence for the question this fit exists to
+            // answer: is Sigma_q anisotropic enough that the whitening can be
+            // the whole 2.4x, or is the metric only part of it.
+            if qfit.is_some() {
+                let mut cp = String::from("  Sigma_q per KV head (lambda, after the 1e-4 lmax clip):\n");
+                for (kv, s) in specs.iter().enumerate() {
+                    cp.push_str(&format!(
+                        "    kv{kv}: trace {:.4e} lmax {:.3e} lmin {:.3e} cond {:.1} top1 {:.1}% top10 {:.1}% diag {:.2} clipped {}\n",
+                        s.trace, s.lmax, s.lmin, s.cond, 100.0 * s.top1, 100.0 * s.top10, s.diag_ratio, s.clipped));
+                }
+                eprint!("{cp}");
+                let sp = path.with_extension("qspec.csv");
+                if let Err(e) = qspec_save(&sp, "", 0, &specs, nq) {
+                    eprintln!("  qspec save failed: {e}");
+                }
+            }
+            sel_fit_save(path, &fit, metric, nq)?;
             Ok(fit)
         }
 
@@ -1227,6 +1423,45 @@ fn tail_slots() -> usize {
                 bytemuck::bytes_of(&FusedRedPush { n_chunks: n_out as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
                 ((((NH * HD) + 255) / 256) as u32, 1, 1));
             gpu.barrier(cmd);
+        }
+    }
+
+    /// The reference-query pass, GPU side: `dqc` is rewritten by every visit, so
+    /// each global visit's query is copied into its own slot inside the token's
+    /// command buffer and downloaded after the token completes. The slot list is
+    /// visit-indexed because a global layer is visited once per pass and each
+    /// pass is a different hidden state.
+    struct QueryDump {
+        buf: Buf,
+        slot: Vec<Option<usize>>,
+        layers: Vec<usize>,
+    }
+
+    impl QueryDump {
+        fn new(gpu: &Gpu, chain: &Chain) -> Result<Self> {
+            let mut slot = vec![None; chain.visits.len()];
+            let mut layers = Vec::new();
+            for (vi, v) in chain.visits.iter().enumerate() {
+                if chain.layers[v.phys].is_swa { continue; }
+                slot[vi] = Some(layers.len());
+                layers.push(v.phys);
+            }
+            let buf = gpu.create_buffer((layers.len() * NH * HD * 4) as u64,
+                vk::BufferUsageFlags::TRANSFER_DST | vk::BufferUsageFlags::TRANSFER_SRC, false)?;
+            Ok(Self { buf, slot, layers })
+        }
+
+        fn bytes(&self) -> u64 { (self.layers.len() * NH * HD * 4) as u64 }
+
+        fn header(&self, n_tok: usize) -> Vec<u8> {
+            let mut b = Vec::with_capacity(24 + self.layers.len() * 4);
+            b.extend_from_slice(b"QDMP1\0\0\0");
+            b.extend_from_slice(&(self.layers.len() as u32).to_le_bytes());
+            b.extend_from_slice(&(NH as u32).to_le_bytes());
+            b.extend_from_slice(&(HD as u32).to_le_bytes());
+            b.extend_from_slice(&(n_tok as u32).to_le_bytes());
+            for &l in &self.layers { b.extend_from_slice(&(l as u32).to_le_bytes()); }
+            b
         }
     }
 
@@ -2119,7 +2354,7 @@ fn tail_slots() -> usize {
     fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &LayerBank,
         vp: &VisitPipes, vi: usize, q0: usize, clock: u32, attn_mode: u8,
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
-        trace: Option<&Buf>) {
+        qd: Option<&QueryDump>, trace: Option<&Buf>) {
         let v = &chain.visits[vi];
         let li = v.phys;
         let l = &chain.layers[li];
@@ -2164,6 +2399,15 @@ fn tail_slots() -> usize {
         if !abl(A_PRE) {
             pre_rest_v(gpu, cmd, l, acts, 1, q0, mkeys,
                 v.pass > 0, l.is_swa && mkeys == WINDOW_CAP, v.shared, ak, av, wc, abl(A_NORMS), &vp.dv);
+        }
+        // The query this visit will score with, before the next visit overwrites
+        // dqc. pre_rest_v leaves a barrier after head_q, but one here is cheap
+        // and makes the copy independent of that detail.
+        if let Some(q) = qd {
+            if let Some(s) = q.slot[vi] {
+                gpu.barrier(cmd);
+                gpu.cmd_copy(cmd, &acts.dqc, 0, &q.buf, (s * NH * HD * 4) as u64, (NH * HD * 4) as u64);
+            }
         }
         // Slope probes for the two dynamic K/V conv projections, which are the
         // only prefill-GEMM dispatches left on the decode path (shape 32x2304 F32).
@@ -2413,7 +2657,7 @@ fn tail_slots() -> usize {
         #[allow(clippy::too_many_arguments)]
         fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
             p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
-            head: &HeadStatic, q0: usize, token_idx: usize, attn_mode: u8) -> Result<()> {
+            qd: Option<&QueryDump>, head: &HeadStatic, q0: usize, token_idx: usize, attn_mode: u8) -> Result<()> {
             let i = self.cur;
             let t = Instant::now();
             unsafe {
@@ -2421,7 +2665,7 @@ fn tail_slots() -> usize {
                     &ash::vk::CommandBufferBeginInfo::default()
                         .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
             }
-            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, sel, head,
+            record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, sel, qd, head,
                 &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, attn_mode);
             unsafe { gpu.device.end_command_buffer(self.cmds[i])?; }
             self.rec_ms[i] = t.elapsed().as_secs_f64() * 1e3;
@@ -2461,7 +2705,7 @@ fn tail_slots() -> usize {
     #[allow(clippy::too_many_arguments)]
     fn record_token(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2,
-        sel: Option<&SelState>, head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf,
+        sel: Option<&SelState>, qd: Option<&QueryDump>, head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf,
         logitsh: &Buf, q0: usize, token_idx: usize, attn_mode: u8) {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
@@ -2482,7 +2726,7 @@ fn tail_slots() -> usize {
             let trace = if TRACE_ROUTES.load(std::sync::atomic::Ordering::Relaxed) {
                 Some(&bank.trace)
             } else { None };
-            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, trace);
+            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, qd, trace);
             if dump_vis {
                 gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
                 gpu.barrier(cmd);
@@ -3202,7 +3446,7 @@ fn tail_slots() -> usize {
             let c0 = gpu::COPIES.load(std::sync::atomic::Ordering::Relaxed);
             for s in 0..(n + 2) {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, pos, tidx, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos, tidx, 2)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -3492,7 +3736,7 @@ fn tail_slots() -> usize {
             let mut walls = Vec::new();
             for s in 0..(n + 2) {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, pos, s, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos, s, 2)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -3544,7 +3788,7 @@ fn tail_slots() -> usize {
             let mut walls = Vec::new();
             for s in 0..7usize {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, pos + s, s, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos + s, s, 2)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -3614,7 +3858,7 @@ fn tail_slots() -> usize {
                 }
                 let li = chain.visits[vi].phys;
                 record_visit(gpu, *cb, chain, &bank.layers[li], &vps[vi], vi, q0, 0, 2,
-                    p_fast, p_comb, attn2, None, None);
+                    p_fast, p_comb, attn2, None, None, None);
                 unsafe { gpu.device.end_command_buffer(*cb)?; }
             }
             let empty = cbs[n];
@@ -3948,7 +4192,7 @@ fn tail_slots() -> usize {
         doc_ids: &[u32], ctx: usize) -> Result<()> {
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
         let xs = load_x_ids(g, t_embd, tok_norm, &[doc_ids[ctx - 1]], eps)?;
-        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, head, ctx, 0, 2)?;
+        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, ctx, 0, 2)?;
         tp.commit(gpu, &xs)?;
         tp.wait(gpu)?;
         let li = 5usize;
@@ -4447,7 +4691,7 @@ fn tail_slots() -> usize {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[check_token], eps)?;
                 map_write(&gpu, &x0h, &f32_bytes(&xs))?;
                 let (rec, gpu_ms) = gpu.run_timed(|cmd| {
-                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, &head,
+                    record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
                         &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode);
                 })?;
                 let tok = u32::from_le_bytes(map_read(&gpu, &idxh, 4)?.try_into().unwrap());
@@ -4603,6 +4847,29 @@ fn tail_slots() -> usize {
             st.setup(&gpu, &chain, &ckpt_tag, ctx, &cache, flag(&args, "--sel-refit"))?;
             Some(st)
         } else { None };
+        // INKLING_QDUMP=<file>: the reference-query pass for the Sigma_q fit.
+        // No selector needed and none is built; the attention path is whatever
+        // the flags say, so a dense run dumps the queries a dense token uses.
+        let qdump_path = std::env::var("INKLING_QDUMP").ok().map(PathBuf::from);
+        let qd = match qdump_path.as_ref() {
+            Some(_) => { let q = QueryDump::new(&gpu, &chain)?;
+                eprintln!("  qdump: {} global visits per token (layers {:?}), {} B/token",
+                    q.layers.len(), q.layers, q.bytes()); Some(q) }
+            None => None,
+        };
+        let qd_max: usize = std::env::var("INKLING_QDUMP_MAX").ok()
+            .and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
+        let mut qd_file = match (qdump_path.as_ref(), qd.as_ref()) {
+            (Some(p), Some(q)) => {
+                use std::io::Write as _;
+                if let Some(d) = p.parent() { fs::create_dir_all(d)?; }
+                let mut w = std::io::BufWriter::new(fs::File::create(p)?);
+                w.write_all(&q.header(0))?;   // n_tok patched at close
+                Some(w)
+            }
+            _ => None,
+        };
+        let mut qd_tok = 0usize;
         if let Some(name) = arg_val(&args, "--ablate") {
             if let Some(bit) = abl_name(&name) {
                 ABL.store(bit, std::sync::atomic::Ordering::Relaxed);
@@ -4726,7 +4993,7 @@ fn tail_slots() -> usize {
             let mut dec_wall = 0.0f64;
             {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
-                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), &head,
+                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), qd.as_ref(), &head,
                     base_pos, base_tok, attn_mode)?;
                 if flag(&args, "--count-commands") {
                     use std::sync::atomic::Ordering as CO;
@@ -4740,10 +5007,17 @@ fn tail_slots() -> usize {
             for step in 0..total_steps {
                 let next = step + 1;
                 if next < total_steps {
-                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), &head,
+                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), qd.as_ref(), &head,
                         base_pos + next, base_tok + next, attn_mode)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
+                if let (Some(q), Some(f)) = (qd.as_ref(), qd_file.as_mut()) {
+                    if qd_tok < qd_max {
+                        let b = gpu.download(&q.buf, q.bytes())?;
+                        f.write_all(&b)?;
+                        qd_tok += 1;
+                    }
+                }
                 if let Some(tw) = trace_w.as_mut() {
                     let tb = map_read(&gpu, &bank.trace, chain.visits.len() * 8 * 4)?;
                     let ids: Vec<u32> = tb.chunks_exact(4)
@@ -4896,6 +5170,17 @@ fn tail_slots() -> usize {
                 q.ids.len(), n_dec, ttft, dec_wall, tok_s, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95),
                 ctot[0], ctot[1], ctot[2], cold_mb, pos, dfwd, dtot[0], dtot[1], dtot[2], d_cold,
                 d_cold / dfwd.max(1) as f64, 100.0 * dtot[0] as f64 / d_tot));
+        }
+        if let (Some(q), Some(w)) = (qd.as_ref(), qd_file.take()) {
+            let mut f = w.into_inner().map_err(|e| anyhow::anyhow!("qdump flush: {e}"))?;
+            if qd_tok == 0 { bail!("qdump: no tokens captured"); }
+            f.seek(SeekFrom::Start(20))?;
+            f.write_all(&(qd_tok as u32).to_le_bytes())?;
+            f.flush()?;
+            eprintln!("  qdump: {qd_tok} tokens x {} global visits = {} rows per KV head -> {} ({:.1} MB)",
+                q.layers.len(), 3 * q.layers.len() * qd_tok,
+                qdump_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
+                (qd_tok as f64) * (q.bytes() as f64) / 1e6);
         }
         fs::write(&out_path, transcript)?;
         fs::write(&jsonl_path, jsonl)?;
