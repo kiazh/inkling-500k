@@ -473,12 +473,14 @@ fall, and the only mechanisms are:
    failed at 1.06x; a trained draft does not exist here.
 4. **A trained linear/hybrid attention model** - not trainable on this box.
 
-The one untested form of (3) does not need a good draft. A verify pass at
-m=k reads the weights and the KV **once** for k positions: at k=4 and a 55-60
-ms pass, A=0 accepted still yields the target's one correct token at ~18
-tok/s, A=1 yields 36, A=2 yields 55. The draft only has to be cheap, not
-accurate. `docs/spec-verify.md` is the design; the first measurement is the
-k=4 forward cost on the srv30 KV, then exact-greedy output on 64 tokens.
+Speculative batching is now measured, and it is a **1.39x multiplier**: the
+k=4 pass is **73 ms [P]** (attention amortizes to 23-28, but control 12,
+experts 13-16 and dense 11.9 do not), and the measured acceptance is **1.46
+tokens/pass** (8,791 QA tokens; cheating oracle 1.728). 73 / 1.46 = 50 ms =
+20 tok/s. 50 tok/s needs 2.65 tokens/pass at 73 ms, beyond the oracle. The
+prefill graph cannot run the pass (7.2 GB expert reload + 2.6 GB checkpoint per
+chunk); it needs a new split-K verify kernel. `docs/spec-verify.md` has the
+design, the launch traps and the exact rollback (free).
 
 This is not a kernel wall: it is the arithmetic of 2.81 GB of weights at the
 card's measured dependent-read rate. The engine work that remains is real but
