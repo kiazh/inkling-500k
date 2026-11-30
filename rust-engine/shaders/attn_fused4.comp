@@ -1,0 +1,253 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_EXT_control_flow_attributes : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+
+// Flash-decode attention: one pass over K and V, no score plane.
+//
+// v2 of attn_fused.comp. The first version put two KV heads in a workgroup:
+// the dot phase used all 256 threads but the V phase (64 lanes x 2 dims per KV
+// head) used only 128, so the V stream lost half its warps and ran at
+// 119 GB/s against 232 GB/s for the same stream in attn_vsum. Here a workgroup
+// covers FOUR KV heads, 64 threads each, so both phases use all 256 threads:
+//
+//   dot  64 threads x 2 keys (the attn_scores decode, 6 scores per thread)
+//   V    64 threads x 2 dims (the attn_vsum decode, 8-key unroll)
+//
+// Per 128-key block each thread does 2x384 = 768 dot MACs and
+// 128 x 2 dims x 3 heads = 768 V MACs. Two barriers per block; the weights
+// for a block live in 4 x 128 x 3 floats of shared.
+//
+// BLK must be 128 and the workgroup 256 threads (4 x 64). Partials are written
+// in the same (kv, chunk, head, dim) layout as attn_fused.comp, so
+// attn_fused_reduce.comp is unchanged.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer R { float r[]; };
+layout(binding = 4) readonly buffer RB { float rb[]; };
+layout(binding = 5) writeonly buffer A { float acc[]; };
+layout(binding = 6) writeonly buffer C { float cst[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint max_keys;
+    uint n_kv_heads;
+    uint hd;
+    uint extent;
+    uint chunk_keys;
+    uint n_chunks;
+    float scale;
+    float tau;
+    uint query_pos;
+    uint mode; // 0 full, 1 skip V phase, 2 skip dot (bench only)
+} p;
+
+const uint BLK = 128u;   // keys per inner block, per KV head group
+const uint NQ = 64u;     // threads per KV head
+
+shared float qs[4u * 3u * 128u];
+shared float wsh[4u * BLK * 3u];
+shared float smax[4u * 3u * 4u]; // per KV group, per head, per subgroup
+shared float ssum[4u * 3u * 4u];
+
+void dot3(uint kv, uint gq, uint key, out float s0, out float s1, out float s2) {
+    uint qo = gq * 384u;
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
+    uint base = (kv * p.max_keys + key) * 20u;
+    for (uint b = 0u; b < 4u; ++b) {
+        uint o = base + b * 5u;
+        uint w0 = k[o], w1 = k[o + 1u], w2 = k[o + 2u], w3 = k[o + 3u], w4 = k[o + 4u];
+        float d = unpackHalf2x16(w0).x;
+        for (uint j = 0u; j < 16u; ++j) {
+            uint byte;
+            if (j < 2u) { byte = (w0 >> (16u + 8u * j)) & 0xFFu; }
+            else if (j < 6u) { byte = (w1 >> (8u * (j - 2u))) & 0xFFu; }
+            else if (j < 10u) { byte = (w2 >> (8u * (j - 6u))) & 0xFFu; }
+            else if (j < 14u) { byte = (w3 >> (8u * (j - 10u))) & 0xFFu; }
+            else { byte = (w4 >> (8u * (j - 14u))) & 0xFFu; }
+            float vlo = d * float(int(byte & 15u) - 8);
+            float vhi = d * float(int(byte >> 4u) - 8);
+            uint qi = b * 32u + j;
+            a0 += qs[qo + qi] * vlo + qs[qo + qi + 16u] * vhi;
+            a1 += qs[qo + 128u + qi] * vlo + qs[qo + 128u + qi + 16u] * vhi;
+            a2 += qs[qo + 256u + qi] * vlo + qs[qo + 256u + qi + 16u] * vhi;
+        }
+    }
+    uint dd = p.query_pos - key;
+    float b0 = 0.0, b1 = 0.0, b2 = 0.0;
+    if (dd < p.extent) {
+        uint ro = (kv * 3u) * 16u;
+        for (uint j = 0u; j < 16u; ++j) {
+            float bb = rb[16u * dd + j];
+            b0 += bb * r[ro + j];
+            b1 += bb * r[ro + 16u + j];
+            b2 += bb * r[ro + 32u + j];
+        }
+    }
+    s0 = (a0 * p.scale + b0) * p.tau;
+    s1 = (a1 * p.scale + b1) * p.tau;
+    s2 = (a2 * p.scale + b2) * p.tau;
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint gq = tid / NQ;
+    uint lane = tid % NQ;
+    uint wid = lane / gl_SubgroupSize;
+    uint kv = gl_WorkGroupID.x * 4u + gq;
+    uint chunk = gl_WorkGroupID.y;
+    uint start = chunk * p.chunk_keys;
+    uint end = min(start + p.chunk_keys, p.n_keys);
+    if (start >= end) { return; }
+
+    for (uint i = tid; i < 4u * 3u * 128u; i += 256u) {
+        uint gq_i = i / 384u;
+        uint j = (i / 128u) % 3u;
+        uint d = i % 128u;
+        uint kv_i = gl_WorkGroupID.x * 4u + gq_i;
+        qs[i] = q[(kv_i * 3u + j) * 128u + d];
+    }
+
+    uint dim0 = lane * 2u;
+    uint g = dim0 / 32u;
+    uint j0 = dim0 % 32u;
+    uint jb = j0 % 16u;
+    bool high = j0 >= 16u;
+    uint vwid = jb < 2u ? 0u : 1u + (jb - 2u) / 4u;
+    uint boff = jb < 2u ? (jb == 0u ? 16u : 24u) : 8u * ((jb - 2u) & 3u);
+    uint vbase = (kv * p.max_keys) * 20u + g * 5u;
+    uint wbase = gq * (BLK * 3u);
+    uint sbase = gq * 12u;
+
+    for (uint i = tid; i < 4u * 3u * 4u; i += 256u) {
+        smax[i] = -1.0e30;
+        ssum[i] = 0.0;
+    }
+
+    float m0 = -1.0e30, m1 = -1.0e30, m2 = -1.0e30;
+    float l0 = 0.0, l1 = 0.0, l2 = 0.0;
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
+    float a3 = 0.0, a4 = 0.0, a5 = 0.0;
+    barrier();
+
+    for (uint k0 = start; k0 < end; k0 += BLK) {
+        uint nblk = min(BLK, end - k0);
+        uint k1 = k0 + lane;
+        uint k2 = k1 + NQ;
+
+        float s00 = -1.0e30, s01 = -1.0e30, s02 = -1.0e30;
+        float s10 = -1.0e30, s11 = -1.0e30, s12 = -1.0e30;
+        if (p.mode != 2u) {
+            if (k1 < end) { dot3(kv, gq, k1, s00, s01, s02); }
+            if (k2 < end) { dot3(kv, gq, k2, s10, s11, s12); }
+        } else {
+            s00 = 0.0; s01 = 0.0; s02 = 0.0;
+            s10 = 0.1; s11 = 0.1; s12 = 0.1;
+        }
+
+        float rm0 = subgroupMax(max(s00, s10));
+        float rm1 = subgroupMax(max(s01, s11));
+        float rm2 = subgroupMax(max(s02, s12));
+        if (gl_SubgroupInvocationID == 0u) {
+            smax[sbase + wid] = rm0;
+            smax[sbase + 4u + wid] = rm1;
+            smax[sbase + 8u + wid] = rm2;
+        }
+        barrier();
+
+        float mb0 = max(max(smax[sbase], smax[sbase + 1u]), max(smax[sbase + 2u], smax[sbase + 3u]));
+        float mb1 = max(max(smax[sbase + 4u], smax[sbase + 5u]), max(smax[sbase + 6u], smax[sbase + 7u]));
+        float mb2 = max(max(smax[sbase + 8u], smax[sbase + 9u]), max(smax[sbase + 10u], smax[sbase + 11u]));
+        float nm0 = max(m0, mb0), nm1 = max(m1, mb1), nm2 = max(m2, mb2);
+        float rs0 = exp(m0 - nm0), rs1 = exp(m1 - nm1), rs2 = exp(m2 - nm2);
+        m0 = nm0; m1 = nm1; m2 = nm2;
+        a0 *= rs0; a1 *= rs1; a2 *= rs2;
+        a3 *= rs0; a4 *= rs1; a5 *= rs2;
+
+        float w00 = k1 < end ? exp(s00 - nm0) : 0.0;
+        float w01 = k1 < end ? exp(s01 - nm1) : 0.0;
+        float w02 = k1 < end ? exp(s02 - nm2) : 0.0;
+        float w10 = k2 < end ? exp(s10 - nm0) : 0.0;
+        float w11 = k2 < end ? exp(s11 - nm1) : 0.0;
+        float w12 = k2 < end ? exp(s12 - nm2) : 0.0;
+        wsh[wbase + lane * 3u] = w00;
+        wsh[wbase + lane * 3u + 1u] = w01;
+        wsh[wbase + lane * 3u + 2u] = w02;
+        wsh[wbase + (NQ + lane) * 3u] = w10;
+        wsh[wbase + (NQ + lane) * 3u + 1u] = w11;
+        wsh[wbase + (NQ + lane) * 3u + 2u] = w12;
+
+        float u0 = subgroupAdd(w00 + w10);
+        float u1 = subgroupAdd(w01 + w11);
+        float u2 = subgroupAdd(w02 + w12);
+        if (gl_SubgroupInvocationID == 0u) {
+            ssum[sbase + wid] = u0;
+            ssum[sbase + 4u + wid] = u1;
+            ssum[sbase + 8u + wid] = u2;
+        }
+        barrier();
+        l0 = l0 * rs0 + (ssum[sbase] + ssum[sbase + 1u] + ssum[sbase + 2u] + ssum[sbase + 3u]);
+        l1 = l1 * rs1 + (ssum[sbase + 4u] + ssum[sbase + 5u] + ssum[sbase + 6u] + ssum[sbase + 7u]);
+        l2 = l2 * rs2 + (ssum[sbase + 8u] + ssum[sbase + 9u] + ssum[sbase + 10u] + ssum[sbase + 11u]);
+
+        if (p.mode == 1u) { continue; }
+        uint u = 0u;
+        for (; u + 8u <= nblk; u += 8u) {
+            uint addr[8];
+            [[unroll]] for (uint r = 0u; r < 8u; ++r) { addr[r] = vbase + (k0 + u + r) * 20u; }
+            [[unroll]] for (uint r = 0u; r < 8u; ++r) {
+                uint va = addr[r];
+                float d = unpackHalf2x16(v[va]).x;
+                uint word = v[va + vwid];
+                uint byte0 = (word >> boff) & 0xFFu;
+                uint byte1 = (word >> (boff + 8u)) & 0xFFu;
+                int q0 = high ? int(byte0 >> 4u) - 8 : int(byte0 & 15u) - 8;
+                int q1 = high ? int(byte1 >> 4u) - 8 : int(byte1 & 15u) - 8;
+                float v0 = d * float(q0), v1 = d * float(q1);
+                uint uu = u + r;
+                float w0 = wsh[wbase + uu * 3u];
+                float w1 = wsh[wbase + uu * 3u + 1u];
+                float w2 = wsh[wbase + uu * 3u + 2u];
+                a0 += w0 * v0;
+                a1 += w1 * v0;
+                a2 += w2 * v0;
+                a3 += w0 * v1;
+                a4 += w1 * v1;
+                a5 += w2 * v1;
+            }
+        }
+        for (; u < nblk; ++u) {
+            uint va = vbase + (k0 + u) * 20u;
+            float d = unpackHalf2x16(v[va]).x;
+            uint word = v[va + vwid];
+            uint byte0 = (word >> boff) & 0xFFu;
+            uint byte1 = (word >> (boff + 8u)) & 0xFFu;
+            int q0 = high ? int(byte0 >> 4u) - 8 : int(byte0 & 15u) - 8;
+            int q1 = high ? int(byte1 >> 4u) - 8 : int(byte1 & 15u) - 8;
+            float v0 = d * float(q0), v1 = d * float(q1);
+            float w0 = wsh[wbase + u * 3u];
+            float w1 = wsh[wbase + u * 3u + 1u];
+            float w2 = wsh[wbase + u * 3u + 2u];
+            a0 += w0 * v0; a3 += w0 * v1;
+            a1 += w1 * v0; a4 += w1 * v1;
+            a2 += w2 * v0; a5 += w2 * v1;
+        }
+    }
+
+    if (lane == 0u) {
+        uint cb = (kv * p.n_chunks + chunk) * 3u * 2u;
+        cst[cb] = m0; cst[cb + 1u] = l0;
+        cst[cb + 2u] = m1; cst[cb + 3u] = l1;
+        cst[cb + 4u] = m2; cst[cb + 5u] = l2;
+    }
+    uint pb = ((kv * p.n_chunks + chunk) * 3u) * 128u + dim0;
+    acc[pb] = a0;
+    acc[pb + 1u] = a3;
+    acc[pb + 128u] = a1;
+    acc[pb + 129u] = a4;
+    acc[pb + 256u] = a2;
+    acc[pb + 257u] = a5;
+}

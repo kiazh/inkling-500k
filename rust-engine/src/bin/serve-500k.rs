@@ -84,17 +84,23 @@ fn tail_slots() -> usize {
     // 5.0 GB bank + 3.96 GB chain + 48 MB scores is exactly at the device
     // budget with the desktop holding VRAM; 4.75 GB leaves ~250 MB of slack.
     const BANK_BUDGET: u64 = 5 * 1024 * 1024 * 1024 - 256 * 1024 * 1024;
-
+    // INKLING_BANK_MB overrides the bank size for command-count runs and for
+    // fitting beside another process. It does not change the graph's shape.
     const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
     const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
     const STATS_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_stats_reduce.spv");
     const VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum.spv");
     const VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce.spv");
-    const FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused.spv");
-    const VSUM_ONES_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_ones.spv");
+    const FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4.spv");
     const FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce.spv");
+    const VSUM_ONES_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_ones.spv");
     const ATTN_BLOCK: usize = 2048;
     const ATTN_CHUNK: usize = 8192;
+    // Fused pass partials are per 2048 keys, not 8192: 4 KV heads per
+    // workgroup gives only 2 x 62 = 124 workgroups at the old chunk size, and
+    // 16 of 36 CUs would get 4 workgroups against 3. 245 chunks -> 490
+    // workgroups, so the tail is 4%.
+    const FUSED_CHUNK: usize = 2048;
 
     static ABL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     const A_COPIES: u32 = 1 << 0;
@@ -120,6 +126,11 @@ fn tail_slots() -> usize {
 
     static RPT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     static RPT_BIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+    // last token's command counts, set by record_token
+    static TOK_DIS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static TOK_BAR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static TOK_BAR_SKIP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static TOK_COPY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     const R_NORMS: u32 = 0; const R_Q: u32 = 1; const R_K: u32 = 2; const R_V: u32 = 3;
     const R_REL: u32 = 4; const R_SINK: u32 = 5; const R_GATE: u32 = 6; const R_HEADQR: u32 = 7;
@@ -465,10 +476,12 @@ fn tail_slots() -> usize {
             let scores = buf(gpu, (NH * max_keys * 4) as u64)?;
             let n_blocks_max = (max_keys + 255) / 256;
             let n_chunks_max = (max_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let n_chunks_fmax = (max_keys + FUSED_CHUNK - 1) / FUSED_CHUNK;
+            let n_chunks_alloc = n_chunks_max.max(n_chunks_fmax);
             let part = buf(gpu, (NH * n_blocks_max * 2 * 4) as u64)?;
             let stats = buf(gpu, (NH * 2 * 4) as u64)?;
-            let vpart = buf(gpu, (NKV * n_chunks_max * 3 * 128 * 4) as u64)?;
-            let cstat = buf(gpu, (NKV * n_chunks_max * 3 * 2 * 4) as u64)?;
+            let vpart = buf(gpu, (NKV * n_chunks_alloc * 3 * 128 * 4) as u64)?;
+            let cstat = buf(gpu, (NKV * n_chunks_alloc * 3 * 2 * 4) as u64)?;
             let acts = &chain.acts;
             let p_stats = gpu.pipe(STATS_SPV, 2, 20)?;
             gpu.bind(&p_stats, &[&scores, &part]);
@@ -542,14 +555,14 @@ fn tail_slots() -> usize {
             } else {
                 (q0 as u32, tau_of(q0, TAU_ALPHA) as f32)
             };
-            let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let n_chunks = (n_keys + FUSED_CHUNK - 1) / FUSED_CHUNK;
             let fp = FusedPush {
                 n_keys: n_keys as u32, max_keys: self.max_keys as u32,
                 n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
-                chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+                chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks as u32,
                 scale: 1.0 / (HD as f32).sqrt(), tau, query_pos: qpos, mode: 0,
             };
-            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 2) as u32, n_chunks as u32, 1));
+            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 4) as u32, n_chunks as u32, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_fred,
                 bytemuck::bytes_of(&FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
@@ -1063,18 +1076,20 @@ fn tail_slots() -> usize {
             eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
         let msg_pipe = if pass == 1 { &cg.msg_p1[j] } else { &cg.msg_p2[j] };
         gpu.dispatch(cmd, msg_pipe, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
-        gpu.barrier(cmd);
         if j < 3 {
             // SWA mixes one plane and every control starts from it; the global
             // layers mix one plane per control (llama inkling2.cpp:326).
+            // The copy reads dmix and the message wrote dpost: independent, so
+            // one barrier covers both.
             let row = if l.is_swa { 0 } else { j };
             gpu.cmd_copy(cmd, &acts.dmix, (row * m * 2304 * 4) as u64, &acts.dfin, 0,
                 (m * 2304 * 4) as u64);
-            gpu.barrier(cmd);
         }
+        gpu.barrier(cmd);
+        // pair reads dfin/dpost and writes dinv; down_cur reads dfin and
+        // down_msg reads dpost. No buffer is written and read in the group.
         let pp = PairInvPush { n: 2304, n_tokens: m as u32, eps: l.eps };
         gpu.dispatch(cmd, &cg.pair, bytemuck::bytes_of(&pp), (m as u32, 1, 1));
-        gpu.barrier(cmd);
         if !dv.ctrl.is_empty() {
             dense_or_old(gpu, cmd, &dv.ctrl[j * 4], &cg.down_cur[j], m);
             dense_or_old(gpu, cmd, &dv.ctrl[j * 4 + 1], &cg.down_msg[j], m);
@@ -1368,6 +1383,8 @@ fn tail_slots() -> usize {
         let cp = ConvPush { n_ch: NKV_ROWS as u32, n_heads: NKV as u32, n_tokens: m as u32,
             inv_scale: if l.is_swa { 1.0 / 5.0f32.sqrt() } else { 1.0 / 3.0 },
             has_dyn: if l.is_swa { 0 } else { 1 } };
+        // head_q/head_r write dnq/drc; conv_k/conv_v read dnk/dnv. Disjoint, so
+        // they share the barrier that publishes all four.
         for _ in 0..rn(R_CONV) {
         gpu.dispatch(cmd, &l.p_conv_k, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
         gpu.dispatch(cmd, &l.p_conv_v, bytemuck::bytes_of(&cp), conv_grid(m * NKV_ROWS));
@@ -1749,13 +1766,14 @@ fn tail_slots() -> usize {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         if token_idx == 0 { let _ = m1_take_gemm(); }
-        unsafe {
-            gpu.device.cmd_fill_buffer(cmd, acts.prev.buffer, 0, acts.prev.size, 0);
-            for b in &acts.blocks {
-                gpu.device.cmd_fill_buffer(cmd, b.buffer, 0, b.size, 0);
-            }
-            gpu.device.cmd_fill_buffer(cmd, bank.counters.buffer, 0, 16, 0);
+        use std::sync::atomic::Ordering as O;
+        let c0 = (gpu::DISPATCHES.load(O::Relaxed), gpu::BARRIERS.load(O::Relaxed),
+            gpu::BARRIERS_SKIPPED.load(O::Relaxed), gpu::COPIES.load(O::Relaxed));
+        gpu.cmd_fill(cmd, &acts.prev, 0, acts.prev.size, 0);
+        for b2 in &acts.blocks {
+            gpu.cmd_fill(cmd, b2, 0, b2.size, 0);
         }
+        gpu.cmd_fill(cmd, &bank.counters, 0, 16, 0);
         gpu.cmd_copy(cmd, x0h, 0, &acts.x0, 0, 9216);
         gpu.barrier(cmd);
         for vi in 0..chain.visits.len() {
@@ -1823,6 +1841,10 @@ fn tail_slots() -> usize {
             eprintln!("m1-audit: clean: 0 row-tiled GEMM dispatches at m<8 in token 0 \
                 (INKLING_M1_LOG=1 lists every matmul's name, grid and m)");
         }
+        TOK_DIS.store(gpu::DISPATCHES.load(O::Relaxed) - c0.0, O::Relaxed);
+        TOK_BAR.store(gpu::BARRIERS.load(O::Relaxed) - c0.1, O::Relaxed);
+        TOK_BAR_SKIP.store(gpu::BARRIERS_SKIPPED.load(O::Relaxed) - c0.2, O::Relaxed);
+        TOK_COPY.store(gpu::COPIES.load(O::Relaxed) - c0.3, O::Relaxed);
     }
 
     // ---------------------------------------------------------------- questions
@@ -1981,6 +2003,7 @@ fn tail_slots() -> usize {
         let (ps, pv) = attn2.per_layer[li].as_ref().unwrap();
         let n_blocks = (n_keys + 255) / 256;
         let n_chunks = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+        let n_chunks_f = (n_keys + FUSED_CHUNK - 1) / FUSED_CHUNK;
         let sp = ScorePush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
@@ -1993,13 +2016,13 @@ fn tail_slots() -> usize {
         let fp = FusedPush {
             n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
-            chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+            chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks_f as u32,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
             query_pos: q0 as u32, mode: 0,
         };
         let fp_nov = FusedPush { mode: 1, ..fp };
         let fp_nodot = FusedPush { mode: 2, ..fp };
-        let fr = FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
+        let fr = FusedRedPush { n_chunks: n_chunks_f as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
         let pones = gpu.pipe(VSUM_ONES_SPV, 4, 24)?;
         gpu.bind(&pones, &[&attn2.scores, &chain.layers[li].vcache, &attn2.stats, &attn2.vpart]);
         let mut best = [f64::INFINITY; 9];
@@ -2017,16 +2040,16 @@ fn tail_slots() -> usize {
                 ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
             best[3] = best[3].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp),
-                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+                ((NKV / 4) as u32, n_chunks_f as u32, 1)))?;
             best[4] = best[4].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &attn2.p_fred, bytemuck::bytes_of(&fr),
                 ((((NH * HD) + 255) / 256) as u32, 1, 1)))?;
             best[5] = best[5].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp_nov),
-                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+                ((NKV / 4) as u32, n_chunks_f as u32, 1)))?;
             best[6] = best[6].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp_nodot),
-                ((NKV / 2) as u32, n_chunks as u32, 1)))?;
+                ((NKV / 4) as u32, n_chunks_f as u32, 1)))?;
             best[7] = best[7].min(ms);
             let (_, ms) = gpu.run_timed(|cmd| gpu.dispatch(cmd, &pones, bytemuck::bytes_of(&vs),
                 (4u32, n_chunks as u32, 1)))?;
@@ -2047,7 +2070,7 @@ fn tail_slots() -> usize {
         })?;
         let old = dl_f32(gpu, &a.dattn, NH * HD)?;
         gpu.run(|cmd| {
-            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 2) as u32, n_chunks as u32, 1));
+            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 4) as u32, n_chunks_f as u32, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &attn2.p_fred, bytemuck::bytes_of(&fr), ((((NH * HD) + 255) / 256) as u32, 1, 1));
         })?;
@@ -3230,6 +3253,27 @@ fn tail_slots() -> usize {
         let mut chain = Chain::new(&gpu, &g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?;
         eprintln!("  chain ready {:.1} s, allocated {:.2} GB",
             t0.elapsed().as_secs_f64(), gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9);
+        // Kernel-only attention A/B: no expert bank and no full-token graph, so
+        // it fits beside another agent's resident server. This is the raw
+        // pass A/B, fused, and dattn cos/max_abs measurement.
+        if flag(&args, "--bench-attn2-early") || flag(&args, "--bench-attn2-synth") {
+            let attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
+            if flag(&args, "--bench-attn2-synth") {
+                // Kernel-only timing without the 2.6 GB checkpoint or the bank:
+                // fill one layer's K/V with a uniform q4 cell (f16 scale 1.0,
+                // nibbles 0/12) so the decode path sees finite values. Memory
+                // traffic and instruction count are the same as real data.
+                let l = &chain.layers[5];
+                gpu.run(|cmd| {
+                    gpu.cmd_fill(cmd, &l.kcache, 0, l.kcache.size, 0x3C00_3C00);
+                    gpu.cmd_fill(cmd, &l.vcache, 0, l.vcache.size, 0x3C00_3C00);
+                })?;
+            } else {
+                load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            }
+            bench_attn2(&gpu, &chain, &attn2, ctx)?;
+            return Ok(());
+        }
         // Reserve the 48 MB two-pass score buffer after the 5.3 GB bank. The
         // bank's big slot buffers are the hard allocation; the score buffer fits
         // in the remaining headroom on this device.
@@ -3292,9 +3336,12 @@ fn tail_slots() -> usize {
             let b = std::fs::read("../fixtures/prompt-500k.ids")?;
             b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
         };
+        // The fused one-pass attention is the default: it reads K and V once and
+        // never materialises the 48 MB score plane. `--scoreplane` keeps the
+        // old two-pass path for A/B; `--fused` still selects the default.
         let mut attn_mode: u8 = if no_fast_req { 0 }
-            else if flag(&args, "--fused") { 3 }
-            else if flag(&args, "--fast1") { 1 } else { 2 };
+            else if flag(&args, "--scoreplane") { 2 }
+            else if flag(&args, "--fast1") { 1 } else { 3 };
         let mut fast_report = String::from("not checked");
         if attn_mode > 0 && !skip_check {
             let check_token = doc_ids[16384];
@@ -3558,6 +3605,13 @@ fn tail_slots() -> usize {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
                 tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, &head,
                     base_pos, base_tok, attn_mode)?;
+                if flag(&args, "--count-commands") {
+                    use std::sync::atomic::Ordering as CO;
+                    eprintln!("count-commands/token (mode {attn_mode}): dispatch {} barrier {} skipped-empty {} copy {}",
+                        TOK_DIS.load(CO::Relaxed), TOK_BAR.load(CO::Relaxed),
+                        TOK_BAR_SKIP.load(CO::Relaxed), TOK_COPY.load(CO::Relaxed));
+                    return Ok(());
+                }
                 tp.commit(&gpu, &xs)?;
             }
             for step in 0..total_steps {
@@ -3671,6 +3725,11 @@ fn tail_slots() -> usize {
             let cold_mb = ctot[3] as f64 * 4.0 / 1e6;
             eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
                 n_dec as f64 - 1.0, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95));
+            eprintln!("  commands/token: dispatch {} barrier {} (skipped empty {}) copy {}",
+                TOK_DIS.load(std::sync::atomic::Ordering::Relaxed),
+                TOK_BAR.load(std::sync::atomic::Ordering::Relaxed),
+                TOK_BAR_SKIP.load(std::sync::atomic::Ordering::Relaxed),
+                TOK_COPY.load(std::sync::atomic::Ordering::Relaxed));
             eprintln!("  cache: hits {} misses {} evictions {} cold {:.2} MB ({:.2} MB/tok)",
                 ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64);
             transcript.push_str(&format!("## {} — {}\n\n```\n{}\n```\n\n", q.id, q.text, text.trim()));
@@ -3724,3 +3783,7 @@ fn tail_slots() -> usize {
 }
 
 fn main() -> anyhow::Result<()> { engine::serve_main() }
+
+
+
+
