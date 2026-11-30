@@ -1,0 +1,332 @@
+{
+  "schema": "inkling-qa-groundtruth-v1",
+  "name": "war-and-peace-500k-gate-n01-n10",
+  "created": "2026-11-29",
+  "prompt": "fixtures/prompt-500k.txt",
+  "prompt_chars": 1907817,
+  "prompt_tokens": 499995,
+  "selection": {
+    "source": "Project Gutenberg eBook #2600, Maude translation, as shipped in fixtures/prompt-500k.txt",
+    "coverage": "Books One through Ten, ending mid-Book Ten; the prompt does not contain Borodino, Andrei's death, or the epilogue.",
+    "categories": {
+      "named-action": 5,
+      "place": 5,
+      "numeric": 4,
+      "relationship": 3,
+      "summary": 3
+    },
+    "method": "Each passage is located by a unique start marker and an end marker after it, then copied verbatim.  The expected answer must occur in the passage; summary rubrics must have every conjunct represented.",
+    "anti_memorisation": "Questions favour low-salience specifics (a second, a mourner at the very end, an icon, a huntsman, a post station, an exact debt) over title-level facts.  The three summary questions are the weakest against a pretrained model and are scored only as a rubric, not as proof of reading."
+  },
+  "questions": [
+    {
+      "id": "n01",
+      "category": "named-action",
+      "question": "Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov?",
+      "answer": "Nikolai (Nicholas) Rostov",
+      "answer_rule": "The passage says 'Rostov agreed to be Dolokhov's second'; the same chapter identifies Nicholas Rostov at the club and Nesvitski as Bezukhov's second.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "rostov"
+          ]
+        ],
+        "none_of": [
+          "nesvitski"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 807442,
+          "text": "Despite Denisov's request\nthat he would take no part in the matter, Rostov agreed to be Dolokhov's\nsecond, and after dinner he discussed the arrangements for the duel with\nNesvitski, Bezukhov's second."
+        }
+      ],
+      "depth": 0.42322822367134794,
+      "token_position": 213343,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "n02",
+      "category": "named-action",
+      "question": "Who comes to Princess Mary in a black dress and weepers and kisses her head?",
+      "answer": "Mademoiselle Bourienne",
+      "answer_rule": "The passage says: 'It was Mademoiselle Bourienne in a black dress and weepers. She softly approached Princess Mary, sighed, kissed her, and immediately began to cry.'",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "mademoiselle bourienne",
+            "bourienne"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 1907061,
+          "text": "Someone spoke her name in a soft and tender voice from the garden and\nkissed her head. She looked up. It was Mademoiselle Bourienne in a black\ndress and weepers. She softly approached Princess Mary, sighed, kissed\nher, and immediately began to cry."
+        }
+      ],
+      "depth": 0.9996037355784124,
+      "token_position": 499806,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "n03",
+      "category": "named-action",
+      "question": "Who had hung the little gold icon round Prince Andrew's neck?",
+      "answer": "Princess Mary",
+      "answer_rule": "The passage says the little gold icon was one 'Princess Mary had hung round her brother's neck'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "princess mary",
+            "mary bolkonskaya",
+            "maria bolkonskaya",
+            "mary"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 758847,
+          "text": "The soldiers who had carried Prince Andrew had noticed and taken the\nlittle gold icon Princess Mary had hung round her brother's neck, but\nseeing the favor the Emperor showed the prisoners, they now hastened to\nreturn the holy image."
+        }
+      ],
+      "depth": 0.3977567030800124,
+      "token_position": 200300,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p01",
+      "category": "place",
+      "question": "In which place did Pierre and Dolokhov fight their duel?",
+      "answer": "Sokolniki (forest)",
+      "answer_rule": "The passage says Pierre and Nesvitski drove to the Sokolniki forest and found Dolokhov, Denisov, and Rostov there.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "sokolniki"
+          ]
+        ],
+        "none_of": [
+          "otradnoe",
+          "bald hills",
+          "povarskaya"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 808576,
+          "text": "Next day, at eight in the morning, Pierre and Nesvitski drove to the\nSokolniki forest and found Dolokhov, Denisov, and Rostov already there."
+        }
+      ],
+      "depth": 0.42382262030372936,
+      "token_position": 213662,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p02",
+      "category": "place",
+      "question": "On which street was the Rostovs' Moscow house?",
+      "answer": "Povarskaya Street",
+      "answer_rule": "The passage places Countess Rostova's big house on the Povarskaya.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "povarskaya"
+          ]
+        ],
+        "none_of": [
+          "otradnoe",
+          "bald hills",
+          "sokolniki"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 85942,
+          "text": "bringing visitors to the Countess Rostova's big house on\nthe Povarskaya, so well known to all Moscow."
+        }
+      ],
+      "depth": 0.04504729751333592,
+      "token_position": 22655,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "p03",
+      "category": "place",
+      "question": "What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?",
+      "answer": "Otradnoe",
+      "answer_rule": "The passage says Prince Andrew was driving in the grounds of the Rostovs' house at Otradnoe.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "otradnoe"
+          ]
+        ],
+        "none_of": [
+          "bald hills",
+          "povarskaya",
+          "sokolniki"
+        ]
+      },
+      "passages": [
+        {
+          "offset": 1088630,
+          "text": "Prince Andrew, depressed and preoccupied with the business about which\nhe had to speak to the Marshal, was driving up the avenue in the grounds\nof the Rostovs' house at Otradnoe."
+        }
+      ],
+      "depth": 0.5706155254932732,
+      "token_position": 287414,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "num01",
+      "category": "numeric",
+      "question": "How many children had Countess Rostova had?",
+      "answer": "twelve",
+      "answer_rule": "The passage says she was worn out with childbearing--'she had had twelve'.",
+      "match": {
+        "kind": "numeric",
+        "numeric": 12,
+        "unit": "children"
+      },
+      "passages": [
+        {
+          "offset": 86220,
+          "text": "The countess was a woman of about forty-five, with a thin Oriental type\nof face, evidently worn out with childbearing--she had had twelve."
+        }
+      ],
+      "depth": 0.0451930137953483,
+      "token_position": 22724,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "num02",
+      "category": "numeric",
+      "question": "How old was Natasha when her mother said, 'At your age I was married'?",
+      "answer": "sixteen",
+      "answer_rule": "The countess says: 'Natasha, you are sixteen. At your age I was married.'",
+      "match": {
+        "kind": "numeric",
+        "numeric": 16,
+        "unit": "years"
+      },
+      "passages": [
+        {
+          "offset": 1171906,
+          "text": "\"Natasha, you are sixteen. At your age I was married."
+        }
+      ],
+      "depth": 0.6142654143452962,
+      "token_position": 308129,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "r01",
+      "category": "relationship",
+      "question": "Which of the Rostov daughters was the elder?",
+      "answer": "Vera",
+      "answer_rule": "The passage calls Vera 'the handsome elder daughter, Countess Vera'.",
+      "match": {
+        "kind": "text",
+        "all_of": [
+          [
+            "vera"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 106040,
+          "text": "\"Yes, I was brought up quite differently,\" remarked the handsome elder\ndaughter, Countess Vera, with a smile."
+        }
+      ],
+      "depth": 0.055581850879827574,
+      "token_position": 28042,
+      "token_position_method": "llama-tokenize prefix count"
+    },
+    {
+      "id": "s01",
+      "category": "summary",
+      "question": "Summarize what happens to Prince Andrew at the battle of Austerlitz.",
+      "answer": "Andrew seizes the standard and leads the battalion forward; he is hit and falls, sees the lofty sky, and Napoleon later looks down at him.",
+      "answer_rule": "Rubric: Austerlitz, Andrew/Bolkonski, standard/flag, wound/fall, sky, Napoleon.  All six must appear.",
+      "match": {
+        "kind": "rubric",
+        "all_of": [
+          [
+            "austerlitz"
+          ],
+          [
+            "andrew",
+            "bolkonski"
+          ],
+          [
+            "standard",
+            "flag",
+            "banner",
+            "colors",
+            "colours"
+          ],
+          [
+            "wound",
+            "wounded",
+            "wounds",
+            "wounding",
+            "hit",
+            "fell",
+            "falling",
+            "bleeding",
+            "struck",
+            "strike",
+            "injured",
+            "injury"
+          ],
+          [
+            "sky",
+            "heavens"
+          ],
+          [
+            "napoleon",
+            "bonaparte"
+          ]
+        ],
+        "none_of": []
+      },
+      "passages": [
+        {
+          "offset": 723596,
+          "text": "Hurrah!\" shouted Prince Andrew, and, scarcely able to hold up the heavy\nstandard, he ran forward with full confidence that the whole battalion\nwould follow him.\n\nAnd really he only ran a few steps alone. One soldier moved and then\nanother and soon the whole battalion ran forward shouting \"Hurrah!\" and\novertook him. A sergeant of the battalion ran up and took the flag that\nwas swaying from its weight in Prince Andrew's hands, but he was\nimmediately killed. Prince Andrew again seized the standard and,\ndragging it by the staff, ran on with the battalion."
+        },
+        {
+          "offset": 661718,
+          "text": "In the highest army circles from midday on the nineteenth, a\ngreat, excitedly bustling activity began which lasted till the morning\nof the twentieth, when the memorable battle of Austerlitz was fought."
+        },
+        {
+          "offset": 725464,
+          "text": "But Prince Andrew did not see how it ended. It\nseemed to him as though one of the soldiers near him hit him on the head\nwith the full swing of a bludgeon. It hurt a little, but the worst of it\nwas that the pain distracted him and prevented his seeing what he had\nbeen looking at.\n\n\"What's this? Am I falling? My legs are giving way,\" thought he, and\nfell on his back."
+        },
+        {
+          "offset": 726048,
+          "text": "Above him there was now nothing but the sky--the\nlofty sky, not clear yet still immeasurably lofty, with gray clouds\ngliding slowly across it. \"How quiet, peaceful, and solemn; not at all\nas I ran,\" thought Prince Andrew--\"not as we ran, shouting and fighting,\nnot at all as the gunner and the Frenchman with frightened and angry\nfaces struggled for the mop: how differently do those clouds glide\nacross that lofty infinite sky! How was it I did not see that lofty sky\nbefore? And how happy I am to have found it at last! Yes! All is vanity,\nall falsehood, except that infinite sky. There is nothing, nothing, but\nthat. But even it does not exist, there is nothing but quiet and peace.\nThank God!...\""
+        },
+        {
+          "offset": 754398,
+          "text": "was Napoleon--his hero--but at that moment Napoleon seemed to him such a\nsmall, insignificant creature compared with what was passing now between\nhimself and that lofty infinite sky with the clouds flying over it."
+        }
+      ],
+      "depth": 0.37927956402527074,
+      "token_position": 191134,
+      "token_position_method": "llama-tokenize prefix count"
+    }
+  ]
+}

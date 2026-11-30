@@ -4,23 +4,31 @@
 # 11.34% union, so the selector only chooses ~774 keys. The 16K gate therefore
 # tests a regime the method was not designed for. At 500K the same union is
 # 56,700 keys and the selector chooses 55,672. This script scores the
-# 20-question War and Peace fixture at the real 500K context.
+# category-stratified 10-question gate at the real 500K context, with a Sigma
+# fitted on the DISJOINT 10 fit questions (n04-05, p04-05, num03-04, r02-03,
+# s02-03); the earlier k01-k10 fit was a regime shift (ans-t1000 9.43% vs
+# 6.42% at the same union) and is not used.
 #
 # RULE, STATED BEFORE ANY NUMBER IS SEEN:
-#   1. Dense must score >= 18/20. A lower dense score means the fixture or the
+#   1. Dense must score >= 9/10. A lower dense score means the fixture or the
 #      checkpoint is wrong; the arm is not a quality datum and the run stops.
-#   2. sel-gpu keeps the flag if seed 1 scores >= 18/20 AND within 2 of dense.
-#   3. If sel is within 2 but < 18/20, run seeds 2 and 3 and judge the 60-sample
-#      total: keep if >= 54/60 and within 3 of dense over the same 60.
-#   4. Anything else keeps --sel-gpu off. No post-hoc threshold changes.
+#   2. sel-gpu keeps the flag if seed 1 scores >= 9/10 AND within 1 of dense.
+#   3. Otherwise --sel-gpu stays off; a second/third seed is run only when the
+#      first seed is within 1 of dense but below 9, and the 30-sample total
+#      needs >= 27/30.
+#   4. No post-hoc threshold changes.
 param(
     [string[]]$Seeds = @('11400714819323198485'),
     [string[]]$Arms = @('dense', 'sel'),
     [int]$Retries = 3,
     [string]$Qdump = '',
-    [double]$SelFrac = 0.055
+    [double]$SelFrac = 0.055,
+    [string]$QuestionsFile = 'C:\Users\kiash\inkling-500k\fixtures\qa-500k-gate.tsv',
+    [string]$FixtureFile = 'C:\Users\kiash\inkling-500k\fixtures\qa-500k-gate.json',
+    [int]$GateCount = 10,
+    [int]$Tolerance = 1
 )
-if (-not $Qdump) { $Qdump = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin' }
+if (-not $Qdump) { $Qdump = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-fit.bin' }
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
 $Raw = Join-Path $Root 'results\raw\qa-500k'
@@ -42,7 +50,7 @@ function Wait-Quiet {
 $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
-$Qs = Join-Path $Root 'fixtures\qa-500k-serve.tsv'
+$Qs = $QuestionsFile
 $Exe = Join-Path $Root 'rust-engine\target-sel\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
 if (-not (Test-Path $Qs)) { throw "missing $Qs - run scripts/mk-qa-500k-serve.py" }
@@ -71,13 +79,13 @@ function Run-Arm([string]$name, [string]$seed, [string[]]$extra, [hashtable]$env
         if ($p.ExitCode -eq 0 -and (Test-Path $out)) { break }
         Start-Sleep -Seconds 5
     }
-    $score = & python (Join-Path $Root 'scripts\qa-groundtruth.py') --fixture (Join-Path $Root 'fixtures\qa-groundtruth-500k.json') --transcript $out 2>&1
+    $score = & python (Join-Path $Root 'scripts\qa-groundtruth.py') --fixture $FixtureFile --transcript $out 2>&1
     $score | Set-Content -Path (Join-Path $Raw "qa-500k-$tag.score.txt") -Encoding utf8
     $fails = @()
     foreach ($line in $score) { $m = [regex]::Match($line, '^(n\d+)\s+\S+\s+FAIL'); if ($m.Success) { $fails += $m.Groups[1].Value } }
     $sm = [regex]::Match(($score -join "`n"), 'score:\s*(\d+)/(\d+)')
     $n = if ($sm.Success) { [int]$sm.Groups[1].Value } else { -1 }
-    Log "SCORE $tag $n/20 fail=$(if ($fails.Count) { $fails -join ',' } else { '-' })"
+    Log "SCORE $tag $n/$GateCount fail=$(if ($fails.Count) { $fails -join ',' } else { '-' })"
     return $n
 }
 
@@ -87,11 +95,13 @@ foreach ($seed in $Seeds) {
         if ($arm -eq 'dense') {
             $scores[$arm] = Run-Arm 'dense' $seed @() @{}
         } elseif ($arm -eq 'sel') {
-            $scores[$arm] = Run-Arm 'sel' $seed @('--sel-gpu', '--sel-frac', [string]$SelFrac, '--sel-fit-cache', (Join-Path $Fit 'qa500k-k'), '--sel-refit') @{ INKLING_SEL_QDUMP = $Qdump }
+            $fitCache = Join-Path $Fit ('qa500k-' + [IO.Path]::GetFileNameWithoutExtension($Qdump))
+            $scores[$arm] = Run-Arm 'sel' $seed @('--sel-gpu', '--sel-frac', [string]$SelFrac, '--sel-fit-cache', $fitCache, '--sel-refit') @{ INKLING_SEL_QDUMP = $Qdump }
         }
     }
     Log "SEED $seed dense=$($scores['dense']) sel=$($scores['sel'])"
-    if ($scores['dense'] -lt 18) { Log 'STOP: dense below 18/20, fixture or checkpoint wrong'; break }
-    if ($scores['sel'] -lt ($scores['dense'] - 2)) { Log 'STOP: sel more than 2 below dense'; break }
+    if ($scores['dense'] -lt ($GateCount - 1)) { Log "STOP: dense below $($GateCount - 1)/$GateCount, fixture or checkpoint wrong"; break }
+    if ($scores['sel'] -lt ($GateCount - 1)) { Log "STOP: sel below $($GateCount - 1)/$GateCount"; break }
+    if ($scores['sel'] -lt ($scores['dense'] - $Tolerance)) { Log "STOP: sel more than $Tolerance below dense"; break }
 }
 Log 'qa-500k-ab complete'

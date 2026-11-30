@@ -6,9 +6,10 @@
 # n01..n20/p01..p10 and scoring k01..k10. The 500K mirror is to fit on k01..k10
 # and score n01..n20. This dumps the k questions at 500K.
 param(
-    [string]$Out = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin',
+    [string]$Out = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-fit.bin',
     [int]$Decode = 128,
-    [int]$Retries = 2
+    [int]$Retries = 2,
+    [string]$QuestionsFile = 'C:\Users\kiash\inkling-500k\fixtures\qa-500k-fit.tsv'
 )
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
@@ -29,7 +30,7 @@ function Wait-Quiet {
 $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
-$Qs = Join-Path $Root 'fixtures\qa-gt16k-serve.tsv'
+$Qs = $QuestionsFile
 $Exe = Join-Path $Root 'rust-engine\target-serve\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
 for ($try = 1; $try -le $Retries; $try++) {
