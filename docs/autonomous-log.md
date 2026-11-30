@@ -3255,3 +3255,45 @@ prize is a model 2.20 points behind its own FP16 parent. Not a reason to switch.
 
 One artifact inconsistency worth recording: the whitepaper says 82.3 / 84.4, but its own
 per-benchmark table averages to 82.12 / 84.32 (the card's figures). Use the card's.
+
+## 2026-11-29 - External survey: 500K is not novel on 16-24 GB; on 10 GB it is, for a 26B
+
+Web only, no GPU. Full write-up, table and mechanism harvest: `docs/engine-survey.md`.
+
+**The claim survives, but narrower than "500K on one GPU".** 500K has been measured on
+one consumer card at least four times, including on our exact model: llama.cpp b12631 on a
+16 GB 4090 Laptop does **499K filled at 16.9 tok/s** (15 expert layers in RAM, q8 KV, 4.1
+MiB/1K work buffer); Flint does **1,048,107 tokens at 39.8 tok/s on a 24 GB 4090**
+(WHT-K4V4 KV, 23.37 GiB); LexiEngine does **523,264 at 39.5 tok/s on a 24 GB 7900 XTX**
+(10/10 planted facts); Strata does a **476,820 prompt at 122.0 tok/s** on a 24 GB 4090
+(QSA sparse attention, 17 GiB experts + 17.28 GiB pinned RAM). What nobody published is
+500K on **10 GB**: the only 10 GB 512K fit found is a 2B dense model with 0.333 needle
+recall, and a 4B at 704K exists as one prefill-only community run (662 tok/s, no decode).
+Our 499,995-key, 13.1-13.3 tok/s, 9.39 GB run is therefore a memory-floor first, not a
+context-length or speed first - and 13.3 is 21% *below* the 16 GB laptop's 16.9.
+
+Two hard numbers explain llama.cpp's 251,904 failure at 500K on our box: its b12649 build
+reserves a dense-bias compute buffer that grows ~10 MiB per 1K tokens (**4,952 MiB at
+500K**) on top of 8.3 GB q8 KV. That reservation alone is half our card. Hypothesis, not
+proven: the 9.68 h flat-memory hang is that growth crossing 10 GB late.
+
+**Mechanisms to port, ranked by our binding terms** (65 ms decode: attention 25.3,
+projections 9.0, FFN 8.1, copies 3.3, head 6; prefill 151.7 min, 90% global attention at
+~35% of issue ceiling):
+1. Block-sparse KV selection (Strata QSA / Quest / InfLLM). Attacks both the 25.3 ms and
+   the 152 min. Gate: NIAH 3/3 at 500K at top-k 2K/4K/8K, selection < 2 ms, PPL at 32K.
+2. 128x64 register-resident FA2 prefill tiles (Flint: 1.18x over 64x64, 1.5x on 512K
+   prefill). Gate: 128K chunk time on Vulkan.
+3. Learnt expert cache + routing bias (maya 8 GB fork: 131K on an 8 GB 4060 at 46.6
+   tok/s). Gate: hit rate, tok/s at 500K, KL vs unbiased router.
+4. WHT-rotated 4-bit KV with per-head BF16 scales / INT8-K + WHT-4bit-V (Flint: PPL
+   2.0993 vs 2.0715, cos 0.9908 on Inkling). Gate: 3-bit WHT vs q4_0 recall and PPL.
+5. KV snapshot reload (Flint: 1.97-2.91 s TTFT at 512K, 3/3 NIAH). Gate: reload our
+   2.62 GB checkpoint, verify NIAH.
+
+Our representation edge is real and should be the headline: **2.62 GB at 500K = 5.24
+KB/token**, vs Flint 8.25 KB/token and LexiEngine ~9.6 KB/token, because we share the
+global KV across the 3 loop passes (8 -> 4 slots) and neither caches across visits. Our
+floor is 9.39 GB device + a 4-5 GiB host bank on a **16 GB RAM** box; every other 500K
+result assumes 32-128 GB of host RAM. The open gate is quality: still zero verified
+answers at 499K, so "usable 500K" is not claimed.
