@@ -23,13 +23,30 @@ bytes / efficiency = 6.4 GB
 
 | bytes/token | efficiency needed | reachable? |
 |---:|---:|---|
-| 8.35 GB (today) | 130% | no |
-| 6.4 GB | 100% | no |
+| 8.35 GB (dense today) | 130% | no |
 | 5.3 GB | 83% | hard |
-| **4.3 GB** | **67%** | **the target** |
-| 3.2 GB | 50% | within Flint's 54% |
+| **3.8 GB (sparse KV + score plane gone)** | **60%** | **the target** |
+| 3.2 GB | 50% | inside Flint's measured 54% |
 
-**Target: 4.3 GB/token at 67% of DRAM peak.** Both numbers are ordinary. Flint runs at 54%.
+**Target: 3.8 GB/token at 60% of DRAM peak.**
+
+That moved on 2026-11-30 when the gather was measured properly. The previous target was
+4.3 GB at 67%. The gather is **90 GB/s**, not the 34 GB/s a one-workgroup latency probe had
+suggested, and the indirect in-place read wins **3.5×** over a staging buffer:
+
+| arm (11.34% union, 72.6 MB/visit) | ms/visit | GB/s useful | 8 visits |
+|---|---:|---:|---:|
+| dense stream of the same 640 MB | 2.82 | 227.0 | 22.6 |
+| **interleaved, one thread per row** | **0.78** | **93.0** | **6.2** |
+| staging gather (read+write+read) | 1.88 | 77.1 r+w | 15.0 — **wrong design** |
+
+Pipeline: sparse read 6.4 + selector scan 2.0 + kernel work 0.3 = **~8.7 ms** against
+20.3–22.5 dense. **−12 to −14 ms**, 1.6–1.7× on the attention term, 0.7 ms over the ≤8 ms
+gate. The gap is the scan: a 4 B/key sketch (pq84w) is 1.0 ms instead of 2.0.
+
+And the sparse path **sharpens** attention rather than hedging it — margin **1.743× dense**,
+maxp 1.407×, top10 1.402×. The exact opposite of WHT's −3.2%. Its real perturbation is
+`p_tail = 0.101`: 10.1% of the answer mass becomes a mean vector instead of keys.
 
 ## Lever 1 — bytes: 8.35 -> 4.3 GB
 
