@@ -381,6 +381,48 @@ Queue, revised:
    attribution (a 16K A/B can consume the once-per-process flag); fix is P2 in
    that doc, not a kernel change.
 
+## Where we are, 10:35 - the measured ladder, and what 50 actually needs
+
+The phase table (`--bench-visits`, full 5.10 GB bank) closes the token. Scaled
+from the 82 ms bench token to the 67 ms decode token:
+
+| term | ms | lever | state |
+|---|---:|---|---|
+| attention | ~24.5 | sparse KV / fused | sparse error 3.8-7.3%, fused 10 ms but QA 8/10 |
+| FFN control | ~12.0 | **P3 seq GEMV** | **312/312 bit-exact**, Gate 2/3 queued |
+| FFN experts | ~10.4 | m=1 parallelism / fusion | open |
+| dense / loop | ~11.9 | at the 140 GB/s plateau | no byte cut allowed |
+| copies | ~3.3 | 28 dispatches cost 4 ms | open |
+| head | ~2.0 | 32K candidate list | not built |
+| norms | ~0.7 | - | - |
+
+Two levers are quality-neutral or nearly so and are queued:
+
+- **P3**: bit-exact seq GEMV removes the 104 GEMM sites. Projection 0.7-1.0
+  ms/token of kernel cost instead of 8.6 -> **~7.6 ms saved, token ~59.5 ms**,
+  pending 16K QA 10/10 and a 500K A/B.
+- **Fused attention**: identical-build pairs read 87 vs 77 ms; **10 ms saved**
+  if the 3-seed QA clears (single seed 8/10 vs 9/10).
+
+Composed, they are ~67 - 7.6 - 10 = **49 ms / 20.4 tok/s [P]**. Sparse KV
+instead of fused is similar (~47-53 ms). **That is the ladder with today's
+representation: ~20-21 tok/s.**
+
+50 tok/s needs 20 ms, so the attention and FFN levers alone cannot get there:
+even zero attention leaves ~42 ms of weights/FFN/copies. The next
+representation must attack the weight path itself, and the candidates are:
+
+1. **Two-layer software pipeline**: the FFN is m=1 latency-bound (~11 GB/s
+   effective) while dense GEMV is bandwidth-bound. Overlapping layer L's FFN
+   with layer L+1's dense read on separate queues is a schedule change that
+   does not touch bytes. Gate: bit-exact output, p50.
+2. **CISA chunk-index** (`docs/lit-kv-2026.md`): training-free, 512K evidence
+   on a 7-global/35-SWA topology; CPU pre-screen at 12.5% union, <=4.0% error,
+   margin <=2%. It improves selection quality, so it is the way to make sparse
+   KV pass QA at a small union.
+3. **Head candidate list** (0.2 GB, exact for greedy) and copies (3.3 ms):
+   small, but they are the only remaining non-weight terms.
+
 ### The sparse quality gate is context-dependent
 
 At 16K the forced recent window is 1,028 keys and an 11.34% union is only
