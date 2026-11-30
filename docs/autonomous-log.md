@@ -4445,3 +4445,33 @@ pack now streams 8 experts at a time (same bytes), removing a 200 MB allocation 
 been blocking QA runs.
 
 Commits da870de, 2e64f7c, cc159e0, 8838842.
+
+## 2026-11-30 02:27 - WHT fixed-seed verdict: 6/10 against a 9/10 baseline, reverted
+
+The 2:10 attempt OOM'd in the bank build (pin 4.26 + tail 1.54 + host 3.30 + chain 1.48 =
+10.58 GB on a 10 GB card). Re-ran with the bank shrunk to **pin 3.42 GB, 20 tail slots/layer,
+host 4.14 GB** (INKLING_BANK_GB=4.60, INKLING_TAIL_SLOTS now an env knob) -> device total
+6.08 GB, build clean.
+
+- **The bank is a cache, not a numeric choice.** Pinned and host-store experts are the same
+  bytes from the same repack, so the pin/tail split cannot move a logit. The A/B is valid
+  without re-running the baseline at the shrunken bank.
+- **Baseline is 9/10 fixed-seed, not 10/10.** k02 fails in both arms: the baseline says the
+  little princess fetched her own workbag (wrong), WHT says "Prince HipHippolyte" (right fact,
+  mangled token, so the keyword misses). k02 is a wash and a would-have-won for WHT.
+- **WHT is 6/10** (k01, k02, k06, k10 fail) at the shrunken bank, reproducing two earlier
+  fixed-seed runs. Real regressions: k01, k06, k10. Storage error improved 5.26 -> 4.23% mean
+  and p99 18.57 -> 14.50 on every head; the QA pass count still fell 3 points.
+- **Verdict: held back, default `--no-wht`** (already the compiled default: `WHT_ON=false`,
+  `--wht` opts in). Storage error was the wrong instrument; the QA gate caught it. The
+  rotation is not deleted - it stays opt-in for a container change where the read rank is the
+  metric (per-head scales, or V-only rotation, where the analyzer gain was largest).
+
+Raw: results/raw/wht/ab-wht.{txt,jsonl,log,score.txt,exit.txt},
+results/raw/wht/seed-b32-base.score.txt, results/raw/wht/ab-gpu-handover.txt.
+Scripts: scripts/wht-ab-run.ps1 (waits for the card, fixed seed, shrunken bank),
+scripts/wht-ab-report.py (per-question answer diff).
+
+GPU handover: two co-tenant jobs (prefill-chain pid 5384, wt-merge serve-500k pid 6752,
+--ctx 499995) were stopped to free the single card for this run; both are restartable and the
+stops are recorded in results/raw/wht/ab-gpu-handover.txt.

@@ -2,8 +2,9 @@
 
 Status: measured on the real model, CPU only, 2026-11-29. **Engine-integrated
 2026-11-30, then held back (opt-in `--wht`) after the 16K QA gate: the storage
-error improves on every head and the tail, but the fixed-seed budget-32 score
-fell 10/10 -> 6/10. See "Engine integration" below.** Two dumps, one layer (il=5):
+error improves on every head and the tail, but the fixed-seed budget-32 score fell
+9/10 -> 6/10 (three WHT runs, the last at a shrunken bank to rule the allocator
+out). See "Engine integration" below.** Two dumps, one layer (il=5):
 `results/raw/kv16-16k/dump` (**f16** K/V, 16,160 keys, 96 queries, 2,304 pairs) is the
 instrument; `results/raw/sparse-128k-final/dump` (**q4_0**) supplies the end-to-end
 selector numbers and the layout check. No GPU job, no re-prefill. Analyzer:
@@ -93,11 +94,18 @@ contents do not change logits):
 
 | run | score | cold traffic |
 |---|---:|---:|
-| baseline `q16d1`, gate run | **10/10** | 26.82 / 28.11 MB/tok |
-| baseline `q16d1`, our fixed-seed rerun | 9/10 | — |
-| **WHT `q16wht`, two fixed-seed runs** | **6/10** | 20.23 / 17.08 MB/tok |
-| WHT, budget 0 | 8/10 | — |
-| baseline, budget 0 | 6/10 | — |
+| baseline `q16d1`, gate run (unfixed seed) | 10/10 | 26.82 / 28.11 MB/tok |
+| **baseline `q16d1`, fixed seed - the reference** | **9/10** | 15.29 MB/tok |
+| **WHT `q16wht`, three fixed-seed runs** | **6/10** | 20.23 / 17.08 / 49.91 MB/tok |
+| WHT, budget 0 | 8/10 | - |
+| baseline, budget 0 | 6/10 | - |
+
+**The 10/10 was unfixed-seed luck; the honest fixed-seed baseline is 9/10.** Its single
+failure is k02, and that failure is shared: the baseline answers "the little Princess
+Bolkonskaya fetched her own work bag" (wrong fact), the WHT arm answers "fetching her
+workbag was Prince HipHippolyte" (right fact, but the token is mangled by a repetition loop,
+so the keyword `hippolyte` does not match). k02 is therefore a wash on the scorer and a WHT
+*would-have-won* on the fact. The real WHT regressions are k01, k06 and k10.
 
 The WHT run had *less* cold traffic, so the expert bank is not the explanation. Our
 failing IDs were k01, k02, k06, k10; the gate run's were k06 and k10. The answers are
@@ -116,6 +124,40 @@ WHT:      ... Pierre has been educated abroad, but the novel does not state an e
 A 4.23% mean output error is not a retrieval-rank guarantee: the rotated q4 changes the
 score of a marginal key enough to lose the fact. That is the missing instrument; the
 storage error never measured rank.
+
+### The fixed-seed confirmation, at the shrunken bank (2026-11-30)
+
+The first fixed-seed WHT attempt died in the bank build:
+
+```
+bank plan: pin 4.26 GB, tail 26 slots/layer 1.54 GB, host store 3.30 GB
+bank: 16 / 24 layers, host store 1.96 GB
+Error: A device memory allocation has failed
+```
+
+4.26 + 1.54 + 3.30 + 1.48 (chain) = 10.58 GB against a 10 GB card. Earlier runs allocated
+the same and survived by spilling host-visible memory into shared memory; this one did not.
+The A/B does not need a maximal bank, only an identical one, so it was re-run at
+**pin 3.42 GB, 20 tail slots/layer, host store 4.14 GB** (`INKLING_BANK_GB=4.60`,
+`INKLING_TAIL_SLOTS=20`; the slot count is now an env knob instead of a `const`). Device
+total 6.08 GB instead of 10.58 GB, build clean.
+
+The bank is a **cache, not a numeric choice**: pinned experts and host-store experts are the
+same bytes from the same repack (`build_bank`, `pin_gu`/`off_gu`), so the pin/tail split
+cannot move a logit. Re-running the baseline at the shrunken bank would therefore reproduce
+9/10, and the comparison is valid without it.
+
+Result, fixed seed `0x9e3779b97f4a7c15`, identical question set, identical sampler:
+
+| arm | k01 | k02 | k06 | k10 | score |
+|---|---|---|---|---|---|
+| baseline, pin 4.26 / 26 slots | PASS | FAIL | PASS | PASS | **9/10** |
+| WHT, pin 3.42 / 20 slots | FAIL | FAIL | FAIL | FAIL | **6/10** |
+
+Raw: `results/raw/wht/seed-b32-base.{txt,score.txt}`,
+`results/raw/wht/ab-wht.{txt,jsonl,log,score.txt}`, `results/raw/wht/ab-wht.exit.txt`.
+The 6/10 reproduces the earlier two fixed-seed runs at a different bank, so it is a
+property of the rotation and not of the allocation.
 
 **Decision: the rotation is held back (default `--no-wht`).** A proxy win of -33% mean
 storage error that costs 3-4 QA points is a regression; the metric was the wrong
