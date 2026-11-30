@@ -823,9 +823,9 @@ mod engine {
         let acts = &chain.acts;
         let mut out = Vec::with_capacity(chain.layers.len());
         for l in &chain.layers {
-            let xq = if l.is_swa { &acts.dnorm } else { &acts.dnq };
-            let xk = if l.is_swa { &acts.dnorm } else { &acts.dnk };
-            let xv = if l.is_swa { &acts.dnorm } else { &acts.dnv };
+            let xq = &acts.dnorm;
+            let xk = &acts.dnk;
+            let xv = &acts.dnv;
             let q = dense_mat(gpu, &l.q, xq, &acts.dq, l.q.n_rows, l.q.k, "q")?;
             let k = dense_mat(gpu, &l.k, xk, &acts.dk, l.k.n_rows, l.k.k, "k")?;
             let v = dense_mat(gpu, &l.v, xv, &acts.dv, l.v.n_rows, l.v.k, "v")?;
@@ -865,7 +865,10 @@ mod engine {
         gpu.dispatch(cmd, msg_pipe, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
         gpu.barrier(cmd);
         if j < 3 {
-            gpu.cmd_copy(cmd, &acts.dmix, (j * m * 2304 * 4) as u64, &acts.dfin, 0,
+            // SWA mixes one plane and every control starts from it; the global
+            // layers mix one plane per control (llama inkling2.cpp:326).
+            let row = if l.is_swa { 0 } else { j };
+            gpu.cmd_copy(cmd, &acts.dmix, (row * m * 2304 * 4) as u64, &acts.dfin, 0,
                 (m * 2304 * 4) as u64);
             gpu.barrier(cmd);
         }
@@ -1113,11 +1116,8 @@ mod engine {
         ak: &Pipe, av: &Pipe, wc: Option<&Pipe>, skip_norms: bool, dv: &DenseV) {
         for _ in 0..rn(R_NORMS) {
         if skip_norms { /* ablation: leave normed buffers stale */ }
-        else if l.is_swa {
-            let rp = RmsPush { n: 2304, eps: l.eps, row0: 0 };
-            let p = if ctl { &l.p_norm_swac } else { &l.p_norm_swa };
-            gpu.dispatch(cmd, p, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
-        } else if ctl {
+        else if ctl {
+            // One control per plane, normalised in place (llama inkling2.cpp:330-340).
             let rp = RmsPush { n: 2304, eps: l.eps, row0: 0 };
             gpu.dispatch(cmd, &l.p_norm_qc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
             if !kv_ro {
@@ -1125,7 +1125,9 @@ mod engine {
                 gpu.dispatch(cmd, &l.p_norm_vc, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
             }
         } else {
-            for (p, row0) in [(&l.p_norm_q, 0u32), (&l.p_norm_k, m as u32), (&l.p_norm_v, 2 * m as u32)] {
+            // A SWA layer mixes one plane and reads it for Q, K and V.
+            let rows = if l.is_swa { [0u32; 3] } else { [0, m as u32, 2 * m as u32] };
+            for (p, row0) in [(&l.p_norm_q, rows[0]), (&l.p_norm_k, rows[1]), (&l.p_norm_v, rows[2])] {
                 if kv_ro && row0 != 0 { continue; }
                 let rp = RmsPush { n: 2304, eps: l.eps, row0 };
                 gpu.dispatch(cmd, p, bytemuck::bytes_of(&rp), (m as u32, 1, 1));
@@ -1236,7 +1238,8 @@ mod engine {
         }
         }
         if v.pass > 0 && !abl(A_CTRL) {
-            let js: &[usize] = if l.is_swa { &[0] } else { &[0, 1, 2] };
+            // Q, K and V each get their own control (llama inkling2.cpp:330-335).
+            let js: &[usize] = &[0, 1, 2];
             for _ in 0..rn(R_CTRL) {
             for &j in js { record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, j, v.pass); }
             }

@@ -1,43 +1,18 @@
 # serve-500k transcript — 4 GiB GPU expert bank
 
 - model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
-- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
-- max_keys 500174, decode 32, greedy
+- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 64 tokens
+- max_keys 127, decode 2, sampler: temp 0.6 top_p 1 (sampled)
 - fast attention: not checked
 
-## q_author — Who wrote War and Peace?
+## france — What is the capital of France? Answer in one word.
 
 ```
-Leo Tolstoy.
-
-CHAPTER XXVI
-The old prince BolBolkonski bol Prince Andrew's father, Princess MaryPrincess Mary PrinPrinmary
+The user
 ```
 
-- question 12 tokens, answer 32; TTFT 1104 ms
-- decode 2.95 s = 10.50 tok/s; p50 85 ms, p95 89 ms
-- cache: hits 15431, misses 1465, evictions 1081, cold 3485.56 MB (77.46 MB/tok)
-- KV +0.11 MB, end pos 500039; allocated 12.53 GB
-
-## q_natasha — Which character marries Natasha Rostova at the end of the novel?
-
-```
-Prince BolbolPrinceAndrew Andrew bol Prince VasVas vas Vasili Kuragin, and the death of Count Bezukhov (Natasha Rostova at the
-```
-
-- question 23 tokens, answer 32; TTFT 2033 ms
-- decode 2.92 s = 10.60 tok/s; p50 84 ms, p95 90 ms
-- cache: hits 19522, misses 1598, evictions 1598, cold 3776.94 MB (67.45 MB/tok)
-- KV +0.14 MB, end pos 500094; allocated 12.53 GB
-
-## q_summary — Summarize the central events of the novel.
-
-```
-LeoLeo Tolstoy. The story is set in Russia after Napoleon BonapenapoleonNapoleonBonaparte Bonnapoleon bon Bonnapo's French army
-```
-
-- question 16 tokens, answer 32; TTFT 1408 ms
-- decode 2.94 s = 10.56 tok/s; p50 84 ms, p95 89 ms
-- cache: hits 17028, misses 1404, evictions 1404, cold 3283.09 MB (67.00 MB/tok)
-- KV +0.12 MB, end pos 500142; allocated 12.53 GB
+- question 29 tokens, answer 2; TTFT 1463 ms
+- decode 0.05 s = 18.81 tok/s; p50 42 ms, p95 42 ms
+- cache: hits 11108, misses 796, evictions 133, cold 1929.94 MB (60.31 MB/tok)
+- KV +0.08 MB, end pos 95; allocated 10.73 GB
 

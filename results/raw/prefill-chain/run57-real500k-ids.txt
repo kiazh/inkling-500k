@@ -48,3 +48,8 @@ loading 24 layer specs ...
   chunk 26: 16384 tokens, GPU 508181.8 ms, wall 519939.8 ms (32 tok/s)
   chunk 27: 16384 tokens, GPU 526398.6 ms, wall 538736.4 ms (30 tok/s)
   chunk 28: 16384 tokens, GPU 544085.2 ms, wall 555804.0 ms (29 tok/s)
+  chunk 29: 16384 tokens, GPU 562183.3 ms, wall 574447.1 ms (29 tok/s)
+  chunk 30: 8475 tokens, GPU 300756.5 ms, wall 312745.0 ms (27 tok/s)
+  checkpoint c30: 2621.66 MB in 14275.9 ms
+
+== 31 chunks, 499995 tokens: wall 8889089.0 ms = 56.2 tok/s (GPU sum 8476899.9 ms) ==

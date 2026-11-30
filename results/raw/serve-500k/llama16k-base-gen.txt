@@ -1,0 +1,29 @@
+0.00.004.649 I llama_completion: llama backend init
+0.00.296.044 I llama_completion: load the model and apply lora adapter, if any
+0.08.457.752 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.08.530.002 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.14.974.527 I cmn          init: llama threadpool init, n_threads = 6
+0.15.289.795 I 
+0.15.289.820 I system_info: n_threads = 6 (n_threads_batch = 6) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.15.289.820 I 
+0.15.315.983 I sampler seed: 3395056860
+0.15.316.013 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 0, top_p = 1.000, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.600
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.15.316.028 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> ?top-k -> ?typical -> ?top-p -> ?min-p -> ?xtc -> temp-ext -> dist 
+0.15.316.029 I generate: n_ctx = 20480, n_batch = 2048, n_predict = 320, n_keep = 0
+0.15.316.029 I 
+The user is asking a specific factual question from the provided text. Need answer based on text. Need locate relevant passage. In Chapter I: "Do you know that Anatole is costing me forty thousand rubles a year? And, ... what will it be in five years, if he goes on like this?" So answer: forty thousand rubles a year. Need maybe mention he says it costs him 40,000 rubles annually. Ensure not overcomplicate. Could mention in text Prince Vasili says Anatole is costing him forty thousand rubles a year. Need answer concise. No need to cite? We can cite chapter. Ensure no unsupported details. Final with answer.Prince Vasili says his son Anatole is costing him **forty thousand rubles a year**. [end of text]
+
+
+10.33.403.590 I common_perf_print:    sampling time =     419.54 ms
+10.33.403.592 I common_perf_print:    samplers time =     358.81 ms / 15972 tokens
+10.33.403.594 I common_perf_print:        load time =    7044.62 ms
+10.33.403.597 I common_perf_print: prompt eval time =  592297.51 ms / 15802 tokens (   37.48 ms per token,    26.68 tokens per second)
+10.33.403.600 I common_perf_print:        eval time =   25353.19 ms /   169 runs   (  150.02 ms per token,     6.67 tokens per second)
+10.33.403.601 I common_perf_print:       total time =  618114.05 ms / 15971 tokens
+10.33.403.603 I common_perf_print: unaccounted time =      43.82 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+10.33.403.604 I common_perf_print:    graphs reused =        167
+10.33.403.614 I common_perf_print:   graph reallocs =         31    /     0        (same size) / (changed size)

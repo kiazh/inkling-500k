@@ -1,0 +1,5 @@
+2026-11-29T15:04:06.1291487-05:00 idle; waiting 90 s for a stable window
+2026-11-29T15:06:05.6346663-05:00 idle; waiting 90 s for a stable window
+2026-11-29T15:07:35.7146633-05:00 claimed C:\Users\kiash\inkling-500k\.gpu-owner-decode-nanfix-ctx64
+2026-11-29T15:07:54.2964033-05:00 exit 0 in 13.4 s -> C:\Users\kiash\inkling-500k\results\raw\decode\nanfix-ctx64.err
+2026-11-29T15:07:54.3054224-05:00 released C:\Users\kiash\inkling-500k\.gpu-owner-decode-nanfix-ctx64
