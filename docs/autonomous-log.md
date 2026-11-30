@@ -5792,6 +5792,30 @@ A=0 accepted still yields one correct token at ~18 tok/s, A=1 at 36, A=2 at 55.
 That is the only mechanism that attacks the weight-byte bound without further
 quantization or training.
 
+## 11:35 - P3's 1-row kernel was stream-count limited; 4-row built, vec4 next [A]
+
+The 71 ms token decomposes as 104 sites x +38 us over the m=1 GEMM. The 1-row
+seq kernel cost **~121 us per dispatch**, i.e. 4.9 GB/s of weight traffic - not
+the 6.6 us chain floor. My earlier "7 us per dispatch / 59.5 ms" projection was
+17x below the measured kernel and is withdrawn.
+
+Break-even with the 67 ms baseline needs 1.46x (83 us/dispatch). Four
+independent rows per thread (branch `m1seq`, `d5c9221`, built clean) buys
+~2x on the 64-row matrices (16 lanes x 4 chains, one half-warp, 1 load/cycle)
+and ~1.3x on the 2304-row matrices (9 WGs -> 3, 4x ILP); the honest expectation
+is "roughly the GEMM, maybe a little better", **not 60 ms**.
+
+The actual 4x on the binding term is a **vec4 weight load**: k is a multiple of
+32 in all six matrices, so one instruction fetches four ascending-k weights
+(16 B) and four sequential `acc = acc + w*x` updates keep the order. That is
+in flight; the SPIR-V must show four ascending mul/add pairs per row and no
+`OpDot`/reduction, or the bits are not preserved. Gates unchanged: G1 312/312,
+G2 16K QA 10/10, G3b 500K <=67 ms with identical text.
+
+Note: the `target-serve` binary the ab-clean run uses is the 1-row build, so
+that run tests the rejected form under clean conditions; the 4-row and vec4
+forms need their own rebuild and gates.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
