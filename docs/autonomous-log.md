@@ -5504,3 +5504,39 @@ babble. That is the documented "keyword salad" gap (`docs/qa-groundtruth.md`
 section "What the scorer cannot catch"), not a new regression - but the QA
 gate is a floor, and the deterministic logits/token comparison is the
 stronger instrument for a kernel change.
+
+## 10:40 - regime mixture: measured, corrected, and one blocked gate
+
+The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
+linear before the eigendecomposition, per-alpha fit cache, guard for layers with no doc rows).
+The binary rebuilt at opt-level=2 after opt3 rustc OOM'd on the 15.9 GB box.
+
+Correction found on the way: both "answer" dumps contain 670 question-prefill tokens
+(10.2% of 6,549 at 500K; 17.3% of 3,863 at 16K), and the 16K audit query token 800 is a
+prefill token. Trace-normalised HS at L5: generated vs question 0.667-0.957; document vs
+question 0.019-0.113; document vs generated 0.026-0.162. {answer, question} is one cluster;
+document reading is the orthogonal regime.
+
+Held-out mixture curve (as-before holdout, disjoint audited tokens, 500K, L5, frac 0.055):
+alpha 0.0 -> doc 21.008, ans 4.402/5.031/6.915, mean 9.339, worst 21.008;
+alpha 0.1 -> doc 6.138, ans 4.707/5.499/7.192, mean 5.884, worst 7.192;
+alpha 0.2 -> doc 12.633, answer rows blocked.
+The best measured mean misses the 4.5 gate by 1.38; the worst misses 5 by 2.19. The curve is
+non-monotone (doc 21.0 -> 6.1 -> 12.6), so it is selection flips, not a scalar trade.
+
+A 4x fit sensitivity on the same query/alpha/bytes: loose holdout 23.527% vs decode-only+
+stripe 6.004%, with near-identical L5 spectra (trace 329 vs 328). One fit is not a stable
+estimator; the 3-seed gate is the arbiter.
+
+Per-visit choice: the regime signal is free (`q0` vs prompt boundary already known in
+`record_token`), but each regime needs its own encoded K bank (32 MB/layer at 500K) or a
+boundary re-encode. At 500K the selector only runs during decode, so the answer metric is
+the whole requirement; the doc metric belongs to a future sparse prefill.
+
+QA gate: fixed in `scripts/sel-mix-qa3.ps1` (3 seeds, 30 samples/arm, rule stated before
+numbers) but NOT RUN. A sibling `qa-16k-fused-ab` job held the GPU from 10:12 with a cold
+0.8 GB bank (~20 min on question 1). The driver is armed with a 6-hour quiet-window wait.
+No QA number is claimed; `--sel-gpu` stays off by default.
+
+Raw: results/raw/sel-mix/{regime-hs.log,diag,smoke,curve,notes.md},
+results/raw/sel-fit/mixture/sweep.csv. Docs: docs/kv-sparse-engine.md section 10.
