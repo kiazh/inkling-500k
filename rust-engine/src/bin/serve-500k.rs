@@ -5000,19 +5000,26 @@ fn tail_slots() -> usize {
             else if flag(&args, "--fast1") { 1 } else { 2 };
         let mut fast_report = String::from("not checked");
         if flag(&args, "--ctrl-diff") {
-            // One real 16K token; every ctrl visit runs both paths on the same
-            // inputs and dumps its three output planes for a byte compare.
+            // One real token at the end of the checkpoint the run selected via
+            // --ckpt-tag/--ctx. Do NOT hardcode a tag here: `c0` is a 1,024-key
+            // prefix checkpoint (kv48-c0-s05.bin is 1,390,624 B), so a
+            // load_ckpt("c0", 16384) reads past its payload (row 1,310,720 of
+            // 1,390,592). The control block only needs one real token, and it
+            // must come from the checkpoint whose max_keys the chain was built
+            // for.
             let cd = CtrlDiff { dump: buf(&gpu, (chain.visits.len() * 2 * 3 * 9216) as u64)? };
             let logitsh = gpu.create_buffer((chain.head.as_ref().unwrap().n_unpadded * 4) as u64,
                 ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
-            load_ckpt(&gpu, &chain, &ckpt_dir, "c0", 16384)?;
-            let xs = load_x_ids(&g, t_embd, &tok_norm, &[doc_ids[16384]], eps)?;
+            if ctx == 0 { anyhow::bail!("--ctrl-diff needs --ctx > 0 (the checkpoint length)"); }
+            load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            let tok = doc_ids[ctx.min(doc_ids.len() - 1)];
+            let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
             map_write(&gpu, &x0h, &f32_bytes(&xs))?;
             let (rec, ms) = gpu.run_timed(|cmd| {
                 record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None,
-                    &head, &x0h, &idxh, &cnth, &logitsh, 16384, 0, 2, Some(&cd));
+                    &head, &x0h, &idxh, &cnth, &logitsh, ctx, 0, 2, Some(&cd));
             })?;
-            eprintln!("--ctrl-diff: 16K token recorded, rec {rec:.1} ms gpu {ms:.1} ms");
+            eprintln!("--ctrl-diff: token at pos {ctx} on {ckpt_tag}, rec {rec:.1} ms gpu {ms:.1} ms");
             ctrl_diff_compare(&gpu, &chain, &cd)?;
             eprintln!("--ctrl-diff: done");
             return Ok(());
