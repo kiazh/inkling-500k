@@ -6,22 +6,22 @@ budget heap 0: usage 0.00 GB budget 7.82 GB
 budget heap 1: usage 0.00 GB budget 9.88 GB
 GPU: AMD Radeon RX 6700
 geometry: 500000 keys x 8 KV heads x 80 B = 320.0 MB per tensor; 56700 selected/head (11.34%), 72.6 MB of K+V per visit
-upload 960.0 MB in 1.7 s
-  stream    one visit dense (640.0 MB):   2.83 ms   226.3 GB/s
+upload 960.0 MB in 1.1 s
+  stream    one visit dense (640.0 MB):   2.82 ms   227.0 GB/s
   arm                           ms GB/s used GB/s fetch bytes/row
-  separate  u=1.00              4.69    136.4    163.6     160
-  interleave u=1.00             2.70    236.7    236.7     160
-  separate  u=0.50              3.79     84.4    101.2     160
-  interleave u=0.50             1.77    181.1    181.1     160
-  separate  u=0.25              2.42     66.2     79.4     160
-  interleave u=0.25             0.95    169.3    169.3     160
-  separate  u=0.11              1.21     59.9     71.9     160
-  interleave u=0.11             0.15    472.8    472.8     160
-  separate  u=0.05              0.24    135.0    162.0     160
-  interleave u=0.05             0.12    271.9    271.9     160
-  uniform   11.34%: sep  1.26 ms ( 57.7 GB/s) | interleaved  0.16 ms (462.0 GB/s) | row-thread  0.12 ms (585.8 GB/s) | +write  1.79 ms ( 81.2 GB/s r+w)
-  clustered 11.34%: sep  1.15 ms ( 63.1 GB/s) | interleaved  0.17 ms (433.3 GB/s) | row-thread  0.13 ms (565.7 GB/s) | +write  1.72 ms ( 84.4 GB/s r+w)
-  unsorted  11.34%: sep  1.24 ms ( 58.6 GB/s) | interleaved  0.18 ms (402.1 GB/s) | row-thread  0.15 ms (481.0 GB/s) | +write  2.12 ms ( 68.3 GB/s r+w)
-  block x2  11.34%: 0.44 ms, 145.2 MB read (2.0x useful), 331.6 GB/s
-  block x4  11.34%: 1.15 ms, 290.3 MB read (4.0x useful), 252.5 GB/s
-  block x8  11.34%: 1.86 ms, 580.6 MB read (8.0x useful), 311.9 GB/s
+  separate  u=1.00              4.65    137.8    165.3     160
+  interleave u=1.00             4.66    137.2    137.2     160
+  separate  u=0.50              3.73     85.8    102.9     160
+  interleave u=0.50             3.05    104.9    104.9     160
+  separate  u=0.25              2.35     68.2     81.8     160
+  interleave u=0.25             1.80     88.7     88.7     160
+  separate  u=0.11              1.22     59.6     71.5     160
+  interleave u=0.11             0.80     90.5     90.5     160
+  separate  u=0.05              0.23    136.8    164.2     160
+  interleave u=0.05             0.12    261.0    261.0     160
+  uniform   11.34%: separate  1.22 ms ( 59.6 GB/s) | interleaved cold  0.85 ms ( 84.9 GB/s, first 0.86) warm  0.85 ms ( 85.7 GB/s) | row-thread  0.78 ms ( 93.0 GB/s) | +staging write  1.88 ms ( 77.1 GB/s r+w)
+  clustered 11.34%: separate  1.13 ms ( 64.2 GB/s) | interleaved cold  0.83 ms ( 87.9 GB/s, first 0.88) warm  0.79 ms ( 91.8 GB/s) | row-thread  0.76 ms ( 95.5 GB/s) | +staging write  1.98 ms ( 73.5 GB/s r+w)
+  unsorted  11.34%: separate  1.21 ms ( 59.9 GB/s) | interleaved cold  0.86 ms ( 84.6 GB/s, first 0.88) warm  0.81 ms ( 89.7 GB/s) | row-thread  0.78 ms ( 92.7 GB/s) | +staging write  1.84 ms ( 78.8 GB/s r+w)
+  block x2  11.34%: 1.29 ms, 145.2 MB read (2.0x useful), 112.1 GB/s
+  block x4  11.34%: 2.00 ms, 290.3 MB read (4.0x useful), 145.3 GB/s
+  block x8  11.34%: 3.00 ms, 580.6 MB read (8.0x useful), 193.6 GB/s
