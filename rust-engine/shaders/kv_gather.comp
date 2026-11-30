@@ -1,0 +1,99 @@
+#version 450
+// kv_gather: the deciding measurement for the sparse KV path.
+//
+// One selected key = 80 B of K + 80 B of V. The row is not 32 B aligned, so a
+// faithful read is 3 sectors of 32 B per tensor (96 B fetched for 80 B used,
+// 1.2x) and the copy is exact (5 uvec4 out, no padding). Threads are grouped
+// 6 per row: 3 sectors of K, 3 of V, so every warp instruction reads three
+// consecutive sectors of one row and the next warp lanes move to the next row.
+//
+// The engine's real sparse path reads K and V by index inside the attention
+// kernel (no staging buffer), so `mode 0` (read-only, the indirect attention
+// read pattern) is the number that decides the design; `mode 1` adds the
+// optional compacting gather's write.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer K { uvec4 k4[]; };
+layout(binding = 1) readonly buffer V { uvec4 v4[]; };
+layout(binding = 2) readonly buffer IX { uint ix[]; };
+layout(binding = 3) writeonly buffer DK { uvec4 dk[]; };
+layout(binding = 4) writeonly buffer DV { uvec4 dv[]; };
+layout(binding = 5) buffer CK { uint ck[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_sel;     // selected rows for this KV head
+    uint max_keys;  // rows in the source cache
+    uint n_kv;      // KV heads
+    uint mode;      // 0 probe (read only), 1 gather (read + write), 2 dense stream
+    uint n_u4;      // source uvec4 count, for mode 2
+} p;
+
+shared uint red[128];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint gid = gl_WorkGroupID.x * 128u + lane;
+
+    if (p.mode == 2u) {
+        // Dense streaming read of the same total bytes: the calibration point.
+        uvec4 acc = uvec4(0u);
+        uint n = p.n_u4;
+        for (uint i = gid; i < n; i += gl_NumWorkGroups.x * 128u) {
+            acc ^= k4[i];
+        }
+        red[lane] = acc.x ^ acc.y ^ acc.z ^ acc.w;
+        barrier();
+        if (lane == 0u) {
+            uint s = 0u;
+            for (uint i = 0u; i < 128u; ++i) { s ^= red[i]; }
+            ck[gl_WorkGroupID.x] = s;
+        }
+        return;
+    }
+
+    uint row = gid / 6u;
+    uint s = gid % 6u;
+    uint total = p.n_sel * p.n_kv;
+    if (row >= total) { return; }
+    uint kv = row / p.n_sel;
+    uint i = row % p.n_sel;
+    uint key = ix[i];
+    if (key >= p.max_keys) { return; }
+
+    bool is_v = s >= 3u;
+    uint sec = is_v ? s - 3u : s;
+    uint src = (kv * p.max_keys + key) * 5u;
+    uint dst = (kv * p.n_sel + i) * 5u;
+
+    // sec 0 -> u4[0..1], sec 1 -> u4[2..3], sec 2 -> u4[4]
+    uint acc = 0u;
+    if (!is_v) {
+        uvec4 a = k4[src + sec * 2u];
+        acc = a.x ^ a.y ^ a.z ^ a.w;
+        if (sec < 2u) {
+            uvec4 b = k4[src + sec * 2u + 1u];
+            acc ^= b.x ^ b.y ^ b.z ^ b.w;
+            if (p.mode == 1u) { dk[dst + sec * 2u] = a; dk[dst + sec * 2u + 1u] = b; }
+        } else if (p.mode == 1u) {
+            dk[dst + 4u] = a;
+        }
+    } else {
+        uvec4 a = v4[src + sec * 2u];
+        acc = a.x ^ a.y ^ a.z ^ a.w;
+        if (sec < 2u) {
+            uvec4 b = v4[src + sec * 2u + 1u];
+            acc ^= b.x ^ b.y ^ b.z ^ b.w;
+            if (p.mode == 1u) { dv[dst + sec * 2u] = a; dv[dst + sec * 2u + 1u] = b; }
+        } else if (p.mode == 1u) {
+            dv[dst + 4u] = a;
+        }
+    }
+
+    red[lane] = acc;
+    barrier();
+    if (lane == 0u) {
+        uint t = 0u;
+        for (uint i2 = 0u; i2 < 128u; ++i2) { t ^= red[i2]; }
+        ck[gl_WorkGroupID.x] = t;
+    }
+}

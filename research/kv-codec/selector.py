@@ -123,7 +123,7 @@ def eval_pipeline(d, outs, score_fn, tag, fs, lam=LAM, tail=True, tlist=None, ve
         W = np.exp(S - m)
         sumv = d.V[:, :n].sum(1)          # [8,128]
         kbar = d.K[:, :n].mean(1)         # [8,128]
-        SS = score_fn(t, n)               # [8,3,n]
+        SS = S if score_fn is None else score_fn(t, n)   # [8,3,n]
         for f in fs:
             k = max(1, int(np.ceil(f * n)))
             for kv in range(NKV):
