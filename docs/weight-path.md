@@ -9,7 +9,8 @@ All numbers are tagged **[M]** measured, **[A]** arithmetic from measured bytes,
 
 1. **The residual was not one thing, and its largest piece was a bug.** The
    FFN control (`l.record_ctrl(..., j=3)`) still ran four 64x2304 F32 prefill
-   GEMMs at m=1: **357 us per pass>0 visit, 8.58 ms/token** [M]. It was the only
+   GEMMs at m=1: **356.5 us per pass>0 visit, 8.56 ms/token** [M,
+   `bench-rpt-oldctrl.txt`]. It was the only
    one of the four loop controls not on `record_ctrl_v`/`f32_gemv`. Moving j=3
    to the same path took it to **25.7 us/visit, 0.62 ms/token**, and the token
    from **69.0 to 60.9 ms** in the same environment [M].
@@ -55,7 +56,8 @@ after the fix, with cold **49.2 MB/token** vs the old 39.4 [M].
 The original 65 ms table is `results/raw/decode/w1-bench-rpt.err` (14:47) and
 `w1-base.txt`; it predates both the bank change and the j=3 fix. The comparison
 that matters is same-environment: **69.0 -> 60.9 ms** from the
-j=3 control alone (`bench-all.err` before/after, `e2e-64` 12.45 -> 13.91 tok/s).
+j=3 control alone (`bench-rpt-oldctrl.txt` baseline 67.31 -> `bench-all.err`
+59.07; `e2e-64` 12.45 -> 13.91 tok/s).
 The original 65 ms token would be ~57 ms with the fix at its old bank/cache
 state [P]. Raw: `driver.log`, `e2e-64.{err,txt}`, `bench-all.err`,
 `bench-cum.txt`.
@@ -91,7 +93,7 @@ The original table named 54.5 ms and left 10.5. The two hidden terms were:
 
 | hidden term | before fix | after fix | evidence |
 |---|---:|---:|---|
-| FFN control j=3 (four m=1 prefill GEMMs) | **8.58** | 0.62 | rpt ffnctrl 357.4 -> 25.7 us/occ x24 [M] |
+| FFN control j=3 (four m=1 prefill GEMMs) | **8.56** | 0.62 | rpt ffnctrl 356.5 -> 25.7 us/occ x24 [M] (`bench-rpt-oldctrl.txt` / `bench-all.err`) |
 | expert-bank misses + gather (in lookup) | ~4.1 | ~4.1 | independent ablation lookup 4.13 ms [M] |
 | mix + hist | ~1.0 | 1.02 | cumulative [M] |
 | copies | 3.3 (old estimate) | 0.27 | cumulative + rpt copy -7 us [M] |
@@ -146,11 +148,11 @@ measured deltas plus the bank/cache state:
 | component | ms | tag |
 |---|---:|---|
 | current post-fix cumulative total (table 1a) | 60.31 | [M] |
-| + FFN control j=3 difference (8.58 - 0.64) | +7.94 | [M] |
+| + FFN control j=3 difference (8.56 - 0.62) | +7.94 | [M] |
 | + old-bank/cache state (5.0 GB, 30 tail, 39.4 vs 49.2 MB cold) | -3.25 | [P] |
 | **original 65 ms token** | **65.00** | |
 
-The phase split of the 65 ms token is table 1a with the ffnctrl row at 8.58 and
+The phase split of the 65 ms token is table 1a with the ffnctrl row at 8.56 and
 the -3.25 spread over the cold-sensitive attention/expert rows; the only
 projected number is the -3.25 bank/cache term. **The original residual is not a
 missing phase: 7.94 ms of it was the j=3 control, and the rest is the hot/cold
@@ -259,7 +261,7 @@ removed 8 ms** and the **expert gather is 4.1 ms**.
     `LayerGpu::record_ctrl` (m=1 prefill GEMM).
   - `--bench-cum` cumulative ablation, `--bench-all` (visits + cum + rpt + ffn),
     `--bench-ffn` real-bank A/B with exactness.
-  - `R_FFNCTRL`, `R_COPY`, `R_PASS0`, `R_NOPD`, `R_NOPDB` slope probes; corrected
+  - `INKLING_OLD_FFNCTRL` (A/B), `R_FFNCTRL`, `R_COPY`, `R_PASS0`, `R_NOPD`, `R_NOPDB` slope probes; corrected
     rpt sum print (/4).
   - Bank host store in 4-layer groups; per-layer small buffers pre-allocated;
     score buffer allocated after the bank; `BANK_BUDGET 4.75 GB`, `TAIL_SLOTS 26`.
