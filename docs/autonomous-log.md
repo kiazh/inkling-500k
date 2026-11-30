@@ -4327,3 +4327,41 @@ one (kbar, vbar, count) tail term per head per layer (33 KB total, lambda 1.4). 
 attention 20.3 -> <=8 ms at 16K, <=4.5% output error vs dense, QA >=9/10. The gather
 bandwidth is the deciding number: only 34 GB/s scattered has ever been measured against a
 255 GB/s ceiling, so the gather gets built and measured first.
+
+## 2026-11-30 - WHT engine integration: the storage error improved, the QA gate failed, default held off
+
+The 2026-11-29 WHT measurement (kv-wht.md: q4 8.14% -> 5.44% at 144 B/key) was
+integrated into the engine: `head_norm_rot` fuses H128/sqrt(128) after the Q/K/V head
+norm; `sigmul_wht` applies the single inverse before the output gate; checkpoints carry a
+KV-basis byte; `--wht` opts in. `serve-500k --seed` is explicit (the sampler was already
+fixed at 0x9e3779b97f4a7c15).
+
+**Engine error, not the analyzer dump.** `prefill-chain --probe-q4 5 --probe-nq 32` at
+16K, 768 pairs, compares the engine q4 cache against f64 attention over the same f32
+post-norm K/V: **WHT 4.23% mean, p99 14.50, worst 40.57, cos 0.997922; direct 5.26%,
+p99 18.57, worst 50.78**. Every one of the 24 heads improves or ties (per-head table in
+kv-wht.md). Cache == q4(f32 K/V) to 2 bytes; dattn == q4 CPU attention at 1.8e-4, cos 1.
+The implementation is correct; hypothesis 1 (wrong basis / missing inverse) is rejected.
+
+f16 gate: f64 exact round-trip is 0/33,095,680 bits different; f32 is 18,642/33,095,680
+(0.056%, 1 f16 ulp, max_abs 1.9e-6) because an f32 sum cannot hold the exact 128-term sum
+at >13-bit dynamic range. The q4 error is 4-5%, so this is irrelevant to the container.
+
+**Cost:** `wht-bench` measures 0.041 ms/token of WHT ALU for the exact per-token shape
+(3072 head vectors/token); 16K prefill 219.4 -> 199.8 tok/s (+0.33 ms/token of prefill);
+serve p50 43 -> 44/45 ms at the same bank. The rotation is not a decode cost.
+
+**The gate.** 16K QA, temp 0.6, top_p 1, fixed seed, budget 32: baseline 9/10 (our
+fixed-seed run; 10/10 in the gate run), WHT **6/10 twice**. WHT had *less* cold traffic
+(20.23/17.08 vs 26.82/28.11 MB/tok), so the bank is not the explanation. At budget 0 WHT
+is 8/10 vs baseline 6/10; at 32 the pass count is the gate and 6 < 9. The failing IDs
+move between samples (k01/k02/k06/k10 vs k06/k10) because the prose is marginal, but the
+count is reproducible.
+
+**Decision:** default is `--no-wht`; the rotation stays as an opt-in experiment. A -33%
+storage-error proxy that costs 3-4 QA points is a regression. The mean was the wrong
+instrument. Next WHT attempt should change the read container (per-head scale, or V-only,
+which was 6.05% mean but a worse tail) and be gated on the QA pass count first.
+
+Raw: results/raw/wht/ (probe-q4-l5.log, wht-bench.log, seed-b32-base.score.txt,
+qa16k-wht-b0/b32.score.txt, prefill-q16wht.log).
