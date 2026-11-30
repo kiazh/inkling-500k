@@ -103,9 +103,16 @@ dispatches already used 245. After the one-line fix: cos 1.000000000.
 
 ## 4. Token-level A/B
 
-<see raw `e2e-*.err`; the full-bank graph needs ~10 GB device + ~10 GB host and
-the box has been cycling other agents' jobs, so this line is filled only from a
-clean run, never projected.>
+The full-bank graph needs ~10 GB device + ~10 GB host. One two-pass run
+completed (`e2e-sp-a.err`, 24 tokens, this worktree's plan): **p50 62 ms**,
+cold 58.57 MB/token, dispatch 2912, barrier 1891, copy 89. Its p95 is 1379 ms:
+the box was cycling another agent's jobs, so the p50 is a contended number and
+is not compared against the 60.31 ms reference (which used the main tree's
+plan and a 49.2 MB/token cold trace).
+
+The fused twin needs the card alone. It is retried by `scripts/e2e-watch.ps1`
+and **is not projected into any table here until it runs**. The attention term
+in §0 (-4.6 ms/token) is the measured part.
 
 ## 5. Barriers
 
@@ -128,18 +135,34 @@ Per-phase counts from the same ablations:
 Changes in this tree (one barrier per invocation; invocation counts are the
 measured rpt `occ` values):
 
+Measured, one token, two-pass path (`e2e-sp-a.err`):
+
+```
+commands/token: dispatch 2912  barrier 1891  (skipped empty 45)  copy 89
+```
+
+That is **2104 -> 1936 barrier calls** (1891 emitted + 45 skipped) and 1891
+pipeline barriers actually recorded; the control merges removed 168 calls and
+the elision skipped 45 more.
+
 | change | removed |
 |---|---:|
 | control: message + dmix->dfin copy share a barrier (72) | -72 |
 | control: `pair` joins down_cur/down_msg (72 + 24) | -96 |
-| pre: `head_q`/`head_r` share with `conv_k`/`conv_v` (48) | -48 |
+| pre: `head_q`/`head_r` + `conv_k`/`conv_v` | **0** |
 | attention: fused removes 2 of 4 per **global** visit (8) | -16 |
-| empty-barrier elision (reported as `skipped-empty`) | measured |
+| empty-barrier elision | -45 |
+
+The pre-chain merge is a no-op: `head_q`/`head_r` and `conv_k`/`conv_v` were
+already in one barrier group (the `kv_ro` barrier belongs to the early-return
+path). The edit documents that with a comment; the numbers above do not count
+it.
 
 `--count-commands` records one token and prints dispatch/barrier/skipped/copy
-without decoding; it needs the full bank and is queued with §4. **The count is
-not claimed until that line exists.** The 1,200 gate is not reachable from this
-list alone: ctrl is 25% of all barriers and its three j-lanes share scratch.
+without decoding; `INKLING_BANK_MB` shrinks the bank for that run. **The 1,200
+gate is not met.** The next change is per-j scratch for the three controls
+(6 x 9 KB): 7 barriers per j become 5 per visit, **-336**, then the epilogue
+fusions in §7.
 
 ## 6. The expert gather (third target)
 

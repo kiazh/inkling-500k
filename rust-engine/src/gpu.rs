@@ -9,7 +9,12 @@ pub static ALLOCATED: AtomicU64 = AtomicU64::new(0);
 pub static LIVE: AtomicU64 = AtomicU64::new(0);
 pub static DISPATCHES: AtomicU64 = AtomicU64::new(0);
 pub static BARRIERS: AtomicU64 = AtomicU64::new(0);
+pub static BARRIERS_SKIPPED: AtomicU64 = AtomicU64::new(0);
 pub static COPIES: AtomicU64 = AtomicU64::new(0);
+/// Dispatch + copy + fill counter. A barrier with no work enqueued since the
+/// previous barrier protects nothing, so `barrier()` drops it.
+pub static WORK: AtomicU64 = AtomicU64::new(0);
+pub static LAST_WORK: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy)]
 pub struct Buf {
@@ -449,6 +454,7 @@ impl Gpu {
         groups: (u32, u32, u32),
     ) {
         DISPATCHES.fetch_add(1, Ordering::Relaxed);
+        WORK.fetch_add(1, Ordering::Relaxed);
         unsafe {
             self.device
                 .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe.pipeline);
@@ -468,6 +474,7 @@ impl Gpu {
 
     pub fn cmd_copy(&self, cmd: vk::CommandBuffer, src: &Buf, src_off: u64, dst: &Buf, dst_off: u64, size: u64) {
         COPIES.fetch_add(1, Ordering::Relaxed);
+        WORK.fetch_add(1, Ordering::Relaxed);
         unsafe {
             self.device.cmd_copy_buffer(cmd, src.buffer, dst.buffer, &[vk::BufferCopy {
                 src_offset: src_off,
@@ -475,6 +482,12 @@ impl Gpu {
                 size,
             }]);
         }
+    }
+
+    /// `cmd_fill_buffer` that participates in the barrier-elision work counter.
+    pub fn cmd_fill(&self, cmd: vk::CommandBuffer, b: &Buf, off: u64, size: u64, val: u32) {
+        WORK.fetch_add(1, Ordering::Relaxed);
+        unsafe { self.device.cmd_fill_buffer(cmd, b.buffer, off, size, val); }
     }
 
     pub fn ts_reset(&self, cmd: vk::CommandBuffer) {
@@ -513,7 +526,13 @@ impl Gpu {
     }
 
     pub fn barrier(&self, cmd: vk::CommandBuffer) {
+        let w = WORK.load(Ordering::Relaxed);
+        if w == LAST_WORK.load(Ordering::Relaxed) {
+            BARRIERS_SKIPPED.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
         BARRIERS.fetch_add(1, Ordering::Relaxed);
+        LAST_WORK.store(w, Ordering::Relaxed);
         if self.no_barrier { return; }
         if self.barrier_lite {
             // Compute -> compute only. Cheaper than dragging TRANSFER stages in;
