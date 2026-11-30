@@ -415,10 +415,11 @@ Two levers are quality-neutral or nearly so and are queued:
 - **Fused attention**: identical-build pairs read 87 vs 77 ms; **10 ms saved**
   if the QA clears (single seed 8/10 vs 9/10).
 
-Composed, the near-term ladder is **67 - 10 = 57 ms / 17.5 tok/s [P]**, fused
-only. Sparse KV would add ~8-13 ms but is quality-blocked (selector floor
-5.5% at 12% union). **That is the ladder with today's representation: ~17.5
-tok/s measured-adjacent, not 20.4.**
+Corrected 12:25: the sustained state is 78, not 67. The near-term ladder is
+**78 - 7 (fused, pending QA) - 0.93 (SWA) = 70.1 ms / 14.3 tok/s [P]**. Sparse
+KV would add ~8-13 ms but is quality-blocked (selector floor 5.5% at 12%
+union). **That is the ladder with today's representation in its sustained
+state: ~14.3 tok/s.** The cool-state 67 / 14.45 remains the best observed.
 
 50 tok/s needs 20 ms, so the attention and FFN levers alone cannot get there:
 even zero attention leaves ~42 ms of weights/FFN/copies. The next
@@ -450,9 +451,9 @@ representation must attack the weight path itself, and the candidates are:
 
 | lever | measured | verdict |
 |---|---|---|
-| default 500K | **67-68 ms / 14.29-14.45 tok/s** | stands, 2 runs, bit-identical |
+| default 500K | **78 ms / 12.8 sustained**; 67-68 / 14.45 cool-state | 4 paired runs; 78 text byte-identical to 67; machine state, not code |
 | P3 seq GEMV | 71 (1-row), **72 (vec4)** vs 67 | bit-exact 312/312, QA 10/10, identical text, **slower - rejected** |
-| fused attention | 71 ms vs 67 (clean setup) | one-run negative; re-run in `ab-clean` |
+| fused attention | **71 vs 78 paired (-7 ms, -9%)** | order-independent over 4+4 clean runs; not bit-exact (greedy diverges at word 9); 3-seed 16K QA running |
 | sparse KV | pq88w 5.5% at 12% union | quality-blocked; oracle chunk 7.7, CISA 12.4, Razor no-go |
 | fast kernels | 8.6 ms | 9/10 vs 10/10 at the standard seed; rule keeps off |
 | bytes/token | **8.35 GB** | 124.6 GB/s = 39% of 320 |
