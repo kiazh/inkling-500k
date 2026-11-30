@@ -12,8 +12,11 @@
 param(
     [double[]]$Fracs = @(0.055, 0.10, 0.16, 0.25),
     [string[]]$QueryNames = @('ans-t1000', 'ans-t2000', 'ans-t3000', 'ans-t4000'),
-    [int]$Retries = 3
+    [int]$Retries = 3,
+    [string]$Qdump = '',
+    [string]$SkipAns = ''
 )
+if (-not $Qdump) { $Qdump = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin' }
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
 $Fit = Join-Path $Root 'results\raw\sel-fit'
@@ -34,13 +37,12 @@ function Wait-Quiet {
     Log 'BLOCKED: GPU busy for 20 minutes; no run started'
     throw 'gpu busy'
 }
-$SkipAns = Get-Content (Join-Path $Mix 'skip-ans.txt') -Raw
 $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Qs = Join-Path $Root 'fixtures\qa-gt16k-serve.tsv'
 $Exe = Join-Path $Root 'rust-engine\target-sel\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
-$Cache = Join-Path $Mix 'cache-frac'
+$Cache = Join-Path $Mix ('cache-frac-' + [IO.Path]::GetFileNameWithoutExtension($Qdump))
 $Jsonl = Join-Path $Raw 'frac\results.jsonl'
 New-Item -ItemType Directory -Force -Path (Join-Path $Raw 'frac') | Out-Null
 $done = @{}
@@ -60,8 +62,8 @@ foreach ($f in $Fracs) {
             Wait-Quiet
             $log = Join-Path $Raw "frac\$q-f$f.log"
             Log "run frac=$f q=$q try $try"
-            $env:INKLING_SEL_QDUMP = (Join-Path $Fit 'qdump-500k-c30.bin')
-            $env:INKLING_SEL_QDUMP_SKIP = $SkipAns
+            $env:INKLING_SEL_QDUMP = $Qdump
+            if ($SkipAns) { $env:INKLING_SEL_QDUMP_SKIP = $SkipAns } else { Remove-Item Env:INKLING_SEL_QDUMP_SKIP -ErrorAction SilentlyContinue }
             Remove-Item Env:INKLING_SEL_QDUMP_DOC -ErrorAction SilentlyContinue
             Remove-Item Env:INKLING_SEL_ALPHA -ErrorAction SilentlyContinue
             $env:SEL_DIAG = '1'
