@@ -1,0 +1,1396 @@
+0.00.252.780 I srv  llama_server: initializing ...
+0.00.252.809 I cmn  common_param: common_params_print_info: build 1 (ca123ba) with GNU 15.2.0 for Windows AMD64
+0.00.252.810 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.252.810 I cmn  common_param: device_info:
+0.00.257.684 I cmn  common_param:   - Vulkan0 : AMD Radeon RX 6700 (10224 MiB, 9426 MiB free)
+0.00.285.075 I cmn  common_param:   - Vulkan1 : Intel(R) UHD Graphics 630 (8119 MiB, 7457 MiB free)
+0.00.285.086 I cmn  common_param:   - CPU     : Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz (16239 MiB, 6615 MiB free)
+0.00.285.144 I cmn  common_param: system_info: n_threads = 8 (n_threads_batch = 8) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.00.287.481 I srv          init: using 11 threads for HTTP server
+0.00.287.701 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.305.006 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.305.007 I srv    load_model: local path 'C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
+0.00.305.024 I cmn  common_fit_a: fitting params to device memory ...
+0.00.305.025 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.305.101 I common_params_fit_impl: getting device memory data for initial parameters:
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3342336 tab_n=2361600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3342336 tab_n=2361600
+0.01.304.982 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+0.01.304.988 I common_memory_breakdown_print: |   - Vulkan0 (RX 6700)  | 10224 = 9426 + (6702 =  5214 +    1291 +     196) +       -5905 |
+0.01.304.989 I common_memory_breakdown_print: |   - Host               |                 2888 =  2867 +       0 +      21                |
+0.01.357.083 I common_params_fit_impl: projected to use 6702 MiB of device memory vs. 9426 MiB of free device memory
+0.01.357.089 I common_params_fit_impl: will leave 2723 >= 1024 MiB of free device memory, no changes needed
+0.01.357.094 I common_fit_params: successfully fit params to free device memory
+0.01.357.105 I common_fit_params: fitting params to free memory took 1.05 seconds
+0.01.460.337 I llama_model_loader: loaded meta data with 63 key-value pairs and 744 tensors from C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf (version GGUF V3 (latest))
+0.01.460.393 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.01.460.397 I llama_model_loader: - kv   0:                       general.architecture str              = inkling2_loop
+0.01.460.398 I llama_model_loader: - kv   1:                               general.type str              = model
+0.01.460.399 I llama_model_loader: - kv   2:                               general.name str              = Inkling-2-Mini
+0.01.460.400 I llama_model_loader: - kv   3:                         general.size_label str              = 128x1.8B
+0.01.460.401 I llama_model_loader: - kv   4:                  inkling2_loop.block_count u32              = 24
+0.01.460.402 I llama_model_loader: - kv   5:               inkling2_loop.context_length u32              = 1048576
+0.01.460.403 I llama_model_loader: - kv   6:             inkling2_loop.embedding_length u32              = 2304
+0.01.460.404 I llama_model_loader: - kv   7:          inkling2_loop.feed_forward_length u32              = 1152
+0.01.460.409 I llama_model_loader: - kv   8:         inkling2_loop.attention.head_count arr[i32,24]      = [24, 24, 24, 24, 24, 24, 24, 24, 24, ...
+0.01.460.412 I llama_model_loader: - kv   9:      inkling2_loop.attention.head_count_kv arr[i32,24]      = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, ...
+0.01.460.416 I llama_model_loader: - kv  10: inkling2_loop.attention.layer_norm_rms_epsilon f32              = 0.000001
+0.01.460.417 I llama_model_loader: - kv  11:                 inkling2_loop.expert_count u32              = 128
+0.01.460.418 I llama_model_loader: - kv  12:            inkling2_loop.expert_used_count u32              = 8
+0.01.460.418 I llama_model_loader: - kv  13:         inkling2_loop.attention.key_length u32              = 128
+0.01.460.419 I llama_model_loader: - kv  14:       inkling2_loop.attention.value_length u32              = 128
+0.01.460.420 I llama_model_loader: - kv  15:                   inkling2_loop.loop.count u32              = 3
+0.01.460.420 I llama_model_loader: - kv  16:                   inkling2_loop.loop.start u32              = 6
+0.01.460.421 I llama_model_loader: - kv  17:                     inkling2_loop.loop.end u32              = 18
+0.01.460.422 I llama_model_loader: - kv  18:               inkling2_loop.loop.gate_rank u32              = 64
+0.01.460.423 I llama_model_loader: - kv  19:                   inkling2_loop.vocab_size u32              = 201024
+0.01.460.423 I llama_model_loader: - kv  20:          inkling2_loop.vocab_size_unpadded u32              = 200058
+0.01.460.424 I llama_model_loader: - kv  21:   inkling2_loop.expert_feed_forward_length u32              = 1152
+0.01.460.425 I llama_model_loader: - kv  22:     inkling2_loop.attention.key_length_swa u32              = 128
+0.01.460.426 I llama_model_loader: - kv  23:   inkling2_loop.attention.value_length_swa u32              = 128
+0.01.460.426 I llama_model_loader: - kv  24:         inkling2_loop.rope.dimension_count u32              = 0
+0.01.460.427 I llama_model_loader: - kv  25:     inkling2_loop.attention.sliding_window u32              = 1024
+0.01.460.431 I llama_model_loader: - kv  26: inkling2_loop.attention.sliding_window_pattern arr[bool,24]     = [true, true, true, true, true, false,...
+0.01.460.431 I llama_model_loader: - kv  27:            inkling2_loop.shortconv.l_cache u32              = 4
+0.01.460.433 I llama_model_loader: - kv  28:         inkling2_loop.expert_weights_scale f32              = 8.000000
+0.01.460.433 I llama_model_loader: - kv  29:         inkling2_loop.activation.situ_beta f32              = 4.000000
+0.01.460.435 I llama_model_loader: - kv  30:  inkling2_loop.activation.situ_linear_beta f32              = 25.000000
+0.01.460.435 I llama_model_loader: - kv  31:          inkling2_loop.attn_res.block_size u32              = 6
+0.01.460.436 I llama_model_loader: - kv  32:      inkling2_loop.final_logit_softcapping f32              = 30.000000
+0.01.460.437 I llama_model_loader: - kv  33:    inkling2_loop.attention.relative_length u32              = 16
+0.01.460.438 I llama_model_loader: - kv  34:    inkling2_loop.attention.relative_extent u32              = 1024
+0.01.460.439 I llama_model_loader: - kv  35:            inkling2_loop.attention.qk_clip f32              = 22.627417
+0.01.460.440 I llama_model_loader: - kv  36:      inkling2_loop.attention.relative_clip f32              = 8.000000
+0.01.460.440 I llama_model_loader: - kv  37:    inkling2_loop.attention.log_scale_floor u32              = 8192
+0.01.460.441 I llama_model_loader: - kv  38:    inkling2_loop.attention.log_scale_alpha f32              = 0.100000
+0.01.460.442 I llama_model_loader: - kv  39:                       tokenizer.ggml.model str              = gpt2
+0.01.460.443 I llama_model_loader: - kv  40:                         tokenizer.ggml.pre str              = inkling2
+0.01.460.446 I llama_model_loader: - kv  41:                      tokenizer.ggml.tokens arr[str,200058]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+0.01.460.449 I llama_model_loader: - kv  42:                  tokenizer.ggml.token_type arr[i32,200058]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+0.01.460.452 I llama_model_loader: - kv  43:                      tokenizer.ggml.merges arr[str,424413]  = ["i n", "e r", "t h", "a n", "o n", "...
+0.01.460.453 I llama_model_loader: - kv  44:                tokenizer.ggml.eos_token_id u32              = 200006
+0.01.460.453 I llama_model_loader: - kv  45:                tokenizer.ggml.eot_token_id u32              = 200006
+0.01.460.454 I llama_model_loader: - kv  46:               tokenizer.ggml.add_bos_token bool             = false
+0.01.460.455 I llama_model_loader: - kv  47:               tokenizer.ggml.add_eos_token bool             = false
+0.01.460.455 I llama_model_loader: - kv  48:                tokenizer.ggml.clean_spaces bool             = false
+0.01.460.456 I llama_model_loader: - kv  49:               general.quantization_version u32              = 2
+0.01.460.457 I llama_model_loader: - kv  50:                          general.file_type u32              = 19
+0.01.460.458 I llama_model_loader: - kv  51:                      quantize.imatrix.file str              = imatrix_clean.gguf
+0.01.460.459 I llama_model_loader: - kv  52:                   quantize.imatrix.dataset str              = imx_s0.conv.jsonl
+0.01.460.460 I llama_model_loader: - kv  53:             quantize.imatrix.entries_count u32              = 392
+0.01.460.460 I llama_model_loader: - kv  54:              quantize.imatrix.chunks_count u32              = 8238
+0.01.460.465 I llama_model_loader: - kv  55:                    tokenizer.chat_template str              = {%- set effort_map = {"none": 0.0, "m...
+0.01.460.466 I llama_model_loader: - kv  56:            tokenizer.ggml.padding_token_id u32              = 199999
+0.01.460.467 I llama_model_loader: - kv  57:                      general.sampling.temp f32              = 1.000000
+0.01.460.468 I llama_model_loader: - kv  58:                     general.sampling.top_k i32              = 0
+0.01.460.468 I llama_model_loader: - kv  59:                     general.sampling.top_p f32              = 1.000000
+0.01.460.469 I llama_model_loader: - kv  60:                     general.sampling.min_p f32              = 0.000000
+0.01.460.470 I llama_model_loader: - kv  61:                           general.basename str              = Inkling-2-Mini
+0.01.460.471 I llama_model_loader: - kv  62:                 inkling2_loop.loop.varying bool             = false
+0.01.460.472 I llama_model_loader: - type  f32:  518 tensors
+0.01.460.473 I llama_model_loader: - type q8_0:   85 tensors
+0.01.460.473 I llama_model_loader: - type q4_K:   14 tensors
+0.01.460.474 I llama_model_loader: - type q5_K:   16 tensors
+0.01.460.474 I llama_model_loader: - type q6_K:   26 tensors
+0.01.460.475 I llama_model_loader: - type iq2_xxs:    7 tensors
+0.01.460.475 I llama_model_loader: - type iq2_xs:    6 tensors
+0.01.460.475 I llama_model_loader: - type iq3_xxs:    3 tensors
+0.01.460.476 I llama_model_loader: - type iq1_s:    6 tensors
+0.01.460.476 I llama_model_loader: - type iq2_s:    5 tensors
+0.01.460.477 I llama_model_loader: - type iq4_xs:    2 tensors
+0.01.460.477 I llama_model_loader: - type bf16:   32 tensors
+0.01.460.478 I llama_model_loader: - type nvfp4:    7 tensors
+0.01.460.478 I llama_model_loader: - type q2_0:   17 tensors
+0.01.460.480 I print_info: file format = GGUF V3 (latest)
+0.01.460.480 I print_info: file type   = IQ2_XXS - 2.0625 bpw
+0.01.460.482 I print_info: file size   = 7.89 GiB (2.60 BPW) 
+0.01.466.898 I llama_prepare_model_devices: using device Vulkan0 (AMD Radeon RX 6700) (unknown id) - 9426 MiB free
+0.01.699.985 I load: 45 unused tokens
+0.01.765.085 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.01.765.087 I load: printing all EOG tokens:
+0.01.765.089 I load:   - 199999 ('<|endoftext|>')
+0.01.765.091 I load:   - 200006 ('<|content_model_end_sampling|>')
+0.01.766.137 I load: special tokens cache size = 60
+0.01.826.241 I load: token to piece cache size = 1.2012 MB
+0.01.826.255 I print_info: arch                  = inkling2_loop
+0.01.826.256 I print_info: vocab_only            = 0
+0.01.826.257 I print_info: no_alloc              = 0
+0.01.826.257 I print_info: n_ctx_train           = 1048576
+0.01.826.258 I print_info: n_embd_inp            = 2304
+0.01.826.259 I print_info: n_embd                = 2304
+0.01.826.260 I print_info: n_embd_out            = 2304
+0.01.826.260 I print_info: n_layer               = 48
+0.01.826.261 I print_info: n_layer_all           = 48
+0.01.826.268 I print_info: n_head                = 24
+0.01.826.270 I print_info: n_head_kv             = 8
+0.01.826.271 I print_info: n_rot                 = 0
+0.01.826.272 I print_info: n_swa                 = 1024
+0.01.826.273 I print_info: is_swa_any            = 1
+0.01.826.273 I print_info: non_causal_type       = 0
+0.01.826.274 I print_info: n_embd_head_k         = 128
+0.01.826.274 I print_info: n_embd_head_v         = 128
+0.01.826.277 I print_info: n_gqa                 = 3
+0.01.826.279 I print_info: n_embd_k_gqa          = 1024
+0.01.826.281 I print_info: n_embd_v_gqa          = 1024
+0.01.826.283 I print_info: f_norm_eps            = 0.0e+00
+0.01.826.285 I print_info: f_norm_rms_eps        = 1.0e-06
+0.01.826.285 I print_info: f_clamp_kqv           = 0.0e+00
+0.01.826.286 I print_info: f_max_alibi_bias      = 0.0e+00
+0.01.826.287 I print_info: f_logit_scale         = 0.0e+00
+0.01.826.287 I print_info: f_attn_scale          = 0.0e+00
+0.01.826.288 I print_info: f_attn_value_scale    = 0.0000
+0.01.826.290 I print_info: n_ff                  = 1152
+0.01.826.291 I print_info: n_expert              = 128
+0.01.826.292 I print_info: n_expert_used         = 8
+0.01.826.293 I print_info: n_expert_groups       = 0
+0.01.826.293 I print_info: n_group_used          = 0
+0.01.826.294 I print_info: causal attn           = 1
+0.01.826.294 I print_info: pooling type          = -1
+0.01.826.295 I print_info: rope type             = -1
+0.01.826.296 I print_info: rope scaling          = linear
+0.01.826.297 I print_info: freq_base_train       = 10000.0
+0.01.826.299 I print_info: freq_scale_train      = 1
+0.01.826.300 I print_info: freq_base_swa         = 10000.0
+0.01.826.301 I print_info: freq_scale_swa        = 1
+0.01.826.301 I print_info: n_embd_head_k_swa     = 128
+0.01.826.302 I print_info: n_embd_head_v_swa     = 128
+0.01.826.303 I print_info: n_rot_swa             = 0
+0.01.826.304 I print_info: n_ctx_orig_yarn       = 1048576
+0.01.826.304 I print_info: rope_yarn_log_mul     = 0.0000
+0.01.826.305 I print_info: rope_finetuned        = unknown
+0.01.826.306 I print_info: model type            = ?B
+0.01.826.308 I print_info: model params          = 26.07 B
+0.01.826.309 I print_info: general.name          = Inkling-2-Mini
+0.01.826.310 I print_info: vocab type            = BPE
+0.01.826.310 I print_info: n_vocab               = 200058
+0.01.826.311 I print_info: n_merges              = 424413
+0.01.826.312 I print_info: EOS token             = 200006 '<|content_model_end_sampling|>'
+0.01.826.313 I print_info: EOT token             = 200006 '<|content_model_end_sampling|>'
+0.01.826.314 I print_info: PAD token             = 199999 '<|endoftext|>'
+0.01.826.315 I print_info: LF token              = 198 'Ċ'
+0.01.826.316 I print_info: EOG token             = 199999 '<|endoftext|>'
+0.01.826.318 I print_info: EOG token             = 200006 '<|content_model_end_sampling|>'
+0.01.826.318 I print_info: max token length      = 92
+0.01.835.075 I load_tensors: loading model tensors, this can take a while... (load_mode = mmap)
+0.01.847.911 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.05.132.510 I load_tensors: offloading output layer to GPU
+0.05.132.521 I load_tensors: offloading 47 repeating layers to GPU
+0.05.132.522 I load_tensors: offloaded 49/49 layers to GPU
+0.05.132.529 I load_tensors:   CPU_Mapped model buffer size =   234.65 MiB
+0.05.132.530 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.531 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.05.132.533 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.536 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.05.132.538 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.539 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.05.132.540 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.541 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.05.132.542 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.543 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.05.132.544 I load_tensors:   CPU_Mapped model buffer size =   182.25 MiB
+0.05.132.545 I load_tensors:   CPU_Mapped model buffer size =   167.06 MiB
+0.05.132.546 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.547 I load_tensors:   CPU_Mapped model buffer size =   126.56 MiB
+0.05.132.548 I load_tensors:   CPU_Mapped model buffer size =    91.13 MiB
+0.05.132.549 I load_tensors:   CPU_Mapped model buffer size =   167.06 MiB
+0.05.132.550 I load_tensors:   CPU_Mapped model buffer size =   182.25 MiB
+0.05.132.551 I load_tensors:   CPU_Mapped model buffer size =   167.06 MiB
+0.05.132.552 I load_tensors:   CPU_Mapped model buffer size =   182.25 MiB
+0.05.132.553 I load_tensors:   CPU_Mapped model buffer size =   187.31 MiB
+0.05.132.555 I load_tensors:      Vulkan0 model buffer size =  5214.52 MiB
+0.16.120.241 I cmn  common_init_: added <|endoftext|> logit bias = -inf
+0.16.120.255 I cmn  common_init_: added <|content_model_end_sampling|> logit bias = -inf
+0.16.122.514 I llama_context: constructing llama_context
+0.16.122.532 I llama_context: n_seq_max             = 1
+0.16.122.533 I llama_context: n_ctx                 = 34816
+0.16.122.534 I llama_context: n_ctx_seq             = 34816
+0.16.122.535 I llama_context: n_batch               = 2048
+0.16.122.535 I llama_context: n_ubatch              = 96
+0.16.122.536 I llama_context: causal_attn           = 1
+0.16.122.538 I llama_context: flash_attn            = enabled
+0.16.122.538 I llama_context: kv_unified            = false
+0.16.122.546 I llama_context: freq_base             = 10000.0
+0.16.122.550 I llama_context: freq_scale            = 1
+0.16.122.551 I llama_context: n_rs_seq              = 0
+0.16.122.552 I llama_context: rs_replay             = false
+0.16.122.552 I llama_context: n_outputs_max         = 1
+0.16.122.553 I llama_context: n_outputs_max_per_seq = 1
+0.16.122.554 I llama_context: n_ctx_seq (34816) < n_ctx_train (1048576) -- the full capacity of the model will not be utilized
+0.16.123.751 I llama_context: Vulkan_Host  output buffer size =     0.76 MiB
+0.16.123.762 I llama_kv_cache_iswa: creating non-SWA KV cache, size = 34816 cells
+0.16.322.369 I llama_kv_cache:    Vulkan0 KV buffer size =  1088.00 MiB
+0.16.322.382 I llama_kv_cache: size = 1088.00 MiB ( 34816 cells,   8 layers,  1/1 seqs), K (f16):  544.00 MiB, V (f16):  544.00 MiB
+0.16.322.395 I llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 128
+0.16.322.396 I llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 128
+0.16.322.403 I llama_kv_cache_iswa: creating     SWA KV cache, size = 1280 cells
+0.16.358.715 I llama_kv_cache:    Vulkan0 KV buffer size =   200.00 MiB
+0.16.358.723 I llama_kv_cache: size =  200.00 MiB (  1280 cells,  40 layers,  1/1 seqs), K (f16):  100.00 MiB, V (f16):  100.00 MiB
+0.16.358.731 I llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 128
+0.16.358.732 I llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 128
+0.16.360.504 I llama_memory_recurrent:    Vulkan0 RS buffer size =     3.66 MiB
+0.16.360.514 I llama_memory_recurrent: size =    3.66 MiB (     1 cells,  48 layers,  1 seqs  0 rs_seq), R (f32):    3.66 MiB, S (f32):    0.00 MiB, P (f32):    0.00 MiB
+0.16.360.524 I sched_reserve: reserving ...
+0.16.366.725 I resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+0.16.531.737 I resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+0.16.608.103 I resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+0.16.682.494 I resolve_fused_ops: fused DeepSeek V4 HC post enabled
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3342336 tab_n=2361600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1280 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=34816 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3342336 tab_n=2361600
+0.16.922.758 I sched_reserve:    Vulkan0 compute buffer size =   196.81 MiB
+0.16.922.770 I sched_reserve: Vulkan_Host compute buffer size =    21.52 MiB
+0.16.922.777 I sched_reserve: graph (pp bs=96, tg bs=1): nodes = 1119 / 1107, splits = 14 / 14, input objects = 4 / 4, input tensors = 10 / 10
+0.16.922.779 I sched_reserve: reserve took 562.25 ms, sched copies = 1
+0.16.923.005 I cmn          init: llama threadpool init, n_threads = 8
+0.16.923.613 I cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=256 tab_n=24600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=512 tab_n=49200
+0.17.637.417 I cmn  common_conte: the context does not support partial sequence removal
+0.17.657.034 I srv    load_model: speculative decoding will use checkpoints
+0.17.657.045 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 34816, kv_unified = 'false'
+0.17.657.773 I spec common_specu: no implementations specified for speculative decoding
+0.17.657.777 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 34816
+0.17.658.513 I srv    load_model: prompt cache is enabled, size limit: 8192 MiB
+0.17.658.514 I srv    load_model: use `--cache-ram 0` to disable the prompt cache
+0.17.658.516 I srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+0.17.658.516 I srv    load_model: context checkpoints disabled
+0.17.658.871 I srv          init: idle slots will be saved to prompt cache upon starting a new task
+0.17.680.276 I srv          init: init: chat template, example_format: '<|message_system|><|content_text|>You are a helpful assistant<|end_message|><|message_system|><|content_text|>Thinking effort level: 0.9<|end_message|><|message_user|><|content_text|>Hello<|end_message|><|message_model|><|content_text|>Hi there<|end_message|><|content_model_end_sampling|><|message_user|><|content_text|>How are you?<|end_message|>'
+0.17.680.798 I srv          init: init: chat template, thinking = 1
+0.17.681.006 I srv          init: preserve_reasoning kwarg: true
+0.17.681.007 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.17.681.993 I srv  server_run_i: model loaded
+0.17.688.186 I srv  server_on_li: listening on http://127.0.0.1:8095
+0.17.688.451 I srv  update_slots: all slots are idle
+0.18.383.809 I srv  server_strea: conv_id= (empty=1)
+0.18.498.311 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.18.498.327 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.18.498.529 I srv  update_promp: updating prompt cache
+0.18.498.657 I srv   find_better:  - looking for better prompt, base f_keep = -1.000, f_sim = 0.000
+0.18.498.663 I srv        update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 34816 tokens, 8589934592 est)
+0.18.498.666 I srv  update_promp: prompt cache update took 0.13 ms
+0.18.498.949 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> logit-bias -> ?penalties -> ?dry -> ?top-n-sigma -> ?top-k -> ?typical -> ?top-p -> ?min-p -> ?xtc -> temp-ext -> greedy 
+0.18.498.973 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 0, top_p = 1.000, min_p = 0.000, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.18.498.977 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.18.499.397 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 34816, n_keep = 0, task.n_tokens = 32554
+0.18.499.603 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=24576 tab_n=2361600
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=49152 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=49152 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=49152 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=49152 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=49152 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=49152 tab_n=2361600
+0.22.920.661 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 1, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=73728 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=73728 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=73728 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=73728 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=73728 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=73728 tab_n=2361600
+0.23.868.648 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 2, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=98304 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=98304 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=98304 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=98304 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=98304 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=98304 tab_n=2361600
+0.24.784.806 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 3, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+0.25.467.769 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 4, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=147456 tab_n=2361600
+0.26.498.449 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 5, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=172032 tab_n=2361600
+0.27.647.180 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 6, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=2361600
+0.28.420.501 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 7, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=65536 tab_n=787200
+0.29.902.424 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2048, progress = 0.06, t =  11.40 s / 179.61 tokens per second
+0.29.902.433 I slot   operator(): id  0 | task 0 | cached n_tokens = 2048, memory_seq_rm [2048, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=221184 tab_n=2361600
+0.30.008.805 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 8, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=245760 tab_n=2361600
+0.30.867.816 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 9, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=270336 tab_n=2361600
+0.32.133.116 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 10, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=294912 tab_n=2361600
+0.33.341.551 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 11, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=319488 tab_n=2361600
+0.34.172.492 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 12, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=344064 tab_n=2361600
+0.35.408.801 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 13, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=368640 tab_n=2361600
+0.36.580.216 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 14, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=2361600
+0.37.407.326 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 15, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=131072 tab_n=787200
+0.38.875.261 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   4096, progress = 0.13, t =  20.38 s / 201.02 tokens per second
+0.38.875.268 I slot   operator(): id  0 | task 0 | cached n_tokens = 4096, memory_seq_rm [4096, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=417792 tab_n=2361600
+0.38.955.839 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 16, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=442368 tab_n=2361600
+0.39.746.275 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 17, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=466944 tab_n=2361600
+0.40.969.077 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 18, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=491520 tab_n=2361600
+0.42.231.360 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 19, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=516096 tab_n=2361600
+0.43.025.829 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 20, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=540672 tab_n=2361600
+0.44.291.685 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 21, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=565248 tab_n=2361600
+0.45.506.550 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 22, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=2361600
+0.46.336.537 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 23, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=196608 tab_n=787200
+0.47.846.922 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   6144, progress = 0.19, t =  29.35 s / 209.35 tokens per second
+0.47.846.929 I slot   operator(): id  0 | task 0 | cached n_tokens = 6144, memory_seq_rm [6144, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=614400 tab_n=2361600
+0.47.937.474 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 24, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=638976 tab_n=2361600
+0.48.798.220 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 25, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=663552 tab_n=2361600
+0.50.063.768 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 26, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=688128 tab_n=2361600
+0.51.326.218 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 27, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=712704 tab_n=2361600
+0.52.202.185 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 28, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=737280 tab_n=2361600
+0.53.472.202 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 29, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=761856 tab_n=2361600
+0.54.726.549 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 30, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=2361600
+0.55.626.415 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 31, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=262144 tab_n=787200
+0.57.278.378 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   8192, progress = 0.25, t =  38.78 s / 211.25 tokens per second
+0.57.278.386 I slot   operator(): id  0 | task 0 | cached n_tokens = 8192, memory_seq_rm [8192, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=811008 tab_n=2361600
+0.57.374.605 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 32, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=835584 tab_n=2361600
+0.58.347.855 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 33, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=860160 tab_n=2361600
+0.59.641.960 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 34, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=884736 tab_n=2361600
+1.00.984.961 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 35, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=909312 tab_n=2361600
+1.01.858.782 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 36, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=933888 tab_n=2361600
+1.03.101.061 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 37, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=958464 tab_n=2361600
+1.04.456.300 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 38, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=2361600
+1.05.452.917 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 39, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=787200
+1.07.253.310 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  10240, progress = 0.31, t =  48.75 s / 210.03 tokens per second
+1.07.253.323 I slot   operator(): id  0 | task 0 | cached n_tokens = 10240, memory_seq_rm [10240, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1007616 tab_n=2361600
+1.07.358.039 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 40, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1032192 tab_n=2361600
+1.08.291.519 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 41, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1056768 tab_n=2361600
+1.09.686.107 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 42, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1081344 tab_n=2361600
+1.11.055.202 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 43, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1105920 tab_n=2361600
+1.11.986.282 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 44, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1130496 tab_n=2361600
+1.13.329.733 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 45, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1155072 tab_n=2361600
+1.14.673.316 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 46, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1179648 tab_n=2361600
+1.15.597.198 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 47, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=393216 tab_n=787200
+1.17.307.935 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  12288, progress = 0.38, t =  58.81 s / 208.95 tokens per second
+1.17.307.942 I slot   operator(): id  0 | task 0 | cached n_tokens = 12288, memory_seq_rm [12288, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1204224 tab_n=2361600
+1.17.406.429 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 48, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1228800 tab_n=2361600
+1.18.418.557 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 49, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1253376 tab_n=2361600
+1.19.818.837 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 50, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1277952 tab_n=2361600
+1.21.225.083 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 51, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1302528 tab_n=2361600
+1.22.194.356 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 52, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1327104 tab_n=2361600
+1.23.607.457 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 53, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1351680 tab_n=2361600
+1.25.040.484 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 54, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1376256 tab_n=2361600
+1.25.948.487 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 55, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=458752 tab_n=787200
+1.27.644.053 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  14336, progress = 0.44, t =  69.14 s / 207.33 tokens per second
+1.27.644.059 I slot   operator(): id  0 | task 0 | cached n_tokens = 14336, memory_seq_rm [14336, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1400832 tab_n=2361600
+1.27.730.025 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 56, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1425408 tab_n=2361600
+1.28.651.283 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 57, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1449984 tab_n=2361600
+1.30.061.158 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 58, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1474560 tab_n=2361600
+1.31.478.818 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 59, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1499136 tab_n=2361600
+1.32.453.541 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 60, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1523712 tab_n=2361600
+1.33.904.517 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 61, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1548288 tab_n=2361600
+1.35.339.999 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 62, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG attn dump: armed il=5 n_kv=16384 q_type=0 k_type=1
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1572864 tab_n=2361600
+1.36.368.588 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 63, n_diff = 0
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\kv16-16k\dump\l5_q.bin n=1179648 type=0 ne=[128,24,96,1] nb=[4,512,12288,1179648]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\kv16-16k\dump\l5_k.bin n=33554432 type=1 ne=[128,8,16384,1] nb=[2,256,2048,71303168]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\kv16-16k\dump\l5_v.bin n=33554432 type=1 ne=[128,8,16384,1] nb=[2,256,2048,71303168]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\kv16-16k\dump\l5_bias.bin n=9446400 type=0 ne=[1025,24,96,1] nb=[4,4100,98400,9446400]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\kv16-16k\dump\l5_index.bin n=6291456 type=26 ne=[16384,96,1,1] nb=[4,65536,6291456,6291456]
+DBG attn dump: C:\Users\kiash\inkling-500k\results\raw\kv16-16k\dump\l5_mask.bin n=3145728 type=1 ne=[16384,96,1,1] nb=[2,32768,3145728,3145728]
+DBG attn dump: done il=5 n_kv=16384 scale=0.088388
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=524288 tab_n=787200
+1.38.396.045 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  16384, progress = 0.50, t =  79.90 s / 205.06 tokens per second
+1.38.396.237 I slot   operator(): id  0 | task 0 | cached n_tokens = 16384, memory_seq_rm [16384, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1597440 tab_n=2361600
+1.38.497.525 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 64, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1622016 tab_n=2361600
+1.39.460.623 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 65, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1646592 tab_n=2361600
+1.40.861.401 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 66, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1671168 tab_n=2361600
+1.42.315.419 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 67, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1695744 tab_n=2361600
+1.43.327.193 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 68, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1720320 tab_n=2361600
+1.44.806.612 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 69, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1744896 tab_n=2361600
+1.46.287.652 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 70, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1769472 tab_n=2361600
+1.47.288.000 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 71, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=589824 tab_n=787200
+1.49.120.299 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  18432, progress = 0.57, t =  90.62 s / 203.40 tokens per second
+1.49.120.307 I slot   operator(): id  0 | task 0 | cached n_tokens = 18432, memory_seq_rm [18432, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1794048 tab_n=2361600
+1.49.217.365 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 72, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1818624 tab_n=2361600
+1.50.242.654 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 73, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1843200 tab_n=2361600
+1.51.767.081 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 74, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1867776 tab_n=2361600
+1.53.287.589 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 75, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1892352 tab_n=2361600
+1.54.314.457 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 76, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1916928 tab_n=2361600
+1.55.868.065 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 77, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1941504 tab_n=2361600
+1.57.418.258 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 78, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1966080 tab_n=2361600
+1.58.483.703 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 79, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=655360 tab_n=787200
+2.00.359.452 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  20480, progress = 0.63, t = 101.86 s / 201.06 tokens per second
+2.00.359.460 I slot   operator(): id  0 | task 0 | cached n_tokens = 20480, memory_seq_rm [20480, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=1990656 tab_n=2361600
+2.00.458.945 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 80, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2015232 tab_n=2361600
+2.01.538.458 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 81, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2039808 tab_n=2361600
+2.03.047.593 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 82, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2064384 tab_n=2361600
+2.04.591.784 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 83, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2088960 tab_n=2361600
+2.05.655.528 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 84, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2113536 tab_n=2361600
+2.07.146.232 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 85, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2138112 tab_n=2361600
+2.08.686.553 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 86, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2162688 tab_n=2361600
+2.09.776.603 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 87, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=720896 tab_n=787200
+2.11.940.860 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  22528, progress = 0.69, t = 113.44 s / 198.59 tokens per second
+2.11.940.869 I slot   operator(): id  0 | task 0 | cached n_tokens = 22528, memory_seq_rm [22528, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2187264 tab_n=2361600
+2.12.038.954 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 88, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2211840 tab_n=2361600
+2.13.147.364 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 89, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2236416 tab_n=2361600
+2.14.830.023 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 90, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2260992 tab_n=2361600
+2.16.507.423 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 91, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2285568 tab_n=2361600
+2.17.632.006 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 92, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2310144 tab_n=2361600
+2.19.260.674 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 93, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2334720 tab_n=2361600
+2.20.892.792 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 94, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2359296 tab_n=2361600
+2.22.015.500 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 95, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=786432 tab_n=787200
+2.23.966.459 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  24576, progress = 0.75, t = 125.47 s / 195.88 tokens per second
+2.23.966.466 I slot   operator(): id  0 | task 0 | cached n_tokens = 24576, memory_seq_rm [24576, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2383872 tab_n=2361600
+2.24.063.784 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 96, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2408448 tab_n=2361600
+2.25.186.902 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 97, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2433024 tab_n=2361600
+2.26.805.670 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 98, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2457600 tab_n=2361600
+2.28.443.009 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 99, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2482176 tab_n=2361600
+2.29.559.355 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 100, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2506752 tab_n=2361600
+2.31.175.055 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 101, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2531328 tab_n=2361600
+2.32.811.862 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 102, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2555904 tab_n=2361600
+2.33.901.136 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 103, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=851968 tab_n=787200
+2.35.939.868 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  26624, progress = 0.82, t = 137.44 s / 193.71 tokens per second
+2.35.939.875 I slot   operator(): id  0 | task 0 | cached n_tokens = 26624, memory_seq_rm [26624, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2580480 tab_n=2361600
+2.36.039.378 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 104, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2605056 tab_n=2361600
+2.37.170.955 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 105, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2629632 tab_n=2361600
+2.38.886.408 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 106, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2654208 tab_n=2361600
+2.40.587.014 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 107, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2678784 tab_n=2361600
+2.41.725.776 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 108, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2703360 tab_n=2361600
+2.43.445.996 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 109, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2727936 tab_n=2361600
+2.45.113.699 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 110, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2752512 tab_n=2361600
+2.46.287.654 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 111, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=917504 tab_n=787200
+2.48.420.965 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  28672, progress = 0.88, t = 149.92 s / 191.25 tokens per second
+2.48.420.977 I slot   operator(): id  0 | task 0 | cached n_tokens = 28672, memory_seq_rm [28672, end)
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2777088 tab_n=2361600
+2.48.524.463 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 112, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2801664 tab_n=2361600
+2.49.702.294 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 113, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2826240 tab_n=2361600
+2.51.488.580 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 114, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2850816 tab_n=2361600
+2.53.097.889 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 115, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2875392 tab_n=2361600
+2.54.194.592 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 116, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2899968 tab_n=2361600
+2.55.814.052 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 117, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2924544 tab_n=2361600
+2.57.437.970 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 118, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2949120 tab_n=2361600
+2.58.560.303 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 119, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=40960 tab_n=787200
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=983040 tab_n=787200
+3.00.531.157 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =  30720, progress = 0.94, t = 162.03 s / 189.60 tokens per second
+3.00.531.166 I slot   operator(): id  0 | task 0 | cached n_tokens = 30720, memory_seq_rm [30720, end)
+3.00.541.413 I slot init_sampler: id  0 | task 0 | init sampler, took 4.64 ms, tokens: text = 32554, total = 32554
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2973696 tab_n=2361600
+3.00.644.817 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 120, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=2998272 tab_n=2361600
+3.01.756.537 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 121, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3022848 tab_n=2361600
+3.03.416.146 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 122, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3047424 tab_n=2361600
+3.05.076.088 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 123, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3072000 tab_n=2361600
+3.06.198.112 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 124, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3096576 tab_n=2361600
+3.07.858.093 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 125, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3121152 tab_n=2361600
+3.09.533.074 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 126, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=122880 tab_n=2361600
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=3145728 tab_n=2361600
+3.10.678.458 I sched_graph_realloc: graph reallocation: nodes = 1191 (changed = 0), splits = 14, n_same = 127, n_diff = 0
+DBG bias il=0 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12800 tab_n=246000
+DBG bias il=1 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12800 tab_n=246000
+DBG bias il=2 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12800 tab_n=246000
+DBG bias il=3 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12800 tab_n=246000
+DBG bias il=4 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=12800 tab_n=246000
+DBG bias il=5 dev=Vulkan0 type=1 offload_kqv=1 supports=1 idx_n=327680 tab_n=246000
+3.11.439.081 I slot print_timing: id  0 | task 0 | prompt eval time =  172939.42 ms / 32554 tokens (    5.31 ms per token,   188.24 tokens per second)
+3.11.439.090 I slot print_timing: id  0 | task 0 |        eval time =       0.00 ms /     1 tokens (    0.00 ms per token,     0.00 tokens per second)
+3.11.439.092 I slot print_timing: id  0 | task

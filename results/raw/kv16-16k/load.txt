@@ -1,0 +1,5 @@
+tag=kv16-16k ctx=34816 n_cpu_moe=10 ubatch=96 dump_layer=5 kv=f16/f16 prelude_only=True
+ready_s=18.21
+expected_tokens=32554
+completion_ok tokens=1
+dump_ok=True dump_s=191.5

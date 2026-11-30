@@ -3535,3 +3535,76 @@ free either way.
 
 Doc: `docs/qsa-port.md`. Raw: `results/raw/qsa-oracle/qsa-oracle-128k.txt`. Analyzer:
 `rust-engine/src/bin/attn-qsa-oracle.rs`. Self-check: per-head 25.37% -> 2.03%.
+
+## 2026-11-29 - Flint ports: WHT KV measured on f16, 128x64 tile answer, routing-bias estimate
+
+Source read at flint@e407bae and maya-ik2-8gb@69e08ee. Full report: `docs/ports-flint.md`.
+
+**WHT KV: real, and the equal-byte win is 20%.** The old 128K dump is q4_0, so
+q4_0 re-quantisation is exactly on-grid (0.000%) and any rotation looks like
+added error; it cannot answer this. New dump `results/raw/kv16-16k`: layer 5,
+**f16 K/V**, 16,384 keys, 96 queries, prelude-only, 191.5 s on the card.
+Analyzer `rust-engine/src/bin/attn-wht.rs`, 18 configs, CPU. Reference = dense
+attention over f16 K/V with the real Q, bias table, index and mask; 2,304
+query-head pairs.
+
+| K/V | B/head | bpw | mean err | cos |
+|---|---:|---:|---:|---:|
+| q4_0 direct | 72 | 4.500 | 5.258% | 0.997905 |
+| WHT + q4_0 grid, blk32 | 72 | 4.500 | **4.191%** | **0.998587** |
+| WHT + q4_0 grid, per-head | 66 | 4.125 | 5.036% | 0.997956 |
+| WHT + /7 grid, per-head (Flint) | 66 | 4.125 | 5.878% | 0.997183 |
+| per-head, no rotation | 66 | 4.125 | 8.291% | 0.994726 |
+| q3 WHT blk32 | 56 | 3.500 | 11.343% | 0.990027 |
+| q3 WHT per-head | 50 | 3.125 | 13.905% | 0.985584 |
+| q2 WHT per-head | 34 | 2.125 | 50.478% | 0.854235 |
+| K8 WHT + V4 WHT | 130 | 6.125 | 3.108% | 0.999057 |
+
+- Rotation at the **existing 20 B block** is a drop-in: -20.3% one-layer
+  output error, zero bytes, zero format change. Take this first.
+- Flint's per-head scale is unlocked by rotation (8.29% -> 5.04% with our /8
+  grid), and is a Pareto win: 8.3% fewer bytes **and** 4.2% lower error.
+- Flint's `/7` grid is worse than our q4_0 `/8`-with-clipping after rotation
+  (5.88% vs 5.04%). Port the rotation, keep our quantiser.
+- 3-bit: 3.5 bpw = 11.34%, 3.125 = 13.91%, i.e. 2.2-2.6x q4_0's error for
+  30-37.5% fewer bytes (1.4-1.7 GB/token at 500K). Needs a 32K PPL gate.
+  q2 is dead (50-60%, cos 0.85).
+- Survey correction: Flint's "PPL 2.0993 vs 2.0715, equal bytes" is K8V4
+  (INT8 K + WHT4 V) against BF16, not K4V4 against q4_0.
+
+**Instrument bug found.** The existing attn-readsel/select2/kvrep/ports tools
+dequantise q4_0 as 2j/2j+1. llama.cpp is j/j+16 (`dequantize_row_q4_0`, and
+the Vulkan `dequant_q4_0.comp`). That permutes the 128 head dims on K and V
+but not Q, so their dense reference is self-consistent but their q.k mass and
+selection statistics are computed on a scrambled dot product. Re-run those
+gates before relying on absolute mass numbers.
+
+**128x64 prefill tile: our prepared kernel is not that shape, and the tile is
+not a recompile.** `attn_prefill2.comp` fixes BQ = (WG/16)*QPT = 32 or 64;
+max tile 64x64. Closest compiled variant: `attn_prefill2_q4d1` (QPT=4, BK=64,
+DEQ=1), with `q4d1k2` as its ILP twin. A literal 128x64 is new: QPT=8 pushes
+~168 live floats/lane into the register wall QPT=4 already sits on; WG=512 is
+1 WG/CU. Flint's 1.18x comes from mma's 16 rows/warp amortising the K unpack;
+our 16-lane cluster covers 4 rows. The 9-variant sweep already spans the real
+trade (QPT4 vs 2, BK64 vs 128, KEYS2). Bench:
+`powershell -File scripts\bench-prefill-attn2.ps1 -Run -Shapes 16k,128k,475k -Force`
+(stale `.gpu-owner-*` markers make -Force necessary on a free card; check
+processes first). Gate: if q4d1 beats q2d1 the query-reuse term has a case;
+if q2d1 wins, Flint's tile shape is the wrong lever here.
+
+**Routing bias: second-order, after pin calibration.** maya learns p[layer]
+[expert] as an EWMA (alpha 0.05) of the router's top-8 picks per visit, ranks
+admission by p * 1/d (d = visits to that layer's next use), and adds 0.1 to
+the *sigmoid score* of resident experts before top-8. The gate weights are the
+unbiased sigmoids of the picks, so a forced pick gets its own small weight;
+the bias applies to decode and verify rows, not prompt prefill. Their 0.1
+costs KL 0.001-0.009 on code but 0.030 on prose, above our 0.01 gate.
+Our sampled 500K is 93.3% / 60.7 MB per token because the pin came from a 32K
+greedy trace, not because the policy is wrong. Calibrating the pin on a
+sampled trace is free and should recover most of 93.3 -> 98.5% (60.7 -> 16.6
+MB, -3.47 ms). The bias itself is worth ~15-25 MB/token (1.2-2.0 ms) at a beta
+small enough for the KL gate: 0.4-1% of the current 320 ms token, 2-3% of a
+future 65 ms token. Not the attention lever.
+
+Next: port the zero-byte rotation into the engine KV write and Q/output path;
+run the 32K PPL/NIAH gate; then decide per-head 4.125 vs the 3.5 bpw PPL run.

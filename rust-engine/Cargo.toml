@@ -85,6 +85,14 @@ name = "attn-select2"
 path = "src/bin/attn-select2.rs"
 
 [[bin]]
+name = "attn-ports"
+path = "src/bin/attn-ports.rs"
+
+[[bin]]
+name = "attn-wht"
+path = "src/bin/attn-wht.rs"
+
+[[bin]]
 name = "nvfp4-bench"
 path = "src/bin/nvfp4-bench.rs"
 

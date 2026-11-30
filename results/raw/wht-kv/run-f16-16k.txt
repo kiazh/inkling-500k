@@ -1,0 +1,22 @@
+dump: il=5 nt=96 n_kv=16384 valid_max=16160 scale=0.088388346 kv=f16 pairs=2304
+reference pass (f16 K/V) ...
+reference done
+  q4_0 direct                            err  5.258%  cos 0.997905  K 72.000 B  V 72.000 B  [1s]
+  q4 WHT head (Flint K4V4)               err  5.878%  cos 0.997183  K 66.000 B  V 66.000 B  [1s]
+  q4 WHT blk32 (same bytes as q4_0)      err  4.687%  cos 0.998204  K 72.000 B  V 72.000 B  [1s]
+  q4 direct head                         err  8.291%  cos 0.994726  K 66.000 B  V 66.000 B  [2s]
+  q4 WHT K only (V q4_0)                 err  5.831%  cos 0.997273  K 66.000 B  V 72.000 B  [2s]
+  q4 WHT V only (K q4_0)                 err  5.309%  cos 0.997826  K 72.000 B  V 66.000 B  [2s]
+  q4 WHT blk32 q4_0 grid                 err  4.191%  cos 0.998587  K 72.000 B  V 72.000 B  [2s]
+  q4 WHT head q4_0 grid                  err  5.036%  cos 0.997956  K 66.000 B  V 66.000 B  [1s]
+  q4 WHT blk32 signed                    err  4.717%  cos 0.998156  K 72.000 B  V 72.000 B  [1s]
+  q4 WHT head signed                     err  5.694%  cos 0.997343  K 66.000 B  V 66.000 B  [2s]
+  q3 WHT blk32                           err 11.343%  cos 0.990027  K 56.000 B  V 56.000 B  [2s]
+  K4 WHT blk32 + V3 WHT blk32            err  7.463%  cos 0.995332  K 72.000 B  V 56.000 B  [2s]
+  K4 WHT head + V3 WHT head              err  9.120%  cos 0.993110  K 66.000 B  V 50.000 B  [2s]
+  q3 WHT head                            err 13.905%  cos 0.985583  K 50.000 B  V 50.000 B  [2s]
+  q3 direct head                         err 20.910%  cos 0.971602  K 50.000 B  V 50.000 B  [2s]
+  q2 WHT head                            err 50.478%  cos 0.854235  K 34.000 B  V 34.000 B  [1s]
+  q2 direct head                         err 59.929%  cos 0.795115  K 34.000 B  V 34.000 B  [1s]
+  K8 WHT + V4 WHT (Flint K8V4)           err  3.108%  cos 0.999057  K 130.000 B  V 66.000 B  [1s]
+wrote ..\results\raw\wht-kv/wht-f16.csv
