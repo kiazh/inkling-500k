@@ -338,3 +338,26 @@ against 42 MB/token in the m=1 baseline, i.e. **4.2x the host-store traffic**,
 plus 4x the 96 expert GEMVs. At the baseline's effective cold rate this is the
 dominant term in the 457.5 ms pass. That is the per-row slot schedule thrashing
 the 26-slot tail; the union kernel (one lookup/visit) removes it.
+
+## 10. Stage run 3: visit-major scan and the visit-0 table
+
+`stage3.log` (one pass, `--spec-stage`): the same-input reference is now fixed
+and the pass reports `pass p50 448.6 ms`, `history repair 1.23 ms`,
+`expert cold 61.1 MB/pass`, `dispatch 3544 barrier 2979 copy 2310`. The final
+logit rows differ from m=1 by `row0 max_abs 1.025e1 cos 0.9487`, row1 8.88 /
+0.9443, row2 7.78 / 0.9707, row3 8.09 / 0.9623. The first reported divergence
+was `visit 1 dnorm row 0 1.925`.
+
+That scan was buffer-major: dnorm is buffer 0, so it reported visit 1/dnorm
+before ever testing visit 0's dattn. `dump_report` now scans visit-major and
+prints a visit-0 table of all nine buffers and all four rows against the m=1
+reference (`visit 0 vs m=1: dnorm/0 ... dattn/0 ... prev/3 ...`). One run names
+the visit-0 dattn/prev numbers.
+
+Reading the cold difference: both logs have the identical bank plan (pin
+3.56 GB, tail 26/layer, same 24 expert-byte counts). g1 averaged 177.3 MB/pass
+over 63 advancing positions; stage3 is one fresh pass (25 misses/evictions,
+61.1 MB). The pass times are 442.8 vs 448.6 ms, a 1.3% difference, so the 3x
+cold difference does **not** explain the 443 ms. The +5.8 ms in stage3 is the
+`--spec-stage` dump copies (2310 copies in the pass, including 432 dump
+copies). The 443 ms is in the kernels/dispatches, not the host cold.
