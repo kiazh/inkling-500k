@@ -7503,3 +7503,19 @@ Running now: 500K f022 speed on srv30 with fast control (the first 500K token on
 sparse arm). Queued behind it: the disjoint fit dump and the 500K product QA at 0.055
 (0.581 GB read). If 0.055 fails at 500K, the fallback is the 0.22 product QA, which the 16K
 gate now supports.
+## Overnight - sparse 22% at 500K is speed-negative: 82 ms / 11.8 tok/s vs 57 dense [M]
+
+srv30, fast control, default bank, 3 questions x 64: **p50 82 ms, p95 84, 11.80 tok/s**;
+sel setup 2.4 s (4 fit-cache hits), frac 0.22. The 16K QA of the same arm is 9/10, but the
+arm does not pay for itself: the clean dense token is 56-57 ms, so the selector adds ~25 ms.
+
+This corrects the plan's 07:35 ledger: that "-15 ms" sparse row was against a contended
+99 ms dense; the clean comparison reverses it. The plan's stage-1 kernel measured 0.78 ms/visit
+read + 4.4 ms scan = 11.1 ms attention; the engine path is 3-4x that, so the gap is the
+wiring/kernel, not the bytes. Note the log still prints the full dense score plane
+(`scores 48.0 MB, blocks 1954, chunks 62`) with the selector on, which is consistent with the
+selector running on top of a full dense score pass - zero read saving. Inspecting that path
+next; sparse is not the 50 lever until it actually skips the dense score read.
+
+Raw: results/raw/sel-500k/f022.* (exit 0 in 51.4 s; 2932 dispatch / 1671 barrier per token,
+vs dense 2912 / 1675).
