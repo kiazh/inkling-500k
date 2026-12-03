@@ -7097,3 +7097,15 @@ QA at 3 seeds: 22/30 vs dense 24/30 (-2), below the per-run 10/10 gate, so the f
 stays opt-in (`INKLING_FAST_FFNCTRL=1`), not the default. The fused attention is confirmed
 dead at 20/30. This is the first measured tok/s increase of the project (13.0 -> 16.5 at
 the same bank). Raw: results/raw/speed-500k/, results/raw/speed-qa3/.
+## Overnight (Dec 3-4) - V-only top-union measured: the mean passes, the exact arm tail does not [M]
+
+`attn-refine` PHASE=eval, 128K dump, FGRID 0.30..0.63:
+- exact top-f, f=0.30: union 51.40%, out_err **0.930%**, cos 0.99988, p99 **13.31**, worst 52.91.
+  Mean passes the 1.5% gate; p99/worst fail the tail gate by 2.7x/6.6x. Exact top-f alone is
+  not a candidate.
+- pq88w + chunk-100 V, f=0.30: union 50.76%, out_err **0.709%**, cos 0.99996, p99 2.876,
+  worst 4.549 - passes the tail gate. Bytes (72 + 72*0.508) B/key = 3.48 GB with the 72 B cell.
+  K stays full, so the score path is bit-exact; only V is selected.
+The open question is speed, not quality: the 50% density gather measures ~105 GB/s vs the
+dense 241 GB/s, so reading half the V bytes at half the rate may be a wash. The subagent
+reports and the 50%-density gather benchmark decide it. Raw: results/raw/refine/exact-high.*.
