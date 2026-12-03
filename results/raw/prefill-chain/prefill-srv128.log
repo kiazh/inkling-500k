@@ -1,0 +1,30 @@
+KV basis: 0 (none, default q4)
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+GGUF: C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+  real token ids: 499995 (first 371 last 13)
+loading 24 layer specs ...
+  FFN weights: 7.56 GB, streamed per layer mode
+  weights+layer buffers ready in 2.72 s
+  device memory in use: 6.74 GB
+
+== chunk 0: 16384 tokens through 24 layer(s) ==
+  GPU sum 50806.8 ms, wall 67801.5 ms (242 tok/s wall for this chain)
+  48-slot checkpoint: 44 slots, 730.31 MB in 4096.4 ms
+  ring boundary blk.0 8 queries @ 16376: max_abs=2.050e-5 cos=1.000000000  PASS
+  48-slot checkpoint reloaded in 1166.3 ms
+  chunk 1: 16384 tokens, GPU 59112.3 ms, wall 75099.6 ms (218 tok/s)
+  chunk 2: 16384 tokens, GPU 67016.4 ms, wall 85637.3 ms (191 tok/s)
+  chunk 3: 16384 tokens, GPU 75765.2 ms, wall 94250.1 ms (174 tok/s)
+  chunk 4: 16384 tokens, GPU 83626.1 ms, wall 102254.1 ms (160 tok/s)
+  chunk 5: 16384 tokens, GPU 93755.0 ms, wall 111920.5 ms (146 tok/s)
+  chunk 6: 16384 tokens, GPU 101567.3 ms, wall 124922.6 ms (131 tok/s)
+  chunk 7: 16384 tokens, GPU 117998.8 ms, wall 150950.2 ms (109 tok/s)
+  checkpoint c7: 730.15 MB in 5224.2 ms
+
+== 8 chunks, 131072 tokens: wall 812836.0 ms = 161.3 tok/s (GPU sum 649648.0 ms) ==

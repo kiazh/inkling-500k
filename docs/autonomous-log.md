@@ -7779,3 +7779,11 @@ then the srv30/srv31 500K A/B.
   16K checkpoint packed at 97.10 B; the 16K QA is staged (3 seeds, >=9/10).
 - A 128K prefill + the same 16K-fixture questions is running: the discriminator between context,
   q4 KV and the v2 prefill.
+## Overnight wake 5 addendum - 128K is 8/10; the corruption starts there [M]
+
+The v2 128K prefill + the same 16K fixture scores **8/10** (gate >=9), and the answer already
+shows name corruption ("Prince Andrew BolAndrew bolbolkonski", "Vicomte Hippoly hippolyte").
+The context curve is now 16K **10/10**, 128K **8/10**, 500K **0/10**. The old prefill at 128K
+(`INKLING_ATTN_V2=0`, tag srv128o) is running with the same fixture to separate the v2 prefill
+from the context/q4-KV cause. Raw: results/raw/qa-500k/srv128-16k.md,
+results/raw/prefill-chain/prefill-srv128.log.
