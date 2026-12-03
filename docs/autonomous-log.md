@@ -7869,3 +7869,8 @@ without the quality cost; its 16K gate is blocked on the s41 save/load contract.
 The 500K product gap is 3 points on the 16K fixture (6 vs 9) and much larger on the 20Q (4/20 vs
 18/20). The levers are the K9/V40 lower-error containers (the K9 engine is 0/10) and the flat
 softmax (top-1 3.5%, ~130 effective keys); the q4 does not grow with N.
+## Overnight - K9 fix2: 5/10 (from 1/10); improving, still below the gate [M]
+
+The K9 engine QA on the clean old 16K prefill is **5/10** (was 1/10 after fix1). The answers are
+coherent but the retrieval fails; the K9 read path is partially fixed. The q4 control on the same
+prefill is 10/10. The K9 remains unshippable; the dump-gate 5.501 is still not achieved in-engine.
