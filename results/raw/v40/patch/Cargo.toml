@@ -1,0 +1,11 @@
+[package]
+name = "v40-check"
+version = "0.0.1"
+edition = "2021"
+
+[[bin]]
+name = "v40-test"
+path = "v40-test.rs"
+
+[profile.release]
+opt-level = 3

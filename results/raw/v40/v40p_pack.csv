@@ -1,0 +1,31 @@
+tag,arm,k_bytes,v_bytes,split,mean,cos,p90,p99,worst,note
+V40 round-trip,V-only,72.000,40.0950,odd,3.90591,0.9986672,7.63543,16.34006,27.77744,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,V-only,72.000,40.0950,even,3.32071,0.9986672,6.06653,16.49687,19.49978,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,V-only,72.000,40.0950,all,3.61331,0.9986672,6.66500,16.36115,27.77744,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,joint,72.000,40.0950,odd,6.42441,0.9969574,13.10889,20.78519,41.48257,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,joint,72.000,40.0950,even,6.00511,0.9969574,11.92353,23.02501,44.57487,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,joint,72.000,40.0950,all,6.21476,0.9969574,12.60308,22.00258,44.57487,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 nearest (append),V-only,72.000,40.0950,odd,6.76829,0.9968048,13.17750,22.70749,26.79058,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),V-only,72.000,40.0950,even,5.99192,0.9968048,10.92881,21.14656,27.02220,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),V-only,72.000,40.0950,all,6.38011,0.9968048,11.99041,22.65560,27.02220,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),joint,72.000,40.0950,odd,8.34149,0.9953187,16.47992,24.70941,42.60289,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),joint,72.000,40.0950,even,7.70098,0.9953187,14.56468,26.11031,46.10911,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),joint,72.000,40.0950,all,8.02123,0.9953187,15.25574,25.22826,46.10911,same tables, nearest-level codes = what the append kernel writes
+V40 cd6 (append),V-only,72.000,40.0950,odd,4.51112,0.9982726,9.62811,19.25581,26.21534,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),V-only,72.000,40.0950,even,3.90005,0.9982726,7.56388,18.01427,22.46477,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),V-only,72.000,40.0950,all,4.20558,0.9982726,8.51982,18.30068,26.21534,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),joint,72.000,40.0950,odd,6.76947,0.9966244,14.09965,22.51318,41.82493,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),joint,72.000,40.0950,even,6.31871,0.9966244,12.70735,24.43101,44.62094,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),joint,72.000,40.0950,all,6.54409,0.9966244,13.32429,23.49443,44.62094,nearest init + 6 CD sweeps, final tables
+V40 cd12 (append),V-only,72.000,40.0950,odd,4.52999,0.9982440,9.91737,19.25636,27.01749,nearest init + 12 CD sweeps, final tables
+V40 cd12 (append),V-only,72.000,40.0950,even,3.90326,0.9982440,7.60071,17.80889,22.43921,nearest init + 12 CD sweeps, final tables
+V40 cd12 (append),V-only,72.000,40.0950,all,4.21663,0.9982440,8.59007,18.42746,27.01749,nearest init + 12 CD sweeps, final tables
+V40 cd12 (append),joint,72.000,40.0950,odd,6.80136,0.9965897,14.09211,23.19975,41.77121,nearest init + 12 CD sweeps, final tables
+V40 cd12 (append),joint,72.000,40.0950,even,6.33245,0.9965897,12.63871,24.52818,44.59990,nearest init + 12 CD sweeps, final tables
+V40 cd12 (append),joint,72.000,40.0950,all,6.56690,0.9965897,13.34554,23.89873,44.59990,nearest init + 12 CD sweeps, final tables
+V40 cd24 (append),V-only,72.000,40.0950,odd,4.53627,0.9982383,9.78419,19.25635,27.02387,nearest init + 24 CD sweeps, final tables
+V40 cd24 (append),V-only,72.000,40.0950,even,3.90658,0.9982383,7.59733,17.80937,22.37696,nearest init + 24 CD sweeps, final tables
+V40 cd24 (append),V-only,72.000,40.0950,all,4.22142,0.9982383,8.68181,18.39734,27.02387,nearest init + 24 CD sweeps, final tables
+V40 cd24 (append),joint,72.000,40.0950,odd,6.80768,0.9965844,13.98546,23.19984,41.77930,nearest init + 24 CD sweeps, final tables
+V40 cd24 (append),joint,72.000,40.0950,even,6.33688,0.9965844,12.65910,24.59147,44.59818,nearest init + 24 CD sweeps, final tables
+V40 cd24 (append),joint,72.000,40.0950,all,6.57228,0.9965844,13.31845,23.92650,44.59818,nearest init + 24 CD sweeps, final tables

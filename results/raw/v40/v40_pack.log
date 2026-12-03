@@ -1,0 +1,40 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [0.8s]
+alloc string 33233222 -> per-head bits [3, 3, 2, 3, 3, 2, 2, 2]; codes 40.000 B/key/head; rows [48, 48, 32, 48, 48, 32, 32, 32] B
+  kv0 3bit  recon 12.690%  cond(A)  10.11  |A-I|/|A| 1.119  [10s]
+  kv1 3bit  recon 14.474%  cond(A)   4.14  |A-I|/|A| 1.124  [19s]
+  kv2 2bit  recon 27.147%  cond(A)   5.85  |A-I|/|A| 1.196  [24s]
+  kv3 3bit  recon 15.469%  cond(A)   2.88  |A-I|/|A| 1.118  [34s]
+  kv4 3bit  recon 14.398%  cond(A)   3.85  |A-I|/|A| 1.112  [44s]
+  kv5 2bit  recon 28.190%  cond(A)   9.30  |A-I|/|A| 1.186  [49s]
+  kv6 2bit  recon 28.546%  cond(A)   9.74  |A-I|/|A| 1.171  [54s]
+  kv7 2bit  recon 23.708%  cond(A)   7.89  |A-I|/|A| 1.181  [60s]
+
+container results/raw/v40\v40-16k-l5.bin  6240448 B = 5171200 codes + 12288 level tables + 264192 decode (A,b) + 792576 replay decoders + 128 record headers + 64 file header  [60s]
+  KV bytes: codes 40.000000 + levels 0.095050 = 40.095050 B/key/head at 16160 keys; at 500,114 keys 40.003071 B/key/head
+  decode side 32.2 KiB/head read by the reduce = 19.02 MB/token; replay 96.8 KiB/head read by the append = 57.07 MB/token
+  whole blob 48.270792 B/key/head at 16160 keys (all tables included, for reference only)
+  code round-trip: 8/8 heads bit-exact
+
+== V-only and joint, fit on 48 even, test on 48 odd (1152 rows) ==
+  V40 round-trip         V-only odd   3.555%  cos 0.998775  p90   7.54  p99  16.34  worst  28.00  | all  3.252  even  2.948
+
+  V40 round-trip         joint  odd   6.153%  cos 0.997093  p90  13.00  p99  20.34  worst  41.75  | all  5.941  even  5.728
+
+  V40 nearest (append)   V-only odd   6.607%  cos 0.996875  p90  12.75  p99  22.58  worst  27.11  | all  6.215  even  5.823
+
+  V40 nearest (append)   joint  odd   8.227%  cos 0.995361  p90  16.41  p99  25.06  worst  42.75  | all  7.896  even  7.564
+
+  V40 cd6 (append)       V-only odd   3.971%  cos 0.998552  p90   7.92  p99  17.85  worst  26.03  | all  3.668  even  3.366
+
+  V40 cd6 (append)       joint  odd   6.400%  cos 0.996894  p90  13.53  p99  22.24  worst  41.84  | all  6.181  even  5.963
+
+== gates (odd split; V-only on all 96 as the brief quotes it) ==
+  V-only <= 3.4 (all-96)         3.2515  PASS  (margin +0.1485)
+  joint mean <= 6.2              6.1532  PASS  (margin +0.0468)
+  joint p99 <= 21.2             20.3437  PASS  (margin +0.8563)
+  joint worst <= 41.8           41.7514  PASS  (margin +0.0486)
+  bytes <= 40.063 @500K         40.0031  PASS  (margin +0.0599)
+  bytes @16K (info)  40.0950  vs 40.063 (table amortised over 32x fewer keys)
+  ALL PASS
+
+wrote results/raw/v40\v40_pack.csv  total 78s

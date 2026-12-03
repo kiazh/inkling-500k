@@ -1,0 +1,48 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [0.8s]
+alloc string 33233222 -> per-head bits [3, 3, 2, 3, 3, 2, 2, 2]; codes 40.000 B/key/head; rows [48, 48, 32, 48, 48, 32, 32, 32] B
+  kv0 3bit  recon 12.882%  cond(A)   7.54  |A-I|/|A| 1.118  [8s]
+  kv1 3bit  recon 14.541%  cond(A)   3.81  |A-I|/|A| 1.122  [15s]
+  kv2 2bit  recon 27.085%  cond(A)   5.58  |A-I|/|A| 1.196  [18s]
+  kv3 3bit  recon 15.700%  cond(A)   2.63  |A-I|/|A| 1.116  [25s]
+  kv4 3bit  recon 14.637%  cond(A)   3.30  |A-I|/|A| 1.111  [32s]
+  kv5 2bit  recon 28.409%  cond(A)   8.41  |A-I|/|A| 1.186  [36s]
+  kv6 2bit  recon 28.568%  cond(A)   8.73  |A-I|/|A| 1.170  [40s]
+  kv7 2bit  recon 23.816%  cond(A)   7.11  |A-I|/|A| 1.180  [44s]
+
+container results/raw/v40\v40p-16k-l5.bin  5447872 B = 5171200 codes + 12288 level tables + 264192 decode (A,b) + 64 header  [45s]
+  KV bytes: codes 40.000000 + levels 0.095050 = 40.095050 B/key/head at 16160 keys; at 500,114 keys 1.295577 B/key/head
+  decode side (A,b) 264192 B = 32.2 KiB/head, read once per layer per token = 19.02 MB/token
+  whole blob 42.140099 B/key/head at 16160 keys (A,b included, for reference only)
+  code round-trip: 8/8 heads bit-exact
+
+== V-only and joint, fit on 48 even, test on 48 odd (1152 rows) ==
+  V40 round-trip         V-only odd   3.906%  cos 0.998667  p90   7.64  p99  16.34  worst  27.78  | all  3.613  even  3.321
+
+  V40 round-trip         joint  odd   6.424%  cos 0.996957  p90  13.11  p99  20.79  worst  41.48  | all  6.215  even  6.005
+
+  V40 nearest (append)   V-only odd   6.768%  cos 0.996805  p90  13.18  p99  22.71  worst  26.79  | all  6.380  even  5.992
+
+  V40 nearest (append)   joint  odd   8.341%  cos 0.995319  p90  16.48  p99  24.71  worst  42.60  | all  8.021  even  7.701
+
+  V40 cd6 (append)       V-only odd   4.511%  cos 0.998273  p90   9.63  p99  19.26  worst  26.22  | all  4.206  even  3.900
+
+  V40 cd6 (append)       joint  odd   6.769%  cos 0.996624  p90  14.10  p99  22.51  worst  41.82  | all  6.544  even  6.319
+
+  V40 cd12 (append)      V-only odd   4.530%  cos 0.998244  p90   9.92  p99  19.26  worst  27.02  | all  4.217  even  3.903
+
+  V40 cd12 (append)      joint  odd   6.801%  cos 0.996590  p90  14.09  p99  23.20  worst  41.77  | all  6.567  even  6.332
+
+  V40 cd24 (append)      V-only odd   4.536%  cos 0.998238  p90   9.78  p99  19.26  worst  27.02  | all  4.221  even  3.907
+
+  V40 cd24 (append)      joint  odd   6.808%  cos 0.996584  p90  13.99  p99  23.20  worst  41.78  | all  6.572  even  6.337
+
+== gates (odd split; V-only on all 96 as the brief quotes it) ==
+  V-only <= 3.4 (all-96)         3.6133  FAIL  (margin -0.2133)
+  joint mean <= 6.2              6.4244  FAIL  (margin -0.2244)
+  joint p99 <= 21.2             20.7852  PASS  (margin +0.4148)
+  joint worst <= 41.8           41.4826  PASS  (margin +0.3174)
+  bytes <= 40.063 @500K         40.0031  PASS  (margin +0.0599)
+  bytes @16K (info)  40.0950  vs 40.063 (table amortised over 32x fewer keys)
+  ALL FAIL
+
+wrote results/raw/v40\v40p_pack.csv  total 140s
