@@ -1,0 +1,100 @@
+// IQ1_S gate/up GEMV, pair-table union form. Body verbatim from iq1s_gemv_dyn_fast.comp; only x/y/slot indexing changes.
+#version 450
+
+// IQ1_S gate/up GEMV, dynamic expert id, 256 threads / 28 rows per workgroup.
+// x is staged in shared memory; threads for a row read 9 contiguous 52 B blocks.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer X { float x[]; };
+layout(binding = 3) writeonly buffer Y { float y[]; };
+layout(binding = 4) readonly buffer PT { uint pt[]; };
+layout(binding = 5) readonly buffer SL { uint slots[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride;
+} p;
+
+shared float xs[2304];
+shared float red[256];
+
+const float IQ1S_DELTA = 0.125;
+const uint ROWS_PER_WG = 28u;
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+
+float dot8(uvec2 gv, vec4 x0, vec4 x1) {
+    float a0 = float(s8(gv.x)) * x0.x + float(s8(gv.x >> 8u)) * x0.y;
+    float a1 = float(s8(gv.x >> 16u)) * x0.z + float(s8(gv.x >> 24u)) * x0.w;
+    float a2 = float(s8(gv.y)) * x1.x + float(s8(gv.y >> 8u)) * x1.y;
+    float a3 = float(s8(gv.y >> 16u)) * x1.z + float(s8(gv.y >> 24u)) * x1.w;
+    return (a0 + a1) + (a2 + a3);
+}
+
+float sum8(vec4 x0, vec4 x1) {
+    return (x0.x + x0.y + x0.z + x0.w) + (x1.x + x1.y + x1.z + x1.w);
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint gp = gl_WorkGroupID.x;
+    uint wg = gl_WorkGroupID.y;
+    for (uint i = tid; i < 2304u; i += 256u) {
+        xs[i] = x[(gp >> 3u) * p.x_stride + i];
+    }
+    barrier();
+
+    uint local_row = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row = wg * ROWS_PER_WG + local_row;
+    bool valid = local_row < ROWS_PER_WG && row < p.n_rows;
+    float acc = 0.0;
+    if (valid) {
+        uint grow = slots[pt[193u + gp]] * p.rows_per_expert + row;
+        uint base = (grow * p.n_blocks + b) * 13u;
+        float d = unpackHalf2x16(w[base]).x;
+        uint qh0 = w[base + 9u];
+        uint qh1 = w[base + 10u];
+        uint qh2 = w[base + 11u];
+        uint qh3 = w[base + 12u];
+        for (uint ib = 0u; ib < 8u; ++ib) {
+            uint qsw = w[base + 1u + ib];
+            uint qhw = ib < 2u ? qh0 : ib < 4u ? qh1 : ib < 6u ? qh2 : qh3;
+            uint qh = (qhw >> (16u * (ib & 1u))) & 0xFFFFu;
+            float dl = d * float(2u * ((qh >> 12u) & 7u) + 1u);
+            float delta = (qh & 0x8000u) != 0u ? -IQ1S_DELTA : IQ1S_DELTA;
+            float a = 0.0;
+            float sx = 0.0;
+            for (uint l = 0u; l < 4u; ++l) {
+                uint qs = (qsw >> (8u * l)) & 0xFFu;
+                uint idx = qs | (((qh >> (3u * l)) & 7u) << 8u);
+                uint lk = b * 32u + ib * 4u + l;
+                vec4 x0 = vec4(xs[lk * 8u], xs[lk * 8u + 1u], xs[lk * 8u + 2u], xs[lk * 8u + 3u]);
+                vec4 x1 = vec4(xs[lk * 8u + 4u], xs[lk * 8u + 5u], xs[lk * 8u + 6u], xs[lk * 8u + 7u]);
+                a += dot8(g[idx], x0, x1);
+                sx += sum8(x0, x1);
+            }
+            acc += dl * (a + delta * sx);
+        }
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid < ROWS_PER_WG) {
+        uint r = wg * ROWS_PER_WG + tid;
+        if (r < p.n_rows) {
+            float s = 0.0;
+            uint rb = tid * p.n_blocks;
+            for (uint i = 0u; i < p.n_blocks; ++i) {
+                s += red[rb + i];
+            }
+            y[gp * p.n_rows + r] = s;
+        }
+    }
+}

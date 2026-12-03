@@ -327,3 +327,37 @@ critical path, <= 60 ms for the pass).
 
 Built with `CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_BUILD_JOBS=1`, 0 errors
 (51 s cold, 27 s incremental).
+
+## Union coverage: IQ2_XS / IQ2_S / IQ1_S pair bodies
+
+The first union landing covered only gu type 16 (IQ2_XXS), i.e. 7 of 24 layers. Three more
+pair bodies are now copied verbatim from the shipped per-row kernels, with only the x/y/slot
+indexing changed (pair -> x row `pair>>3`, y `pair*n_rows`, weight
+`slots32[pair_dslot[pair]]`):
+
+| gu type | body | shape | note |
+|---|---|---|---|
+| 16 IQ2_XXS | `spec_gu_pair` | 128 thr, 28 rows/WG | already there |
+| 17 IQ2_XS | `spec_gu_pair_xs` | 512 thr, 112 rows/WG | new |
+| 19 IQ1_S | `spec_gu_pair_1s` | 256 thr, 28 rows/WG | new, no signs buffer |
+| else (22 IQ2_S) | `spec_gu_pair_s` | 512 thr, 112 rows/WG | new |
+
+`build_spec_union` now selects by `lb.gu_ty` exactly as `build_bank` does, and requires only
+`_grid` (IQ1_S has no signs table). The dn side already selected Q2_0 / NVFP4 by
+`down_ty`. Expected coverage line: `spec union: 24/24 layers covered (dn ty 42: 17,
+nvfp4: 7)`.
+
+## Projection with full coverage (arithmetic, labelled)
+
+| term | 4-row pass |
+|---|---:|
+| current expert reads | 2.07 GB |
+| union expert reads | 0.86 GB |
+| current expert time at ~50 GB/s in-graph | 41.4 ms |
+| union expert time at the same rate | 17.2 ms |
+| removed | **~24 ms of 442.8 ms (5.4%)** |
+
+The pass then projects to ~419 ms, not 52 ms: the expert union is necessary but it is not
+the pass's binding term (attention and the sequential per-row stages are). The L2-dedup
+caveat from the first landing still applies: if the 32 sibling workgroups of an output block
+are not co-resident, the DRAM saving degrades toward the per-row traffic.

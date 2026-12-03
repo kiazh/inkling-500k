@@ -42,6 +42,9 @@ mod engine {
     // k=4 expert union: pair table + pair-indexed gu/dn + 32-pair situ/wsum.
     const SPEC_PT_SPV: &[u8] = include_bytes!("../../shaders/spec_pair_table.spv");
     const SPEC_GU_PAIR_SPV: &[u8] = include_bytes!("../../shaders/spec_gu_pair.spv");
+    const SPEC_GU_PAIR_XS_SPV: &[u8] = include_bytes!("../../shaders/spec_gu_pair_xs.spv");
+    const SPEC_GU_PAIR_S_SPV: &[u8] = include_bytes!("../../shaders/spec_gu_pair_s.spv");
+    const SPEC_GU_PAIR_1S_SPV: &[u8] = include_bytes!("../../shaders/spec_gu_pair_1s.spv");
     const SPEC_DN_PAIR_SPV: &[u8] = include_bytes!("../../shaders/spec_dn_pair.spv");
     const SPEC_DN_PAIR_NVFP4_SPV: &[u8] = include_bytes!("../../shaders/spec_dn_pair_nvfp4.spv");
     const SPEC_SITU32_SPV: &[u8] = include_bytes!("../../shaders/spec_situ32.spv");
@@ -3532,10 +3535,7 @@ fn tail_slots() -> usize {
         sc.p_pt = Some(p_pt);
         let mut v: Vec<Option<SpecUnionLayer>> = Vec::with_capacity(bank.layers.len());
         for lb in bank.layers.iter() {
-            let (Some(grid), Some(signs)) = (lb._grid.as_ref(), lb._signs.as_ref()) else {
-                v.push(None); continue;
-            };
-            if lb.gu_ty != 16 { v.push(None); continue; }
+            let Some(grid) = lb._grid.as_ref() else { v.push(None); continue; };
             let p_slot = gpu.pipe(SPEC_SLOT32_SPV, 7, 20)?;
             gpu.bind(&p_slot, &[&lb.map, &lb.age, &lb.se, &sc.ids32, &sc.slots32,
                 &sc.miss32, &bank.counters]);
@@ -3543,8 +3543,23 @@ fn tail_slots() -> usize {
             gpu.bind(&p_gather_gu, &[&lb.store, &lb.off_gu, &sc.miss32, &lb.gu]);
             let p_gather_dn = gpu.pipe(SPEC_GATHER32_SPV, 4, 4)?;
             gpu.bind(&p_gather_dn, &[&lb.store, &lb.off_dn, &sc.miss32, &lb.dn]);
-            let p_gu = gpu.pipe(SPEC_GU_PAIR_SPV, 7, 16)?;
-            gpu.bind(&p_gu, &[&lb.gu, grid, signs, &acts.dfn, &acts.dgu, &sc.pt, &sc.slots32]);
+            // gu body per weight type, exactly as build_bank picks it.
+            let (p_gu, needs_signs) = if lb.gu_ty == 19 {
+                (gpu.pipe(SPEC_GU_PAIR_1S_SPV, 6, 16)?, false)
+            } else if lb.gu_ty == 16 {
+                (gpu.pipe(SPEC_GU_PAIR_SPV, 7, 16)?, true)
+            } else if lb.gu_ty == 17 {
+                (gpu.pipe(SPEC_GU_PAIR_XS_SPV, 7, 16)?, true)
+            } else {
+                (gpu.pipe(SPEC_GU_PAIR_S_SPV, 7, 16)?, true)
+            };
+            if needs_signs {
+                let signs = lb._signs.as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("union: no signs for gu ty {}", lb.gu_ty))?;
+                gpu.bind(&p_gu, &[&lb.gu, grid, signs, &acts.dfn, &acts.dgu, &sc.pt, &sc.slots32]);
+            } else {
+                gpu.bind(&p_gu, &[&lb.gu, grid, &acts.dfn, &acts.dgu, &sc.pt, &sc.slots32]);
+            }
             // The dn body is type-specific: Q2_0 (type 42) and NVFP4 have
             // different block layouts. Binding the Q2_0 body to an NVFP4 layer
             // reads 5-word blocks where the file has 9, which is what made every

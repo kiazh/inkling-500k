@@ -1,0 +1,133 @@
+// IQ2_XS gate/up GEMV, pair-table union form. Body verbatim from iq2xs_gemv_dyn_fast.comp; only x/y/slot indexing changes.
+#version 450
+
+layout(local_size_x = 512) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+layout(binding = 5) readonly buffer PT { uint pt[]; };
+layout(binding = 6) readonly buffer SL { uint slots[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint rows_per_expert;
+    uint x_stride4;
+} p;
+
+shared vec4 xs[576];
+shared float red0[512];
+shared float red1[512];
+
+const uint ROWS_PER_WG = 112u; // 56 row pairs
+const uint BLOCK_U32 = 19u;   // [d:4][qs:64][scales:8] = 76 B (74 useful, d padded)
+
+uint u8_at(uint base, uint off) {
+    return (w[base + (off >> 2u)] >> (8u * (off & 3u))) & 0xFFu;
+}
+
+uint s8_at(uint idx) {
+    return (s[idx >> 2u] >> (8u * (idx & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+void group2(uint ib, uint base0, uint base1, float d0, float d1, uint b, inout float acc0, inout float acc1) {
+    uint q0a = w[base0 + 1u + 2u * ib];
+    uint q1a = w[base0 + 2u + 2u * ib];
+    uint q0b = w[base1 + 1u + 2u * ib];
+    uint q1b = w[base1 + 2u + 2u * ib];
+    uint sca = u8_at(base0, 68u + ib);
+    uint scb = u8_at(base1, 68u + ib);
+    float db0a = d0 * (0.5 + float(sca & 0xFu)) * 0.25;
+    float db1a = d0 * (0.5 + float(sca >> 4u)) * 0.25;
+    float db0b = d1 * (0.5 + float(scb & 0xFu)) * 0.25;
+    float db1b = d1 * (0.5 + float(scb >> 4u)) * 0.25;
+    float a0a = 0.0;
+    float a1a = 0.0;
+    float a0b = 0.0;
+    float a1b = 0.0;
+    for (uint l = 0u; l < 4u; ++l) {
+        uint xb = b * 64u + ib * 8u + l * 2u;
+        vec4 x0 = xs[xb];
+        vec4 x1 = xs[xb + 1u];
+        uint qa = ((l < 2u ? q0a : q1a) >> (16u * (l & 1u))) & 0xFFFFu;
+        uint qb = ((l < 2u ? q0b : q1b) >> (16u * (l & 1u))) & 0xFFFFu;
+        uint sa = s8_at(qa >> 9u);
+        uint sb = s8_at(qb >> 9u);
+        float va = madd8(g[qa & 511u], sa, x0, x1);
+        float vb = madd8(g[qb & 511u], sb, x0, x1);
+        if (l < 2u) {
+            a0a += va;
+            a0b += vb;
+        } else {
+            a1a += va;
+            a1b += vb;
+        }
+    }
+    acc0 += db0a * a0a + db1a * a1a;
+    acc1 += db0b * a0b + db1b * a1b;
+}
+
+void main() {
+    uint gp = gl_WorkGroupID.x;
+    uint wg = gl_WorkGroupID.y;
+    uint tid = gl_LocalInvocationID.x;
+    for (uint i = tid; i < 576u; i += 512u) { xs[i] = x[(gp >> 3u) * p.x_stride4 + i]; }
+    barrier();
+    uint pair = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * ROWS_PER_WG + pair * 2u;
+    bool valid = pair < 56u && row0 < p.n_rows;
+    uint row1 = min(row0 + 1u, p.n_rows - 1u);
+    bool valid1 = valid && row0 + 1u < p.n_rows;
+
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    if (valid) {
+        uint grow = slots[pt[193u + gp]] * p.rows_per_expert;
+        uint base0 = ((grow + row0) * p.n_blocks + b) * BLOCK_U32;
+        uint base1 = ((grow + row1) * p.n_blocks + b) * BLOCK_U32;
+        float d0 = unpackHalf2x16(w[base0]).x;
+        float d1 = unpackHalf2x16(w[base1]).x;
+        group2(0u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(1u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(2u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(3u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(4u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(5u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(6u, base0, base1, d0, d1, b, acc0, acc1);
+        group2(7u, base0, base1, d0, d1, b, acc0, acc1);
+    }
+
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    barrier();
+
+    if (valid && b == 0u) {
+        float s0 = 0.0;
+        float s1 = 0.0;
+        uint rb = pair * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += red0[rb + i];
+            s1 += red1[rb + i];
+        }
+        y[gp * p.n_rows + row0] = s0;
+        if (valid1) {
+            y[gp * p.n_rows + row1] = s1;
+        }
+    }
+}
