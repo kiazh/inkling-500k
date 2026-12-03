@@ -1,0 +1,54 @@
+#version 450
+
+// F16 GEMV: y[row] = dot(W[row, :], x). W is a u32 buffer holding f16 pairs.
+// One workgroup per row, 64 threads, one word (two weights) per iteration.
+//
+// Drop-in for f32_gemv / bf16_gemv: same 3 bindings [W, X, Y], same push
+// {n_rows, n_cols} with n_cols = K, same 64-thread tree reduction. The only
+// difference from bf16_gemv is the decode: f16 is a real IEEE half, so the
+// hardware unpackHalf2x16 gives the exact value, where bf16 needs a shift.
+// The weight values in an F16 control build are the f32 values rounded to
+// f16 at splice time, so this dot is the same arithmetic as f32_gemv up to
+// the per-lane summation order (already accepted: f32_gemv vs the prefill
+// GEMM is max_abs 3.9e-6, docs/weight-path.md).
+//
+// Compile: glslc -fshader-stage=compute -O shaders/f16_gemv.comp
+//              -o shaders/f16_gemv.spv
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_cols;
+} p;
+
+shared float red[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    // n_cols is K (weights), n_cols/2 is the word count of a row.
+    uint nw = p.n_cols >> 1u;
+    float acc = 0.0;
+    for (uint c = tid; c < nw; c += 64u) {
+        vec2 h = unpackHalf2x16(w[row * nw + c]);
+        acc += h.x * x[2u * c] + h.y * x[2u * c + 1u];
+    }
+    red[tid] = acc;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            red[tid] += red[tid + st];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red[0];
+    }
+}

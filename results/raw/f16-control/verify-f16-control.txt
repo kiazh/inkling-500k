@@ -1,0 +1,16 @@
+baseline tensors 744  f16 tensors 744
+type changes: 144 Counter({(0, 1): 144})
+all changed tensors are F32 -> F16: True
+dims identical for all True
+msg_query still F32: True
+pointers: True
+payload bytes base 8474257664 f16 8417634560 delta 56623104
+blk.6.loop_q_ctrl_down.weight    4608x64  f16 roundtrip max_abs 2.980e-08  max_rel 2.601e-01  rms_rel 7.034e-04
+   word order (2c low, 2c+1 high) verified on 147456 words
+   split cols 0..2304 / 2304..4608 == row-major column slice
+blk.6.loop_q_ctrl_gain.weight    64x2304  f16 roundtrip max_abs 2.980e-08  max_rel 6.276e-02  rms_rel 1.748e-04
+   word order (2c low, 2c+1 high) verified on 73728 words
+dot f32 row0..3 [ 0.871007 -0.280984 -0.457895  1.038661]
+dot f16 row0..3 [ 0.871007 -0.280984 -0.457895  1.038661]
+dot delta max_abs 8.565e-08  rel 3.048e-07
+scale of y: max |y| 1.039
