@@ -742,3 +742,10 @@ K-only layer-5: q4 64.700 vs K9C2 63.500 (the K map 1.2 better). Joint: q4 32.72
 (7.83 worse) -> the V decoder/weight interaction. The 5.501 probe cell is not reached on the
 q4-derived cell. The absolute gate needs mode-2; the next is the V decoder (probe `--stage dec`)
 and the mode-2 K9.
+
+### Wake 8 - the 16K gate is not reproducible (M)
+The old q16d3 is 6/10 on every current binary (v2fix/main/target-merged/K9 16:52), 8/10 with the
+effort path; the historical 10/10 was the gone 13:17 K9 binary. q16d5 (q4d0s) is 20/30 -> the old
+prefill stays. The 475K speed gate (46.6 s, 8.2e-8, 1.26-1.34x) stands but cannot ship on an
+unstable gate. The 500K same-questions is a tie (old 6/10, v2 6/10). Next: one fixed reference
+binary, re-baseline old vs q4d0s at 3 seeds, then the 500K c31.
