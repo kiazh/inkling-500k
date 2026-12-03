@@ -1,0 +1,5 @@
+probe dump nmax 16160 nt 96
+K only q4 source             odd mean  64.700% p90 124.439 p99 179.198 worst 211.511 cos 0.735496
+K only K9 pack               odd mean  63.870% p90 121.036 p99 168.593 worst 210.031 cos 0.739144
+q4 source (vs f16 dense)     odd mean  32.722% p90  95.280 p99 143.159 worst 178.395 cos 0.909237
+K9C1 (vs f16 dense)          odd mean  40.921% p90  90.206 p99 134.379 worst 166.690 cos 0.894396

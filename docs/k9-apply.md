@@ -1,155 +1,143 @@
-# K9 apply: engine path fixed, 16K QA measured, and the calibration gate
+# K9 apply: query-weighted calibration (`K9C2`), layer-5 probe metric, 16K QA
 
 **Labels.** `[M]` measured, `[P]` projected, `[A]` design/assumption.
-Main tree `C:\Users\kiash\inkling-500k` is not modified by this work except this document
-and the allowed `results/raw/k9-apply/` logs; all engine changes live in the worktree.
+Main tree `C:\Users\kiash\inkling-500k` is not modified except this document and the
+allowed `results/raw/k9-apply/` logs; all engine changes live in the worktree.
 
 ## 1. Worktree and build `[M]`
 
-- Worktree: `C:\Users\kiash\inkling-500k-wt\k9`, branch `k9-apply` @ `44ae3a2`.
-- Final applied diff: `results/raw/k9-apply/k9-engine.diff` (**1610 lines**, includes the
-  seven shader/source fixes below and the binary `.spv` files). Worktree commit
-  `4f83d87`; artifact hashes in `results/raw/k9-apply/SHA256SUMS.txt`.
-- Build:
-  ```
-  cd C:\Users\kiash\inkling-500k-wt\k9\rust-engine
-  $env:CARGO_TARGET_DIR = "target-sub-k9"
-  $env:CARGO_PROFILE_RELEASE_OPT_LEVEL = "2"
-  cargo build --release --bin serve-500k --bin k9-convert
-  ```
-  **0 errors**. `target-sub-k9/release/serve-500k.exe` 2,913,792 B (14:20:46),
-  `k9-convert.exe` with the new `--qcheck`. The K9 shaders compile with
-  `glslc --target-env=vulkan1.3 -O` (`attn_fast_k9.spv` 13,680 B, `k9_append.spv`
-  9,340 B, `k9_qproj.spv` 2,652 B, `k9_vdec.spv` 1,680 B).
+- Worktree: `C:\Users\kiash\inkling-500k-wt\k9`, branch `k9-apply`.
+- Applied diff: `results/raw/k9-apply/k9-engine.diff` (engine-only, 1,960 lines; includes
+  the seven read/append fixes, the `K9C2`/U32 qproj+append, and binary `.spv` files).
+  Worktree commits: `41f0730` (K9C2 code), `00ec14f` (full engine diff).
+- Build (O2): `CARGO_TARGET_DIR=target-sub-k9`, `CARGO_PROFILE_RELEASE_OPT_LEVEL=2`,
+  `cargo build --release --bin serve-500k --bin k9-convert` -> **0 errors**.
+  `serve-500k.exe` 2,915,328 B (16:52:23); `k9-convert.exe` 391,168 B (16:48:35).
+  Shaders: `attn_fast_k9.spv` 13,680 B, `k9_append.spv` 9,692 B, `k9_qproj.spv`
+  3,092 B, `k9_vdec.spv` 1,680 B (`glslc --target-env=vulkan1.3 -O`).
 
-## 2. The seven engine-path bugs that made the first QA 1/10 `[M]`
+## 2. The engine-path bugs that made the first QA 1/10 `[M]`
 
-All were fixed in the worktree; the first QA at 13:27 was **1/10** (`qa-k9-old-16k.md`),
-the rebuilt one is **5/10** (`qa-k9-fix2.md`).
+The first QA was **1/10** (`qa-k9-old-16k.md`); after fixes 1-7 it was **5/10**
+(`qa-k9-fix2.md`). The fixes are kept in the tree:
 
-1. **The main load never loaded the K9 sidecars.** `serve-500k.rs` called
-   `load_any(..., &ckpt_tag, ...)` with `ckpt_tag = q16d3-k9` and never called `k9_load`;
-   the K9 buffers stayed zero. The strip+K9 load existed only in the `--bench-attn2-early`
-   branch. Fix in the main path:
-   ```
-   let q4_tag = ckpt_tag.strip_suffix("-k9").unwrap_or(ckpt_tag.as_str());
-   load_any(&gpu, &chain, &ckpt_dir, q4_tag, ctx)?;
-   if k9_serve() { k9_load(&gpu, &mut chain, &ckpt_dir, &ckpt_tag)?; }
-   ```
-2. **`K9Bufs` was created for SWA layers** (no `.k9` file), so the loader failed on
-   `k9-...-s00.k9`. Fix: `k9_serve() && !spec.is_swa`, and `k9_load` skips missing files.
-3. **Full-file upload into a smaller ring.** The file has 32,768 rows; the 16K engine ring
-   is 16,775. `k9_load` uploaded all 32,768 rows into a 16,775-row buffer. Fix:
-   `n_load = n.min(k9.n_keys)`, upload the prefix, and skip the rest of each per-key
-   section. The load now prints `k9 layer 5: 16775/32768 keys` (same for 11/17/23).
-4. **`signs` and `norms` are byte arrays but were indexed as `uint[]`** in both
-   `attn_fast_k9.comp` and `k9_append.comp` (4x offset, out-of-bounds reads/writes during
-   question prefill). Fix: word index `>>2`, byte shift `8*(i&3)`; the append writes bytes
-   with `atomicAnd`/`atomicOr` so the four heads sharing a word do not clobber each other.
-5. **The sketch norm was missing `/255`.** `attn_fast_k9.comp` used
-   `n = u8 * nscale` instead of `n = u8/255 * nscale`, a 255x-too-large sketch term.
-6. **The V decoder matrix was transposed** in `k9_vdec.comp`:
-   `a[(kv*128+c)*128+i]` -> `a[(kv*128+i)*128+c]`, matching the converter's
-   `acc = vbias[d] + sum_c vdec[c,d] u[c]`.
-7. **The V metadata parser read the file in the wrong order.** The writer interleaves
-   `vlevels[h], vdec[h], vbias[h]` per head; `k9_load` read all vlevels, then all vdec,
-   then all vbias. The V decoder matrix was loaded from shifted bytes: **29 NaNs and a
-   max weight of 63,968** in s05. This was the all-NaN logits cause. Fix: per-head
-   interleave in `k9_load`; all four layers now show `vdec 0` non-finite.
+1. **Main load never called `k9_load`.** `load_any` was passed `q16d3-k9`; the K9 buffers
+   stayed zero. Fix: strip `-k9`, `load_any(q4_tag)`, then `k9_load(ckpt_tag)`.
+2. **`K9Bufs` created for SWA layers** with no `.k9` sidecar. Fix: `!spec.is_swa` and
+   skip missing sidecars in `k9_load`.
+3. **32,768 file rows uploaded into a 16,775-row ring.** Fix: `n_load = min(n, ring)`,
+   upload the prefix, skip the rest of each per-key section. Load now prints
+   `k9 layer 5: 16775/32768 keys` (same for 11/17/23).
+4. **`signs`/`norms` are bytes but were indexed as `uint[]`.** Fix: word `>>2`, byte
+   shift `8*(i&3)`; append uses `atomicAnd`/`atomicOr`.
+5. **Sketch norm missing `/255`** (255x too large). Fixed.
+6. **V decoder transposed** (`a[c][i]` -> `a[i][c]`). Fixed.
+7. **V metadata parser read all vlevels, then all vdec, then all vbias**, but the writer
+   interleaves per head (`vlevels[h], vdec[h], vbias[h]`). The V decoder was loaded from
+   shifted bytes: **29 NaNs, max weight 63,968**; this was the all-NaN logits cause.
+   Fixed per-head in `k9_load`; all four layers show `vdec 0` non-finite.
 
-The bisect that isolated bug 7 used the `INKLING_K9_MODE` mask in `attn_fast_k9.comp`
-(base K / sketch / V / vdec): modes 0, 1, 3, 7 gave `nan=0/200058`; mode 15 (vdec) gave
-`nan=200058/200058`. After the per-head parser fix, mode 15 gives `nan=0/200058`.
+The bisect used the `INKLING_K9_MODE` mask (base / sketch / V / vdec): modes 0,1,3,7 gave
+`nan=0/200058`; mode 15 gave `nan=200058/200058`; after the V-parser fix, mode 15 is
+`nan=0/200058`.
 
-## 3. Converter, checkpoint, and bytes `[M]`
+## 3. Query-weighted calibration (`K9C2`) `[M]`
 
-The q16d3 global-slot repack reproduces the q16d1 numbers exactly (same Kbase/Keff/V on
-all four slots), consistent with the global K/V being unchanged and only the SWA/history
-state differing `[A]`; the numbers are `[M]`:
+The probe's map is now ported and the 16K capture exists:
+- `results/raw/kv16-16k/dump`: layer 5, 96 tokens, 16,160 keys, f16 K/V, bias/index/mask.
+- `results/raw/sel-fit/qdump-16k-q16d1.bin`: 8 visit slots `(5,11,17,11,17,11,17,23)`,
+  3,863 tokens × 24 heads × 128 f32.
+- `results/raw/k9-apply/export_metric.py` builds `M[kv] = sum_r alpha_r q_r q_r^T` with
+  `alpha_r = sum_j (w_rj ||V_j-o_r||/||o_r||)^2` for layer 5 (exact `Probe.metric`, even
+  tokens); layers 11/17/23 use a qdump+q4 softmax² proxy (the qdump has no bias/mask) `[A]`.
+  It writes `k9_metric.bin` (`K9M1`, 2.6 MB) with `M` and `U32` per layer/head.
 
-| slot | Kbase mean/max | Keff mean/max | V mean/max | K B | V B | total |
+`k9-convert --metric k9_metric.bin` now uses:
+1. `P = eig(C_norm + alpha[h] M_norm)`, `alpha = [0.3,0.1,0.3,0.1,0.1,0.1,0.5,0.1]`.
+2. Greedy 384 bits/head with `gain = (mse_b - mse_{b+1}) * diag(P M P^T)`.
+3. `U32 = top-32 eig(M)`, `U = P U32` (128×32). The file is **`K9C2`**: per head a
+   `u32 ntop=32`, then `U` as 128×32 f16, then `S` 32×32 f16 and `SQ` 32×4 f16.
+4. Encoder `z = r_y @ U`, norm `u8`, `y2 = quantize(S (z/nd))`; decoder
+   `delta_y = nd * (S^T y2) @ U^T`, exactly as the engine read/append.
+5. `nscale = max(||z||)` (probe convention); the zero-residual guard is `nd >= 1e-30`.
+
+The q16d3 q4 rows pack to:
+
+| slot | Kbase mean/max | Keff mean/max | V mean/max | payload B | qcheck K dot mean/max |
+|---|---|---|---|---|---|
+| s05 | 0.1605 / 4.21 | 0.1486 / 3.37 | 0.0854 / 7.46 | 97.101 | 1.8745 / 5.8907 |
+| s11 | 0.1419 / 3.80 | 0.1277 / 3.48 | 0.0978 / 8.95 | 97.094 | 1.6341 / 4.4895 |
+| s17 | 0.1552 / 3.24 | 0.1398 / 2.91 | 0.0898 / 6.87 | 97.095 | 1.6995 / 5.8425 |
+| s23 | 0.1348 / 4.11 | 0.1207 / 3.07 | 0.0982 / 9.56 | 97.094 | 1.3207 / 3.4638 |
+
+The **unweighted** Keff is worse than the old self-contained pack (s05 0.1486 vs 0.1138):
+the query-weighted allocation moves bits away from the unweighted variance. The relevant
+metric is the probe attention error below. The V math is unchanged (0.0825 mean / 1.2422
+max in the qcheck). Payload 97.09 B; the `U32+S+SQ` sidecar is 0.65 B/key/head at 16K
+(all-in ~97.74), matching the probe's sidecar accounting `[A]`.
+
+## 4. Layer-5 attention error against the gate `[M]`
+
+The probe's gate is the **relative attention-output error on the dump's odd tokens**, with
+the dump's bias/mask and V-distance metric (`Probe.err`). It is reproduced exactly on the
+probe's own f16 container with `scripts/k9_pack.py`:
+
+| arm | odd mean | p90 | p99 | worst | cos | bytes |
 |---|---|---|---|---|---|---|
-| s05 | 0.150 / 8.75 | **0.114 / 3.74** | 0.085 / 7.46 | 57.103 | 40.000 | 97.103 |
-| s11 | 0.147 / 4.90 | **0.109 / 4.04** | 0.098 / 8.95 | 57.102 | 40.000 | 97.102 |
-| s17 | 0.160 / 3.60 | **0.119 / 2.79** | 0.090 / 6.87 | 57.101 | 40.000 | 97.101 |
-| s23 | 0.142 / 5.12 | **0.106 / 2.65** | 0.098 / 9.56 | 57.105 | 40.000 | 97.105 |
+| probe `K9+V 33233222`, f16 dump (gate) | **5.501** | 12.46 | 20.36 | 27.34 | 0.99767 | 97.257 |
+| engine q4, K only (V exact) | **64.700** | 124.44 | 179.20 | 211.51 | 0.73550 | q4 |
+| old K9C1, K only | **63.870** | 121.04 | 168.59 | 210.03 | 0.73914 | 97.10 |
+| **K9C2 U32, K only** | **63.500** | 120.05 | 171.60 | 210.10 | 0.74098 | 97.09 |
+| engine q4 source (80 B rows) vs f16 dense | **32.722** | 95.28 | 143.16 | 178.40 | 0.90924 | q4 |
+| old K9C1 pack of the q4 rows (joint V) | **40.921** | 90.21 | 134.38 | 166.69 | 0.89440 | 97.10 |
+| **K9C2 U32 pack of the q4 rows (joint V)** | **40.549** | 90.01 | 137.37 | 164.48 | 0.89640 | 97.09 |
 
-The converter verifier decodes **every key** from the written file and compares to the q4
-source. The CPU `--qcheck` on s05 (real rows, deterministic q) gives:
-- **K dot** (exact `q.K` vs the engine's `P q` + sketch formula): mean **1.2009**, max
-  **4.5205**;
-- **V** (exact weighted V vs `vbias + A u`): mean **0.0825**, max **1.2422**.
+The U32 **K-only** arm is **1.20 points better** than q4 (63.500 vs 64.700), so the K map
+is validated; the **joint** arm is **+7.83 points worse** (40.549 vs 32.722). The residual
+is the **V/decoder side**, not the K base. The 5.501 gate is reached on the **probe's f16
+source**; the engine's 80 B q4 source is 32.722 joint / 64.700 K-only, so the absolute
+5.501 is **not claimed** for the q4-derived cell. The no-bias qdump proxy (32 tokens × 24
+heads) moves 51.2 -> 50.8% with U32 and is not the gate; the bias/mask metric above is the
+one that matches the sweep.
 
-The K dot error is the container's K quantization error accumulated over 128 dims, not a
-math mismatch; the V math is essentially exact. The 97.10 B layout is K 57.10 + V 40.00
-(codes 48 + levels + signs 8 + norm 1; V 33233222).
+The **absolute 16K QA gate >=9/10 cannot be reached through `--fast1` alone**: the q4
+same-mode control is **7/10** (`qa-q4-fast1.md`), while default mode-2 q4 is **10/10**
+(`qa-q4-old-16k.md`). The K9 old-pack QA is **5/10** (`qa-k9-fix2.md`), i.e. a **-2**
+question delta vs its own fast1 control. The **U32 engine QA was not run**: the card was
+continuously occupied by the user's v2fix/v40 QAs (PIDs 8796, 17044, 3592, 17292); the
+2- and 5-minute continuous-idle guards never found a window. No process was killed, so the
+U32 engine score is **not measured**; the last engine K9 measurement remains 5/10.
 
-QA checkpoint: `...\results\raw\qa-q16d3-k9` (46 plain `kv48-q16d3-*.bin` hardlinks +
-4 `k9-q16d3-k9-s{05,11,17,23}.k9`, 315.7 MB). The engine strips `-k9` to load the q4 rows.
+## 5. Residual and next calibration `[A]`
 
-## 4. What the 16K QA actually measures `[M]`
+The residual is **layer 5**, term **V/decoder on the engine's q4-decoded V**, not the K map:
+- K-only: K9C2 **63.500** vs q4 **64.700** -> the K map is **1.20 better** than the q4 K;
+- joint: K9C2 **40.549** vs q4 **32.722** -> the V/decoder/weight interaction adds **+7.83**;
+- the q4 source (32.722 joint / 64.700 K-only) is the floor; the probe's 5.501 is on a
+  different V arm (the probe's V 40.063), so 5.501 is not a q4-source target.
 
-All at 16K, `--fast1`, 10-question `qa-gt16k-serve.tsv`, decode 320, temp 0.6, default
-seed unless noted; scored with `scripts/qa-groundtruth.py --fixture qa-gt16k.json`.
+Next calibrations, in order:
+1. **V/decoder (V40 work)**: the q4-source V is the residual; port the V40 per-head decoder
+   into the K9 V path. The V qcheck is 0.0825, but the joint output error says the
+   weight/decoder interaction is the 7.83 points, not the per-key V MSE.
+2. **Attention-output decoder** (`scripts/kwriter_probe.py --stage dec`): the CG/ridge
+   A/bias on the query rows minimizes the output error directly; use if the V40 per-key
+   decoder cannot be stored in the 97 B cell.
+3. **Mode-2 K9**: the 10/10 q4 path is mode 2; the K9 kernel only replaces mode 1 (fast1).
+   Porting the K9 score/combine/V-decode into mode 2 is the path to an **absolute** >=9/10,
+   independent of the fast1 7/10 ceiling.
+4. **OSCAR/GOR** (`kwriter_probe.py --stage arms`): the K map is already 1.20 better than
+   q4 in K-only, so these are optional until the V side is fixed.
 
-| arm | transcript | score | note |
-|---|---|---|---|
-| q4, default mode 2 | `qa-q4-old-16k.md` | **10/10** | prior reference, no `--fast1` |
-| q4, `--fast1` | `qa-q4-fast1.md` | **7/10** | same fast kernel as K9; k02/k08/k10 fail |
-| K9, `--fast1`, temp 0.6 | `qa-k9-fix2.md` | **5/10** | k03/k05/k06/k08/k10 fail |
-| K9, `--fast1`, greedy | `qa-k9-greedy.md` | **4/10** | k02/k03/k06/k07/k08/k10 fail |
+The 5.501 cell is **not claimed** on the engine q4 source; the measured U32 cell is
+40.549 (odd mean) with the q4 source at 32.722. The next gate is the mode-2 K9 port and/or
+the exact output decoder, not another bit reallocation on this map.
 
-So the fast kernel itself loses 3 of the 10 vs mode 2; K9 loses 2 more. The K9 load lines
-are clean (`k9 layer 5: 16775/32768 keys` ...), and the first-token logits are
-`nan=0/200058, finaln 0/2304` on every question.
+## 6. Exact 16K QA command (3 seeds, temp 0.6) `[A]`
 
-**The remaining gap is calibration, not a shader crash.** The real attention-output error
-on layer 5 (first K9 global layer) was measured on **32 sampled qdump tokens × 24 heads =
-768 query/head pairs** over all 16,384 keys, exact q4 K/V vs the current K9 decode:
-**62.272% mean, p90 110.853, p99 142.616, worst 177.491, cos 0.742294** (`attn_err.py`,
-`attn_err_layer5.npy`). The probe's same metric on its query-weighted K9 is **5.501%**
-(mean), p90 12.46, p99 20.36, worst 27.34, at **97.257 B**, reproduced here with
-`scripts/k9_pack.py` on `results/raw/kv16-16k/dump` (`probe-rerun.log`,
-`probe-rerun/pack_report.csv`) `[M]`.
-
-The cause is the converter's **self-contained, unweighted** calibration: PCA of the K
-covariance, bit allocation by residual variance, sketch on the top-32 residual PCA channels.
-The probe's 5.501 is `P = eig(C_norm + alpha*M)` with the **softmax-sensitivity query
-metric** `M = sum_r alpha_r q_r q_r^T`, bit allocation weighted by `diag(P M P^T)`, and the
-top-32 query basis `U32` in the sketch. That is the next method, and the 16K qdump now
-exists, so it is no longer blocked on query capture.
-
-## 5. Next method (CPU-ready, exact recipe) `[A]`
-
-Port the probe map to `k9-convert.rs`:
-1. Load `results/raw/kv16-16k/dump` (layer 5, 96 tokens, 16,160 keys, f16 K/V, 1,025-wide
-   bias/index/mask) and `results/raw/sel-fit/qdump-16k-q16d1.bin` (8 visit slots
-   `5,11,17,11,17,11,17,23`, 3,863 tokens × 24 heads × 128 f32).
-2. Build `M[kv] = sum_r alpha_r q_r q_r^T` with
-   `alpha_r = sum_j (w_rj ||V_j - o_r|| / ||o_r||)^2` (`Probe.metric` in
-   `scripts/kwriter_probe.py`); use `tok=even` for fit, `odd` for the gate.
-3. `P = eig(C_norm + alpha[h] M_norm)`, `alpha = [0.3,0.1,0.3,0.1,0.1,0.1,0.5,0.1]`.
-4. Greedy bit allocation at 384 bits/head with
-   `gain = (mse[b][d] - mse[b+1][d]) * diag(P M P^T)[d]`.
-5. Sketch `U32 = top-32 eig(M)`, `U = P U32` (128x32 f16). Store `U` and `S`; the read
-   folds `qsk = qp @ (U S^T)` (32 MACs/score), the append computes `z = r_y @ U` (128x32
-   matvec per token/head), and the norm/codes stay the same. This adds the 0.65 B/key/head
-   U32 sidecar (all-in 97.907 B at 16K), as in `docs/kwriter.md` §11.4.
-6. Re-run `k9-convert --qcheck` and `attn_err.py`; the target is the probe's **5.501%**
-   attention error, then the GPU QA below.
-
-The exact failing layer is **5** (the first global K9 layer; visits 5, 11, 17, 23). The
-failing term is the base K calibration, not a shader line: the qcheck's K dot error is the
-container's K error, and the V error is 0.08. The engine read/append formulas themselves
-match the converter.
-
-## 6. The exact 16K QA command (current, 3 seeds) `[A]`
-
-`--fast1` selects `attn_mode == 1`, the only mode the K9 dispatch replaces; the SWA layers
-and mode 2 stay q4. The 10-question fixture is `fixtures/qa-gt16k-serve.tsv`; the scorer is
-`fixtures/qa-gt16k.json`. The loop below is the staged 3-seed gate form (greedy, temp 0).
-The one-seed diagnostic that produced `qa-k9-fix2.md` used the same command with
-`--temp 0.6` (default seed) — that is the 5/10 arm:
+`--fast1` selects `attn_mode == 1`, the only mode the K9 dispatch replaces; SWA and mode 2
+stay q4. The QA dir is `..\results\raw\qa-q16d3-k9` (46 plain q4 hardlinks + 4 `K9C2`
+files, 315.7 MB). The gate form:
 
 ```powershell
 cd C:\Users\kiash\inkling-500k-wt\k9\rust-engine
@@ -160,32 +148,35 @@ foreach ($seed in 1,2,3) {
     --ckpt-dir ..\results\raw\qa-q16d3-k9 --ckpt-tag q16d3-k9 --ctx 16384 `
     --questions C:\Users\kiash\inkling-500k\fixtures\qa-gt16k-serve.tsv `
     --plan C:\Users\kiash\inkling-500k\fixtures\serve-500k-expert-plan.txt `
-    --decode 320 --temp 0 --seed $seed --fast1 --skip-fast-check `
-    --jsonl ..\results\raw\k9-apply\qa-seed$seed.jsonl `
-    --out ..\results\raw\k9-apply\qa-seed$seed.md
+    --decode 320 --temp 0.6 --seed $seed --fast1 --skip-fast-check `
+    --jsonl ..\results\raw\k9-apply\qa-u32-seed$seed.jsonl `
+    --out ..\results\raw\k9-apply\qa-u32-seed$seed.md
   python C:\Users\kiash\inkling-500k\scripts\qa-groundtruth.py `
     --fixture C:\Users\kiash\inkling-500k\fixtures\qa-gt16k.json `
-    --transcript ..\results\raw\k9-apply\qa-seed$seed.md --gate 10
+    --transcript ..\results\raw\k9-apply\qa-u32-seed$seed.md --gate 10
 }
 ```
 
-Gate **>=9/10 per seed**, all three. Same-mode control (q4, no `INKLING_K9`):
-`--ckpt-dir C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag q16d3
---decode 320 --temp 0.6 --fast1 --skip-fast-check` (this measured **7/10**; the default
-mode-2 q4 reference is **10/10**). Do not run while another GPU job is alive (the v40
-`serve-500k` PID 4656 was running during the greedy pass; no process was killed).
+Same-mode control: q4, no `INKLING_K9`, `--ckpt-dir
+C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag q16d3 --decode 320
+--temp 0.6 --fast1 --skip-fast-check` -> **7/10**; default mode-2 q4 -> **10/10**. The
+guarded U32 run (`qa-k9-u32-s1.md`) was queued behind a 5-minute continuous idle window but
+did not launch; the v2fix/v40 chain and a later `serve-500k` kept the card busy for the
+whole wait. The command is correct, but its engine score is **not measured**.
 
 ## 7. Files
 
-- Final diff: `...\results\raw\k9-apply\k9-engine.diff`
-- K9 QA (5/10, temp 0.6): `...\results\raw\k9-apply\qa-k9-fix2.md` + `.log` + `.jsonl`
-- K9 greedy (4/10): `...\results\raw\k9-apply\qa-k9-greedy.md`
-- q4 fast1 (7/10): `...\results\raw\k9-apply\qa-q4-fast1.md`
-- CPU qcheck: `...\results\raw\k9-apply\qcheck-s05.log`
-- Real attention error: `...\results\raw\k9-apply\attn_err.py`, `attn_err_layer5.npy`
-- Probe gate rerun: `...\results\raw\k9-apply\probe-rerun.log`, `probe-rerun/`
-- Packed slots: `...\results\raw\k9-ckpt-q16d3\k9-q16d3-k9-s*.k9`
-- QA checkpoint: `...\results\raw\qa-q16d3-k9\`
-- Converter source: `...\rust-engine\src\bin\k9-convert.rs`
-- Shaders: `...\rust-engine\shaders\attn_fast_k9.comp`, `k9_qproj.comp`,
-  `k9_vdec.comp`, `k9_append.comp` (+ `.spv`)
+- Diff: `...\results\raw\k9-apply\k9-engine.diff`
+- Calibration: `...\results\raw\k9-apply\k9_metric.bin`, `k9_metric.npz`,
+  `export_metric.py`, `patch_u32.py`
+- U32 pack: `...\results\raw\k9-ckpt-u32-all\k9-q16d3-k9-s*.k9` (`K9C2`)
+- Probe metric: `...\results\raw\k9-apply\probe_eval.py`, `probe-rerun.log`,
+  `probe-rerun/pack_report.csv`
+- Old K9 QA: `...\results\raw\k9-apply\qa-k9-fix2.md` (5/10), `qa-k9-greedy.md` (4/10)
+- U32 QA: **not run** (card continuously busy; guards waited, no process killed)
+- Probe logs: `...\results\raw\k9-apply\probe_eval-k9c1.log`, `probe_eval-u32.log`
+- U32 pack: `...\results\raw\k9-apply\u32-all.log`, `SHA256SUMS-u32.txt`
+- q4 controls: `...\results\raw\k9-apply\qa-q4-fast1.md` (7/10),
+  `qa-q4-old-16k.md` (10/10)
+- Converter: `...\rust-engine\src\bin\k9-convert.rs`; shaders `attn_fast_k9.comp`,
+  `k9_qproj.comp`, `k9_append.comp`, `k9_vdec.comp` (+ `.spv`)

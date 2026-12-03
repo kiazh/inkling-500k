@@ -736,3 +736,9 @@ The verified-cold real bank: R1 90.8, R2 46.5, R4 23.6 GB/s; row-GB/s flat 93-94
 diffbits 0. The earlier 250 GB/s was a non-evicting read flush. The padded bank is not the win. The
 kernel is x-address-bound (x-collapse 172.1 vs 21.9); the shipped shared-x 190.2. The union's value
 is the dispatch/bytes, not the weight sharing. Next weight lever: stage x in shared, expect R1 ~190.
+
+### Wake 7 - K9 calibration validates K, isolates V (M)
+K-only layer-5: q4 64.700 vs K9C2 63.500 (the K map 1.2 better). Joint: q4 32.722 vs K9C2 40.549
+(7.83 worse) -> the V decoder/weight interaction. The 5.501 probe cell is not reached on the
+q4-derived cell. The absolute gate needs mode-2; the next is the V decoder (probe `--stage dec`)
+and the mode-2 K9.
