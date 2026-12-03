@@ -1,0 +1,95 @@
+dump il=5 nt=96 n_kv_tensor=16384 valid=16065..16160 nmax=16160 scale=0.0883883461 kv=f16
+dense reference: rms|out| 0.6487
+
+reference joint K q4 + V q4 (144 B): mean 8.1395%  cos 0.9966217  p90 13.291  p99 21.374  worst 42.990 (t62,h11)
+  (published: 8.139 / p90 13.29 / p99 21.37 / worst 42.99 (62,11))
+
+== V containers (V-PCA basis, f16 R and f16 tables, packed codes) ==
+  m=32: codes 32.0+8.0=40.0 B  side table+mask+R 33936 B  side/key@500K 0.068  side/key@dump 2.100  V recon SSE removed 0.506 of residual  container decode max|d| 0.0e+00  [3.2s]
+        table means: base a 0.4515 b 1.5299 | plane |mu2| 1.5738e-02  cols/head overlap m32->m64 32/32
+  m=48: codes 32.0+12.0=44.0 B  side table+mask+R 34000 B  side/key@500K 0.068  side/key@dump 2.104  V recon SSE removed 0.590 of residual  container decode max|d| 0.0e+00  [3.4s]
+        table means: base a 0.4515 b 1.5299 | plane |mu2| 1.1670e-02  cols/head overlap m32->m64 32/32
+  m=64: codes 32.0+16.0=48.0 B  side table+mask+R 34064 B  side/key@500K 0.068  side/key@dump 2.108  V recon SSE removed 0.655 of residual  container decode max|d| 0.0e+00  [3.6s]
+        table means: base a 0.4515 b 1.5299 | plane |mu2| 9.3900e-03  cols/head overlap m32->m64 32/32
+
+== V only (K exact): container vs the published rows ==
+  V m=32  mean  6.9847%  cos 0.9963484  p99 22.627  worst 33.469 (t65,h22)  40.0 B
+  V m=48  mean  6.2632%  cos 0.9970557  p99 20.464  worst 32.498 (t65,h22)  44.0 B
+  V m=64  mean  5.7341%  cos 0.9975433  p99 18.873  worst 30.973 (t65,h22)  48.0 B
+  [repro] op.mixed2 m=32  mean  7.0155%  cos 0.9963139  p99 22.595  worst 33.403
+  [repro] op.mixed2 m=64  mean  5.7705%  cos 0.9975061  p99 19.006  worst 31.028
+
+== JOINT: K q4 blk32 (engine, unchanged) + V container ==
+  K q4 + V mixed m=32            mean  8.7699%  cos 0.9944900  p90 17.192  p99 27.861  worst 54.236 (t62,h11)  112.00 B  [0.9s]
+       fold gate m=32: cos 1.000000000000  max|d| 8.88e-15
+  K q4 + V mixed m=48            mean  8.1624%  cos 0.9952055  p90 15.811  p99 26.069  worst 53.808 (t62,h11)  116.00 B  [0.9s]
+       fold gate m=48: cos 1.000000000000  max|d| 8.88e-15
+  K q4 + V mixed m=64            mean  7.7529%  cos 0.9956843  p90 14.834  p99 25.590  worst 52.052 (t62,h11)  120.00 B  [1.7s]
+       fold gate m=64: cos 1.000000000000  max|d| 1.07e-14
+
+== GATE (vs measured joint q4 row) ==
+  m=32: FAIL  mean 8.7699 vs 8.1395 (+0.6304)  p99 27.861 vs 21.374 (+6.487)  worst 54.236 vs 42.990 (+11.246)
+  m=48: FAIL  mean 8.1624 vs 8.1395 (+0.0229)  p99 26.069 vs 21.374 (+4.695)  worst 53.808 vs 42.990 (+10.818)
+  m=64: FAIL  mean 7.7529 vs 8.1395 (-0.3866)  p99 25.590 vs 21.374 (+4.216)  worst 52.052 vs 42.990 (+9.062)
+
+== TAIL: baseline top-10 (t,h) and the arm's error at those points ==
+   (t,h)   q4 err   m=32  m=48  m=64
+  (62,11)  42.990    54.236   53.808   52.052
+  (61,11)  40.489    48.533   48.046   46.852
+  (31,11)  39.496    44.350   44.291   42.917
+  (29, 9)  36.959    44.066   43.655   42.340
+  (52, 9)  36.011    46.961   46.371   44.323
+  (22, 5)  35.258    36.385   36.435   36.236
+  (43, 5)  34.595    40.908   40.078   39.905
+  (58,13)  32.281    27.861   26.697   26.403
+  (38,11)  30.446    40.342   40.107   38.368
+  ( 9,13)  29.087    22.563   23.349   22.359
+   arm top-3:
+   m=32: (t62,h11) 54.236 [q4 42.990]  (t61,h11) 48.533 [q4 40.489]  (t52,h9) 46.961 [q4 36.011]
+   m=48: (t62,h11) 53.808 [q4 42.990]  (t61,h11) 48.046 [q4 40.489]  (t52,h9) 46.371 [q4 36.011]
+   m=64: (t62,h11) 52.052 [q4 42.990]  (t61,h11) 46.852 [q4 40.489]  (t52,h9) 44.323 [q4 36.011]
+
+== error vectors: is the tail a K+V cancellation that the V cut breaks? ==
+  cos(e_K, e_Vq4) over 2304 pairs: unweighted mean +0.061  norm-weighted +0.075  (positive = errors add, negative = cancel)
+   (t,h)  q4joint  Konly  Vq4only  cos(K,Vq4)  ||K+Vq4||  Vm64only  cos(K,Vm64)  ||K+Vm64||
+  (62,11)  42.990  44.930   11.214      -0.174      44.371     23.991       +0.586      62.117
+  (61,11)  40.489  41.892    9.967      -0.194      41.135     19.475       +0.580      55.504
+  (31,11)  39.496  40.363    8.922      -0.134      40.153     17.563       +0.494      51.360
+  (29, 9)  36.959  37.047    8.580      -0.036      37.723     18.873       +0.568      50.232
+  (52, 9)  36.011  35.683   10.035      +0.005      37.112     24.278       +0.494      52.143
+  (22, 5)  35.258  34.511    7.962      +0.152      36.579      9.887       +0.117      36.998
+  (43, 5)  34.595  34.303    9.773      -0.085      34.859     15.763       +0.426      43.430
+  (58,13)  32.281  28.280    9.214      +0.308      32.327      8.887       -0.364      26.382
+  (38,11)  30.446  31.510    9.076      -0.192      31.072     18.954       +0.591      45.367
+  ( 9,13)  29.087  25.622   10.404      +0.227      29.761      8.793       -0.464      22.909
+  aggregate ||e_K+e_V|| / ||e_joint||: q4 1.011  m64 1.034  (1.0 = linear superposition)
+
+== per-key error concentration (V error, arm's own softmax weights) ==
+  q4 V, dense weights (published 0.525 / 0.626 / 221x):
+       [V q4, dense W] V recon rel 0.1212  top1(w) 0.525  top8(w) 0.626  top1(contrib) 0.527  measured/white 1.7x  key-E: top1% 0.892 top10% 0.988  n50 44  n90 175  max key 0 (0.044)
+  q4 V, K q4 weights (the joint's own weights):
+       [V q4, Kq4 W] V recon rel 0.1212  top1(w) 0.525  top8(w) 0.624  top1(contrib) 0.526  measured/white 1.7x  key-E: top1% 0.887 top10% 0.987  n50 46  n90 182  max key 0 (0.026)
+       [V mixed m=32] V recon rel 0.2050  top1(w) 0.740  top8(w) 0.890  top1(contrib) 0.742  measured/white 1.2x  key-E: top1% 0.873 top10% 0.985  n50 46  n90 209  max key 16105 (0.023)
+       [V mixed m=48] V recon rel 0.1842  top1(w) 0.738  top8(w) 0.887  top1(contrib) 0.740  measured/white 1.2x  key-E: top1% 0.872 top10% 0.985  n50 46  n90 210  max key 16105 (0.024)
+       [V mixed m=64] V recon rel 0.1677  top1(w) 0.733  top8(w) 0.881  top1(contrib) 0.736  measured/white 1.2x  key-E: top1% 0.874 top10% 0.985  n50 46  n90 206  max key 16105 (0.026)
+
+== HELD-OUT SPLIT (odd/even query tokens; K/V calibration unchanged) ==
+  full q4   mean  8.1395%  cos 0.9966217  p90 13.291  p99 21.374  worst 42.990 (t62,h11)  n=2304
+  full m32  mean  8.7699%  cos 0.9944900  p90 17.192  p99 27.861  worst 54.236 (t62,h11)  n=2304
+  full m48  mean  8.1624%  cos 0.9952055  p90 15.811  p99 26.069  worst 53.808 (t62,h11)  n=2304
+  full m64  mean  7.7529%  cos 0.9956843  p90 14.834  p99 25.590  worst 52.052 (t62,h11)  n=2304
+  odd  q4   mean  8.1181%  cos 0.9966636  p90 13.186  p99 20.025  worst 40.489 (t61,h11)  n=1152
+  odd  m32  mean  8.8080%  cos 0.9944932  p90 17.031  p99 25.366  worst 48.533 (t61,h11)  n=1152
+  odd  m48  mean  8.2043%  cos 0.9952022  p90 15.530  p99 24.495  worst 48.046 (t61,h11)  n=1152
+  odd  m64  mean  7.7900%  cos 0.9956839  p90 14.786  p99 23.791  worst 46.852 (t61,h11)  n=1152
+  even q4   mean  8.1608%  cos 0.9965798  p90 13.372  p99 22.197  worst 42.990 (t62,h11)  n=1152
+  even m32  mean  8.7317%  cos 0.9944868  p90 17.329  p99 30.575  worst 54.236 (t62,h11)  n=1152
+  even m48  mean  8.1205%  cos 0.9952087  p90 15.811  p99 27.091  worst 53.808 (t62,h11)  n=1152
+  even m64  mean  7.7157%  cos 0.9956847  p90 14.858  p99 26.403  worst 52.052 (t62,h11)  n=1152
+
+== does the V cut add tail or shift everything? (paired per (t,h)) ==
+  m=32: delta mean +0.6304  p99 +12.8534  max +25.4292 (t24,h22)  improved 41.8% of points  delta on q4 top1% +4.8593 vs rest +0.6120
+  m=48: delta mean +0.0229  p99 +10.4604  max +24.7128 (t24,h22)  improved 48.0% of points  delta on q4 top1% +4.5223 vs rest +0.0033
+  m=64: delta mean -0.3866  p99 +8.9491  max +23.1793 (t24,h22)  improved 52.6% of points  delta on q4 top1% +3.4143 vs rest -0.4032
+
+wrote results/raw/v3-joint\v3-joint.csv  total 73.5s

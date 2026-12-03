@@ -7278,3 +7278,19 @@ merges have never caused a QA loss (the control scratch was 0 differ / QA 10/10)
 hist barrier 0.16); the 3.0 ms dense remap is order-changing and QA-blocked.
 This removes the "9 ms dense/loop plateau" from the 50 path: the quality-green exact pool is
 ~2 ms, not 9.
+## Overnight (Dec 3-4) - KV gates all fail on the tail: V-mixed joint, hot/cold, V q2 scalar [M]
+
+Three measured gates (q4 joint reference 8.139% / p99 21.37 / worst 42.99):
+- **V 3-bit joint** (results/raw/v3-joint): K q4 + V mixed 2+2 planes m=32/48/64 =
+  8.770/8.162/**7.753%** at 112/116/120 B with p99 27.86/26.07/**25.59** and worst
+  54.24/53.81/**52.05**. The mean beats q4 at 120 B (7.753 vs 8.139) but p99/worst fail by
+  1.2x. Key-plane variants (coord m=32, p=1/2%) are 8.58/8.53 mean, p99 25.1, worst 48.9 -
+  same tail failure.
+- **Hot/cold split** (results/raw/hotcold): cold-only 17.40 / p99 53.59; static h=2/5/10% =
+  13.37/12.14/10.93 mean, p99 47.1/47.1/41.7, worst ~105 (all) - nowhere near q4 parity. The
+  error concentration does not translate into a buildable hot set.
+- **V-writer** (results/raw/vwriter, in progress): the scalar V q2 baselines are 11.55 native,
+  10.59 WHT, 10.49 V-PCA at 32 B; the linear-map fit crashed on a KeyError and is being fixed.
+  A map must beat V q4 6.153% to matter; the gap is large.
+Conclusion: no PTQ/selection KV cut below 144 B passes the q4 tail gate on this dump. The 50
+path is now QAT-only (V-writer map, or the 2-4 day full writer QAT) or a model change.
