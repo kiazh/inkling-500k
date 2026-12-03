@@ -1,5 +1,10 @@
 # Research scraper (Scrapy Cloud project 887203 "Maki")
 
+Scrapy Cloud is Zyte's hosted Scrapy runner: it runs these spiders on Zyte's machines,
+keeps the items in the job store, and needs no local GPU/PC. This account's free unit is
+project **887203 "Maki"** (one project, currently empty). The MCP token is `zapi:read`, so
+`scrapy_cloud_run_spider` and `deploy` return 403 until a write credential exists.
+
 Two spiders:
 
 - `papers` - arXiv API, Semantic Scholar, Hugging Face models, GitHub repos. Ranked
