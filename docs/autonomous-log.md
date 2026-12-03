@@ -6393,6 +6393,32 @@ unknown remains the IQ2/500K acceptance domain shift: nothing public measures
 DFlash 2 on a quantised target or past 4096 tokens, so no acceptance number is
 claimed.
 
+## 02:05 (Dec 3) - the union bug: the Q2_0 dn body was bound to NVFP4 layers [M]
+
+A's `d0c1778` names it: `build_spec_union` bound `spec_dn_pair` (the **Q2_0**
+body: 5 u32 per 64-value block) to every unioned layer, but `build_bank` picks
+Q2_0 only when `down.ty == 42` and **NVFP4** otherwise (9 u32 per block, 4 fp4
+sub-blocks, 14 rows/WG, grid 165). Both types exist in this model. On NVFP4
+layers the union read the down weights with the wrong block layout, so every
+element was wrong: finite 3-5 where the misread stayed in range, ~9,000
+non-finite where an fp4 exponent byte decoded large. The reference was always
+finite because it uses the type-correct kernel.
+
+This also explains the earlier "16/17 exact": the old gate read the
+reference's own output back where the union had not written `dmoe`, so an
+unwritten stage looked like a match. The gate now fills `dmoe` with
+`0x7FC00000` and reports `sentinel ref/union`; a skipped stage cannot pass.
+
+Fix: `spec_dn_pair_nvfp4.comp` (the `nvfp4_gemv_dyn_fast2` body verbatim,
+pair-indexed, same 18-partial ascending sum), type selection by `down_ty`
+exactly as `build_bank`, a coverage line (`N/24 layers covered`), and the
+sentinel.
+
+The corrected union gate and B's harness-fixed stage (01ab4d5) are queued
+behind the PPL, with the spec build included. The union diff is now
+interpretable: `sentinel union > 0` = missing dispatch, `sentinel 0` with
+`bits_diff 9216` = real arithmetic, and the `first` index localises the row.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
