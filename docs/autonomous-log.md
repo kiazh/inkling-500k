@@ -6155,6 +6155,30 @@ most ~1.5x. Today it is neither. **The 20 tok/s spec projection is withdrawn.**
 The path requires: (1) exactness, (2) the expert-union kernel, (3) attention
 efficiency at m=4. That is a kernel project, not a drafter port.
 
+## 01:45 (Dec 3) - constraint change: precision reopened; verify amortization is the 50 path [A]
+
+The operator: "do whatever it takes". **Precision is back on the table**,
+subject to the same QA 10/10. But precision alone cannot reach 50, because at
+500K the **KV is 4.66 GB/token - larger than the 2.81 GB of weights**. The
+exact amortization is a k=4 verify pass reading KV and weights once for four
+tokens:
+
+| term | m=1 | k=4 per token |
+|---|---:|---:|
+| KV q4 at 500K | 4.66 GB | 1.17 GB |
+| weights | 2.81 GB | 0.70 GB |
+
+~1.87 GB/token = **13.4 ms at 140 GB/s** before overhead. With a drafter at
+2.59 tokens/pass (DFlash 2 vendor number), **20 ms/token needs a pass <=52
+ms**. Today's pass is 442.8 ms and wrong, so the critical path is exactness
+(B) + the shared expert union (A, in flight) + attention efficiency, then the
+DFlash 2 head for acceptance.
+
+Quantization is now a secondary lever: it lowers the 2.81 GB, but the KV
+amortization is what makes 20 ms arithmetically reachable. Any PTQ proposal
+must still pass the 16K QA 10/10; the earlier 2-bit/3-bit KV failures do not
+speak to weight PTQ.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
