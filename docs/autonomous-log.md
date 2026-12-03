@@ -6048,6 +6048,30 @@ will bite every future worktree run:
 Neither is a kernel result. The barrier G1 is queued after A rebuilds; the
 SWA branch already carries the guard and passed its own gates.
 
+## 12:40 - barrier scratch is bit-exact and wins 1 ms at 500K [M]
+
+After A's ctrl-diff fix (`bar-scratch`, `5275747`, opt-level 2 build):
+
+| gate | result |
+|---|---|
+| G1 control diff | 24 visits x 3 planes, **0 differ, worst 0.000e0 -> PASS** |
+| G2 16K transcript | eligible: on == off, 10 questions x 64 tokens |
+| G3 500K paired | **scratch 77 ms vs off 78 ms**, transcripts identical |
+
+The stage-grouped control path is bit-identical (G1) and removes the counted
+**240 barriers** (528 -> 288 in the control path, 1,915 -> 1,675 overall). At
+500K it is **1 ms**, inside the 0.89 ms [A] projection and the first accepted
+speed change since the 5.10 GB bank: 78 -> 77 ms, 12.84 -> 12.99 tok/s.
+
+This is small but it is real and exact, unlike every attention/selector change
+measured today. The formal 16K QA on the barscratch binary then scored
+**10/10**, and the branch merged cleanly into master (`41c5928`, 4 files,
++408/-11, no conflicts). The opt-level 3 product rebuild was interrupted by the
+server restart and is being rerun; the 77 vs 78 pair was measured on the
+opt-level 2 worktree binary with `INKLING_CTRL_SCRATCH` on/off in the same
+binary, so the delta is controlled, but the merged product binary still needs
+its own paired confirmation.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
