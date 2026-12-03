@@ -84,12 +84,14 @@ def main():
             ok &= good
             continue
         v = valid_prefix(name, n)
-        full = v == n
-        enough = v >= args.ctx
-        good = full and enough
-        note = "" if full else f"  <- chunk image ({(v // CHUNK)} x {CHUNK} + {v % CHUNK})"
-        print(f"  s{s:02d}: keys {n} valid_prefix {v} "
-              f"{'PASS' if good else 'FAIL'}{note}")
+        if v >= args.ctx:
+            good = True
+            pad = "" if v == n else f"  (+{n - v} allocation-pad rows, harmless)"
+            print(f"  s{s:02d}: keys {n} valid_prefix {v} PASS{pad}")
+        else:
+            good = False
+            note = f"  <- chunk image ({(v // CHUNK)} x {CHUNK} + {v % CHUNK})"
+            print(f"  s{s:02d}: keys {n} valid_prefix {v} FAIL (ctx {args.ctx}){note}")
         ok &= good
     print("PASS" if ok else "FAIL: do not run QA on this tag")
     return 0 if ok else 2

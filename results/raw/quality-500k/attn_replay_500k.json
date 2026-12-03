@@ -1,0 +1,37 @@
+{
+  "qdump": "results/raw/sel-fit/qdump-500k-c30.bin",
+  "n_queries": 4,
+  "tau": 1.411145003012504,
+  "layers": [
+    5,
+    11,
+    17,
+    11,
+    17,
+    11,
+    17,
+    23
+  ],
+  "slots": [
+    {
+      "slot": 2,
+      "layer": 17,
+      "keys": 498971,
+      "out_rel_mean_pct": 6.6834908075087425,
+      "out_rel_p95_pct": 19.42400296438095,
+      "out_cos_mean": 0.996377866875573,
+      "out_cos_min": 0.9697101508987969,
+      "score_delta_absmax_median": 12.37958812713623
+    },
+    {
+      "slot": 7,
+      "layer": 23,
+      "keys": 498971,
+      "out_rel_mean_pct": 24.970770139448817,
+      "out_rel_p95_pct": 53.84818109802594,
+      "out_cos_mean": 0.9648501109363415,
+      "out_cos_min": 0.5825140068459272,
+      "score_delta_absmax_median": 7.950100421905518
+    }
+  ]
+}

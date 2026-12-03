@@ -1,0 +1,6 @@
+500K attention replay: c30 (v2) vs srv30 (old) K/V, same Q
+4 queries, 498971 far keys, tau 1.4111
+
+slot layer    rel%    p95%        cos    cosmin   dSmax
+   2    17   6.683  19.424   0.996378  0.969710  12.380
+   7    23  24.971  53.848   0.964850  0.582514   7.950
