@@ -6419,6 +6419,30 @@ behind the PPL, with the spec build included. The union diff is now
 interpretable: `sentinel union > 0` = missing dispatch, `sentinel 0` with
 `bits_diff 9216` = real arithmetic, and the `first` index localises the row.
 
+## 02:15 (Dec 3) - PTQ builds: C is 1.850 GB/token on kernels the engine already has [M/A]
+
+The files are built (`scripts/gguf_splice.py`, byte-verified: experts of every
+stored type, embedding and norm sha256-identical; only attention/head/loop
+differ):
+
+| file | payload | bpw | GB/token | vs 2.811 | engine |
+|---|---:|---:|---:|---:|---|
+| baseline IQ2 | 8.474 GB | 2.60 | 2.811 | - | - |
+| B (IQ3_S attn) | 8.056 GB | 2.47 | **1.921** | -31.7% | needs IQ3_S kernel |
+| C (IQ3_XXS attn) | 8.021 GB | 2.46 | **1.850** | **-34.2%** | **existing** `iq3xxs_gemv` + `prefill_gemm_iq3xxs` |
+| A (fallback) | 8.120 GB | 2.49 | 2.047 | -27.2% | existing |
+| F16 | 8.418 GB | 2.58 | 2.641 | -6.0% | needs F16 control GEMV |
+
+Build facts: this llama.cpp cannot do per-tensor overrides (`COPY` ignores them,
+F32->F16 is refused, NVFP4 has no output type), hence the splicer. Loop-control
+F16 runs (PPL 2.3620 at c=256); dense-FFN F16 aborts on an unsupported
+mixed-type binary op in ggml. Route C's F16 control still needs an engine F16
+GEMV; without it (control stays F32) route C is 2.020 GB/token, still -28%.
+
+The 4K PPL sequence (base -> B -> C -> F16, ~15 min each at -t 2) is the gate.
+Route C is the target because it needs no new attention kernel; the engine's
+IQ3_XXS GEMV and prefill GEMM already exist.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
