@@ -7109,3 +7109,19 @@ the same bank). Raw: results/raw/speed-500k/, results/raw/speed-qa3/.
 The open question is speed, not quality: the 50% density gather measures ~105 GB/s vs the
 dense 241 GB/s, so reading half the V bytes at half the rate may be a wash. The subagent
 reports and the 50%-density gather benchmark decide it. Raw: results/raw/refine/exact-high.*.
+## Overnight (Dec 3-4) - llm.asm read: the GPU engine does not port; SiLU fusion is the exact win [M/A]
+
+Subagent read the kernels (not the README), HEAD cb3d23c. The GPU engine is SM86 SASS with
+Ampere-specific tricks (I2FP magic-float, HMMA/SMEM swizzle, cbid/QMD) and does not port to
+RDNA2/Vulkan. Transferable, ranked:
+1. K-split GEMV with a documented 5-shuffle/4-way reduction tree (kernels_q4k_sm86.asm:527-611;
+   1.59x on 4096x12288, loses 6.4% on 12288x4096). It targets our FFN-control 8.56 ms at
+   6.6 GB/s. Our fast path already measures ~0.62 ms/token but changes the accumulation order
+   (3-seed QA 22/30 vs 24/30); whether the reference serial chain can be reproduced by a tree
+   is the open question, not the speed.
+2. SiLU fused into the gate/up GEMV epilogue (k_matvec_swiglu_q4_k, 807 vs 741 GB/s). We run
+   situ_rows.comp as a separate dispatch: 320 removable barriers, -0.3..-1.2 ms, bit-exactable.
+3. Bucket-by-expert grouped prefill: prefill only, 0 ms on decode.
+4. Affine block format: low confidence, evidence only.
+Caveat: all repo performance numbers are short-context (<=512 prefill) and several are
+self-comparisons. Raw: results/raw/llm-asm/report.md.
