@@ -6526,6 +6526,33 @@ bytes. The 2.6bpw needs an IQ1_M requant on three gate_up tensors (no kernel;
 the current dispatch would silently misread them). Their scale-fitting trick
 (per-block LS + per-expert gain, zero bytes) is being fitted on our file now.
 
+## 02:45 (Dec 3) - union covers 7/24; the stage's first real divergence is visit 1 row 0 [M]
+
+Two findings from the retried gates:
+
+**Union coverage is 7/24, not 24.** `spec union: 7/24 layers covered (dn ty 42:
+17, nvfp4: 7)`. The union's gate_up body is IQ2_XXS (type 16) only; the other 17
+layers' gate_up are IQ2_XS/S (types 17/19). The projected 1.37 GB expert saving
+therefore applies to ~7 layers (~0.19 GB), not 24. A is extending the pair
+bodies to types 17/19; the full 2.07 -> 0.86 GB needs all 24.
+
+**The union gate OOMs on its own footprint**: `allocate 8 MiB on type 0 (in use
+13.56 GB)` with the full 5.10 GB bank - the spec-union binary's total is at the
+heap edge, not a co-tenant. The diff will rerun with `INKLING_BANK_GB=4.4`; the
+union's bit-exactness does not depend on the bank size.
+
+**The stage harness fix worked**: visit 0 is clean (`dnorm/1..3 = 0` vs row 0;
+the rows are internally consistent), and the **first real divergence is visit 1
+(layer 1 pass 0) dnorm row 0, max_abs 1.925** - row 0, after the first SWA
+attention + FFN. That is the attention-family difference B predicted: the m=1
+reference uses Attn2's two-pass, the spec uses attn_window + split-K. B is
+measuring the visit-0 `dattn` row 0 against the m=1 reference to decide whether
+any exactness fix exists short of making the two attention paths bit-identical.
+
+The pass is 448.6 ms; cold 61.1 MB/pass in this run vs 177.3 in the earlier one
+at the same position - the 26-slot tail hit rate varies run to run, so the cold
+figure needs the pair-count/evictions to interpret.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
