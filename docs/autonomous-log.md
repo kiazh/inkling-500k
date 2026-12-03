@@ -7542,3 +7542,22 @@ exactness premium" in spec-kernel/report.md is contradicted.
 
 Gate: `--spec-exact 256` -> 0/256 rows, plus the fixed A/B at layer 0 and 5 -> 0.000e0.
 Raw: docs/spec-exactness.md, results/raw/spec-exactness/.
+## Overnight - weight-path cold ceiling broken: 308 GB/s cold, R4 1198 row-GB/s, real 68 B block 250 [M]
+
+The 144-cell cold matrix ran (results/raw/wpath/matrix.csv, run.log, control.log, depgather.log).
+**Best cold rate 308.4 GB/s** (S2_B64_T512_R1, +81.4% vs the 170 gate); **best R4 row service
+1198.3 row-GB/s** (S1_B32_T128_R4, cold 299.6); **real 68 B block layout with the codebook gather:
+S1_BLK_T128_R4 = 249.9 GB/s cold, 999.7 row-GB/s**. 116/144 cells pass 170. The contiguous
+control reads 304.6 GB/s cold.
+
+The recorded 135-141.4 GB/s "cold ceiling" was a **kernel-shape artifact**, not the card:
+S1/B32/T128 with 4 shared rows reaches 250-300. Implication for the equation: the 2.811 GB
+weight read is **11.2 ms at 250**, not 20.8; at R=4 it is ~0.70 GB/token, ~2.8 ms/token. The
+verify pass's weight term stops being the wall; the KV (1.17 GB/token at R=4) and dispatches
+remain. m=1 also gains: 2.811 GB at 250 = 11.2 ms, token 57 -> ~47 ms (~21 tok/s) before any
+KV change.
+
+Next: C is building a real-layout R4 FFN bench (actual 68 B expert bytes + gather, gate
+R4 >=200 GB/s, outputs equal R=1), then engine integration. In parallel the card is running
+the fresh 500K prefill `srv31` (the 4/10 dense quality gate needs a current-generation
+checkpoint before any speed claim).
