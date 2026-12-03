@@ -7468,3 +7468,23 @@ Size honesty: at the 5% union the container stores only 819 keys/head, so the 48
 ~0.23 GB at 500K (~1.5 ms at 153 GB/s), not the dense 5.12 GB row cut. The decisive gate
 remains the 500K selector QA at 0.055; a 500K v3 prefill (~150 min) is not queued until that
 passes and the union needs to grow.
+## Overnight (cont.) - PTQ routes B/C measured: both fail the +3% PPL gate; next is F16 control + An [M]
+
+Route bytes rebuilt from the donor GGUFs and matched to the census 32/32 fields to the byte:
+B = **1.921 GB** (claimed 1.887), C = **1.919 GB** (claimed 1.890). The +30 MB is 27.4 MB of
+attention norms/clips/convs/rel/sink vectors at 9.06 bpw that `ptq-2026` priced at ~3.4/3.0.
+
+Gates: 4K PPL **B +3.39%, C +5.30% (+3.57% head-untouched)** against +3% - both fail. 32K is
+unmeasurable here (26.3 GB logits buffer); 16K QA never reached. Engine load: B **0/120**
+attention matmuls (IQ3_S absent from type_layout/load_quant_mat/dense_mat/shaders), C **48/120**
+(q/k IQ2_S is expert-path only, output IQ3_S); both need a new head kernel.
+
+Smallest patch that is worth it: **F16 control GEMV** - one `f16_gemv.comp` (template
+`bf16_gemv.comp`), arms in `dense_mat` (serve-500k.rs:2203/2214), `load_quant_mat` and
+`MatGpu::new` (prefill-chain.rs:990/1039), `TYPE_F16` in prefill_gemm.comp. **0.170 GB,
++0.05% PPL [M]**.
+
+The only measured sub-1.9 GB arm inside +3% is **An+top-6: 1.886 GB, +2.87%** (An alone
+IQ4_XS 2.116 GB, +0.85%, ~1 day of wiring). Kill B (same bytes, new format, new head kernel,
+fails harder). Full byte table and kernel map: docs/ptq-routes-bc.md, scripts/ptq_routes.py,
+results/raw/ptq-routes/.

@@ -1,0 +1,244 @@
+== baseline (shipped IQ2_XXS) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.587   7.26     1.244    8.89
+loop           0.03     0.114  32.00     0.341    2.44
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.492   4.25     0.246    1.76
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.474   2.60     2.811   20.08
+
+== nominal B (uniform attn type) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.295   3.65     0.592    4.23
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.423   3.66     0.177    1.27
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.056   2.47     1.921   13.72
+
+== nominal C (uniform attn type) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.266   3.29     0.534    3.81
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.492   4.25     0.246    1.76
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.096   2.48     1.931   13.79
+
+== nominal C-head (uniform attn type) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.266   3.29     0.534    3.81
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.423   3.66     0.177    1.27
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.027   2.46     1.862   13.30
+
+== actual B (donor types as emitted) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.295   3.65     0.592    4.23
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.423   3.66     0.177    1.27
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.056   2.47     1.921   13.72
+
+== actual B attention only (head IQ4_XS) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.295   3.65     0.592    4.23
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.492   4.25     0.246    1.76
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.125   2.49     1.989   14.21
+
+  attention by type, B:
+    IQ3_S     params= 0.623B bytes=   267.6 MB eff_bpw= 3.44
+    Q8_0      params= 0.012B bytes=    12.2 MB eff_bpw= 8.50
+    Q6_K      params= 0.006B bytes=     5.1 MB eff_bpw= 6.56
+    F32       params= 0.001B bytes=     4.2 MB eff_bpw=32.00
+    BF16      params= 0.002B bytes=     3.8 MB eff_bpw=16.00
+    Q4_K      params= 0.003B bytes=     1.5 MB eff_bpw= 4.50
+    Q5_K      params= 0.001B bytes=     0.6 MB eff_bpw= 5.50
+
+  actual B - nominal B = +0.000 GB/token
+
+== actual C (donor types as emitted) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.260   3.21     0.522    3.73
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.423   3.66     0.177    1.27
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.021   2.46     1.850   13.21
+
+== actual C attention only (head IQ4_XS) ==
+term       params B  store GB    bpw  GB/token  ms@140
+attn           0.65     0.260   3.21     0.522    3.73
+loop           0.03     0.057  16.06     0.171    1.22
+ffn            0.01     0.030  32.00     0.059    0.42
+experts       24.46     7.251   2.37     0.920    6.57
+head           0.93     0.492   4.25     0.246    1.76
+other          0.00     0.000  32.00     0.000    0.00
+TOTAL         26.07     8.090   2.48     1.919   13.70
+
+  attention by type, C:
+    IQ3_XXS   params= 0.226B bytes=    86.7 MB eff_bpw= 3.06
+    IQ3_S     params= 0.170B bytes=    73.0 MB eff_bpw= 3.44
+    IQ2_S     params= 0.226B bytes=    72.5 MB eff_bpw= 2.56
+    Q8_0      params= 0.012B bytes=    12.2 MB eff_bpw= 8.50
+    Q6_K      params= 0.006B bytes=     5.1 MB eff_bpw= 6.56
+    F32       params= 0.001B bytes=     4.2 MB eff_bpw=32.00
+    BF16      params= 0.002B bytes=     3.8 MB eff_bpw=16.00
+    Q4_K      params= 0.003B bytes=     1.5 MB eff_bpw= 4.50
+    Q5_K      params= 0.001B bytes=     0.6 MB eff_bpw= 5.50
+
+  actual C - nominal C = -0.081 GB/token
+    attn     -0.012 GB/token
+    head     -0.069 GB/token
+
+== bytes by tensor group (store GB / GB per token) ==
+-- base
+group        store GB  GB/token
+attn_matmul     0.560     1.187
+attn_vec        0.027     0.057
+head_out        0.246     0.246
+token_embd      0.246     0.000
+loop_ctrl       0.113     0.340
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- nominal-B
+group        store GB  GB/token
+attn_matmul     0.268     0.535
+attn_vec        0.027     0.057
+head_out        0.177     0.177
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- nominal-C
+group        store GB  GB/token
+attn_matmul     0.238     0.477
+attn_vec        0.027     0.057
+head_out        0.246     0.246
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- nominal-C-head
+group        store GB  GB/token
+attn_matmul     0.238     0.477
+attn_vec        0.027     0.057
+head_out        0.177     0.177
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- actual-B
+group        store GB  GB/token
+attn_matmul     0.268     0.535
+attn_vec        0.027     0.057
+head_out        0.177     0.177
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- actual-B-attnonly
+group        store GB  GB/token
+attn_matmul     0.268     0.535
+attn_vec        0.027     0.057
+head_out        0.246     0.246
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- actual-C
+group        store GB  GB/token
+attn_matmul     0.232     0.464
+attn_vec        0.027     0.057
+head_out        0.177     0.177
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+-- actual-C-attnonly
+group        store GB  GB/token
+attn_matmul     0.232     0.464
+attn_vec        0.027     0.057
+head_out        0.246     0.246
+token_embd      0.246     0.000
+loop_ctrl       0.057     0.170
+loop_msg        0.000     0.001
+dense_ffn       0.030     0.059
+experts         7.251     0.920
+other           0.000     0.000
+
+== attention bytes/token by visit count (baseline types) ==
+  outer    0.259 GB/token  ( 20.8%)
+  loop     0.985 GB/token  ( 79.2%)
+  ratio loop:outer = 3.80x
+
+== doc model (ptq-2026 rows 3-4): uniform bpw over all attention params, flat 2.0 visits ==
+  B: attn 0.556 + loop 0.171 + ffn 0.059 + experts 0.920 + head 0.177 = 1.884 GB/token
+  C: attn 0.495 + loop 0.171 + ffn 0.059 + experts 0.920 + head 0.246 = 1.892 GB/token
+
+  B                 1.921 GB/token  saves 0.890 GB =  6.36 ms  ->  72.9 tok/s (weights only, zero KV/overhead)
+  B-attnonly        1.989 GB/token  saves 0.821 GB =  5.87 ms  ->  70.4 tok/s (weights only, zero KV/overhead)
+  C                 1.850 GB/token  saves 0.961 GB =  6.86 ms  ->  75.7 tok/s (weights only, zero KV/overhead)
+  C-attnonly        1.919 GB/token  saves 0.892 GB =  6.37 ms  ->  73.0 tok/s (weights only, zero KV/overhead)
+
+census check (pts: actual table vs census JSON on the built file)
+PASS B store_gb               table=8.056442240 census=8.056442240
+PASS B gb_per_token           table=1.920539264 census=1.920539264
+PASS B params                 table=26070390272.000000000 census=26070390272.000000000
+PASS B attn.store_gb          table=0.295024896 census=0.295024896
+PASS B attn.gb_per_token      table=0.592360704 census=0.592360704
+PASS B loop.store_gb          table=0.057065472 census=0.057065472
+PASS B loop.gb_per_token      table=0.171196416 census=0.171196416
+PASS B ffn.store_gb           table=0.029638656 census=0.029638656
+PASS B ffn.gb_per_token       table=0.059277312 census=0.059277312
+PASS B experts.store_gb       table=7.251316736 census=7.251316736
+PASS B experts.gb_per_token   table=0.920349440 census=0.920349440
+PASS B head.store_gb          table=0.423356544 census=0.423356544
+PASS B head.gb_per_token      table=0.177303168 census=0.177303168
+PASS B other.store_gb         table=0.000039936 census=0.000039936
+PASS B other.gb_per_token     table=0.000052224 census=0.000052224
+
+PASS C store_gb               table=8.021052800 census=8.021052800
+PASS C gb_per_token           table=1.849760384 census=1.849760384
+PASS C params                 table=26070390272.000000000 census=26070390272.000000000
+PASS C attn.store_gb          table=0.259635456 census=0.259635456
+PASS C attn.gb_per_token      table=0.521581824 census=0.521581824
+PASS C loop.store_gb          table=0.057065472 census=0.057065472
+PASS C loop.gb_per_token      table=0.171196416 census=0.171196416
+PASS C ffn.store_gb           table=0.029638656 census=0.029638656
+PASS C ffn.gb_per_token       table=0.059277312 census=0.059277312
+PASS C experts.store_gb       table=7.251316736 census=7.251316736
+PASS C experts.gb_per_token   table=0.920349440 census=0.920349440
+PASS C head.store_gb          table=0.423356544 census=0.423356544
+PASS C head.gb_per_token      table=0.177303168 census=0.177303168
+PASS C other.store_gb         table=0.000039936 census=0.000039936
+PASS C other.gb_per_token     table=0.000052224 census=0.000052224
+
+ALL PASS
