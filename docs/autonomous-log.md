@@ -7013,3 +7013,18 @@ barriers. At 3.7 us/barrier that is 0.25 ms/token (m=1) and 0.62 ms/pass (m=4); 
 The spec pass's binding term is the four sequential expert reads, not barriers, so the
 expert union is sequenced before any barrier patch, and none of it is cashable until G1.
 Raw: results/raw/bar-overnight/report.md.
+
+## Overnight (Dec 3-4) - m=1 token decomposed to 68.22 ms; the 104 row-tiled GEMMs are 8.56 ms (12.7%) at 6.6 GB/s [M]
+
+The additive same-window table now sums to the measured token (67-68 ms): attention 24.76,
+dense/loop 20.42, **FFN control j=3 (96 of the 104) 8.56**, experts 6.84, router/lookup/gather
+5.12, head 2.02, copies 0.27, fills 0.23. The 104 read 58.98 MB/token (0.7% of bytes) but at
+6.6 GB/s instead of 140: the excess is ~8.2 ms. 96 are the four j=3 ctrl matrices
+(ctrl_down_cur/down_msg/gain/forget) and 8 are dynk/dynv; all use prefill_gemm's 128-row x
+64-token tile, so at m=1 only one 32-thread token group is active and most of the grid is zero.
+
+The fast removal (INKLING_FAST_FFNCTRL=1, f32_gemv) saves the 8 ms but scores 8/10 vs 10/10:
+it changes the accumulation order and the model is route-chaotic. The bit-exact P3 sequential
+GEMV is 312/312 exact and 10/10 but 71-72 ms vs 67 - its dependent FADD chain is slower than
+the waste it removes. The open fix is therefore a 32-lane GEMV that mirrors prefill_gemm's
+per-row partial-sum order exactly, not any GEMV. Raw: results/raw/m1-residue/report.md.
