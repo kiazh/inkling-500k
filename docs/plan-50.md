@@ -749,3 +749,8 @@ effort path; the historical 10/10 was the gone 13:17 K9 binary. q16d5 (q4d0s) is
 prefill stays. The 475K speed gate (46.6 s, 8.2e-8, 1.26-1.34x) stands but cannot ship on an
 unstable gate. The 500K same-questions is a tie (old 6/10, v2 6/10). Next: one fixed reference
 binary, re-baseline old vs q4d0s at 3 seeds, then the 500K c31.
+
+### Wake 8 - K9 U32 8/10; mode-2 is the absolute gate (M)
+The U32 K9 is 8/10 (+1 vs the same-mode fast1 7/10; +3 vs the old K9 5/10; 1 short of 9/10);
+q4 mode-2 is 10/10. The K-only map is better than q4 (63.5 vs 64.7); the joint V/decoder is the
+residual. Seeds 2/3 incomplete. Next: K9 in mode 2 for the absolute gate; the V decoder for 5.501.

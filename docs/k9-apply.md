@@ -9,7 +9,8 @@ allowed `results/raw/k9-apply/` logs; all engine changes live in the worktree.
 - Worktree: `C:\Users\kiash\inkling-500k-wt\k9`, branch `k9-apply`.
 - Applied diff: `results/raw/k9-apply/k9-engine.diff` (engine-only, 1,960 lines; includes
   the seven read/append fixes, the `K9C2`/U32 qproj+append, and binary `.spv` files).
-  Worktree commits: `41f0730` (K9C2 code), `00ec14f` (full engine diff).
+  Worktree commits: `41f0730` (K9C2 code), `00ec14f` (full engine diff), `936fe8e`
+  (U32 QA 8/10).
 - Build (O2): `CARGO_TARGET_DIR=target-sub-k9`, `CARGO_PROFILE_RELEASE_OPT_LEVEL=2`,
   `cargo build --release --bin serve-500k --bin k9-convert` -> **0 errors**.
   `serve-500k.exe` 2,915,328 B (16:52:23); `k9-convert.exe` 391,168 B (16:48:35).
@@ -100,13 +101,19 @@ source**; the engine's 80 B q4 source is 32.722 joint / 64.700 K-only, so the ab
 heads) moves 51.2 -> 50.8% with U32 and is not the gate; the bias/mask metric above is the
 one that matches the sweep.
 
-The **absolute 16K QA gate >=9/10 cannot be reached through `--fast1` alone**: the q4
-same-mode control is **7/10** (`qa-q4-fast1.md`), while default mode-2 q4 is **10/10**
-(`qa-q4-old-16k.md`). The K9 old-pack QA is **5/10** (`qa-k9-fix2.md`), i.e. a **-2**
-question delta vs its own fast1 control. The **U32 engine QA was not run**: the card was
-continuously occupied by the user's v2fix/v40 QAs (PIDs 8796, 17044, 3592, 17292); the
-2- and 5-minute continuous-idle guards never found a window. No process was killed, so the
-U32 engine score is **not measured**; the last engine K9 measurement remains 5/10.
+| arm (16K, temp 0.6, seed default unless noted) | transcript | score |
+|---|---|---|
+| q4, mode 2 | `qa-q4-old-16k.md` | **10/10** |
+| q4, `--fast1` | `qa-q4-fast1.md` | **7/10** |
+| K9C1, `--fast1` | `qa-k9-fix2.md` | **5/10** |
+| **K9C2 U32, `--fast1`** | `qa-k9-u32-s1.md` | **8/10** |
+
+**The U32 engine QA ran**: **8/10** (`qa-k9-u32-s1.md`, seed default, temp 0.6, decode 320),
+`serve step0 nan=0/200058`, `k9 layer 5: 16775/32768`; k08 and k10 fail. That is **+1 vs the
+q4 fast1 7/10** and **+3 vs the old K9 5/10**, but **1 short of the 9/10 absolute gate**.
+The q4 mode-2 reference is 10/10. Seeds 2/3 were not run: the user's v2fix job took the
+card immediately after seed 1; no process was killed. The 3-seed gate cannot pass because
+seed 1 is 8/10 (the K9 does beat its same-mode fast1 control by +1).
 
 ## 5. Residual and next calibration `[A]`
 
@@ -116,22 +123,22 @@ The residual is **layer 5**, term **V/decoder on the engine's q4-decoded V**, no
 - the q4 source (32.722 joint / 64.700 K-only) is the floor; the probe's 5.501 is on a
   different V arm (the probe's V 40.063), so 5.501 is not a q4-source target.
 
-Next calibrations, in order:
-1. **V/decoder (V40 work)**: the q4-source V is the residual; port the V40 per-head decoder
-   into the K9 V path. The V qcheck is 0.0825, but the joint output error says the
-   weight/decoder interaction is the 7.83 points, not the per-key V MSE.
-2. **Attention-output decoder** (`scripts/kwriter_probe.py --stage dec`): the CG/ridge
-   A/bias on the query rows minimizes the output error directly; use if the V40 per-key
-   decoder cannot be stored in the 97 B cell.
-3. **Mode-2 K9**: the 10/10 q4 path is mode 2; the K9 kernel only replaces mode 1 (fast1).
-   Porting the K9 score/combine/V-decode into mode 2 is the path to an **absolute** >=9/10,
-   independent of the fast1 7/10 ceiling.
-4. **OSCAR/GOR** (`kwriter_probe.py --stage arms`): the K map is already 1.20 better than
-   q4 in K-only, so these are optional until the V side is fixed.
+The **engine QA is the ground truth**: U32 K9 **8/10** vs q4 fast1 **7/10** (+1) even
+though the joint probe metric is 7.83 worse; k08/k10 are also q4-fast1 failures, so the
+**engine** residual is the fast1 mode, not the K9 map. The probe joint metric's V/decoder
+is a **container-level** residual on the f16 dump; the 5.501 cell is not claimed.
 
-The 5.501 cell is **not claimed** on the engine q4 source; the measured U32 cell is
-40.549 (odd mean) with the q4 source at 32.722. The next gate is the mode-2 K9 port and/or
-the exact output decoder, not another bit reallocation on this map.
+Next, in order:
+1. **Mode-2 K9**: the 10/10 q4 path is mode 2; the K9 kernel only replaces mode 1 (fast1).
+   Porting the K9 score/combine/V-decode into mode 2 is the path to an **absolute** >=9/10;
+   the k08/k10 fast1 failures are shared with the q4 fast1 arm.
+2. **V/decoder / exact attention-output decoder** (`kwriter_probe.py --stage dec`): for the
+   container 5.501 on the f16 source; the probe joint metric is the 7.83 residual. Use the
+   V40 per-head decoder or the CG/ridge A/bias.
+3. **3-seed U32 QA**: seed 1 is 8/10; run seeds 2/3 when the card is free. The 9/10 gate is
+   one question short, not a calibration failure.
+4. **OSCAR/GOR** (`kwriter_probe.py --stage arms`): the K map is already 1.20 better than
+   q4 in K-only, so these are optional until the container V side is fixed.
 
 ## 6. Exact 16K QA command (3 seeds, temp 0.6) `[A]`
 
@@ -160,9 +167,9 @@ foreach ($seed in 1,2,3) {
 Same-mode control: q4, no `INKLING_K9`, `--ckpt-dir
 C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag q16d3 --decode 320
 --temp 0.6 --fast1 --skip-fast-check` -> **7/10**; default mode-2 q4 -> **10/10**. The
-guarded U32 run (`qa-k9-u32-s1.md`) was queued behind a 5-minute continuous idle window but
-did not launch; the v2fix/v40 chain and a later `serve-500k` kept the card busy for the
-whole wait. The command is correct, but its engine score is **not measured**.
+U32 engine run is `qa-k9-u32-s1.md` (**8/10**, default seed, temp 0.6, decode 320; no NaN;
+k08/k10 fail). Seeds 2/3 were not run: the v2fix job took the card immediately after seed 1.
+The 3-seed gate is therefore seed 1 only; 8/10 is **1 short** of the absolute 9/10 gate.
 
 ## 7. Files
 
@@ -173,7 +180,8 @@ whole wait. The command is correct, but its engine score is **not measured**.
 - Probe metric: `...\results\raw\k9-apply\probe_eval.py`, `probe-rerun.log`,
   `probe-rerun/pack_report.csv`
 - Old K9 QA: `...\results\raw\k9-apply\qa-k9-fix2.md` (5/10), `qa-k9-greedy.md` (4/10)
-- U32 QA: **not run** (card continuously busy; guards waited, no process killed)
+- U32 QA: `...\results\raw\k9-apply\qa-k9-u32-s1.md` + `.log` + `.jsonl` (**8/10**, default
+  seed; seeds 2/3 not run, card busy)
 - Probe logs: `...\results\raw\k9-apply\probe_eval-k9c1.log`, `probe_eval-u32.log`
 - U32 pack: `...\results\raw\k9-apply\u32-all.log`, `SHA256SUMS-u32.txt`
 - q4 controls: `...\results\raw\k9-apply\qa-q4-fast1.md` (7/10),
