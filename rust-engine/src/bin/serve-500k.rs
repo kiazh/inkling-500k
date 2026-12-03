@@ -2831,7 +2831,7 @@ fn tail_slots() -> usize {
                 let ap = AppendPush { n_heads: NKV as u32, max_keys: max_keys as u32,
                     key0: (q0 + b * BQ) as u32, n_tokens: nb as u32, tok0: (b * BQ) as u32, ring: 1 };
                 gpu.dispatch(cmd, ak, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
-                gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
+                gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), append_grid(v3_serve(), nb));
                 gpu.barrier(cmd);
                 if let Some(pc) = wc {
                     let wp = WCopyPush { n_q: nb as u32, n_kv_heads: NKV as u32,
@@ -2848,7 +2848,7 @@ fn tail_slots() -> usize {
             key0: q0 as u32, n_tokens: m as u32, tok0: 0, ring: 0 };
         for _ in 0..rn(R_APPEND) {
         gpu.dispatch(cmd, ak, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
-        gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
+        gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), append_grid(v3_serve(), m));
         }
         gpu.barrier(cmd);
         if let Some(pc) = wc {
@@ -5742,7 +5742,14 @@ fn tail_slots() -> usize {
                     }
                     if step + 1 == total_steps - 1 { dec_wall = t_dec.elapsed().as_secs_f64(); }
                 }
-                if out == 200006u32 { break; }
+                if out == 200006u32 {
+                    // Early EOS skips the final-step assignment above; without
+                    // this the answer reports decode 0.00 s / tok_s inf.
+                    if step >= q.ids.len() - 1 && dec_wall == 0.0 {
+                        dec_wall = t_dec.elapsed().as_secs_f64();
+                    }
+                    break;
+                }
                 if next < total_steps {
                     let next_in = if next < q.ids.len() { q.ids[next] } else { out };
                     let xs = load_x_ids(&g, t_embd, &tok_norm, &[next_in], eps)?;
@@ -5757,10 +5764,11 @@ fn tail_slots() -> usize {
                 text.push_str(&piece);
             }
             let n_dec = out_ids.len();
-            let tok_s = (n_dec - 1) as f64 / dec_wall;
+            let dec_s = if dec_wall.is_finite() { dec_wall } else { 0.0 };
+            let tok_s = if n_dec > 1 && dec_s > 1e-9 { (n_dec - 1) as f64 / dec_s } else { 0.0 };
             let kv_after = pos as u64 * (4 * NKV as u64 * 80);
             let cold_mb = ctot[3] as f64 * 4.0 / 1e6;
-            eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
+            eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_s:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
                 n_dec as f64 - 1.0, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95));
             eprintln!("  commands/token: dispatch {} barrier {} (skipped empty {}) copy {}",
                 TOK_DIS.load(std::sync::atomic::Ordering::Relaxed),
@@ -5776,7 +5784,7 @@ fn tail_slots() -> usize {
                 100.0 * dtot[0] as f64 / d_tot);
             transcript.push_str(&format!("## {} — {}\n\n```\n{}\n```\n\n", q.id, q.text, text.trim()));
             transcript.push_str(&format!("- question {} tokens, answer {n_dec}; TTFT {ttft:.0} ms\n", q.ids.len()));
-            transcript.push_str(&format!("- decode {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms\n",
+            transcript.push_str(&format!("- decode {dec_s:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms\n",
                 pct(&dec_ms, 0.5), pct(&dec_ms, 0.95)));
             transcript.push_str(&format!("- cache: hits {}, misses {}, evictions {}, cold {:.2} MB ({:.2} MB/tok)\n",
                 ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64));
@@ -5786,7 +5794,7 @@ fn tail_slots() -> usize {
             jsonl.push_str(&format!(
                 "{{\"q\":\"{}\",\"answer_ids\":[{}],\"question_tokens\":{},\"answer_tokens\":{},\"ttft_ms\":{:.0},\"decode_s\":{:.3},\"tok_s\":{:.3},\"p50_ms\":{:.1},\"p95_ms\":{:.1},\"hits\":{},\"misses\":{},\"evictions\":{},\"cold_mb\":{:.2},\"pos\":{},\"dec_forwards\":{},\"dec_hits\":{},\"dec_misses\":{},\"dec_evictions\":{},\"dec_cold_mb\":{:.2},\"dec_cold_mb_tok\":{:.2},\"dec_hit_pct\":{:.3}}}\n",
                 q.id, out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
-                q.ids.len(), n_dec, ttft, dec_wall, tok_s, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95),
+                q.ids.len(), n_dec, ttft, dec_s, tok_s, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95),
                 ctot[0], ctot[1], ctot[2], cold_mb, pos, dfwd, dtot[0], dtot[1], dtot[2], d_cold,
                 d_cold / dfwd.max(1) as f64, 100.0 * dtot[0] as f64 / d_tot));
         }
