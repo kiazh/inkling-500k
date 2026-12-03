@@ -1,0 +1,75 @@
+########## qjl.log ##########
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [0.9s]
+
+== QJL / RaBitQ K sketch, even fit / odd test ==
+  K q4 blk32 (reference)               odd   4.298%  cos 0.998319  p90   9.12  p99  18.09  worst  41.89  | all  4.338   72.00 B  
+  K q4 blk32 + V25                     odd   6.179%  cos 0.997064  p90  13.15  p99  21.20  worst  41.74  | all  5.956  112.06 B  
+  K base 45B only                      odd   5.979%  cos 0.996854  p90  12.72  p99  30.73  worst  40.90  | all  5.626   45.18 B  
+  K base 45B + V25                     odd   7.645%  cos 0.995585  p90  15.42  p99  31.76  worst  40.72  | all  7.093   85.24 B  
+    base 45B: score err at t85/h5/key3581 = +22.24 q.K units (+1.966 pts)
+  K base 42B only                      odd   6.542%  cos 0.996334  p90  13.75  p99  31.95  worst  44.09  | all  6.132   42.16 B  
+  K base 42B + V25                     odd   8.115%  cos 0.995064  p90  16.14  p99  32.37  worst  44.47  | all  7.517   82.22 B  
+    base 42B: score err at t85/h5/key3581 = +19.28 q.K units (+1.704 pts)
+  K base 48B only                      odd   5.494%  cos 0.997328  p90  12.04  p99  28.71  worst  42.07  | all  5.204   48.19 B  
+  K base 48B + V25                     odd   7.224%  cos 0.996065  p90  14.98  p99  29.16  worst  42.41  | all  6.734   88.26 B  
+    base 48B: score err at t85/h5/key3581 = +19.72 q.K units (+1.743 pts)
+  K 48B + QJL1x32 (f16 norm)           odd   6.040%  cos 0.996167  p90  13.31  p99  33.32  worst  86.91  | all  5.977   54.19 B  bias check
+  K 48B + QJL1x32 + V25                odd   7.689%  cos 0.994916  p90  15.81  p99  33.52  worst  87.21  | all  7.414   94.26 B  
+    base 48B + QJL1: score err at t85/h5/key3581 = -1.60 q.K units (-0.141 pts)
+  K 45B + QJL1x32 (f16 norm)           odd   6.997%  cos 0.993752  p90  15.32  p99  48.10  worst  95.33  | all  6.805   51.18 B  bias check
+  K 45B + QJL1x32 + V25                odd   8.559%  cos 0.992519  p90  17.31  p99  48.55  worst  95.53  | all  8.164   91.24 B  
+    base 45B + QJL1: score err at t85/h5/key3581 = +5.94 q.K units (+0.525 pts)
+  K 42B + RBQ2x32 (f16 norm)           odd   4.453%  cos 0.998245  p90   9.25  p99  23.03  worst  34.28  | all  3.704   52.16 B  
+  K 42B + RBQ2x32 + V25                odd   6.281%  cos 0.996970  p90  13.53  p99  23.95  worst  33.88  | all  5.414   92.22 B  
+    base 42B + RBQ2: score err at t85/h5/key3581 = +6.04 q.K units (+0.534 pts)
+  K 48B + RBQ2x32 (f16 norm)           odd   3.494%  cos 0.998928  p90   7.05  p99  17.00  worst  27.44  | all  2.959   58.19 B  
+  K 48B + RBQ2x32 + V25                odd   5.510%  cos 0.997659  p90  12.50  p99  20.36  worst  27.38  | all  4.848   98.26 B  
+    base 48B + RBQ2: score err at t85/h5/key3581 = +5.99 q.K units (+0.530 pts)
+  K Meig 42B only                      odd  11.437%  cos 0.987110  p90  24.02  p99  55.74  worst 115.65  | all  9.715   42.19 B  
+  K Meig 42B + RBQ2x32                 odd   9.460%  cos 0.990847  p90  19.77  p99  48.42  worst 109.83  | all  6.554   52.19 B  
+  K Meig 42B + RBQ2x32 + V25           odd  10.753%  cos 0.989511  p90  21.20  p99  48.93  worst 109.62  | all  8.011   92.26 B  
+  K Meig 45B only                      odd  10.635%  cos 0.988706  p90  22.61  p99  55.34  worst  94.51  | all  9.165   45.21 B  
+  K Meig 45B + RBQ2x32                 odd   8.672%  cos 0.992275  p90  18.41  p99  46.20  worst  93.26  | all  5.969   55.21 B  
+  K Meig 45B + RBQ2x32 + V25           odd  10.048%  cos 0.990939  p90  19.97  p99  46.33  worst  93.19  | all  7.499   95.27 B  
+    residual-basis top-32 captures 0.873 of the score-error variance (base 42B)
+  K 42B + RBQ2x32 (res basis)          odd   4.511%  cos 0.998215  p90   9.95  p99  23.21  worst  33.82  | all  3.793   52.16 B  
+  K 42B + RBQ2x32 resbasis + V25       odd   6.345%  cos 0.996928  p90  13.79  p99  24.60  worst  33.97  | all  5.499   92.22 B  
+    residual-basis top-32 captures 0.900 of the score-error variance (base 48B)
+  K 48B + RBQ2x32 (res basis)          odd   3.579%  cos 0.998871  p90   7.45  p99  19.70  worst  26.71  | all  3.041   58.19 B  
+  K 48B + RBQ2x32 resbasis + V25       odd   5.600%  cos 0.997595  p90  12.59  p99  21.39  worst  27.01  | all  4.924   98.26 B  
+  K 42B + RBQ2x32 u8norm               odd   4.453%  cos 0.998251  p90   9.31  p99  23.06  worst  32.49  | all  3.706   51.16 B  
+  K 42B + RBQ2x32 u8norm + V25         odd   6.280%  cos 0.996975  p90  13.54  p99  24.08  worst  33.59  | all  5.414   91.22 B  
+  K 45B + RBQ2x32 u8norm               odd   3.931%  cos 0.998636  p90   8.14  p99  19.75  worst  31.01  | all  3.290   54.18 B  
+  K 45B + RBQ2x32 u8norm + V25         odd   5.876%  cos 0.997357  p90  12.93  p99  21.88  worst  30.91  | all  5.092   94.24 B  
+  K 48B + RBQ2x32 u8norm               odd   3.493%  cos 0.998930  p90   6.99  p99  17.01  worst  27.40  | all  2.957   57.19 B  
+  K 48B + RBQ2x32 u8norm + V25         odd   5.509%  cos 0.997660  p90  12.50  p99  20.36  worst  27.33  | all  4.847   97.26 B  
+  K 42B swalloc only                   odd   6.427%  cos 0.996352  p90  13.73  p99  33.28  worst  42.06  | all  6.070   42.15 B  
+  K 42B swalloc + RBQ2                 odd   4.395%  cos 0.998188  p90   9.32  p99  24.06  worst  37.02  | all  3.650   51.15 B  
+  K 42B swalloc + RBQ2 + V25           odd   6.259%  cos 0.996916  p90  13.21  p99  24.97  worst  37.03  | all  5.398   91.21 B  
+  K 45B swalloc only                   odd   5.925%  cos 0.996859  p90  12.98  p99  30.50  worst  37.09  | all  5.583   45.17 B  
+  K 45B swalloc + RBQ2                 odd   3.825%  cos 0.998582  p90   7.65  p99  21.96  worst  40.36  | all  3.223   54.17 B  
+  K 45B swalloc + RBQ2 + V25           odd   5.801%  cos 0.997313  p90  12.63  p99  22.72  worst  39.77  | all  5.056   94.23 B  
+
+wrote qjl.csv  [245s]
+
+########## qjl_bias.log ##########
+key 3581: ||z|| 1.70  q.r32 +14.39  q.r(perp) +5.33  q.r +19.72 (q.K units)
+QJL 1-bit over 200 S: mean +14.43  std 7.32  (bias +0.04)
+RBQ 2-bit over 200 S: mean +12.91  std 2.04  (bias -1.47)
+base error (no sketch): -14.39   perp (unsketchable): +5.33
+
+########## qjl_top1.log ##########
+unique top-1 keys: even 626  odd 591  union 995
+odd top-1 keys covered by the even top-1 union: 0.5599
+  even top-1 keys cover 0.107 of even rows
+  even top-4 keys cover 0.140 of even rows
+  even top-8 keys cover 0.172 of even rows
+  even top-16 keys cover 0.216 of even rows
+  even top-32 keys cover 0.288 of even rows
+  even top-64 keys cover 0.391 of even rows
+top even keys: [0, 8466, 13, 29, 16138, 16136, 16007, 16096, 16086, 16118] counts [123, 16, 11, 11, 10, 10, 9, 8, 7, 7]
+  exact side channel for top-8 keys: 0.13 B/key/head
+  exact side channel for top-16 keys: 0.25 B/key/head
+  exact side channel for top-32 keys: 0.51 B/key/head
+  exact side channel for top-64 keys: 1.01 B/key/head
+

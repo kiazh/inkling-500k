@@ -198,3 +198,117 @@ are saved as float16 `k_cell{48,56,60}.npz`, `v25_33233222.npz`.
   so it is a small-sample statistic: one flipped row moves it by ~0.5–1.0. The two rows
   identified in §4 are stable across all three K budgets, which is why this is treated as
   a mechanism rather than noise.
+
+
+
+## 11. QJL / RaBitQ unbiased inner-product sketch - measured
+
+**What was implemented.** A per-key sketch of the K base residual in the top-32
+query-relevant directions `U32` (top eigenvectors of the even-fit softmax(2) metric `M`):
+`z_j = U32^T (K_j - Kb_j)`, `n_j = ||z_j||`, and
+- **1-bit QJL**: `s_hat = sqrt(pi/2) n_j/m (S q32)^T sign(S z_j)` with `S` a fixed 32x32
+  Gaussian (seed only), m = 32;
+- **2-bit RaBitQ**: `S_o` orthogonal (QR of S), `y = S_o z_j / n_j`, a 4-level per-dim
+  Lloyd codebook, `s_hat = (S_o q32)^T (n_j yq)`.
+Both estimators are linear in q, so the probe reads `K_eff = Kb + U32 S^T c` and runs the
+ordinary attention pass; the only approximation is the sketch. Bytes per key per head:
+**2 bit: 8 B signs + 1 B u8 norm + 0.016 B codebook = 9.02 B** (an f16 norm is 10.02 B);
+**1 bit: 4 B signs + 2 B f16 norm = 6.0 B**. Per-layer constants (U32 128x32 f16 = 8 KiB,
+S 32x32 f16 = 2 KiB, codebook 256 B per head) are 0.65 B/key at the dump's 16.2K keys and
+0.021 B/key at 500K; they are counted separately below.
+
+**Gate, stated before the numbers.** K-only p99 <= 20 at <= 52 B; then joint mean <= 8.139,
+p99 <= 21.37, worst <= 42.99. Split: even fit / odd test (1152 rows); all values `[M]`.
+
+### 11.1 Verdict: the 92 B cell fails p99; the first passing cell is 97.26 B
+
+| cell (odd) | K B | V B | total | K-only mean/p99/worst | joint mean/p90/p99/worst | verdict |
+|---|---|---|---|---|---|---|
+| K q4 + V25 (reference) | 72.00 | 40.06 | 112.06 | 4.298 / 18.09 / 41.89 | 6.179 / 13.15 / 21.20 / 41.74 | PASS |
+| K 42 B + RBQ2 u8 + V | 51.16 | 40.06 | **91.22** | 4.453 / **23.06** / 32.49 | 6.280 / 13.54 / **24.08** / 33.59 | mean OK, **p99 FAIL +2.71** |
+| K 45 B + RBQ2 u8 + V | 54.18 | 40.06 | **94.24** | 3.931 / **19.75** / 31.01 | 5.876 / 12.93 / **21.88** / 30.91 | mean OK, **p99 FAIL +0.51** |
+| K 48 B + RBQ2 u8 + V | 57.19 | 40.06 | **97.26** | 3.493 / **17.01** / 27.40 | **5.509 / 12.50 / 20.36 / 27.33** | **PASS** |
+| K 48 B + RBQ2 f16 + V | 58.19 | 40.06 | 98.26 | 3.494 / 17.00 / 27.44 | 5.510 / 12.50 / 20.36 / 27.38 | PASS |
+| K 45 B + QJL1 + V | 51.18 | 40.06 | 91.24 | 6.997 / **48.10** / 95.33 | 8.559 / 17.31 / **48.55** / 95.53 | **FAIL p99,worst** |
+| K 48 B + QJL1 + V | 54.19 | 40.06 | 94.26 | 6.040 / **33.32** / 86.91 | 7.689 / 15.81 / **33.52** / 87.21 | **FAIL p99,worst** |
+
+Bases with V exact for the same split `[M]`: 42 B 6.542 / 31.95 / 44.09; 45 B
+5.979 / 30.73 / 40.90; 48 B 5.494 / 28.71 / 42.07; q4 4.298 / 18.09 / 41.89.
+So the 2-bit sketch improves the K-only p99 by 8.9 (42 B), 11.0 (45 B), 11.7 (48 B) and
+the K-only mean by 2.1 / 2.0 / 2.0 points. The 1-bit sketch is worse than the base on all
+terms.
+
+### 11.2 Why 1-bit fails and 2-bit works: bias vs variance at the failing key
+
+At t85/h5, key 3581 (the row that set the p99 in section 4), 200 random `S` `[M]`:
+`q.r32 = +14.39`, `q.r_perp = +5.33`, `q.r = +19.72` (q.K units); the base error is +19.72.
+
+| estimator | mean over S | bias | std | measured error at the key |
+|---|---|---|---|---|
+| base (no sketch) | - | - | - | +19.72 |
+| QJL 1-bit | +14.43 | **+0.04** | **7.32** | -1.60 (lucky draw) |
+| RaBitQ 2-bit | +12.91 | -1.47 | **2.04** | +5.99 |
+
+The 1-bit estimator is exactly unbiased, as designed, but its variance (7.32) is larger
+than the base error at most keys: it converts a sparse, q-aligned bias into dense noise of
+comparable size, which is why the p99/worst get worse (33.3/86.9 at 48 B). The 2-bit
+estimator cuts the top-32 error 7x (14.39 -> ~2) and leaves the **perpendicular residual
+(5.33, 27% of the error at this key)** as the floor; the measured 5.99 is 5.33 + SQ noise.
+That perpendicular is outside `U32` and is not sketched - it is the wall.
+
+### 11.3 Byte accounting (exact, per key per head)
+
+| component | 48 B cell | 42 B cell |
+|---|---|---|
+| base codes | 48.00 | 42.00 |
+| base codebook (16.2K amortised) | 0.19 | 0.16 |
+| 32 x 2-bit signs | 8.00 | 8.00 |
+| u8 residual norm | 1.00 | 1.00 |
+| sketch codebook (32 x 4 x 2 B / 16160) | 0.016 | 0.016 |
+| **per-key total** | **57.21** | **51.18** |
+| per-layer U32 + S + codebook | 0.65 (16K) / 0.021 (500K) | same |
+| **all-in** | **57.86 / 57.03** | **51.83 / 51.03** |
+
+V 33233222 = 40.063 B (40.00 codes + 0.063 table at 16K; 40.00 at 500K). Joint all-in:
+**97.9 B at 16K, 97.03 B at 500K** for the passing cell; 91.8 / 91.0 for the 92 B cell.
+
+### 11.4 Packing spec for the first passing cell (97.03 B at 500K)
+
+- **K, 57.03 B/key/head**: 48 B base (384 bits/head, per-head allocation
+  407/399/376/387/417/339/392/355 `[M]`, C+alpha M eigenbasis, per-channel Lloyd levels,
+  0.006 B table at 500K) + 32 dims x 2-bit RaBitQ signs (8 B) + u8 residual norm (1 B) +
+  0.016 B codebook + 0.021 B per-layer constants (U32 8 KiB, S 2 KiB, codebook 256 B per
+  head; S is seed-generated if the engine prefers zero bytes).
+- **V, 40.00 B/key/head**: per-head 2/3-bit mix 33233222 (48/48/32/48/48/32/32/32 B),
+  WHT per-channel Lloyd, w1-weighted output-anchored decoder folded into `W_o`.
+- **Total 97.03 B = 67.4% of 144**; at 500K x 72 layers **3.45 GB, save 1.67 GB** `[P]`.
+- Read: `s = s_base + (S U32^T q)^T (n y2)`; the q-side 32-dim projection is computed once
+  per query per head. Cost is +32 MACs per score on top of the 128-dim base dot (~25%),
+  and +9 B/key of storage. The base read path is unchanged.
+
+### 11.5 If 52 B is a hard cap: next representation
+
+The 52 B cell is 2.71 p99 points short (24.08 vs 21.37) and the 54.2 B cell is 0.51 short;
+the missing term is the perpendicular residual, not the sketch. A sparse exact side channel
+for the critical keys (KVQuant dense-and-sparse) was measured to be unattractive here: the
+top-1 keys are not concentrated (626 unique among the 576 even rows, the even top-1 union
+covers 56.0% of the odd top-1 keys, and covering them costs ~9.5 B/key `[M]`), so it cannot
+be a cheap tail fix.
+
+Next representation: **two-plane RaBitQ with a joint base/sketch allocation** - the 2-bit
+sketch is a 0.34x variance multiplier on the top-32, equivalent to ~1.5 base bits; the base
+allocation should therefore move ~1.5 bits/channel from `U32` to the 96-dim complement
+(the current M-weighted allocation does the opposite, redundantly). This was implemented as
+the `swalloc` arm (base lambda downweighted by 0.884 x overlap with `U32`) and measured
+`[M]`: it is **worse** - 42 B swalloc + RBQ2 gives 4.395 / 24.06 / 37.02 K-only (vs
+4.453 / 23.06 / 32.49) and 6.259 / 24.97 / 37.03 joint (vs 6.280 / 24.08 / 33.59); 45 B
+swalloc gives 3.825 / 21.96 / 40.36 K-only (vs 3.931 / 19.75 / 31.01) and
+5.801 / 22.72 / 39.77 joint (vs 5.876 / 21.88 / 30.91). Spending the bits on the
+complement does reduce the perpendicular, but it coarsens the top-32 residual and the SQ
+error scales with it; the worst rows get worse. The joint allocation is not the fix.
+
+The measured requirement is **57 B for K (3.56 bits/dim effective)**: the 97.26 B cell in
+11.4 is the one to ship. If 52 B is a hard cap, the remaining 3 p99 points need the
+perpendicular reduced *without* coarsening the top-32 - e.g. a Palu-style low-rank latent
+on the residual covariance at the same bytes, or a 2-bit second plane on the next 32 dims
+at a 35 B base (untested; the measured slope is ~1.7 p99 per 3 B).
