@@ -577,6 +577,25 @@ Gates, in order:
 At 2.59 tokens/pass and a 52 ms pass + 6 ms draft that is 44.6 tok/s; at 3.5 it
 is 60.3. 50 sits inside that band.
 
+### The 52 ms composition (`docs/lowvram-methods-2026.md`)
+
+The verify is the only 370-ms lever (443 ms measured-incorrect -> ~73 ms
+projected [P]); no single method reaches 52. The composition:
+
+| cut | ms | note |
+|---|---:|---|
+| expert union (19.3/32, one weight read) | ~370 | exact if each row keeps its router/top-8 |
+| control fast path | -8.6 | 9/10 single seed; the 3-seed rule is pending |
+| barriers + head + gather | -7.4 | small, mostly exact |
+| 4-query attention floor | -5 | 22.7 ms KV-bound at 500K |
+
+At 52 ms and 2.59 tokens/pass: **49.8 tok/s [P]**; at the measured 1.46: 28.1.
+The negations are explicit: KV offload (4.66 GB over PCIe = 370 ms), layer
+streaming (2.81 GB over PCIe = 223 ms), CPU expert compute (160 ms on the
+i7-8700), PowerInfer (SiLU MoE penalty) all lose on this box. There is no
+1.5-1.8-bit PTQ from the 2.06-bit GGUF without BF16 originals or QAT; routes
+B/C use the Q8_0 source, which is why they remain valid pending PPL.
+
 ### The sparse quality gate is context-dependent
 
 At 16K the forced recent window is 1,028 keys and an 11.34% union is only
