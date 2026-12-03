@@ -1,0 +1,34 @@
+census check (pts: actual table vs census JSON on the built file)
+PASS B store_gb               table=8.056442240 census=8.056442240
+PASS B gb_per_token           table=1.920539264 census=1.920539264
+PASS B params                 table=26070390272.000000000 census=26070390272.000000000
+PASS B attn.store_gb          table=0.295024896 census=0.295024896
+PASS B attn.gb_per_token      table=0.592360704 census=0.592360704
+PASS B loop.store_gb          table=0.057065472 census=0.057065472
+PASS B loop.gb_per_token      table=0.171196416 census=0.171196416
+PASS B ffn.store_gb           table=0.029638656 census=0.029638656
+PASS B ffn.gb_per_token       table=0.059277312 census=0.059277312
+PASS B experts.store_gb       table=7.251316736 census=7.251316736
+PASS B experts.gb_per_token   table=0.920349440 census=0.920349440
+PASS B head.store_gb          table=0.423356544 census=0.423356544
+PASS B head.gb_per_token      table=0.177303168 census=0.177303168
+PASS B other.store_gb         table=0.000039936 census=0.000039936
+PASS B other.gb_per_token     table=0.000052224 census=0.000052224
+
+PASS C store_gb               table=8.021052800 census=8.021052800
+PASS C gb_per_token           table=1.849760384 census=1.849760384
+PASS C params                 table=26070390272.000000000 census=26070390272.000000000
+PASS C attn.store_gb          table=0.259635456 census=0.259635456
+PASS C attn.gb_per_token      table=0.521581824 census=0.521581824
+PASS C loop.store_gb          table=0.057065472 census=0.057065472
+PASS C loop.gb_per_token      table=0.171196416 census=0.171196416
+PASS C ffn.store_gb           table=0.029638656 census=0.029638656
+PASS C ffn.gb_per_token       table=0.059277312 census=0.059277312
+PASS C experts.store_gb       table=7.251316736 census=7.251316736
+PASS C experts.gb_per_token   table=0.920349440 census=0.920349440
+PASS C head.store_gb          table=0.423356544 census=0.423356544
+PASS C head.gb_per_token      table=0.177303168 census=0.177303168
+PASS C other.store_gb         table=0.000039936 census=0.000039936
+PASS C other.gb_per_token     table=0.000052224 census=0.000052224
+
+ALL PASS
