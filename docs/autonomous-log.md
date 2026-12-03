@@ -7309,3 +7309,22 @@ K q4; the 16K QA is the real gate. Bytes 144 -> 121.8 = **-0.71 GB/token**; the 
 stays bit-exact (K, attn_scores, softmax, bias untouched); the V container changes (separate
 ~50 B stride, new append + vsum/fused/window readers, one o_rot @ R per output row).
 Next: build the V-49.8 B container and run the 16K QA 3 seeds.
+## Overnight (Dec 3-4) - hot/cold: the oracle passes, every static shape fails; the error is query-localized [M]
+
+`results/raw/hotcold/report.md` (held-out odd tokens; q4 control 8.118 / p99 20.02 / worst 40.49):
+- **oracle q4-hot h=2%**: 65.7 B, 7.608 / p99 21.24 / worst 40.93 - passes the q4 constants.
+- **oracle h=5%**: 68.1 B, 7.487 / 19.52 / 40.98 - robust pass.
+- static-werr h=5/20/50/70%: 11.734/9.308/8.415/8.232 mean, p99 42.98/36.32/27.26/25.88,
+  worst 105.3/51.4/50.7/43.9 - all fail; only h=90% (136 B) passes, i.e. q4 with an 8 B
+  discount.
+Why: the error is query-localized. Static h=5 covers p50 83.5% but **p10 1.4%** of the
+per-(query,head) cold-V error; the oracle covers p10 97.9%. Exact f16 hot rows at h=20 still
+give p99 35.99/worst 51.93 - the tail is the keys the static list misses. Concentration is
+stronger than the brief: top-1 72.8%, top-8 86.1%, top-32 92.0% of the error energy. A
+per-query hot set would need q4+q2 for all keys = 208 B, worse than q4, so the oracle is an
+upper bound, not a byte plan.
+**Correction to `1c54295`**: the "hot/cold best 9.57/36.3/104.8" row was the all-96-queries
+selection/eval; the held-out odd value is 10.932/41.74/104.76. The new 58-row CSV supersedes.
+Next: the V-writer map with an attention-weighted loss (top-32 keys 92% of the error); the
+oracle says the quality is reachable at ~68 B if the relevance can be captured without a
+per-query index.
