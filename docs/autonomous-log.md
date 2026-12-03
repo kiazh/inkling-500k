@@ -7450,3 +7450,21 @@ Three CPU-only subagents launched on the plan's open largest terms: verify-pass 
 (206 argmax mismatches), PTQ routes B/C (2.811 -> 1.887 GB), and the cold weight-path MLP
 probe (135 -> >=170 GB/s). Closed items not re-run: score plane (fused QA 7-8/10), m=1
 residue, AM (negative), WHT (6/10), head list (exactness bound), P3 GEMV (slower).
+## Overnight (cont.) - v3 16K container is engine-valid and committed [M]
+
+The V-container agent returned. `v3-16k` is a 24-slot sparse-V container (819 keys/head,
+48 B rows, 40.4 MB total) built from the f32 pre-quant capture, not from q4.
+- V exact-fit on the dump: **7.0435 / p99 21.370 / worst 45.578** vs q4 **8.1395 / 21.374 /
+  42.991**; written V vs f32 capture **0.15506** (exact-fit 0.1543; post-hoc q4 encode
+  0.18842, the 9.956 arm). Prefill 74.47 s warm, 44-slot checkpoint, SWA ring PASS.
+- Engine `--v3` loads 197.54 MB in 0.7 s and runs finite: logits nan=0/200058, argmax=11.
+  Three GPU bugs fixed: append dispatched with the q4 flat grid (device lost), SWA key list
+  treated as absolute instead of ring-slot, in-kernel sparse plane produced NaNs (now a
+  separate v3_plane.comp after vsum). `--fused` is redirected to two-pass for v3.
+- Committed 2f2fc58 (source + report + test log + 24 .v3 slots; not the 230 MB f32 captures).
+- 3-seed 16K QA is queued after the 500K chain (scripts/qa-v3-16k.ps1, gate >=9/10 per seed).
+
+Size honesty: at the 5% union the container stores only 819 keys/head, so the 48 B row saves
+~0.23 GB at 500K (~1.5 ms at 153 GB/s), not the dense 5.12 GB row cut. The decisive gate
+remains the 500K selector QA at 0.055; a 500K v3 prefill (~150 min) is not queued until that
+passes and the union needs to grow.
