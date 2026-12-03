@@ -730,3 +730,9 @@ V40 vs q4 under --fused: 22/30 vs 22/30 (4-seed 28/40 vs 30/40); +5-7 ms/token (
 1.278 GB cut is cancelled at 16K. The 500K needs a fresh --v3 f32 capture (~110 min); the post-hoc
 q4 route is rejected (10.21 vs 8.14). The append cut is the prerequisite; the 500K QA (q4 6/10) is
 the deciding gate. The K9 remains the K-side lever; its calibration is the open item.
+
+### Wake 7 - R4 is dead on the real bank; x-staging is the weight lever (M)
+The verified-cold real bank: R1 90.8, R2 46.5, R4 23.6 GB/s; row-GB/s flat 93-94 (no amortization);
+diffbits 0. The earlier 250 GB/s was a non-evicting read flush. The padded bank is not the win. The
+kernel is x-address-bound (x-collapse 172.1 vs 21.9); the shipped shared-x 190.2. The union's value
+is the dispatch/bytes, not the weight sharing. Next weight lever: stage x in shared, expect R1 ~190.

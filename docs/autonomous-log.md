@@ -7905,3 +7905,16 @@ two-pass rerun.
   q4 8.139/21.374/42.990 -> rejected. The 500K container needs a fresh `--v3` capture (~110 min).
 - Next: cut the append (1 decoder x 6 sweeps, +0.25 mean; 8 warps/head; fold R into W_v); re-run
   `--bench-visits` on a free card; build the 500K container and run the 500K 10Q (q4 6/10).
+## Overnight - R4 real bank: the flush was invalid; R4 23.6 GB/s, no amortization; the shared-x is the next [M]
+
+- The 160 MiB read flush never evicted; a write flush does: cold/hot 0.58-0.63 (fill) vs 0.97-1.05
+  (read). The hot column was unbarriered; with barriers the shipped kernel 79.0 -> 184.6.
+- Real bank, verified cold: L68 R1 **90.8/89.8**, R2 46.5/46.6, R4 **23.4/23.6 GB/s**; diffbits 0.
+  row-GB/s is flat at 93-94 from R1 to R4: no amortization from sharing a weight read across rows.
+- The 200 GB/s gate fails 8.5x; the padded 80 B bank is not the win (+1.0% R1, -29% R4); no
+  build_bank change.
+- The kernel is x-address-bound: the x-collapse 172.1 vs 21.9 at R4; the shipped shared-x kernel
+  190.2 vs our 90.8. The 315 GB/s "cold stream" was the non-evicting flush; with a real flush 173.6.
+- 50 implication: the R4/shared-weight route is dead. The union's value is the 1,056-dispatch and
+  1.76 GB cut, not the weight sharing; the verify pass's 52 ms must come from the dispatch/persistent
+  kernel and the m=4 attention. The x-staging (R1 ~190) is the next weight-path lever.

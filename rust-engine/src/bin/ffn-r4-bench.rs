@@ -40,6 +40,8 @@ use gpu::{bytes_to_f32, f32_bytes, Gpu};
 
 const REF_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_shape28.spv");
 const STREAM_SUM: &[u8] = include_bytes!("../../shaders/stream_sum.spv");
+const STREAM_CONTIG: &[u8] = include_bytes!("../../shaders/stream.spv");
+const FILL_ZERO: &[u8] = include_bytes!("../../shaders/fill_zero.spv");
 
 const N_ROWS: u32 = 2304; // rows per expert (GGUF dims [2304, 2304, 128])
 const N_BLK: u32 = 9; // 68 B blocks per row (2304 values / 256)
@@ -68,6 +70,14 @@ struct R4Push {
 struct StreamPush {
     n4: u32,
     _pad: u32,
+}
+
+/// stream.comp: contiguous per-workgroup sweep (32 KB per WG at per_wg=8192).
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct ContigPush {
+    n_words: u32,
+    per_wg: u32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -131,10 +141,13 @@ struct Row {
     threads: u32,
     rows_q: u32,
     hot_gbps: f64,
+    hot_ms: f64,
     cold_ms: f64,
+    cold_ts_ms: f64,
     cold_gbps: f64,
     row_gbps: f64,
-    host_cold_gbps: f64,
+    ratio: f64,
+    flush_gbps: f64,
     diffbits: usize,
     max_abs: f32,
     max_rel: f32,
@@ -410,8 +423,11 @@ fn main() -> Result<()> {
              --rows a,b        queries per loaded block (default 1,2,4)\n\
              --layouts a,b     68 (the bank) and/or 80 (the probe geometry); default 68,80\n\
              --cold-mb N       flush size before every timed dispatch (default 160)\n\
-             --rounds N        cold rounds, median (default 3)\n\
-             --reps N          hot dispatches (default 8)\n\
+             --flush K         flush kernel: fill (default, stores - the only one that\n                               evicts), sum (read sweep, does not evict), contig\n\
+             --rounds N        timestamped cold rounds, median (default 3)\n\
+             --iters N         iterations per timed submit (default 8)\n\
+             --warm-s S        sustained clock warm-up before the matrix (default 1.5)\n\
+
              --gate GBPS       R4 gate on the 68 B layout (default 200)\n\
              --spv-dir DIR     default ..\\results\\raw\\ffn-r4\\spv\n\
              --csv PATH        write the raw rows\n\
@@ -430,7 +446,8 @@ fn main() -> Result<()> {
     let layer = av(&args, "--layer", 7);
     let n_exp = av(&args, "--experts", 128);
     let rounds = av(&args, "--rounds", 3).max(1);
-    let reps = av(&args, "--reps", 8).max(1);
+    let iters = av(&args, "--iters", 8).max(2);
+    let warm_s = fv(&args, "--warm-s", 1.5).max(0.0);
     let cold_mb = av(&args, "--cold-mb", 160) as u64;
     let gate = fv(&args, "--gate", 200.0);
     let cache = !has(&args, "--no-cache");
@@ -557,30 +574,102 @@ fn main() -> Result<()> {
     let y_ref = gpu.create_buffer(n_exp as u64 * N_ROWS as u64 * 4, usage, false)?;
     let y_r4 = gpu.create_buffer(n_exp as u64 * 4 * N_ROWS as u64 * 4, usage, false)?;
 
+    // Two flush kernels. `sum` is the wpath/ffn-lut-bench flush (grid-stride with a
+    // 16 MB stride); `contig` is a contiguous 32 KB-per-workgroup sweep. Which one
+    // actually evicts is measured, not assumed (see the control stream's cold/hot).
+    let flush_kind = sval(&args, "--flush").unwrap_or_else(|| "fill".into());
+    let flush_contig = flush_kind == "contig";
+    let flush_fill = flush_kind == "fill";
     let p_flush = gpu.pipe(STREAM_SUM, 2, 8)?;
     gpu.bind(&p_flush, &[&flush, &flush_out]);
     let flush_push = StreamPush { n4: (cold_mb << 20) as u32 / 16, _pad: 0 };
     let fgrid = (4096u32, 1, 1);
+    let p_contig = gpu.pipe(STREAM_CONTIG, 2, 8)?;
+    gpu.bind(&p_contig, &[&flush, &flush_out]);
+    let n_words = (cold_mb << 20) as u32 / 4;
+    let per_wg = 8192u32;
+    let contig_push = ContigPush { n_words, per_wg };
+    let cgrid = ((n_words + per_wg - 1) / per_wg, 1, 1);
+    // `fill` writes the 160 MiB buffer instead of reading it: dirty lines must be
+    // allocated and evicted, which a read-only sweep can dodge via the streaming
+    // replacement policy. It is the flush that cannot be bypassed.
+    let p_fill = gpu.pipe(FILL_ZERO, 1, 4)?;
+    gpu.bind(&p_fill, &[&flush]);
+    let fill_n = (cold_mb << 20) as u32 / 4;
+    let fill_push: u32 = fill_n;
+    let fill_grid = ((fill_n + 63) / 64, 1, 1);
     let flush_once = |cmd: vk::CommandBuffer| {
-        gpu.dispatch(cmd, &p_flush, bytemuck::bytes_of(&flush_push), fgrid);
+        if flush_fill {
+            gpu.dispatch(cmd, &p_fill, bytemuck::bytes_of(&fill_push), fill_grid);
+        } else if flush_contig {
+            gpu.dispatch(cmd, &p_contig, bytemuck::bytes_of(&contig_push), cgrid);
+        } else {
+            gpu.dispatch(cmd, &p_flush, bytemuck::bytes_of(&flush_push), fgrid);
+        }
         gpu.barrier(cmd);
     };
+    println!(
+        "flush kernel: {}",
+        match flush_kind.as_str() {
+            "contig" => "contig (32 KB/WG sweep)",
+            "fill" => "fill (160 MiB of stores)",
+            _ => "sum (16 MB stride)",
+        }
+    );
 
-    // ---- session calibration: a contiguous uvec4 stream over the same bytes
-    {
+    // ---- clock warm-up: bring the card to a sustained state before any cell, so
+    // the cold/hot comparison is not boost-vs-throttle. The flush kernel is used
+    // because it is the same memory path the cells use.
+    if warm_s > 0.0 {
+        let t = Instant::now();
+        let mut n = 0u32;
+        while t.elapsed().as_secs_f64() < warm_s {
+            gpu.run(|cmd| {
+                for _ in 0..16 {
+                    flush_once(cmd);
+                }
+            })?;
+            n += 16;
+        }
+        let dt = t.elapsed().as_secs_f64();
+        println!(
+            "clock warm: {n} x {cold_mb} MiB flush in {dt:.2} s ({:.0} GB/s sustained)",
+            n as f64 * (cold_mb << 20) as f64 / dt / 1e9
+        );
+    }
+
+    // ---- session calibration, measured before and after the matrix: a contiguous
+    // uvec4 stream over the same bytes. A drift here means the session moved.
+    // Returns (cold GB/s, hot GB/s). The stream is pure memory traffic, so its
+    // cold/hot ratio is the eviction test: it cannot be confused by an ALU-bound
+    // GEMV the way a kernel-based ratio can.
+    let stream_control = |label: &str| -> Result<(f64, f64)> {
         let p = gpu.pipe(STREAM_SUM, 2, 8)?;
         let out = gpu.create_buffer(4096 * 4, usage, false)?;
         gpu.bind(&p, &[&w68, &out]);
         let n4 = (gu68.len() / 16) as u32;
         let push = StreamPush { n4, _pad: 0 };
+        let pb = bytemuck::bytes_of(&push);
         gpu.run(|cmd| flush_once(cmd))?;
+        // hot: no flush, barriered, m dispatches
+        let m = iters;
+        let t = Instant::now();
+        gpu.run(|cmd| {
+            for _ in 0..m {
+                gpu.dispatch(cmd, &p, pb, fgrid);
+                gpu.barrier(cmd);
+            }
+        })?;
+        let hot = gu68.len() as f64 / (t.elapsed().as_secs_f64() * 1e3 / m as f64 * 1e6);
+        // cold: flush before every dispatch, timestamps
         let mut v = Vec::new();
         for _ in 0..rounds {
             gpu.run(|cmd| {
                 flush_once(cmd);
                 gpu.ts_reset(cmd);
                 gpu.ts_write(cmd, 0);
-                gpu.dispatch(cmd, &p, bytemuck::bytes_of(&push), fgrid);
+                gpu.dispatch(cmd, &p, pb, fgrid);
+                gpu.barrier(cmd);
                 gpu.ts_write(cmd, 1);
             })?;
             let ts = gpu.ts_read(2)?;
@@ -589,16 +678,16 @@ fn main() -> Result<()> {
                 v.push(gu68.len() as f64 / (ms * 1e6));
             }
         }
-        if v.is_empty() {
-            println!("control stream over gu68: no timestamps");
-        } else {
-            println!(
-                "control stream over gu68 ({:.1} MB, contiguous uvec4): cold {:.1} GB/s",
-                gu68.len() as f64 / 1e6,
-                median(&mut v)
-            );
-        }
-    }
+        let cold = if v.is_empty() { f64::NAN } else { median(&mut v) };
+        println!(
+            "control stream {label} ({:.1} MB, contiguous uvec4): cold {cold:.1} GB/s  hot {hot:.1} GB/s  cold/hot {:.2}",
+            gu68.len() as f64 / 1e6,
+            cold / hot
+        );
+        Ok((cold, hot))
+    };
+    let (stream_before, stream_hot_before) = stream_control("before")?;
+    let evicts = stream_before < stream_hot_before * 0.87;
 
     // ---- the shipped kernel as the R=1 reference
     let p_ref = gpu.pipe(REF_SPV, 6, 16)?;
@@ -612,20 +701,49 @@ fn main() -> Result<()> {
         let mx = vals.iter().fold(0f32, |a, b| a.max(b.abs()));
         println!("ref (shipped shape28) ran: {n} outputs, |y| max {mx:.3e}");
 
-        let t = Instant::now();
-        gpu.run(|cmd| {
-            for _ in 0..reps {
-                gpu.dispatch(cmd, &p_ref, bytemuck::bytes_of(&ref_push), ref_grid);
-            }
-        })?;
-        let hot = t.elapsed().as_secs_f64() * 1e3 / reps as f64;
+        // Same v2 protocol as the cells: barriered hot, flush-subtract cold.
+        let m = iters;
+        let rp = bytemuck::bytes_of(&ref_push);
+        let hot_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    gpu.dispatch(cmd, &p_ref, rp, ref_grid);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let f_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let c_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                    gpu.dispatch(cmd, &p_ref, rp, ref_grid);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let hot_ms = hot_total / m as f64;
+        let cold_ms = ((c_total - f_total) / m as f64).max(1e-4);
         let mut v = Vec::new();
         for _ in 0..rounds {
             gpu.run(|cmd| {
                 flush_once(cmd);
                 gpu.ts_reset(cmd);
                 gpu.ts_write(cmd, 0);
-                gpu.dispatch(cmd, &p_ref, bytemuck::bytes_of(&ref_push), ref_grid);
+                gpu.dispatch(cmd, &p_ref, rp, ref_grid);
+                gpu.barrier(cmd);
                 gpu.ts_write(cmd, 1);
             })?;
             let ts = gpu.ts_read(2)?;
@@ -634,14 +752,15 @@ fn main() -> Result<()> {
                 v.push(ms);
             }
         }
-        let cold = if v.is_empty() { 0.0 } else { median(&mut v) };
-        let cg = if cold > 0.0 { bytes68 as f64 / (cold * 1e6) } else { 0.0 };
+        let cold_ts = if v.is_empty() { f64::NAN } else { median(&mut v) };
         println!(
-            "ref (shipped shape28): hot {:.1} GB/s ({:.3} ms)  cold {:.1} GB/s ({:.3} ms)",
-            bytes68 as f64 / (hot * 1e6),
-            hot,
-            cg,
-            cold
+            "ref (shipped shape28): hot {:.1} GB/s ({:.3} ms)  cold {:.1} GB/s ({:.3} ms)  c/h {:.2}  ts {:.3} ms  (weight-path 5.1 records 136.0 at 180 MB)",
+            bytes68 as f64 / (hot_ms * 1e6),
+            hot_ms,
+            bytes68 as f64 / (cold_ms * 1e6),
+            cold_ms,
+            cold_ms / hot_ms,
+            cold_ts
         );
         println!();
     }
@@ -649,10 +768,11 @@ fn main() -> Result<()> {
     let ref_absmax = ref_f.iter().fold(0f32, |a, b| a.max(b.abs())).max(1e-30);
 
     // ---- the matrix
+    let ic_fits = bytes68 < (96u64 << 20);
     let mut out: Vec<Row> = Vec::new();
     println!(
-        "{:<12} {:>6} {:>9} {:>8} {:>9} {:>10} {:>9} {:>8} {:>9} {:>6}",
-        "cell", "fma/B", "hot GB/s", "cold ms", "cold GB/s", "row-GB/s", "host GB/s", "diffbits", "max_rel", "flags"
+        "{:<12} {:>6} {:>8} {:>7} {:>7} {:>8} {:>7} {:>9} {:>7} {:>8} {:>8} {:>6}",
+        "cell", "fma/B", "hot GB/s", "hot ms", "cold ms", "cold GB/s", "c/h", "row-GB/s", "flush", "diffbits", "max_rel", "flags"
     );
     for (i, c) in cells.iter().enumerate() {
         let rpw = c.rows_per_wg();
@@ -700,14 +820,51 @@ fn main() -> Result<()> {
             }
         }
 
-        let t = Instant::now();
-        gpu.run(|cmd| {
-            for _ in 0..reps {
-                gpu.dispatch(cmd, &pipe, pushb, grid4);
-            }
-        })?;
-        let hot_ms = t.elapsed().as_secs_f64() * 1e3 / reps as f64;
+        // ---- timing protocol v2 (docs/ffn-r4.md 4.1)
+        // The v1 hot loop enqueued 8 dispatches with no barrier between them. On
+        // this driver that lets consecutive 180 MB streams overlap, which
+        // depresses the "hot" rate by 1.6-2.4x (the 11:41 run: hot 82.7 -> 51.8,
+        // ref 189 -> 79). Every dispatch below is separated by a barrier.
+        // All three submits run the same iteration count, so the per-submit
+        // overhead cancels in (cold_total - flush_total), and the flush time is
+        // measured in the same sustained state as the cold loop.
+        let m = iters;
+        let hot_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    gpu.dispatch(cmd, &pipe, pushb, grid4);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let flush_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let cold_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                    gpu.dispatch(cmd, &pipe, pushb, grid4);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let hot_ms = hot_total / m as f64;
+        let flush_ms = flush_total / m as f64;
+        let cold_sub = ((cold_total - flush_total) / m as f64).max(1e-4);
 
+        // Independent clock: GPU timestamps around the kernel, barrier before the
+        // closing timestamp so it cannot be taken before the dispatch drains.
         let mut v = Vec::new();
         for _ in 0..rounds {
             gpu.run(|cmd| {
@@ -715,6 +872,7 @@ fn main() -> Result<()> {
                 gpu.ts_reset(cmd);
                 gpu.ts_write(cmd, 0);
                 gpu.dispatch(cmd, &pipe, pushb, grid4);
+                gpu.barrier(cmd);
                 gpu.ts_write(cmd, 1);
             })?;
             let ts = gpu.ts_read(2)?;
@@ -723,36 +881,42 @@ fn main() -> Result<()> {
                 v.push(ms);
             }
         }
-        let cold_ms = if v.is_empty() { hot_ms } else { median(&mut v) };
-
-        let mut a = Vec::new();
-        let mut b = Vec::new();
-        for _ in 0..rounds {
-            let t = Instant::now();
-            gpu.run(|cmd| {
-                flush_once(cmd);
-                gpu.dispatch(cmd, &pipe, pushb, grid4);
-            })?;
-            a.push(t.elapsed().as_secs_f64() * 1e3);
-            let t = Instant::now();
-            gpu.run(|cmd| flush_once(cmd))?;
-            b.push(t.elapsed().as_secs_f64() * 1e3);
-        }
-        let host_ms = (median(&mut a) - median(&mut b)).max(0.0);
+        let cold_ts = if v.is_empty() { f64::NAN } else { median(&mut v) };
+        // If the kernel is much shorter than the flush, the subtraction is
+        // noise-dominated (an 8-expert dispatch is ~0.1 ms against a 0.57 ms
+        // flush), so the timestamp becomes the primary cold number there and the
+        // source is printed.
+        let sub_ok = cold_sub > 0.35 * flush_ms;
+        let (cold_ms, cold_src) = if !sub_ok && cold_ts.is_finite() {
+            (cold_ts, "TS")
+        } else {
+            (cold_sub, "SUB")
+        };
 
         let useful = n_blocks_total * 68;
         let req = n_blocks_total * c.layout.block_bytes();
+        let flush_bytes = cold_mb << 20;
         let cold = useful as f64 / (cold_ms * 1e6);
         let hot = useful as f64 / (hot_ms * 1e6);
-        let host = if host_ms > 0.0 { useful as f64 / (host_ms * 1e6) } else { 0.0 };
         let row_gbps = cold * c.rows_q as f64;
+        let ratio = cold_ms / hot_ms;
+        let flush_gbps = flush_bytes as f64 / (flush_ms * 1e6);
 
         let mut flags = String::new();
-        if cold_ms < hot_ms * 0.95 {
+        if cold_ms < hot_ms * 0.85 {
             flags.push_str("COLD<HOT ");
         }
-        if host > 0.0 && (cold / host - 1.0).abs() > 0.15 {
-            flags.push_str("CLOCK-DISAGREE ");
+        if cold_ts.is_finite() && ((cold_ts / cold_ms) - 1.0).abs() > 0.15 {
+            flags.push_str("TS-DISAGREE ");
+        }
+        if ic_fits && !evicts {
+            flags.push_str("NO-EVICT ");
+        }
+        if flush_gbps < 60.0 {
+            flags.push_str("FLUSH-SLOW ");
+        }
+        if cold_src == "TS" {
+            flags.push_str("SRC-TS ");
         }
         if diffbits > 0 && !c.nox {
             flags.push_str("DIFFBITS ");
@@ -764,14 +928,16 @@ fn main() -> Result<()> {
             flags.push_str("QUERIES-COLLIDE ");
         }
         println!(
-            "{:<12} {:>6.2} {:>9.1} {:>8.3} {:>9.1} {:>10.1} {:>9.1} {:>8} {:>9.2e} {:>6}",
+            "{:<12} {:>6.2} {:>8.1} {:>7.3} {:>7.3} {:>8.1} {:>7.2} {:>9.1} {:>7.1} {:>8} {:>8.2e} {:>6}",
             c.name(),
             3.7647 * c.rows_q as f64,
             hot,
+            hot_ms,
             cold_ms,
             cold,
+            ratio,
             row_gbps,
-            host,
+            flush_gbps,
             diffbits,
             max_rel,
             flags
@@ -782,10 +948,13 @@ fn main() -> Result<()> {
             threads: c.threads,
             rows_q: c.rows_q,
             hot_gbps: hot,
+            hot_ms,
             cold_ms,
+            cold_ts_ms: cold_ts,
             cold_gbps: cold,
             row_gbps,
-            host_cold_gbps: host,
+            ratio,
+            flush_gbps,
             diffbits,
             max_abs,
             max_rel,
@@ -797,6 +966,12 @@ fn main() -> Result<()> {
         });
     }
 
+    let (stream_after, _) = stream_control("after")?;
+    println!(
+        "stream drift over the matrix: {:+.1}% (before {stream_before:.1}, after {stream_after:.1} GB/s)",
+        (stream_after / stream_before - 1.0) * 100.0
+    );
+
     // ---- summary
     println!();
     println!("== summary");
@@ -805,15 +980,77 @@ fn main() -> Result<()> {
             "  CAUTION: {n_exp} experts is a dispatch-limited arm (weight-path 5.6); the gate is defined at 128"
         );
     }
+    // ---- validity: the numbers below are only admissible if these pass
+    let n_bad_hot = out.iter().filter(|r| r.flags.contains("COLD<HOT")).count();
+    let n_bad_ts = out.iter().filter(|r| r.flags.contains("TS-DISAGREE")).count();
+    let n_bad_evict = out.iter().filter(|r| r.flags.contains("NO-EVICT")).count();
+    let n_flush_slow = out.iter().filter(|r| r.flags.contains("FLUSH-SLOW")).count();
+    let flush_rate = out.first().map(|r| r.flush_gbps).unwrap_or(0.0);
+    println!(
+        "  validity: {} cells; COLD<HOT {n_bad_hot}; TS-DISAGREE {n_bad_ts}; NO-EVICT {n_bad_evict}; FLUSH-SLOW {n_flush_slow}; flush {:.0} GB/s over {} MiB",
+        out.len(),
+        flush_rate,
+        cold_mb
+    );
+    if ic_fits {
+        // The working set fits the 96 MB IC, so the flush is what makes it cold.
+        // If cold is not clearly slower than hot, the flush does not evict.
+        let cr: Vec<f64> = out.iter().filter(|r| !r.nox).map(|r| r.ratio).collect();
+        if !cr.is_empty() {
+            let lo = cr.iter().cloned().fold(f64::INFINITY, f64::min);
+            let hi = cr.iter().cloned().fold(0.0f64, f64::max);
+            println!(
+                "  eviction: working set {:.1} MB fits the IC; pure-stream cold/hot {:.2} ({})",
+                bytes68 as f64 / 1e6,
+                stream_before / stream_hot_before,
+                if evicts { "flush EVICTS" } else { "flush DOES NOT EVICT" }
+            );
+            let _ = (lo, hi);
+        }
+    } else {
+        println!(
+            "  eviction: working set {:.1} MB > 96 MB IC, so cold == hot is the expected result; cold/hot must be ~1",
+            bytes68 as f64 / 1e6
+        );
+    }
     let l68: Vec<&Row> = out.iter().filter(|r| r.layout == "68" && !r.nox).collect();
+    let l80: Vec<&Row> = out.iter().filter(|r| r.layout == "80" && !r.nox).collect();
+    for rq in [1u32, 2, 4] {
+        let a = l68.iter().copied().filter(|r| r.rows_q == rq).max_by(|x, y| x.cold_gbps.partial_cmp(&y.cold_gbps).unwrap());
+        let b = l80.iter().copied().filter(|r| r.rows_q == rq).max_by(|x, y| x.cold_gbps.partial_cmp(&y.cold_gbps).unwrap());
+        if let (Some(a), Some(b)) = (a, b) {
+            println!(
+                "  R{rq}: L68 {:.1} GB/s  L80 {:.1} GB/s  -> L80 {:+.1}%  (row-GB/s L68 {:.1}, L80 {:.1})",
+                a.cold_gbps,
+                b.cold_gbps,
+                (b.cold_gbps / a.cold_gbps - 1.0) * 100.0,
+                a.row_gbps,
+                b.row_gbps
+            );
+        }
+    }
+    let nox: Vec<&Row> = out.iter().filter(|r| r.nox).collect();
+    for r in &nox {
+        println!(
+            "  NOX {} (x-collapsed control, wrong output): cold {:.1} GB/s, c/h {:.2} -> real R4 is x-{}",
+            r.name,
+            r.cold_gbps,
+            r.ratio,
+            if r.cold_gbps > 2.0 * out.iter().filter(|q| !q.nox && q.rows_q == r.rows_q && q.layout == r.layout).map(|q| q.cold_gbps).fold(0.0, f64::max) {
+                "BOUND"
+            } else {
+                "neutral (not the binding term)"
+            }
+        );
+    }
     if l68.is_empty() {
         println!("no 68 B layout cell ran");
     } else {
         let r4: Vec<&Row> = l68.iter().copied().filter(|r| r.rows_q == 4).collect();
         for r in &r4 {
             println!(
-                "  R4 {}: cold {:.1} GB/s ({:.1} row-GB/s), hot {:.1}, host {:.1}, diffbits {}",
-                r.name, r.cold_gbps, r.row_gbps, r.hot_gbps, r.host_cold_gbps, r.diffbits
+                "  R4 {}: cold {:.1} GB/s ({:.1} row-GB/s), hot {:.1}, c/h {:.2}, ts {:.3} ms, flush {:.0} GB/s, diffbits {}",
+                r.name, r.cold_gbps, r.row_gbps, r.hot_gbps, r.ratio, r.cold_ts_ms, r.flush_gbps, r.diffbits
             );
         }
         match r4.iter().max_by(|a, b| a.cold_gbps.partial_cmp(&b.cold_gbps).unwrap()) {
@@ -821,16 +1058,20 @@ fn main() -> Result<()> {
             Some(b) => {
                 let ok_rate = b.cold_gbps >= gate;
                 let ok_exact = b.max_rel <= 1e-6 && b.diffbits == 0;
-                let ok_phys = !b.flags.contains("COLD<HOT");
+                let bad: Vec<&str> = ["COLD<HOT", "TS-DISAGREE", "NO-EVICT", "FLUSH-SLOW"]
+                    .into_iter()
+                    .filter(|f| b.flags.contains(f))
+                    .collect();
+                let ok_phys = bad.is_empty();
                 println!(
-                    "  R4 gate: rate {:.1} >= {:.0} -> {}; R=1 exact {} (max_rel {:.2e}, diffbits {}); physically admissible {}",
+                    "  R4 gate: rate {:.1} >= {:.0} -> {}; R=1 exact {} (max_rel {:.2e}, diffbits {}); valid {}",
                     b.cold_gbps,
                     gate,
                     if ok_rate { "PASS" } else { "FAIL" },
                     if ok_exact { "PASS" } else { "FAIL" },
                     b.max_rel,
                     b.diffbits,
-                    if ok_phys { "yes" } else { "NO -- cold < hot" }
+                    if ok_phys { "yes".to_string() } else { format!("NO {:?}", bad) }
                 );
                 println!(
                     "  VERDICT: {}",
@@ -863,14 +1104,14 @@ fn main() -> Result<()> {
 
     if let Some(p) = sval(&args, "--csv") {
         let mut s = String::from(
-            "cell,layout,threads,rows_q,hot_gbps,cold_ms,cold_gbps,row_gbps,host_cold_gbps,diffbits,max_abs,max_rel,same_q,flags,bytes_useful,bytes_req\n",
+            "cell,layout,threads,rows_q,hot_gbps,hot_ms,cold_ms,cold_ts_ms,cold_gbps,row_gbps,ratio,flush_gbps,diffbits,max_abs,max_rel,same_q,flags,bytes_useful,bytes_req\n",
         );
         for r in &out {
             s.push_str(&format!(
-                "{},{},{},{},{:.1},{:.4},{:.1},{:.1},{:.1},{},{:.4e},{:.3e},{},{},{},{}\n",
-                r.name, r.layout, r.threads, r.rows_q, r.hot_gbps, r.cold_ms, r.cold_gbps,
-                r.row_gbps, r.host_cold_gbps, r.diffbits, r.max_abs, r.max_rel, r.same_q,
-                r.flags, r.bytes_useful, r.bytes_req
+                "{},{},{},{},{:.1},{:.4},{:.4},{:.4},{:.1},{:.1},{:.3},{:.0},{},{:.4e},{:.3e},{},{},{},{}\n",
+                r.name, r.layout, r.threads, r.rows_q, r.hot_gbps, r.hot_ms, r.cold_ms,
+                r.cold_ts_ms, r.cold_gbps, r.row_gbps, r.ratio, r.flush_gbps, r.diffbits,
+                r.max_abs, r.max_rel, r.same_q, r.flags, r.bytes_useful, r.bytes_req
             ));
         }
         std::fs::write(&p, s).with_context(|| format!("write {p}"))?;

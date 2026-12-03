@@ -1,6 +1,15 @@
-# final build proof: CARGO_TARGET_DIR=target-sub-c2 cargo build --release --bin ffn-r4-bench
-# 2026-12-03T09:51:58, rustc rustc 1.99.1 (58cf8f9c3 2026-10-13), [profile.release] opt-level = 2 (crate default, unmodified)
+# final build: CARGO_TARGET_DIR=target-sub-c2 cargo build --release --bin ffn-r4-bench
+# 2026-12-03T17:30:28, rustc rustc 1.99.1 (58cf8f9c3 2026-10-13), [profile.release] opt-level = 2 (crate default)
    Compiling inkling-gguf v0.1.0 (C:\Users\kiash\inkling-500k\rust-engine)
+warning: multiple lines skipped by escaped newline
+   --> src\bin\ffn-r4-bench.rs:429:89
+    |
+429 |                --warm-s S        sustained clock warm-up before the matrix (default 1.5)\n\
+    |  _________________________________________________________________________________________^
+430 | |
+431 | |              --gate GBPS       R4 gate on the 68 B layout (default 200)\n\
+    | |_____________^ skipping everything up to and including this point
+
 warning: variable `have_budget` is assigned to, but never used
    --> src\bin\..\gpu.rs:148:13
     |
@@ -33,5 +42,5 @@ warning: constant `IQ2S_GRID` is never used
 202 | pub const IQ2S_GRID: [u64; 1024] = [
     |           ^^^^^^^^^
 
-warning: `inkling-gguf` (bin "ffn-r4-bench") generated 4 warnings
-    Finished `release` profile [optimized] target(s) in 1.88s
+warning: `inkling-gguf` (bin "ffn-r4-bench") generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 3.23s

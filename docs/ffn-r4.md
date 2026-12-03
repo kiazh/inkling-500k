@@ -3,10 +3,13 @@
 Written 2026-12-03. Engine `serve-500k`, model `Inkling-2-Mini-UD-IQ2_XXS.gguf`,
 layer 7, RX 6700 10 GB.
 
-Status: **shader and bench built; not run.** The card is running the fresh 500K
-prefill (PID 9660) for ~2 h, so no GPU job was launched and **no rate in this
-document is a measurement of this bench**. Everything below is either the probe's
-recorded numbers, arithmetic on the tensor's byte counts, or the build evidence.
+Status: **run, defect found and fixed, gate FAILED on rate.** The 11:41 run's
+"cold" was not cold: the inherited 160 MiB *read* flush does not evict (11.4,
+15). A writing flush (`--flush fill`) does, and with it the bank measures
+**R1 90.8, R2 46.5, R4 23.4 GB/s** cold at 180.49 MB, `diffbits 0`, `row-GB/s`
+flat at ~94. The R4 gate (>= 200 GB/s) fails by 8.5x, and the padded 80 B bank is
+not a win (15.2). The kernel is x-address-bound (11.3): collapsing x gives
+172 GB/s at R4. Next: stage x in shared and re-run (16).
 
 Tags: **[M]** measured (raw log cited), **[A]** arithmetic, **[P]** projection.
 
@@ -267,3 +270,366 @@ bound until exactness lands. Nothing here touches that gate.
   number there is not evidence about the steady state. The gate is on 128.
 - The `--nox` cells are wrong by design and are excluded from the gate
   (`l68` filters `!nox`); they exist to attribute a slow R4 cell to the x path.
+
+---
+
+## 9. The 11:41 run: what failed, and what did not
+
+Raw: `results/raw/ffn-r4/run.log`, `matrix.csv` (128 experts, the whole 180.49 MB
+bank, 160 MiB flush, 3 timestamp rounds, 8 hot dispatches). Every cell printed
+`COLD<HOT`, so the bench's own admissibility rule rejected the run.
+
+| cell | hot GB/s | cold ms | cold GB/s | row-GB/s | diffbits |
+|---|---:|---:|---:|---:|---:|
+| `L68_T128_R1` | 51.8 | 2.182 | **82.7** | 82.7 | 0 |
+| `L68_T128_R2` | 32.2 | 4.079 | 44.3 | 88.5 | 0 |
+| `L68_T128_R4` | 18.5 | 7.803 | 23.1 | 92.5 | 0 |
+| `L80_T128_R1` | 51.7 | 2.200 | 82.0 | 82.0 | 0 |
+| `L80_T128_R4` | 18.6 | 7.799 | 23.1 | 92.6 | 0 |
+| ref `shape28` | 79.0 | 0.954 | **189.3** | - | (ref) |
+
+**[M]** and note the two cold columns: the GPU-timestamp cold and the
+host-subtract cold (`(flush+kernel) - flush`, a separate clock) agreed to **0.6%**
+on every cell (`L68_T128_R1`: 82.7 vs 83.2). So the cold measurement was *not*
+the broken one. **The hot column was.**
+
+### 9.1 The defect: the hot loop had no barrier
+
+`hot` was `reps` dispatches in one command buffer with nothing between them. With
+no dependency, the driver can start dispatch *n+1* while *n* is still running, so
+two 180 MB streams interleave in DRAM; with eight, the memory system sees eight
+concurrent sweeps and loses row-buffer locality. The measured consequence is
+2.4x on the shipped kernel (cold 189.3 vs "hot" 79.0) and 1.6x on the R4 shape.
+
+This is the same trap `weight-path.md` 5.5 records for the 312.5 GB/s stream
+number ("`dispatch_repeat` … has no barrier between dispatches"), reproduced on
+the receiving end: there, no barrier inflated a rate; here it deflates one.
+
+So the rate is not "cold faster than hot". It is: **serialized cold is 82.7, and
+the unserialized "hot" is an invalid number**. The protocol fix is one barrier per
+hot dispatch plus a flush-subtract cold from the same sustained state (10).
+
+### 9.2 What the 11:41 run does establish
+
+Two things are already consistent and independent of the hot defect:
+
+1. **The bank layout and the padded layout are identical on the real kernel.**
+   `L68` 82.7 / `L80` 82.0 at R1, and 23.1 / 23.1 at R4 **[M]**. The probe's
+   80 B-alignment hypothesis (ffn-r4.md 1) produces no measurable gain on real
+   weights. The padded-bank branch of the pre-run decision rule does **not**
+   trigger: there is no 1.85x to collect.
+2. **R4 costs 3.6x R1's time for 1x the weight bytes.** 2.182 -> 7.803 ms, i.e.
+   linear in ROWS_Q. The weight read is amortized by the sharing (that part
+   works), but the per-query work grows by exactly R, and the kernel is bound by
+   that per-query work, not by the 180 MB stream.
+
+Point 2 is why the gate could not be met: at R4 the kernel needs 7.8 ms for
+180.49 MB, which is 23.1 GB/s whatever the layout. The 11:41 run never ran the
+`--nox` control, so the attribution of that per-query cost (x loads vs ALU) is
+open; 10 adds it.
+
+---
+
+## 10. Protocol v2
+
+Changes in `ffn-r4-bench`, all in the timing path:
+
+1. **Every dispatch is separated by a barrier**, in the hot submit, the cold
+   submit and the reference kernel's submit. No two dispatches can overlap, so
+   the multiset of dispatches is the only difference between the arms.
+2. **Three submits per cell, same iteration count `--iters` (default 8):**
+   `hot` = m x (kernel; barrier) host-timed; `flush` = m x (flush; barrier);
+   `cold` = m x (flush; barrier; kernel; barrier). Then
+   `cold_ms = (cold_total - flush_total)/m`. The per-submit overhead cancels
+   because all three are one submit of m iterations, and the flush time is
+   measured in the same sustained state as the cold loop.
+3. **The GPU-timestamp cold stays as the independent clock**, with a barrier
+   before the closing timestamp so it cannot be taken before the dispatch drains.
+   `TS-DISAGREE` is raised if it differs from the flush-subtract cold by >15%.
+4. **The flush is measured on every cell** (`flush` column, GB/s over the 160 MiB
+   it reads). `FLUSH-SLOW` if it falls under 60 GB/s: a flush that is not reading
+   its bytes cannot be evicting anything.
+5. **Eviction is tested directly.** The 8-expert arm is 11.28 MB, which fits the
+   96 MB Infinity Cache. There, `cold/hot > 1.15` means the flush really does
+   evict (cold is slower); `NO-EVICT` if not. At 128 experts (180.49 MB > IC) the
+   correct expectation is `cold/hot ~ 1`, and the check is `cold >= 0.85 * hot`.
+6. **Clock warm-up** (`--warm-s`, default 1.5 s of sustained flush) before any
+   cell, plus the contiguous-stream control measured **before and after** the
+   matrix, so a session that drifts is visible in the log.
+7. **`--nox`** (carried from v1) runs the same kernel with a 1 KB x window: the
+   control that separates the x-load path from the weight read.
+
+Validity, all printed per cell: `COLD<HOT` (cold below 0.85x hot), `TS-DISAGREE`
+(>15%), `NO-EVICT` (fits the IC but cold is not slower), `FLUSH-SLOW` (<60 GB/s).
+The gate requires all four to be absent.
+
+### 10.1 Gate, restated before the v2 run
+
+Unchanged in substance, now with the validity preconditions made explicit:
+
+- **rate**: best `L68` R4 cell **cold >= 200 GB/s** on the useful 68 B bytes;
+- **exactness**: `L68_T128_R1` and the R4 cell's query 0 each `diffbits 0`,
+  `max_rel <= 1e-6` against the shipped kernel;
+- **validity**: no `COLD<HOT`, `TS-DISAGREE`, `NO-EVICT` or `FLUSH-SLOW` on that
+  cell, and the stream control before/after within 5%.
+
+Decision rule unchanged: if `L68` R4 is ~136 and `L80` R4 ~250, the padded bank
+(+17.6% bytes, 1.85x rate) is the win; if both are equal, the layout is not the
+term and the next lever is the per-query work (9.2).
+
+---
+
+## 11. The v2 runs (16:48:47 and 16:53:27, card free both times)
+
+Raw: `results/raw/ffn-r4/run-v2.log`, `matrix-v2.csv` (128 experts),
+`visit-v2.log`, `visit-v2.csv` (8 experts). Both windows began with
+`Get-Process` showing no `serve-500k`/`prefill-chain`/`llama`.
+
+### 11.1 The barrier fix worked on the memory-bound control
+
+| kernel | v1 hot (no barrier) | v2 hot (barriered) | v2 cold | c/h |
+|---|---:|---:|---:|---:|
+| shipped `shape28`, 128 experts | 79.0 | **184.6** | **191.2** | 0.97 |
+| contiguous stream, 180.5 MB | - | 299.5 | 315.5 | 1.05 |
+| contiguous stream, 11.3 MB | - | 263.2 | 256.4 | 0.97 |
+
+**[M]** The shipped kernel's hot rate doubled when the dispatches were
+serialized (79.0 -> 184.6) and now matches its cold rate to 3%. That is the
+overlap defect of 9.1, confirmed and fixed: 8 unbarriered dispatches interleave
+two-to-eight 180 MB streams and lose DRAM locality.
+
+### 11.2 The matrix, 128 experts (180.49 MB, `--flush sum`)
+
+| cell | hot GB/s | hot ms | cold ms | cold GB/s | c/h | row-GB/s | flush | diffbits |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `L68_T128_R1` | 47.4 | 3.808 | 2.177 | **82.9** | 0.57 | 82.9 | 304 | 0 |
+| `L68_T128_R2` | 30.6 | 5.901 | 4.126 | 43.7 | 0.70 | 87.5 | 296 | 0 |
+| `L68_T128_R4` | 17.6 | 10.237 | 5.127 | 35.2 | 0.50 | 140.8 | **51** | 0 |
+| `L68_T256_R1` | 49.5 | 3.648 | 2.166 | **83.3** | 0.59 | 83.3 | 297 | 0 |
+| `L68_T256_R2` | 31.2 | 5.789 | 3.783 | 47.7 | 0.65 | 95.4 | 197 | 0 |
+| `L68_T256_R4` | 18.1 | 9.992 | 7.445 | 24.2 | 0.75 | 97.0 | 167 | 0 |
+| `L80_T128_R1` | 48.8 | 3.700 | 2.188 | 82.5 | 0.59 | 82.5 | 298 | 0 |
+| `L80_T128_R4` | 18.2 | 9.893 | 7.258 | 24.9 | 0.73 | 99.5 | 141 | 0 |
+| `L80_T256_R1` | 80.7 | 2.238 | 2.194 | 82.2 | 0.98 | 82.2 | 306 | 0 |
+| `L80_T256_R2` | 43.8 | 4.125 | 4.070 | 44.3 | 0.99 | 88.7 | 287 | 0 |
+| `L80_T256_R4` | 18.1 | 9.963 | 7.287 | 24.8 | 0.73 | 99.1 | 153 | 0 |
+
+**[M]** All exactness checks pass: every cell and every query is `diffbits 0`
+against the shipped kernel. `L68_T128_R4` is the one invalid cell: its flush
+measured 51 GB/s (`FLUSH-SLOW`) and its timestamp cold disagreed 52%
+(`TS-DISAGREE`), so its 35.2 is discarded; the other three R4 cells agree at
+24.2-24.9.
+
+### 11.3 The 8-expert arm (11.28 MB) and the two controls
+
+| cell | cold GB/s | hot GB/s | c/h | diffbits |
+|---|---:|---:|---:|---:|
+| `L68_T128_R1` | 72.5 | 66.5 | 0.92 | 0 |
+| `L68_T128_R2` | 36.5 | 35.5 | 0.97 | 0 |
+| `L68_T128_R4` | 21.9 | 21.4 | 0.98 | 0 |
+| `L68_T128_R1_NOX` | **176.6** | 37.1 | 0.21 | 18432 (wrong by design) |
+| `L68_T128_R4_NOX` | **172.1** | 35.2 | 0.20 | 18432 (wrong by design) |
+
+**[M]** This arm ran with the (non-evicting) `sum` flush; the NOX-vs-real ratio is
+within one state, so the attribution does not depend on the flush defect.
+`--nox` keeps the same instruction count, the same block read, the same `madd8`,
+and only replaces the x address with a 1 KB window. R4 goes from 21.9 to
+172.1 GB/s (**7.9x**) and R1 from 72.5 to 176.6 (2.4x). R4-NOX is within 3% of
+R1-NOX, i.e. the weight read amortizes exactly as the sharing intends.
+
+**The kernel is bound by the x address pattern, not by the weight bytes.** Nine
+threads per row read nine different 1 KB regions, so a 32-lane warp touches up to
+32 distinct 128 B sectors per load: a coalescing loss of ~8x, which is the
+measured 7.9x. This is also why the shipped kernel (which stages x into shared
+memory, `xs[576]`) reaches 191 GB/s on the same 180 MB while `ffn_r4` reaches 83.
+
+### 11.4 The flush does not evict, and that invalidates "cold"
+
+The 8-expert arm is 11.28 MB, which fits the 96 MB Infinity Cache. If the 160 MiB
+flush evicted it, the stream control would be much slower cold than hot. It is
+not: **256.4 cold vs 263.2 hot, ratio 0.97** [M, `visit-v2.log`]. At 180 MB
+(> IC) the same control reads 315.5 / 299.5 = 1.05, as it must.
+
+So the 160 MiB `stream_sum` sweep leaves the 11.28 MB working set in place. The
+likely mechanism is the streaming replacement policy: a read-only, single-use
+sweep of 160 MiB is marked evict-first, so it passes through the IC without
+displacing resident lines. `weight-path.md` 5 inherited the same flush and the
+same assumption; its "cold" numbers at 8 experts (102 GB/s) may for the same
+reason be warmer than labelled.
+
+Consequence for this bench: **there is no established cold state at 11.28 MB**,
+and at 180 MB the flush cannot matter. So the "cold" columns above are
+"flush-preceded", not "cache-cold", and the `COLD<HOT` flags (10 of 12) are
+telling the truth about the protocol, not about the kernel: the GEMV's
+flush-preceded dispatch is faster than its back-to-back dispatch while both
+memory-bound controls are flat. **No gate rate is claimed from this run.**
+
+The 82.9-83.3 GB/s R1 number is nonetheless reproducible: v1 (unbarriered hot,
+`ts` cold) 82.7, v2 (barriered, flush-subtract cold) 82.9-83.3, and the
+timestamp and flush-subtract clocks agreed within 15% on 11 of 12 cells. It is a
+property of this kernel preceded by this flush, not a DRAM ceiling.
+
+### 11.5 What the run settles
+
+1. **The padded bank is not the win.** `L68` 83.3 vs `L80` 82.5 at R1 (+1.0% for
+   L80), 24.2 vs 24.8 at R4. The 1.85x the probe's 80 B geometry promised does
+   not appear on real weights. The branch in 10.1 does not trigger.
+2. **R4 sharing works but is swamped by x.** row-GB/s rises (82.9 -> 140.8 at
+   L68/T128) while the per-query x cost grows 7.9x.
+3. **The 250 GB/s probe number is definitively not a bank rate.** The probe's x
+   was a 1 KB window (`(w+q) & 63`), i.e. the NOX control: 172-177 GB/s on real
+   bytes with a collapsed x is the same order as the probe's 249.9, and the real
+   x path costs 7.9x at R4.
+
+---
+
+## 12. Next measurement method (superseded by 16)
+
+The weight path cannot be judged until the x path stops dominating, and the
+cache state cannot be called cold until a flush demonstrably evicts. In order:
+
+1. **Coalesce x.** Stage `x` in shared memory per workgroup, as the shipped
+   kernel does (`shared vec4 xs[576]`, one row per query): R=1 needs 9 KB, R=2
+   18 KB, R=4 36 KB. If the device's `maxComputeSharedMemorySize` is 32 KB, use
+   R=2 or stage two queries at a time. Then the same matrix should land near the
+   shipped kernel's 191 GB/s at R1, and R4 either keeps it (sharing wins) or does
+   not (sharing is free but x is still the term).
+2. **Prove eviction before labelling anything cold.** `--flush fill` is built and
+   not yet run: it *writes* 160 MiB (`fill_zero.spv`), and dirty lines must be
+   allocated, so the streaming policy cannot bypass it. Acceptance test: the
+   11.28 MB stream's cold/hot must rise above ~1.4. `--flush contig` (a
+   contiguous 32 KB/WG sweep) is the second candidate. Until one of them passes,
+   report rates as "flush-preceded", never as "cold".
+3. **Then** re-run this matrix and the 180 MB comparison against
+   `weight-path.md` 5.1's 136.0 GB/s. If the session's stream still reads 315 at
+   180 MB (2.2x the documented plateau), fix the session question first: no rate
+   on this box is comparable across sessions until the stream control reproduces.
+
+Commands for 1 and 2 are the ones in 5, with `--flush fill` and a rebuilt
+`ffn_r4.comp` that stages x. Nothing in the engine was touched.
+
+---
+
+## 13. Honesty notes (v2)
+
+- Run A and B are **[M]** and their raw logs are committed. The contiguity
+  tests (`--flush contig`, `--flush fill`) are **built but not run**: the card
+  was held by `serve-500k`/`prefill-chain` from 16:53 onward and every wait
+  window in 17:01-17:12 was busy.
+- **No cold rate is claimed.** The gate is not evaluated as passed or failed on
+  rate; it is not evaluable, because the flush does not establish the state the
+  rate would be defined in.
+- The `--nox` rates are wrong-output controls (18432 of 18432 outputs differ, by
+  design); they are used only as a ratio against the real cells in the same run.
+- The 128-expert arm's stream control reads 315.5 GB/s, 2.2x the 139.5-141.4
+  plateau in `weight-path.md` 5.5. Whatever that is (IC residency on a 180 MB
+  sweep, clock state, or a different measurement path), it is the same in both
+  runs (315.5 before, 315.3 after, -0.1% drift) and it is not resolved here.
+
+---
+
+## 15. The fix: a writing flush (17:20 and 17:29 windows)
+
+`--flush fill` writes the 160 MiB buffer (`fill_zero.spv`) instead of reading it.
+Dirty lines must be allocated, so the streaming replacement policy cannot skip
+them. Raw: `results/raw/ffn-r4/evict-fill.log` (11.3 MB), `run-fill.log`
+(180.5 MB, `--layouts 68`).
+
+**The flush now evicts, and it is measurable in the pure-stream control:**
+
+| working set | flush | stream cold | stream hot | cold/hot |
+|---|---|---:|---:|---:|
+| 11.3 MB | `sum` (read sweep) | 256.4 | 263.2 | **0.97 (no evict)** |
+| 11.3 MB | `fill` (stores) | 119.3 | 205.3 | **0.58 (evicts)** |
+| 180.5 MB | `sum` | 315.5 | 299.5 | **1.05 (no evict)** |
+| 180.5 MB | `fill` | 173.6 | 274.2 | **0.63 (evicts)** |
+
+**[M]** This also resolves 11.4's open question: the 315 GB/s "cold stream" was
+the non-evicting flush leaving the buffer IC-resident. With a flush that evicts,
+the same 180.5 MB stream reads **173.6 GB/s** cold, and the buffer's own hot rate
+is 274.2. `weight-path.md` 5's plateau (139.5-141.4) was measured with the same
+read-only flush, so its "cold" is also warmer than labelled — by how much is a
+separate question this run does not settle.
+
+### 15.1 The matrix with the valid flush, 128 experts (L68, 180.49 MB)
+
+| cell | hot GB/s | hot ms | cold ms | cold GB/s | c/h | row-GB/s | flush | diffbits |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `L68_T128_R1` | 49.9 | 3.615 | 1.987 | **90.8** | 0.55 | 90.8 | 278 | 0 |
+| `L68_T128_R2` | 41.3 | 4.367 | 3.883 | 46.5 | 0.89 | 93.0 | 279 | 0 |
+| `L68_T128_R4` | 18.7 | 9.661 | 7.713 | **23.4** | 0.80 | **93.6** | 271 | 0 |
+| `L68_T256_R1` | 81.0 | 2.227 | 2.010 | **89.8** | 0.90 | 89.8 | 285 | 0 |
+| `L68_T256_R2` | 36.6 | 4.925 | 3.872 | 46.6 | 0.79 | 93.2 | 275 | 0 |
+| `L68_T256_R4` | 18.7 | 9.655 | 7.648 | **23.6** | 0.79 | **94.4** | 273 | 0 |
+
+**[M]** and the 8-expert arm with the same flush: R1 65.3 (c/h 1.05), R4 22.4
+(c/h 0.95), both passing every validity flag (`evict-fill.log`).
+
+Three things follow.
+
+1. **The bank R4 rate is 23.4-23.6 GB/s** (T128 and T256 agree to 0.9%), not the
+   249.9 the probe claimed and not the 136 the plan hoped for. `row-GB/s` is
+   **flat at 93-94** across R1/R2/R4: sharing four queries over one weight read
+   gives exactly 4x the queries at 1/4 the per-query rate. There is no
+   amortization win to collect.
+2. **The shipped kernel is 2.1x faster at R1** (ref cold 190.2 vs 90.8). The
+   difference is the x path: the shipped kernel stages x in shared memory, this
+   one reads it from global with nine divergent 1 KB strides per row (11.3).
+3. **The gate fails on rate**: 23.6 < 200 GB/s. Not a validity failure -- the
+   flush is now verified to evict and the cold rates reproduce across thread
+   shapes and runs (23.4/23.6 here, 24.2/24.8 in the sum-flush run).
+
+The `COLD<HOT` flag still appears on 4 of 6 cells, and it is now attributable:
+the *hot* column is unstable for this kernel in a way the cold column is not.
+The same kernel at the same work measures hot 49.9 (T128) and 81.0 (T256) while
+its cold reads 90.8 and 89.8. So the kernel-hot statistic is retired as a
+validity check; the eviction proof is the pure-stream control (0.63 here),
+which is what 10 specified and 15 now delivers.
+
+### 15.2 The padded bank, final word at 128 experts
+
+The sum-flush run measured both layouts on the real bank: `L68` 83.3 vs `L80`
+82.5 at R1 (+1.0% for L80) and 24.2 vs 24.8 at R4. The 1.85x the 80 B geometry
+promised in the probe does not exist on real weights, and the difference is
+inside the session's own drift (stream control moved 9% between runs). **The
+padded bank is not the win**; no `build_bank` change is justified by this.
+
+---
+
+## 16. Next measurement method (revised)
+
+1. **Coalesce x, then re-run.** This is now the only open term. Stage x in shared
+   per workgroup as the shipped kernel does (`shared vec4 xs[576]`, one row per
+   query: 9 KB at R1, 18 KB at R2, 36 KB at R4; if
+   `maxComputeSharedMemorySize` is 32 KB, use R=2 or two queries at a time).
+   Expected: R1 rises from 90 to the shipped kernel's ~190, and the matrix
+   finally measures the weight path instead of the x address pattern.
+2. **Adopt `--flush fill` as the bench's default flush.** The read-only sweep
+   inherited from `weight-path.md` 5 does not evict (15); every "cold" number
+   in this project's FFN work that used it should be re-read as "flush-preceded".
+   The acceptance test is mechanical: the pure-stream cold/hot must be <= 0.75.
+3. **Then** the gate (L68 R4 >= 200) can be re-tested meaningfully, and the
+   layout question re-opened only if R4's rate moves above ~140.
+4. Do not re-run the probe's block-mode cells as evidence: their x was a 1 KB
+   window (`(w + q) & 63`), i.e. the NOX control, which this run measures at
+   172-177 GB/s on real bytes.
+
+---
+
+## 17. Honesty notes (final)
+
+- The gate is **FAIL on rate** (23.6 vs 200 GB/s), measured with a flush verified
+  to evict and with the exactness check passing (`diffbits 0` on every cell).
+- The 90 GB/s R1 and 23.5 GB/s R4 numbers are [M] from `run-fill.log`; the 8-expert
+  numbers (65.3 / 22.4) are [M] from `evict-fill.log`. The 249.9 probe number is
+  inadmissible (11.5) and the 136 GB/s expectation is not reproduced: the real
+  bank at R4 is 23.5.
+- The `COLD<HOT` flags are the hot column's instability, not the cold number's.
+  Evidence in 15.1. The eviction validity is carried by the stream control.
+- `L80` was measured only with the sum flush at 128 experts; the fill-flush run
+  used `--layouts 68` to fit the window. The L80-at-128-fill cell is the one
+  missing data point, and it cannot change the gate (the layout delta was +/-1%
+  at R1 where both were measured).
+- The card was busy with a `serve-500k`/`prefill-chain` loop for most of the
+  session; every run above started from a `Get-Process` check with no co-tenant,
+  and each log's first lines are the device/heap print from that moment.

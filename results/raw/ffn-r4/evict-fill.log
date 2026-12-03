@@ -1,0 +1,30 @@
+layer 7: 8/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 11.28 MB (165888 blocks of 68 B); gu80 padding would be 13.27 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 2400 x 160 MiB flush in 1.51 s (267 GB/s sustained)
+control stream before (11.3 MB, contiguous uvec4): cold 119.3 GB/s  hot 205.3 GB/s  cold/hot 0.58
+ref (shipped shape28) ran: 18432 outputs, |y| max 1.224e5
+ref (shipped shape28): hot 123.7 GB/s (0.091 ms)  cold 125.9 GB/s (0.090 ms)  c/h 0.98  ts 0.120 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+cell          fma/B hot GB/s  hot ms cold ms cold GB/s     c/h  row-GB/s   flush diffbits  max_rel  flags
+L68_T128_R1    3.76     68.8   0.164   0.173     65.3    1.05      65.3   266.5        0   0.00e0 SRC-TS 
+L68_T128_R4   15.06     21.4   0.528   0.503     22.4    0.95      89.7   267.2        0   0.00e0       
+control stream after (11.3 MB, contiguous uvec4): cold 121.7 GB/s  hot 212.5 GB/s  cold/hot 0.57
+stream drift over the matrix: +2.0% (before 119.3, after 121.7 GB/s)
+
+== summary
+  CAUTION: 8 experts is a dispatch-limited arm (weight-path 5.6); the gate is defined at 128
+  validity: 2 cells; COLD<HOT 0; TS-DISAGREE 0; NO-EVICT 0; FLUSH-SLOW 0; flush 266 GB/s over 160 MiB
+  eviction: working set 11.3 MB fits the IC; pure-stream cold/hot 0.58 (flush EVICTS)
+  R4 L68_T128_R4: cold 22.4 GB/s (89.7 row-GB/s), hot 21.4, c/h 0.95, ts 0.516 ms, flush 267 GB/s, diffbits 0
+  R4 gate: rate 22.4 >= 200 -> FAIL; R=1 exact PASS (max_rel 0.00e0, diffbits 0); valid yes
+  VERDICT: FAIL
+  best R1 (68 B): cold 65.3 GB/s (L68_T128_R1), diffbits 0 max_rel 0.00e0
+csv: ..\results\raw\ffn-r4\evict-fill.csv

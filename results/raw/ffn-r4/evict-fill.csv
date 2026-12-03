@@ -1,0 +1,3 @@
+cell,layout,threads,rows_q,hot_gbps,hot_ms,cold_ms,cold_ts_ms,cold_gbps,row_gbps,ratio,flush_gbps,diffbits,max_abs,max_rel,same_q,flags,bytes_useful,bytes_req
+L68_T128_R1,68,128,1,68.8,0.1640,0.1727,0.1727,65.3,65.3,1.053,266,0,0.0000e0,0.000e0,0,SRC-TS ,11280384,11280384
+L68_T128_R4,68,128,4,21.4,0.5280,0.5030,0.5160,22.4,89.7,0.953,267,0,0.0000e0,0.000e0,0,,11280384,11280384
