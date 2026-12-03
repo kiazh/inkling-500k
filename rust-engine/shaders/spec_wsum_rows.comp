@@ -1,0 +1,29 @@
+#version 450
+
+// out[row][c] = sum_e w[row][e] * x[row][e][c], four rows, ascending e.
+// Same order as `weighted_sum.comp` per row, so the rows are bit-identical to
+// four separate m=1 weighted sums.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { float w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_experts;  // 8
+    uint n_embd;     // 2304
+    uint n_rows;     // 4
+} p;
+
+void main() {
+    uint i = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+    uint total = p.n_rows * p.n_embd;
+    if (i >= total) { return; }
+    uint r = i / p.n_embd;
+    uint c = i % p.n_embd;
+    float acc = 0.0;
+    for (uint e = 0u; e < p.n_experts; ++e) {
+        acc += w[r * p.n_experts + e] * x[(r * p.n_experts + e) * p.n_embd + c];
+    }
+    y[i] = acc;
+}

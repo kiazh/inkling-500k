@@ -39,6 +39,14 @@ mod engine {
     const DEPTH_MIX_SPV: &[u8] = include_bytes!("../../shaders/depth_mix.spv");
     const WEIGHTED_SUM_SPV: &[u8] = include_bytes!("../../shaders/weighted_sum.spv");
     const SITU_SPV: &[u8] = include_bytes!("../../shaders/situ.spv");
+    // k=4 expert union: pair table + pair-indexed gu/dn + 32-pair situ/wsum.
+    const SPEC_PT_SPV: &[u8] = include_bytes!("../../shaders/spec_pair_table.spv");
+    const SPEC_GU_PAIR_SPV: &[u8] = include_bytes!("../../shaders/spec_gu_pair.spv");
+    const SPEC_DN_PAIR_SPV: &[u8] = include_bytes!("../../shaders/spec_dn_pair.spv");
+    const SPEC_SITU32_SPV: &[u8] = include_bytes!("../../shaders/spec_situ32.spv");
+    const SPEC_WSUM_ROWS_SPV: &[u8] = include_bytes!("../../shaders/spec_wsum_rows.spv");
+    const SPEC_SLOT32_SPV: &[u8] = include_bytes!("../../shaders/spec_slot32.spv");
+    const SPEC_GATHER32_SPV: &[u8] = include_bytes!("../../shaders/spec_gather32.spv");
     const ROUTER_PAR_SPV: &[u8] = include_bytes!("../../shaders/router_top8_par.spv");
     const COPY_SPV: &[u8] = include_bytes!("../../shaders/copy_ranges.spv");
     const HIST_STEP_SPV: &[u8] = include_bytes!("../../shaders/hist_step.spv");
@@ -105,6 +113,8 @@ fn tail_slots() -> usize {
     static ABL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     /// `--trace-routes`: copy each visit's router top-8 into `Bank::trace`.
     static TRACE_ROUTES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    /// `--expert-union-diff`: run both expert schedules and byte-compare dmoe.
+    static UNION_DIFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     const A_COPIES: u32 = 1 << 0;
     const A_MIX: u32 = 1 << 1;
     const A_CTRL: u32 = 1 << 2;
@@ -1570,6 +1580,8 @@ fn tail_slots() -> usize {
         dn_words4: u32,
         gu_grid: u32,
         dn_grid: u32,
+        store: Buf,
+        gu_ty: u32,
     }
 
     struct Bank {
@@ -1889,7 +1901,7 @@ fn tail_slots() -> usize {
                 p_route, p_slot, p_gather_gu, p_gather_dn, p_gu, p_situ, p_dn, p_wsum,
                 n_slots: n_slots as u32, n_pin: n_pin as u32,
                 gu_words4: (gu_eb[l] / 16) as u32, dn_words4: (dn_eb[l] / 16) as u32,
-                gu_grid, dn_grid,
+                gu_grid, dn_grid, store, gu_ty: f.gu.ty,
             });
             debug_assert_eq!(cursor - group_used[grp], layer_host);
             group_used[grp] = cursor;
@@ -3099,6 +3111,10 @@ fn tail_slots() -> usize {
     struct SpecScratch {
         ids8: Buf, guw8: Buf, effw8: Buf, moe_tmp: Buf,
         x0h: Buf, idxh: Buf, cnth: Buf,
+        pt: Buf, ids32: Buf, slots32: Buf, miss32: Buf,
+        union: Vec<Option<SpecUnionLayer>>,
+        p_pt: Option<Pipe>,
+        udiff: Option<Buf>,
     }
 
     impl SpecScratch {
@@ -3112,6 +3128,9 @@ fn tail_slots() -> usize {
                 x0h: gpu.create_buffer((SPEC_ROWS * 9216) as u64, usage, true)?,
                 idxh: gpu.create_buffer(16, usage, true)?,
                 cnth: gpu.create_buffer(16, usage, true)?,
+                pt: buf(gpu, 1024)?, ids32: buf(gpu, 128)?,
+                slots32: buf(gpu, 128)?, miss32: buf(gpu, 272)?,
+                union: Vec::new(), p_pt: None, udiff: None,
             })
         }
     }
@@ -3489,6 +3508,124 @@ fn tail_slots() -> usize {
         }
     }
 
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Situ32Push { n_ff: u32, n_pairs: u32, beta: f32, lb: f32 }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct WsumRowsPush { n_experts: u32, n_embd: u32, n_rows: u32 }
+
+    /// Per-layer pipes for the pair-table expert union (IQ2_XXS gu only; other
+    /// gu types keep the per-row path).
+    struct SpecUnionLayer {
+        p_slot: Pipe, p_gather_gu: Pipe, p_gather_dn: Pipe,
+        p_gu: Pipe, p_dn: Pipe, p_situ: Pipe, p_ws: Pipe,
+    }
+
+    fn build_spec_union(gpu: &Gpu, chain: &Chain, bank: &Bank, sc: &mut SpecScratch) -> Result<()> {
+        let acts = &chain.acts;
+        let p_pt = gpu.pipe(SPEC_PT_SPV, 3, 4)?;
+        gpu.bind(&p_pt, &[&acts.dids, &sc.pt, &sc.ids32]);
+        sc.p_pt = Some(p_pt);
+        let mut v: Vec<Option<SpecUnionLayer>> = Vec::with_capacity(bank.layers.len());
+        for lb in bank.layers.iter() {
+            let (Some(grid), Some(signs)) = (lb._grid.as_ref(), lb._signs.as_ref()) else {
+                v.push(None); continue;
+            };
+            if lb.gu_ty != 16 { v.push(None); continue; }
+            let p_slot = gpu.pipe(SPEC_SLOT32_SPV, 7, 20)?;
+            gpu.bind(&p_slot, &[&lb.map, &lb.age, &lb.se, &sc.ids32, &sc.slots32,
+                &sc.miss32, &bank.counters]);
+            let p_gather_gu = gpu.pipe(SPEC_GATHER32_SPV, 4, 4)?;
+            gpu.bind(&p_gather_gu, &[&lb.store, &lb.off_gu, &sc.miss32, &lb.gu]);
+            let p_gather_dn = gpu.pipe(SPEC_GATHER32_SPV, 4, 4)?;
+            gpu.bind(&p_gather_dn, &[&lb.store, &lb.off_dn, &sc.miss32, &lb.dn]);
+            let p_gu = gpu.pipe(SPEC_GU_PAIR_SPV, 7, 16)?;
+            gpu.bind(&p_gu, &[&lb.gu, grid, signs, &acts.dfn, &acts.dgu, &sc.pt, &sc.slots32]);
+            let p_dn = gpu.pipe(SPEC_DN_PAIR_SPV, 5, 16)?;
+            gpu.bind(&p_dn, &[&lb.dn, &acts.dact, &acts.ddn, &sc.pt, &sc.slots32]);
+            let p_situ = gpu.pipe(SPEC_SITU32_SPV, 3, 16)?;
+            gpu.bind(&p_situ, &[&acts.dgu, &acts.dact, &acts.dguw]);
+            let p_ws = gpu.pipe(SPEC_WSUM_ROWS_SPV, 3, 12)?;
+            gpu.bind(&p_ws, &[&acts.deffw, &acts.ddn, &acts.dmoe]);
+            v.push(Some(SpecUnionLayer { p_slot, p_gather_gu, p_gather_dn,
+                p_gu, p_dn, p_situ, p_ws }));
+        }
+        sc.union = v;
+        Ok(())
+    }
+
+    /// One launch per stage for the whole 4-row expert union: the pair table,
+    /// one 32-request slot lookup, one gather, one pair-indexed gu, one situ,
+    /// one pair-indexed dn, one four-row weighted sum. Weights are fetched once
+    /// per distinct expert because the 32 pairs of an output block are adjacent
+    /// in dispatch order (grid.x = pair).
+    fn record_experts_union(gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, lb: &LayerBank,
+        ul: &SpecUnionLayer, sc: &SpecScratch, clock: u32) {
+        if let Some(p) = sc.p_pt.as_ref() {
+            gpu.dispatch(cmd, p, &[0u8; 4], (1, 1, 1));
+        }
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &ul.p_slot,
+            bytemuck::bytes_of(&SlotPush { n_used: 32, n_slots: lb.n_slots, n_pin: lb.n_pin,
+                clock, expert_words: lb.gu_words4 * 4 + lb.dn_words4 * 4 }), (1, 1, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &ul.p_gather_gu, bytemuck::bytes_of(&lb.gu_words4),
+            ((lb.gu_words4 + 255) / 256, 32, 1));
+        gpu.dispatch(cmd, &ul.p_gather_dn, bytemuck::bytes_of(&lb.dn_words4),
+            ((lb.dn_words4 + 255) / 256, 32, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &ul.p_gu,
+            bytemuck::bytes_of(&DynPush4 { n_rows: 2304, n_blocks: 9,
+                rows_per_expert: 2304, x_stride: 576 }), (32, lb.gu_grid, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &ul.p_situ,
+            bytemuck::bytes_of(&Situ32Push { n_ff: 1152, n_pairs: 32, beta: 4.0, lb: 25.0 }),
+            (((32 * 1152 + 63) / 64) as u32, 1, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &ul.p_dn,
+            bytemuck::bytes_of(&DynPush4 { n_rows: 2304, n_blocks: 18,
+                rows_per_expert: 2304, x_stride: 1152 }), (32, lb.dn_grid, 1));
+        gpu.barrier(cmd);
+        gpu.dispatch(cmd, &ul.p_ws,
+            bytemuck::bytes_of(&WsumRowsPush { n_experts: 8, n_embd: 2304, n_rows: 4 }),
+            (((4 * 2304 + 255) / 256) as u32, 1, 1));
+        gpu.barrier(cmd);
+    }
+
+    /// `--expert-union-diff`: both schedules ran at every unioned visit, each
+    /// writing its four dmoe rows to a dump slot. Byte compare.
+    fn expert_union_compare(gpu: &Gpu, chain: &Chain, sc: &SpecScratch) -> Result<()> {
+        let d = sc.udiff.as_ref().ok_or_else(|| anyhow::anyhow!("no union dump"))?;
+        let nb = 4 * 2304usize * 4;
+        let all = gpu.download(d, (chain.visits.len() * 2 * nb) as u64)?;
+        let (mut bad, mut worst, mut n) = (0usize, 0f64, 0usize);
+        for (vi, v) in chain.visits.iter().enumerate() {
+            if sc.union.get(v.phys).and_then(|o| o.as_ref()).is_none() { continue; }
+            n += 1;
+            let o0 = vi * 2 * nb;
+            let o1 = o0 + nb;
+            let (mut nd, mut md) = (0usize, 0f64);
+            for (p, q) in all[o0..o0 + nb].chunks_exact(4).zip(all[o1..o1 + nb].chunks_exact(4)) {
+                if p != q {
+                    nd += 1;
+                    let x = f32::from_le_bytes(p.try_into().unwrap()) as f64;
+                    let z = f32::from_le_bytes(q.try_into().unwrap()) as f64;
+                    let dd = (x - z).abs();
+                    md = if dd.is_finite() { md.max(dd) } else { f64::INFINITY };
+                }
+            }
+            if nd != 0 { bad += 1; worst = worst.max(md); }
+            eprintln!("expert-union-diff v{vi:02} L{:<2} rows4 bits_diff {nd:<6} max_abs {md:.3e}",
+                chain.layers[v.phys].il);
+        }
+        eprintln!("expert-union-diff: {n} unioned visits x 4 rows, {bad} differ, worst {worst:.3e} -> {}",
+            if bad == 0 { "PASS" } else { "FAIL" });
+        if bad != 0 { anyhow::bail!("expert union is not bit-exact vs the per-row schedule"); }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn record_visit_spec(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         sb: &SpecLayerBank, vp: &VisitPipes, dv4: &DenseV4, vi: usize, q0: usize, clock: u32,
@@ -3584,7 +3721,25 @@ fn tail_slots() -> usize {
             }
             if !abl(A_LOOKUP) {
             for _ in 0..rn(R_LOOKUP) {
-                record_experts4(gpu, cmd, acts, &bank.layers[li], sb, sc, clock);
+                let ul = sc.union.get(li).and_then(|o| o.as_ref());
+                match (sc.p_pt.as_ref(), ul) {
+                    (Some(_), Some(ul)) => {
+                        if let Some(d) = sc.udiff.as_ref() {
+                            // Gate: per-row schedule first, dump its four dmoe
+                            // rows, then the union schedule, dump, compare later.
+                            record_experts4(gpu, cmd, acts, &bank.layers[li], sb, sc, clock);
+                            gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
+                                ((vi * 2) * 4 * 2304 * 4) as u64, (4 * 2304 * 4) as u64);
+                            gpu.barrier(cmd);
+                            record_experts_union(gpu, cmd, acts, &bank.layers[li], ul, sc, clock);
+                            gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
+                                ((vi * 2 + 1) * 4 * 2304 * 4) as u64, (4 * 2304 * 4) as u64);
+                        } else {
+                            record_experts_union(gpu, cmd, acts, &bank.layers[li], ul, sc, clock);
+                        }
+                    }
+                    _ => record_experts4(gpu, cmd, acts, &bank.layers[li], sb, sc, clock),
+                }
             }
             }
             if !abl(A_FFNPOST) {
@@ -3775,8 +3930,12 @@ fn tail_slots() -> usize {
         if n_out == 0 { bail!("--spec-check/--spec-run needs a positive token count"); }
         let t0 = Instant::now();
         let dv4 = build_dense4(gpu, chain)?;
-        let sc = SpecScratch::new(gpu)?;
+        let mut sc = SpecScratch::new(gpu)?;
         let sbs = build_spec_bank(gpu, chain, bank, &sc)?;
+        build_spec_union(gpu, chain, bank, &mut sc)?;
+        if UNION_DIFF.load(std::sync::atomic::Ordering::Relaxed) {
+            sc.udiff = Some(buf(gpu, (chain.visits.len() * 2 * 4 * 2304 * 4) as u64)?);
+        }
         let attn4 = Attn4::new(gpu, chain, max_of_keys(chain))?;
         let head4 = SpecHead::new(gpu, g, chain)?;
         let hist = SpecHist::new(gpu, chain)?;
@@ -3908,6 +4067,10 @@ fn tail_slots() -> usize {
             pass_ms.push(wall);
             rec_ms.push(rec);
             pass_no += 1;
+            if sc.udiff.is_some() {
+                expert_union_compare(gpu, chain, &sc)?;
+                return Ok(());
+            }
             if check {
                 for j in 0..SPEC_ROWS {
                     if arg[j] != ref_out[j] {
@@ -6114,6 +6277,12 @@ fn tail_slots() -> usize {
         // --spec-exact run the normal m=1 forward on the same inputs and
         // compare all k argmaxes; --spec-run is the plain e2e loop.
         let spec_check = arg_val(&args, "--spec-check").and_then(|v| v.parse::<usize>().ok());
+        if flag(&args, "--expert-union-diff") {
+            UNION_DIFF.store(true, std::sync::atomic::Ordering::Relaxed);
+            if spec_check.is_none() {
+                bail!("--expert-union-diff needs --spec-check N (it runs one pass of both schedules)");
+            }
+        }
         let spec_exact = arg_val(&args, "--spec-exact").and_then(|v| v.parse::<usize>().ok());
         let spec_plain = arg_val(&args, "--spec-run").and_then(|v| v.parse::<usize>().ok());
         if let Some(k) = arg_val(&args, "--spec-k").and_then(|v| v.parse::<usize>().ok()) {

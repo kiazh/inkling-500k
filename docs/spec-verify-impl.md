@@ -230,3 +230,100 @@ acceptance), which isolates "does the loop cost more than the bare pass".
 - 10 new `.comp` + 10 new `.spv` under `rust-engine/shaders/`.
 
 The existing m=1 functions and all committed SPIR-V are byte-identical to HEAD.
+
+---
+
+# The expert union: pair table + pair-indexed launch (branch `spec-union`)
+
+Status: **implemented and built, not run.** Base `d945c69`. No GPU binary was launched.
+
+## What changed
+
+| file | change |
+|---|---|
+| `shaders/spec_pair_table.comp` | 32 pairs -> distinct experts: `n_dist`, `dist_id/cnt/pair`, `pair_dslot`, padded `ids32` |
+| `shaders/spec_gu_pair.comp` | IQ2_XXS gu GEMV, body identical to `iq2xxs_gemv_shape28`, indexed by pair |
+| `shaders/spec_dn_pair.comp` | Q2_0 dn GEMV, body identical to `q2_0_gemv_dyn_ilp4`, indexed by pair |
+| `shaders/spec_situ32.comp` | SiTU over 32 pairs, same math as `situ_rows` |
+| `shaders/spec_wsum_rows.comp` | four weighted sums, ascending e, same order as `weighted_sum` |
+| `shaders/spec_slot32.comp`, `spec_gather32.comp` | 32-request slot lookup and gather (miss layout `[count][ids 32][slots 32]`); the m=1 8-entry shaders are untouched |
+| `serve-500k.rs` | `SpecScratch.pt/ids32/slots32/miss32`, `SpecUnionLayer`, `build_spec_union`, `record_experts_union`, `--expert-union-diff`, `LayerBank.store/gu_ty` |
+
+One unioned visit is seven dispatches instead of 8 per-row launches (gu+dn x 4):
+pair table, slot32, gather32 x2, gu (32 x 83), situ (576 WGs), dn (32 x 42), wsum (36 WGs).
+
+## Bit-exactness
+
+The gu and dn bodies are copied verbatim from the per-row kernels; only the
+indexing changes: `x` row = `pair >> 3`, `y` = `pair * n_rows`, weights =
+`slots32[pair_dslot[pair]] * rows_per_expert`. Every (pair, output row) therefore
+runs the same `madd8`/`group2` trees and the same ascending-b 9-partial (gu) or
+18-partial (dn) sum as the per-row schedule, so the outputs are bit-identical by
+construction, not by tolerance. The situ and wsum keep their per-element order
+(ascending e in wsum). The gate compares the four dmoe rows byte for byte.
+
+## The one design deviation, and why
+
+The design doc asks for the four x rows staged (36 KB) with the weights hoisted
+into registers across the row loop. That form is bit-exact too, but it costs
+either 36 KB + 1 KB of shared (1 workgroup per CU against 64 KB of LDS) or ~96
+registers per thread for the 8 ib groups x 2 output rows + gathers. The shipped
+gu kernel needs 6 WGs/CU to reach its 108 GB/s; dropping to 1 WG/CU trades the
+byte win for a 6x occupancy loss on a kernel that is already bandwidth-bound.
+
+This implementation keeps the shipped kernel's shape and gets the dedup from the
+**launch order**: `grid.x = pair (32)`, `grid.y = output block`, so the 32 pairs
+of one output block are adjacent in dispatch order and the workgroups that share
+a distinct expert read the same 16 KiB tile inside one wave; the later siblings
+hit in L2. DRAM fetches per visit fall from 32 expert-tiles to `n_dist` (19.3
+measured), while L2 traffic stays at 32. It is the same physical byte reduction
+with no register or shared-memory cost, and it is bit-exact trivially because
+the kernel is the per-row kernel.
+
+Risk, stated plainly: if the siblings are not co-resident (a smaller L2 slice,
+a different scheduling order), the dedup degrades toward the per-row traffic.
+The measurement below is what decides; the register-hoist form is the fallback
+if it does not.
+
+## Projection (arithmetic, labelled)
+
+| term | per 4-row pass |
+|---|---:|
+| current expert reads | 2.07 GB |
+| union expert reads | 0.86 GB |
+| current expert time (2.07 GB at the measured ~50 GB/s) | 41.6 ms |
+| union at the same 50 GB/s | 17.2 ms |
+| union if L2 dedup only reaches half the siblings | ~29 ms |
+
+`--expert-union-diff` reports the union size indirectly (the pair table's
+`n_dist` is not printed yet; the trace-based 19.3 of 32 is from the design doc).
+The pass gate is unchanged: `--spec-run 64`, `pass GPU submit->idle p50`.
+
+## Limits
+
+- The union gu kernel is IQ2_XXS (type 16) only. Layers whose gu type is 17/19
+  keep the per-row schedule; the same template with `iq2xs_gemv_dyn_fast`'s body
+  is the follow-up. `build_spec_union` prints nothing yet, so check the log for
+  how many layers were unioned (it is `gu_ty == 16`).
+- `--expert-union-diff` compares the four `dmoe` rows, not gu/dn directly. A bit
+  difference in gu/dn that cancels exactly in the weighted sum would pass; the
+  probability is nil, but it is not a per-stage compare.
+
+## Gate
+
+```powershell
+cd C:\Users\kiash\inkling-500k-wt\specunion\rust-engine
+.\..\target-specunion\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag srv30 --ctx 499995 `
+  --questions ..\fixtures\serve-500k-questions.tsv `
+  --plan ..\fixtures\serve-500k-expert-plan.txt `
+  --spec-check 1 --expert-union-diff
+```
+
+Pass: every `expert-union-diff vNN L.. rows4 bits_diff 0 max_abs 0.000e+0` and
+`... 0 differ, worst 0.000e+0 -> PASS`. Then the timing gate is G2
+(`--spec-run 64`, pass p50; target <= 52 ms for the expert term to be off the
+critical path, <= 60 ms for the pass).
+
+Built with `CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_BUILD_JOBS=1`, 0 errors
+(51 s cold, 27 s incremental).

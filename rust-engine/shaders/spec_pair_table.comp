@@ -1,0 +1,57 @@
+#version 450
+
+// Pair table for the k=4 expert union: pair = (token row, slot) -> distinct
+// expert. 32 pairs (4 rows x top-8) collapse to n_dist distinct experts; the
+// union GEMVs then launch once per pair with the pair's own x row and write
+// y[pair * n_rows], so each distinct expert's weights are fetched once by the
+// group of workgroups that share it (grid.x = pair, grid.y = output block, so
+// the siblings are adjacent in dispatch order and hit in L2).
+//
+// One thread. Deterministic first-occurrence order, so the diff gate and the
+// slot list are stable run to run.
+layout(local_size_x = 1) in;
+
+layout(binding = 0) readonly buffer IDS { uint ids[]; };      // 32: row-major 4x8
+layout(binding = 1) buffer PT { uint pt[]; };
+layout(binding = 2) writeonly buffer ID32 { uint ids32[]; };       // see layout below
+
+// pt layout (u32):
+//   [0]        n_dist
+//   [1..33]    dist_id[d]        weight slot id of distinct expert d
+//   [33..65]   dist_cnt[d]       how many pairs map to d (1..4)
+//   [65..193]  dist_pair[d*4+i]  pair index (r*8+s)
+//   [193..225] pair_dslot[p]     distinct index of pair p
+//   [225..257] ids32[d]          padded distinct list for the 32-slot lookup
+const uint OFF_N = 0u;
+const uint OFF_ID = 1u;
+const uint OFF_CNT = 33u;
+const uint OFF_PAIR = 65u;
+const uint OFF_DSLOT = 193u;
+const uint OFF_IDS32 = 225u;
+
+void main() {
+    if (gl_WorkGroupID.x != 0u || gl_LocalInvocationID.x != 0u) { return; }
+    uint n = 0u;
+    for (uint p = 0u; p < 32u; ++p) {
+        uint id = ids[p];
+        uint d = n;
+        for (uint i = 0u; i < n; ++i) {
+            if (pt[OFF_ID + i] == id) { d = i; break; }
+        }
+        if (d == n) {
+            pt[OFF_ID + n] = id;
+            pt[OFF_CNT + n] = 0u;
+            n += 1u;
+        }
+        uint k = pt[OFF_CNT + d];
+        if (k < 4u) { pt[OFF_PAIR + d * 4u + k] = p; }
+        pt[OFF_CNT + d] = k + 1u;
+        pt[OFF_DSLOT + p] = d;
+    }
+    pt[OFF_N] = n;
+    // Padded 32-entry distinct list: the slot lookup always runs 32 requests;
+    // entries past n repeat the first distinct expert (hits, no new slot).
+    for (uint i = 0u; i < 32u; ++i) {
+        ids32[i] = pt[OFF_ID + (i < n ? i : 0u)];
+    }
+}
