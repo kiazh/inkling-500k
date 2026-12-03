@@ -579,17 +579,18 @@ is 60.3. 50 sits inside that band.
 
 ### The 52 ms composition (`docs/lowvram-methods-2026.md`)
 
-The verify is the only 370-ms lever (443 ms measured-incorrect -> ~73 ms
-projected [P]); no single method reaches 52. The composition:
+**CORRECTED Dec 3 by the implementation:** the union removes **~24 ms**
+(443 -> ~419), not 370. The pass is **not expert-bound** - the four-row dense,
+attention, control and the 3,544 dispatches scale with the rows, and the
+measured pass is 6.7x a plain token, not 1.1x. The 73 ms design assumed the
+bytes were the only cost. The `--spec-breakdown` ladder names the bulk; until
+it does, no 52 ms composition is claimed.
 
-| cut | ms | note |
-|---|---:|---|
-| expert union (19.3/32, one weight read) | ~370 | exact if each row keeps its router/top-8 |
-| control fast path | -8.6 | 9/10 single seed; the 3-seed rule is pending |
-| barriers + head + gather | -7.4 | small, mostly exact |
-| 4-query attention floor | -5 | 22.7 ms KV-bound at 500K |
-
-At 52 ms and 2.59 tokens/pass: **49.8 tok/s [P]**; at the measured 1.46: 28.1.
+The earlier (now withdrawn) composition was: union ~370 + control -8.6 +
+barriers/head/gather -7.4 + attention floor -5 = 52 ms -> 49.8 tok/s [P] at
+2.59 tokens/pass. Only the control/barrier/head cuts remain plausible; the
+union's real contribution is 24 ms, and the remaining ~419 ms is the open
+problem.
 The negations are explicit: KV offload (4.66 GB over PCIe = 370 ms), layer
 streaming (2.81 GB over PCIe = 223 ms), CPU expert compute (160 ms on the
 i7-8700), PowerInfer (SiLU MoE penalty) all lose on this box. There is no
