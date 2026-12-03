@@ -7045,3 +7045,19 @@ baseline is 24/30 (10,7,7), so the correct test is the same 3-seed aggregate. La
 scripts/ffnctrl-qa3.ps1 (fast ctrl, 3 seeds) and then --fused (3 seeds). If either is
 within 2 of dense, it is a quality-green landing worth 8.0/4.6 ms - the largest no-prefill
 speed wins available.
+## Overnight (Dec 3-4) - research sweep: Zyte/Scrapy Cloud wired; 200 metadata + 13 full texts; KVQuant pre-RoPE per-channel is the missing KV method [M/A]
+
+Zyte MCP added via `opencode mcp add zyte --global --url https://mcp.zyte.com/v1/mcp`; auth
+works, org 1066898 (useZapi false, useScrapycloud true). The free unit is Scrapy Cloud
+project 887203 "Maki", empty; the MCP can run spiders but not deploy. Built `scraper/`
+(Scrapy 2.20): `papers` (arXiv/S2/HF/GitHub, score-ranked) and `fulltext` (arXiv HTML/abs).
+Tested locally: 5 items from arXiv, 2 full texts (KVQuant, ExpertFlow), 13 full texts total.
+
+The methodology sweep (`docs/methodology-sweep.md`) finds the KV failure mode: our 3-bit RTN
+quantizes the post-RoPE key block with one scale per 32 values, and KVQuant (2401.18079) shows
+per-channel magnitude structure is destroyed by RoPE - it quantizes Keys per-channel *before*
+RoPE and Values per-token. KIVI (2402.02750) is the same structure at 2-bit. That is the
+missing method behind our 12.2% 3-bit error, not the bit width. Ranked next: (1) offline
+per-channel pre-RoPE 3-bit error on the 16K dump (CPU), (2) DuoAttention head classification
+(CPU), (3) Quest page-level top-k QA, (4) visit-aware expert pinning, (5) the running 3-seed
+fast-control/fused retest. Raw: results/raw/research/.
