@@ -3564,6 +3564,14 @@ fn tail_slots() -> usize {
     fn record_experts_union(gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, lb: &LayerBank,
         ul: &SpecUnionLayer, sc: &SpecScratch, clock: u32) {
         if let Some(p) = sc.p_pt.as_ref() {
+            // First-use safety: the pair/slot/miss scratch is written by the
+            // pair table and the slot lookup below, but zero it so a missed
+            // write can never read a previous visit's (or uninitialized) state.
+            gpu.cmd_fill(cmd, &sc.pt, 0, sc.pt.size, 0);
+            gpu.cmd_fill(cmd, &sc.ids32, 0, sc.ids32.size, 0);
+            gpu.cmd_fill(cmd, &sc.slots32, 0, sc.slots32.size, 0);
+            gpu.cmd_fill(cmd, &sc.miss32, 0, sc.miss32.size, 0);
+            gpu.barrier(cmd);
             gpu.dispatch(cmd, p, &[0u8; 4], (1, 1, 1));
         }
         gpu.barrier(cmd);
@@ -3600,25 +3608,32 @@ fn tail_slots() -> usize {
         let d = sc.udiff.as_ref().ok_or_else(|| anyhow::anyhow!("no union dump"))?;
         let nb = 4 * 2304usize * 4;
         let all = gpu.download(d, (chain.visits.len() * 2 * nb) as u64)?;
+        let ndist = bytes_to_u32(&gpu.download(&sc.pt, 4)?)[0];
+        eprintln!("expert-union-diff: pair table n_dist {ndist} of 32 pairs on the last unioned visit");
         let (mut bad, mut worst, mut n) = (0usize, 0f64, 0usize);
         for (vi, v) in chain.visits.iter().enumerate() {
             if sc.union.get(v.phys).and_then(|o| o.as_ref()).is_none() { continue; }
             n += 1;
             let o0 = vi * 2 * nb;
             let o1 = o0 + nb;
-            let (mut nd, mut md) = (0usize, 0f64);
-            for (p, q) in all[o0..o0 + nb].chunks_exact(4).zip(all[o1..o1 + nb].chunks_exact(4)) {
+            let (mut nd, mut md, mut first) = (0usize, 0f64, usize::MAX);
+            let (mut nan_a, mut nan_b) = (0usize, 0usize);
+            for (i, (p, q)) in all[o0..o0 + nb].chunks_exact(4)
+                .zip(all[o1..o1 + nb].chunks_exact(4)).enumerate() {
+                let x = f32::from_le_bytes(p.try_into().unwrap());
+                let z = f32::from_le_bytes(q.try_into().unwrap());
+                if !x.is_finite() { nan_a += 1; }
+                if !z.is_finite() { nan_b += 1; }
                 if p != q {
                     nd += 1;
-                    let x = f32::from_le_bytes(p.try_into().unwrap()) as f64;
-                    let z = f32::from_le_bytes(q.try_into().unwrap()) as f64;
-                    let dd = (x - z).abs();
+                    if first == usize::MAX { first = i; }
+                    let dd = (x as f64 - z as f64).abs();
                     md = if dd.is_finite() { md.max(dd) } else { f64::INFINITY };
                 }
             }
             if nd != 0 { bad += 1; worst = worst.max(md); }
-            eprintln!("expert-union-diff v{vi:02} L{:<2} rows4 bits_diff {nd:<6} max_abs {md:.3e}",
-                chain.layers[v.phys].il);
+            eprintln!("expert-union-diff v{vi:02} L{:<2} rows4 bits_diff {nd:<6} max_abs {md:.3e} \
+nonfinite ref {nan_a} union {nan_b} first {first}", chain.layers[v.phys].il);
         }
         eprintln!("expert-union-diff: {n} unioned visits x 4 rows, {bad} differ, worst {worst:.3e} -> {}",
             if bad == 0 { "PASS" } else { "FAIL" });
@@ -3725,15 +3740,26 @@ fn tail_slots() -> usize {
                 match (sc.p_pt.as_ref(), ul) {
                     (Some(_), Some(ul)) => {
                         if let Some(d) = sc.udiff.as_ref() {
-                            // Gate: per-row schedule first, dump its four dmoe
-                            // rows, then the union schedule, dump, compare later.
-                            record_experts4(gpu, cmd, acts, &bank.layers[li], sb, sc, clock);
-                            gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
-                                ((vi * 2) * 4 * 2304 * 4) as u64, (4 * 2304 * 4) as u64);
+                            // Both schedules must see the same x. The per-row
+                            // schedule copies dfn row r onto row 0 and leaves it
+                            // there, so snapshot dfn once and restore it between
+                            // the two schedules (and after the second one, so the
+                            // next visit starts pristine).
+                            let snap = (chain.visits.len() * 2 * 4 * 2304 * 4) as u64;
+                            let n4 = (4 * 2304 * 4) as u64;
+                            gpu.cmd_copy(cmd, &acts.dfn, 0, d, snap, n4);
                             gpu.barrier(cmd);
+                            // union first: its row-0 pairs read dfn row 0, which
+                            // the per-row schedule would have overwritten.
                             record_experts_union(gpu, cmd, acts, &bank.layers[li], ul, sc, clock);
                             gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
-                                ((vi * 2 + 1) * 4 * 2304 * 4) as u64, (4 * 2304 * 4) as u64);
+                                ((vi * 2 + 1) * 4 * 2304 * 4) as u64, n4);
+                            gpu.cmd_copy(cmd, d, snap, &acts.dfn, 0, n4);
+                            gpu.barrier(cmd);
+                            record_experts4(gpu, cmd, acts, &bank.layers[li], sb, sc, clock);
+                            gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
+                                ((vi * 2) * 4 * 2304 * 4) as u64, n4);
+                            gpu.cmd_copy(cmd, d, snap, &acts.dfn, 0, n4);
                         } else {
                             record_experts_union(gpu, cmd, acts, &bank.layers[li], ul, sc, clock);
                         }
@@ -3934,7 +3960,7 @@ fn tail_slots() -> usize {
         let sbs = build_spec_bank(gpu, chain, bank, &sc)?;
         build_spec_union(gpu, chain, bank, &mut sc)?;
         if UNION_DIFF.load(std::sync::atomic::Ordering::Relaxed) {
-            sc.udiff = Some(buf(gpu, (chain.visits.len() * 2 * 4 * 2304 * 4) as u64)?);
+            sc.udiff = Some(buf(gpu, (chain.visits.len() * 2 * 4 * 2304 * 4 + 4 * 2304 * 4) as u64)?);
         }
         let attn4 = Attn4::new(gpu, chain, max_of_keys(chain))?;
         let head4 = SpecHead::new(gpu, g, chain)?;
