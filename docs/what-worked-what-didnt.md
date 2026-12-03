@@ -29,7 +29,7 @@ measurements.
 | 16K token | 43 ms / 18.4 tok/s (fused); 57 ms p50 on the two-pass QA runs | [M]/[P] |
 | 16K QA | **10/10** two-pass, default bank, fixed seed; fused 7–8/10; plan reference 9/10 | [M] |
 | 500K QA | complete `c30` **6/10**; clean `srv30` 4/20 category-driven; the earlier `srv31`/`srv128` tag loads were chunk-0 images (void) | [M] |
-| Context curve | 16K **10/10 on the old q16d1**; the **v2 prefill 16K is 5/10** (q16d2, corruption); 128K old **9/10**; 500K old **4/20**, v2 **6/10** | [M] |
+| Context curve | 16K **10/10 on the old q16d1**; the **v2 prefill 16K is 5/10** (q16d2, corruption); 128K old **9/10**; 500K old **6/10** (16K fixture) / **4/20** (20Q), v2 **6/10** (16K fixture) — **equal** | [M] |
 | External frontier | 16.9 tok/s at 499K on a 16 GB 4090 laptop (q8 KV, 15 layers in RAM); 333 tok/s at 512K on 2×3090 with spec (48 GB, model fits) | [L] |
 
 ## 2. What worked (measured)

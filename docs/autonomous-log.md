@@ -7857,3 +7857,15 @@ The K9 fix1 QA is **0/10** - the agent's first fix did not repair the engine pat
 unshippable. The q4 control is 10/10 on the same prefill; the K9 read/attention is the fault.
 
 The 500K comparison remains the invalid pair; the old srv30 on k01-k10 at 500K is queued.
+## Overnight - the missing cell: old srv30 at 500K (16K fixture) = 6/10, equal to the v2; the v2 has no 500K advantage [M]
+
+The old `srv30` at ctx 499,995 with k01-k10 scores **6/10**. The v2 `c30` on the same 16K
+fixture is also **6/10**. The earlier "c30 6/10 vs srv30 4/20" was the fixture mismatch (the 16K
+fixture vs the 20Q). On the valid comparison the v2 has **no 500K advantage**, and the old prefill
+is 10/10 at 16K vs the v2's 5/10. **The old prefill is the product.** The v2's only remaining value
+is the prefill speed (1.34x), which the q4d0s bit-exact variant (max_abs 8.2e-8) may provide
+without the quality cost; its 16K gate is blocked on the s41 save/load contract.
+
+The 500K product gap is 3 points on the 16K fixture (6 vs 9) and much larger on the 20Q (4/20 vs
+18/20). The levers are the K9/V40 lower-error containers (the K9 engine is 0/10) and the flat
+softmax (top-1 3.5%, ~130 effective keys); the q4 does not grow with N.

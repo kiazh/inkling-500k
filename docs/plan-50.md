@@ -718,3 +718,9 @@ engine debug + the v2 16K bug + the V40.
 the v2 (the 500K `c30` checkpoint was built with it). The old kernel restores the 16K QA 10/10. The
 v2's 500K advantage (c30 6/10 vs srv30 4/20) is kept by the existing checkpoint; future 500K
 prefills must pass `INKLING_ATTN_V2=1` explicitly until the v2 16K bug is fixed.
+
+### Wake 6 - the missing cell closes the v2 question (M)
+Old srv30 at 500K with the 16K fixture: **6/10**, equal to the v2 c30's 6/10. The v2 has no 500K
+advantage (the 4/20 was the 20Q fixture) and regresses 16K to 5/10. **The old prefill is the
+product.** The v2's only value is the 1.34x prefill speed via the q4d0s, gated on the s41 fix + the
+16K QA. The 500K gap: 6/10 (16K fixture) / 4/20 (20Q) vs 9/10 and 18/20; the K9/V40 are the levers.
