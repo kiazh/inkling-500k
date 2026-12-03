@@ -109,6 +109,29 @@ static WHT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 fn wht_on() -> bool { WHT_ON.load(std::sync::atomic::Ordering::Relaxed) }
 fn set_wht(on: bool) { WHT_ON.store(on, std::sync::atomic::Ordering::Relaxed); }
 
+// ---- v3 48 B V container (serve only; the q4 path stays the default) ----
+// A serve process calls v3_set_serve(true) before Chain::new.  Prefill-chain's
+// own binary never sets it, so a v3 build still prefills with q4 V and the K,
+// score, softmax and bias arithmetic is untouched.
+const V3_APPEND_SPV: &[u8] = include_bytes!("../../shaders/v3_append.spv");
+const V3_VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_v3.spv");
+const V3_VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce_v3.spv");
+const V3_FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4_v3.spv");
+const V3_FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce_v3.spv");
+const V3_WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy_v3.spv");
+const V3_ROW: usize = 48;
+const V3_SIDE_U32: usize = 70720; // 8 heads x 8840 u32
+static V3_SERVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn v3_serve() -> bool { V3_SERVE.load(std::sync::atomic::Ordering::Relaxed) }
+pub fn v3_set_serve(on: bool) { V3_SERVE.store(on, std::sync::atomic::Ordering::Relaxed); }
+fn v3_keycap(keys: usize) -> usize { keys / 16 + 64 }
+fn v3_noff(keys: usize) -> usize { (keys + 2047) / 2048 + 2 }
+/// side + key list + chunk offsets + sparse plane codes, one buffer per layer.
+fn v3_blob_bytes(keys: usize) -> usize {
+    (V3_SIDE_U32 + 8 * v3_keycap(keys) + 8 * v3_noff(keys) + 64 * v3_keycap(keys)) * 4
+}
+
+
 const GEMM_Q8_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q8.spv");
 const GEMM_Q6K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q6k.spv");
 const GEMM_Q5K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q5k.spv");
@@ -1480,7 +1503,7 @@ impl Acts {
             ddynv: buf(gpu, (m * 4 * NKV * 4) as u64)?,
             blocks: [buf(gpu, n)?, buf(gpu, n)?, buf(gpu, n)?],
             wck: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * 80) as u64)?,
-            wcv: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * 80) as u64)?,
+            wcv: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * if v3_serve() { V3_ROW } else { 80 }) as u64)?,
             wnk: buf(gpu, ((m + BQ - 1) / BQ * 4) as u64)?,
             wkb: buf(gpu, ((m + BQ - 1) / BQ * 4) as u64)?,
             wblocks: ((m + BQ - 1) / BQ) as u32,
@@ -1743,6 +1766,10 @@ struct LayerGpu {
     hist_ffn: Buf,
     kcache: Buf,
     vcache: Buf,
+    v3data: Option<Buf>,
+    v3_keycap: u32,
+    v3_noff: u32,
+    v3: bool,
     hist_k: Buf,
     hist_v: Buf,
     hist_post: Buf,
@@ -1823,7 +1850,11 @@ impl LayerGpu {
         gpu.bind(&p_head_v, &[&acts.dvr, &ones, &acts.dvr]);
 
         let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
-        let vcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
+        let v3 = v3_serve();
+        let vstride = if v3 { V3_ROW } else { 80 };
+        let vcache = buf(gpu, (NKV * cache_keys * vstride) as u64)?;
+        let v3data = if v3 { Some(buf(gpu, v3_blob_bytes(cache_keys) as u64)?) } else { None };
+        let (v3_keycap, v3_noff) = (v3_keycap(cache_keys) as u32, v3_noff(cache_keys) as u32);
         let hist_k = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
         let hist_v = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
         let hist_post = buf(gpu, (3 * 2304 * 4) as u64)?;
@@ -1841,8 +1872,15 @@ impl LayerGpu {
 
         let p_append_k = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
         gpu.bind(&p_append_k, &[&acts.dkc, &kcache]);
-        let p_append_v = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
-        gpu.bind(&p_append_v, &[&acts.dvr, &vcache]);
+        let p_append_v = if v3 {
+            let p = gpu.pipe(V3_APPEND_SPV, 3, 24)?;
+            gpu.bind(&p, &[&acts.dvr, &vcache, v3data.as_ref().unwrap()]);
+            p
+        } else {
+            let p = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
+            gpu.bind(&p, &[&acts.dvr, &vcache]);
+            p
+        };
 
         let hist_ffn = buf(gpu, (3 * 2304 * 4) as u64)?;
         gpu.upload(&hist_ffn, &vec![0u8; 3 * 2304 * 4])?;
@@ -1970,7 +2008,7 @@ impl LayerGpu {
         let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
-            let pc = gpu.pipe(WCOPY_SPV, 6, 32)?;
+            let pc = gpu.pipe(if v3 { V3_WCOPY_SPV } else { WCOPY_SPV }, 6, 32)?;
             gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
             (pw, None, Some(pc))
         } else {
@@ -2029,6 +2067,7 @@ impl LayerGpu {
             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
             hist_ffn,
             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
+            v3data, v3_keycap, v3_noff, v3,
             mix_q, ffn_q,
             cap_q, cap_r, eps, nq: spec.nq,
         })
@@ -2036,7 +2075,11 @@ impl LayerGpu {
 
     fn rebind_kv(&self, gpu: &Gpu, acts: &Acts, kc: &Buf, vc: &Buf) {
         gpu.bind(&self.p_append_k, &[&acts.dkc, kc]);
-        gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
+        if self.v3 {
+            gpu.bind(&self.p_append_v, &[&acts.dvr, vc, self.v3data.as_ref().unwrap()]);
+        } else {
+            gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
+        }
         if let Some(pc) = &self.p_wcopy {
             gpu.bind(pc, &[kc, vc, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
             gpu.bind(&self.p_attn, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
