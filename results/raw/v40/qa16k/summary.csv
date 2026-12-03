@@ -1,0 +1,9 @@
+arm,seed,score,transcript
+q4,default,8,qa16k/q4-def.txt
+q4,1,6,qa16k/q4-s1.txt
+q4,2,6,qa16k/q4-s2.txt
+q4,3,10,qa16k/q4-s3.txt
+v40,default,6,qa16k/v40-def.txt
+v40,1,7,qa16k/v40-s1.txt
+v40,2,9,qa16k/v40-s2.txt
+v40,3,6,qa16k/v40-s3.txt

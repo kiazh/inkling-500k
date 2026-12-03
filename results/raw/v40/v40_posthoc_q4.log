@@ -1,0 +1,11 @@
+kv0 3bit done [9s]
+kv1 3bit done [19s]
+kv2 2bit done [24s]
+kv3 3bit done [33s]
+kv4 3bit done [42s]
+kv5 2bit done [47s]
+kv6 2bit done [52s]
+kv7 2bit done [58s]
+V-only (K exact)   mean 8.5993  p90 14.822  p99 19.818  worst 33.240  cos 0.996327
+joint (K q4)       mean 10.2078  p90 16.965  p99 25.631  worst 42.347  cos 0.994531
+elapsed 58s

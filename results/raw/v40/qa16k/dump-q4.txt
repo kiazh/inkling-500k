@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\v40\ckpt16k` tag `q16d3`, document 16384 tokens
+- max_keys 16453, decode 1, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The
+```
+
+- question 36 tokens, answer 1; TTFT 4326 ms
+- decode 0.00 s = 0.00 tok/s; p50 0 ms, p95 0 ms
+- cache: hits 13606, misses 602, evictions 53, cold 1513.23 MB (39.82 MB/tok)
+- KV +0.09 MB, end pos 16421; allocated 10.58 GB
+

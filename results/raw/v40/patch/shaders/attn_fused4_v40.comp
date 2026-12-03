@@ -11,7 +11,7 @@
 //
 // Binding 7 is the per-layer V40 side buffer:
 //   words 0..15   voff[8], stride[8]                 (u32 index of row 0)
-//   16 + h*16960  R 8192 u32 | lv 512 u32 | b 64 u32 | A 8192 u32
+//   16 + h*41728  R 8192 | lv 512 | b_final 64 | A_final 8192 | r1 8256 | r2 8256 | r3 8256
 //
 // The two dims of a lane (dim0 = 2*lane, dim0+1) are adjacent bits of the same
 // 32-bit word, so a row costs 3 loads (3 bit) / 2 loads (2 bit) per lane and no
@@ -144,7 +144,8 @@ void main() {
     uint d0 = lane * 2u;
     uint wq = d0 >> 5u;
     uint b0 = d0 & 31u;
-    uint lb = 16u + kv * 16960u + 8192u;
+    const uint HEAD_U32 = 41728u;
+    uint lb = 16u + kv * HEAD_U32 + 8192u;
     uint sa = bits == 3u ? 4u : 2u;
     uint lo_a = lb + d0 * sa;
     uint lo_b = lb + (d0 + 1u) * sa;

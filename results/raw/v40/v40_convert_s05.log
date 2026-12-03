@@ -1,0 +1,11 @@
+
+slot 05: results/raw/prefill-chain\v3-v3-16k-s05.f32 nk 16384 maxk 32768 anchor w1+mu 0.10
+  kv0 3bit  recon 12.760%  cond(A)  9.71
+  kv1 3bit  recon 14.371%  cond(A)  3.85
+  kv2 2bit  recon 27.029%  cond(A)  6.15
+  kv3 3bit  recon 15.679%  cond(A)  2.84
+  kv4 3bit  recon 14.507%  cond(A)  3.34
+  kv5 2bit  recon 28.095%  cond(A)  8.96
+  kv6 2bit  recon 28.434%  cond(A) 12.80
+  kv7 2bit  recon 23.008%  cond(A)  7.18
+  wrote results/raw/v40/ckpt16k\kv48-q16d3-s05.v40  6312128 B = 16384 rows x 320 B + 192 hdr + tables 1073152 B (6.31 MB)

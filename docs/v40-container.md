@@ -224,7 +224,9 @@ like a prefill key, no train/serve mismatch.
 
 Cost: 3 decoders (96.8 KiB/head) + `R` (32 KiB) per layer per token = 57.07 MB/token `[P]`,
 0.39 ms at 145 GB/s if it all came from DRAM, 0 after the first token if Infinity Cache
-holds the 32 MB side set. The cheaper 1-decoder variant is 0.13 ms but measures
+holds the 32 MB side set. **Measured at 16K the estimate was too kind: the whole V40 path
+costs ~5-7 ms/token more than q4 in latency, not 0.4 ms (section 12.3).** The cheaper
+1-decoder variant is 0.13 ms but measures
 6.400/22.24/41.84 (§4), which misses the p99 gate; nearest-only is 8.227, which misses the
 mean. Keep the replay.
 
@@ -271,18 +273,12 @@ Scope: **fused path only, global layers only** (`--v40` without `--fused` bails 
 the 20 SWA layers keep q4 V). `--v3` and `--v40` are mutually exclusive by construction
 (the load path checks v40 first).
 
-### The one missing artifact
+### The per-slot artifact
 
-`load_slot_v40` reads `kv48-<tag>-sNN.v40` — the container for that slot, produced by the
-fit in §4 from that slot's f32 V capture (`v3-<tag>-sNN.f32`, the v3 capture format). The
-Python fitter currently runs on the layer-5 dump only. So the 16K A/B needs, once:
-
-1. `prefill-chain` with `--v3` capture (or an existing `v3-v3-16k-sNN.f32`) for the 4 global
-   slots — the captures exist (`results/raw/prefill-chain/v3-v3-16k-s05.f32`, 67 MB);
-2. the per-slot fit with that slot's query dump (the anchor term needs `Wq/O/nrm`; only
-   layer 5 has one today — for the other slots the uniform profile is the fallback);
-3. `scripts/v40_pack.py --from-f32` (not yet written; ~60 lines reusing §4's fit) to emit
-   `kv48-<tag>-sNN.v40`.
+`load_slot_v40` reads `kv48-<tag>-sNN.v40` — the container for that slot, produced by
+`scripts/v40_pack.py --convert` from that slot's f32 V capture (`v3-<tag>-sNN.f32`). The
+four global slots of `q16d3` were produced this way on 2026-12-03 (section 12.1); the fit
+uses the layer-5 query dump where one exists and the per-key decoder otherwise.
 
 Then the A/B, same binary, same bank, same seed, 3 seeds (`plan-50` rule 3):
 
@@ -358,3 +354,133 @@ cargo run --release --manifest-path results/raw/v40/patch/Cargo.toml --bin v40-t
 * The 3.984 GB / −1.136 GB figure is the brief's convention (K 72 + V 72). The engine's
   padded K row makes the real saving 1.278 GB; both are `[A]` on measured strides, neither
   is a measured token.
+
+## 12. Engine bring-up and the 16K A/B (2026-12-03)
+
+**Worktree.** `C:\Users\kiash\inkling-500k-wt\v40`, branch `v40`, from `master` `cb4958b`
+("K9 fix2 ... q4 control 10/10"). The patch applied clean (`git apply --check` 0), the three
+shaders compiled, `cargo build --release --bin serve-500k --bin prefill-chain` with
+`CARGO_TARGET_DIR=target-sub-v40`: **31 s**, opt-level 2, no errors `[M]`.
+
+**One bug the bring-up found and fixed.** The first build had the pre-replay head stride
+(`16960`) hard-coded in `attn_fused4_v40.comp` and `attn_fused_reduce_v40.comp` while the
+side layout had grown to `41728` u32 per head, so only kv0 decoded correctly: QA **1/10**
+(`results/raw/v40/qa16k/v40-def.buggy-16960.txt`, kept). After the fix, same seed: **6/10**.
+The shipped `results/raw/v40/v40.patch` is regenerated from the fixed worktree
+(`git diff`, 920 insertions, 6 deletions, `git apply --check` 0) and the two shaders use
+`const uint HEAD_U32 = 41728u` `[M]`.
+
+### 12.1 The per-slot `.v40` artifact
+
+`scripts/v40_pack.py --convert` reads a `v3-<cap_tag>-sNN.f32` capture (40 B header,
+`u32 nk` at 16, then `8 * nk * 128` f32, head-major) and writes the container per slot.
+Four files, `results/raw/v40/ckpt16k/kv48-q16d3-s{05,11,17,23}.v40`, **6,312,128 B each**
+= 16,384 rows x 320 B + 1,073,152 B tables + 192 B headers `[M]`; the q16d3 `.bin` slots
+are hardlinked next to them so one `--ckpt-dir` serves K and V.
+
+The capture was first verified to be q16d3's pre-quantisation V: applying the engine's own
+`q4_append.comp` rule (`d = mx/-8`, `q = clamp(x/d + 8.5, 0, 15)`) to the capture and
+comparing with the checkpoint row at (head h, key 0) reproduces it to **0.001-0.003** on all
+8 heads (f16 rounding), cos **1.000000** `[M]`, `|V|` 11.311 vs 11.314. So the `--v40` arm
+runs on q16d3's q4 K with the same V the q4 arm has, at f32 precision.
+
+Fit: slot 5 has the layer-5 query dump and uses the measured recipe (w1, output-anchored
+decoder, mu 0.1); slots 11/17/23 have **no query dump** and use the per-key least-squares
+decoder (uniform weights) - the only calibration available for those layers. All four run
+3 rounds x 4 sweeps and the same replay encoder, asserted equal to the offline codes.
+
+f16-decoded reconstruction vs the f32 capture, mean `||dV||/|V|` per head `[M]`
+(`v40_convert_s05.log`, `v40_convert_s11_17_23.log`; f16-file decode matches the f32 fit to
+0.01, checked with `decode_container`):
+
+| slot | kv0 | kv1 | kv2 | kv3 | kv4 | kv5 | kv6 | kv7 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 05 (anchored) | 12.76 | 14.37 | 27.03 | 15.68 | 14.51 | 28.09 | 28.43 | 23.01 |
+| 11 (per-key) | 16.46 | 15.38 | 27.90 | 16.70 | 10.24 | 30.15 | 25.41 | 30.57 |
+| 17 (per-key) | 15.66 | 15.41 | 27.15 | 16.02 | 16.45 | 25.92 | 27.71 | 18.98 |
+| 23 (per-key) | 16.47 | 15.04 | 28.83 | 13.99 | 13.14 | 24.32 | 27.65 | 24.80 |
+
+Per-key numbers; the attention-weighted output error of the same encoder on layer 5 is
+3.25% (section 4), ~6x smaller. The per-key-only slots are 1-3 points worse per key than the
+anchored slot 5 - the cost of having no query calibration there.
+
+### 12.2 The 16K QA: four seeds, both arms
+
+Same binary, same bank, same q16d3 K and the same V rows, `--ctx 16384`, `--decode 320`,
+effort high, think-budget 32, `fixtures/qa-gt16k.tsv`, `--fused` on both arms (V40 is
+fused-only), scored with `scripts/qa-groundtruth.py --fixture fixtures/qa-gt16k.json`
+`[M]`, transcripts and logs in `results/raw/v40/qa16k/`:
+
+| seed | q4 V (`--fused`) | V40 (`--v40 --fused`) | delta |
+|---|---:|---:|---:|
+| default `0x9e37...` | 8/10 | 6/10 | -2 |
+| 1 | 6/10 | 7/10 | +1 |
+| 2 | 6/10 | **9/10** | +3 |
+| 3 | **10/10** | 6/10 | -4 |
+| **total** | **30/40** | **28/40** | -2 |
+| seeds 1-3 | 22/30 | 22/30 | 0 |
+
+The documented q16d3 10/10 is reproduced by the q4 arm at seed 3; on the same binary the q4
+control also reads 6/10 at seeds 1 and 2. The per-seed spread within one arm is 4 points -
+larger than any effect this container could plausibly have - and the arms are exactly tied
+over the three seeds the protocol nominates. **The gate as written (V40 >= 9/10 on 3
+seeds) is not met: V40 reads 6, 7, 9. Neither is it met by the control (8, 6, 6); the
+experiment is at the resolution floor its own rules warn about** (`plan-50` rule 3).
+
+Read honestly: at 16K this is a **tie inside the noise**, not a regression and not a pass.
+A decision needs the 500K fixture (baseline 6/10, section 12.4) or a 30-question set, not
+another 10-question seed. The K9 track read the same `q4-s1` transcript and flagged the
+same `--fused` confound independently (`docs/autonomous-log.md` L7892); the table above is
+the paired fused-vs-fused answer to it.
+
+### 12.3 Speed at 16K: the container is not yet a win
+
+Per-token p50 at 16K, from the same QA logs `[M]`:
+
+| arm | p50 ms (4 runs) | cold MB/tok |
+|---|---:|---:|
+| q4 | 121, 122, 123, 124 | 10.0-13.0 |
+| V40 | 128, 128, 130, 130-135 | 11.0-15.7 |
+
+V40 is **5-7 ms slower per token at 16K**, not faster. At 16K the V bytes are only 42 MB
+of the token (0.3 ms at 150 GB/s), so this delta is not a byte effect; the v40 runs also
+diverge in routing (higher expert cold traffic, but 2-3 MB only explains ~0.5 ms). The
+remaining ~5 ms is **append latency**: `v40_append.comp` runs one 128-thread workgroup per
+(token, head), 2 rounds x (3 stored decoders + 4 sweeps) with two shared barriers per sweep,
+and 4 global layers append serially per token - tens of microseconds of dependent work per
+workgroup `[P]`. The `--bench-visits` phase table would have separated it, but the card was
+claimed by co-tenants before that run (`bench-q4.log`: host alloc failed; `bench-v40.log`:
+418 MiB device alloc failed) `[M]`.
+
+Consequence for the 500K projection: if ~5-7 ms of append/reduce overhead is
+context-independent, it cancels most of the 4.5-7.4 ms the byte cut buys at 500K
+(section 6). The fixes, in order of size: (a) encode appended keys with 1 decoder x 6 sweeps
+(measured 6.400 / 22.24 / 41.84, i.e. 0.25 mean worse) or with 8 warps per head instead of
+one workgroup, (b) skip the CD entirely for the *newest* key only if the recency mass
+justifies it - measured last-key mass is 0.094% on the dump (`v40_recency.log`), so nearest
+level for the single newest key is defensible, (c) fold the rotation into `W_v` at load so
+the append reads no `R`. Until one of these lands, the container's **bytes** are real but
+its **time** is not.
+
+### 12.4 500K: blocked, and why the post-hoc route is rejected (measured)
+
+`srv30` stores q4 V only; there is no f32 capture for it. Converting the *q4-dequantised*
+V into the container (the v3 `v3-convert` route) was measured on the 16K dump
+(`results/raw/v40/tmp_posthoc.py`, `v40_posthoc_q4.log`): fitting the container to
+`q4(V)` and decoding gives **V-only 8.5993, joint 10.2078 / p90 16.965 / p99 25.631 /
+worst 42.347, cos 0.994531** `[M]` - worse than the q4 control (8.139 / 21.374 / 42.990) on
+the mean *and* the p99. So the double quantisation is not shippable, exactly the v3 lesson
+(9.96% post-hoc vs 7.04% from f32). A 500K V40 arm needs the f32 V at write time: a 500K
+prefill with capture is ~110 min `[P]` plus a conversion of 4 x 500K rows (~3 h in the
+current Python fitter, or a GPU encoder pass), and the card was taken by co-tenants at
+16:55. **No 500K V40 number is claimed.**
+
+### 12.5 What the next session should do
+
+1. Cut the append latency (12.3 a/b/c) and re-run `--bench-visits` on a free card; the
+   attention-phase delta is the only clean speed number at 16K.
+2. Build the 500K container from a fresh prefill with `--v3` capture (2 GB VRAM, ~110 min)
+   and convert; then run the 500K 10-question fixture (q4 baseline 6/10) - that is the
+   gate that can actually resolve this cell.
+3. Add the per-layer query dumps for slots 11/17/23 so the unanchored decoders can be
+   replaced by the measured recipe; the 16K QA cannot see the difference, the 500K one may.

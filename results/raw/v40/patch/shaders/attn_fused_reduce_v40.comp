@@ -9,7 +9,7 @@
 //
 // where h = kv head of this (query head, dim).  A_h is 128x128 f16, b_h 128
 // f16, both per (layer, KV head), read from the same side buffer the attention
-// kernel uses (words 16 + h*16960 + 8704 for b, + 8768 for A).  A is linear, so
+// kernel uses (words 16 + h*41728 + 8704 for b, + 8768 for A).  A is linear, so
 // applying it after the chunk sum is exact; z lives in shared for the two heads
 // this workgroup covers (256 threads = 2 x 128).
 //
@@ -62,7 +62,8 @@ void main() {
 
     // local head slot inside this workgroup (256 threads = 2 heads of 128)
     uint slot = (gl_LocalInvocationID.x / p.hd) * p.hd;
-    uint hb = 16u + kv * 16960u;
+    const uint HEAD_U32 = 41728u;
+    uint hb = 16u + kv * HEAD_U32;
     uint bw = hb + 8704u + (d >> 2u) * 2u;  // b: 4 f16 per 2 u32
     float bv = lut4(sd[bw], sd[bw + 1u], d & 3u);
     uint arow = hb + 8768u + d * 64u;       // A row d, 128 f16 = 64 u32

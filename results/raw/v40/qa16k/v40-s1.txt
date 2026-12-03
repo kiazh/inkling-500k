@@ -1,0 +1,170 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\v40\ckpt16k` tag `q16d3`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: temp 0.6 top_p 1 seed 0x1 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user asks: "On the assumption that Anna Pavlovna's remark was not a joke or jest, and Pierre made no reply to it, does<|end_message|><|message_model|><|content_text|>I can give you the answer to your question from The Project Gutenberg EBook of War and Peace by Leo Tolstoy.
+
+Prince VasVasili did not suggest this as an idea but said something else: "He is too old for her; she has been betrothed once before and married quite young," he said with a smile. Anna Anna's look was hurt, Prince Pierre smiled at him in silence and left the room.
+
+The problem of the princess's little sister (Lise Bolkonskaya) comes up later in this chapter: "Prince Andrew had not asked her to take over my son Hippolyte as adjutant Kutuzov because he did not wish to appear too solicitous, but I think that if Prince Vasili were a man of the world and an cleverer statesman, he would have taken advantage of this opportunity. But it is no use; we must be content with what fate has given us. And for myself I can say that my only hope in life is to live at Petersburg as long as possible, where Anna Mikhaylovna Bolkonskaya remains a widow and the little Princess Bolkonska stays young. She will never have children; she is too old for them now, but it would be very good if she had not married so young... I think Prince Andrew's wife has told her that in order
+```
+
+- question 36 tokens, answer 320; TTFT 4535 ms
+- decode 44.88 s = 7.11 tok/s; p50 130 ms, p95 132 ms
+- cache: hits 134624, misses 2080, evictions 1456, cold 5255.83 MB (14.72 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.56 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user asks: "Prince Vasili Prince Hippolyte and Anna Lise the little Princess Bolkonskaya? Who is he talking about?"
+
+<|end_message|><|message_model|><|content_text|>To answer this question, we need to find where the conversation with Pierre takes place and what he says. The passage describes a scene at Prince Vasili's drawing room, where Anna Pavlovna Scherer has invited her guests for an evening reception. Among those present are Prince Andrew Bolkonski (Prince Andrew's wife Princess Helene), his son HipHipol HippolyHipp hippolyte? No—the text names him "Prince hipipolyhippos." Let me re-read carefully.
+
+The relevant passage is in CHAPTER II:
+Anna Pavlovna's drawing room was gradually filling... Prince Vasili's daughter, the beautiful Helene, came to take her father ambassador's fete... The little Princess Bolkon Bol konskaya and the vicomte were present. When Anna Pavlovna asked for his work-bag ("Fetch me my work bag. Now then what are you thinking of?" said she turning to Prince HipHip Hippoly hipofrontalis, who had just arrived)... wait, let's be precise:
+
+The text says: "Prince Vasili’s daughter Princess Helene came in ... The little Bolkonskaya returned the aunt's hand... Anna Pavlovna smiled and said to Prince Andrew 'my dear brother." Wait — I need to re-read carefully.
+```
+
+- question 38 tokens, answer 320; TTFT 4727 ms
+- decode 45.16 s = 7.06 tok/s; p50 131 ms, p95 133 ms
+- cache: hits 135125, misses 2347, evictions 2347, cold 5955.13 MB (16.59 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.57 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user is asking a factual question about the text, LeoTolstoy' Moscow War and Peace (War and Peace), specifically where an illegitimate son<|end_message|><|message_model|><|content_text|>Understandable people always say that war brings out the worst in men; but Prince Andrew Bolkonski's predicament shows how absurd this notion can be. In Anna Pavlovna’s drawing room we see Pierre, who is about to enter society as a young man, and he turns away from her without answering when she mentions his father Bezukh (the 'stingy old Prince Drubetskii-Bolkonski') being in Moscow dying of the fever. The text does not give an exact location for that Anatole or any other character, but it is worth noting that the great war and its effects are what make these private family ties so painful to bear.
+
+The answer to your specific question: **the Prince Vasili's little daughter Helene had brought her work in a gold-embroidered bag; Pierre goes into Prince Andrew BolBolkonski's study, and the book he takes from the shelf is Caesar’s Commentaries. The passage does not give any other location for him beyond this drawing room or his own home.
+
+In short: taken as a whole, this opening chapter of War and Peace shows how Anna Anna (Anna Pierre Vasili's Princess Bolkonskaya/Hip Hippolyte's aunt) is the pivotal figure around whom Prince Andrew, the vicomte Mortemart, and other
+```
+
+- question 27 tokens, answer 320; TTFT 3378 ms
+- decode 44.89 s = 7.11 tok/s; p50 130 ms, p95 132 ms
+- cache: hits 131055, misses 2193, evictions 2193, cold 5611.24 MB (16.12 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.57 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user asks for a specific factual detail: where Prince Vasili Kuragin lives / where Anna Pavlovna's reception takes place. The text<|end_message|><|message_model|><|content_text|>The novel does not explicitly state that this scene occurs in Petersburg; it only describes Anna Pavlovna’s drawing room as the setting, and the conversation mentions things like "the ambassador's entertainment," Prince Vasili being at court or KutuzKutuzov's adjutants. However, because this is a novel set in early nineteenth-century Russia with Petersburg society strongly implied (Prince Andrew Bolkonski bolkonskis and the Russian princely families are central to the narrative) Anna Pavlovna's reception is implicitly located in Petersburg. The only concrete indication that it takes place somewhere specific beyond general society is Prince Vasili’s comment about Kutuzov, who was commanding KutuzovskyKututsov (the Moscow army) at the time; but even this does not fix a particular city.
+
+The most accurate answer from the text itself is that the setting of "CHAPTER I" and its continuations takes place in Anna Pavlovna's drawing room, which Prince Vasili enters as an invited guest on a Wednesday evening when he expects to be received at her reception. The novel does not give any explicit geographic name for this location; it remains Petersburg-like Petersburg society rather than a specific named city.
+
+If you want the most precise answer within the text:
+- The Prince Vasili and Anna Pavlovna'
+```
+
+- question 33 tokens, answer 320; TTFT 4111 ms
+- decode 45.13 s = 7.07 tok/s; p50 131 ms, p95 133 ms
+- cache: hits 133446, misses 2106, evictions 2106, cold 5428.02 MB (15.33 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.57 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks a factual question about an event in Leo Tolstoy's "War and Peace," specifically Prince Vasili Kuragin wanting toAnatole<|end_message|><|message_model|><|content_text|>I can’t give a figure for how much money the little prince is spending on his son. In the passage you cite, he says only that HippolyHippolyte (the illegitimate? no—actually Anatole's father) spends forty thousand rubles a year and asks what it will be in five years if things continue like this; he does not give any exact number for the whole amount.
+
+What I can tell you from the text is that Prince Vasili treats this as anAnatole: He says that HippolyHip polyte (the younger, illegitimate? No — Anatole and HipHippolyt are his own children)... wait, let me re-read carefully. The prince's son called "first secretary at Vienna for the Dowager Prince Vasili's daughter Princess HelHelene; but he refers to 'your younger son ... Hippolyte (and a distinct young man named HippolyHip polyphonicly) and Anatole," and says that his children are "the cross I have to bear.” He mentions that the little Princess Bolkonskaya's husband Prince Andrew is an aide-de-camp Kutuzov's adjutant (through which he hopefully gets a post for his son Boris), and Anna Pavlovna asks about how much money her father has spent on Hip
+```
+
+- question 29 tokens, answer 320; TTFT 3614 ms
+- decode 44.83 s = 7.12 tok/s; p50 130 ms, p95 132 ms
+- cache: hits 131931, misses 2085, evictions 2085, cold 5317.95 MB (15.19 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.57 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user asked me to summarize the novel War and Peace. I need to answer questions about this text. The question is: "Does Leo Tolstoi's<|end_message|><|message_model|><|content_text|>Prince Andrew's wife Princess Bolkonskaya said that Prince Vasili gave him an invitation, but he had not yet decided on his career before leaving Petersburg for a while? Wait—let me check the actual text of the novel.
+
+Actually, looking at this more carefully: The original text says that Pierre was educated abroad and returned to Moscow after Prince Bolkonsky's death. But in my memory of this work I need to be careful about what is actually stated versus general knowledge. In Tolstoy's *War and Peace (War and Peace)
+
+I must be honest, the specific detail you are asking about — whether a character has done something like that with his life or not... Let me think carefully. The user asked for this information based on this text. I should answer from the text itself rather than fabricate details beyond what is known.
+
+The truthful approach: In Tolstoy's novel, Prince Andrew Bolkonski and Pierre Bezukhov are friends who share a friendship across social spheres in Petersburg and later Kutuzov's Moscow court. The specific detail of whether the hero has been to the horse guard or not is something I should treat with care because I don't have perfect recall of every biographical fact beyond what is consistent with the text you know as a reader.
+
+However, Prince Vasili Kuragin does say that
+```
+
+- question 29 tokens, answer 320; TTFT 3610 ms
+- decode 45.00 s = 7.09 tok/s; p50 131 ms, p95 133 ms
+- cache: hits 132025, misses 1991, evictions 1991, cold 5091.19 MB (14.55 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.57 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user asks: "LeoTolstoy’s novel War and Peace — What was his opinion on war?" Wait—no, actually the prompt in this case<|end_message|><|message_model|><|content_text|>Prince Pierre Bezukhov (Pierre Bolkonski) is the illegitimate son of Prince Andrew bolonsky's father.
+
+In Chapter II Anna Pavlovna Princess Helene does not mention him by name, but he appears later with his wife and adjutant Kutuzov as a character in the narrative. I should be honest that this is not something I can answer definitively from this single chapter of the text; you would need to consult specific passages for details about how Tolstoy treats him across the book. If you mean whether he is depicted as passionate or troubled, then yes: his restlessness and longing are central themes in his character.
+
+If you'd like, I can also explain what Anna Pavlovna meant by referring to her own views on war when she said "if Buonaparte remains on the throne of Milan..." which is a different kind of question about Prince VasVasili and the household. But if you want me to look up specifics from other parts of the novel, I can do that too.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 30 tokens, answer 260; TTFT 3739 ms
+- decode 36.27 s = 7.14 tok/s; p50 130 ms, p95 132 ms
+- cache: hits 109131, misses 1845, evictions 1845, cold 4713.79 MB (16.20 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.57 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user asks: In this context, what does Anna Lise Princess Bolkonskaya's husband prince AndrewBolkonski-Andrew Bolbolsky?<|end_message|><|message_model|><|content_text|>Prince Vasili Kuragin Prince Vasily Andronovich (also known as "Prince Andrew bolBolinskii") is the Prince of the little Princess Marybol konskaya, who appears frequently in this passage.
+
+In Anna Pavlovna's drawing room at Anna Scherer's reception, we see him and his wife together for a short time. When he enters and greets her with familiarity (Prince Vasili had taken leave to go to war) the little Princess Bolkonskaya is present, but she is pregnant — so she does not attend large receptions but only small ones. The men in the room notice Prince Andrew shyly; his wife's presence at such a gathering signals that he too has become socially involved and restless with Petersburg life.
+
+The little Princess Bolkonskaya, la plus seduisante de Petersbourg (the most fascinating woman in St. Petersburg), is the central figure of this scene: she is described as charmingly beautiful but somewhat plump for her age, pregnant and clearly happy to be so with Prince Andrew's affectionate attentions. The narrator repeatedly returns to both characters' relationship — Prince Vas Vasili Kuragin (the father-in-law or protector of the Bolkonsky family) is the one who arranged their match and expects his wife, Prin
+```
+
+- question 28 tokens, answer 320; TTFT 3492 ms
+- decode 44.89 s = 7.11 tok/s; p50 130 ms, p95 132 ms
+- cache: hits 131728, misses 1904, evictions 1904, cold 4836.13 MB (13.86 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.57 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user asks a factual question about a passage in LeoTolstoy's *War and Peace. The answer can be derived directly from the text without tools —<|end_message|><|message_model|><|content_text|>Prince Andrew BolAndrew Bolivar? No—the vicomte Prince HipHippolyte Hippolita Vasili's son. More precisely, the Vicomte de Mortemviche talked about Monsieur Buonaparte conspiring with Mademoiselle George and having to spare or be at his duc d'Enghien... wait, let me answer accurately: the vicomte was the one who told this story.
+
+To make sure I get it right, Prince HipHip HippolyHipp hipol Hipòtesi? Let's reason from Anna Pavlovna’s drawing room scene in CHAPTER II and CHAPTER IV of your text. The Vicomte de Mortemart (the vicomte) is the vicomité who tells the story of Mademoiselle George, Bonaparte, and the duc d'Enghien; he was Prince HipolHip HippolyHippi hip-to Princess HelHelene Bolkonskaya's husband. The little princess asked him to tell it in Russian. So:
+Prince VasVasili Kuragin is not the one who told it; Prince Andrew BolBolski (the prince whose daughter is the beautiful Helene) was present at Anna Anna Pavlovna's reception, but let me be precise about what actually happened.
+
+The vicomte — a French emigrant Vicomte in society - recounted that
+```
+
+- question 39 tokens, answer 320; TTFT 4843 ms
+- decode 44.75 s = 7.13 tok/s; p50 130 ms, p95 132 ms
+- cache: hits 135596, misses 2260, evictions 2260, cold 5752.00 MB (15.98 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.58 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user asks for a summary of Prince Andrew BolAndrew's conversation with Pierre HippolyHippoly HipHipppolye? Wait, the text says "<|end_message|><|message_model|><|content_text|>That is awkwardly phrased: You are asking about two different people.
+
+I will interpret your question as meaning the conversation between Prince AndrewBolBolkonski and Monsieur Pierre Bezukhov in Prince Vasili's study, which occurs at Anna PAVPavlovna's ball/reception, not a separate scene that is described elsewhere. Tolstoy does not give us a verbatim transcript of an extended private interview; what he gives us is the conversation as it unfolds in Prince Andrew’s study and around the drawing room.
+
+The exchange shows both men very differently:
+
+- **Prince VasAndrew BolBolitsky (the father, Prince Vasili's son HipHippolyte? no—his name is Anatole Hippolyte):
+   The little Princess Helene's husband Andrew Bolbolkineski Prince Andr Andrew bolBol.[/p]
+    - He comes in with a Weary, weary and dispirited look; he has lost his "high society" bearing but still carries the air of someone who feels superior to ordinary men.
+
+The key points: ...<|end_message|><|content_model_end_sampling|>
+```
+
+- question 32 tokens, answer 269; TTFT 3978 ms
+- decode 37.72 s = 7.11 tok/s; p50 130 ms, p95 133 ms
+- cache: hits 113300, misses 1900, evictions 1900, cold 4843.43 MB (16.04 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.58 GB
+

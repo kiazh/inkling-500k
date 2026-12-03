@@ -1,0 +1,1 @@
+{"q":"k01","answer_ids":[371],"question_tokens":36,"answer_tokens":1,"ttft_ms":4326,"decode_s":0.000,"tok_s":0.000,"p50_ms":0.0,"p95_ms":0.0,"hits":13606,"misses":602,"evictions":53,"cold_mb":1513.23,"pos":16421,"dec_forwards":2,"dec_hits":756,"dec_misses":12,"dec_evictions":3,"dec_cold_mb":29.36,"dec_cold_mb_tok":14.68,"dec_hit_pct":98.438}
