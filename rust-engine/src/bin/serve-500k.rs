@@ -43,6 +43,7 @@ mod engine {
     const SPEC_PT_SPV: &[u8] = include_bytes!("../../shaders/spec_pair_table.spv");
     const SPEC_GU_PAIR_SPV: &[u8] = include_bytes!("../../shaders/spec_gu_pair.spv");
     const SPEC_DN_PAIR_SPV: &[u8] = include_bytes!("../../shaders/spec_dn_pair.spv");
+    const SPEC_DN_PAIR_NVFP4_SPV: &[u8] = include_bytes!("../../shaders/spec_dn_pair_nvfp4.spv");
     const SPEC_SITU32_SPV: &[u8] = include_bytes!("../../shaders/spec_situ32.spv");
     const SPEC_WSUM_ROWS_SPV: &[u8] = include_bytes!("../../shaders/spec_wsum_rows.spv");
     const SPEC_SLOT32_SPV: &[u8] = include_bytes!("../../shaders/spec_slot32.spv");
@@ -1582,6 +1583,7 @@ fn tail_slots() -> usize {
         dn_grid: u32,
         store: Buf,
         gu_ty: u32,
+        down_ty: u32,
     }
 
     struct Bank {
@@ -1901,7 +1903,7 @@ fn tail_slots() -> usize {
                 p_route, p_slot, p_gather_gu, p_gather_dn, p_gu, p_situ, p_dn, p_wsum,
                 n_slots: n_slots as u32, n_pin: n_pin as u32,
                 gu_words4: (gu_eb[l] / 16) as u32, dn_words4: (dn_eb[l] / 16) as u32,
-                gu_grid, dn_grid, store, gu_ty: f.gu.ty,
+                gu_grid, dn_grid, store, gu_ty: f.gu.ty, down_ty: f.down.ty,
             });
             debug_assert_eq!(cursor - group_used[grp], layer_host);
             group_used[grp] = cursor;
@@ -3543,7 +3545,16 @@ fn tail_slots() -> usize {
             gpu.bind(&p_gather_dn, &[&lb.store, &lb.off_dn, &sc.miss32, &lb.dn]);
             let p_gu = gpu.pipe(SPEC_GU_PAIR_SPV, 7, 16)?;
             gpu.bind(&p_gu, &[&lb.gu, grid, signs, &acts.dfn, &acts.dgu, &sc.pt, &sc.slots32]);
-            let p_dn = gpu.pipe(SPEC_DN_PAIR_SPV, 5, 16)?;
+            // The dn body is type-specific: Q2_0 (type 42) and NVFP4 have
+            // different block layouts. Binding the Q2_0 body to an NVFP4 layer
+            // reads 5-word blocks where the file has 9, which is what made every
+            // unioned visit differ (finite 3-5, or non-finite where the misread
+            // exponent bytes land in the fp4 range).
+            let p_dn = if lb.down_ty == 42 {
+                gpu.pipe(SPEC_DN_PAIR_SPV, 5, 16)?
+            } else {
+                gpu.pipe(SPEC_DN_PAIR_NVFP4_SPV, 5, 16)?
+            };
             gpu.bind(&p_dn, &[&lb.dn, &acts.dact, &acts.ddn, &sc.pt, &sc.slots32]);
             let p_situ = gpu.pipe(SPEC_SITU32_SPV, 3, 16)?;
             gpu.bind(&p_situ, &[&acts.dgu, &acts.dact, &acts.dguw]);
@@ -3553,6 +3564,10 @@ fn tail_slots() -> usize {
                 p_gu, p_dn, p_situ, p_ws }));
         }
         sc.union = v;
+        let n_union = sc.union.iter().filter(|o| o.is_some()).count();
+        let dn42 = bank.layers.iter().filter(|l| l.down_ty == 42).count();
+        eprintln!("  spec union: {n_union}/{} layers covered (dn ty 42: {dn42}, nvfp4: {})",
+            bank.layers.len(), bank.layers.len() - dn42);
         Ok(())
     }
 
@@ -3618,10 +3633,13 @@ fn tail_slots() -> usize {
             let o1 = o0 + nb;
             let (mut nd, mut md, mut first) = (0usize, 0f64, usize::MAX);
             let (mut nan_a, mut nan_b) = (0usize, 0usize);
+            let (mut sent_a, mut sent_b) = (0usize, 0usize);
             for (i, (p, q)) in all[o0..o0 + nb].chunks_exact(4)
                 .zip(all[o1..o1 + nb].chunks_exact(4)).enumerate() {
                 let x = f32::from_le_bytes(p.try_into().unwrap());
                 let z = f32::from_le_bytes(q.try_into().unwrap());
+                if p == [0x00, 0x00, 0xC0, 0x7F] { sent_a += 1; }
+                if q == [0x00, 0x00, 0xC0, 0x7F] { sent_b += 1; }
                 if !x.is_finite() { nan_a += 1; }
                 if !z.is_finite() { nan_b += 1; }
                 if p != q {
@@ -3633,7 +3651,8 @@ fn tail_slots() -> usize {
             }
             if nd != 0 { bad += 1; worst = worst.max(md); }
             eprintln!("expert-union-diff v{vi:02} L{:<2} rows4 bits_diff {nd:<6} max_abs {md:.3e} \
-nonfinite ref {nan_a} union {nan_b} first {first}", chain.layers[v.phys].il);
+nonfinite ref {nan_a} union {nan_b} sentinel ref {sent_a} union {sent_b} first {first}",
+                chain.layers[v.phys].il);
         }
         eprintln!("expert-union-diff: {n} unioned visits x 4 rows, {bad} differ, worst {worst:.3e} -> {}",
             if bad == 0 { "PASS" } else { "FAIL" });
@@ -3748,6 +3767,9 @@ nonfinite ref {nan_a} union {nan_b} first {first}", chain.layers[v.phys].il);
                             let snap = (chain.visits.len() * 2 * 4 * 2304 * 4) as u64;
                             let n4 = (4 * 2304 * 4) as u64;
                             gpu.cmd_copy(cmd, &acts.dfn, 0, d, snap, n4);
+                            // NaN sentinel: if a stage does not write, the dump
+                            // shows it instead of the other schedule's output.
+                            gpu.cmd_fill(cmd, &acts.dmoe, 0, n4, 0x7FC0_0000);
                             gpu.barrier(cmd);
                             // union first: its row-0 pairs read dfn row 0, which
                             // the per-row schedule would have overwritten.
@@ -3755,6 +3777,7 @@ nonfinite ref {nan_a} union {nan_b} first {first}", chain.layers[v.phys].il);
                             gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
                                 ((vi * 2 + 1) * 4 * 2304 * 4) as u64, n4);
                             gpu.cmd_copy(cmd, d, snap, &acts.dfn, 0, n4);
+                            gpu.cmd_fill(cmd, &acts.dmoe, 0, n4, 0x7FC0_0000);
                             gpu.barrier(cmd);
                             record_experts4(gpu, cmd, acts, &bank.layers[li], sb, sc, clock);
                             gpu.cmd_copy(cmd, &acts.dmoe, 0, d,
