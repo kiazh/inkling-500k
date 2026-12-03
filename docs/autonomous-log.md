@@ -6985,3 +6985,18 @@ The still-open lever is per-query selection at a larger union. pq88w+tail measur
 11.34% is 0.581 GB vs 4.66 GB dense. The 5.5% point failed the 16K QA (20/30 vs dense
 24/30); the union was never swept. Launched `scripts/sel-qa-sweep.ps1`: same-seed 16K
 QA at dense, sel-frac 0.08/0.11/0.15/0.22 (q16d1, budget 32, seed 0x9e3779b97f4a7c15).
+
+Corrections from `results/raw/am-overnight/report.md` (source/arithmetic only):
+- The engine's dense global KV read is **5.12 GB** (160 B/key container: 80 K + 80 V
+  planes), not the 4.66 GB llama.cpp 144 B/key figure. The 4.66 in the older docs is
+  the other container.
+- "2.4 GB at 5% union" is wrong by 9.4x; 5% of 5.12 GB is 0.256 GB. The measured
+  anchors are 0.581 GB at 11.34% and **1.067 GB at 20.84% union** (pq88w+tail,
+  2.580% mean error, `docs/refinekv-port.md:190`) - the latter was never QA'd and is
+  the sanctioned retry (closure permits <=30% union).
+- The q4 block wastes 8 B/key on padding that no reader touches; a packed 72 B cell
+  is **-0.517 GB/token, bit-exact by construction**, but needs the append + five
+  readers changed in one commit (`docs/attn-bytes-audit.md:367-376,454-462`).
+- Slots 11/17 are already shared across passes in the Rust engine
+  (`prefill-chain.rs:2493`); that halves footprint, not read.
+

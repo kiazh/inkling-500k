@@ -11,6 +11,7 @@
 # sel <=25/30 -> off; between -> undecided.
 param(
     [string[]]$Seeds = @('11400714819323198485', '2611923443488327891', '13249961062380153450'),
+    [string]$SelFrac = '',
     [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
@@ -113,6 +114,7 @@ $rows = @()
 foreach ($s in $Seeds) {
     $rows += Run-Arm $s 'dense' @() @{}
     $selExtra = @('--sel-gpu', '--sel-fit-cache', $Cache)
+    if ($SelFrac) { $selExtra += @('--sel-frac', $SelFrac) }
     if (-not $fitPresent) { $selExtra += '--sel-refit'; $fitPresent = $true }
     $rows += Run-Arm $s 'sel-ans' $selExtra @{ INKLING_SEL_QDUMP = $Qdump; INKLING_SEL_QDUMP_SKIP = $PrefillSkip }
 }
