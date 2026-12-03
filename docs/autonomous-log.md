@@ -7946,3 +7946,15 @@ two-pass rerun.
 - Next: re-establish the 16K gate on one fixed reference binary (rebuild the 13:17 K9 source or adopt
   a new fixed binary), then re-baseline old and q4d0s at 3 seeds each. Only then is the 500K c31
   meaningful. The product quality remains 500K 6/10; the 16K reference is 6-8/10, not 10/10.
+## Overnight - K9 U32: 8/10 (q4 fast1 7/10, old K9 5/10); mode-2 is the absolute path [M]
+
+- The K9C2 (U32) is **8/10** at the default seed, temp 0.6, decode 320; k08/k10 fail. It is **+1 vs
+  its same-mode q4 --fast1 control (7/10)** and **+3 vs the old K9 (5/10)**, but **1 short of the
+  9/10 absolute gate**; q4 mode-2 remains 10/10.
+- Seeds 2/3 were not run (the v2fix job took the card). The 3-seed gate is incomplete; the absolute
+  gate already fails by 1 on seed 1.
+- Layer-5: K-only q4 64.700 vs K9C2 63.500 (the K map 1.2 better); joint q4 32.722 vs K9C2 40.549
+  (the V decoder/weight interaction). The probe 5.501 cell is on the f16 source and is not claimed
+  on the q4-derived cell.
+- The k08/k10 failures are also fast1 failures -> the engine residual is the fast1 mode, not the K
+  map. Next: K9 in mode 2 (the q4 10/10 path); the V40/exact attention-output decoder for 5.501.
