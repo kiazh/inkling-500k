@@ -6179,6 +6179,44 @@ amortization is what makes 20 ms arithmetically reachable. Any PTQ proposal
 must still pass the 16K QA 10/10; the earlier 2-bit/3-bit KV failures do not
 speak to weight PTQ.
 
+## 02:05 (Dec 3) - the speedup mechanisms, sourced: DFlash 2 is the only tokens/pass lever [L]
+
+Read the actual code/notes, not the marketing:
+
+**LoopCD (oMLX 0.8.4) is not a speedup.** `enable_loopcd` appends the 6 coda
+layers with `loop_pass=0`; `__call__` runs the normal 48 visits, then rewinds
+`h` to the state entering loop pass 1 (the prelude output) and replays the coda
++ head on it, reusing the KV rows. It is contrastive decoding
+(`w = 0.5*(1-top2margin)`, `guided = final + w*(final - reference)`), adds ~6
+visits (~0.19 GB dense + 0.64 GB KV + a head read at 500K = ~7.6 ms, +11%) and
+changes the distribution by construction. Cross-token pipeline remains illegal.
+Quality only; never speed.
+
+**Unsloth 0.1.923-beta's 1.9x is graph/schedule, not quant.** The pin commits
+name: dense attention for 2-8 token ubatches, loop-graph dedupe/fold,
+quantised-KV banded attention + shared mask, short-conv fusion with in-place
+state, one MoE cache entry per expert weight, DSpark depth 2. No IQ2 dequant
+change, no new GEMV shape; their expert cache is already our per-layer bank.
+Worth **0 ms** on our 1.70 GB dense read. The useful signal is diagnostic: our
+k=4 attention should use the dense 4-query ubatch path, not a prefill split-K.
+
+**DFlash 2 is the only lever that raises tokens/pass.** 494.98M params, BF16
+990 MB, Apache-2.0 weights / MIT code: `fc` 9216->2304 (21.2M), five Qwen3
+layers x 74.05M, a 103.5M selector (two 201024x256 codebooks), block 8,
+SWA-2048, 2-tap group conv. Inputs: target hidden at loop visits **5, 23, 41,
+48**, concatenated 9216, plus the embedding of `[anchor, mask x 7]` (mask id
+200056); it borrows the target embedding and head. Published acceptance 4.96
+GSM8K / 4.97 MATH / 4.80 HumanEval / 4.88 MBPP at <=4096 tokens on H200 BF16.
+**Nothing at 500K, nothing at 2.06 bpw.** At k=4 the published 5-layer hazard
+table gives `1+0.854+0.686+0.545+0.426 = 3.51`, ~3.8 with the selector, ~4.0
+scaled to Inkling - labelled [P]. Cost ~0.45 GB/pass (127 MB draft + 27 MB
+codebooks + 246 MB head + 51 MB rings) = 4-7 ms.
+
+At a 52 ms verify + 6 ms draft: **2.59 tokens/pass -> 44.6 tok/s; 3.5 ->
+60.3**. The 50 path is now concrete: exact m=4, then union + dense-ubatch
+attention <=52 ms, then the DFlash 2 head. The risk is the IQ2/500K domain
+shift on acceptance, not drafter capacity.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,

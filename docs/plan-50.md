@@ -524,6 +524,30 @@ a pass <=52 ms**. The critical path is now:
 Quantization is now a **secondary** lever: any PTQ that cuts the 2.81 GB
 helps, but the KV amortization is what makes 20 ms arithmetically possible.
 
+### The drafter: DFlash 2 port (`docs/inkling-speedups-2026.md`)
+
+494.98M params, BF16 990 MB (Q4_K_M ~300 MB), Apache-2.0 weights / MIT code.
+Mechanism: capture the target hidden at loop visits **5, 23, 41, 48**,
+concatenate 9216 -> `fc` 2304 -> 5 Qwen3 layers (74.05M each, 2-tap group conv,
+SWA-2048 ring 42 MB) -> a 103.5M selector (two 201024x256 codebooks), block 8,
+softcap 30. It borrows the target embedding and head; the embedding input is
+`[anchor, mask x 7]` with mask id 200056.
+
+Engine additions: four capture taps, `fc`+norm, the 5-layer draft, the selector
+walk, prefix accept + ring rollback. No training unless acceptance collapses.
+Cost 4-7 ms/pass (~0.45 GB). Projection **3.5-4.0 tokens/pass [P]** from the
+published block-8 hazard curves - nothing published at 500K or 2.06 bpw, so the
+gate is the number, not the blog.
+
+Gates, in order:
+1. duplicate-token k=4 vs m=1, **0 mismatches over 256 positions**;
+2. k=4 pass **<=52 ms**;
+3. the real Q4_K_M draft against our target on 32 prompts, **tokens/pass
+   >=2.59 at k=4**.
+
+At 2.59 tokens/pass and a 52 ms pass + 6 ms draft that is 44.6 tok/s; at 3.5 it
+is 60.3. 50 sits inside that band.
+
 ### The sparse quality gate is context-dependent
 
 At 16K the forced recent window is 1,028 keys and an 11.34% union is only
