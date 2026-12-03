@@ -6116,6 +6116,45 @@ We are not "better than everyone else" in absolute tok/s: those numbers are
 16-192 GB GPUs at much shorter context. We are at 500K on a 10 GB card at 2.06
 bits; what we lacked was a trained drafter, and it now exists.
 
+## 01:10 (Dec 3) - barrier merged binary: 66 vs 66 cool, exact but no reliable tok/s [M]
+
+The three-day idle reset the thermals: the merged product binary reads **66 ms**
+(14.64 tok/s), not the 77-78 sustained from before the crash. The same-binary
+barrier pair in that cool window is **66 on / 66 off, texts identical**. The
+warm 77 vs 78 did not reproduce. Verdict: the barrier scratch is bit-exact
+(72 control outputs), QA 10/10, removes 240 barriers, and is **not reliably
+above the p50 floor** - it stays merged on exactness grounds, with no tok/s
+claim. Same category as the SWA ring.
+
+This confirms the machine-state rule at a second scale: the same binary has now
+read 66-67 (cool, after idle) and 77-78 (sustained, after hours of load). All
+decisions must be same-window pairs; the plan's headline should quote both.
+
+## 01:25 (Dec 3) - spec m=4 fails both gates: 206 mismatches, 443 ms/pass [M]
+
+The implementation (`spec-verify` `d945c69`) at 500K `srv30`, one question,
+`--spec-check 64`:
+
+- **206 argmax mismatches** between the m=4 pass and the m=1 reference. First
+  at pos 500082: row 1 m=4 `145869` vs m=1 `198274`; row 2 `145869` vs
+  `199869`; row 3 `1` vs `220`. The four-row path is not exact.
+- **pass GPU submit->idle p50 442.8 ms**, p95 446.4, record 1.9 ms, wall 62 s
+  for 64 tokens. That is **6.7x a plain 66 ms token**, not the design's 73 ms.
+- With the stub drafter (A=0) it emits 1.03 tok/s e2e; the "63 tok/pass" line
+  is the 63 passes for 64 tokens, not acceptance.
+
+Two independent fatal defects. The design's 73 ms assumed the **shared expert
+union** (one weight read per distinct expert); the rows4 path reads 4x the
+expert bytes (2.07 GB) and launches 384 GEMVs. And the m=4 arithmetic differs
+from m=1 - most likely the split-K four-query attention (per-query causal
+bound/tau/rel-bias) or the history repair, not the rows4 GEMVs that were
+designed bit-identical.
+
+The DFlash 2 drafter (2.59x on mlx) cannot help until the pass is exact and at
+most ~1.5x. Today it is neither. **The 20 tok/s spec projection is withdrawn.**
+The path requires: (1) exactness, (2) the expert-union kernel, (3) attention
+efficiency at m=4. That is a kernel project, not a drafter port.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
