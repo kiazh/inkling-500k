@@ -1,0 +1,44 @@
+[   0.00s] loading
+[   0.02s] safetensors: 81 tensors, header 8768 B
+[   0.88s] embed norm ENABLED (llama.cpp PR #33073 Inkling convention)
+[   0.88s] draft ready
+[   1.34s] mask self-check OK: 8x2108, row sums 2055..2048
+[   1.34s] === A: 1 context position, 4 synthetic taps ===
+  taps in            (1, 4, 2304)  -> cat (1, 9216)
+  fc                 (1, 9216) @ (9216,2304)^T -> (1, 2304)
+  embed(ids)         (8, 2304)  (rmsnorm tok_norm)
+  attn mask          (8, 9)  visible/row min=9 max=9
+  layer 0 out        (8, 2304)  rms=  416.008 max|x|=    43680.5
+  layer 1 out        (8, 2304)  rms=  433.466 max|x|=    45727.6
+  layer 2 out        (8, 2304)  rms=  483.478 max|x|=    50893.5
+  layer 3 out        (8, 2304)  rms=  732.228 max|x|=    53453.9
+  layer 4 out        (8, 2304)  rms= 3064.639 max|x|=    49058.3
+[  11.41s]   draft hidden       (8, 2304)  (10063 ms)  rms=3.419
+[  17.77s]   logits (7 rows)    (7, 200058)   valid_vocab=200058
+  selector pos 0: unary_top=+3.636 score=+5.537 cand[0]=25 chosen=25
+  selector pos 1: unary_top=+10.054 score=+14.760 cand[0]=25 chosen=198
+  selector pos 2: unary_top=+13.508 score=+6.383 cand[0]=150273 chosen=58
+  anchor=12345 mask=200056 x7
+  draft ids          [25, 198, 58, 59, 58, 79, 169444]
+  top-16 @ pos0      [25, 13033, 17673, 31017, 39377, 66448, 82135, 110874, 144775, 150156, 171853, 172185, 175966, 184921, 185266, 192995]
+  logit stats        min=-18.632 max=+16.659 mean=-2.805
+[  17.87s] === B: 32-token synthetic sequence ===
+  taps in            (32, 4, 2304)  -> cat (32, 9216)
+  fc                 (32, 9216) @ (9216,2304)^T -> (32, 2304)
+  embed(ids)         (8, 2304)  (rmsnorm tok_norm)
+  attn mask          (8, 40)  visible/row min=40 max=40
+  layer 0 out        (8, 2304)  rms=  395.896 max|x|=    35398.1
+  layer 1 out        (8, 2304)  rms=  453.163 max|x|=    41835.2
+  layer 2 out        (8, 2304)  rms=  755.743 max|x|=    68493.8
+  layer 3 out        (8, 2304)  rms= 1467.647 max|x|=    74507.3
+  layer 4 out        (8, 2304)  rms= 8584.782 max|x|=   104305.5
+[  20.62s]   draft hidden       (8, 2304)  (2748 ms)  rms=3.607
+[  26.72s]   logits (7 rows)    (7, 200058)   valid_vocab=200058
+  selector pos 0: unary_top=+11.116 score=+6.353 cand[0]=220 chosen=196976
+  selector pos 1: unary_top=+13.058 score=+3.421 cand[0]=220 chosen=1
+  selector pos 2: unary_top=+14.422 score=+12.150 cand[0]=220 chosen=196976
+  anchor=6789 mask=200056 x7
+  draft ids          [196976, 1, 196976, 263, 149876, 196986, 196980]
+  top-16 @ pos0      [59, 220, 18035, 30961, 61983, 145038, 149888, 149897, 149976, 149995, 150054, 155575, 194165, 196976, 196980, 197017]
+  logit stats        min=-18.820 max=+18.990 mean=-3.342
+[  26.85s] done

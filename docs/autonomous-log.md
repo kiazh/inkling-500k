@@ -6529,3 +6529,32 @@ Next gate: run B and C as two llama-quantize builds from the Q8_0 source, then 4
 (<= +2%) and the fixed-seed 16K QA (>= 9/10, 10/10 preferred; WHT's 6/10 is the fail bar).
 Docs: docs/ptq-2026.md. Raw: results/raw/ptq-2026/. Scripts: scripts/ptq_census.py,
 scripts/ptq_tensor_diff.py, scripts/ptq_budget.py.
+## 2026-12-03 - DFlash 2 drafter: acquired, mapped, CPU reference matches the official code, port costed
+
+Artifact incoai/Inkling-2-Mini-DFlash2 @ 4f9088e downloaded whole (989,975,616 B) to
+models/dflash2/. Tensor map: **81 tensors, 494,983,424 params, 989,966,848 B**, all BF16,
+5 x 74,046,208 per layer + fc 21,233,664 + two 51,462,144 codebooks + 589,824 selector proj
++ norms. Config: hidden 2304, 5 Qwen3 layers, 32 q / 8 kv heads, head_dim 128, symmetric
+non-causal SWA 2048, 2-tap group-16 convs (attn + mlp), selector rank 256 / top-16,
+block 8, mask 200056, valid vocab 200058. Taps at loop visits 5, 23, 41 (post-residual) and
+48 (post-final-norm) of the 48-visit schedule.
+
+CPU reference scripts/dflash2_ref.py (numpy, fp32, streams one layer) runs both cases.
+It is **not just plausible, it is the same function**: against the unmodified z-lab
+dflash/model.py on CPU torch 2.15 it gives max abs 5.57e-4 / rel 1.11e-5 (ctx=1) and
+9.43e-4 / 2.50e-5 (ctx=32), identical selector ids, logits to 8.6e-6. IQ4_XS dequant of the
+borrowed embed/head cross-checked against the independent Q8_0 GGUF: cosine 0.9969 / 0.996.
+Two gates the reference pins: the Inkling mbed_norm is mandatory, and the valid vocab is
+200058, not the padded 201024.
+
+Measured port constraint: the draft has no normalisation between sublayers and its residual
+stream reaches max|x| 1.04e5 on synthetic taps (both implementations agree), so fp16 is not
+safe for the draft residual stream; fp32 it is.
+
+Costed at 140 GB/s: 415 MB / 2.97 ms standalone; 143 MB / 1.02 ms if the draft's 7 head rows
+ride the verifier's 8-row head GEMV. Resident ~185 MB. No acceptance number claimed - the
+IQ2/500K domain shift is unmeasured.
+
+Docs: docs/dflash2-port.md. Raw: results/raw/dflash2-port/. Scripts: scripts/dflash2_*.py.
+Next gate: fix the k=4 verify pass (duplicate-token k=4 vs m=1, 0 mismatches / 256 positions)
+before any draft number can be read.
