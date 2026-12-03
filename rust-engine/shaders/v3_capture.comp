@@ -1,0 +1,29 @@
+#version 450
+
+// Capture the f32 pre-quantisation V rows during a --v3 prefill.
+// X: [n_tokens][n_heads*128] (acts.dvr); C: [head][max_keys][128] f32.
+// Same key/ring rule as q4_append_rows, so C mirrors the q4 V cache exactly.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer C { float c[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint max_keys;
+    uint key0;
+    uint n_tokens;
+    uint tok0;
+    uint ring;
+} p;
+
+void main() {
+    uint t = gl_WorkGroupID.x;
+    uint head = gl_WorkGroupID.y;
+    uint d = gl_LocalInvocationID.x;
+    uint key = p.key0 + t;
+    if (p.ring != 0u) { key = key % p.max_keys; }
+    uint src = (p.tok0 + t) * p.n_heads * 128u + head * 128u + d;
+    uint dst = (head * p.max_keys + key) * 128u + d;
+    c[dst] = x[src];
+}
