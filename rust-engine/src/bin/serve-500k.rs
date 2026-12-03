@@ -2663,7 +2663,12 @@ fn tail_slots() -> usize {
                 if nopb { gpu.barrier(cmd); }
             }
         }
-        if let Some(d) = dump { d.capture(gpu, cmd, acts, vi, dump_row, 1); }
+        if let Some(d) = dump {
+            d.capture(gpu, cmd, acts, vi, dump_row, 1);
+            if li == 0 && std::env::var("INKLING_DUMP_KV").is_ok() {
+                d.capture_kv(gpu, cmd, l, q0, vi, dump_row);
+            }
+        }
         gpu.barrier(cmd);
     }
 
@@ -2897,6 +2902,13 @@ fn tail_slots() -> usize {
     const HEADR4_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head_rows4.spv");
     const SOFT_ROWS_SPV: &[u8] = include_bytes!("../../shaders/softcap_rows.spv");
     const ARGMAX_ROWS_SPV: &[u8] = include_bytes!("../../shaders/argmax_rows.spv");
+    // Exact 4-query two-pass attention: the shipped attn_scores/vsum/reduce
+    // arithmetic with a row dimension, so row j is bit-identical to the m=1
+    // default two-pass path.
+    const SCORES4_SPV: &[u8] = include_bytes!("../../shaders/attn_scores4.spv");
+    const VSUM4_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum4.spv");
+    const STATS4_SPV: &[u8] = include_bytes!("../../shaders/attn_stats4.spv");
+    const VSUM4_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum4_reduce.spv");
 
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -2991,8 +3003,118 @@ fn tail_slots() -> usize {
         part: Buf,
         p_layer: Vec<Option<Pipe>>,
         p_comb: Pipe,
+        tp: Tp4,
         max_keys: usize,
         n_chunks_max: usize,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Scores4Push {
+        n_keys: u32, max_keys: u32, n_heads: u32, n_kv_heads: u32, hd: u32,
+        extent: u32, scale: f32, tau0: f32, tau1: f32, tau2: f32, tau3: f32,
+        query_pos: u32, n_rep: u32, n_q: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Vsum4Push {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
+        chunk_keys: u32, n_chunks: u32, n_heads: u32, n_q: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Stats4Push { n_blocks: u32, n_heads: u32 }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct Reduce4Push { n_chunks: u32, n_kv_heads: u32, hd: u32, n_heads: u32, n_q: u32 }
+
+    /// Exact 4-query two-pass attention (scores -> stats -> vsum -> reduce),
+    /// the m=1 default path extended with a query-row dimension.
+    struct Tp4 {
+        scores: Buf,
+        spart: Buf,
+        stats: Buf,
+        vpart: Buf,
+        p_scores: Vec<Option<Pipe>>,
+        p_vsum: Vec<Option<Pipe>>,
+        p_stats: Pipe,
+        p_red: Pipe,
+        max_keys: usize,
+        nb_max: usize,
+        nc_max: usize,
+    }
+
+    impl Tp4 {
+        fn new(gpu: &Gpu, chain: &Chain, max_keys: usize) -> Result<Self> {
+            let acts = &chain.acts;
+            let nb_max = (max_keys + 255) / 256;
+            let nc_max = (max_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let scores = buf(gpu, (SPEC_ROWS * NH * max_keys * 4) as u64)?;
+            let spart = buf(gpu, (SPEC_ROWS * NH * nb_max * 2 * 4) as u64)?;
+            let stats = buf(gpu, (SPEC_ROWS * NH * 2 * 4) as u64)?;
+            let vpart = buf(gpu, (SPEC_ROWS * NH * nc_max * 128 * 4) as u64)?;
+            let p_stats = gpu.pipe(STATS4_SPV, 3, 8)?;
+            gpu.bind(&p_stats, &[&spart, &acts.dsink, &stats]);
+            let p_red = gpu.pipe(VSUM4_RED_SPV, 3, 20)?;
+            gpu.bind(&p_red, &[&vpart, &stats, &acts.dattn]);
+            let mut p_scores = Vec::new();
+            let mut p_vsum = Vec::new();
+            for l in &chain.layers {
+                if l.is_swa { p_scores.push(None); p_vsum.push(None); continue; }
+                let ps = gpu.pipe(SCORES4_SPV, 6, 56)?;
+                gpu.bind(&ps, &[&acts.dqc, &l.kcache, &acts.drc, &l.rel_bias, &scores, &spart]);
+                p_scores.push(Some(ps));
+                let pv = gpu.pipe(VSUM4_SPV, 4, 32)?;
+                gpu.bind(&pv, &[&scores, &l.vcache, &stats, &vpart]);
+                p_vsum.push(Some(pv));
+            }
+            eprintln!("  spec two-pass4: scores {:.1} MB, spart {:.1} MB, vpart {:.1} MB",
+                (SPEC_ROWS * NH * max_keys * 4) as f64 / 1e6,
+                (SPEC_ROWS * NH * nb_max * 2 * 4) as f64 / 1e6,
+                (SPEC_ROWS * NH * nc_max * 128 * 4) as f64 / 1e6);
+            Ok(Self { scores, spart, stats, vpart, p_scores, p_vsum, p_stats, p_red,
+                max_keys, nb_max, nc_max })
+        }
+
+        fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize) {
+            let Some(ps) = self.p_scores[li].as_ref() else { return };
+            let pv = self.p_vsum[li].as_ref().unwrap();
+            let n_keys = q0 + SPEC_ROWS;
+            let nb = (n_keys + 255) / 256;
+            let nc = (n_keys + ATTN_CHUNK - 1) / ATTN_CHUNK;
+            let sp = Scores4Push {
+                n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
+                extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
+                tau0: tau_of(q0, TAU_ALPHA) as f32,
+                tau1: tau_of(q0 + 1, TAU_ALPHA) as f32,
+                tau2: tau_of(q0 + 2, TAU_ALPHA) as f32,
+                tau3: tau_of(q0 + 3, TAU_ALPHA) as f32,
+                query_pos: q0 as u32, n_rep: (NH / NKV) as u32, n_q: SPEC_ROWS as u32,
+            };
+            gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (nb as u32, NKV as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_stats,
+                bytemuck::bytes_of(&Stats4Push { n_blocks: nb as u32, n_heads: NH as u32 }),
+                ((SPEC_ROWS * NH) as u32, 1, 1));
+            gpu.barrier(cmd);
+            let vp = Vsum4Push {
+                n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_kv_heads: NKV as u32, hd: HD as u32,
+                chunk_keys: ATTN_CHUNK as u32, n_chunks: nc as u32,
+                n_heads: NH as u32, n_q: SPEC_ROWS as u32,
+            };
+            gpu.dispatch(cmd, pv, bytemuck::bytes_of(&vp), ((NKV / 2) as u32, nc as u32, 1));
+            gpu.barrier(cmd);
+            gpu.dispatch(cmd, &self.p_red,
+                bytemuck::bytes_of(&Reduce4Push { n_chunks: nc as u32, n_kv_heads: NKV as u32,
+                    hd: HD as u32, n_heads: NH as u32, n_q: SPEC_ROWS as u32 }),
+                (((SPEC_ROWS * NH * 128) as u32 + 255) / 256, 1, 1));
+            gpu.barrier(cmd);
+        }
     }
 
     impl Attn4 {
@@ -3011,31 +3133,15 @@ fn tail_slots() -> usize {
             }
             eprintln!("  spec attention: split-K rows4 partials {:.1} MB ({} chunks)",
                 (NH * n_chunks_max * 4 * (8 + SPEC_ROWS * 128) * 4) as f64 / 1e6, n_chunks_max);
-            Ok(Self { part, p_layer, p_comb, max_keys, n_chunks_max })
+            let tp = Tp4::new(gpu, chain, max_keys)?;
+            Ok(Self { part, p_layer, p_comb, tp, max_keys, n_chunks_max })
         }
 
         fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize) {
-            let Some(p) = self.p_layer[li].as_ref() else { return };
-            let n_keys = q0 + SPEC_ROWS;
-            let n_chunks = (n_keys + FCHUNK - 1) / FCHUNK;
-            let push = Attn4Push {
-                n_keys: n_keys as u32, max_keys: self.max_keys as u32,
-                n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
-                window: 0, extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
-                query_pos: q0 as u32, n_q: SPEC_ROWS as u32,
-                chunk_start: 0, chunk_keys: FCHUNK as u32, n_chunks: n_chunks as u32,
-                tau0: tau_of(q0, TAU_ALPHA) as f32,
-                tau1: tau_of(q0 + 1, TAU_ALPHA) as f32,
-                tau2: tau_of(q0 + 2, TAU_ALPHA) as f32,
-                tau3: tau_of(q0 + 3, TAU_ALPHA) as f32,
-            };
-            gpu.dispatch(cmd, p, bytemuck::bytes_of(&push), (NH as u32 * n_chunks as u32, 1, 1));
-            gpu.barrier(cmd);
-            gpu.dispatch(cmd, &self.p_comb,
-                bytemuck::bytes_of(&Comb4Push { n_chunks: n_chunks as u32, n_heads: NH as u32,
-                    hd: HD as u32, n_q: SPEC_ROWS as u32 }),
-                (NH as u32, SPEC_ROWS as u32, 1));
-            gpu.barrier(cmd);
+            // Exact path: the m=1 two-pass attention, extended to four query
+            // rows. The fused split-K rows4 (p_layer/p_comb) is kept for A/B
+            // but is not dispatched here.
+            self.tp.dispatch(gpu, cmd, li, q0);
         }
     }
 
@@ -3106,6 +3212,9 @@ fn tail_slots() -> usize {
     struct SpecScratch {
         ids8: Buf, guw8: Buf, effw8: Buf, moe_tmp: Buf,
         x0h: Buf, idxh: Buf, cnth: Buf,
+        // Debug A/B: dattn of the 4-row pass and of the m=1 two-pass run on
+        // the same layer-0 buffers (INKLING_SPEC_ATTN_AB).
+        ab4: Buf, ab1: Buf,
     }
 
     impl SpecScratch {
@@ -3119,6 +3228,8 @@ fn tail_slots() -> usize {
                 x0h: gpu.create_buffer((SPEC_ROWS * 9216) as u64, usage, true)?,
                 idxh: gpu.create_buffer(16, usage, true)?,
                 cnth: gpu.create_buffer(16, usage, true)?,
+                ab4: buf(gpu, (SPEC_ROWS * NQ_ROWS * 4) as u64)?,
+                ab1: buf(gpu, (NQ_ROWS * 4) as u64)?,
             })
         }
     }
@@ -3252,8 +3363,15 @@ fn tail_slots() -> usize {
         }
 
         fn restore(&self, gpu: &Gpu, cmd: vk::CommandBuffer) {
+            // Inverse of snapshot: stack row 0 is the oldest slot (2), row 2
+            // the newest (0). A forward copy here ran the reference rows 0..2
+            // with a reversed 3-tap conv history.
             for s in &self.sites {
-                gpu.cmd_copy(cmd, &self.arena, s.stack, &s.dst, 0, (3 * s.rows * 4) as u64);
+                for i in 0..3usize {
+                    let slot = 2 - i;
+                    gpu.cmd_copy(cmd, &self.arena, s.stack + (i as u64) * s.rows as u64 * 4,
+                        &s.dst, (slot as u64) * s.rows as u64 * 4, (s.rows * 4) as u64);
+                }
             }
         }
 
@@ -3509,7 +3627,8 @@ fn tail_slots() -> usize {
     #[allow(clippy::too_many_arguments)]
     fn record_visit_spec(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         sb: &SpecLayerBank, vp: &VisitPipes, dv4: &DenseV4, vi: usize, q0: usize, clock: u32,
-        attn4: &Attn4, hist: &SpecHist, sc: &SpecScratch, dump: Option<&StageDump>) {
+        attn4: &Attn4, hist: &SpecHist, sc: &SpecScratch, dump: Option<&StageDump>,
+        attn2: Option<&Attn2>) {
         let v = &chain.visits[vi];
         let li = v.phys;
         if abl(A_SPEC_HEAD) { return; }
@@ -3563,6 +3682,19 @@ fn tail_slots() -> usize {
             l.record_attn(gpu, cmd, acts, m, q0, n_keys, 0, 1, true);
         } else {
             for _ in 0..rn(R_ATTNG) { attn4.dispatch(gpu, cmd, li, q0); }
+        }
+        // A/B: run the m=1 two-pass on the exact same layer-0 buffers (Q row 0,
+        // rel row 0, sink row 0, the same KV cache) and keep both dattn copies.
+        // Only the kernel arithmetic can differ, so this separates a kernel
+        // defect from a K/V or projection byte difference.
+        if li == 0 && attn2.is_some() && std::env::var("INKLING_SPEC_ATTN_AB").is_ok() {
+            let a2 = attn2.unwrap();
+            gpu.cmd_copy(cmd, &acts.dattn, 0, &sc.ab4, 0, (SPEC_ROWS * NQ_ROWS * 4) as u64);
+            gpu.barrier(cmd);
+            a2.dispatch(gpu, cmd, 0, q0, q0 + 1);
+            gpu.cmd_copy(cmd, &acts.dattn, 0, &sc.ab1, 0, (NQ_ROWS * 4) as u64);
+            gpu.cmd_copy(cmd, &sc.ab4, 0, &acts.dattn, 0, (NQ_ROWS * 4) as u64);
+            gpu.barrier(cmd);
         }
         }
         if !abl(A_POST) { record_post_v4(gpu, cmd, l, dv4, acts, m, &chain.p_add); }
@@ -3628,7 +3760,12 @@ fn tail_slots() -> usize {
         if !abl(A_HIST) {
             hist.capture(gpu, cmd, vi, acts);
         }
-        if let Some(d) = dump { d.capture(gpu, cmd, acts, vi, 0, SPEC_ROWS); }
+        if let Some(d) = dump {
+            d.capture(gpu, cmd, acts, vi, 0, SPEC_ROWS);
+            if li == 0 && std::env::var("INKLING_DUMP_KV").is_ok() {
+                for r in 0..SPEC_ROWS { d.capture_kv(gpu, cmd, l, q0 + r, vi, r); }
+            }
+        }
         gpu.barrier(cmd);
     }
 
@@ -3636,7 +3773,8 @@ fn tail_slots() -> usize {
     fn record_token_spec(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         vps: &[VisitPipes], dv4: &[DenseV4], sbs: &[SpecLayerBank], attn4: &Attn4,
         hist: &SpecHist, sc: &SpecScratch, head4: &SpecHead, x0h: &Buf, idxh: &Buf,
-        cnth: &Buf, q0: usize, token_idx: usize, dump: Option<&StageDump>) {
+        cnth: &Buf, q0: usize, token_idx: usize, dump: Option<&StageDump>,
+        attn2: Option<&Attn2>) {
         let acts = &chain.acts;
         use std::sync::atomic::Ordering as O;
         let c0 = (gpu::DISPATCHES.load(O::Relaxed), gpu::BARRIERS.load(O::Relaxed),
@@ -3654,7 +3792,7 @@ fn tail_slots() -> usize {
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
             record_visit_spec(gpu, cmd, chain, bank, &sbs[li], &vps[vi], &dv4[li], vi,
-                q0, clock, attn4, hist, sc, dump);
+                q0, clock, attn4, hist, sc, dump, attn2);
         }
         gpu.barrier(cmd);
         gpu.dispatch(cmd, &head4.mix,
@@ -3719,7 +3857,7 @@ fn tail_slots() -> usize {
         #[allow(clippy::too_many_arguments)]
         fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
             dv4: &[DenseV4], sbs: &[SpecLayerBank], attn4: &Attn4, hist: &SpecHist,
-            sc: &SpecScratch, head4: &SpecHead, q0: usize, tok_idx: usize,
+            attn2: Option<&Attn2>, sc: &SpecScratch, head4: &SpecHead, q0: usize, tok_idx: usize,
             dump: Option<&StageDump>) -> Result<()> {
             let t = Instant::now();
             unsafe {
@@ -3728,7 +3866,7 @@ fn tail_slots() -> usize {
                         .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
             }
             record_token_spec(gpu, self.cmd, chain, bank, vps, dv4, sbs, attn4, hist, sc, head4,
-                &sc.x0h, &sc.idxh, &sc.cnth, q0, tok_idx, dump);
+                &sc.x0h, &sc.idxh, &sc.cnth, q0, tok_idx, dump, attn2);
             unsafe { gpu.device.end_command_buffer(self.cmd)?; }
             self.rec_ms = t.elapsed().as_secs_f64() * 1e3;
             Ok(())
@@ -3942,10 +4080,25 @@ fn tail_slots() -> usize {
             same[0] = x0;
             same[1..].copy_from_slice(&drafts);
             let xs = load_x_ids(g, t_embd, tok_norm, &same, eps)?;
-            sp.prepare(gpu, chain, bank, vps, &dv4, &sbs, &attn4, &hist, &sc, &head4, pos, tok_idx,
+            sp.prepare(gpu, chain, bank, vps, &dv4, &sbs, &attn4, &hist, Some(attn2), &sc, &head4, pos, tok_idx,
                 spec_dump.as_ref())?;
             sp.commit(gpu, &sc.x0h, &xs)?;
             let (arg, cnt, rec, wall) = sp.wait(gpu, &sc)?;
+            if std::env::var("INKLING_SPEC_ATTN_AB").is_ok() {
+                let d4 = bytes_to_f32(&gpu.download(&sc.ab4, (NQ_ROWS * 4) as u64)?);
+                let d1 = bytes_to_f32(&gpu.download(&sc.ab1, (NQ_ROWS * 4) as u64)?);
+                let (mut ma, mut dot, mut na, mut nb) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+                for i in 0..NQ_ROWS {
+                    let a = d4[i] as f64;
+                    let b = d1[i] as f64;
+                    ma = ma.max((a - b).abs());
+                    dot += a * b;
+                    na += a * a;
+                    nb += b * b;
+                }
+                let cos = if na > 0.0 && nb > 0.0 { dot / (na.sqrt() * nb.sqrt()) } else { 0.0 };
+                eprintln!("  spec attn AB pass {pass_no} layer0 row0: max_abs {ma:.3e} cos {cos:.9}");
+            }
             for (k, v) in cnt.iter().enumerate() { ctot[k] += *v as u64; }
             pass_ms.push(wall);
             rec_ms.push(rec);
@@ -4066,17 +4219,17 @@ fn tail_slots() -> usize {
     /// [visit][row][buffer][len]; the spec pass fills all four rows and the
     /// four m=1 reference tokens fill one row each, so a host diff names the
     /// first visit and buffer where the m=4 path leaves the m=1 state.
-    struct StageDump { bufs: [Buf; 9], n_visits: usize }
+    struct StageDump { bufs: [Buf; 16], n_visits: usize }
 
-    const STAGE_LENS: [usize; 9] = [2304, 3072, 1024, 1024, 3072, 2304, 2304, 2304, 2304];
-    const STAGE_NAMES: [&str; 9] = ["dnorm", "dq", "dk", "dv", "dattn", "do", "dpost", "dmoe", "prev"];
+    const STAGE_LENS: [usize; 16] = [2304, 3072, 1024, 1024, 3072, 2304, 2304, 2304, 2304, 1024, 1024, 3072, 384, 24, 160, 160];
+    const STAGE_NAMES: [&str; 16] = ["dnorm", "dq", "dk", "dv", "dattn", "do", "dpost", "dmoe", "prev", "dkc", "dvr", "dqc", "drc", "dsink", "kvk", "kvv"];
 
     impl StageDump {
         fn new(gpu: &Gpu, chain: &Chain) -> Result<Self> {
             let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER
                 | ash::vk::BufferUsageFlags::TRANSFER_DST;
-            let mut bufs = [buf(gpu, 16)?; 9];
-            for b in 0..9 {
+            let mut bufs = [buf(gpu, 16)?; 16];
+            for b in 0..16 {
                 bufs[b] = gpu.create_buffer((chain.visits.len() * SPEC_ROWS * STAGE_LENS[b] * 4) as u64,
                     usage, true)?;
             }
@@ -4085,16 +4238,28 @@ fn tail_slots() -> usize {
 
         fn capture(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, vi: usize,
             dst_row: usize, n_rows: usize) {
-            let srcs: [&Buf; 9] = [&acts.dnorm, &acts.dq, &acts.dk, &acts.dv, &acts.dattn,
-                &acts.do_, &acts.dpost, &acts.dmoe, &acts.prev];
-            for b in 0..9 {
+            let srcs: [&Buf; 16] = [&acts.dnorm, &acts.dq, &acts.dk, &acts.dv, &acts.dattn,
+                &acts.do_, &acts.dpost, &acts.dmoe, &acts.prev, &acts.dkc, &acts.dvr,
+                &acts.dqc, &acts.drc, &acts.dsink, &acts.dkc, &acts.dvr];
+            for b in 0..14 {
                 let len = STAGE_LENS[b];
                 let dst = ((vi * SPEC_ROWS + dst_row) * len * 4) as u64;
                 gpu.cmd_copy(cmd, srcs[b], 0, &self.bufs[b], dst, (n_rows * len * 4) as u64);
             }
         }
+        /// Dump one key's q4 K and V blocks (all KV heads) into the kvk/kvv
+        /// stages, at this visit's slot for `row`.
+        fn capture_kv(&self, gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, key: usize,
+            vi: usize, row: usize) {
+            let max_keys = (l.kcache.size / (NKV as u64 * 80)) as usize;
+            for kv in 0..NKV {
+                let src = ((kv * max_keys + key) * 80) as u64;
+                let dst = (((vi * SPEC_ROWS + row) * 160 + kv * 20) as u64) * 4;
+                gpu.cmd_copy(cmd, &l.kcache, src, &self.bufs[14], dst, 80);
+                gpu.cmd_copy(cmd, &l.vcache, src, &self.bufs[15], dst, 80);
+            }
+        }
     }
-
     /// Name the first (visit, buffer, row) where the m=4 state leaves the
     /// m=1 state, and print whether the spec rows collapsed onto row 0 at the
     /// first visit. Host diff of two host-visible dumps; check mode only.
@@ -4102,15 +4267,15 @@ fn tail_slots() -> usize {
         // Visit-major: the first stage is the first (visit, buffer, row) in
         // model order. The previous scan was buffer-major, which reported
         // visit 1/dnorm without ever testing visit 0's dattn.
-        let mut data: Vec<(Vec<f32>, Vec<f32>)> = Vec::with_capacity(9);
-        for b in 0..9 {
+        let mut data: Vec<(Vec<f32>, Vec<f32>)> = Vec::with_capacity(16);
+        for b in 0..16 {
             let s = bytes_to_f32(&map_read(gpu, &spec.bufs[b], spec.bufs[b].size as usize)?);
             let r = bytes_to_f32(&map_read(gpu, &refd.bufs[b], refd.bufs[b].size as usize)?);
             data.push((s, r));
         }
         // Visit-0 table: every buffer, every row, m=4 vs the m=1 reference.
         print!("  visit 0 vs m=1:");
-        for b in 0..9 {
+        for b in 0..16 {
             let (s, r) = &data[b];
             let len = STAGE_LENS[b];
             for row in 0..SPEC_ROWS {
@@ -4124,7 +4289,7 @@ fn tail_slots() -> usize {
         // First divergence in visit-major order.
         let mut first = None;
         'outer: for vi in 0..spec.n_visits {
-            for b in 0..9 {
+            for b in 0..16 {
                 let (s, r) = &data[b];
                 let len = STAGE_LENS[b];
                 for row in 0..SPEC_ROWS {
@@ -4173,7 +4338,7 @@ fn tail_slots() -> usize {
             ABL.store(mask, std::sync::atomic::Ordering::Relaxed);
             let mut ms = Vec::new();
             for k in 0..3 {
-                sp.prepare(gpu, chain, bank, vps, dv4, sbs, attn4, hist, sc, head4, pos, 0, None)?;
+                sp.prepare(gpu, chain, bank, vps, dv4, sbs, attn4, hist, None, sc, head4, pos, 0, None)?;
                 sp.commit(gpu, &sc.x0h, &xs)?;
                 let (_a, _c, _r, w) = sp.wait(gpu, sc)?;
                 if k > 0 { ms.push(w); }

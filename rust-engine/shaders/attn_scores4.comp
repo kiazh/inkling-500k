@@ -1,0 +1,159 @@
+#version 450
+
+// 4-query variant of attn_scores.comp: the same per-(row, query head) dot
+// order as the shipped m=1 two-pass kernel (thread-serial 128-term sum,
+// ascending), four query rows per key, one K decode shared by 12 dots.
+// Row t is the m=1 pass at query_pos + t: its causal bound is key <= q0+t,
+// its rel-bias row is drc[t], its tau is tau_t. Keys in (q0+t, q0+4) are
+// written as -1e30 so the 4-row V pass reads a zero weight, exactly like the
+// m=1 kernel's out-of-range padding.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer R { float r[]; };
+layout(binding = 3) readonly buffer RB { float rb[]; };
+layout(binding = 4) writeonly buffer S { float s[]; };
+layout(binding = 5) writeonly buffer P { float part[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint extent;
+    float scale;
+    float tau0;
+    float tau1;
+    float tau2;
+    float tau3;
+    uint query_pos;
+    uint n_rep;
+    uint n_q;
+} p;
+
+const uint QN = 4u;
+shared float qs[QN * 3u * 128u];
+shared float sm[QN * 3u * 256u];
+
+float tau_at(uint t) {
+    if (t == 0u) { return p.tau0; }
+    if (t == 1u) { return p.tau1; }
+    if (t == 2u) { return p.tau2; }
+    return p.tau3;
+}
+
+void main() {
+    uint kv = gl_WorkGroupID.y;
+    uint blk = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    uint key = blk * 256u + tid;
+    for (uint i = tid; i < QN * 3u * 128u; i += 256u) {
+        uint t = i / (3u * 128u);
+        uint r3 = (i % (3u * 128u)) / 128u;
+        uint d = i % 128u;
+        uint h = kv * 3u + r3;
+        qs[i] = q[(t * p.n_heads + h) * 128u + d];
+    }
+    barrier();
+
+    float sc[QN * 3u];
+    for (uint i = 0u; i < QN * 3u; ++i) { sc[i] = -1.0e30; }
+
+    if (key < p.n_keys) {
+        float a[QN * 3u];
+        for (uint i = 0u; i < QN * 3u; ++i) { a[i] = 0.0; }
+        uint base = (kv * p.max_keys + key) * 20u;
+        for (uint b = 0u; b < 4u; ++b) {
+            uint o = base + b * 5u;
+            uint w0 = k[o], w1 = k[o + 1u], w2 = k[o + 2u], w3 = k[o + 3u], w4 = k[o + 4u];
+            float d = unpackHalf2x16(w0).x;
+            for (uint j = 0u; j < 16u; ++j) {
+                uint byte;
+                if (j < 2u) { byte = (w0 >> (16u + 8u * j)) & 0xFFu; }
+                else if (j < 6u) { byte = (w1 >> (8u * (j - 2u))) & 0xFFu; }
+                else if (j < 10u) { byte = (w2 >> (8u * (j - 6u))) & 0xFFu; }
+                else if (j < 14u) { byte = (w3 >> (8u * (j - 10u))) & 0xFFu; }
+                else { byte = (w4 >> (8u * (j - 14u))) & 0xFFu; }
+                float vlo = d * float(int(byte & 15u) - 8);
+                float vhi = d * float(int(byte >> 4u) - 8);
+                uint qi = b * 32u + j;
+                for (uint t = 0u; t < QN; ++t) {
+                    uint qb = t * 3u * 128u;
+                    a[t * 3u + 0u] += qs[qb + qi] * vlo + qs[qb + qi + 16u] * vhi;
+                    a[t * 3u + 1u] += qs[qb + 128u + qi] * vlo + qs[qb + 128u + qi + 16u] * vhi;
+                    a[t * 3u + 2u] += qs[qb + 256u + qi] * vlo + qs[qb + 256u + qi + 16u] * vhi;
+                }
+            }
+        }
+        for (uint t = 0u; t < QN; ++t) {
+            uint qp = p.query_pos + t;
+            uint h = t * p.n_heads + kv * 3u;
+            if (key <= qp) {
+                uint dd = qp - key;
+                float b0 = 0.0, b1 = 0.0, b2 = 0.0;
+                if (dd < p.extent) {
+                    uint ro = t * p.n_heads * 16u + kv * 3u * 16u;
+                    for (uint j = 0u; j < 16u; ++j) {
+                        float bb = rb[16u * dd + j];
+                        b0 += bb * r[ro + j];
+                        b1 += bb * r[ro + 16u + j];
+                        b2 += bb * r[ro + 32u + j];
+                    }
+                }
+                float tau = tau_at(t);
+                float s0 = (a[t * 3u + 0u] * p.scale + b0) * tau;
+                float s1 = (a[t * 3u + 1u] * p.scale + b1) * tau;
+                float s2 = (a[t * 3u + 2u] * p.scale + b2) * tau;
+                sc[t * 3u + 0u] = s0;
+                sc[t * 3u + 1u] = s1;
+                sc[t * 3u + 2u] = s2;
+                s[(h + 0u) * p.max_keys + key] = s0;
+                s[(h + 1u) * p.max_keys + key] = s1;
+                s[(h + 2u) * p.max_keys + key] = s2;
+            } else {
+                s[(h + 0u) * p.max_keys + key] = -1.0e30;
+                s[(h + 1u) * p.max_keys + key] = -1.0e30;
+                s[(h + 2u) * p.max_keys + key] = -1.0e30;
+            }
+        }
+    }
+
+    for (uint i = 0u; i < QN * 3u; ++i) { sm[i * 256u + tid] = sc[i]; }
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            for (uint i = 0u; i < QN * 3u; ++i) {
+                sm[i * 256u + tid] = max(sm[i * 256u + tid], sm[i * 256u + tid + st]);
+            }
+        }
+        barrier();
+    }
+    float mx[QN * 3u];
+    for (uint i = 0u; i < QN * 3u; ++i) { mx[i] = sm[i * 256u]; }
+    barrier();
+    for (uint i = 0u; i < QN * 3u; ++i) {
+        sm[i * 256u + tid] = key < p.n_keys ? exp(sc[i] - mx[i]) : 0.0;
+    }
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            for (uint i = 0u; i < QN * 3u; ++i) {
+                sm[i * 256u + tid] += sm[i * 256u + tid + st];
+            }
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        uint nb = (p.n_keys + 255u) / 256u;
+        for (uint t = 0u; t < QN; ++t) {
+            for (uint r3 = 0u; r3 < 3u; ++r3) {
+                uint i = t * 3u + r3;
+                uint h = t * p.n_heads + kv * 3u + r3;
+                part[(h * nb + blk) * 2u] = mx[i];
+                part[(h * nb + blk) * 2u + 1u] = sm[i * 256u];
+            }
+        }
+    }
+}
