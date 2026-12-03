@@ -7061,3 +7061,18 @@ missing method behind our 12.2% 3-bit error, not the bit width. Ranked next: (1)
 per-channel pre-RoPE 3-bit error on the 16K dump (CPU), (2) DuoAttention head classification
 (CPU), (3) Quest page-level top-k QA, (4) visit-aware expert pinning, (5) the running 3-seed
 fast-control/fused retest. Raw: results/raw/research/.
+## Overnight (Dec 3-4) - CORRECTION: the KV literature is measured and closed on our cache [M]
+
+Ran the already-ported analyzer (`attn-ports.rs`) on the real 16K layer-5 dump:
+- KIVI/KVQuant per-channel Keys: q3 joint 15.9% vs q4 8.1% (only 3-6% relative gain); q2
+  outliers+asym K-only 7.72% at 51 B, but the joint with V q4 is 11.0% at 117 B (vs 8.1% at
+  144) - a 19% byte cut for a 35% relative error increase, worse than the selector's 4.4%
+  that already failed QA 20/30. Per-channel KV is closed.
+- Quest page min/max top-k: 40.8% at 25% pages (page 16/32/64, f16) - the 128-dim bound is
+  too loose. Closed.
+- DuoAttention/Razor head split: 21/24 heads carry >=52% remote mass (docs/razor-prescreen).
+  Closed.
+The model's q4 cache is the quality floor; the only exact KV cut left is the 72 B cell
+(-0.517 GB, bit-exact). The 50 path is now weights (An -0.69 GB), the 72 B cell, the
+single-seed QA retests (fast ctrl 8.0 ms, fused 4.6 ms), visit-aware expert pinning, and
+the dense/loop plateau (20.42 -> 11.5 ms). Raw: results/raw/attn-ports/kv2.log, quest.log.

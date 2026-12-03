@@ -2767,6 +2767,32 @@ fn run_kv(    d: &Dump,
             });
         }
     }
+    // KVQuant-style K point: per-channel q2 + 2 exact outlier channels +
+    // asymmetric scale, with the V side at per-token q4.
+    {
+        let kq = QS::with_outl(Axis::Chan(32), true, 2, 2);
+        let vq = QS::new(Axis::Tok, false, 4);
+        let t0 = std::time::Instant::now();
+        quantize(&d.kf, d.nmax, &kq, &mut kbuf);
+        quantize(&d.vf, d.nmax, &vq, &mut vbuf);
+        let (err, cos) = eval_rows(d, &kbuf, &vbuf, &d.q, false, signs, dense);
+        eprintln!(
+            "  joint o2a/tok q2+q4: err {:.3}% cos {:.6}  K {:.1} + V {:.1} = {:.1} B  [{:.0}s]",
+            100.0 * mean(&err),
+            mean(&cos),
+            kq.bytes(),
+            vq.bytes(),
+            kq.bytes() + vq.bytes(),
+            t0.elapsed().as_secs_f64()
+        );
+        jres.push(KvRes {
+            name: "o2a/tok q2+q4".to_string(),
+            kbytes: kq.bytes(),
+            vbytes: vq.bytes(),
+            err,
+            cos,
+        });
+    }
     write_kv_csv(&jres, outdir, &format!("{outname}-j.csv"));
 }
 
