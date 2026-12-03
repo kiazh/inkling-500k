@@ -1,0 +1,52 @@
+==============================================================================
+RAW g1.log
+  pass p50 442.8 ms; last-pass dispatch/barrier/copy None; passes/emitted (63, 64); harness total 206
+  mismatch lines 193; by row {0: 13, 1: 60, 2: 61, 3: 59}
+  passes with >=1 mismatch: 63 of 63; clean passes: 0
+  first 12 mismatch lines: [(1, 1, 150409, 171960, 500019), (1, 2, 150409, 150180, 500020), (1, 3, 150409, 152578, 500021), (2, 1, 171960, 150180, 500020), (2, 2, 171960, 152578, 500021), (2, 3, 171960, 152578, 500022), (3, 1, 150180, 152578, 500021), (3, 2, 150180, 152578, 500022), (3, 3, 150180, 149880, 500023), (4, 0, 153006, 152578, 500021), (4, 1, 153006, 152578, 500022), (4, 2, 153006, 149880, 500023)]
+  emit mismatches: 13; first 4: [(4, 0, 153006, 152578, 500021), (15, 0, 152841, 152578, 500033), (17, 0, 196980, 152578, 500035), (20, 0, 198274, 149880, 500038)]
+  logit rows printed: 0
+==============================================================================
+RAW exact4.log
+  pass p50 299.9 ms; last-pass dispatch/barrier/copy (3560, 2995, 1878); passes/emitted (63, 64); harness total 97
+  mismatch lines 87; by row {0: 12, 1: 23, 2: 24, 3: 28}
+  passes with >=1 mismatch: 39 of 63; clean passes: 24
+  first 12 mismatch lines: [(2, 3, 171960, 150409, 500022), (4, 0, 153006, 152578, 500021), (4, 1, 153006, 152578, 500022), (4, 2, 153006, 152578, 500023), (4, 3, 153006, 152578, 500024), (7, 1, 149876, 152578, 500026), (8, 1, 13, 11, 500027), (8, 3, 13, 152578, 500029), (10, 0, 150409, 150816, 500028), (10, 2, 150409, 152578, 500030), (10, 3, 150409, 152578, 500031), (11, 1, 157282, 151090, 500030)]
+  emit mismatches: 10; first 4: [(4, 0, 153006, 152578, 500021), (12, 0, 149878, 152578, 500030), (15, 0, 149890, 152578, 500033), (22, 0, 220, 186501, 500040)]
+  logit rows printed: 160
+    pass 1 row 0: max_abs 1.025e+01 cos 0.948736160
+    pass 1 row 1: max_abs 7.734e+00 cos 0.950801319
+    pass 1 row 2: max_abs 7.499e+00 cos 0.971230062
+    pass 1 row 3: max_abs 7.801e+00 cos 0.964970633
+    pass 2 row 0: max_abs 1.420e+01 cos 0.952926242
+    pass 2 row 1: max_abs 1.027e+01 cos 0.926673393
+    pass 2 row 2: max_abs 8.712e+00 cos 0.953047445
+    pass 2 row 3: max_abs 1.043e+01 cos 0.954702272
+==============================================================================
+RAW exact4b.log
+  pass p50 299.3 ms; last-pass dispatch/barrier/copy (3560, 2995, 1878); passes/emitted (63, 64); harness total 97
+  mismatch lines 87; by row {0: 10, 1: 23, 2: 26, 3: 28}
+  passes with >=1 mismatch: 38 of 63; clean passes: 25
+  first 12 mismatch lines: [(2, 3, 171960, 150409, 500022), (4, 0, 153006, 152578, 500021), (4, 1, 153006, 152578, 500022), (4, 2, 153006, 152578, 500023), (4, 3, 153006, 152578, 500024), (8, 1, 13, 11, 500027), (8, 2, 13, 152578, 500028), (8, 3, 13, 152578, 500029), (9, 3, 149917, 152578, 500030), (11, 1, 157282, 151090, 500030), (11, 2, 157282, 151090, 500031), (12, 0, 149878, 152578, 500030)]
+  emit mismatches: 10; first 4: [(4, 0, 153006, 152578, 500021), (12, 0, 149878, 152578, 500030), (15, 0, 149890, 152578, 500033), (22, 0, 220, 186501, 500040)]
+  logit rows printed: 156
+    pass 1 row 0: max_abs 1.038e+01 cos 0.948636580
+    pass 1 row 1: max_abs 6.802e+00 cos 0.950375791
+    pass 1 row 2: max_abs 7.526e+00 cos 0.975137540
+    pass 1 row 3: max_abs 7.944e+00 cos 0.970804119
+    pass 2 row 0: max_abs 1.024e+01 cos 0.962983175
+    pass 2 row 1: max_abs 1.080e+01 cos 0.936568239
+    pass 2 row 2: max_abs 8.507e+00 cos 0.954699731
+    pass 2 row 3: max_abs 1.017e+01 cos 0.950617975
+==============================================================================
+exact4b: first mismatch pass 2, first emit mismatch pass 4
+exact4b: mismatches in passes strictly before the first emit mismatch: 1
+exact4b: the first three passes' mismatch rows: [(2, 3, 500022)]
+==============================================================================
+RAW stage8.log
+  visit 0 vs m=1: dnorm/0 0.00e0 dnorm/1 0.00e0 dnorm/2 0.00e0 dnorm/3 0.00e0 dq/0 0.00e0 dq/1 0.00e0 dq/2 0.00e0 dq/3 0.00e0 dk/0 0.00e0 dk/1 0.00e0 dk/2 0.00e0 dk/3 0.00e0 dv/0 0.00e0 dv/1 0.00e0 dv/2 0.00e0 dv/3 0.00e0 dattn/0 6.20e-6 dattn/1 4.77e-6 dattn/2 5.72e-6 dattn/3 1.05e-5 do/0 2.24e-7 do/1 2.16e-7 do/2 1.79e-7 do/3 2.01e-7 dpost/0 5.96e-7 dpost/1 9.24e-7 dpost/2 9.54e-7 dpost/3 4.77e-7 dmoe/0 1.31e-6 dmoe/1 1.97e-6 dmoe/2 1.67e-6 dmoe/3 1.67e-6 prev/0 1.43e-6 prev/1 1.91e-6 prev/2 2.15e-6 prev/3 1.91e-6 dkc/0 0.00e0 dkc/1 0.00e0 dkc/2 0.00e0 dkc/3 0.00e0 dvr/0 0.00e0 dvr/1 0.00e0 dvr/2 0.00e0 dvr/3 0.00e0
+  FIRST DIVERGENCE: visit 0 (layer 0 pass 0) dattn row 3 max_abs 1.049e-5 vs m=1
+==============================================================================
+RAW stage9.log
+  visit 0 vs m=1: dnorm/0 0.00e0 dnorm/1 0.00e0 dnorm/2 0.00e0 dnorm/3 0.00e0 dq/0 0.00e0 dq/1 0.00e0 dq/2 0.00e0 dq/3 0.00e0 dk/0 0.00e0 dk/1 0.00e0 dk/2 0.00e0 dk/3 0.00e0 dv/0 0.00e0 dv/1 0.00e0 dv/2 0.00e0 dv/3 0.00e0 dattn/0 6.20e-6 dattn/1 4.77e-6 dattn/2 5.72e-6 dattn/3 1.05e-5 do/0 2.24e-7 do/1 2.16e-7 do/2 1.79e-7 do/3 2.01e-7 dpost/0 5.96e-7 dpost/1 9.24e-7 dpost/2 9.54e-7 dpost/3 4.77e-7 dmoe/0 1.31e-6 dmoe/1 1.97e-6 dmoe/2 1.67e-6 dmoe/3 1.67e-6 prev/0 1.43e-6 prev/1 1.91e-6 prev/2 2.15e-6 prev/3 1.91e-6 dkc/0 0.00e0 dkc/1 0.00e0 dkc/2 0.00e0 dkc/3 0.00e0 dvr/0 0.00e0 dvr/1 0.00e0 dvr/2 0.00e0 dvr/3 0.00e0 dqc/0 0.00e0 dqc/1 0.00e0 dqc/2 0.00e0 dqc/3 0.00e0 drc/0 0.00e0 drc/1 0.00e0 drc/2 0.00e0 drc/3 0.00e0 dsink/0 0.00e0 dsink/1 0.00e0 dsink/2 0.00e0 dsink/3 0.00e0
+  FIRST DIVERGENCE: visit 0 (layer 0 pass 0) dattn row 3 max_abs 1.049e-5 vs m=1
