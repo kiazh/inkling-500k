@@ -374,10 +374,10 @@ working set at 500K), not from free VRAM.
 ### 4.2 Kernels, in execution order
 
 1. **Tap capture** - at the exit of visits 5, 23 and 41 copy the post-residual row; at 48
-   copy the post-final-norm row. 4 x 2304 x 2 B = 18.4 KB per accepted position. The visit
-   index is computed from the loop schedule (visit 23 = pass 2, core layer 5), never from
-   the unique layer index. Do this with a `vkCmdCopyBuffer` in the visit epilogue, not a
-   new shader.
+   copy the post-final-norm row. 4 x 2304 x 2 B = 18.4 KB per accepted position as an fp16
+   copy (36.9 KB if the residual buffer is fp32). The visit index is computed from the loop
+   schedule (visit 23 = pass 2, core layer 5), never from the unique layer index. Do this
+   with a `vkCmdCopyBuffer` in the visit epilogue, not a new shader.
 2. **fc + hidden_norm** - GEMV 9216->2304 over the accepted rows (m <= 8), then RMSNorm.
    Reads 5.5 MB @2.06 bpw. One launch per verify step (not per position).
 3. **Draft GEMV set** - per layer: q [4096x2304], k/v [1024x2304], o [2304x4096],
@@ -413,7 +413,7 @@ Standalone draft pass (8 rows, k=8):
 | draft K/V ring read (5 x 8.4 MB) | 41.9 MB | 0.30 |
 | target head re-read (246 MB IQ4_XS) | 246.0 MB | 1.76 |
 | codebooks, if streamed instead of resident | 26.5 MB | 0.19 |
-| **standalone total** | **415 MB** | **2.97** |
+| **standalone total (codebooks streamed)** | **415 MB** | **2.97** |
 
 Fused with the verifier: the verify pass already runs the target head over its 8 rows; the
 draft's 7 rows can ride the **same** `output.weight` read (15 rows, one GEMV). Then the
