@@ -1095,6 +1095,264 @@ def main():
         print(f"\nwrote cell.csv  [{time.time()-t0:.0f}s]")
         return 0
 
+    if args.stage == "qjl":
+        # ---- QJL/RaBitQ unbiased inner-product sketch on top of the K base.
+        # Base: C+alpha M map + global per-channel allocation (even fit).
+        # Sketch: z = U32^T (K - Kb); 1-bit QJL signs of S z + ||z|| (QJL), or
+        # 2-bit SQ of S z/||z|| (RaBitQ extended).  The estimator is linear in q,
+        # so the read is K_eff = Kb + U32 S^T c and the standard attention applies.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        even = (np.arange(pr.nt) % 2) == 0
+        odd = ~even
+        ALPHA = [0.3, 0.1, 0.3, 0.1, 0.1, 0.1, 0.5, 0.1]   # cell selection, even rows
+        V25 = np.load(os.path.join(args.out, "v25_33233222.npz"))["V"].astype(np.float32)
+        V25 = [V25[h] for h in range(NKV)]
+        VB = 40.063
+        Ms, Cs, Ps, U32 = {}, {}, [], {}
+        for h in range(NKV):
+            Wh = pr.weights_h(h)
+            Ms[h] = pr.metric(h, Wh, tok=even)
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            Cs[h] = C / np.trace(C)
+            S = Cs[h] + ALPHA[h] * Ms[h]
+            lam, U = np.linalg.eigh(0.5 * (S + S.T))
+            Ps.append(U.T.astype(np.float32))
+            lam2, U2 = np.linalg.eigh(0.5 * (Ms[h] + Ms[h].T))
+            U32[h] = U2[:, -32:].astype(np.float32)        # top-32 query directions
+            del Wh, X, Xc, C, S
+            gc.collect()
+        SG = {h: np.random.default_rng(7000 + h).standard_normal((32, 32)).astype(np.float32)
+              for h in range(NKV)}                            # QJL Gaussian signs
+        SGO = {h: np.linalg.qr(SG[h])[0].astype(np.float32)
+               for h in range(NKV)}                           # orthogonal for 2-bit recon
+
+        def tables(h):
+            Y = pr.K[h] @ Ps[h].T
+            mse = {}
+            for b in range(6):
+                if b == 0:
+                    mse[0] = Y.var(0).astype(np.float64)
+                else:
+                    L = fit_lev(Y, 1 << b, iters=6)
+                    mse[b] = ((Y - u_of(code_of(Y, L), L)) ** 2).mean(0).astype(np.float64)
+                    del L
+            lamd = np.diag(Ps[h].astype(np.float64) @ Ms[h] @ Ps[h].astype(np.float64).T)
+            del Y
+            return lamd, mse
+
+        lam_all, mse_all = [], []
+        for h in range(NKV):
+            lamd, mse = tables(h)
+            lam_all.append(lamd)
+            mse_all.append(mse)
+        lam = np.concatenate(lam_all)
+        mseA = np.stack([np.concatenate([mse_all[h][b] for h in range(NKV)])
+                         for b in range(6)])
+        idx = np.arange(NKV * NQ)
+
+        def base_arm(Bph):
+            Btot = Bph * NKV
+            bd = np.zeros(NKV * NQ, int)
+            cur = mseA[0].copy()
+            while bd.sum() < Btot:
+                nxt = np.minimum(bd + 1, 5)
+                gain = (cur - mseA[nxt, idx]) * lam
+                d = int(np.argmax(gain))
+                if gain[d] <= 1e-15:
+                    break
+                cur[d] = mseA[bd[d] + 1, d]
+                bd[d] += 1
+            Kl, tb = [], 0.0
+            for h in range(NKV):
+                b = bd[128 * h:128 * (h + 1)]
+                Y = pr.K[h] @ Ps[h].T
+                Uc = np.empty_like(Y)
+                for bb in np.unique(b):
+                    if bb == 0:
+                        Uc[:, b == 0] = np.broadcast_to(Y.mean(0)[b == 0][None, :],
+                                                        (Y.shape[0], int((b == 0).sum())))
+                    else:
+                        L = fit_lev(Y, 1 << bb, iters=6)
+                        Uc[:, b == bb] = u_of(code_of(Y, L), L)[:, b == bb]
+                        del L
+                Kl.append((Uc @ np.linalg.inv(Ps[h]).T).astype(np.float32))
+                tb += 2.0 * float((1 << b).sum()) / pr.nmax
+                del Y, Uc
+                gc.collect()
+            return Kl, Bph / 8.0 + tb / NKV, bd
+
+        def sketch_arm(Kl, kind, nb=2):
+            """kind 'qjl1' (m=32 signs, +2 B f16 norm) or 'rbq2' (32x2 bit, +2 B norm)."""
+            Kq = []
+            for h in range(NKV):
+                r = (pr.K[h].astype(np.float64) - Kl[h].astype(np.float64))
+                z = r @ U32[h]                       # (n,32) top-32 residual
+                n = np.linalg.norm(z, axis=1)
+                if nb == 1:                          # exact 1 B norm: u8, 0.4% steps
+                    nm = float(n.max())
+                    n = np.round(n / max(nm, 1e-30) * 255.0) / 255.0 * nm
+                zn = z / np.maximum(n, 1e-30)[:, None]
+                S = SG[h] if kind == "qjl1" else SGO[h]
+                y = zn @ S.T                         # rotated unit vector
+                if kind == "qjl1":
+                    sg = np.where(y >= 0, 1.0, -1.0).astype(np.float64)
+                    c = np.sqrt(np.pi / 2.0) / 32.0 * n[:, None] * sg
+                else:
+                    lev = fit_lev(y.astype(np.float32), 4, iters=10)
+                    yq = u_of(code_of(y.astype(np.float32), lev), lev).astype(np.float64)
+                    c = n[:, None] * yq
+                delta = (c @ S.astype(np.float64)) @ U32[h].T
+                Kq.append((Kl[h].astype(np.float64) + delta).astype(np.float32))
+                del r, z, n, zn, y, c, delta
+                gc.collect()
+            return Kq
+
+        def rec(tag, Kl, Vl, kb, vb, note=""):
+            e, c = pr.err(Kl, Vl)
+            s = pct(e[odd].ravel())
+            s_all = pct(e.ravel())
+            print(f"  {tag:<36} odd {s['mean']:7.3f}%  cos {np.mean(c[odd]):.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"| all {s_all['mean']:6.3f}  {kb+vb:6.2f} B  {note}", flush=True)
+            return dict(tag=tag, kb=kb, vb=vb, odd=s, all=s_all, cos=float(np.mean(c[odd])), note=note)
+
+        # score error at the failing key, base vs qjl (bias check)
+        def key_err(tag, Kl, t=85, hh=5, j=3581):
+            kv = hh // 3
+            s_true = pr.scale * (pr.Q[t, hh, :] @ pr.K[kv].T)
+            s_est = pr.scale * (pr.Q[t, hh, :] @ Kl[kv].T)
+            ds = float(s_true[j] - s_est[j]) / float(pr.scale)
+            print(f"    {tag}: score err at t{t}/h{hh}/key{j} = {ds:+.2f} q.K units "
+                  f"({float(pr.scale)*ds:+.3f} pts)", flush=True)
+
+        print("\n== QJL / RaBitQ K sketch, even fit / odd test ==")
+        rows = []
+        Kq4 = [q_blk32(pr.K[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        rows.append(rec("K q4 blk32 (reference)", Kq4, None, 72.0, 0.0))
+        rows.append(rec("K q4 blk32 + V25", Kq4, V25, 72.0, VB))
+
+        base = {}
+        for Bph in (360, 336, 384):
+            Kl, kb, bd = base_arm(Bph)
+            base[Bph] = (Kl, kb, bd)
+            rows.append(rec(f"K base {Bph//8}B only", Kl, None, kb, 0.0))
+            rows.append(rec(f"K base {Bph//8}B + V25", Kl, V25, kb, VB))
+            key_err(f"base {Bph//8}B", Kl)
+
+        # 1-bit QJL on 32 dims: +4 B signs +2 B f16 norm
+        for Bph in (384, 360):
+            Kl, kb, bd = base[Bph]
+            Kq = sketch_arm(Kl, "qjl1")
+            rows.append(rec(f"K {Bph//8}B + QJL1x32 (f16 norm)", Kq, None, kb + 6.0, 0.0,
+                            "bias check"))
+            rows.append(rec(f"K {Bph//8}B + QJL1x32 + V25", Kq, V25, kb + 6.0, VB))
+            key_err(f"base {Bph//8}B + QJL1", Kq)
+            np.savez(os.path.join(args.out, f"k_qjl1_{Bph//8}.npz"),
+                     K=np.stack(Kq).astype(np.float16))
+
+        # 2-bit RaBitQ variant: 32 dims x 2 bit = 8 B + 2 B norm
+        for Bph in (336, 384):
+            Kl, kb, bd = base[Bph]
+            Kq = sketch_arm(Kl, "rbq2")
+            rows.append(rec(f"K {Bph//8}B + RBQ2x32 (f16 norm)", Kq, None, kb + 10.0, 0.0))
+            rows.append(rec(f"K {Bph//8}B + RBQ2x32 + V25", Kq, V25, kb + 10.0, VB))
+            key_err(f"base {Bph//8}B + RBQ2", Kq)
+            np.savez(os.path.join(args.out, f"k_rbq2_{Bph//8}.npz"),
+                     K=np.stack(Kq).astype(np.float16))
+
+        # --- co-design: M eigenbasis base, sketch subspace = base channels 0..31
+        Ps_save, U32_save = Ps, U32
+        Ps = [np.linalg.eigh(0.5 * (Ms[h] + Ms[h].T))[1][:, ::-1].T.astype(np.float32)
+              for h in range(NKV)]
+        U32 = {h: Ps[h][:32].T.copy() for h in range(NKV)}
+        lam_all, mse_all = [], []
+        for h in range(NKV):
+            lamd, mse = tables(h)
+            lam_all.append(lamd)
+            mse_all.append(mse)
+        lam = np.concatenate(lam_all)
+        mseA = np.stack([np.concatenate([mse_all[h][b] for h in range(NKV)])
+                         for b in range(6)])
+        for Bph in (336, 360):
+            Kl, kb, bd = base_arm(Bph)
+            rows.append(rec(f"K Meig {Bph//8}B only", Kl, None, kb, 0.0))
+            Kq = sketch_arm(Kl, "rbq2")
+            rows.append(rec(f"K Meig {Bph//8}B + RBQ2x32", Kq, None, kb + 10.0, 0.0))
+            rows.append(rec(f"K Meig {Bph//8}B + RBQ2x32 + V25", Kq, V25, kb + 10.0, VB))
+            np.savez(os.path.join(args.out, f"k_meig_rbq2_{Bph//8}.npz"),
+                     K=np.stack(Kq).astype(np.float16))
+        Ps, U32 = Ps_save, U32_save
+
+        # --- learned sketch basis: top-32 of M^{1/2} E_r M^{1/2} (E_r = base residual cov)
+        for Bph in (336, 384):
+            Kl, kb, bd = base[Bph]
+            Ures = {}
+            for h in range(NKV):
+                r = (pr.K[h].astype(np.float64) - Kl[h].astype(np.float64))
+                Er = (r.T @ r) / r.shape[0]
+                M = Ms[h]
+                w, V = np.linalg.eigh(0.5 * (M + M.T))
+                Mh = (V * np.sqrt(np.clip(w, 0.0, None))) @ V.T
+                B = Mh @ Er @ Mh
+                lam, U = np.linalg.eigh(0.5 * (B + B.T))
+                Ures[h] = U[:, -32:].astype(np.float32)
+                if h == 0:
+                    frac = float(lam[-32:].sum() / lam.sum())
+                    print(f"    residual-basis top-32 captures {frac:.3f} of the score-error "
+                          f"variance (base {Bph//8}B)", flush=True)
+            U32_save = U32
+            U32 = Ures
+            Kq = sketch_arm(Kl, "rbq2")
+            rows.append(rec(f"K {Bph//8}B + RBQ2x32 (res basis)", Kq, None, kb + 10.0, 0.0))
+            rows.append(rec(f"K {Bph//8}B + RBQ2x32 resbasis + V25", Kq, V25, kb + 10.0, VB))
+            np.savez(os.path.join(args.out, f"k_rbq2res_{Bph//8}.npz"),
+                     K=np.stack(Kq).astype(np.float16))
+            U32 = U32_save
+
+        # --- u8 norm variants (9 B sketch: 8 B signs + 1 B norm) to fit <= 52 B
+        for Bph in (336, 360, 384):
+            Kl, kb, bd = base[Bph]
+            Kq = sketch_arm(Kl, "rbq2", nb=1)
+            rows.append(rec(f"K {Bph//8}B + RBQ2x32 u8norm", Kq, None, kb + 9.0, 0.0))
+            rows.append(rec(f"K {Bph//8}B + RBQ2x32 u8norm + V25", Kq, V25, kb + 9.0, VB))
+            np.savez(os.path.join(args.out, f"k_rbq2u8_{Bph//8}.npz"),
+                     K=np.stack(Kq).astype(np.float16))
+
+        # --- sketch-aware allocation: downweight base lambda on the U32 channels
+        # (the sketch multiplies their variance by 0.34^2; shift bits to the complement)
+        lam_sw, mse_sw = [], []
+        for h in range(NKV):
+            lamd, mse = tables(h)
+            ov = np.sum((Ps[h].astype(np.float64) @ U32[h].astype(np.float64)) ** 2, axis=1)
+            lam_sw.append(lamd * (1.0 - 0.884 * ov))
+            mse_sw.append(mse)
+        lam = np.concatenate(lam_sw)
+        mseA = np.stack([np.concatenate([mse_sw[h][b] for h in range(NKV)])
+                         for b in range(6)])
+        for Bph in (336, 360):
+            Kl, kb, bd = base_arm(Bph)
+            rows.append(rec(f"K {Bph//8}B swalloc only", Kl, None, kb, 0.0))
+            Kq = sketch_arm(Kl, "rbq2", nb=1)
+            rows.append(rec(f"K {Bph//8}B swalloc + RBQ2", Kq, None, kb + 9.0, 0.0))
+            rows.append(rec(f"K {Bph//8}B swalloc + RBQ2 + V25", Kq, V25, kb + 9.0, VB))
+            np.savez(os.path.join(args.out, f"k_swalloc_rbq2_{Bph//8}.npz"),
+                     K=np.stack(Kq).astype(np.float16))
+
+        with open(os.path.join(args.out, "qjl.csv"), "w") as fh:
+            fh.write("arm,k_bytes,v_bytes,total_bytes,odd_mean,odd_cos,odd_p90,odd_p99,"
+                     "odd_worst,all_mean,note\n")
+            for r in rows:
+                s = r["odd"]
+                fh.write("{},{:.3f},{:.3f},{:.3f},{:.5f},{:.7f},{:.5f},{:.5f},{:.5f},"
+                         "{:.5f},{}\n".format(
+                             r["tag"], r["kb"], r["vb"], r["kb"] + r["vb"], s["mean"],
+                             r["cos"], s["p90"], s["p99"], s["worst"], r["all"]["mean"],
+                             r["note"].replace(",", ";")))
+        print(f"\nwrote qjl.csv  [{time.time()-t0:.0f}s]")
+        return 0
+
     raise SystemExit(f"unknown stage {args.stage}")
 
 

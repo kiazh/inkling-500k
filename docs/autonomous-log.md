@@ -7701,3 +7701,20 @@ Agents: D Q/K cap audit, K-writer QJL 92 B, V40 dense container pack/design (new
 The 4/10 is main on the four-day-old srv30, two-pass. The fresh srv31 20Q is the discriminator:
 >=9/10 -> checkpoint state was the cause; 4/10 again -> the 500K path, next the stage-write
 engine-vs-llama.cpp diff at 16K. Raw: docs/qk-cap-audit.md, scripts/qk_cap_*.py, results/raw/qk-cap/.
+## Overnight - QJL/RaBitQ: first fully passing KV cell at 97.26 B (K 57.19 + V 40.06) [M]
+
+Mechanics: 1-bit QJL is unbiased (bias +0.04 at the failing key t85/h5 key 3581) but sigma 7.32
+q.K units -> K p99 33-48, worst 87-95: fails. 2-bit RaBitQ (orthogonal rotation + 4-level SQ +
+norm on the K base residual in the top-32 even-fit query directions) cuts that key's top-32 error
+**7x (14.39 -> 2.04 sigma, bias -1.47)** and K-only p99 by 8.9/11.0/11.7 points at 42/45/48 B.
+
+Cells (odd split):
+- 92 B (K 51.16 + V 40.06): 6.280 / 24.08 / 33.59 - mean pass, p99 fail +2.71, worst pass.
+- 94.24 B (K 54.18): 5.876 / 21.88 / 30.91 - p99 fail by **0.51**.
+- **97.26 B (K 57.19 + V 40.06): K-only 3.493 / 17.01 / 27.40; joint 5.509 / 12.50 / 20.36 /
+  27.33 - ALL PASS** (p99 1.01 under the 21.37 gate; worst 27.33 vs 42.99).
+Packing spec docs/kwriter.md 11.4: K 48 B base (per-head 407/399/376/387/417/339/392/355 bits) +
+9.02 B sketch, V 40 B 33233222 -> **3.45 GB at 500K (-1.67 GB), +32 MACs/score**, about -11 ms at
+153 GB/s -> **~21.7 tok/s [P]** on the measured token. The wall is the perpendicular residual
+(5.33 of 19.72 at the failing key, 27%, outside the 32-dim sketch); 57 B (3.56 bits/dim) is what
+the gate needs. swalloc worse (24.06/21.96 p99); KVQuant dense-and-sparse unattractive.
