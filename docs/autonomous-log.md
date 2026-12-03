@@ -6946,3 +6946,42 @@ smallest stock context that works on 16 GB is 4K. A 32K PPL needs a per-token NL
 
 Docs: docs/ptq-build.md. Raw: results/raw/ptq-build/ (ppl.tsv, ppl-*-*.log, census-*.json,
 splice-verify.txt). Models: models/inkling-ptq{B,C,Bn,Cn,An,A,H,F16}.gguf (gitignored).
+
+## Overnight (Dec 3-4) - spec exactness: the 4-row two-pass is bit-exact; the check harness was reversing the conv history; 97/256 remains from a 1e-5 residual [M]
+
+Pass 458.4 -> 299.3 ms after replacing the fused split-K rows4 attention with an exact
+4-query two-pass family (`attn_scores4`/`attn_stats4`/`attn_vsum4`/`attn_vsum4_reduce`):
+same per-row dot order, four rows per K/V decode, per-row causal sentinel at q0+t,
+per-row rel bias and tau, per-row sink.
+
+A/B on the same layer-0 buffers (`INKLING_SPEC_ATTN_AB`): the 4-row kernel's row 0 vs
+the m=1 two-pass, **max_abs 0.000e0, cos 1.000000000**. The kernel is bit-identical; the
+visit-0 stage diff shows dnorm, dq, dk, dv, dkc, dvr, dqc, drc, dsink all 0.00e0.
+
+The residual dattn 6.2e-6..1.05e-5 was traced to the QA harness, not the engine:
+`SpecHist::snapshot` stores the 3 conv-history slots reversed (slot 2 -> row 0 ...
+slot 0 -> row 2) while `restore` copied the stack forward, so the m=1 reference rows
+0..2 ran with a reversed 3-tap conv history (dkc/0 3.65, dvr/0 1.94; row 3, which does
+not read the history, was 0.00e0). `restore` is now the inverse of `snapshot`; dkc/dvr
+are 0.00e0 and dattn is 1e-5.
+
+The 1e-5 still flips MoE routes downstream: the 64-pass gate is **97/256 argmax
+mismatches** and logits max_abs ~10. Next test: the cached q4 K/V block at q0..q0+3
+(the one input not compared) or the batch append. Pass p50 **299.3 ms**; at 4
+tokens/pass that is 13.4 tok/s, below the m=1 14.6 - spec is not the 50 path until the
+pass is ~78 ms.
+
+Raw: results/raw/spec-verify/exact4.log, exact4b.log, ab2.log, stage6.log..stage9.log.
+
+## Overnight (Dec 3-4) - 50 path: AM is closed; the open KV lever is the union sweep [M/P]
+
+`docs/attn-matching.md` is a closed negative (AM 3-8x worse than pq88w at equal union;
+do not re-run). Cross-pass KV sharing halves the KV (4.66 -> 2.35 GB) but costs +6.26%
+PPL (gate +3%), and q8/q5 precision recovers <5% of the gap: the later passes read the
+wrong content, so bits cannot fix it.
+
+The still-open lever is per-query selection at a larger union. pq88w+tail measures
+4.41% output error at 11.34% union (3.07% for the per-query arm), and the KV read at
+11.34% is 0.581 GB vs 4.66 GB dense. The 5.5% point failed the 16K QA (20/30 vs dense
+24/30); the union was never swept. Launched `scripts/sel-qa-sweep.ps1`: same-seed 16K
+QA at dense, sel-frac 0.08/0.11/0.15/0.22 (q16d1, budget 32, seed 0x9e3779b97f4a7c15).
