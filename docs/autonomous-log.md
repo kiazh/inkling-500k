@@ -7160,3 +7160,15 @@ Floor: exact **85-100 ms**, realistic 90-100; 80 is below the measured-rate floo
 A=0.46 gives 14.6 tok/s (break-even with m=1); 40-50 tok/s needs A=2.2-3.0 and <=70-80 ms.
 First experiment: switch Attn4::dispatch to the fused split-K behind an env flag, add an
 A_ATTNS mask, run --spec-run 8 full/no-attn/no-SWA. Raw: results/raw/spec-kernel/report.md.
+## Overnight (Dec 3-4) - CPU cold-expert offload: capped at +0.5-1.1 ms; the measured marginal pin (-1.4 ms) is the real win [M/A]
+
+Subagent arithmetic: the decode is a strict serial recurrence, so cold experts cannot overlap
+with attention/dense; the only window is inside one FFN (107-164 us/visit), and the prize is
+the PCIe gather (2.4-3.9 ms). A CPU/PCIe split gives 65.5 -> 62.5-63.5 ms (15.75-16.0 tok/s,
++3.1-4.8%); pure offload is a regression below 12.6 GB/s; the router on CPU is +1.4 ms and all
+experts on CPU +70 ms. int8 requant is exact for every format (own block scale); the risk is
+summation order (the repo already measured a pure order change at 22/30 vs 24/30).
+The important finding: the **measured marginal pin cuts cold from 27.3 to 9.95 MB/token
+(-1.4 ms, identical answer ids) and has not landed**. After it the CPU track is worth only
+0.5-1.1 ms. The handoff must be a vkCmdWaitEvents in one submission (a naive per-visit
+submit+wait costs 1.4 ms plus a 3.9 ms/visit drain). Raw: results/raw/cpu-offload/report.md.
