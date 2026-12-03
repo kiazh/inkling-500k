@@ -7216,3 +7216,18 @@ The quality budget is ~0.7-1% (the pq selector at 4.4% failed QA 20/30), so 2-bi
 closed on this model. A vector codebook is the only remaining 2-bit shape (the WHT already
 decorrelates, so the gain is small); the real path past the q4 floor is **KV-QAT** (train the
 cache tolerance into the model) or an architecture with linear-attention prefix layers.
+## Overnight (Dec 3-4) - An loader: bytes win, not a speed win (0..-5 ms, central -1.4) [M/A]
+
+Tensor map from both GGUF headers: An differs in 120 IQ4_XS attention mats
+(`blk.*.attn_{q,k,v,output,gate}`, store 0.560 -> 0.331 GB, **1.1868 -> 0.6618 GB/token**)
+and 144 F16 loop-control mats (`blk.6..17.loop_*_ctrl_{down,gain,forget}`,
+**0.3397 -> 0.1699 GB/token**). IQ4_XS needs **no repack** (136 B = 34 u32; the head already
+uploads the GGUF bytes verbatim). `attn_output` is k=3072, so it needs its own GEMV variant
+(the head kernel hardcodes xs[2304]; `iq4xs_gemv.comp` is silently wrong for 12 blocks).
+Control is barrier-bound, so F16 buys ~0.5 ms, not 1.2.
+Honest delta: bytes -0.695 GB/token (2.811 -> 2.116) measured; **token time 0 to -5 ms,
+central -1.4**, because the IQ4_XS kernel measures 111 GB/s on the head vs ~211 GB/s for the
+Q8/Q6 GEMVs it replaces. The durable wins are the passing quality/byte point and 0.23 GB less
+VRAM. A 500K re-prefill is mandatory (~150 min); a 16K An prefill is 75 s and must not be
+graded on q16d1/srv30 (stale KV). Smallest patch ~150 LOC + 2 shaders. Raw:
+results/raw/an-loader/report.md.
