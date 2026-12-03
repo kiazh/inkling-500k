@@ -636,3 +636,23 @@ The 50 equation is unchanged: `tok/s = 320 * eff / bytes`; at 57 ms the token is
 multi-row GEMV, and (2) the cold weight path (135 GB/s ceiling, MLP probe in flight).
 Sparse KV is quality-green at 22% but **speed-negative in the current engine** (82 ms), so it is
 not a 50 lever until the read kernel is fixed.
+
+## Where we are, wake 4 (Dec 4) - the measured ladder and the open gates
+
+| | value | state |
+|---|---|---|
+| 500K token | **56-57 ms / 17.0 tok/s at 8.70 GB = 47.7%** | measured, unchanged |
+| KV cell | **97.26 B/key, 5.501 / 12.46 / 20.36 / 27.34** vs the 8.139/21.37/42.99 gate | measured (dump), CPU pack bit-exact, engine patch compiling |
+| KV bytes | 5.12 -> **3.46 GB (-1.66)** at 500K; 10.9 ms at 153 GB/s | [P] until the 16K QA + 500K token |
+| weights | probe's 250 GB/s was the 80 B padded layout; L68/L80 real bench built | bench queued; 135 is not the bank ceiling until L68 runs |
+| verify pass | merged to main (c3b4218, build 21.4 s O2); G1-G4 queued | source landed, no binary/gate yet |
+| quality | 500K dense **4/10** on the four-day-old srv30; qk_clip and bias **closed** | open: checkpoint state (srv31) and q4 KV (5.26%/visit) |
+| precision | B/C fail PPL (+3.39/+5.30); F16 control committed (0.170 GB, +0.05%) | opt-in, A/B queued |
+| card | srv31 prefill chunk 26/31 | 20Q QA -> bench -> merged build -> G1-G4 |
+
+The 50 equation at this state: 20 ms = **3.8 GB at 60%**, or the verify route 1.9 GB/token at
+250 GB/s = **7.6 ms of bytes** plus the m=4 dispatch cost. The KV cell removes the dense KV wall
+(5.12 -> 3.46); the verify pass's 3,560 dispatches at 84.1 us (52 ms needs 14.6) is now the
+largest open term on the 50 path, with the expert union (1.37 GB and 288 GEMVs removed) and the
+R4 shared-weight GEMV as the two mechanisms. Quality stays the product gate: the fresh 20Q at
+500K decides whether any of this ships.
