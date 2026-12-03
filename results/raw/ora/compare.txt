@@ -1,0 +1,236 @@
+files: census-local-iq2 (8.474 GB, 2.600 bpw, active 2.811 GB), ora-2.4bpw (7.752 GB, 2.379 bpw, active 2.724 GB), ora-2.6bpw (8.437 GB, 2.589 bpw, active 2.811 GB)
+
+per-class bytes and bits/weight
+class                         census-local-iq2                     ora-2.4bpw                     ora-2.6bpw
+attn.q              130MB  6.44b    288/tok     130MB  6.44b    288/tok     130MB  6.44b    288/tok
+attn.k               51MB  7.47b    107/tok      51MB  7.47b    107/tok      51MB  7.47b    107/tok
+attn.v               54MB  8.01b    113/tok      54MB  8.01b    113/tok      54MB  8.01b    113/tok
+attn.output         158MB  7.79b    330/tok     158MB  7.79b    330/tok     158MB  7.79b    330/tok
+attn.gate           143MB  7.06b    299/tok     143MB  7.06b    299/tok     143MB  7.06b    299/tok
+control             108MB 32.00b    325/tok     108MB 32.00b    325/tok     108MB 32.00b    325/tok
+dense_ffn            28MB 32.00b     57/tok      28MB 32.00b     57/tok      28MB 32.00b     57/tok
+experts.gate_up    4091MB  2.10b    519/tok    3949MB  2.03b    505/tok    4055MB  2.09b    519/tok
+experts.down       2825MB  2.91b    359/tok    2278MB  2.34b    290/tok    2825MB  2.91b    359/tok
+head                235MB  4.25b    235/tok     235MB  4.25b    235/tok     235MB  4.25b    235/tok
+embed               235MB  4.25b      0/tok     235MB  4.25b      0/tok     235MB  4.25b      0/tok
+norm                  0MB 32.00b      0/tok       0MB 32.00b      0/tok       0MB 32.00b      0/tok
+other                24MB  8.55b     50/tok      24MB  8.55b     50/tok      24MB  8.55b     50/tok
+TOTAL              8082MB  2.60b   2681/tok    7393MB  2.38b   2598/tok    8046MB  2.59b   2681/tok
+
+bpw delta vs baseline (positive = more bits)
+class           ora-2.4bpw ora-2.6bpw
+attn.q               +0.00      +0.00
+attn.k               +0.00      +0.00
+attn.v               +0.00      +0.00
+attn.output          +0.00      +0.00
+attn.gate            +0.00      +0.00
+control              +0.00      +0.00
+dense_ffn            +0.00      +0.00
+experts.gate_up      -0.07      -0.02
+experts.down         -0.56      -0.00
+head                 +0.00      +0.00
+embed                +0.00      +0.00
+norm                 +0.00      +0.00
+other                +0.00      +0.00
+
+=== format changes: census-local-iq2 -> ora-2.4bpw ===
+  NVFP4     -> Q2_0         6 tensors
+  IQ2_S     -> IQ2_XXS      5 tensors
+  IQ1_S     -> IQ2_XXS      3 tensors
+  IQ2_XS    -> IQ2_XXS      3 tensors
+    blk.0.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.0.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.1.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.1.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.2.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.2.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.3.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.3.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.3.ffn_gate_up_exps.weight                IQ1_S     -> IQ2_XXS
+    blk.4.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.4.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.4.ffn_gate_up_exps.weight                IQ1_S     -> IQ2_XXS
+    blk.5.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.5.ffn_down_exps.weight                   NVFP4     -> Q2_0
+    blk.5.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.6.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.6.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.6.ffn_gate_up_exps.weight                IQ1_S     -> IQ2_XXS
+    blk.7.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.7.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.8.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.8.ffn_down_exps.weight                   NVFP4     -> Q2_0
+    blk.8.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.9.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.10.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.10.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.11.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.11.ffn_down_exps.weight                  NVFP4     -> Q2_0
+    blk.11.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.12.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.12.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.13.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.13.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.14.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.14.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.15.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.15.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.15.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_XXS
+    blk.16.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.16.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.16.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.17.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.17.ffn_down_exps.weight                  NVFP4     -> Q2_0
+    blk.17.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.17.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_XXS
+    blk.18.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.18.ffn_down_exps.weight                  NVFP4     -> Q2_0
+    blk.18.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.19.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.19.ffn_down_exps.weight                  NVFP4     -> Q2_0
+    blk.19.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.19.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.20.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.21.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.22.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_XXS
+    blk.23.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+  (56 tensor changes)
+
+=== format changes: census-local-iq2 -> ora-2.6bpw ===
+  IQ2_XS    -> IQ2_XXS      4 tensors
+  IQ2_S     -> IQ2_XXS      4 tensors
+  IQ1_S     -> IQ1_M        3 tensors
+  IQ1_S     -> IQ2_XXS      3 tensors
+  IQ2_XS    -> IQ2_S        2 tensors
+    blk.0.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.0.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.0.ffn_gate_up_exps.weight                IQ1_S     -> IQ1_M
+    blk.1.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.1.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.1.ffn_gate_up_exps.weight                IQ1_S     -> IQ1_M
+    blk.2.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.2.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.2.ffn_gate_up_exps.weight                IQ1_S     -> IQ1_M
+    blk.3.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.3.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.3.ffn_gate_up_exps.weight                IQ1_S     -> IQ2_XXS
+    blk.4.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.4.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.4.ffn_gate_up_exps.weight                IQ1_S     -> IQ2_XXS
+    blk.5.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.6.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.6.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.6.ffn_gate_up_exps.weight                IQ1_S     -> IQ2_XXS
+    blk.7.ffn_down_exps.scale                    F32       -> DROPPED
+    blk.7.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.8.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.9.ffn_gate_up_exps.scale                 F32       -> DROPPED
+    blk.9.ffn_gate_up_exps.weight                IQ2_XS    -> IQ2_XXS
+    blk.10.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.10.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.10.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_XXS
+    blk.11.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.11.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_XXS
+    blk.12.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.12.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.13.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.13.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.14.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.14.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.15.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.15.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.15.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_S
+    blk.16.ffn_down_exps.scale                   F32       -> DROPPED
+    blk.16.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.17.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.17.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_S
+    blk.18.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.19.ffn_gate_up_exps.scale                F32       -> DROPPED
+    blk.19.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.20.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.21.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+    blk.22.ffn_gate_up_exps.weight               IQ2_XS    -> IQ2_XXS
+    blk.23.ffn_gate_up_exps.weight               IQ2_S     -> IQ2_XXS
+  (49 tensor changes)
+
+=== per-layer expert format: census-local-iq2 ===
+  blk   gate_up      down             attn q/k/v/o/gate
+    0     IQ1_S      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+    1     IQ1_S      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    2     IQ1_S      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    3     IQ1_S      Q2_0      Q5_K/Q8_0/Q8_0/Q8_0/Q8_0
+    4     IQ1_S      Q2_0      Q6_K/Q6_K/Q8_0/Q8_0/Q8_0
+    5   IQ2_XXS     NVFP4      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    6     IQ1_S      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    7   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    8   IQ2_XXS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    9    IQ2_XS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   10    IQ2_XS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   11    IQ2_XS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   12   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q6_K
+   13   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   14   IQ2_XXS      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+   15    IQ2_XS      Q2_0      Q6_K/Q6_K/Q8_0/Q8_0/Q6_K
+   16     IQ2_S      Q2_0      Q5_K/Q6_K/Q8_0/Q8_0/Q6_K
+   17    IQ2_XS     NVFP4      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+   18   IQ2_XXS     NVFP4      Q4_K/Q5_K/Q8_0/Q6_K/Q5_K
+   19     IQ2_S     NVFP4      Q4_K/Q5_K/Q6_K/Q5_K/Q4_K
+   20     IQ2_S      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   21     IQ2_S      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   22    IQ2_XS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   23     IQ2_S      Q2_0      Q4_K/Q5_K/Q5_K/Q5_K/Q4_K
+
+=== per-layer expert format: ora-2.4bpw ===
+  blk   gate_up      down             attn q/k/v/o/gate
+    0     IQ1_S      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+    1     IQ1_S      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    2     IQ1_S      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    3   IQ2_XXS      Q2_0      Q5_K/Q8_0/Q8_0/Q8_0/Q8_0
+    4   IQ2_XXS      Q2_0      Q6_K/Q6_K/Q8_0/Q8_0/Q8_0
+    5   IQ2_XXS      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    6   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    7   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    8   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    9    IQ2_XS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   10    IQ2_XS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   11    IQ2_XS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   12   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q6_K
+   13   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   14   IQ2_XXS      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+   15   IQ2_XXS      Q2_0      Q6_K/Q6_K/Q8_0/Q8_0/Q6_K
+   16   IQ2_XXS      Q2_0      Q5_K/Q6_K/Q8_0/Q8_0/Q6_K
+   17   IQ2_XXS      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+   18   IQ2_XXS      Q2_0      Q4_K/Q5_K/Q8_0/Q6_K/Q5_K
+   19   IQ2_XXS      Q2_0      Q4_K/Q5_K/Q6_K/Q5_K/Q4_K
+   20   IQ2_XXS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   21   IQ2_XXS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   22   IQ2_XXS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   23   IQ2_XXS      Q2_0      Q4_K/Q5_K/Q5_K/Q5_K/Q4_K
+
+=== per-layer expert format: ora-2.6bpw ===
+  blk   gate_up      down             attn q/k/v/o/gate
+    0     IQ1_M      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+    1     IQ1_M      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    2     IQ1_M      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    3   IQ2_XXS      Q2_0      Q5_K/Q8_0/Q8_0/Q8_0/Q8_0
+    4   IQ2_XXS      Q2_0      Q6_K/Q6_K/Q8_0/Q8_0/Q8_0
+    5   IQ2_XXS     NVFP4      Q6_K/Q8_0/Q8_0/Q8_0/Q8_0
+    6   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    7   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    8   IQ2_XXS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+    9   IQ2_XXS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   10   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   11   IQ2_XXS     NVFP4      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   12   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q6_K
+   13   IQ2_XXS      Q2_0      Q8_0/Q8_0/Q8_0/Q8_0/Q8_0
+   14   IQ2_XXS      Q2_0      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+   15     IQ2_S      Q2_0      Q6_K/Q6_K/Q8_0/Q8_0/Q6_K
+   16     IQ2_S      Q2_0      Q5_K/Q6_K/Q8_0/Q8_0/Q6_K
+   17     IQ2_S     NVFP4      Q6_K/Q8_0/Q8_0/Q8_0/Q6_K
+   18   IQ2_XXS     NVFP4      Q4_K/Q5_K/Q8_0/Q6_K/Q5_K
+   19   IQ2_XXS     NVFP4      Q4_K/Q5_K/Q6_K/Q5_K/Q4_K
+   20   IQ2_XXS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   21   IQ2_XXS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   22   IQ2_XXS      Q2_0   IQ3_XXS/Q4_K/Q5_K/Q5_K/Q4_K
+   23   IQ2_XXS      Q2_0      Q4_K/Q5_K/Q5_K/Q5_K/Q4_K
+

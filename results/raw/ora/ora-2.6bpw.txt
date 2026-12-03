@@ -1,0 +1,81 @@
+target: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF/resolve/main/Inkling-2-Mini-Ora-2.6bpw.gguf
+remote size: 8.449 GB (8449059776 bytes)
+gguf v3  tensors=711  kv=59  align=32  header_end=11977912  data_start=11977920
+range: 1 request(s), 32.0 MiB pulled
+params: 26.07B stored, 4.915B token-active
+file bpw (weights): 2.589   active bpw: 4.575
+
+architecture:
+  general.architecture = inkling2_loop
+  inkling2_loop.activation.situ_beta = 4.0
+  inkling2_loop.activation.situ_linear_beta = 25.0
+  inkling2_loop.attention.head_count = [24 items] [24, 24, 24, 24, 24, 24, 24, 24]...
+  inkling2_loop.attention.head_count_kv = [24 items] [8, 8, 8, 8, 8, 8, 8, 8]...
+  inkling2_loop.attention.key_length = 128
+  inkling2_loop.attention.key_length_swa = 128
+  inkling2_loop.attention.layer_norm_rms_epsilon = 9.999999974752427e-07
+  inkling2_loop.attention.log_scale_alpha = 0.10000000149011612
+  inkling2_loop.attention.log_scale_floor = 8192
+  inkling2_loop.attention.qk_clip = 22.627416610717773
+  inkling2_loop.attention.relative_clip = 8.0
+  inkling2_loop.attention.relative_extent = 1024
+  inkling2_loop.attention.relative_length = 16
+  inkling2_loop.attention.sliding_window = 1024
+  inkling2_loop.attention.sliding_window_pattern = [24 items] [True, True, True, True, True, False, True, True]...
+  inkling2_loop.attention.value_length = 128
+  inkling2_loop.attention.value_length_swa = 128
+  inkling2_loop.attn_res.block_size = 6
+  inkling2_loop.block_count = 24
+  inkling2_loop.context_length = 1048576
+  inkling2_loop.embedding_length = 2304
+  inkling2_loop.expert_count = 128
+  inkling2_loop.expert_feed_forward_length = 1152
+  inkling2_loop.expert_used_count = 8
+  inkling2_loop.expert_weights_scale = 8.0
+  inkling2_loop.feed_forward_length = 1152
+  inkling2_loop.final_logit_softcapping = 30.0
+  inkling2_loop.loop.count = 3
+  inkling2_loop.loop.end = 18
+  inkling2_loop.loop.gate_rank = 64
+  inkling2_loop.loop.start = 6
+  inkling2_loop.loop.varying = False
+  inkling2_loop.rope.dimension_count = 0
+  inkling2_loop.shortconv.l_cache = 4
+  inkling2_loop.vocab_size = 201024
+  inkling2_loop.vocab_size_unpadded = 200058
+
+class                   params B  store MB    bpw  MB/token   share
+attn.q                      0.17     130.4   6.44     288.0   10.7%
+attn.k                      0.06      50.8   7.47     107.0    4.0%
+attn.v                      0.06      54.4   8.01     112.8    4.2%
+attn.output                 0.17     157.8   7.79     330.0   12.3%
+attn.gate                   0.17     142.9   7.06     298.7   11.1%
+control                     0.03     108.4  32.00     325.3   12.1%
+dense_ffn                   0.01      28.3  32.00      56.5    2.1%
+norm                        0.00       0.2  32.00       0.4    0.0%
+experts.gate_up            16.31    4055.1   2.09     519.2   19.4%
+experts.down                8.15    2824.9   2.91     358.8   13.4%
+head                        0.46     234.7   4.25     234.7    8.8%
+embed                       0.46     234.7   4.25       0.0    0.0%
+other                       0.02      23.7   8.55      49.6    1.9%
+TOTAL                      26.07    8046.2   2.59    2680.8  100.0%
+
+visit model: loop layers 6-18 x3, experts 8/128
+ACTIVE bytes/token = 2.811 GB
+
+type histogram:
+  IQ2_XXS    params= 12.231B bytes=  3007.1 MiB eff_bpw= 2.06
+  Q2_0       params=  5.776B bytes=  1549.1 MiB eff_bpw= 2.25
+  NVFP4      params=  2.378B bytes=  1275.8 MiB eff_bpw= 4.50
+  IQ2_S      params=  2.038B bytes=   622.7 MiB eff_bpw= 2.56
+  IQ4_XS     params=  0.926B bytes=   469.3 MiB eff_bpw= 4.25
+  IQ1_M      params=  2.038B bytes=   425.2 MiB eff_bpw= 1.75
+  Q8_0       params=  0.361B bytes=   365.5 MiB eff_bpw= 8.50
+  F32        params=  0.037B bytes=   140.7 MiB eff_bpw=32.00
+  Q6_K       params=  0.122B bytes=    95.3 MiB eff_bpw= 6.56
+  Q5_K       params=  0.074B bytes=    48.5 MiB eff_bpw= 5.50
+  Q4_K       params=  0.066B bytes=    35.6 MiB eff_bpw= 4.50
+  IQ3_XXS    params=  0.021B bytes=     7.8 MiB eff_bpw= 3.06
+  BF16       params=  0.002B bytes=     3.7 MiB eff_bpw=16.00
+
+wrote results/raw/ora/ora-2.6bpw.json

@@ -1,0 +1,31 @@
+class                         ours (IQ2_XXS)                   Ora 2.4bpw                   Ora 2.6bpw
+                      bpw   MB/tok   %share       bpw   MB/tok   %share       bpw   MB/tok   %share
+attn                7.21   1136.4   42.4%     7.21   1136.4   43.7%     7.21   1136.4   42.4%
+control            32.00    325.3   12.1%    32.00    325.3   12.5%    32.00    325.3   12.1%
+dense FFN          32.00     56.5    2.1%    32.00     56.5    2.2%    32.00     56.5    2.1%
+experts gate_up     2.10    518.9   19.4%     2.03    505.0   19.4%     2.09    519.2   19.4%
+experts down        2.91    358.8   13.4%     2.34    290.5   11.2%     2.91    358.8   13.4%
+head                4.25    234.7    8.8%     4.25    234.7    9.0%     4.25    234.7    8.8%
+embed               4.25      0.0    0.0%     4.25      0.0    0.0%     4.25      0.0    0.0%
+TOTAL                2.60   2680.5   100%      2.38   2598.2   100%      2.59   2680.8   100%
+
+active GB/token: ours 2.8107  o24 2.7245  o26 2.8111
+store  GB     : ours 8.4743  o24 7.7523  o26 8.4371
+
+2.4 -> 2.6 changes (15):
+    -20.2 MB  blk.10.ffn_gate_up_exps.weight     IQ2_XS   -> IQ2_XXS 
+    -20.2 MB  blk.11.ffn_gate_up_exps.weight     IQ2_XS   -> IQ2_XXS 
+    -20.2 MB  blk.9.ffn_gate_up_exps.weight      IQ2_XS   -> IQ2_XXS 
+    +15.2 MB  blk.0.ffn_gate_up_exps.weight      IQ1_S    -> IQ1_M   
+    +15.2 MB  blk.1.ffn_gate_up_exps.weight      IQ1_S    -> IQ1_M   
+    +15.2 MB  blk.2.ffn_gate_up_exps.weight      IQ1_S    -> IQ1_M   
+    +40.5 MB  blk.15.ffn_gate_up_exps.weight     IQ2_XXS  -> IQ2_S   
+    +40.5 MB  blk.16.ffn_gate_up_exps.weight     IQ2_XXS  -> IQ2_S   
+    +40.5 MB  blk.17.ffn_gate_up_exps.weight     IQ2_XXS  -> IQ2_S   
+    +91.1 MB  blk.11.ffn_down_exps.weight        Q2_0     -> NVFP4   
+    +91.1 MB  blk.17.ffn_down_exps.weight        Q2_0     -> NVFP4   
+    +91.1 MB  blk.18.ffn_down_exps.weight        Q2_0     -> NVFP4   
+    +91.1 MB  blk.19.ffn_down_exps.weight        Q2_0     -> NVFP4   
+    +91.1 MB  blk.5.ffn_down_exps.weight         Q2_0     -> NVFP4   
+    +91.1 MB  blk.8.ffn_down_exps.weight         Q2_0     -> NVFP4   
+  sum +653.1 MB
