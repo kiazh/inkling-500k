@@ -294,16 +294,133 @@ fn unrot_all(vrot: &[f32], rot: &[Vec<f32>], nmax: usize) -> Vec<f32> {
     out
 }
 
+// Append this before fn main in v3-test.rs
+fn check_v3(path: &Path, f32_path: Option<&Path>, dump_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let b = std::fs::read(path)?;
+    if b.len() < 32 || &b[0..8] != b"V3KV0001" { panic!("{}: not a v3 file", path.display()); }
+    let u = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+    let n_keys = u(16);
+    let keycap = u(20);
+    let noff = u(24);
+    let blob_bytes = u(28);
+    let blob = &b[32..32 + blob_bytes];
+    let vrows = &b[32 + blob_bytes..];
+    assert_eq!(vrows.len(), NKV * n_keys * V3_ROW);
+    let r16 = |o: usize| f16_to_f32(u16::from_le_bytes([blob[o], blob[o + 1]]));
+    let mut fits = Vec::new();
+    let mut vrot = vec![0.0f32; NKV * n_keys * D];
+    for h in 0..NKV {
+        let so = h * SIDE_HEAD_BYTES;
+        let mut r = vec![0.0f32; D * D];
+        for i in 0..D * D { r[i] = r16(so + i * 2); }
+        let mut base = vec![[0.0f32; 4]; D];
+        for d in 0..D { for k in 0..4 { base[d][k] = r16(so + 32768 + d * 8 + k * 2); } }
+        let mut mask = [0u32; 4];
+        for w in 0..4 {
+            mask[w] = u32::from_le_bytes(blob[so + 33792 + w * 4..so + 33792 + w * 4 + 4].try_into().unwrap());
+        }
+        let mut plane = vec![[0.0f32; 4]; V3_PLANE_M];
+        for i in 0..V3_PLANE_M { for k in 0..4 { plane[i][k] = r16(so + 33808 + i * 8 + k * 2); } }
+        let mut key = vec![[0.0f32; 4]; D];
+        for d in 0..D { for k in 0..4 { key[d][k] = r16(so + 34320 + d * 8 + k * 2); } }
+        let hdr = so + 35344;
+        let n_sel = u32::from_le_bytes(blob[hdr + 4..hdr + 8].try_into().unwrap()) as usize;
+        let keybase = u32::from_le_bytes(blob[hdr + 8..hdr + 12].try_into().unwrap()) as usize;
+        let offbase = u32::from_le_bytes(blob[hdr + 12..hdr + 16].try_into().unwrap()) as usize;
+        // rows
+        for j in 0..n_keys {
+            let row = &vrows[(h * n_keys + j) * V3_ROW..(h * n_keys + j) * V3_ROW + V3_ROW];
+            let y = &mut vrot[(h * n_keys + j) * D..(h * n_keys + j) * D + D];
+            for d in 0..D {
+                let byte = row[d / 4];
+                y[d] = base[d][((byte >> (2 * (d % 4))) & 3) as usize];
+                if ((mask[d / 32] >> (d % 32)) & 1) != 0 {
+                    let idx = plane_rank(&mask, d);
+                    let pb = row[32 + idx / 4];
+                    y[d] += plane[idx][((pb >> (2 * (idx % 4))) & 3) as usize];
+                }
+            }
+        }
+        // sparse key plane
+        let koff = SIDE_U32 * 4 + keybase * 4;
+        let poff = (SIDE_U32 + 8 * keycap + 8 * noff) * 4 + keybase * 32;
+        for i in 0..n_sel {
+            let k = u32::from_le_bytes(blob[koff + i * 4..koff + i * 4 + 4].try_into().unwrap()) as usize;
+            if k >= n_keys { continue; }
+            let prow = &blob[poff + i * 32..poff + i * 32 + 32];
+            let y = &mut vrot[(h * n_keys + k) * D..(h * n_keys + k) * D + D];
+            for d in 0..D {
+                let pb = prow[d / 4];
+                y[d] += key[d][((pb >> (2 * (d % 4))) & 3) as usize];
+            }
+        }
+        fits.push(r);
+        eprintln!("head {h}: n_keys {n_keys} n_sel {n_sel} keycap {keycap} noff {noff}");
+    }
+    if let Some(fp) = f32_path {
+        let f = std::fs::read(fp)?;
+        assert_eq!(&f[0..8], b"V3F32001");
+        let g = |o: usize| u32::from_le_bytes(f[o..o + 4].try_into().unwrap()) as usize;
+        let nf = g(16);
+        
+        let n = nf.min(n_keys);
+        let mut num = 0.0f64;
+        let mut den = 0.0f64;
+        for h in 0..NKV {
+            let y: Vec<f64> = vrot[h * n_keys * D..h * n_keys * D + n * D]
+                .iter().map(|&x| x as f64).collect();
+            let x = unrotate(&y, n, &fits[h]);
+            for j in 0..n {
+                for d in 0..D {
+                    let o = 40 + (h * nf + j) * 128 * 4 + d * 4;
+                    let src = f32::from_le_bytes(f[o..o + 4].try_into().unwrap()) as f64;
+                    let d0 = x[j * D + d] as f64 - src;
+                    num += d0 * d0;
+                    den += src * src;
+                }
+            }
+        }
+        eprintln!("V3 vs f32 capture: relative Frobenius {:.5} (n={n})", (num / den).sqrt());
+    }
+    // attention on the layer-5 dump
+    let d = load_dump(dump_dir);
+    let n = d.nmax.min(n_keys);
+    let mut vd = vec![0.0f32; NKV * n * D];
+    for h in 0..NKV { vd[h * n * D..(h + 1) * n * D].copy_from_slice(&vrot[h * n_keys * D..h * n_keys * D + n * D]); }
+    let dense = attn_pass(&d, &d.k, &d.v, None);
+    let kq4 = q_blk32(&d.k, d.nmax, 4);
+    let outv = attn_pass(&d, &d.k, &vd, Some(&fits));
+    let (ev, cv) = metrics(&outv, &dense);
+    let sv = summ(&ev, &cv);
+    let outj = attn_pass(&d, &kq4, &vd, Some(&fits));
+    let (ej, cj) = metrics(&outj, &dense);
+    let sj = summ(&ej, &cj);
+    eprintln!("V3 file {}: {} keys", path.display(), n_keys);
+    eprintln!("  V only : mean {:.3}%  p99 {:.3}  worst {:.3} (t{},h{})",
+        100.0 * sv.mean, sv.p99, sv.worst, sv.worst_t, sv.worst_h);
+    eprintln!("  JOINT  : mean {:.4}%  cos {:.7}  p90 {:.3}  p99 {:.3}  worst {:.3} (t{},h{})",
+        100.0 * sj.mean, sj.cos, sj.p90, sj.p99, sj.worst, sj.worst_t, sj.worst_h);
+    Ok(())
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut dump_dir = PathBuf::from("../results/raw/kv16-16k/dump");
     let mut out_dir = PathBuf::from("../results/raw/v3-build");
+    let mut check = None;
+    let mut f32p = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--dump" => dump_dir = PathBuf::from(args.next().unwrap()),
             "--out" => out_dir = PathBuf::from(args.next().unwrap()),
+            "--check-v3" => check = Some(PathBuf::from(args.next().unwrap())),
+            "--f32" => f32p = Some(PathBuf::from(args.next().unwrap())),
             _ => panic!("unknown arg {a}"),
         }
+    }
+    if let Some(c) = check {
+        check_v3(&c, f32p.as_deref(), &dump_dir).unwrap();
+        return;
     }
     fs::create_dir_all(&out_dir).unwrap();
     let mut log = String::new();
@@ -317,9 +434,12 @@ fn main() {
         d.idx.iter().min().unwrap(), d.idx.iter().max().unwrap());
 
     let dense = attn_pass(&d, &d.k, &d.v, None);
-    say!("dense reference: rms|out| {:.4}  [{:.1}s]",
-        (dense.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>() / dense.len() as f64).sqrt(),
-        t0.elapsed().as_secs_f64());
+    let dense_rms = (dense.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>() / dense.len() as f64).sqrt();
+    say!("dense reference: rms|out| {:.4}  [{:.1}s]", dense_rms, t0.elapsed().as_secs_f64());
+    if (dense_rms - 0.6487).abs() > 5e-4 {
+        say!("  WARN: dense rms {:.4} != probe 0.6487; the harness is not reproducing the dump",
+            dense_rms);
+    }
 
     let kq4 = q_blk32(&d.k, d.nmax, 4);
     let vq4 = q_blk32(&d.v, d.nmax, 4);
@@ -329,6 +449,12 @@ fn main() {
     say!("q4 joint: mean {:.4}%  cos {:.7}  p90 {:.3}  p99 {:.3}  worst {:.3} (t{},h{})",
         100.0 * s0.mean, s0.cos, s0.p90, s0.p99, s0.worst, s0.worst_t, s0.worst_h);
     say!("  (published 8.1395 / 0.9966217 / 13.291 / 21.374 / 42.990 (62,11))");
+    if (100.0 * s0.mean - 8.1395).abs() > 0.02
+        || (s0.worst - 42.990).abs() > 0.02
+        || (s0.worst_t, s0.worst_h) != (62, 11)
+    {
+        say!("  WARN: q4 control does not reproduce the probe; stop and fix the harness");
+    }
 
     let fit_idx: Vec<usize> = (0..d.nmax).step_by(8).collect();
     let mut v3 = Vec::new(); // (label, rotated basis rows, rotation)

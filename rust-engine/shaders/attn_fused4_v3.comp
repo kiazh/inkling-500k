@@ -36,6 +36,7 @@ layout(push_constant) uniform Pc {
     uint key_base_abs;
     uint v3_keycap;
     uint v3_noff;
+    uint window;      // 0 global, 1 SWA ring slots
 } p;
 
 const uint BLK = 128u;
@@ -142,6 +143,7 @@ void main() {
     uint bbyte = dim0 / 4u;
     uint bword = bbyte / 4u;
     uint bsh = 8u * (bbyte & 3u);
+    uint cshift = 2u * (dim0 & 3u);
     uint bm0 = sd[hbase + 8448u];
     uint bm1 = sd[hbase + 8449u];
     uint bm2 = sd[hbase + 8450u];
@@ -183,8 +185,16 @@ void main() {
     uint abs0 = p.key_base_abs + start;
     uint abs1 = p.key_base_abs + end;
     uint oo = SIDE_U32 + 8u * p.v3_keycap + offbase;
-    uint lo = sd[oo + abs0 / SUB];
-    uint hi = min(sd[oo + (abs1 - 1u) / SUB + 1u], lo + WSEL);
+    uint lo, hi;
+    if (p.window == 0u) {
+        lo = sd[oo + abs0 / SUB];
+        hi = sd[oo + (abs1 - 1u) / SUB + 1u];
+    } else {
+        lo = 0u;
+        hi = sd[oo + p.v3_noff - 1u];
+    }
+    hi = min(hi, lo + WSEL);
+    uint slot0 = p.key_base_abs % p.max_keys;
     uint plo_all = SIDE_U32 + 8u * p.v3_keycap + 8u * p.v3_noff;
     uint wsel_base = (kv * p.n_chunks + chunk) * (WSEL * 3u);
 
@@ -263,7 +273,8 @@ void main() {
         // the final max.  Binary search in the chunk's sorted list is ~7 steps.
         if (p.mode != 2u) {
             if (k1 < end) {
-                uint ka1 = p.key_base_abs + k1;
+                uint ka1 = (p.window == 0u) ? (p.key_base_abs + k1)
+                    : ((slot0 + k1) % p.max_keys);
                 uint a = lo, b = hi;
                 while (a < b) {
                     uint mid = (a + b) / 2u;
@@ -275,7 +286,8 @@ void main() {
                 }
             }
             if (k2 < end) {
-                uint ka2 = p.key_base_abs + k2;
+                uint ka2 = (p.window == 0u) ? (p.key_base_abs + k2)
+                    : ((slot0 + k2) % p.max_keys);
                 uint a = lo, b = hi;
                 while (a < b) {
                     uint mid = (a + b) / 2u;
@@ -297,8 +309,9 @@ void main() {
                 uint va = addr[r];
                 uint wb = v[va + bword];
                 uint byte = (wb >> bsh) & 0xFFu;
-                float v0 = ((byte & 3u) == 0u) ? bv00 : (((byte & 3u) == 1u) ? bv01 : (((byte & 3u) == 2u) ? bv02 : bv03));
-                uint c1 = (byte >> 2u) & 3u;
+                uint c0 = (byte >> cshift) & 3u;
+                float v0 = (c0 == 0u) ? bv00 : ((c0 == 1u) ? bv01 : ((c0 == 2u) ? bv02 : bv03));
+                uint c1 = (byte >> (cshift + 2u)) & 3u;
                 float v1 = (c1 == 0u) ? bv10 : ((c1 == 1u) ? bv11 : ((c1 == 2u) ? bv12 : bv13));
                 if (sel0) {
                     uint pb = (v[va + pw0] >> (8u * ((idx0 >> 2u) & 3u))) & 0xFFu;
@@ -320,8 +333,9 @@ void main() {
             uint va = vbase + (k0 + u) * 12u;
             uint wb = v[va + bword];
             uint byte = (wb >> bsh) & 0xFFu;
-            float v0 = ((byte & 3u) == 0u) ? bv00 : (((byte & 3u) == 1u) ? bv01 : (((byte & 3u) == 2u) ? bv02 : bv03));
-            uint c1 = (byte >> 2u) & 3u;
+            uint c0 = (byte >> cshift) & 3u;
+            float v0 = (c0 == 0u) ? bv00 : ((c0 == 1u) ? bv01 : ((c0 == 2u) ? bv02 : bv03));
+            uint c1 = (byte >> (cshift + 2u)) & 3u;
             float v1 = (c1 == 0u) ? bv10 : ((c1 == 1u) ? bv11 : ((c1 == 2u) ? bv12 : bv13));
             if (sel0) {
                 uint pb = (v[va + pw0] >> (8u * ((idx0 >> 2u) & 3u))) & 0xFFu;
@@ -353,8 +367,8 @@ void main() {
             uint prow = plo_all + (keybase + lo + s) * 8u;
             uint wb = sd[prow + bword];
             uint byte = (wb >> bsh) & 0xFFu;
-            float k0v = lut4(sd[kl0], sd[kl0 + 1u], byte & 3u);
-            float k1v = lut4(sd[kl1], sd[kl1 + 1u], (byte >> 2u) & 3u);
+            float k0v = lut4(sd[kl0], sd[kl0 + 1u], (byte >> cshift) & 3u);
+            float k1v = lut4(sd[kl1], sd[kl1 + 1u], (byte >> (cshift + 2u)) & 3u);
             a0 += w0 * k0v; a1 += w1 * k0v; a2 += w2 * k0v;
             a3 += w0 * k1v; a4 += w1 * k1v; a5 += w2 * k1v;
         }
