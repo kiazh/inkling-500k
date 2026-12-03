@@ -7263,3 +7263,18 @@ deterministic; the harness reproduces the Rust cells exactly):
    1-2 months, P 0.10-0.15 - do not start.
 Non-claims: no cache has passed QA; P are judgements; 500K quality not measured; even the best
 2.9 GB cut is 6-12 ms (~22 tok/s), not 50. The 50 still needs the weight/barrier terms.
+## Overnight (Dec 3-4) - dense/loop 20.4 ms is 49% byte floor, not occupancy; exact pool 1.8-2.5 ms [M/A]
+
+`results/raw/dense-loop/report.md`: 20.42 = weight bytes 10.07 (1.416 GB at 140.6 GB/s) +
+non-weight kernels 2.18 + barriers 3.30 (892 x 3.7 us) + launch/exposed latency 4.87 [P].
+The earlier 1.64 GB / 80 GB/s basis double-counted loop control (3 passes vs 24 visits) and
+included j=3 (owned by the 8.56 row) plus the router; the true rate is 69.4 GB/s and the floor
+is 10.07 ms. The GEMVs measure 136 GB/s (q) and 142 (whole read) against the 140.6 cold stream,
+so the 9-of-64-lane Q6_K defect and the 4.3-wave Q8 launch cost slots, not bandwidth - the
+isolated 2.4x collapses to 2.9% in-token. Occupancy is a dead end here. Barrier merges are
+exhausted (0.25 ms; 68 of 1,675 deletable). Every remaining lever is a fusion, and dispatch
+merges have never caused a QA loss (the control scratch was 0 differ / QA 10/10): exact fusions
+1.83-2.51 ms (fused post chain 0.20-2.3, append fold 0.38, small folds 0.94, ctrl add 0.15,
+hist barrier 0.16); the 3.0 ms dense remap is order-changing and QA-blocked.
+This removes the "9 ms dense/loop plateau" from the 50 path: the quality-green exact pool is
+~2 ms, not 9.
