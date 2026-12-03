@@ -1,147 +1,96 @@
-# Methodology sweep: what attacks the binding terms, and what to build next
+# Methodology sweep: the KV methods are measured, and quality pins the cache
 
-Status: 2026-12-04. Source harvest: `results/raw/research/corpus.jsonl` (200 records,
-arXiv/S2/HF/GitHub) and `results/raw/research/fulltext.jsonl` (13 full texts).
-Scraper: `scraper/` (Scrapy 2.20), deployable to Scrapy Cloud project 887203 "Maki".
+Status: 2026-12-04. Harvest: `results/raw/research/corpus.jsonl` (200 records) and
+`fulltext.jsonl` (13 papers). Scraper: `scraper/` (Scrapy 2.20), free Scrapy Cloud
+project 887203 "Maki". Analyzer: `rust-engine/src/bin/attn-ports.rs`, run on the real
+16K layer-5 dump (`results/raw/kv16-16k/dump`).
 
-This report is deliberately ranked by **our** binding terms, not by each paper's
-headline. The terms are the measured m=1 decomposition (`results/raw/m1-residue/`):
+## Verdict in one paragraph
 
-| term | ms | bytes | rate |
+The two published KV-compression mechanisms that our own analyzer had ported but not
+run were run today: **KIVI/KVQuant per-channel Keys** and **Quest page-level top-k**.
+Neither survives the quality budget. Per-channel Keys buys only **3-6% relative**
+error at equal bits (q3 joint 15.8% vs q4 8.1%), and the KVQuant outlier variant at
+q2 reaches **11.0%** joint error at 117 B/key (vs q4 8.1% at 144 B) - a 19% byte cut
+for a 35% relative error increase, which is worse than the per-key selector (4.4%)
+that already failed the 16K QA (20/30 vs 24/30). Quest's page min/max bound is **40.8%**
+at a 25% page read - the 128-dim bound is too loose. The model's q4 cache is the
+quality floor, not a starting point to compress further. What remains is the
+**bit-exact 72 B cell** (remove 8 B/key of padding, no precision change) and the
+efficiency/weight levers below.
+
+## The measured table (16K layer-5 dump, 96 queries, q4 dense reference)
+
+| cache | err mean | cos | bytes/key | vs q4 |
+|---|---:|---:|---:|---|
+| q4 K blk32 + V blk32 (engine) | **8.139%** | 0.99662 | 144 | - |
+| q4 K chan32 + V blk32 | 7.881% | 0.99670 | 144 | -3.2% rel |
+| q4 K chan32 + V tok | 7.832% | 0.99602 | 138 | -3.8% rel |
+| q3 K blk32 + V blk32 | 16.860% | 0.98552 | 112 | +107% |
+| q3 K chan32 + V blk32 | 15.911% | 0.98745 | 112 | +95% |
+| q2 K chan32 + 2 outliers asym | **7.724%** (K only) | 0.99431 | 51.2 (K) | K better than q4 |
+| q2 K chan32o2a + V tok q4 | **11.005%** | 0.99159 | 117.2 | +35% rel, -19% bytes |
+| q2 both sides | 33.6-35.1% | ~0.94 | 74-80 | +313% |
+
+Quest (page min/max, f16 metadata):
+
+| page | frac | err mean | bytes/key |
 |---|---:|---:|---:|
-| attention (8 global + 40 SWA, score plane) | 24.76 | 5.97 GB | 241 GB/s |
-| dense / loop | 20.42 | 1.64 GB | 80 GB/s |
-| FFN control j=3 (96 row-tiled GEMMs) | 8.56 | 0.057 GB | 6.6 GB/s |
-| experts | 6.84 | 0.860 GB | 126 GB/s |
-| router / lookup / gather | 5.12 | ~0.11 GB | PCIe-bound |
-| head | 2.02 | 0.246 GB | 122 GB/s |
-| total | ~68-77 | 8.70 GB | ~113 GB/s |
+| 16 | 0.25 | 40.8% | 16 |
+| 32 | 0.25 | 40.8% | 16 |
+| 64 | 0.25 | 40.9% | 8 |
 
-Half of 76 ms (38 ms) needs 229 GB/s at today's bytes or fewer bytes. The attention
-term is already at 241 GB/s, so the only way down is **fewer KV bytes**; the other
-large recoverable term is the 8.56 ms control group.
+Reference: pq88w per-key selector = 4.82% at 23.05% union, and it still failed QA
+20/30 vs 24/30. A cache change at 11% error is therefore not a candidate.
 
-## Tier 1 - KV bytes (the only route to 38 ms / 50 tok/s)
+## Why the KV methods fail here
 
-### 1. KVQuant: per-channel Keys *before RoPE*, per-token Values, 3-bit
-Source: arXiv 2401.18079 (NeurIPS 2024), full text in `fulltext.jsonl`.
+- The engine's reference is the **q4 cache**, not f16; the model was validated against
+  it. The error metric above is relative to q4, so a new cache's 11% adds on top of
+  q4's own 8% vs f16. The QA budget tolerates almost no extra perturbation.
+- **Per-channel Keys** (KIVI/KVQuant's main trick) helps 3-6% because this model has
+  no RoPE: the per-channel magnitude structure KVQuant exploits is already partly
+  captured by the per-block scale. The KVQuant *outlier* trick recovers K-only q2 to
+  q4 quality, but the V side must stay q4, so the joint saving is only 19% and the
+  joint error is 11%.
+- **Quest** selects whole pages by a per-channel min/max bound; with 128 dims the
+  bound is too loose and the top pages are the wrong ones (40.8%).
+- **DuoAttention/Razor** head split is closed by the repo's own measurement: 21/24
+  heads carry >=52% remote mass (`docs/razor-prescreen.md:71-76`), so a window on the
+  "streaming" heads would drop most of the attention.
 
-The paper's central finding is exactly our failure mode: *"per-channel magnitudes
-become less consistent after applying RoPE"*, so they **quantize Keys per-channel
-before RoPE** and Values per-token, plus non-uniform (sensitivity-aware) quantization
-and outlier isolation. Their 3-bit LLaMA-7B result is a 3.82 PPL improvement over
-prior 3-bit methods on Wikitext-2.
+## What is still open (ranked by expected ms)
 
-Our 3-bit RTN (`docs/lit-kv-2026.md`) failed at 12.2% end-to-end error because the
-engine quantizes the **post-RoPE** key block with one f16 scale per 32 values. That
-is the representation KVQuant says cannot work at sub-4-bit. The missing method is
-the pre-RoPE per-channel key quantization, not the bit width.
+1. **An weights** - IQ4_XS attention + F16 loop control: 2.81 -> 2.12 GB, 4K PPL
+   +0.85% (green). Needs an IQ4_XS general mat + F16 mat in `load_quant_mat`/`MatGpu`
+   and a fresh 500K prefill. Expected ~5 ms at the attention rate, plus the F16
+   control may cut the 8.56 ms control term.
+2. **The 72 B KV cell** - remove the 8 B/key of never-read padding: -0.517 GB,
+   bit-exact by construction (`docs/attn-bytes-audit.md:367-376,454-462`). Needs the
+   append + five readers changed together. ~2 ms.
+3. **The fast FFN-control path** - 8.0 ms, but QA 8/10 on one seed. The 3-seed retest
+   is running; if it is within 2 of dense, it lands.
+4. **Fused one-pass attention** - 4.6 ms, QA 7/10 on one seed; same 3-seed retest.
+5. **Visit-aware expert pinning** - pin the 3x-read core experts, stream only the 1x
+   prelude/postlude: halves cold expert traffic (~1.6-2 ms) at the same bank
+   (`docs/loop-reuse.md`).
+6. **The m=4 pass** - 299 ms is 3.9x one m=1 token, i.e. the 4-row batching amortizes
+   almost nothing (4x77 = 308). At 4 tokens/pass it is 13 tok/s, no better than m=1.
+   It needs a true 4-token kernel (W4A8 dot / int8 dp4a) before speculation is a
+   speed path. This is a kernel family, not a setting.
 
-- Bytes: 3-bit KV = 3.84 GB (-1.28 GB), attention ~19 ms (-5.5 ms) at 241 GB/s.
-- First experiment (cheapest, CPU): on the existing 16K q16d1 dump, compute the
-  attention-output error of (a) our post-RoPE q4, (b) post-RoPE 3-bit RTN, (c)
-  pre-RoPE per-channel 3-bit with per-token values. The analyzer and dumps exist
-  (`attn-ports.rs`, `results/raw/kv16-16k/dump`). Kill if (c) is not clearly below
-  (b) at equal bits.
-- Engine change if it passes: quantize K before `head_k`'s rotation, store the
-  per-channel scales, apply RoPE on read. This touches the append and the two
-  attention readers, like the 72 B cell.
+## The honest arithmetic after today
 
-### 2. KIVI: asymmetric 2-bit, per-channel Keys / per-token Values
-Source: arXiv 2402.02750, full text.
-
-Same structural insight, simpler scheme, tuning-free: keys per-channel, values
-per-token, 2-bit with a small residual window. Their claim is near-fp16 quality on
-Llama/Falcon/Mistral at 2-bit for the cache.
-
-- Bytes: 2-bit KV = 2.56 GB (-2.56 GB), attention ~12.7 ms (-12 ms).
-- First experiment: same offline error harness as #1 at 2-bit. Only attempt after #1
-  establishes that the pre-RoPE per-channel structure transfers to this model.
-- Risk: this model's head dim is 128 and its relative-bias/rotation path is custom;
-  the residual window and group size need a direct QA, not a paper transfer.
-
-### 3. DuoAttention: retrieval heads full KV, streaming heads constant-window KV
-Source: arXiv 2410.10819, full text.
-
-Heads split into a minority of **retrieval heads** (need full context) and a majority
-of **streaming heads** (attention sinks + recent window suffice). They report up to
-2.55x KV memory reduction with minimal accuracy loss, and identify the heads with a
-lightweight optimization on synthetic data.
-
-- Bytes: if ~1/3 of the 24 heads are retrieval, the global KV read falls to ~2.5 GB
-  (-2.6 GB), attention ~11 ms (-13 ms).
-- First experiment (CPU): classify our 24 heads from the existing 16K query/key dump
-  by long-range attention mass (the repo already computes per-head mass and margin in
-  `attn-ports.rs` / `docs/kv-swa*`). Kill if the mass is spread evenly across heads.
-- Engine change: per-head window in the attention kernel (the SWA path already has a
-  window; this is a per-head mask, not a new cache format). This is the largest
-  potential cut that does not change the stored bytes.
-
-### 4. Quest: query-aware page-level top-k (16-token pages)
-Source: arXiv 2406.10774, full text.
-
-Quest keeps per-page min/max keys and estimates page criticality from the query; it
-loads only the top-k pages. The key difference from our failed per-key selector is
-**granularity**: 16-token pages give contiguous reads and a much cheaper scan, at
-some quality cost.
-
-- Bytes: at k pages the read is k/31250 of 5.12 GB; at 10% pages, 0.51 GB.
-- First experiment: adapt the existing selector to page min/max scoring on the 16K
-  QA; measure QA and attention ms at page fractions 0.10/0.20/0.30. Kill if QA is
-  below dense by more than 2 at every fraction (our per-key selector already failed
-  at 20/30 vs 24/30).
-- Why it might work where per-key failed: the page bound is a *conservative* estimate
-  (min/max over 16 keys), so it selects whole pages with any high-scoring key; the
-  quality loss is different in kind from top-k per key. The speed is better because
-  the reads are contiguous.
-
-## Tier 2 - efficiency (no bytes, quality-neutral if exact)
-
-### 5. ExpertFlow / LLM-in-a-flash: predictive expert prefetch
-Sources: arXiv 2410.17954 (ExpertFlow), 2312.11514 (LLM in a flash), full texts.
-
-ExpertFlow predicts the routing path of all MoE layers in one forward pass, schedules
-tokens by predicted route, and loads only the required experts, correcting
-mispredictions at runtime. LLM in a flash uses a flash-resident weight window with
-speculative prefetch and reports 4-5x over naive loading on memory-constrained
-devices.
-
-- Our term: router/lookup/gather 5.12 ms and 41.9 MB/token cold expert traffic. The
-  loop doc already proves the legal version: pin the 3x-read core experts and stream
-  only the 1x prelude/postlude experts, halving cold traffic at the same bank.
-- First experiment (no new model): simulate visit-aware pinning on the existing bank
-  trace, count cold bytes; if it halves, implement the pin plan. This is the
-  cheapest exact speed win left after the control group.
-
-### 6. TurboQuant: random rotation + online scalar quantization
-Source: arXiv 2504.19874, full text (the "5x at 3-bit" claims are from third-party
-repos, not the paper; treat them as unverified).
-
-Data-oblivious random rotation, near-optimal MSE/inner-product distortion. It is a
-quantizer, not a cache policy. Our WHT rotation improved storage error but the 16K QA
-fell 9/10 -> 6/10 (`docs/kv-wht.md`), so rotation-based KV changes have a quality
-risk on this model. Low priority until #1/#2 establish a per-channel baseline.
+Quality-green levers: An (~5 ms), 72 B cell (~2), expert pinning (~2). If the two
+single-seed QA retests pass: fast control (8) + fused (4.6). Sum ~21.6 ms, taking
+77 -> ~55 ms = 18 tok/s. Half of 76 (38 ms) needs the dense/loop term (20.42 ms at
+80 GB/s) to reach its 143 GB/s plateau as well (-9 ms) -> ~46 ms = 21.7 tok/s. The
+KV is not available to close the rest; the 50 target needs a different model/cache
+representation (KV-QAT, a per-query-conditioned fit, or a true 4-token kernel), not
+another compression paper.
 
 ## Closed (do not re-run)
 
-- Attention Matching: 3-8x worse than pq88w at equal union (`docs/attn-matching.md`).
-- Cross-pass KV sharing: +6.26% PPL vs +3% gate; bits cannot fix wrong content
-  (`docs/kv-precision.md`).
-- Our per-key pq88w selector: QA 20/30 vs 24/30 and 81 ms vs 77 ms at 500K
-  (`results/raw/sel-qa-sweep`, `results/raw/sel-ab`).
-- WHT rotation: QA 6/10 (`docs/kv-wht.md`).
-- 2/3-bit RTN: 23.6%/12.2% end-to-end error (`docs/lit-kv-2026.md`).
-- RazorAttention, CISA, trained VQ, pass elimination (QA 4/10).
-- Fused one-pass attention and fast FFN-control are **not** closed: each is a
-  single-seed QA rejection, and the 3-seed retest is running. They are efficiency
-  wins only (4.6 and 8.0 ms), not byte cuts.
-
-## The ranked next experiments
-
-1. **Offline per-channel pre-RoPE 3-bit KV error** (CPU, no GPU, no engine change):
-   proves or kills the KVQuant transfer in an hour.
-2. **Head classification for DuoAttention** (CPU): if heads split, the largest
-   no-format-change KV cut.
-3. **Page-level Quest QA at 16K** (GPU, ~10 min/arm): the cheaper selector variant.
-4. **Visit-aware expert pinning** (CPU simulation, then engine): 1-2 ms exact.
-5. **3-seed fast-control / fused attention** (running): 8.0 + 4.6 ms if green.
+AM, cross-pass KV sharing, WHT, 2/3-bit RTN, KIVI per-channel, KVQuant q2 outliers,
+Quest page-level, Razor/CISA head split, trained VQ, pass elimination (QA 4/10),
+per-key pq88w selector (QA and speed).
