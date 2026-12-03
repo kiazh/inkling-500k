@@ -1,7 +1,8 @@
 # Weight bytes 2026: the training-free deletion frontier at 2.06 bits
 
-Status: literature/methodology scout, 2026-11-30. **CPU/web only; no GPU binary was
-launched, no cargo build was run.** All model-specific numbers below are either
+Status: literature/methodology scout, started 2026-11-30, finalized 2026-12-03.
+**CPU/web only; no GPU binary was launched, no cargo build was run.** All
+model-specific numbers below are either
 read from the committed raw artifacts or measured on CPU with the shipped GGUF.
 Tags: **[M]** measured, **[A]** arithmetic from measured bytes/rates, **[L]** literature,
 **[P]** projection/estimate.
@@ -30,11 +31,14 @@ combination that survives the evidence is:
 |---|---:|---:|---:|
 | drop 2 of 8 experts per visit (K=6) | 215 MB | 1.54 | 0.35 |
 | prune 25% of expert gate/up neurons | 135 MB | 0.96 | 0.30 |
-| block-gated dense activation sparsity, 5% dense / 3% expert blocks | 85 MB | 0.60 | 0.20 |
-| **total** | **435 MB** | **3.10** | - |
+| block-gated activation sparsity, 5% dense / 3% expert / 5% head blocks | 123 MB | 0.88 | 0.20 |
+| **total** | **473 MB** | **3.38** | - |
 
-That is 2.81 GB -> 2.38 GB, 20.1 ms -> 17.0 ms, and a real token of 71-78 ms ->
-68-75 ms: **+0.5 to +0.7 tok/s, about 4-5%.** It is not a path to 50 tok/s; the
+The P column is per lever, not a joint probability. If all three pass, the saving
+is 3.38 ms; at these P values the expected saving is **~1.0 ms**, and the three
+one-hour gates below are designed to replace each P with a measurement. That is
+2.81 GB -> 2.34 GB, 20.1 ms -> 16.7 ms, and a real token of 71-78 ms ->
+67.6-74.6 ms: **+0.6 to +0.8 tok/s, about 5%.** It is not a path to 50 tok/s; the
 weight term alone is already 20.1 ms, and the measured token also pays ~23-33 ms of
 KV (depending on the attention rate) and ~18-25 ms of overhead.
 
@@ -284,12 +288,14 @@ would keep them wider, so the realistic central value is **0.96-1.2 ms**.
 the trapezoid can only be allocated by physical layer, not by pass. Prune the
 prelude/postlude more than the core.
 
-**Gate (<= 1 hour, CPU).** First pass, no dequant: read the per-256 block scale
-`d` for one core layer's gate/up, rank the 4.5 blocks per expert, drop the lowest
-block (22% of that expert's gate/up) in a patched GGUF, and run 4K CPU PPL. If
-<= +2%, the full neuron-level gate (8 samples x 128 tokens, projection-magnitude
-ranking, 25% keep) is worth the 2-day calibration. A faster first pass is the
-same PPL with the 8th expert's gate/up rows zeroed, which is a 1/8 proxy.
+**Gate (<= 1 hour, CPU).** First pass, no dequant: for one core layer's gate/up,
+compute each output row's cheap norm proxy from its 9 IQ2 block scales `d`
+(sum |d| over the 9 input blocks), rank the 1,152 gate rows, and drop the lowest
+25% of gate+up row pairs in a patched GGUF (a row deletion, no re-quantisation),
+then run 4K CPU PPL. If <= +2%, the full neuron-level gate (8 samples x 128
+tokens, projection-magnitude ranking, 25% keep) is worth the 2-day calibration.
+A faster first pass is the same PPL with the 8th expert's gate/up rows zeroed,
+which is a 1/8 proxy.
 
 **Cost.** Gate 0.5 day (block proxy) + 2 days (neuron calibration); ship 5 days
 (variable per-expert row counts in the bank/GEMV). Score 0.96 x 0.30 / 0.5 =
@@ -316,7 +322,7 @@ block-granular, which is the measured 5x penalty above.
 
 **Estimated saving.** At the measured equal-error point (~5% dense block drop,
 3% expert block drop because the IQ2 block is 256 values):
-0.085 GB dense + 0.026 GB experts + 0.012 GB head = 0.123 GB = **0.78 ms**.
+0.085 GB dense + 0.026 GB experts + 0.012 GB head = 0.123 GB = **0.88 ms**.
 At 10% dense / 5% expert blocks the total is 0.238 GB = **1.69 ms**, but the
 per-matrix dense error is 8-23% and P(pass) drops to ~0.10. This is the paper's
 25% cut divided by the measured 5.4x block penalty.
@@ -330,13 +336,13 @@ on the matrices with the lowest block error (blk.0 gate/q) and skip the worst
 **Gate (<= 1 hour, CPU).** The block curve is already measured
 (`results/raw/wina-block/gate.txt`). The remaining gate is a 4K PPL run with the
 5%-block mask applied to the dense matrices of the CPU build (a small GGUF/weight
-patch), and a second arm at 10%. Gate: PPL <= +2% at 5% (0.78 ms); <= +3% at 10%
+patch), and a second arm at 10%. Gate: PPL <= +2% at 5% (0.88 ms); <= +3% at 10%
 (1.69 ms). No GPU, no new kernel.
 
 **Cost.** Gate 0.25 day (PPL patch; the curve is done); ship 10 days (block-major
 repack + sparse GEMV on IQ2/Q8_0/Q6_K, plus the head if included). The block-major
 repack is byte-neutral but touches `build_bank`, the gather and three kernels.
-Score 0.78 x 0.20 / 0.25 = **0.62** on the gate; 0.016 on ship cost.
+Score 0.88 x 0.20 / 0.25 = **0.70** on the gate; 0.018 on ship cost.
 
 ---
 
@@ -402,18 +408,18 @@ sketch smaller than 246 MB.
 | rank | method | term | bytes saved | ms saved | P(+2%) | gate days | ship days | gate score | ship score | verdict |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 1 | expert tail skip K=6 | experts | 215 MB | 1.54 | 0.35 | 0.5 | 2 | **1.08** | 0.27 | test first; real router tail says 80-93% mass kept |
-| 2 | WINA/TEAL 5% blocks | dense+exp+head | 123 MB | 0.78 | 0.20 | 0.25 | 10 | **0.62** | 0.016 | curve already measured; 5.4x block penalty |
+| 2 | WINA/TEAL 5% blocks | dense+exp+head | 123 MB | 0.88 | 0.20 | 0.25 | 10 | **0.70** | 0.018 | curve already measured; 5.4x block penalty |
 | 3 | TENP gate/up 25% | experts | 135 MB | 0.96 | 0.30 | 0.5 | 5 | **0.58** | 0.06 | block-scale proxy gate in 1 h |
 | 4 | layer delete 1 core | dense+exp | 165 MB | 1.17 | 0.05 | 0.25 | 1 | 0.23 | 0.06 | close with a 1-h PPL run |
 | 5 | head exact bound | head | 0 | 0 | 0.00 | 0 | 0 | 0 | 0 | closed by measurement |
 
-The combined best case is 3.10 ms if ranks 1-3 all pass, 4.64 ms if rank 1 is K=4
-and ranks 2-3 pass. Neither is a 50 tok/s path; both are a 4-6% token improvement.
+The combined best case is 3.38 ms if ranks 1-3 all pass, 4.92 ms if rank 1 is K=4
+and ranks 2-3 pass. Neither is a 50 tok/s path; both are a 5-6% token improvement.
 
-The rank column is the recommendation, not a strict sort of the gate-score column:
-WINA's 0.62 is within the P uncertainty of TENP's 0.58, and its 10-day ship cost is
-2x TENP's 5-day. If the next experiment is chosen purely by gate cost, WINA is
-second; if by shipped value, TENP is second. Both should be gated in the same week.
+Ranks 2 and 3 are a near-tie: WINA's 0.70 is within the P uncertainty of TENP's
+0.58, and its 10-day ship cost is 2x TENP's 5-day. If the next experiment is chosen
+purely by gate cost, WINA is second; if by shipped value, TENP is second. Both
+should be gated in the same week.
 
 ---
 
@@ -523,7 +529,7 @@ dense term is 1.70 GB instead of 0.75 GB, and `loop-reuse.md` proves the depende
 is strict. So the m=1 bound is not an implementation artifact; it is the product
 of (unique active bytes) x (1 + 2 re-reads).
 
-The four ways to break it, with their measured/cost status:
+The five ways to break it, with their measured/cost status:
 
 | lever | weight term | new cost | status |
 |---|---:|---|---|
@@ -531,7 +537,7 @@ The four ways to break it, with their measured/cost status:
 | 1-bit / ternary | 2.81 -> ~1.4 GB, 20.1 -> 10 ms | QAT/training; operator excludes | excluded |
 | m>=3 with KV sharing | 2.81 -> 1.86 GB, 20.1 -> 13.2 ms | KV read must fall 3x; sparse KV quality-blocked | blocked |
 | trained 1-pass/2-pass student | 2.81 -> 1.43/2.12 GB, 20.1 -> 10.2/15.1 ms | training; 2-pass untrained is +72.8% | excluded |
-| finer block format at same bits | 5% block drop -> 0.78 ms; 25% block drop -> 3.9 ms if error held | +12% scale bytes, new format, re-quantisation | not free; ~3 ms best case |
+| finer block format at same bits | 5% block drop -> 0.88 ms; 25% block drop -> 3.2 ms if error held | +12% scale bytes, new format, re-quantisation | not free; ~3 ms best case |
 
 The "finer block format" row is the only one that stays inside the operator's
 constraints without training or lower precision, and it is not a free win: adding
@@ -544,8 +550,8 @@ not a paper port and it does not close the gap.
 
 **The honest bottom line.** The 2024-2026 training-free literature has three useful
 mechanisms for this box: per-token expert skipping (1.5 ms), expert neuron pruning
-(1.0 ms), and block-gated activation sparsity (0.6 ms). Together they are ~3.1 ms,
-4-5% of the token, and they all fit in one CPU-gated week. No training-free method
+(1.0 ms), and block-gated activation sparsity (0.9 ms). Together they are ~3.4 ms,
+5% of the token, and they all fit in one CPU-gated week. No training-free method
 reduces the 2.81 GB by 2x, because the 2-bit block representation makes
 reparameterisation larger and the 3-pass m=1 schedule makes the re-read mandatory.
 The exact constraint that must relax is **m>=3 with a 3x cheaper KV read**, or the
@@ -595,4 +601,4 @@ lines beginning `full cpu ref:` and `full: gpu top8`.
   a separate instruction-bound rate.
 - No GPU binary was launched and no cargo build was run. The CPU PPL run used the
   shipped `b12810-cpu-quant` binary; the block gate used the shipped GGUF and the
-  committed `xin.bin`
+  committed `xin.bin`.
