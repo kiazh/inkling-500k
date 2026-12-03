@@ -1,0 +1,95 @@
+diff --git a/rust-engine/shaders/attn_prefill2.comp b/rust-engine/shaders/attn_prefill2.comp
+index e647f6d..fb49c6e 100644
+--- a/rust-engine/shaders/attn_prefill2.comp
++++ b/rust-engine/shaders/attn_prefill2.comp
+@@ -74,6 +74,14 @@
+ #ifndef KEYS2
+ #define KEYS2 0
+ #endif
++// BIAS_SERIAL 1 restores v1's bias reduction exactly: the 16 products are
++// summed serially on lane 0 from the raw R row (divided by scale inside), not
++// across the 16 lanes from the pre-divided row. Together with DEQ=0 this makes
++// the per-query arithmetic bit-identical to attn_prefill.comp, so the schedule
++// (QPT/BK/SPLIT/KEYS2) is kept and the trajectory is not changed.
++#ifndef BIAS_SERIAL
++#define BIAS_SERIAL 0
++#endif
+ 
+ layout(local_size_x = WG) in;
+ 
+@@ -184,8 +192,19 @@ void deq8(uint b4, float d, out float v[8]) {
+             if ((MODE) >= 1) {                                                \
+                 uint dd = (qbase + cl * uint(QPT) + uint(t)) - (KK);          \
+                 if (dd < p.extent) {                                          \
+-                    bias = rbt[16u * dd + lane]                               \
+-                         * sr[(cl * uint(QPT) + uint(t)) * 16u + lane];       \
++                    if (BIAS_SERIAL != 0) {                                   \
++                        if (lane == 0u) {                                     \
++                            float bs = 0.0;                                   \
++                            for (uint j = 0u; j < 16u; ++j) {                 \
++                                bs += rbt[16u * dd + j]                       \
++                                    * sr[(cl * uint(QPT) + uint(t)) * 16u + j]; \
++                            }                                                 \
++                            bias = bs / p.scale;                              \
++                        }                                                     \
++                    } else {                                                  \
++                        bias = rbt[16u * dd + lane]                           \
++                             * sr[(cl * uint(QPT) + uint(t)) * 16u + lane];   \
++                    }                                                         \
+                 }                                                             \
+             }                                                                 \
+             float dot;                                                        \
+@@ -341,7 +360,7 @@ void main() {
+         float v = 0.0;
+         if (qi < qend) {
+             uint rb = (p.r_stride == 0u) ? 0u : (qi - p.q0) * p.r_stride;
+-            v = rq[rb + head * 16u + j] * inv_scale;
++            v = rq[rb + head * 16u + j] * ((BIAS_SERIAL != 0) ? 1.0 : inv_scale);
+         }
+         sr[i] = v;
+     }
+
+diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
+index bfcd763..de979ca 100644
+--- a/rust-engine/src/bin/prefill-chain.rs
++++ b/rust-engine/src/bin/prefill-chain.rs
+@@ -95,6 +95,9 @@ const ATTN64_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_64.spv");
+ // Same 7 bindings, push constant and math contract as attn_prefill_64.
+ // Measured 45,051.6 vs 59,269.1 ms at 475K (1.316x), cos 1.0000000.
+ const ATTN2_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d1.spv");
++// v2 with v1's exact arithmetic (DEQ=0 + serial lane-0 bias): same numbers as
++// ATTN64, same BK=64/QPT=2/SPLIT schedule. Selected by INKLING_ATTN_V2=2.
++const ATTN2X_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d0s.spv");
+ const ATTN1_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_1.spv");
+ const ATTN_WINDOW_SPV: &[u8] = include_bytes!("../../shaders/attn_window.spv");
+ const WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy.spv");
+@@ -2071,9 +2074,12 @@ impl LayerGpu {
+             })
+         } else { None };
+         // The m==1 branch below keeps attn_prefill_1; this is the m>1 global
+-        // kernel. The default is the old kernel: the v2 regresses the 16K QA to 5/10 (q16d2 vs
+-        // q16d3); INKLING_ATTN_V2=1 enables the v2 (the 500K c30 checkpoint was built with it).
+-        let attn_v2 = std::env::var("INKLING_ATTN_V2").map_or(false, |v| v == "1");
++        // kernel. Default: the old kernel (16K QA 10/10). =1: v2 q4d1, the
++        // 16K QA 5/10 trajectory (the 500K c30 checkpoint was built with it).
++        // =2: v2 q4d0s, bit-identical arithmetic to the old kernel with the v2
++        // schedule; gate 16K >=9/10 and dattn max_abs 0.
++        let attn_sel = std::env::var("INKLING_ATTN_V2").unwrap_or_else(|_| "0".into());
++        let attn_sel = attn_sel.as_str();
+         let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
+             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
+             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
+@@ -2081,7 +2087,12 @@ impl LayerGpu {
+             gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
+             (pw, None, Some(pc))
+         } else {
+-            let p = gpu.pipe(if attn_v2 { ATTN2_SPV } else { ATTN64_SPV }, 7, 60)?;
++            let spv = match attn_sel {
++                "2" => ATTN2X_SPV,   // bit-exact v1 arithmetic, v2 schedule
++                "1" => ATTN2_SPV,    // the shipped v2 (16K QA 5/10)
++                _ => ATTN64_SPV,     // the old kernel (16K QA 10/10)
++            };
++            let p = gpu.pipe(spv, 7, 60)?;
+             gpu.bind(&p, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
+             let p1 = gpu.pipe(ATTN1_SPV, 7, 60)?;
+             gpu.bind(&p1, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);

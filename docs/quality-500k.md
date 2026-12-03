@@ -1,431 +1,345 @@
-# 500K quality: srv31 is a chunk-0 checkpoint, and what that does to the gate
+# 500K quality: the v2 prefill changes a trajectory the model amplifies
 
-Written 2026-12-03 by agent D, CPU only, while the card ran the 128K prefill
-(which finished at 12:15; no Vulkan binary was run by this agent). Every number
-is labelled **[M]** measured, **[P]** projected from a measurement, or **[A]**
-algebraic / static (code read). Raw artifacts are in `results/raw/quality-500k/`;
-scripts are `scripts/quality_*.py`. All checkpoint reads are read-only.
+Written 2026-12-03 by agent D, CPU only, while the card ran the K9 debug. No
+Vulkan binary was run. Every number is labelled **[M]** measured, **[P]**
+projected from a measurement, or **[A]** algebraic / static (code read). Raw
+artifacts are in `results/raw/quality-500k/`; scripts are `scripts/quality_*.py`;
+all checkpoint reads are read-only.
 
-This supersedes the 2026-11-29 needle-harness note previously at this path; that
-text is preserved verbatim at
-`results/raw/quality-500k/legacy-quality-500k-2026-11-29.md`.
+This revision supersedes the 2026-11-29 needle-harness note at this path (kept at
+`results/raw/quality-500k/legacy-quality-500k-2026-11-29.md`) and replaces the
+top of the previous revision with the 16K kernel A/B. The earlier `srv31`
+chunk-0 finding and the q4-at-500K measurement still stand; they are summarised
+in §8.
 
 ## Verdict
 
-1. **`srv31` is not a 500K checkpoint.** It is the chunk-0 image of the fresh v2
-   prefill: keys 0..16,383 are real, keys 16,384..499,994 are all-zero K and V.
-   `valid_prefix = 16,384` of `n_keys = 499,995`, zero fraction **96.72%**
-   [M, `kv_diff.json`]. The QA harness loaded it at `ctx 499,995`
-   (`checkpoint srv31: source stride 499995, target stride 500390, n_keys
-   499995` [M, the QA `.err` load line) and attended over 483,611 zero keys.
-   **All ten of the 10Q answers and 19 of the 20 20Q answers lie outside the
-   16,384 tokens that are actually present** [M, `fixture_positions.json`]. The
-   0/10 and 1/20 are void as quality evidence: they measure the file, not the
-   model.
-2. **The 128K 8/10 now in the review brief is the same artifact.** Its
-   transcript says `tag srv128, document 131072 tokens`
-   (`results/raw/qa-500k/srv128-16k.md`), and `srv128` has **16,384 valid keys
-   of 131,072** (114,688 zeros) [M, `quality_ckpt_guard.py`]. Same ten
-   questions and same first-16K content as the 10/10 arm, only 114,688 zero
-   keys added: **10/10 -> 8/10 with name corruption -> 0/10** is a padding
-   dose-response, not a context curve [M]. The complete v2 128K checkpoint
-   (`c7`, 12:15) was overwritten at 12:37 by the old-kernel 128K run before it
-   was ever scored.
-3. **The complete fresh v2 500K checkpoint already exists and has never been
-   scored.** The same run wrote `kv48-c30-*` at 11:32 (499,995 valid keys); the
-   complete 128K checkpoint on disk now is `kv48-c7-*` from the 12:37
-   old-kernel run (131,072 valid keys). `srv31`, `srv128` and `srv128o` are all
-   chunk-0 images of those runs [M].
-4. **The v2 prefill's KV is not different from the old prefill's in any way that
-   would hurt retrieval.** Slot 0 (SWA ring) and slot 5 (first global visit) are
-   **byte-identical over all 499,995 keys** between the four-day-old `srv30` and
-   the fresh `c30` [M]. The chunked append is byte-exact: `c15`/`c23` equal
-   `c30` over 262,144/393,216 keys, K and V [M]. The deep global slots do
-   diverge (s11 cos 0.9964, s17 0.9918, s23 0.9599) but the **same divergence
-   exists at 16K** (s11 0.9975, s17 0.9935, s23 0.9921), where the 16K gate is
-   green (10/10 two-pass in the review brief; 9/10 is plan-50's reference) and
-   the v2 arm is the numerically better of the two arms on the 48-visit check
-   (1.133e-2 vs 1.236 max_abs) [M].
-5. **q4 KV error does not grow with N.** Applying the measured q4 score error
-   (std 0.2723) to the real 500K layer-23 Q/K/V gives **5.34% output error per
-   visit** first-order, 7.43% with a Monte-Carlo draw, against **5.26% measured
-   at 16K** [M first-order / P noise model]. The number of top-1 flips grows
-   with N, but each flip is cheap because the 500K softmax is flat.
-6. **The only clean 500K datum remains `srv30` 4/20**, and its pattern is
-   category-driven, not distance-driven: passes at token 3,564, 200,300,
-   213,343 and 499,806; failures at 22,655 and 213,662 too [M]. The 500K
-   softmax at layer 23 carries top-1 p = 3.5% and top-10 mass = 10.4% versus
-   15.1%/29.9% at 16K [M], i.e. ~4x less weight per evidence token. That is a
-   graded range effect consistent with 4/20; it is not a mechanism that turns
-   9/10 into 0/10.
+1. **The v2 prefill is a reproducible 16K QA regression: 5/10 vs 10/10.** Same
+   tree (the runs are 8 minutes apart, before the default flip), same prompt,
+   same seed, same fixture; only `INKLING_ATTN_V2` differs (`q16d2` = v2,
+   `q16d3` = old) [M, `qa-q4-16k.md` vs `qa-q4-old-16k.md`, re-scored with
+   `scripts/qa-groundtruth.py --fixture fixtures/qa-gt16k.json`].
+   The failures are k02, k05, k06, k07, k10; k05 and k06 are content errors
+   (no 40,000; "ten" instead of "twenty"), the others are keyword misses inside
+   degenerate stutter that both arms show [M].
+2. **The old path is deterministic and stable.** `q16d1` (old, 2026-11-29) and
+   `q16d3` (old, 2026-12-03, `INKLING_ATTN_V2=0`) are **byte-identical in all 44
+   slots**, K, V and all four f32 history buffers [M, `kernel_ab_16k.json`].
+   The 10/10 is not luck; it is a reproducible checkpoint.
+3. **The v2 is not wrong per op.** The 475K one-layer check is 1.7e-6 max_abs
+   against f64 [M, `docs/prefill-attn.md` §10.3]; at 16K slot 5 (the first global
+   visit) the K/V are **byte-identical** [M]. What differs is the *trajectory*.
+4. **The divergence starts at the first global visit and grows with depth.**
+   Slots 0-5 are byte-identical; slot 6's conv histories already differ by
+   7.0%/6.9% (hk/hv) and 15.0%/11.6% (hp/hf); K rel grows 0.001% (s6) -> 5.6%
+   (s10) -> 6.95% (s11) -> 11.98% (s17) -> 13.02% (s23) [M]. The step at s6, with
+   s5 exact, is the signature of a discrete top-8 router flip in the FFN that
+   follows the first global attention [P, inferred from the step shape; router
+   ids are not stored].
+5. **Same-query replay, real 16K Q:** the attention output is identical at layer
+   5, 3.1-3.7% rel at layer 11, 5.0-5.7% at 17, and **10.2% at 23** (p95 25.3%,
+   cos 0.992, min 0.861) [M, `attn_replay_16k.txt`]. That is the same order as
+   the q4 KV error (5.26%) that the 10/10 gate tolerates, and the same-query
+   score delta (std 0.23-0.44, max 5.2) is the same order as q4's score error
+   (0.27).
+6. **At 500K the same replay is larger:** layer 17 6.7% rel (cos 0.9964), layer
+   23 **25.0% rel** (p95 53.8%, cos 0.965, min 0.583) [M,
+   `attn_replay_500k.txt`]. The v2's deep KV differs more at 500K than at 16K.
+7. **The 500K "c30 6/10 vs srv30 4/20" is not a controlled comparison.** c30's
+   6/10 is the *16K fixture* (k01-k10) on a 500K document; srv30's 4/20 is the
+   *500K fixture* (n01-s03). The controlled 500K cell, old srv30 on k01-k10, has
+   never been run [M for both scores, A for the mismatch].
+8. **Fix: make the v2 arithmetic bit-identical to the old kernel and keep the v2
+   schedule.** `DEQ=0` restores v1's exact dequant dot (measured 5.07e-7 at
+   16K / 4.17e-7 at 475K, "exact" in the screen) and a new `BIAS_SERIAL=1`
+   restores v1's lane-0 bias reduction. The patch compiles
+   (`attn_prefill2_q4d0s.spv`, 28,912 B) and applies cleanly
+   (`v2-bitexact.patch`). Expected cost: q4d0 measured 533.0 ms at 16K and
+   47,209.7 ms at 475K vs 506.1/45,051.6 for q4d1 and 706.4/59,269.1 for old, so
+   **1.26-1.33x over old with the old numbers** [M for q4d0's speed/cos, P that
+   the serial bias costs only a few percent].
 
-## 1. What the slot files are
+## 1. The 16K A/B, per question
 
-`kv48-<tag>-sNN.bin` is `INKP48` + a 2-plane q4 cache. `save_parts`
-(`prefill-chain.rs:3763-3781`) writes the **whole** `kcache`, not
-`compact_kv`, so every checkpoint is `max_keys` rows regardless of how many
-chunks have run. The valid prefix is recovered from the K plane (a q4 row is
-all-zero iff its scale halfword is zero) by bisection [M]:
+`q16d2` (v2) vs `q16d3` (old), `fixtures/qa-gt16k.json`, fixed seed, decode 320,
+scored by `scripts/qa-groundtruth.py` [M]:
 
-| tag | file written | n_keys | valid prefix | zero frac | what it is |
-|---|---|---:|---:|---:|---|
-| `srv30` | 11-29 06:46 | 500,507 | 500,507 | 0 | complete old prefill |
-| `srv31` | 12-03 09:36 | 499,995 | **16,384** | **0.9672** | chunk 0 of the fresh run |
-| `c7` (500K) | 12-03 09:48 | 499,995 | 131,072 | 0.7379 | chunk 8 — **overwritten 12:15** |
-| `c15` | 12-03 10:12 | 499,995 | 262,144 | 0.4757 | chunk 16 |
-| `c23` | 12-03 10:48 | 499,995 | 393,216 | 0.2136 | chunk 24 |
-| `c30` | 12-03 11:32 | 499,995 | 499,995 | 0 | **complete fresh v2 500K** |
-| `srv128` | 12-03 12:02 | 131,072 | **16,384** | 0.8750 | v2 128K chunk 0 |
-| `c7` (v2 128K) | 12-03 12:15 | 131,072 | 131,072 | 0 | complete v2 128K — **overwritten 12:37** |
-| `srv128o` | 12-03 12:23 | 131,072 | **16,384** | 0.8750 | old-kernel 128K chunk 0 |
-| `c7` (old 128K) | 12-03 12:37 | 131,072 | 131,072 | 0 | **complete 128K on disk now** (same name) |
-| `q16d1` | 11-29 22:22 | 32,768 | 16,384 | 0.5000 | the 16K reference arm |
-| `c0oldb`/`c0v2b` | 11-30 02:14 | 32,768 | 16,384 | 0.5000 | 16K old/v2 kernel A/B |
+| id | category | q16d2 (v2) | q16d3 (old) | c30 (v2, 500K doc) | c7 (old, 128K doc) |
+|---|---|---|---|---|---|
+| k01 | named-action | PASS | PASS | **FAIL** | PASS |
+| k02 | named-action | **FAIL** (hippolyte) | PASS | **FAIL** | PASS |
+| k03 | place | PASS | PASS | PASS | PASS |
+| k04 | place | PASS | PASS | PASS | PASS |
+| k05 | numeric | **FAIL** (40000) | PASS | PASS | PASS |
+| k06 | numeric | **FAIL** (20; said ten) | PASS (twenty) | **FAIL** (said 16) | PASS |
+| k07 | relationship | **FAIL** (pierre) | PASS | PASS | PASS |
+| k08 | relationship | PASS | PASS | PASS | PASS |
+| k09 | named-action | PASS | PASS | PASS | PASS |
+| k10 | summary | **FAIL** | PASS | **FAIL** | **FAIL** |
+| | | **5/10** | **10/10** | **6/10** | **9/10** |
 
-Three facts follow directly [M]:
+Two things the table says that the headline does not [M]:
 
-- `srv31`'s first 16,384 K rows are **byte-identical** to the 500K `c7`'s first
-  16,384 (`byte_ident_frac = 1.0`, checked at 12:10 before the 128K run
-  overwrote `c7`), i.e. `srv31` is exactly the chunk-0 image of the same run,
-  not a failed or partial prefill.
-- `c15` and `c23` are **byte-identical** to `c30` over their valid prefixes, K
-  and V (`same_run_prefix.json`). The chunked append is exact; there is no
-  chunk-boundary corruption in the global caches.
-- The 500K `c7` was **overwritten by the v2 128K run** at 12:15, and the v2
-  128K `c7` was **overwritten by the old-kernel 128K run** at 12:37: two
-  collisions in 22 minutes, because chunk checkpoints are named `c{N}` with no
-  run namespace (`prefill-chain.rs:5024`). The 500K lineage survives as `c15`,
-  `c23`, `c30`; the 128K lineage on disk is the old-kernel `c7`.
+- k05 and k06 are genuine content losses: q16d2 answers "ten" where the passage
+  says "twenty", and never produces 40,000; c30 answers "16" on k06. The old arm
+  gets both at 16K and 128K.
+- k02 is a keyword miss inside a stutter that **both** arms show ("HipHip
+  hipHip…", "HippolyHippolyte…"). The name-corruption symptom is model-wide; the
+  v2 does not introduce it. The scorer difference is real but partly keyword
+  luck in a 320-token degenerate stream.
 
-## 2. `srv31`: proof, mechanism, and the attention cost
+k10 fails in both v2 runs and in the old 128K run; it is the weakest summary
+rubric, not a kernel fingerprint.
 
-**Why it happened [M/A].** The chunk-0 save uses `--ckpt-tag`
-(`prefill-chain.rs:4856`) and the per-chunk loop hardcodes `c{c}`
-(`:5024`), so a run launched with `--ckpt-tag srv31` writes
-`kv48-srv31-*` at chunk 0 and `kv48-c7/15/23/30-*` afterwards. The file is
-full-size (the whole cache is written), the `INKP48` header has no valid-key
-field, and the loader derives the stride from the file size
-(`serve-500k.rs:609-611`). A chunk-0 file is therefore indistinguishable from a
-complete one. The 09:36 creation time matches chunk 0; the 11:32 log line
-`checkpoint c30: 2619.03 MB` is the completed run [M].
+## 2. q16d2 vs q16d3: where the state diverges
 
-**What the model saw [M].** 16,384 real keys out of 499,995 = **3.28% of the
-document**; the remaining 96.72% are zeros. In the 10Q subset every answer is at
-token 22,655..499,806, i.e. outside the loaded prefix; in the 20Q only `r03`
-(3,564) is inside. The transcript is exactly a model reading a 16K excerpt:
-"it doesn't match the scene in this excerpt", "I don't have any text provided
-for that passage", "in this passage there isn't any black dress and weepers"
-[M, `qa-500k-dense-srv31-*.out`]. The single 20Q pass is consistent with `r03`
-(answer at 3,564, the only one inside the prefix), but its per-question record
-was overwritten by the 10Q rerun (the output name has no question count), so the
-identity is inferred, not measured [M overwrite / P identity].
+Both files are 16,384 valid keys of 32,768 rows (the half-empty tail is the
+allocation stride). K/V are q4; the four history buffers are f32 and hold the
+last 3 tokens of the loop state at the chunk boundary [M, `kernel_ab_16k.json`]:
 
-**The attention is also corrupted, not merely truncated [P].** On the real
-layer-5 dump (96 queries, 16,384 keys, real bias), adding 482,587 far zero keys
-and turning the last 1,024 into score-only rows (the srv31 composition) gives:
+| slot | what | K byte-ident | K cos | K rel | hk rel | hv rel | hp rel | hf rel |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| s00-s04 | SWA layers | 1.000 | 1.00000 | 0.000% | 0 | 0 | 0 | 0 |
+| s05 | **global, 1st visit** | **1.000** | **1.00000** | **0.000%** | 0 | 0 | 0 | 0 |
+| s06 | SWA | 0.998 | 1.00000 | 0.001% | 7.0% | 6.9% | 15.0% | 11.6% |
+| s07 | SWA | 0.961 | 0.99999 | 0.031% | 6.8% | 9.6% | 15.2% | 11.5% |
+| s08 | SWA | 0.458 | 0.99988 | 0.528% | - | - | 18.1% | 16.3% |
+| s10 | SWA | 0.000 | 0.99791 | 5.65% | - | - | 19.4% | 25.4% |
+| s11 | **global, shared** | 0.502 | 0.99715 | 6.95% | - | - | - | - |
+| s13 | SWA | 0.000 | 0.99188 | 12.3% | - | - | 20.3% | 32.4% |
+| s17 | **global, shared** | 0.501 | 0.99244 | 11.98% | - | - | - | - |
+| s23 | **global, last** | 0.501 | 0.99047 | 13.02% | 7.0% | 0.1% | 14.4% | 10.9% |
 
-| arm | top-1 p | top-10 mass | output scale | rel err vs 16K | p95 | cos min |
+(The 0.5 K-byte identity at s11/s17/s23 is the all-zero tail half; the cos/rel
+columns are over valid rows only.)
+
+The shape of this table is the whole finding:
+
+- The first global visit (s05) writes **exactly the old K/V**. Its input is the
+  output of layers 0-4, all SWA, unchanged by the v2.
+- The *next* slot's history jumps to 7-15% while its K is still 99.8%
+  byte-identical. The only thing between s05's K and s06's history is layer 5's
+  attention output (1e-6 different) and layer 5's FFN. A continuous map would
+  keep the relative difference at ~1e-6; a 7-15% step means a discrete decision
+  changed — the top-8 router [P].
+- After that the difference grows monotonically with depth: 6.95% at s11, 12%
+  at s17, 13% at s23, and 14-18% through the pass-1/2 slots.
+
+`q16d1` vs `q16d3` is 1.000 in every one of the 44 slots and every history buffer
+[M]. So the old path reproduces across four days of engine changes; the v2 is
+the only perturbation in this A/B.
+
+## 3. Same-query attention replay
+
+The engine's own post-clip Q (`qdump-16k-q16d1`, 8 slots [5,11,17,11,17,11,17,23])
+held fixed; only K/V swapped between q16d2 and q16d3. The far 15,360 keys have
+bias exactly 0, so no bias table is needed and the comparison is exact over 94%
+of the keys [M, `attn_replay_16k.txt`]:
+
+| slot | layer | output rel | p95 | cos | dscore std | dscore max |
 |---|---:|---:|---:|---:|---:|---:|
-| 16K real, tau16 | 0.1515 | 0.2992 | 1.000 | - | - | - |
-| + 482,587 far zeros | 0.1451 | 0.2759 | 0.704 | 29.6% | 98.9% | 0.319 |
-| **srv31: + 482,587 far + 1,024 near zeros** | 0.1451 | 0.2759 | **0.496** | **51.6%** | 99.9% | **-0.091** |
+| 0 | 5 | **0.000%** | 0.000% | 1.000000 | 0.0000 | 0.0000 |
+| 1/3/5 | 11 (passes 0/1/2) | 3.70/3.29/3.09% | 8.2/7.3/7.0% | 0.9991/0.9993/0.9993 | 0.252/0.234/0.226 | 3.16/2.78/2.65 |
+| 2/4/6 | 17 (passes 0/1/2) | 5.65/5.13/5.02% | 13.1/12.3/11.9% | 0.9977/0.9981/0.9982 | 0.417/0.406/0.399 | 5.16/5.10/4.78 |
+| 7 | 23 | **10.18%** | 25.3% | 0.9923 | 0.444 | 5.07 |
 
-The far-zero arm is a mean over rows: rows whose real-key denominator is already
-large are unaffected, so the mean top-1 barely moves, while the mean output
-scale loses 30% and the per-row direction error reaches 29.6% mean / 98.9% p95.
-Adding the near-window zeros on top halves the output and takes the worst-row
-cosine negative. This is a secondary effect: the primary fact is that the
-document is absent. Either way, no conclusion about v2, q4 or the model can be
-drawn from a run on this file.
+The q4 reference is 5.26% per visit with score error std 0.2723 and max 2.245
+[M, `qk-cap/kv_error.txt`]. The v2-vs-old score delta at layers 11-23 is
+therefore **the same order as q4's**: the "1e-6 kernel" has become a
+q4-sized perturbation by the deep layers, for the same query.
 
-**The dose-response is measured, and it is the review brief's "context curve"
-[M].** Two of these caches hold the same ten questions and the same first-16K
-content; the 500K row holds the same 16K of content but the 10Q set, whose
-answers are all outside it:
+At 500K the same held-Q replay on the two complete checkpoints gives [M,
+`attn_replay_500k.txt`, 4 queries, far 498,971 keys]:
 
-| cache | real keys | zero keys | questions | result |
-|---|---:|---:|---|---|
-| `q16d1` (16K prefill) | 16,384 | 0 | k01-k10 | **10/10** (review brief; plan reference 9/10) |
-| `srv128` (v2 128K chunk 0) | 16,384 | 114,688 | k01-k10 | **8/10**, name corruption [M, review brief 98746ab] |
-| `srv31` (v2 500K chunk 0) | 16,384 | 483,611 | 10Q n01..s01 | **0/10**, all answers outside |
+| slot | layer | output rel | p95 | cos | cos min | dscore max |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 | 17 | 6.68% | 19.4% | 0.9964 | 0.970 | 12.38 |
+| 7 | 23 | **24.97%** | 53.8% | 0.9649 | 0.583 | 7.95 |
 
-The middle row is the clean single-variable A/B: identical content and questions
-to the 10/10 row, only 114,688 zero keys added. The model loses two points and
-corrupts names — "Anna Anna Mikhaylov Drubetskaya", "BolkonBolskya", "HipHip hip
-HiphipHipHyp hiphip" [M, `srv128-16k.md`]. That is the same signature as the
-srv30 looping and the srv31 "not in this excerpt", one step further. The 500K
-row changes the question set (all ten answers are outside the prefix), so it adds
-content absence to the padding; it is not a third point on the same curve.
+So the kernel's seed is context-independent (1e-6), but its *consequence* grows
+with depth and context: 10% at 16K layer 23, 25% at 500K layer 23. That is why
+the same kernel can look better at 500K and worse at 16K: the trajectory it
+lands on is a different draw, not a different accuracy.
 
-## 3. Fresh v2 vs old prefill, on the same keys
+## 4. The kernel diff: what is actually different
 
-`srv30` (old, 2026-11-29) vs `c30` (fresh v2, 2026-12-03), dequantised q4,
-every 251st key, all 8 heads [M, `kv_diff.json`]. `srv30`'s file carries 500,507
-rows (its allocation stride; the loader resizes to its own target), so the
-comparison is over the 499,995 document rows:
+`attn_prefill2.comp` (v2, compiled `q4d1`) vs `attn_prefill.comp` (old, QPT=4,
+BK=128). Both are one workgroup per head per 64/32-query block, 16-lane
+clusters, 8 dims per lane, online softmax, sink in the denominator, same
+`AttnPush`, same host dispatch (`prefill-chain.rs:2332-2384`). The differences
+that change values are only two, both in the **score path** [M, source read]:
 
-| slot | what | K byte-ident | K cos mean | K rel mean | V cos |
-|---|---|---:|---:|---:|---:|
-| s00 | SWA ring (1,088 keys) | **1.0000** | 1.0000 | 0.00% | 1.0000 |
-| s05 | global, pass 0 layer 5 | **1.0000** | 1.0000 | 0.00% | 1.0000 |
-| s11 | global, shared 11 | 0.0001 | 0.9964 | 7.46% | - |
-| s17 | global, shared 17 | 0.0000 | 0.9918 | 12.51% | - |
-| s23 | global, last visit | 0.0000 | 0.9599 | 28.08% | - |
+1. **DEQ=1 nibble-space dot** (`attn_prefill2.comp:191-202`):
+   `dot = dk*(Σ n_j q_j - 8 Σ q_j)` instead of v1's
+   `dot = Σ (dk*(n_j-8)) q_j` (`attn_prefill.comp:227-230`). Algebraically
+   identical; numerically it cancels ~8:1 in f32, which is where the 1.7e-6
+   max_abs comes from. DEQ=0 compiles v1's exact form.
+2. **Cross-lane bias** (`:183-190`): v2 computes one product per lane from a
+   pre-divided `sr = r/scale` and lets the cluster add sum the 16 products;
+   v1 sums the 16 products serially on lane 0 from raw `r` and divides by
+   `scale` (`attn_prefill.comp:231-241`). Same algebra, different reduction
+   order, ~1e-4 in the score.
 
-The s23 difference is **not** a shift or a reorder [M, `slot23_probe.json`]:
+Everything else is schedule, not arithmetic: QPT 2 vs 4, BK 64 vs 128, and the
+`SPLIT` segments `[0,qbase-1024)`, `[..,qbase)`, `[qbase,qlast]` which visit
+every key in the same increasing order with the same bias/causal predicate. The
+softmax update and the V accumulate are byte-for-byte the same sequence
+(DEQ=0 / VFOLD=0). So with DEQ=0 and the serial bias, the per-query arithmetic
+should be **bit-identical** to the old kernel while keeping the v2 schedule.
 
-- lag sweep on dequantised K, head 0: lag 0 cos **0.9616**, lag +1 0.5868,
-  lag +512 0.2723, lag ±16,384 0.218/-0.376. No off-zero peak.
-- norm-profile correlation (a per-token scalar that is stable across layers):
-  0.795 at lag 0, 0.03-0.06 at lag ±1/±2/±512/±1024. The order is correct.
-- per-key cos is uniform (mean 0.96, 0.63% of rows below 0.9, none below 0.5).
-- norms: srv30 s23 median 22.488 with 55.1% at the clip cap; c30 s23 median
-  22.633 with 76.7% at the cap. Same scale, more clipping in the fresh arm.
+Why the 475K one-layer test could not see this: it measured a *single visit with
+the same input state*. The v2 is used at **8 global visits** (pass 0 layers
+5/11/17/23 and passes 1/2 layers 11/17). Each is followed by the rest of its
+pass — up to 23 more layers, every one with a top-8 router — so the 1e-6 seed is
+re-amplified at every visit. The 16K QA is the first test that runs the whole
+48-visit graph.
 
-**The same divergence is present at 16K, where the 16K gate is green [M].**
-`c0oldb` vs `c0v2b` (identical prompt, old vs v2 kernel, 16,384 keys):
+## 5. The 500K numbers: what is comparable
 
-| slot | K cos | K rel | V cos | V rel |
-|---|---:|---:|---:|---:|
-| s05 | 1.0000 (byte) | 0.00% | 1.0000 | 0.00% |
-| s11 | 0.9975 | 6.52% | 0.9961 | 8.02% |
-| s17 | 0.9935 | 11.11% | 0.9901 | 13.43% |
-| s23 | 0.9921 | 11.77% | 0.9997 | 1.41% |
+| run | kernel | document | question set | score |
+|---|---|---|---:|---:|
+| q16d1 | old | 16K | k01-k10 | 10/10 |
+| q16d3 | old | 16K | k01-k10 | 10/10 |
+| q16d2 | v2 | 16K | k01-k10 | **5/10** |
+| c7 | old | 128K | k01-k10 | 9/10 |
+| c30 | v2 | 500K | k01-k10 | **6/10** |
+| srv30 | old | 500K | 10Q n01..s01 | 4/10 |
+| srv30 | old | 500K | 20Q n01..s03 | 4/20 |
+| srv31 | v2 | 500K chunk-0 | 10Q / 20Q | 0/10 / 1/20 (void) |
+| **srv30** | **old** | **500K** | **k01-k10** | **never run** |
 
-So the divergence is consistent with the propagation of the v2 kernel's ~1e-6
-attention reassociation through layers 6-23, not a long-context bug: the 16K A/B
-flips only `INKLING_ATTN_V2` and reproduces the same depth profile. It is larger
-at 500K (28% vs 12% at s23), which is the one reason to keep the c30 QA and the
-stage-write diff as closing tests, but 16K QA is green with the same mechanism.
-The SWA ring/chunk boundary is clean: s00 is byte-identical in both arms and the
-ring check passed in both 16K arms (`2.050e-5`, cos 1.0).
+The missing row is the whole debate. On the same questions (k01-k10):
+old 10/10 at 16K, 9/10 at 128K; v2 5/10 at 16K, 6/10 at 500K. There is no old
+500K k-set number, so "v2 6/10 vs old 4/20" compares different questions and
+different lengths. It is not evidence that the v2 is better at 500K.
 
-## 4. q4 KV at 500K: measured, and flat in N
+The v2's 500K KV is not close to the old one: the same-query replay at layer 23
+is 25% rel (cos 0.965, min 0.583) and s23's K is 28% rel from srv30 [M]. So the
+v2's 6/10 is a different trajectory, not the old cache with a small fix.
 
-Real 500K attention geometry, engine Q (`qdump-500k-c30` slot 7 = layer 23,
-slot 0 = layer 5; 64 queries spread over the dump) against the real `c30` K
-plane, far 498,971 keys, tau 1.4111 [M, `attn_geometry.txt`]:
+## 6. Patch design: bit-exact v2 arithmetic
 
-| layer | top-1 gap med | gap p10 | top-1 p | top-10 mass | rows with gap < q4 err (0.2723) | top-1 in first 16K | in last 16K |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 23 | 0.410 | 0.069 | 0.0349 | 0.104 | **41.7%** | 29.8% | 5.0% |
-| 5 | 0.329 | 0.051 | 0.0446 | 0.130 | 45.9% | 7.0% | 1.6% |
+Patch: `results/raw/quality-500k/v2-bitexact.patch` (applies cleanly with
+`git apply --check`; the modified sources are kept beside it as
+`attn_prefill2_q4d0s.comp` and `prefill-chain.q4d0s.rs`; the SPIR-V compiles:
+`glslc -DWG=256 -DQPT=2 -DBK=64 -DDEQ=0 -DBIAS_SERIAL=1` -> 28,912 B). No main
+source was edited.
 
-Top-1 flips are therefore frequent, but they are cheap: the top-1 carries 3.5%
-and the top-10 10.4%. Injecting the measured q4 score noise into the **real**
-500K layer-23 scores gives [M first-order, P noise model; 32 queries,
-`q4_noise_500k.txt`]:
+**P1 - shader.** `rust-engine/shaders/attn_prefill2.comp`:
+- add `BIAS_SERIAL` (default 0) after the KEYS2 block (:74);
+- in `KEY_WORK` (:183-190), when `BIAS_SERIAL=1`, compute the 16 bias products
+  serially on lane 0 from raw `r` and divide by `p.scale`, exactly as
+  `attn_prefill.comp:231-241`;
+- stage raw `rq` in `sr` when `BIAS_SERIAL=1` (:344).
+Compile `rust-engine/shaders/attn_prefill2_q4d0s.spv` with
+`-DDEQ=0 -DBIAS_SERIAL=1` (the build output goes in `rust-engine/shaders/`, where
+the `include_bytes!` expects it). With
+`DEQ=0` the dot is v1's `deq8` + 8-FMA expression (:203-209), the V path is
+v1's `deq8` (:238-242), and the softmax sequence is unchanged.
 
-```
-attention output norm 3.1398, mean V norm 1.4179, ratio 2.2144; sum p^2 7.72e-03
-rel err first-order mean 5.34% p95 12.62%
-rel err MC           mean 7.43% p95 15.23%  cos 0.9981
-```
+**P2 - host.** `rust-engine/src/bin/prefill-chain.rs`:
+- add `ATTN2X_SPV` beside `ATTN2_SPV` (:95-98);
+- select by `INKLING_ATTN_V2`: `0`/unset = `ATTN64` (old, 16K 10/10), `1` =
+  `ATTN2` (q4d1, the 5/10 trajectory), `2` = `ATTN2X` (q4d0s) at the m>1 branch
+  (:2076-2088). The m==1 decode branch still uses `attn_prefill_1`.
 
-against the 16K measurement of 5.26% mean / 12.36% p95 [M, `qk-cap/kv_error.txt`].
-The error is the same size at 500K as at 16K. It is a real perturbation — it is
-the largest single numerical term in the decode math — but it does not grow
-with N in output terms, so it cannot be the term that separates 9/10 from 0/10.
-The participation ratio is ~130 keys (`1/sum p^2`), consistent with top-10 mass
-10.4%.
+**Gates, in order:**
+1. dattn byte compare at 16K: `INKLING_ATTN_V2=2` vs `0`, max_abs **0**. If the
+   compiler keeps the FMA order, this is exact; if not, require cos >= 0.99999.
+2. 16K QA >= **9/10** on k01-k10 (expect 10/10 if exact).
+3. 475K one-layer: max_abs <= **4.17e-7** (q4d0's measured value) and time
+   <= **51 s** (1.16x over old's 59.27 s; q4d0 is 47.21 s, q4d1 45.05 s).
+4. 500K c30-style QA >= **6/10** on the k-set (the patched variant reproduces
+   the old trajectory, so this number is the old trajectory's k-set score; run
+   srv30 on the k-set first, §10).
 
-## 5. The one clean 500K datum: `srv30` 4/20
+If gate 1 is not exact, the remaining difference is the compiler's FMA
+scheduling, not the source; the QA gate still decides.
 
-`srv30` is complete, and its s00/s05 are byte-identical to the fresh `c30`, so
-it is a valid 500K document cache. Its result, with the fixture's recorded
-answer positions [M, `fixture_positions.txt`]:
+## 7. Product decision
 
-| id | category | answer token | srv30 | srv31 (invalid cache) |
-|---|---|---:|---|---|
-| n01 | named-action | 213,343 | **PASS** | FAIL |
-| n02 | named-action | 499,806 | **PASS** | FAIL |
-| n03 | named-action | 200,300 | **PASS** | FAIL |
-| n04 | named-action | 344,822 | FAIL | - |
-| n05 | named-action | 405,861 | FAIL | - |
-| p01 | place | 213,662 | FAIL | FAIL |
-| p02 | place | 22,655 | FAIL | FAIL |
-| p03 | place | 287,414 | FAIL | FAIL |
-| p04 | place | 58,130 | FAIL | - |
-| p05 | place | 236,497 | FAIL | - |
-| num01 | numeric | 22,724 | FAIL | FAIL |
-| num02 | numeric | 308,129 | FAIL | FAIL (PASS in srv30's 10Q) |
-| num03 | numeric | 223,676 | FAIL | - |
-| num04 | numeric | 232,183 | FAIL | - |
-| r01 | relationship | 28,042 | FAIL | FAIL |
-| r02 | relationship | 25,710 | FAIL | - |
-| r03 | relationship | 3,564 | **PASS** | - |
-| s01 | summary | 191,134 | FAIL | FAIL |
-| s02 | summary | 213,279 | FAIL | - |
-| s03 | summary | 384,789 | FAIL | - |
+**Stay on the old prefill.** The oldest known-good 16K checkpoint is `q16d1`
+(2026-11-29 22:22); it is byte-identical to `q16d3` (2026-12-03, `V2=0`), and
+both are 10/10. The 500K checkpoint is `srv30` (2026-11-29 06:46), the only
+complete old-prefill 500K cache.
 
-Three observations [M]:
+Reasons:
+- The only controlled A/B (same document, same questions, same seed) is 16K:
+  old 10/10 vs v2 5/10 [M]. That is a five-point regression on the project's
+  regression gate.
+- The 500K "6/10 vs 4/20" is not a controlled comparison (different question
+  sets); the v2's 500K KV is 25% different at layer 23 from the old one [M], so
+  the 6/10 is a different trajectory, not a demonstrated gain.
+- The v2's only clean win is speed: 1.316x at 475K. The bit-exact variant
+  recovers 1.26-1.33x with the old numbers, which is the right way to take it.
 
-- **Not distance.** At ~200-213K two named-action questions pass and a place and
-  a summary question fail; at 22K a place and a numeric question fail; the
-  near-window fact at 499,806 passes. Long-range retrieval demonstrably works at
-  287K back (n01) and fails at 22K back (p02).
-- **Category.** All 4 passes are named-action or a relationship fact that a
-  model trained on the novel can plausibly know; all low-salience place and
-  numeric specifics fail. The 95% interval on 4/20 is roughly 2-8/20, so this
-  is a pattern, not a per-category rate; E7 (no-document control) is what would
-  separate retrieval from memory.
-- **Regime noise is ±1-2 points.** `num02` passes in the 10Q run at 09:21 and
-  fails in the 20Q run at 11:58 on the same checkpoint and seed [M]. Any
-  10Q-vs-20Q or run-vs-run difference below 2 is not a result.
+The default in the tree is already v2 off (commit `f31266c`), which matches this
+recommendation. Do not re-enable `INKLING_ATTN_V2=1` for the product; use `=2`
+only after gates 1-3.
 
-The 16K gate is not a 500K-range control: every `qa-gt16k` answer is at token
-2,971..15,393 with the query at 16,384, i.e. **≤13.4K back** [M,
-`fixtures/qa-gt16k.json`]. It exercises global attention, but only at the
-distance a 16K context can offer.
+## 8. What still stands from the previous revision
 
-## 6. Attribution, ranked
-
-| rank | cause | verdict | evidence | label |
-|---:|---|---|---|---|
-| 1 | the checkpoint is a chunk-0 image | **sufficient, closed** | valid prefix 16,384/499,995; byte-identical to the same run's c7 prefix; 96.72% zeros; all ten 10Q answers outside; attention output scale 0.50 and rel 51.6%; the measured 10/10 -> 8/10 -> 0/10 padding dose-response | M (coverage), P (attention cost) |
-| 2 | fixture / serving regime | **sets the noise floor (±1-2), not the level** | num02 flips between runs; exact-keyword scoring; all answers inside the document; the 16K gate's distances are ≤13.4K | M/A |
-| 3 | effective range at 500K | **live, best remaining mechanism for 4/20** | 500K top-1 p 3.5% and top-10 10.4% vs 15.1%/29.9% at 16K; 8 global layers vs 40 SWA-1024; but passes at 200-213K and 499.8K show no hard cliff | M geometry, P causal |
-| 4 | q4 KV error growth | **not the cliff** | 5.34% per visit at 500K vs 5.26% at 16K; flat softmax makes flips cheap; the 16K gate is green with the same q4 KV | M first-order, P noise model |
-| 5 | a v2 prefill defect at long context | **no evidence; residual risk only at s23** | s00/s05 byte-identical; chunk append byte-exact to 393,216 keys; the s11/17/23 divergence also exists at 16K where QA is green | M (KV), open (end-to-end 500K) |
-
-The "context curve" in the review brief (16K 10/10, 128K 8/10, 500K 0/10) is
-therefore the rank-1 padding dose-response on a constant 16K of content, not
-evidence for rank 3. The range question survives only for the *complete*
-`srv30` cache, where retrieval does work at 287K back (n01) and fails at 22K
-(p02).
-
-Two claims are **not** made: that 4/20 is the model's 500K ceiling (no c30 or
-128K datum), and that the four `srv30` passes are retrieval rather than
-parametric memory (no no-document control has been run; the srv31 transcript's
-"I don't have any text provided for that passage" argues against pure memory,
-but it saw a different, 16K excerpt).
-
-## 7. Discriminating experiments, with gates fixed in advance
-
-Bytes are the checkpoint/shared-memory cost and the card time. All QA uses the
-fixed seed `11400714819323198485`, `--decode 320`, the same scorer.
-
-| # | experiment | bytes / cost | expected | gate and decision rule |
-|---|---|---|---|---|
-| **E1** | **score `c30`** (complete fresh v2 500K), 20Q then 10Q | 0 prefill; 2.62 GB ckpt read; 506 s card [M, srv31 run] | the clean v2 datum | **≥18/20**: fresh v2 500K is good; srv31 was the file; the 4/20 is the old checkpoint or range. **9-17**: real but below product gate; per-question diff vs srv30 decides. **≤4**: no gain from the current prefill; (b)/(c) stay open. Pre-registered; run before any re-prefill. |
-| **E2** | **score `c7` at 128K** (the complete 128K on disk now; it is the old-kernel arm since 12:37 - the v2 128K was overwritten) with the 16K fixture `k01-k10` | 0 prefill; 730 MB ckpt; ~500 s card | answers now 115.7-128.1K back; the 16K gate was 9-10/10 at ≤13.4K; the quoted 8/10 is `srv128` (chunk 0), not this | **≥9/10**: global retrieval works to 128K; the 500K loss is scale. **7-8**: marginal knee. **≤6**: knee below 128K; then place probes at 32K/64K. Guard must pass first. |
-| **E3** | 256K prefill + the same `k01-k10` + the six 20Q questions with answers <256K | prefill ~39 min [M, 16 chunks 09:33-10:12]; ckpt ~1.4 GB; QA ~500 s | a point on the range curve | **≥8/10** at 256K: range ≥256K, 500K loss is the last octave. **≤6**: knee in 128-256K. |
-| **E4** | **higher-precision K at 128K**: f16 K (256 B/key) or q8 K (144 B/key) | +0.74 GB (f16) / +0.27 GB (q8) device; 1 day kernel; QA 500 s | q4 per-visit error 5.3% → <1% | **not buildable today**: `serve-500k` reads only q4_0 80 B K rows; K9 (`--fast1`) exists but its append path is unimplemented, so answer tokens are invisible to it (plan-50 wake-4 addendum). Needs either K9 append or an f16 K row reader in `attn_scores`/`attn_window`/`attn_prefill2`. Gate: 10Q score +≥2, or per-visit rel <1%; **no change → q4 exonerated, (c)/(d) carry it**. |
-| **E5** | **v2-off 128K vs v2 128K**: the old-kernel 128K prefill is already done (`c7`, 12:37); re-prefill the v2 128K (13.5 min) under a namespaced tag, then QA both and diff s23 | 13.5 min prefill + 730 MB; two QA runs ~1000 s | if v2's reassociation matters, s23 changes and QA moves | **QA delta ≥2 or s23 cos <0.95**: v2 implicated; then the 500K v2-off (152 min [M]) is justified. **No delta**: (b) closed at 500K too; do not spend the 152 min. The old-128K QA also serves as E2. |
-| **E6** | **stage-write diff at 16K vs llama.cpp** (patch exists, `results/raw/qk-cap/qk-dump.patch`) | 11 MB dumps; one 16K chunk 52-90 s | the only external check of layer 23 | Apply, run `serve-500k --ckpt-tag q16d1 --ctx 16384 --decode 8` with `INKLING_STAGE_WRITE`. Gate: Q/K/V/R cos ≥0.9999 and sink max_abs ≤1e-3 at **layer 5 and layer 23**; q4 K exact. Layer 5 pass + layer 23 fail → the divergence is upstream (routing/FFN), not the clip. |
-| **E7** | **no-document control** for the 4 passes | one QA run, ~5 min | distinguishes retrieval from memory | ask the same 20Q with an empty/tiny document. **≥3/20** → the srv30 passes are parametric memory and the fixture must move to non-canonical text; **0-1/20** → the 4/20 is document-conditioned. |
-
-Order: **E2 first** (zero prefill; it corrects the 8/10 that is currently being
-quoted as a 128K result), then **E1** (zero prefill; the product gate), then E6
-(one 16K chunk), then E3, then E7, then E5/E4. E2 is the single next experiment
-because it is the one result whose current value is known to be wrong.
-
-```
-# E1: the complete fresh v2 500K, both fixtures, same seed
-pwsh scripts/qa-500k-ab.ps1 -CkptTag c30 -GateCount 20 `
-     -QuestionsFile fixtures/qa-500k-serve.tsv `
-     -FixtureFile fixtures/qa-groundtruth-500k.json -Arms dense
-pwsh scripts/qa-500k-ab.ps1 -CkptTag c30          # the 10Q gate, same seed
-
-# E2: the complete 128K, 16K fixture. qa-500k-ab.ps1 hardcodes --ctx 499995
-# (line 73), so this needs a -Ctx parameter (harness only, no engine change).
-pwsh scripts/qa-500k-ab.ps1 -CkptTag c7 -Ctx 131072 -GateCount 10 `
-     -QuestionsFile fixtures/qa-gt16k-serve.tsv -FixtureFile fixtures/qa-gt16k.json -Arms dense
-```
-
-The gate file defaults to the 10Q subset (`fixtures/qa-500k-gate.tsv`); the 20Q
-run above is the whole `qa-500k-serve.tsv`. Both are needed: the 10Q is the
-number that has been quoted, the 20Q is the wider sample.
-
-
-## 8. Patch design: make a chunk image impossible to load
-
-No engine source is edited here. The defect is in the checkpoint contract, and
-it is worth three small hunks plus the guard that already exists.
-
-**P1 — write the valid-key count into the header.**
-`prefill-chain.rs:3763-3781` (`save_parts`): add `valid: usize`, write it as
-`u32` at header bytes `28..32` (currently zero), and bump the magic to
-`INKP49` or keep `INKP48` with `0 = unknown` for old files. Callers:
-`:4865/:4867` (chunk 0) pass `chunk.min(maxk)`; `:5031/:5033` (chunk c) pass
-`q0 + mc`; `:4893/:5039` slot saves pass the slot's valid count;
-`serve-500k.rs:7417-7431` passes `n_keys`. `load_parts`
-(`prefill-chain.rs:3783-3800`) ignores the field, so the resume path is
-unaffected.
-
-**P2 — refuse to load an image at a larger ctx.**
-`serve-500k.rs:606-639` (`load_ckpt`) and `:562-604` (`load_ckpt_v3`): after
-`old_max` is derived (`:611`), read `valid`; if `0 < valid < n_keys`, bail with
-`"checkpoint {tag}: chunk image, {valid} of {old_max} keys; refusing ctx
-{n_keys}"`. This is the exact check that would have turned the 0/10 into a
-startup error.
-
-**P3 — make the operator tag the final state.**
-`prefill-chain.rs:5024`: `let tag = if c + 1 == n_chunks { user_tag } else {
-format!("c{c}") };` (keep the `c{N}` copies for resume). And prefix every
-checkpoint name with the run's `n_keys`, e.g. `kv48-{n_keys}-{tag}-sNN.bin`, so
-the 128K run cannot overwrite the 500K `c7` (it did at 12:15 [M]). If renaming
-is too invasive, at minimum write the final chunk under the user tag.
-
-**P4 — harness guard, written.**
-`scripts/quality_ckpt_guard.py <tag> --ctx N` bisects the valid prefix of
-slots 0/5/11/17/23 and exits 2 on a chunk image. It reports `srv31` and
-`srv128` as `chunk image (1 x 16384 + 0)` and `c30` as PASS in ~1 s each
-[M]. `qa-500k-ab.ps1` should call it between `load` and the first question;
-this is a one-line addition for whoever owns the harness.
+- **`srv31`/`srv128` were chunk-0 images.** `srv31` = 16,384 valid of 499,995
+  (96.72% zeros); `srv128` = 16,384 of 131,072. Their 0/10, 1/20 and 8/10 are
+  void; the complete checkpoints were `c30` and `c7` [M, `kv_diff.json`,
+  `ckpt_guard.txt`]. The old-prefill 500K `srv30` is complete [M].
+- **q4 does not grow with N.** The same 500K layer-23 geometry with the measured
+  q4 score noise gives 5.34% per-visit output error (7.43% MC) vs 5.26% at 16K
+  [M first-order / P noise model].
+- **Tag collisions cost a checkpoint.** The 128K v2 `c7` (12:15) was overwritten
+  by the old-kernel 128K run at 12:37; the 500K `c7` was overwritten by the v2
+  128K run at 12:15 [M]. The checkpoint-contract patch (write the valid-key count
+  into the `INKP48` header at `prefill-chain.rs:3763-3781`, refuse a chunk image
+  in `serve-500k.rs:606-639`, name checkpoints by `n_keys`) is still open; the
+  full text is in commit `1af47e3` §8, and `quality_ckpt_guard.py` is the
+  stopgap that catches a chunk image in ~1 s.
+- **The v2 at 128K is unmeasured.** Its complete `c7` was overwritten before it
+  was scored; only the old 128K `c7` 9/10 exists. The v2's 500K replay (§3) is
+  the only longer-context measurement.
 
 ## 9. Reproduce
 
 ```
-.\.venv-scraper\Scripts\python.exe scripts/quality_kv_diff.py
-.\.venv-scraper\Scripts\python.exe scripts/quality_slot23_probe.py
-.\.venv-scraper\Scripts\python.exe scripts/quality_zero_dilution.py
-.\.venv-scraper\Scripts\python.exe scripts/quality_fixture_positions.py
-.\.venv-scraper\Scripts\python.exe scripts/quality_500k_geometry.py
-.\.venv-scraper\Scripts\python.exe scripts/quality_500k_q4noise.py
-.\.venv-scraper\Scripts\python.exe scripts\quality_ckpt_guard.py c30 --ctx 499995
-.\.venv-scraper\Scripts\python.exe scripts\quality_ckpt_guard.py c7 --ctx 131072
+.\.venv-scraper\Scripts\python.exe scripts/quality_kernel_ab.py
+.\.venv-scraper\Scripts\python.exe scripts/quality_attn_replay.py
+.\.venv-scraper\Scripts\python.exe scripts/quality_attn_replay_500k.py
+.\.venv-scraper\Scripts\python.exe scripts/qa-groundtruth.py `
+  --answers results/raw/k9-apply/qa-q4-16k.md --fixture fixtures/qa-gt16k.json --gate 10
+.\.venv-scraper\Scripts\python.exe scripts/qa-groundtruth.py `
+  --answers results/raw/k9-apply/qa-q4-old-16k.md --fixture fixtures/qa-gt16k.json --gate 10
+git apply --check results/raw/quality-500k/v2-bitexact.patch
 ```
 
-Raw outputs: `results/raw/quality-500k/kv_diff.{json,txt}`,
-`slot23_probe.json`, `same_run_prefix.json`, `oldv2_16k_slots.json`,
-`zero_dilution.{json,txt}`, `fixture_positions.{json,txt}`,
-`attn_geometry.{json,txt}`, `q4_noise_500k.{json,txt}`, `ckpt_guard.txt`.
-CPU only; no Vulkan binary was run.
+Raw: `kernel_ab_16k.{json,txt}`, `attn_replay_16k.{json,txt}`,
+`attn_replay_500k.{json,txt}`, `v2-bitexact.patch`,
+`attn_prefill2_q4d0s.{comp,spv}`, `prefill-chain.q4d0s.rs`,
+`c30-500k.md`, `c7-128k.md`. CPU only; no Vulkan binary was run.
 
 ## 10-line summary
 
-1. `srv31` is the chunk-0 image: 16,384 real keys of 499,995, 96.72% zero,
-   byte-identical to the first 16,384 rows of the same run's `c7` [M].
-2. The QA loaded it at `ctx 499,995` (stride from the file size) and attended
-   over 483,611 zero keys; all 10 10Q answers and 19/20 20Q answers are outside
-   the 16,384 tokens present [M]. The 128K 8/10 in the review brief is the same
-   artifact (`srv128`, 16,384 real keys of 131,072); the measured 10/10 -> 8/10
-   -> 0/10 is a padding dose-response, not a context curve [M].
-3. The complete fresh v2 500K checkpoint is `c30` (11:32, 499,995 keys); the
-   complete 128K on disk is the old-kernel `c7` (12:37, 131,072 keys). The v2
-   128K `c7` (12:15) was overwritten by the old run before it was scored [M].
-4. Fresh v2 vs old `srv30`: s00 and s05 are **byte-identical over all 499,995
-   keys**; s11/s17/s23 differ by cos 0.9964/0.9918/0.9599, with no lag peak and
-   the correct key order [M].
-5. The same deep-slot divergence exists at 16K (0.9975/0.9935/0.9921), where
-   the 16K gate is green and the v2 arm is the numerically better of the two
-   arms, so it is layer-6+ numerical propagation, not a long-context prefill
-   bug [M].
-6. The chunked append is byte-exact: `c15`/`c23` equal `c30` over
-   262,144/393,216 keys, K and V [M].
-7. At the real 500K geometry q4 score noise produces 5.34% per-visit output
-   error (7.43% MC) vs 5.26% at 16K: q4 does not grow with N and is not the
-   cliff [M/P].
-8. The 500K layer-23 softmax is flat — top-1 3.5%, top-10 10.4%, ~130 effective
-   keys, 42% of rows with a top-1 gap below one q4 error — so the evidence mass
-   per token is ~4x lower than at 16K [M]; that is the best remaining mechanism
-   for the clean `srv30` 4/20, and it is graded, not a cliff [P].
-9. `srv30`'s 4/20 is category-driven, not distance-driven (passes at 3.5K, 200K,
-   213K, 499.8K; failures at 22K), with a measured ±1-2 point run-to-run swing
-   (num02) [M]; the 16K gate only ever tests distances ≤13.4K [M].
-10. **Next experiment: score the complete 128K `c7` at `ctx 131,072` with the
-    `k01-k10` fixture (guard passes; 730 MB read, ~500 s card) — the 8/10 now
-    quoted is the 16K-of-131K chunk image. Then score `c30` at 499,995 with the
-    same 20Q fixture and seed. Both are pre-registered in §7; do not re-prefill
-    500K before those two numbers exist.**
+1. q16d2 (v2) 5/10 vs q16d3 (old) 10/10, same binary/prompt/seed/fixture; fails
+   k02,k05,k06,k07,k10; k05/k06 are real content errors, k02/k07 are keyword
+   misses in stutter both arms show [M].
+2. q16d1 (11-29) and q16d3 (12-03, V2=0) are **byte-identical in all 44 slots**
+   and all histories: the old 10/10 is deterministic, not luck [M].
+3. q16d2 vs q16d3: slots 0-5 exact; slot 6 histories jump to 7-15%; K rel grows
+   0.001% (s6) -> 6.95% (s11) -> 11.98% (s17) -> 13.02% (s23) [M].
+4. Same-query replay: layer 5 0.000%, layer 11 3.1-3.7%, layer 17 5.0-5.7%,
+   layer 23 10.2% (p95 25.3%, cos 0.992) [M]; that is q4-sized, not 1e-6.
+5. At 500K the same replay is layer 17 6.7%, layer 23 25.0% (cos 0.965,
+   min 0.583); the v2's deep KV differs more, not less, at 500K [M].
+6. The only value-changing source differences are DEQ=1's nibble-space dot and
+   the cross-lane bias reduction; everything else is QPT/BK/SPLIT schedule [M/A].
+7. The first jump is at slot 6 with slot 5 exact: a discrete top-8 router flip
+   after the first global visit, re-amplified at 8 global visits [P].
+8. Fix: `DEQ=0` + `BIAS_SERIAL=1` -> `attn_prefill2_q4d0s.spv` (compiles,
+   28,912 B), host `INKLING_ATTN_V2=2`, patch applies cleanly; expected
+   1.26-1.33x over old with the old numbers [M/P].
+9. "c30 6/10 vs srv30 4/20" is not comparable (k-set vs n-set); the missing cell
+   is old srv30 on k01-k10 at 500K. The 16K regression alone keeps the product
+   on the old prefill; oldest known-good is q16d1 == q16d3.
+10. **Next experiment: score the complete old 500K `srv30` at `ctx 499,995` with
+    the 16K fixture k01-k10 (guard passes; 2.62 GB read, ~500 s) - the missing
+    cell that makes the 500K comparison valid. If it is >=6/10, the v2 has no
+    500K advantage at all; if it is <=4/10, the v2's +2 is real but still gated
+    by its 16K 5/10.**

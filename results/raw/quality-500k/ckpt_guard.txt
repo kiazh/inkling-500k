@@ -1,10 +1,10 @@
-tag srv31  ctx 499995
+tag srv30  ctx 499995
   s00: SWA ring keys 1088 valid 1088 PASS
-  s05: keys 499995 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s11: keys 499995 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s17: keys 499995 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s23: keys 499995 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-FAIL: do not run QA on this tag
+  s05: keys 500507 valid_prefix 499995 PASS  (+512 allocation-pad rows, harmless)
+  s11: keys 500507 valid_prefix 499995 PASS  (+512 allocation-pad rows, harmless)
+  s17: keys 500507 valid_prefix 499995 PASS  (+512 allocation-pad rows, harmless)
+  s23: keys 500507 valid_prefix 499995 PASS  (+512 allocation-pad rows, harmless)
+PASS
 ---
 tag c30  ctx 499995
   s00: SWA ring keys 1088 valid 1088 PASS
@@ -14,27 +14,27 @@ tag c30  ctx 499995
   s23: keys 499995 valid_prefix 499995 PASS
 PASS
 ---
-tag srv128  ctx 131072
+tag srv31  ctx 499995
   s00: SWA ring keys 1088 valid 1088 PASS
-  s05: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s11: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s17: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s23: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
+  s05: keys 499995 valid_prefix 16384 FAIL (ctx 499995)  <- chunk image (1 x 16384 + 0)
+  s11: keys 499995 valid_prefix 16384 FAIL (ctx 499995)  <- chunk image (1 x 16384 + 0)
+  s17: keys 499995 valid_prefix 16384 FAIL (ctx 499995)  <- chunk image (1 x 16384 + 0)
+  s23: keys 499995 valid_prefix 16384 FAIL (ctx 499995)  <- chunk image (1 x 16384 + 0)
 FAIL: do not run QA on this tag
 ---
-tag srv128o  ctx 131072
+tag q16d2  ctx 16384
   s00: SWA ring keys 1088 valid 1088 PASS
-  s05: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s11: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s17: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-  s23: keys 131072 valid_prefix 16384 FAIL  <- chunk image (1 x 16384 + 0)
-FAIL: do not run QA on this tag
+  s05: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+  s11: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+  s17: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+  s23: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+PASS
 ---
-tag c7  ctx 131072
+tag q16d3  ctx 16384
   s00: SWA ring keys 1088 valid 1088 PASS
-  s05: keys 131072 valid_prefix 131072 PASS
-  s11: keys 131072 valid_prefix 131072 PASS
-  s17: keys 131072 valid_prefix 131072 PASS
-  s23: keys 131072 valid_prefix 131072 PASS
+  s05: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+  s11: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+  s17: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
+  s23: keys 32768 valid_prefix 16384 PASS  (+16384 allocation-pad rows, harmless)
 PASS
 ---
