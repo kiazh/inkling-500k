@@ -7580,3 +7580,20 @@ v2 prefill, ~110-150 min) to separate a stale/pre-fix checkpoint from a model/KV
 
 The probe breakthrough stands: the weight path is 250-308 GB/s cold at the right shape, not
 135; that is the 50 speed path once quality is settled.
+## Overnight - 500K quality lead: qk_clip / Q-K cap, and the q4-KV-at-500K hypothesis [A]
+
+GGUF metadata: `log_scale_alpha 0.1`, `log_scale_floor 8192` (matches the engine tau exactly),
+`qk_clip 22.627417`, `relative_clip 8.0`, `relative_extent 1024`, `sliding_window 1024`,
+`context_length 1048576`, `final_logit_softcapping 30`. The tau formula is the model's; at 500K
+it is 1.41 (vs 1.01 at 16K), so the temperature is softer, by design.
+
+Two candidate causes for the 4/10 dense:
+1. **Q/K cap.** docs/engine-graph.md rows 8-9 still mark "Q clip: per-head per-channel mul + L2
+   normalize to cap 22.627" and "K clip" as **MISS**, while autonomous-log:2486 says cap_q/cap_r
+   are read and applied by head_norm mode 0. If the per-channel scale is missing, the error is
+   small at 16K (10/10) and grows with the score scale at 500K.
+2. **q4 KV at 500K.** The cache is 500K keys; the q4 K/V error is ~8% and the retrieval margin
+   shrinks with context. The 16K q4 gate cannot see this. The external 4090 uses q8_0 KV at 499K.
+
+Discriminator: the fresh `srv31` prefill + 20-question dense QA (queued). If it stays low, the
+next arms are a q8/f16-KV quality test and the Q/K cap audit; if it recovers, srv30 was stale.
