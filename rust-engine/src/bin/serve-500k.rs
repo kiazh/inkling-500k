@@ -3010,7 +3010,9 @@ fn tail_slots() -> usize {
         gpu.cmd_fill(cmd, &bank.counters, 0, 16, 0);
         gpu.cmd_copy(cmd, x0h, 0, &acts.x0, 0, 9216);
         gpu.barrier(cmd);
+        let skip_p2 = std::env::var("INKLING_SKIP_PASS2").is_ok();
         for vi in 0..chain.visits.len() {
+            if skip_p2 && chain.visits[vi].pass == 2 { continue; }
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
             let trace = if TRACE_ROUTES.load(std::sync::atomic::Ordering::Relaxed) {
