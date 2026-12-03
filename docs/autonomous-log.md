@@ -7597,3 +7597,25 @@ Two candidate causes for the 4/10 dense:
 
 Discriminator: the fresh `srv31` prefill + 20-question dense QA (queued). If it stays low, the
 next arms are a q8/f16-KV quality test and the Q/K cap audit; if it recovers, srv30 was stale.
+## Overnight wake 2 - equation, card, and the three agents [M]
+
+`tok/s = 320 GB/s * efficiency / bytes`. Last same-window measured token: **56-57 ms / 17.0
+tok/s at 8.70 GB/token** = 152.6 GB/s = **47.7%** (results/raw/best/combined.*). The plan's
+sustained row is 78 ms/12.8 at 8.35; the spread is machine state.
+
+Largest term: **KV 5.12 GB -> attention ~24.5 ms** (43% of bytes). The weight path (2.811 GB)
+is no longer the wall: the wpath matrix measures **250-308 GB/s cold** at the right shape, so
+2.811 GB is **11.2 ms**, not 20.8. FFN control ~12, experts ~10.4, dense ~11.9, barriers ~7.1.
+50 tok/s = 20 ms: the verify pass at 1.9 GB/token is **7.6 ms of bytes at 250 GB/s**; the gates
+are exactness (spec merge) and the m=4 dispatch cost, not bandwidth.
+
+Card: `srv31` prefill PID 9660 at chunk 4 (72/79/88/96 s per 16K chunk; ~100 min projected);
+20-question dense QA queued behind it. No `.gpu-owner-*` markers; no other GPU process.
+
+Quality: 500K dense 4/10 on srv30 with looping; the 16K gate is 10/10. Leads: the Q/K cap
+(qk_clip 22.627, engine-graph rows 8-9 MISS) and q4 KV error over 500K keys. `srv31` is the
+discriminator; the Q/K audit is agent D.
+
+Agents: A rebasing the worktree-only verify pass onto main with a clean-merge proof; C building
+the real-layout R4 FFN bench (gate R4 >=200 GB/s, outputs equal R1); D auditing the Q/K cap and
+the 500K position path. B's F16 control is committed (2aebba7).
