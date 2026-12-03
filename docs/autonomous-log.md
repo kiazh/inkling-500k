@@ -7651,3 +7651,20 @@ concentrated rows (1/sum w^2 <= 18 -> 15-18% vs 5-8% diffuse); GOR lowers its ow
 The useful curve: variable-rate K **40 B 6.09%, 48 B 5.08%, 56 B 4.55%, 60 B matches q4 at 72 B**.
 Next cut: K 56 B + the V-writer's 2.5-bit 40 B arm = 96 B/key (vs 144) = **-1.7 GB at 500K**,
 joint dump gate first, then 16K QA. Raw: results/raw/kwriter/report.md, run.log, *.csv.
+## Overnight - the only KV cell passing all three dump terms: K q4 + V 2.5-bit 40 B = 112 B/key [M]
+
+Held-out odd split (48 even fit / 48 odd test, 1152 rows):
+- K 48 B + V40: **7.224 / 29.16 / 42.40** - mean pass, p99 fail (+7.79), worst pass but fails the
+  matched odd control 40.49.
+- K 56 B + V40: **6.749 / 28.50 / 55.24** - mean pass, p99 fail, worst fail.
+- K 60 B + V40: **6.534 / 27.34 / 51.67** - mean pass, p99 fail, worst fail.
+- **K q4 + V 33233222 = 112.063 B: 6.179 / 21.20 / 41.74** - mean, p99 and worst all pass.
+K-only p99 28.71/28.50/26.97 vs q4 18.09; V adds <=0.45 p99. The mechanism is per-key ranking on
+a few concentrated rows (t85/h5, t93/h5, neff 5.8/3.5; key 3581 q*dK -19.7 vs q4 -2.2, 24% vs
+5% q-aligned error); extra bits do not remove the bias.
+
+Bytes at 500K (5.12 GB per 144 B): 88.258 -> 3.138 GB (-1.982), 96.312 -> 3.424 (-1.696),
+100.343 -> 3.568 (-1.552), **112.063 -> 3.984 GB (-1.136)**. The 112 B cell is **-7.4 ms at the
+measured 153 GB/s**, i.e. ~20 tok/s on the measured 57 ms token, before any weight/verify change.
+Packing spec: docs/kwriter.md 5. Next literature: QJL/RaBitQ unbiased inner-product sketch
+(1-bit JL on the top-32 query dims, +4 B) -> 92 B cell; gate K-only p99 <=20 at 52 B.

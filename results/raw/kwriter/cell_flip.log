@@ -1,0 +1,10 @@
+
+row t85 h5 (kv1): dense top-1 key 3581  score 31.3068  gap1-2 0.0357  neff 
+  K 48B: top-1 key 3582 (dense 3581)  score 30.3641  dense-score-at-j1 30.2638  gap1-2 0.8001  ds(top) -1.7428  flip YES
+  K 56B: top-1 key 3582 (dense 3581)  score 31.0000  dense-score-at-j1 30.2638  gap1-2 1.5758  ds(top) -1.8826  flip YES
+  K 60B: top-1 key 3582 (dense 3581)  score 30.8877  dense-score-at-j1 30.2638  gap1-2 1.4464  ds(top) -1.8655  flip YES
+
+row t93 h5 (kv1): dense top-1 key 3581  score 31.1274  gap1-2 0.1521  neff 
+  K 48B: top-1 key 3582 (dense 3581)  score 30.5686  dense-score-at-j1 30.6067  gap1-2 0.7471  ds(top) -1.3160  flip YES
+  K 56B: top-1 key 3582 (dense 3581)  score 30.8918  dense-score-at-j1 30.6067  gap1-2 1.1031  ds(top) -1.5162  flip YES
+  K 60B: top-1 key 3582 (dense 3581)  score 30.7491  dense-score-at-j1 30.6067  gap1-2 0.8006  ds(top) -1.5008  flip YES

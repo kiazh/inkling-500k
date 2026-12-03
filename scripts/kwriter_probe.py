@@ -898,6 +898,203 @@ def main():
             gc.collect()
         return 0
 
+    if args.stage == "cell":
+        # ---- next KV cell: K variable-rate 48/56/60 B + V 33233222 (40.06 B).
+        # Split: maps, alpha and the V decoder are fit on EVEN query tokens only;
+        # every number below is on the held-out ODD tokens (all=96 for reference).
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from vwriter_probe import (rows_of, key_weights, fit_dec_key,
+                                   fit_dec_anchor, vhat_of, encode_cd, err_vhat)
+        even = (np.arange(pr.nt) % 2) == 0
+        odd = ~even
+        rm_even = rows_of(even)
+        row_out = []
+
+        def rec(tag, Kind, Vhat, kb, vb, note=""):
+            e, c = pr.err(Kind, Vhat)
+            out = {}
+            for nm, mask in (("all", np.ones(pr.nt, bool)), ("even", even), ("odd", odd)):
+                out[nm] = pct(e[mask].ravel())
+            s = out["odd"]
+            print(f"  {tag:<42} odd {s['mean']:7.3f}%  cos {np.mean(c[odd]):.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"| all {out['all']['mean']:6.3f}  even {out['even']['mean']:6.3f}  "
+                  f"{kb+vb:5.1f} B", flush=True)
+            row_out.append(dict(tag=tag, kb=kb, vb=vb, odd=s, all=out["all"],
+                                even=out["even"], cos=float(np.mean(c[odd])), note=note))
+            return out
+
+        # ---------------- V 2.5-bit arm: per-head bits 33233222 (40.06 B)
+        VBITS = [3, 3, 2, 3, 3, 2, 2, 2]
+        Vs = []
+        for h in range(NKV):
+            V = pr.V[h].astype(np.float64)
+            Wq = pr.weights_h(h).transpose(1, 0, 2).reshape(3 * pr.nt, pr.nmax)
+            O = Wq @ V
+            nrm = np.linalg.norm(O, axis=1)
+            R = wht_R(h + 1)
+            Y = V @ R.T
+            L = fit_lev(Y.astype(np.float32), 1 << VBITS[h], iters=10)
+            Ln = L / np.maximum(np.abs(L).max(1, keepdims=True), 1e-30)
+            c = code_of(Y.astype(np.float32), L)
+            s = key_weights(dict(Wq=Wq, nrm=nrm, V=V), rm_even, "w1")
+            for _ in range(2):
+                U = u_of(c, Ln)
+                tk = fit_dec_key(U, V, s)
+                th = fit_dec_anchor(U, V, Wq[rm_even], O[rm_even], nrm[rm_even], 0.1, tk)
+                c = encode_cd(V, th, c, Ln, 3)
+            U = u_of(c, Ln)
+            tk = fit_dec_key(U, V, s)
+            th = fit_dec_anchor(U, V, Wq[rm_even], O[rm_even], nrm[rm_even], 0.1, tk)
+            Vs.append(vhat_of(th, U).astype(np.float32))
+            e = err_vhat(vhat_of(th, U), dict(Wq=Wq, O=O, nrm=nrm))
+            print(f"  V kv{h} {VBITS[h]}bit err {100*e.mean():.3f}%", flush=True)
+            del V, Wq, O, nrm, Y, L, Ln, c, U, th, tk
+            gc.collect()
+        vb = NQ * float(np.mean(VBITS)) / 8.0 + NQ * 8.0 / pr.nmax
+        np.savez(os.path.join(args.out, "v25_33233222.npz"),
+                 V=np.stack(Vs).astype(np.float16))
+        print(f"  V 33233222 arm: V-only all {pct(pr.err(pr.K, Vs)[0].ravel())['mean']:.3f}%  "
+              f"({vb:.3f} B, vwriter convention 8 B/chan table)", flush=True)
+
+        # ---------------- K variable-rate arms, even-fit
+        Ms, Cs = {}, {}
+        for h in range(NKV):
+            Wh = pr.weights_h(h)
+            Ms[h] = pr.metric(h, Wh, tok=even)
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            Cs[h] = C / np.trace(C)
+            del Wh, X, Xc
+            gc.collect()
+
+        def tables(h, a):
+            S = Cs[h] + a * Ms[h]
+            lam, U = np.linalg.eigh(0.5 * (S + S.T))
+            P = U.T.astype(np.float32)
+            Y = pr.K[h] @ P.T
+            mse = {}
+            for b in range(6):
+                if b == 0:
+                    mse[0] = Y.var(0).astype(np.float64)
+                else:
+                    L = fit_lev(Y, 1 << b, iters=6)
+                    mse[b] = ((Y - u_of(code_of(Y, L), L)) ** 2).mean(0).astype(np.float64)
+                    del L
+            lamd = np.diag(P.astype(np.float64) @ Ms[h] @ P.astype(np.float64).T)
+            del Y
+            return P, lamd, mse
+
+        def quant_h(h, P, b):
+            Y = pr.K[h] @ P.T
+            Uc = np.empty_like(Y)
+            for bb in np.unique(b):
+                if bb == 0:
+                    Uc[:, b == 0] = np.broadcast_to(Y.mean(0)[b == 0][None, :],
+                                                    (Y.shape[0], int((b == 0).sum())))
+                else:
+                    L = fit_lev(Y, 1 << bb, iters=6)
+                    Uc[:, b == bb] = u_of(code_of(Y, L), L)[:, b == bb]
+                    del L
+            out = (Uc @ np.linalg.inv(P).T).astype(np.float32)
+            del Y, Uc
+            return out
+
+        def head_err(Kh, h, mask):
+            errs = []
+            for j3 in range(3):
+                hh = h * 3 + j3
+                s = pr.scale * (pr.Q[mask, hh, :] @ Kh.T)
+                s += np.take_along_axis(pr.BIAS[mask, hh, :], pr.IDX[mask], axis=1) + pr.neg[mask]
+                s -= s.max(1, keepdims=True)
+                w = np.exp(s)
+                w /= w.sum(1, keepdims=True)
+                o = w @ pr.V[h]
+                d = pr.dense[mask, hh, :]
+                errs.append(np.linalg.norm(o - d, axis=1) / np.linalg.norm(d, axis=1))
+            return np.concatenate(errs)
+
+        def greedy(lam, mseA, Btot, idx):
+            bd = np.zeros(len(lam), int)
+            cur = mseA[0].copy()
+            while bd.sum() < Btot:
+                nxt = np.minimum(bd + 1, 5)
+                gain = (cur - mseA[nxt, idx]) * lam
+                d = int(np.argmax(gain))
+                if gain[d] <= 1e-15:
+                    break
+                cur[d] = mseA[bd[d] + 1, d]
+                bd[d] += 1
+            return bd
+
+        ALPHAS = (0.1, 0.2, 0.3, 0.5, 1.0)
+        chosen = []
+        print("\n  per-head alpha (selected on even rows at 48 B):", flush=True)
+        for h in range(NKV):
+            best = (1e9, None)
+            for a in ALPHAS:
+                P, lamd, mse = tables(h, a)
+                mseA = np.stack([mse[b] for b in range(6)])
+                bd = greedy(lamd, mseA, 384, np.arange(NQ))
+                Kh = quant_h(h, P, bd)
+                e = head_err(Kh, h, even)
+                if e.mean() < best[0]:
+                    best = (float(e.mean()), a)
+                del P, mse, mseA, Kh
+                gc.collect()
+            chosen.append(best[1])
+            print(f"    kv{h}: alpha {best[1]:g}  even {100*best[0]:.3f}%", flush=True)
+
+        Ps, lam_all, mse_all = [], [], []
+        for h in range(NKV):
+            P, lamd, mse = tables(h, chosen[h])
+            Ps.append(P)
+            lam_all.append(lamd)
+            mse_all.append(mse)
+        lam = np.concatenate(lam_all)
+        mseA = np.stack([np.concatenate([mse_all[h][b] for h in range(NKV)])
+                         for b in range(6)])
+        idx = np.arange(NKV * NQ)
+
+        print("\n== cell: V-exact floor (K only) and joint with V 33233222, odd test ==")
+        Kq4 = [q_blk32(pr.K[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        Vq4 = [q_blk32(pr.V[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        rec("K q4 blk32 + V q4 (gate control)", Kq4, Vq4, 72.0, 72.0, "gate 8.139/21.37/42.99")
+        rec("K q4 blk32 + V 33233222", Kq4, Vs, 72.0, vb, "vwriter 6.831/20.80/41.30")
+        rec("K q4 blk32 only (V exact)", Kq4, None, 72.0, 0.0)
+
+        cells = {}
+        for Bph in (384, 448, 480):
+            Btot = Bph * NKV
+            bd = greedy(lam, mseA, Btot, idx)
+            Kl, tb = [], 0.0
+            for h in range(NKV):
+                b = bd[128 * h:128 * (h + 1)]
+                Kl.append(quant_h(h, Ps[h], b))
+                tb += 2.0 * float((1 << b).sum()) / pr.nmax      # all heads, per key
+            kb = Btot / 8.0 / NKV + tb / NKV                      # per head: codes + table
+            rec(f"K {Bph//8}B only (V exact)", Kl, None, kb, 0.0)
+            rec(f"K {Bph//8}B + V 33233222", Kl, Vs, kb, vb,
+                "alloc " + "/".join(str(int((bd[128*h:128*(h+1)]).sum())) for h in range(NKV)))
+            cells[Bph] = (Kl, kb, bd)
+            np.savez(os.path.join(args.out, f"k_cell{Bph//8}.npz"),
+                     K=np.stack(Kl).astype(np.float16))
+
+        with open(os.path.join(args.out, "cell.csv"), "w") as fh:
+            fh.write("arm,k_bytes,v_bytes,total_bytes,odd_mean,odd_cos,odd_p90,odd_p99,"
+                     "odd_worst,all_mean,even_mean,note\n")
+            for r in row_out:
+                s = r["odd"]
+                fh.write("{},{:.3f},{:.3f},{:.3f},{:.5f},{:.7f},{:.5f},{:.5f},{:.5f},"
+                         "{:.5f},{:.5f},{}\n".format(
+                             r["tag"], r["kb"], r["vb"], r["kb"] + r["vb"],
+                             s["mean"], r["cos"], s["p90"], s["p99"], s["worst"],
+                             r["all"]["mean"], r["even"]["mean"],
+                             r["note"].replace(",", ";")))
+        print(f"\nwrote cell.csv  [{time.time()-t0:.0f}s]")
+        return 0
+
     raise SystemExit(f"unknown stage {args.stage}")
 
 
