@@ -1,0 +1,254 @@
+#version 450
+
+// Pass B3 (V3): weighted V sum over the 48 B container.
+//
+// Row = 32 B base codes + 16 B coord-plane codes (4 coords/byte, 2 bits each).
+// side h*8840 u32: R[0..8192), base LUT [8192..8448), mask [8448..8452),
+// plane LUT [8452..8580), key LUT [8580..8836), hdr [8836..8840).
+//
+// The sparse key plane (top 5% of keys) is a 32 B row in `planes`, listed by
+// `keys` and bucketed by 2048-key sub-chunks in `offs`.  Its weight is
+// exp(score - m) from the score plane, so it is exactly the dense pass weight.
+//
+// Workgroup: 2 KV heads x 64 lanes, one lane = 2 dims, 8 keys in flight.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer S { float scores[]; };
+layout(binding = 1) readonly buffer V { uint v[]; };
+layout(binding = 2) readonly buffer T { float stats[]; };
+layout(binding = 3) writeonly buffer O { float part[]; };
+layout(binding = 4) readonly buffer D { uint sd[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint max_keys;
+    uint n_kv_heads;
+    uint hd;
+    uint chunk_keys;
+    uint n_chunks;
+    uint key_base_abs;
+    uint v3_keycap;
+    uint v3_noff;
+    uint window;      // 0 global (keys are absolute), 1 SWA (keys are ring slots)
+} p;
+
+shared float wsh[2 * 3 * 512];
+
+const uint SIDE_U32 = 70720u;   // 8 * 8840
+const uint KOFF = SIDE_U32;
+const uint SUB = 2048u;
+
+uint rank_below(uint d, uint m0, uint m1, uint m2, uint m3) {
+    uint w = d >> 5u;
+    uint b = d & 31u;
+    uint r = 0u;
+    if (w > 0u) r += bitCount(m0);
+    if (w > 1u) r += bitCount(m1);
+    if (w > 2u) r += bitCount(m2);
+    if (b > 0u) {
+        uint m = (w == 0u) ? m0 : ((w == 1u) ? m1 : ((w == 2u) ? m2 : m3));
+        r += bitCount(m & ((1u << b) - 1u));
+    }
+    return r;
+}
+
+float lut4(uint a, uint b, uint c) {
+    uint w = (c < 2u) ? a : b;
+    vec2 h = unpackHalf2x16(w);
+    return ((c & 1u) == 0u) ? h.x : h.y;
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint kvi = tid / 64u;
+    uint lane = tid % 64u;
+    uint kv = gl_WorkGroupID.x * 2u + kvi;
+    uint chunk = gl_WorkGroupID.y;
+    uint start = chunk * p.chunk_keys;
+    uint end = min(start + p.chunk_keys, p.n_keys);
+    uint dim0 = lane * 2u;
+    uint g = dim0 / 32u;
+    uint jb = dim0 % 16u;
+    bool high = dim0 % 32u >= 16u;
+    // byte within the 32 B base field and the 16 B plane field
+    uint bbyte = dim0 / 4u;
+    uint bword = bbyte / 4u;
+    uint bsh = 8u * (bbyte & 3u);
+    uint cshift = 2u * (dim0 & 3u);
+    uint hbase = kv * 8840u;
+    float m0 = stats[(kv * 3u + 0u) * 2u];
+    float m1 = stats[(kv * 3u + 1u) * 2u];
+    float m2 = stats[(kv * 3u + 2u) * 2u];
+    float a00 = 0.0, a01 = 0.0;
+    float a10 = 0.0, a11 = 0.0;
+    float a20 = 0.0, a21 = 0.0;
+    uint vbase = (kv * p.max_keys) * 12u;
+
+    uint bm0 = sd[hbase + 8448u];
+    uint bm1 = sd[hbase + 8449u];
+    uint bm2 = sd[hbase + 8450u];
+    uint bm3 = sd[hbase + 8451u];
+    uint mw = dim0 >> 5u;
+    uint mm = (mw == 0u) ? bm0 : ((mw == 1u) ? bm1 : ((mw == 2u) ? bm2 : bm3));
+    bool sel0 = ((mm >> (dim0 & 31u)) & 1u) != 0u;
+    bool sel1 = ((mm >> ((dim0 + 1u) & 31u)) & 1u) != 0u;
+    uint idx0 = sel0 ? rank_below(dim0, bm0, bm1, bm2, bm3) : 0u;
+    uint idx1 = sel1 ? (idx0 + (sel0 ? 1u : 0u)) : 0u;
+    uint pw0 = 0u, ps0 = 0u, pw1 = 0u, ps1 = 0u;
+    if (sel0) { pw0 = 8u + (idx0 >> 4u); ps0 = 2u * (idx0 & 3u); }
+    if (sel1) { pw1 = 8u + (idx1 >> 4u); ps1 = 2u * (idx1 & 3u); }
+    uint l0lo = sd[hbase + 8192u + dim0 * 2u];
+    uint l0hi = sd[hbase + 8192u + dim0 * 2u + 1u];
+    uint l1lo = sd[hbase + 8192u + (dim0 + 1u) * 2u];
+    uint l1hi = sd[hbase + 8192u + (dim0 + 1u) * 2u + 1u];
+    float bv00 = lut4(l0lo, l0hi, 0u), bv01 = lut4(l0lo, l0hi, 1u);
+    float bv02 = lut4(l0lo, l0hi, 2u), bv03 = lut4(l0lo, l0hi, 3u);
+    float bv10 = lut4(l1lo, l1hi, 0u), bv11 = lut4(l1lo, l1hi, 1u);
+    float bv12 = lut4(l1lo, l1hi, 2u), bv13 = lut4(l1lo, l1hi, 3u);
+    float pl0[4], pl1[4];
+    if (sel0) {
+        uint plo = hbase + 8452u + idx0 * 2u;
+        pl0[0] = lut4(sd[plo], sd[plo + 1u], 0u);
+        pl0[1] = lut4(sd[plo], sd[plo + 1u], 1u);
+        pl0[2] = lut4(sd[plo], sd[plo + 1u], 2u);
+        pl0[3] = lut4(sd[plo], sd[plo + 1u], 3u);
+        uint plo1 = hbase + 8452u + idx1 * 2u;
+        pl1[0] = lut4(sd[plo1], sd[plo1 + 1u], 0u);
+        pl1[1] = lut4(sd[plo1], sd[plo1 + 1u], 1u);
+        pl1[2] = lut4(sd[plo1], sd[plo1 + 1u], 2u);
+        pl1[3] = lut4(sd[plo1], sd[plo1 + 1u], 3u);
+    }
+
+    for (uint k0 = start; k0 < end; k0 += 512u) {
+        for (uint r = 0u; r < 8u; ++r) {
+            uint t = lane + r * 64u;
+            uint k = k0 + t;
+            if (k < end) {
+                wsh[(kvi * 3u + 0u) * 512u + t] = exp(scores[(kv * 3u + 0u) * p.max_keys + k] - m0);
+                wsh[(kvi * 3u + 1u) * 512u + t] = exp(scores[(kv * 3u + 1u) * p.max_keys + k] - m1);
+                wsh[(kvi * 3u + 2u) * 512u + t] = exp(scores[(kv * 3u + 2u) * p.max_keys + k] - m2);
+            } else {
+                wsh[(kvi * 3u + 0u) * 512u + t] = 0.0;
+                wsh[(kvi * 3u + 1u) * 512u + t] = 0.0;
+                wsh[(kvi * 3u + 2u) * 512u + t] = 0.0;
+            }
+        }
+        barrier();
+        uint nfull = min(512u, end - k0);
+        uint u = 0u;
+        for (; u + 8u <= nfull; u += 8u) {
+            uint addr[8];
+            #pragma unroll
+            for (uint r = 0u; r < 8u; ++r) { addr[r] = vbase + (k0 + u + r) * 12u; }
+            #pragma unroll
+            for (uint r = 0u; r < 8u; ++r) {
+                uint base = addr[r];
+                uint wb = v[base + bword];
+                uint byte = (wb >> bsh) & 0xFFu;
+                uint c0 = (byte >> cshift) & 3u;
+                float v0 = (c0 == 0u) ? bv00 : ((c0 == 1u) ? bv01 : ((c0 == 2u) ? bv02 : bv03));
+                uint c1 = (byte >> (cshift + 2u)) & 3u;
+                float v1 = (c1 == 0u) ? bv10 : ((c1 == 1u) ? bv11 : ((c1 == 2u) ? bv12 : bv13));
+                if (sel0) {
+                    uint pb = (v[base + pw0] >> (8u * ((idx0 >> 2u) & 3u))) & 0xFFu;
+                    v0 += pl0[(pb >> ps0) & 3u];
+                }
+                if (sel1) {
+                    uint pb = (v[base + pw1] >> (8u * ((idx1 >> 2u) & 3u))) & 0xFFu;
+                    v1 += pl1[(pb >> ps1) & 3u];
+                }
+                uint uu = u + r;
+                float w0 = wsh[(kvi * 3u + 0u) * 512u + uu];
+                float w1 = wsh[(kvi * 3u + 1u) * 512u + uu];
+                float w2 = wsh[(kvi * 3u + 2u) * 512u + uu];
+                a00 += w0 * v0; a01 += w0 * v1;
+                a10 += w1 * v0; a11 += w1 * v1;
+                a20 += w2 * v0; a21 += w2 * v1;
+            }
+        }
+        for (; u < 512u; ++u) {
+            uint kk = k0 + u;
+            uint kc = min(kk, end - 1u);
+            uint base = vbase + kc * 12u;
+            uint wb = v[base + bword];
+            uint byte = (wb >> bsh) & 0xFFu;
+            uint c0 = (byte >> cshift) & 3u;
+            float v0 = (c0 == 0u) ? bv00 : ((c0 == 1u) ? bv01 : ((c0 == 2u) ? bv02 : bv03));
+            uint c1 = (byte >> (cshift + 2u)) & 3u;
+            float v1 = (c1 == 0u) ? bv10 : ((c1 == 1u) ? bv11 : ((c1 == 2u) ? bv12 : bv13));
+            if (sel0) {
+                uint pw = pw0 + (vbase + kc * 12u);
+                uint pb = (v[pw] >> (8u * ((idx0 >> 2u) & 3u))) & 0xFFu;
+                v0 += pl0[(pb >> ps0) & 3u];
+            }
+            if (sel1) {
+                uint pw = pw1 + (vbase + kc * 12u);
+                uint pb = (v[pw] >> (8u * ((idx1 >> 2u) & 3u))) & 0xFFu;
+                v1 += pl1[(pb >> ps1) & 3u];
+            }
+            float w0 = kk < end ? wsh[(kvi * 3u + 0u) * 512u + u] : 0.0;
+            float w1 = kk < end ? wsh[(kvi * 3u + 1u) * 512u + u] : 0.0;
+            float w2 = kk < end ? wsh[(kvi * 3u + 2u) * 512u + u] : 0.0;
+            a00 += w0 * v0; a01 += w0 * v1;
+            a10 += w1 * v0; a11 += w1 * v1;
+            a20 += w2 * v0; a21 += w2 * v1;
+        }
+        barrier();
+    }
+
+    // ---- sparse key plane: top-p keys, 32 B each, listed per head ----
+    if (false) {
+        uint offbase = sd[hbase + 8839u];
+        uint keybase = sd[hbase + 8838u];
+        uint abs0 = p.key_base_abs + start;
+        uint abs1 = p.key_base_abs + end;
+        uint oo = SIDE_U32 + 8u * p.v3_keycap + offbase; // offs region
+        uint lo, hi;
+        if (p.window == 0u) {
+            lo = sd[oo + abs0 / SUB];
+            hi = sd[oo + (abs1 - 1u) / SUB + 1u];
+        } else {
+            // SWA: the list is in ring-slot order (0..max_keys-1), not absolute.
+            lo = 0u;
+            hi = sd[oo + p.v3_noff - 1u];
+        }
+        uint nsel_h = sd[hbase + 8837u];
+        hi = min(hi, nsel_h);
+        lo = min(lo, hi);
+        uint plo = SIDE_U32 + 8u * p.v3_keycap + 8u * p.v3_noff; // planes region
+        uint kl0 = hbase + 8580u + dim0 * 2u;
+        uint kl1 = hbase + 8580u + (dim0 + 1u) * 2u;
+        uint slot0 = p.key_base_abs % p.max_keys;
+        for (uint i = lo + lane; i < hi; i += 64u) {
+            uint ka = sd[KOFF + keybase + i];
+            uint local;
+            if (p.window == 0u) {
+                if (ka < abs0 || ka >= abs1) { continue; }
+                local = ka - p.key_base_abs;
+            } else {
+                local = (ka + p.max_keys - slot0) % p.max_keys;
+                if (local >= p.n_keys) { continue; }
+            }
+            if (i >= nsel_h || local >= p.n_keys) { continue; }
+            float w0 = exp(scores[(kv * 3u + 0u) * p.max_keys + local] - m0);
+            float w1 = exp(scores[(kv * 3u + 1u) * p.max_keys + local] - m1);
+            float w2 = exp(scores[(kv * 3u + 2u) * p.max_keys + local] - m2);
+            uint prow = plo + (keybase + i) * 8u;
+            uint wb = sd[prow + bword];
+            uint byte = (wb >> bsh) & 0xFFu;
+            float k0v = lut4(sd[kl0], sd[kl0 + 1u], (byte >> cshift) & 3u);
+            float k1v = lut4(sd[kl1], sd[kl1 + 1u], (byte >> (cshift + 2u)) & 3u);
+            a00 += w0 * k0v; a01 += w0 * k1v;
+            a10 += w1 * k0v; a11 += w1 * k1v;
+            a20 += w2 * k0v; a21 += w2 * k1v;
+        }
+    }
+
+    uint pb = ((kv * p.n_chunks + chunk) * 3u) * 128u;
+    part[pb + 0u * 128u + dim0 + 0u] = a00;
+    part[pb + 0u * 128u + dim0 + 1u] = a01;
+    part[pb + 1u * 128u + dim0 + 0u] = a10;
+    part[pb + 1u * 128u + dim0 + 1u] = a11;
+    part[pb + 2u * 128u + dim0 + 0u] = a20;
+    part[pb + 2u * 128u + dim0 + 1u] = a21;
+}

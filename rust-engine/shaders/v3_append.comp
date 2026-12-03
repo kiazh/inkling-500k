@@ -1,0 +1,131 @@
+#version 450
+
+// V3 append: encode one f32 V row (128 dims) into the 48 B container.
+//
+//   In : x[tok][head][128] f32 (acts.dvr)
+//   Out: v[(head*max_keys + key)*12] u32 = 32 B base codes + 16 B plane codes
+//   In : side = per-layer V3 blob, fixed per-head block at h*8840 u32:
+//          0     R 128x128 f16 (row d = eigenvector d)
+//          8192  base LUT 128 x 4 f16
+//          8448  plane mask 4 u32
+//          8452  plane LUT 64 x 4 f16 (ascending mask order)
+//          8580  key LUT 128 x 4 f16 (unused here: key planes are written by
+//                the converter/prefill for keys < n_conv; appended keys carry
+//                base+coord only)
+//          8836  n_conv, n_sel, keybase, offbase
+//
+// y = v @ R^T; base code = nearest of the 4 levels (the encoder's boundary
+// rule); plane code = nearest of the 4 plane levels at the coord's mask rank.
+// One invocation per (token, head, dim); threads 0..31/32..47 pack.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer V { uint v[]; };
+layout(binding = 2) readonly buffer S { uint side[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint max_keys;
+    uint key0;
+    uint n_tokens;
+    uint tok0;
+    uint ring;
+} p;
+
+shared uint cbase[128];
+shared uint cplane[64];
+
+uint hb(uint head) { return head * 8840u; }
+
+float lut4(uint a, uint b, uint c) {
+    // 4 f16 levels in two u32 words, index c
+    uint w = (c < 2u) ? a : b;
+    vec2 h = unpackHalf2x16(w);
+    return ((c & 1u) == 0u) ? h.x : h.y;
+}
+
+uint rank_below(uint d, uint m0, uint m1, uint m2, uint m3) {
+    uint w = d >> 5u;
+    uint b = d & 31u;
+    uint r = 0u;
+    if (w > 0u) r += bitCount(m0);
+    if (w > 1u) r += bitCount(m1);
+    if (w > 2u) r += bitCount(m2);
+    if (b > 0u) {
+        uint m = (w == 0u) ? m0 : ((w == 1u) ? m1 : ((w == 2u) ? m2 : m3));
+        r += bitCount(m & ((1u << b) - 1u));
+    }
+    return r;
+}
+
+void main() {
+    uint t = gl_WorkGroupID.x;
+    uint head = gl_WorkGroupID.y;
+    uint d = gl_LocalInvocationID.x;
+    uint hbase = hb(head);
+
+    // y[d] = sum_c x[c] * R[d][c]
+    uint xb = (p.tok0 + t) * p.n_heads * 128u + head * 128u;
+    float y = 0.0;
+    uint ro = hbase + d * 64u;
+    for (uint c = 0u; c < 64u; ++c) {
+        vec2 r = unpackHalf2x16(side[ro + c]);
+        y += x[xb + 2u * c] * r.x + x[xb + 2u * c + 1u] * r.y;
+    }
+
+    // base level
+    uint blo = hbase + 8192u + d * 2u;
+    uint b0 = side[blo];
+    uint b1 = side[blo + 1u];
+    float lv0 = lut4(b0, b1, 0u);
+    float lv1 = lut4(b0, b1, 1u);
+    float lv2 = lut4(b0, b1, 2u);
+    float lv3 = lut4(b0, b1, 3u);
+    uint code = 0u;
+    float best = abs(y - lv0);
+    float dd = abs(y - lv1); if (dd < best) { best = dd; code = 1u; }
+    dd = abs(y - lv2); if (dd < best) { best = dd; code = 2u; }
+    dd = abs(y - lv3); if (dd < best) { best = dd; code = 3u; }
+    cbase[d] = code;
+    float res = y - ((code == 0u) ? lv0 : ((code == 1u) ? lv1 : ((code == 2u) ? lv2 : lv3)));
+
+    // coordinate plane
+    if (d < 32u) cplane[d] = 0u; // first 32 lanes clear, barrier below covers 64
+    uint m0 = side[hbase + 8448u];
+    uint m1 = side[hbase + 8449u];
+    uint m2 = side[hbase + 8450u];
+    uint m3 = side[hbase + 8451u];
+    uint w = d >> 5u;
+    uint mm = (w == 0u) ? m0 : ((w == 1u) ? m1 : ((w == 2u) ? m2 : m3));
+    if (((mm >> (d & 31u)) & 1u) != 0u) {
+        uint idx = rank_below(d, m0, m1, m2, m3);
+        uint plo = hbase + 8452u + idx * 2u;
+        uint p0 = side[plo];
+        uint p1 = side[plo + 1u];
+        float pv0 = lut4(p0, p1, 0u);
+        float pv1 = lut4(p0, p1, 1u);
+        float pv2 = lut4(p0, p1, 2u);
+        float pv3 = lut4(p0, p1, 3u);
+        uint pc = 0u;
+        best = abs(res - pv0);
+        dd = abs(res - pv1); if (dd < best) { best = dd; pc = 1u; }
+        dd = abs(res - pv2); if (dd < best) { best = dd; pc = 2u; }
+        dd = abs(res - pv3); if (dd < best) { best = dd; pc = 3u; }
+        cplane[idx] = pc;
+    }
+    barrier();
+
+    uint key = p.key0 + t;
+    if (p.ring != 0u) { key = key % p.max_keys; }
+    uint ob = (head * p.max_keys + key) * 12u;
+    if (d < 32u) {
+        uint b = cbase[4u * d] | (cbase[4u * d + 1u] << 2u)
+               | (cbase[4u * d + 2u] << 4u) | (cbase[4u * d + 3u] << 6u);
+        v[ob + d] = b;
+    } else if (d < 48u) {
+        uint i = d - 32u;
+        uint b = cplane[4u * i] | (cplane[4u * i + 1u] << 2u)
+               | (cplane[4u * i + 2u] << 4u) | (cplane[4u * i + 3u] << 6u);
+        v[ob + 8u + i] = b;
+    }
+}
