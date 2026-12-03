@@ -493,11 +493,36 @@ after (1) and (2); it cannot fix an incorrect or 6.7x pass.
 This is not a kernel wall: it is the arithmetic of 2.81 GB of weights at the
 card's measured dependent-read rate. The engine work that remains is real but
 bounded: barriers 7.1 ms, the 4-row seq GEMV, the SWA ring, and the head list
-are together worth ~5-8 ms (67 -> ~59-62 ms, 16-17 tok/s). The next
-representation must attack the 2.81 GB, and the only one available without
-training or further quantization is **speculative batching with a draft that
-actually accepts** - the one line of work not yet exhausted (prompt lookup did
-not, but a copy/retrieval draft over the KV-selected spans might).
+are together worth ~5-8 ms (67 -> ~59-62 ms, 16-17 tok/s).
+
+## 50 tok/s: the verify-amortization arithmetic (Dec 3, constraint change)
+
+The operator has reopened **precision** ("do whatever it takes"), subject to
+the same QA 10/10. But precision alone cannot reach 50: at 500K the **KV is
+4.66 GB/token, larger than the 2.81 GB of weights**. The exact way to amortize
+the KV is a k=4 verify pass, which reads KV and weights once for four tokens:
+
+| term | m=1 | k=4 per token |
+|---|---:|---:|
+| KV q4 at 500K | 4.66 GB | **1.17 GB** |
+| weights | 2.81 GB | **0.70 GB** |
+| compute/overhead | - | 4-row GEMMs, one pass |
+
+At 140 GB/s that is ~1.9 GB/token = **13.4 ms/token** before overhead. With a
+drafter at 2.59 tokens/pass (DFlash 2's vendor number), **20 ms/token requires
+a pass <=52 ms**. The critical path is now:
+
+1. **Exact m=4 pass** - the implementation has 206 argmax mismatches vs m=1
+   (B diagnosing: split-K four-query attention or history repair).
+2. **Pass <=52 ms** - today 442.8 ms (6.7x). The shared expert-union kernel
+   (A, in flight) removes 1.37 GB of redundant expert reads and 288 of 384
+   GEMV launches; then attention efficiency at m=4.
+3. **DFlash 2 head** - the trained drafter exists (2.59x vendor); porting it
+   into our engine's post-last-layer path is the acceptance source. The stub
+   has A=0 and cannot validate e2e.
+
+Quantization is now a **secondary** lever: any PTQ that cuts the 2.81 GB
+helps, but the KV amortization is what makes 20 ms arithmetically possible.
 
 ### The sparse quality gate is context-dependent
 
