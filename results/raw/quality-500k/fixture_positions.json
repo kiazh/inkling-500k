@@ -1,0 +1,242 @@
+{
+  "fixture": "fixtures/qa-groundtruth-500k.json",
+  "n_questions": 20,
+  "doc_tokens": 499995,
+  "scores": {
+    "srv30": {
+      "pass": 4,
+      "n": 20
+    },
+    "srv31": {
+      "pass": 0,
+      "n": 10
+    },
+    "srv30_10q": {
+      "pass": 4,
+      "n": 10
+    }
+  },
+  "positions": {
+    "min": 3564,
+    "max": 499806
+  },
+  "rows": [
+    {
+      "id": "n01",
+      "category": "named-action",
+      "token_position": 213343,
+      "depth": 0.42322822367134794,
+      "answer": "Nikolai (Nicholas) Rostov",
+      "srv30": true,
+      "srv31": false,
+      "srv30_10q": true
+    },
+    {
+      "id": "n02",
+      "category": "named-action",
+      "token_position": 499806,
+      "depth": 0.9996037355784124,
+      "answer": "Mademoiselle Bourienne",
+      "srv30": true,
+      "srv31": false,
+      "srv30_10q": true
+    },
+    {
+      "id": "n03",
+      "category": "named-action",
+      "token_position": 200300,
+      "depth": 0.3977567030800124,
+      "answer": "Princess Mary",
+      "srv30": true,
+      "srv31": false,
+      "srv30_10q": true
+    },
+    {
+      "id": "n04",
+      "category": "named-action",
+      "token_position": 344822,
+      "depth": 0.6877892376470071,
+      "answer": "Daniel",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "n05",
+      "category": "named-action",
+      "token_position": 405861,
+      "depth": 0.8076759982744677,
+      "answer": "Marya Dmitrievna (Akhrosimova)",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "p01",
+      "category": "place",
+      "token_position": 213662,
+      "depth": 0.42382262030372936,
+      "answer": "Sokolniki (forest)",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": false
+    },
+    {
+      "id": "p02",
+      "category": "place",
+      "token_position": 22655,
+      "depth": 0.04504729751333592,
+      "answer": "Povarskaya Street",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": false
+    },
+    {
+      "id": "p03",
+      "category": "place",
+      "token_position": 287414,
+      "depth": 0.5706155254932732,
+      "answer": "Otradnoe",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": false
+    },
+    {
+      "id": "p04",
+      "category": "place",
+      "token_position": 58130,
+      "depth": 0.11473899226183644,
+      "answer": "Bald Hills",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "p05",
+      "category": "place",
+      "token_position": 236497,
+      "depth": 0.46829334260046956,
+      "answer": "Torzhok",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "num01",
+      "category": "numeric",
+      "token_position": 22724,
+      "depth": 0.0451930137953483,
+      "answer": "twelve",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": false
+    },
+    {
+      "id": "num02",
+      "category": "numeric",
+      "token_position": 308129,
+      "depth": 0.6142654143452962,
+      "answer": "sixteen",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": true
+    },
+    {
+      "id": "num03",
+      "category": "numeric",
+      "token_position": 223676,
+      "depth": 0.443614875011597,
+      "answer": "three",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "num04",
+      "category": "numeric",
+      "token_position": 232183,
+      "depth": 0.460219717090266,
+      "answer": "43,000 rubles",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "r01",
+      "category": "relationship",
+      "token_position": 28042,
+      "depth": 0.055581850879827574,
+      "answer": "Vera",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": false
+    },
+    {
+      "id": "r02",
+      "category": "relationship",
+      "token_position": 25710,
+      "depth": 0.05099650543002814,
+      "answer": "She was the count's niece (Natasha's cousin).",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "r03",
+      "category": "relationship",
+      "token_position": 3564,
+      "depth": 0.007118083128518092,
+      "answer": "Anatole",
+      "srv30": true,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "s01",
+      "category": "summary",
+      "token_position": 191134,
+      "depth": 0.37927956402527074,
+      "answer": "Andrew seizes the standard and leads the battalion forward; he is hit and falls, sees the lofty sky, and Napoleon later looks down at him.",
+      "srv30": false,
+      "srv31": false,
+      "srv30_10q": false
+    },
+    {
+      "id": "s02",
+      "category": "summary",
+      "token_position": 213279,
+      "depth": 0.4230940388936675,
+      "answer": "Pierre challenges Dolokhov after an insult and suspicion of Helene's guilt; they fight with pistols at Sokolniki, and Pierre wounds Dolokhov.",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    },
+    {
+      "id": "s03",
+      "category": "summary",
+      "token_position": 384789,
+      "depth": 0.7665221559510162,
+      "answer": "Natasha meets Anatole at the opera; he sends her a letter and they plan to elope, but Marya Dmitrievna stops it and Anatole is already married.",
+      "srv30": false,
+      "srv31": null,
+      "srv30_10q": null
+    }
+  ],
+  "gt16k": {
+    "file": "fixtures/qa-gt16k.json",
+    "n": 10,
+    "ids": [
+      "k01",
+      "k02",
+      "k03",
+      "k04",
+      "k05",
+      "k06",
+      "k07",
+      "k08",
+      "k09",
+      "k10"
+    ],
+    "max_token_position": 15393
+  }
+}

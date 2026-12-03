@@ -7787,3 +7787,25 @@ The context curve is now 16K **10/10**, 128K **8/10**, 500K **0/10**. The old pr
 (`INKLING_ATTN_V2=0`, tag srv128o) is running with the same fixture to separate the v2 prefill
 from the context/q4-KV cause. Raw: results/raw/qa-500k/srv128-16k.md,
 results/raw/prefill-chain/prefill-srv128.log.
+## Overnight - CORRECTION: the first 500K/128K QA checkpoints were chunk-0 images; the scores are void [M]
+
+The quality agent audited the files. `srv31` and `srv128` are **chunk-0 images**: 16,384 valid keys
+of 499,995 / 131,072, the rest all-zero K and V. The QA loaded them at the full ctx and attended
+over 483,611 / 114,688 zeros. All ten 10Q answers and 19/20 20Q answers lie outside the present
+prefix. **The 0/10, 1/20 and 8/10 measured padding, not context; they are void.**
+
+The complete checkpoints exist and were never scored: `kv48-c30-*` (500K fresh v2, 11:32, 499,995
+valid) and `kv48-c7-*` (128K old kernel, 12:37, 131,072 valid). Two tag collisions in 22 minutes
+overwrote the 500K c7 and the v2 128K c7 (same name, no run namespace); the 128K on disk is the
+old-kernel c7. The missing header/tag contract is the direct bug; a guard patch is designed.
+
+Other measured facts: fresh v2 c30 vs old srv30 - s00 (SWA) and s05 byte-identical over all
+499,995 keys, s11/s17/s23 cos 0.9964/0.9918/0.9599 (same 16K divergence 0.9975/0.9935/0.9921
+where the 16K gate is green; layer-6+ propagation, not a long-context prefill bug). Chunked append
+byte-exact (c15/c23 = c30 over 262K/393K keys). q4 noise on the real 500K layer-23: 5.34%
+per-visit (7.43% MC) vs 5.26% at 16K - q4 does not grow with N. The 500K softmax is flat: top-1
+3.5%, top-10 10.4%, ~130 effective keys, 42% of rows with a gap below one q4 error. The clean
+srv30 4/20 is category-driven (passes at 3.5K, 200K, 213K, 499.8K; fails at 22K; +/-1-2 swing).
+
+Next: score the complete `c7` at ctx 131,072 (10Q) and `c30` at 499,995. Raw:
+docs/quality-500k.md, results/raw/quality-500k/.

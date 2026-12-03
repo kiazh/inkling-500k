@@ -1,0 +1,16 @@
+{
+  "c15": {
+    "valid_prefix": 262144,
+    "bytes_ident_vs_c30": 1.0,
+    "v_bytes_ident_vs_c30": 1.0
+  },
+  "c23": {
+    "valid_prefix": 393216,
+    "bytes_ident_vs_c30": 1.0,
+    "v_bytes_ident_vs_c30": 1.0
+  },
+  "srv128": {
+    "n_keys": 131072,
+    "valid_prefix": 16384
+  }
+}

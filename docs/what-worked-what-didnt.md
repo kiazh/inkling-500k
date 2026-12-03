@@ -28,8 +28,8 @@ measurements.
 | Effective rate | 147–153 GB/s = **46–48% of 320** | [A] |
 | 16K token | 43 ms / 18.4 tok/s (fused); 57 ms p50 on the two-pass QA runs | [M]/[P] |
 | 16K QA | **10/10** two-pass, default bank, fixed seed; fused 7–8/10; plan reference 9/10 | [M] |
-| 500K QA | srv30 (old prefill) **4/10 10Q, 4/20 20Q**; srv31 (fresh v2) **0/10 10Q, 1/20 20Q** — coherent but non-retrieving | [M] |
-| Context curve | 16K **10/10**; 128K v2 **8/10** with name corruption; 500K v2 **0/10** | [M] |
+| 500K QA | first `srv31`/`srv128` tag loads were **chunk-0 images** (16,384 valid of 499,995) — the 0/10, 1/20, 8/10 are **void**; the clean `srv30` 4/20 is category-driven | [M] |
+| Context curve | 16K **10/10**; the 128K/500K tag loads measured padding; the complete `c7`/`c30` are being scored | [M] |
 | External frontier | 16.9 tok/s at 499K on a 16 GB 4090 laptop (q8 KV, 15 layers in RAM); 333 tok/s at 512K on 2×3090 with spec (48 GB, model fits) | [L] |
 
 ## 2. What worked (measured)
@@ -76,7 +76,8 @@ measurements.
 | P3 seq GEMV | 1-row / 4-row | bit-exact 312/312 but **71/72 ms vs 67** | stream limit; slower |
 | Head candidate list | 0.25 → 0.2 GB | rejected on the exactness bound | Cauchy–Schwarz cannot exclude rows |
 | k=4 verify pass | 299.3 ms (exact) / 442.8 ms (rows4) | **84.1 µs/dispatch**; 97 argmax mismatches (206 pre-Tp4); 52 ms needs 14.6 µs | dispatch-bound; SWA kernel reassociation; expert rows read 4× |
-| 500K dense quality | `srv30` old prefill; `srv31` fresh v2 | srv30 **4/10 10Q, 4/20 20Q** (some looping); srv31 **0/10 10Q, 1/20 20Q** (coherent, non-retrieving) | 16K is 10/10 and the v2 16K K is byte-identical to q16d1; the failure is at long context: q4 KV, the v2 prefill above 16K, or the model’s retrieval range. A 128K test is running |
+| 500K dense quality, first measurement | `srv31`/`srv128` tag loads | **the checkpoints were chunk-0 images** (16,384 valid of 499,995; 96.72% zeros): the 0/10, 1/20 and 8/10 measured padding, not context | the tag/header contract; the complete `c30`/`c7` exist and are being scored |
+| 500K clean `srv30` | old prefill, complete | **4/20**, category-driven (passes at 3.5K, 200K, 213K, 499.8K; fails at 22K), ±1–2 run swing | not a distance cliff; the q4 softmax is flat (top-1 3.5%, ~130 effective keys) |
 | Probe’s 250 GB/s block rate | 80 B padded layout; real bench run | **not admissible**: read_req/windows = 80.0 B (68 useful); the real-layout bench **failed its own validity gate** (cold faster than hot everywhere): R4 L68 23.1–23.2, R1 L68 82.7, L80 R4 23.3 | padding/clock artifact; the bank R4 rate is unmeasured, not proven |
 
 ## 4. The measured token ladder (plan-50, 10:35–11:30)
@@ -114,19 +115,19 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 
 - 16K gate: **10/10** on the exact checkpoint, two-pass, default bank, fixed seed (`q16d1`).
   The plan’s reference is 9/10; the fused arm is 7–8/10 and is off.
-- 500K gate: `srv30` (old prefill) **4/10 10Q, 4/20 20Q** with some looping; the fresh v2
-  `srv31` **0/10 10Q, 1/20 20Q**, now coherent but **non-retrieving** — it says the fact is
-  absent. 16K is 10/10 and the v2 16K K is byte-identical to q16d1, so the failure is at long
-  context: q4 KV, the v2 prefill above 16K, or the model's retrieval range. The **128K v2 prefill
-  scores 8/10** with name corruption; the old prefill at 128K is running to separate v2 from
-  context/q4 KV.
+- 500K gate: the first `srv31`/`srv128` runs loaded **chunk-0 images** — 16,384 valid keys of
+  499,995 / 131,072, the rest zeros — so the 0/10, 1/20 and 8/10 measured padding, not context.
+  They are **void**. The clean `srv30` 4/20 is category-driven, not a distance cliff (passes at
+  3.5K, 200K, 213K, 499.8K; fails at 22K; ±1–2 swing). The complete `c30` (500K v2) and `c7`
+  (128K) are being scored now.
 - Closed causes: Q/K clip (present, 0 rows over 22.627), relative bias (index min(d,1024), 0 for
   d≥1024 is algebraically identical to the reference’s −sink), tau (present; 16K→500K change is
   18.1% by design).
-- Open causes: (1) checkpoint state is now measured and **closed as a fix** — the fresh v2 prefill
-  is worse; (2) q4 KV — 5.26% error/visit, 552/2304 top-1 flips at 16K, 14.6 flips/head at 500K;
-  (3) the v2 prefill above 16K. The external 4090 run at 499K uses **q8_0** KV, which this 10 GB
-  box cannot fit with the model.
+- Open causes: (1) the **tag/header contract** that silently loaded chunk-0 images — the direct
+  bug; (2) q4 KV on the clean `srv30` 4/20 — 5.34% output error on the real 500K layer-23, flat
+  softmax (top-1 3.5%, ~130 effective keys, 42% of rows with a gap below one q4 error); (3) the
+  complete `c30`/`c7` scores. The external 4090 at 499K uses **q8_0** KV, which this 10 GB box
+  cannot fit with the model.
 
 ## 7. What I would ask a reviewer
 
@@ -176,6 +177,7 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
   `results/raw/spec-verify/`, `results/raw/swa-unify/`.
 - Weights: `docs/weight-path.md`, `docs/wpath-mlp.md`, `docs/ffn-r4.md`, `docs/f16-control.md`,
   `docs/ptq-routes-bc.md`, `results/raw/wpath/`, `results/raw/ffn-r4/`.
-- Quality: `docs/qk-cap-audit.md`, `results/raw/qk-cap/`, `results/raw/qa-500k/`.
+- Quality: `docs/qk-cap-audit.md`, `docs/quality-500k.md`, `results/raw/qk-cap/`,
+  `results/raw/quality-500k/`, `results/raw/qa-500k/`.
 - Commits (main): `44ae3a2` K9 pack, `f17376c` 97 B cell, `cca6937` Q/K audit, `c3b4218` verify
   merge, `a8acc45` R4 bench, `2aebba7` F16 control, `7a56d1c` combined 17.0 tok/s.

@@ -1,0 +1,17 @@
+{
+  "qdump": "results/raw/sel-fit/qdump-500k-c30.bin",
+  "k": "results/raw/prefill-chain/kv48-c30-s23.bin",
+  "n_queries": 32,
+  "n_keys": 498971,
+  "sigma": 0.2723,
+  "out_norm_mean": 3.139814458632445,
+  "v_norm_mean": 1.4178797360340278,
+  "out_over_v": 2.21444342481039,
+  "sum_p2_mean": 0.007718248806750046,
+  "rel_err_first_order_mean_pct": 5.343572777443336,
+  "rel_err_first_order_p95_pct": 12.617692709106112,
+  "rel_err_mc_mean_pct": 7.426064677684509,
+  "rel_err_mc_p95_pct": 15.229988485059314,
+  "cos_mc_mean": 0.9980503940477723,
+  "cos_mc_min": 0.9584491490832349
+}
