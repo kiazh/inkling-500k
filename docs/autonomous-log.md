@@ -7835,3 +7835,14 @@ srv30 (4/20), so the v2's error is not uniformly worse; the 16K gate is the stri
 K9: the converter's self-check passes (1024 rows, max|append-converter| 0.0), but its out dir has
 no q4 slots, so the K9 QA fails with os error 2. The K9 needs the q4 slots copied under the
 `-k9` tag. Next: the v2-off q16d3 (old kernel) -> the 10/10, then the K9 over it.
+## Overnight wake 6 - v2-off restores the 16K gate (10/10); the K9 engine QA is 1/10 [M]
+
+- q16d3 (old kernel, INKLING_ATTN_V2=0) 16K q4: **10/10 PASS**. The v2 q16d2 5/10. The v2 prefill is
+  the 16K regression; the default must revert until the v2 16K is green.
+- K9 over q16d3 (97.10 B, converter bit-exact max|append-converter| 0.0, append verified): engine QA
+  **1/10** ("If this is for academic or research"). The dump-gate 5.501 did **not** transfer to the
+  engine. The K9 read/attention path or the required --fast1 is broken. The K9 is not shippable.
+- The v2 at 500K (c30 6/10) beats the old (srv30 4/20), so the v2 is not uniformly worse; the 16K
+  gate is the strict one. The product's 500K checkpoint stays the v2; the default prefill reverts.
+- Next: K9 engine debug (the 1/10) and the v2 16K bug. The V40 dense container remains the other
+  quality lever; the dump-gate is necessary but not sufficient.
