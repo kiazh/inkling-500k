@@ -6066,11 +6066,25 @@ speed change since the 5.10 GB bank: 78 -> 77 ms, 12.84 -> 12.99 tok/s.
 This is small but it is real and exact, unlike every attention/selector change
 measured today. The formal 16K QA on the barscratch binary then scored
 **10/10**, and the branch merged cleanly into master (`41c5928`, 4 files,
-+408/-11, no conflicts). The opt-level 3 product rebuild was interrupted by the
-server restart and is being rerun; the 77 vs 78 pair was measured on the
-opt-level 2 worktree binary with `INKLING_CTRL_SCRATCH` on/off in the same
-binary, so the delta is controlled, but the merged product binary still needs
-its own paired confirmation.
++408/-11, no conflicts). The 77 vs 78 pair was measured on the opt-level 2
+worktree binary with `INKLING_CTRL_SCRATCH` on/off in the same binary, so the
+delta is controlled, but the merged product binary still needs its own paired
+confirmation.
+
+## 00:35 (Dec 3) - rustc -O3 at 10 GB took the session down; builds are -O2 -j1 [M]
+
+The product rebuild with the default `-O3` peaked at **10,063 MB of rustc** on
+a 16 GB box and killed the harness ("Insufficient system resources", os error
+1450), not the GPU. Every worktree build today used
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_BUILD_JOBS=1` and none crashed. New
+rule: **never build this crate at the default -O3 while the agent or a
+co-tenant runs**; use -O2 -j1. The merged barrier is being rebuilt that way.
+
+The measurement consequence is small: all barrier gates (G1 bit-exact, G2/G3
+identical transcripts, QA 10/10, 77 vs 78 ms) were taken on -O2 binaries, so
+the product binary must be -O2 for the numbers to transfer. The earlier 78 ms
+sustained baseline came from an -O3 binary; the 1 ms delta is within the
+same-binary pair, which is the controlled comparison.
 
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
