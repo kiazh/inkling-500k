@@ -7488,3 +7488,18 @@ The only measured sub-1.9 GB arm inside +3% is **An+top-6: 1.886 GB, +2.87%** (A
 IQ4_XS 2.116 GB, +0.85%, ~1 day of wiring). Kill B (same bytes, new format, new head kernel,
 fails harder). Full byte table and kernel map: docs/ptq-routes-bc.md, scripts/ptq_routes.py,
 results/raw/ptq-routes/.
+## Overnight - sparse 22% union passes the fixed-seed 16K gate: 9/10 [M]
+
+Full 5-arm sweep at the fixed seed (results/raw/sel-qa-sweep/): dense **10/10**, f008 **8/10**,
+f011 **7/10**, f015 **8/10**, **f022 9/10** (only k10 summary fails; k01-k09 all pass).
+The script's `--gate 10` labels 9/10 FAIL; the plan's gate is **>=9/10**, so f022 passes. This
+is the **first QA-green sparse arm**: union 22% -> KV read 5.12 -> ~1.13 GB, and the 16K p50
+is 65 ms (selector overhead at small KV; dense 58), so the win is 500K-only.
+
+The plan's "sparse quality CLOSED" was the 0.11 3-seed run (20/30); the 0.22 arm was never
+swept. This supersedes it for 0.22 only.
+
+Running now: 500K f022 speed on srv30 with fast control (the first 500K token on a QA-green
+sparse arm). Queued behind it: the disjoint fit dump and the 500K product QA at 0.055
+(0.581 GB read). If 0.055 fails at 500K, the fallback is the 0.22 product QA, which the 16K
+gate now supports.
