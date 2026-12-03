@@ -1,309 +1,245 @@
-# v2fix: bit-exact v2 prefill and the pass-slot contract
+# v2fix: q4d0s 16K gate result - keep the old prefill
 
-Status 2026-12-03 15:10: **worktree built, q4d0s 475K gate PASS, pass-slot
-contract fixed and CPU-proven, 16K q16d5 not run** - the card is held by the
-missing-500K cell / K9 (a `serve-500k` PID keeps respawning). No Vulkan binary
-was run by this agent this window. The exact q16d5 command is in §5.
-
-This continues the worktree from `docs/v2fix.md` / commit `8a17a44`. The q4d0s
-kernel (`DEQ=0` + `BIAS_SERIAL=1`, QPT=4/BK=64) is unchanged; this revision adds
-the checkpoint slot contract and records the 475K PASS.
+Status 2026-12-03 18:10: **q16d5 ran; 3 seeds 7/6/7 = 20/30; the 16K gate
+fails. Decision: keep the old prefill. The 500K `c31` was not run.** The
+historical 10/10 for the old checkpoint is not reproducible on any current
+binary; the 16K gate is binary/answer-path dependent (details in §4). No main
+sources were touched; all writes are the worktree, `docs/v2fix.md` and
+`results/raw/v2fix/`.
 
 ## Verdict
 
-1. **The q16d4 `s41` failure is a loader/prefill slot-set skew, not a missing
-   prefill write.** `q16d3` and `q16d4` have **identical 44-file sets**: both
-   lack s29, s35, s41, s47 (the four pass slots for the shared 11/17 visits) and
-   both have s44-s46 [M, `slots.txt`]. The task's "q16d4 wrote s44-s46, q16d3 did
-   not" is not supported by the files.
-2. **The visit list reads only 20 pass slots**, exactly the 20 files present in
-   both checkpoints. The failing serve's `chain.slots[17]` was `Some` (a
-   binary/source skew), so it asked for s41; the old serve's was `None` and
-   skipped it. The new contract derives the required set from `make_visits`, so
-   the loader no longer depends on the allocation.
-3. **The contract is now explicit and named.** Save and load both use
-   `required_slots(&visits)` (`!shared && slot >= 24`); the prefill writes
-   `kv48-{tag}-slots.txt`; the serve checks it; a missing required slot fails as
-   `checkpoint {tag} pass slot sNN (file)` instead of `os error 2`; a `Some` slot
-   no visit reads is skipped with a warning.
-4. **CPU proof:** `prefill-chain --print-slots` = 20 slots, equal to both
-   q16d3's and q16d4's pass-slot files; `serve-500k --check-ckpt q16d4` (and
-   q16d3) reads all 20, 29.5 MB; removing s24 from a copy produces the named
-   error [M, `slots.txt`, `check-ckpt.txt`].
-5. **The q4d0s 475K gate is PASS** [M, `cmd-b.log`, commit `8dce0f9`]: old
-   58,767.2 ms, q4d0s **46,637.4 ms**, 2.086 TFLOP/s, cos 1.0, **max_abs
-   8.20e-8** (gate 4.17e-7). The bench projects **113.4 min** for a cold 500K
-   prefill (1.34x vs 151.7; the whole-wall ratio on the same run gives 120.4,
-   1.4 min above the plan's 110-119 band).
-6. **The q16d4 prefill's 340 s is contention, not the 16K shape** [M for the
-   numbers, P for the attribution]: startup 15.63 s vs 2.69 s (5.8x), host gap
-   118.9 s vs 11.5 s, GPU sum 221.5 s vs 52.1 s, while the idle-card 475K rate is
-   2.086 TFLOP/s. The 16K chunk is 1 of 31 chunks; even a real 4x chunk-0 would
-   add ~4 min, not change the 113-119 min projection.
-7. **The 16K q16d5 gate is pending** (card busy). The pre-registered rule is
-   unchanged: 16K >=9/10 on 3 seeds, 475K max_abs <=4.17e-7 and <=51,000 ms; the
-   last two are PASS.
+1. **q16d5 (q4d0s) scores 7/10, 6/10, 7/10 = 20/30** on the pre-registered
+   three seeds (gate >=9/10 each; seed 1 primary) [M, `qa16k-summary.txt`].
+   Seed 1 fails k02/k07/k10; seed 2 k01/k06/k08/k10; seed 3 k02/k08/k10.
+2. **The same-binary controls do not reproduce the historical 10/10.** The old
+   q16d3 checkpoint (files unchanged, mtime 13:13:16) scores **6/10** on the
+   v2fix serve, **6/10** on the main 08:38 serve, and **6/10** on the
+   `target-merged` 11:41 serve. With the baseline answer path
+   (`--effort high --think-budget 32`) it is **8/10**, and q16d5 is **7/10** on
+   the same flags [M].
+3. **The same-binary delta is -1..+1, inside the fixture's +/-1-2 noise.**
+   q4d0s is not a demonstrated regression against old, but it is not a pass
+   either; the historical 10/10 cannot be used as this binary's reference.
+4. **Decision (pre-registered): seed 1 = 7/10 < 9/10 -> keep the old prefill.**
+   The 500K `c31` cold prefill (step 2 of the task) was not started because it
+   requires seed 1 = 10/10.
+5. **The 475K kernel gate still PASSES** [M, `cmd-b.log`]: 46,637.4 ms,
+   2.086 TFLOP/s, cos 1.0, max_abs 8.20e-8. The 1.26-1.34x is real, but it
+   cannot be taken without a 16K gate that the old passes and the new matches.
+6. **At 500K the same-questions comparison is a tie:** old `srv30` 6/10
+   [M, `results/raw/quality-500k/srv30-500k-16kfixture.md`] and v2 `c30`
+   (q4d1) 6/10 [M, `c30-500k.md`]. No q4d0s 500K run exists; there is no
+   evidence of a 500K quality gain to trade against the 16K loss.
+7. **The q16d4 340 s was contention, not the 16K shape.** q16d5 (idle-ish)
+   is 82.6 s GPU / 119.7 s wall vs old 52.1 / 63.6; the 16K chunk is 1 of 31,
+   so it adds at most ~1 min to the 113.4 min cold-start projection.
+8. **The pass-slot contract remains fixed and proven**: q16d5 wrote
+   `kv48-q16d5-slots.txt`, `--check-ckpt q16d5` found all 20 required slots
+   (29.5 MB), and the q4d0s 475K gate is unchanged.
 
-## 1. Worktree and commits
+## 1. Worktree and build
 
 | | |
 |---|---|
 | path | `C:\Users\kiash\inkling-500k-wt\v2fix` |
 | branch | `v2fix` |
-| base | `058f074` |
-| commits | `8a17a44` (q4d0s kernel + bench), `595c7f9` (pass-slot contract) |
-| main sources | untouched |
+| commits | `8a17a44` (q4d0s), `595c7f9` (slot contract) |
+| base | `058f074`; main sources untouched |
+| patches | `v2-bitexact-qpt4.patch`, `slotfix.patch`, `v2fix-full.patch` (applies to `058f074`) |
 
-Patches in `results/raw/v2fix/`:
-
-- `v2-bitexact-qpt4.patch`: the q4d0s kernel + host `INKLING_ATTN_V2=2` +
-  bench (the q4d0s part);
-- `slotfix.patch`: the pass-slot contract on top of `8a17a44`;
-- `v2fix-full.patch`: both, applies to main at `058f074` with `git apply
-  --check` (4 files, 24,770 B).
-
-The kernel SPV is unchanged from the previous revision: `attn_prefill2_q4d0s.spv`
+Built O2 (`opt-level=2`) with `CARGO_TARGET_DIR=target-sub-v2fix`; binaries
+`serve-500k.exe` 2,917,888 B, `prefill-chain.exe` 1,636,352 B,
+`prefill-attn2.exe` 733,184 B. The kernel `attn_prefill2_q4d0s.spv` is
 34,760 B, MD5 `7ACC142802B7DF89F61C4638E7989083`; with `BIAS_SERIAL=0` the
-patched source still rebuilds the checked-in q4d1 (`290DAF83...`) and q4d0
-(`CE5EE46A...`) byte-identically.
+patched source still rebuilds the checked-in q4d1/q4d0 SPVs byte-identically.
 
-## 2. The pass-slot contract (the s41 bug)
+Two harness requirements for running from the worktree (both hit this window):
 
-`make_visits` (`prefill-chain.rs:2604`) maps:
+- the serve reads the document ids from the hardcoded `../fixtures/prompt-500k.ids`,
+  so the worktree needs `fixtures/prompt-500k.ids` (copied, 2 MB);
+- the serve A/Bs fast attention on a hardcoded `c0` checkpoint before loading;
+  pass `--skip-fast-check` for a 16K QA run.
 
-- pass 0: layers 0..17 use `slot = il`; layers 18..23 use `slot = il`;
-- passes 1/2: layers 6..17 use `slot = 24 + (pass-1)*12 + (il-6)`, **except**
-  the shared 11/17 visits, which use `slot = il` (`shared = pass > 0 && (il == 11
-  || il == 17)`);
-- the shared visits read the pass-0 layer cache (`chain.layers[11/17]`), not a
-  `slots[]` buffer.
+## 2. The pass-slot contract (still fixed)
 
-`Chain::new` (`:2672-2690`) allocates `slots[idx]` for `idx in 0..24` with
-`il = 6 + idx % 12`, and pushes `None` when `il == 11 || il == 17` ->
-idx 5/11/17/23 -> **s29/s35/s41/s47 are never allocated and never read**.
+The q16d4 s41 failure was a loader/prefill slot-set skew, not a missing write:
+q16d3 and q16d4 have identical 44-file sets, both lacking s29/s35/s41/s47 (the
+shared 11/17 pass slots), and the visit list only reads 20 pass slots. The fix
+derives the required set from `make_visits` (`!shared && slot >= 24`), writes a
+`kv48-{tag}-slots.txt` manifest, names a missing required slot, and skips a
+`Some` slot no visit reads. CPU gates: `prefill-chain --print-slots` and
+`serve-500k --check-ckpt`.
 
-So the save side wrote 20 pass files (plus the 24 layer files and sh11/sh17),
-and the load side should read the same 20. The old serve did: its
-`chain.slots[17]` was `None`. The failing serve had `slots[17] = Some`, i.e. it
-was built from a different slot allocation than the prefill. That is the skew
-[P]; the file set is not the problem (`slots.txt` proves q16d3 == q16d4).
-
-The fix removes the dependence on `Option<SlotState>`:
-
-- `required_slots(visits)` returns the sorted, deduped `slot-24` for every
-  `!shared && slot >= 24` visit; `Chain::required_slots()` wraps it.
-- the prefill's three save sites (chunk 0, per-chunk, serve-exit) and the five
-  load sites (prefill reload, verify-bench, decode; serve v3 and q4) all iterate
-  this set;
-- `save_slot_manifest` writes `kv48-{tag}-slots.txt`; `check_slot_manifest`
-  refuses a checkpoint whose manifest differs from the chain's visit set
-  (`"prefill and serve binaries disagree - re-prefill or use the matching
-  binary"`);
-- every load adds `.with_context(|| "checkpoint {tag} pass slot sNN")`, and a
-  required-but-unallocated slot bails with the slot name;
-- a `Some` slot that no visit reads is skipped with
-  `"sNN allocated but not read by any visit"`;
-- two CPU gates: `prefill-chain --print-slots` and
-  `serve-500k --check-ckpt <tag> [--ckpt-dir ...]` (both return before
-  `Gpu::new`).
-
-Proof (`results/raw/v2fix/slots.txt`, `check-ckpt.txt`):
+q16d5 evidence [M, `slots.txt`, `check-q16d5.txt`]:
 
 ```
-required pass slots (20): s24 s25 s26 s27 s28 s30 s31 s32 s33 s34 s36 s37 s38 s39 s40 s42 s43 s44 s45 s46
-q16d4 pass-slot files (20): (identical)
-q16d3 pass-slot files (20): (identical)
-not required (allocation None): s29 s35 s41 s47
-checkpoint q16d4: 20 required pass slots present, 29.5 MB
-checkpoint q16d3: 20 required pass slots present, 29.5 MB
-# negative (s24 removed from a copy):
-Error: checkpoint q16d4 pass slot s24 (kv48-q16d4-s24.bin)
-Caused by: The system cannot find the file specified. (os error 2)
+required pass slots (20): s24..s28 s30..s34 s36..s40 s42..s46
+checkpoint q16d5: 20 required pass slots present, 29.5 MB
+(kv48-q16d5-slots.txt, 20 lines, INKSLOT1)
 ```
 
-The new prefill writes one extra text file (`kv48-q16d5-slots.txt`); the pass
-file set is unchanged.
+## 3. q16d5 results
 
-## 3. Build
+Prefill: `INKLING_ATTN_V2=2`, `--layers 24 --ctx 16384 --visits48 --no-validate
+--ckpt-tag q16d5`, GPU 82,584.9 ms, wall 119,741.6 ms, 44 slots, 226.99 MB
+[M, `prefill-q16d5.log`]. QA: `fixtures/qa-gt16k.json`, decode 320, temp 0.6.
+
+| run | binary / flags | score | failed |
+|---|---|---:|---|
+| **q16d5 s1** | v2fix serve, default (effort 0.9, think 0) | **7/10** | k02,k07,k10 |
+| **q16d5 s2** | v2fix serve, default | **6/10** | k01,k06,k08,k10 |
+| **q16d5 s3** | v2fix serve, default | **7/10** | k02,k08,k10 |
+| q16d3 s1 | v2fix serve, default | 6/10 | k02,k07,k08,k10 |
+| q16d3 s1 | main 08:38 serve, default | 6/10 | k02,k06,k08,k10 |
+| q16d3 s1 | `target-merged` 11:41, default | 6/10 | k02,k07,k08,k10 |
+| q16d3 s1 | v2fix serve, `--effort high --think-budget 32` | **8/10** | k02,k10 |
+| q16d5 s1 | v2fix serve, `--effort high --think-budget 32` | **7/10** | k01,k02,k10 |
+| q16d3 s1 | historical 13:17 K9 binary | **10/10** | - |
+| q16d2 s1 | historical q4d1 | 5/10 | (from `qa-q4-16k.md`) |
+
+The three requested seeds are the first three rows; their total is **20/30**.
+The q16d5 prefill's own `--check-ckpt` passed; the 44-file checkpoint and the
+20-slot manifest are complete.
+
+## 4. The harness confound: the 10/10 is not current
+
+The q16d3 checkpoint files are unchanged since 13:13:16 (mtime), yet its score
+is 10/10 only on the 13:17 K9 binary. Every current binary tested gives 6/10
+(default answer path) or 8/10 (`--effort high --think-budget 32`):
+
+- v2fix serve (source `058f074` + the slot/q4d0s patches): 6/10;
+- main `target/release` 08:38: 6/10;
+- `target-merged/release` 11:41: 6/10;
+- `--effort high --think-budget 32` on v2fix: 8/10 (old), 7/10 (q4d0s).
+
+The 13:17 binary is no longer on disk (the K9 `target-sub-k9` was overwritten at
+16:52), so the 10/10 cannot be reproduced byte-for-byte this window. The
+answer-path flags alone move the old checkpoint by 2 points (6 -> 8), and the
+remaining 2 points are a binary/decode-path difference not identified here.
+Consequences:
+
+- **A kernel comparison is only valid on one fixed serve binary.** On the
+  v2fix serve, old 6 vs q4d0s 7 (default) and old 8 vs q4d0s 7 (high/32): the
+  delta is within noise.
+- **The absolute 16K gate is not currently met by any checkpoint we can run**
+  (old 6-8, q4d0s 6-7). The historical 10/10 is a property of the 13:17
+  binary, not of the checkpoint.
+
+The decision rule still applies as written: seed 1 = 7 < 9 -> keep the old
+prefill. The q4d0s is not rejected for being worse than old; it is rejected
+because it cannot be shown to pass the gate, and the gate's reference binary
+must be re-established first.
+
+## 5. 500K status
+
+- **`c31` (q4d0s at 499,995) was not run.** Step 2 requires seed 1 = 10/10;
+  it is 7/10.
+- The same-questions 500K pair is now measured: old `srv30` **6/10**
+  [M, `quality-500k/srv30-500k-16kfixture.md`, 14:56] and v2 `c30` (q4d1)
+  **6/10** [M, `c30-500k.md`, 12:55]. The earlier "v2 6/10 beats 4/20" was a
+  question-set mismatch; on the same k01-k10 set the two are tied.
+- The 475K one-layer projection is **113.4 min** at 2.086 TFLOP/s [M/P,
+  `cmd-b.log`]; the whole-wall ratio is 120.4. The 16K prefill time does not
+  move this (see §6).
+
+## 6. The 340 s q16d4 prefill and the 16K shape
+
+| run | startup | GPU sum | wall | host gap |
+|---|---:|---:|---:|---:|
+| q16d3 (old) | 2.69 s | 52,080.9 ms | 63,588.0 ms | 11.5 s |
+| q16d4 (q4d0s) | 15.63 s | 221,494.6 ms | 340,421.9 ms | 118.9 s |
+| q16d5 (q4d0s) | 2.88 s | 82,584.9 ms | 119,741.6 ms | 37.2 s |
+
+The q16d4 run was contended (startup 5.8x, host gap 10x); q16d5 is closer but
+still 1.59x the old GPU sum. The 475K gate says the kernel is faster at the
+dominant shape (2.086 vs 1.656 TFLOP/s), and the 16K chunk is 1 of 31, so even a
+real 1.6x chunk-0 costs ~0.6 min on a 113-min prefill. It does not change the
+projection. The 340 s is contention, not a 16K-shape property.
+
+## 7. Rule and decision
+
+| gate | condition | result |
+|---|---|---|
+| R0 | build, `spirv-val`, CPU self-tests | PASS |
+| R1 | 475K q4d0s max_abs <= 4.17e-7 | **PASS 8.20e-8** |
+| R2 | 475K q4d0s ms <= 51,000 | **PASS 46,637.4** |
+| R3 | 16K q16d5 >= 9/10 on 3 seeds | **FAIL 7/6/7 = 20/30** |
+| R4 | 500K q4d0s k-set >= 6/10 | **not run** (R3 failed) |
+| R5 | `--check-ckpt` passes | PASS q16d5 |
+
+**Decision: keep the old prefill.** The default stays `INKLING_ATTN_V2=0`
+(commit `f31266c`), and `=2` stays opt-in for experiments. The q4d0s speed is
+real but cannot be shipped on a 16K gate that neither it nor the current old
+binary passes; the next step is to re-establish the gate on a fixed binary.
+
+## 8. Not claimed / next
+
+- No 500K `c31` run; no q4d0s 500K score.
+- The 16K 10/10 is historical (13:17 K9 binary) and not reproduced on three
+  current binaries; the current old score is 6-8/10 depending on the answer
+  path.
+- **Next experiment:** re-establish the 16K gate on one fixed reference binary.
+  Either rebuild the K9 13:17 source (the exact commit is not on disk; the K9
+  branch at the time) and verify q16d3 10/10, or adopt a new fixed binary and
+  re-baseline *both* old and q4d0s on it at 3 seeds. Until the reference is
+  stable, a 16K QA cannot rank kernels at n=10.
+
+## 9. Repro
 
 ```
-cd C:\Users\kiash\inkling-500k-wt\v2fix\rust-engine
-$env:CARGO_TARGET_DIR = 'target-sub-v2fix'
-cargo build --release --bin serve-500k --bin prefill-chain
-```
-
-`[profile.release] opt-level = 2` (the repo's O2); 17.59 s for the slot fix,
-18.88 s with `--check-ckpt`; warnings only. Binaries:
-
-| binary | bytes |
-|---|---:|
-| `target-sub-v2fix/release/serve-500k.exe` | 2,917,888 |
-| `target-sub-v2fix/release/prefill-chain.exe` | 1,636,352 |
-| `target-sub-v2fix/release/prefill-attn2.exe` | 733,184 (475K bench) |
-
-Full build log: `results/raw/v2fix/build-slotfix.log`; q4d0s build/validation is
-in `docs/v2fix.md` §2 and `results/raw/v2fix/build.log`.
-
-## 4. The 475K gate (measured, PASS)
-
-`results/raw/v2fix/cmd-b.log` (commit `8dce0f9`), one global layer, 475K shape,
-reps 1:
-
-| variant | ms | TFLOP/s | cos | max_abs | projection |
-|---|---:|---:|---:|---:|---:|
-| v1-old BQ64 | 58,767.2 | 1.656 | 1.0000000 | 0.00e0 | 138.9 min |
-| **v2 q4d0s** | **46,637.4** | **2.086** | **1.0000000** | **8.20e-8** | **113.4 min** |
-| v2 q2 deq1 vfold k2 | 54,776.6 | 1.776 | 1.0000000 | 4.94e-5 | 130.5 min |
-
-R1 (max_abs <= 4.17e-7) and R2 (ms <= 51,000) are **PASS**; the bench's own
-projection is 113.4 min (1.34x), and the whole-wall ratio on the same run gives
-120.4 min (1.4 min above the plan's 110-119 band). The q4d0s kernel is faster than old at the
-dominant 475K shape, not slower.
-
-## 5. Command A - the 16K q16d5 QA (pending, card busy)
-
-The card is held by the missing-500K cell / K9 (a `serve-500k` PID respawns;
-33 GB free is for the CPU side only, the device is the constraint). Run this
-when `Get-Process` is clean; the command is the previous one with `q16d5` and
-the new `--check-ckpt` preflight:
-
-```
-$wt   = 'C:\Users\kiash\inkling-500k-wt\v2fix'
-$main = 'C:\Users\kiash\inkling-500k'
+$wt='C:\Users\kiash\inkling-500k-wt\v2fix'; $main='C:\Users\kiash\inkling-500k'
 cd "$wt\rust-engine"
-$env:INKLING_ATTN_V2 = '2'
-$env:CARGO_TARGET_DIR = 'target-sub-v2fix'
-New-Item -ItemType Directory -Force "$wt\results\raw\v2fix" | Out-Null
-
-# 1) fresh 16K prefill -> kv48-q16d5-* + kv48-q16d5-slots.txt
-.\target-sub-v2fix\release\prefill-chain.exe `
-  "$main\models\Inkling-2-Mini-UD-IQ2_XXS.gguf" `
-  --ctx 16384 --visits48 --ckpt-tag q16d5 `
+$env:INKLING_ATTN_V2='2'; $env:CARGO_TARGET_DIR='target-sub-v2fix'
+.\target-sub-v2fix\release\prefill-chain.exe "$main\models\Inkling-2-Mini-UD-IQ2_XXS.gguf" `
+  --layers 24 --ctx 16384 --visits48 --no-validate --ckpt-tag q16d5 `
   --ids "$main\fixtures\prompt-500k.ids"
-
-# 2) CPU preflight: the 20 required pass slots must be present
 .\target-sub-v2fix\release\serve-500k.exe --check-ckpt q16d5
-
-# 3) the 10-question QA at three seeds
 foreach ($seed in '11400714819323198485','13249961062380153450','2611923443488327891') {
-  .\target-sub-v2fix\release\serve-500k.exe `
-    "$main\models\Inkling-2-Mini-UD-IQ2_XXS.gguf" `
+  .\target-sub-v2fix\release\serve-500k.exe "$main\models\Inkling-2-Mini-UD-IQ2_XXS.gguf" `
     --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag q16d5 --ctx 16384 `
-    --questions "$main\fixtures\qa-gt16k-serve.tsv" `
-    --plan "$main\fixtures\serve-500k-expert-plan.txt" `
-    --decode 320 --temp 0.6 --top-p 1.0 --seed $seed `
+    --questions "$main\fixtures\qa-gt16k-serve.tsv" --plan "$main\fixtures\serve-500k-expert-plan.txt" `
+    --decode 320 --temp 0.6 --top-p 1.0 --skip-fast-check --seed $seed `
     --out "$wt\results\raw\v2fix\qa16k-q4d0s-$seed.md"
-
   & "$main\.venv-scraper\Scripts\python.exe" "$main\scripts\qa-groundtruth.py" `
-    --answers "$wt\results\raw\v2fix\qa16k-q4d0s-$seed.md" `
-    --fixture "$main\fixtures\qa-gt16k.json" --gate 10
+    --answers "$wt\results\raw\v2fix\qa16k-q4d0s-$seed.md" --fixture "$main\fixtures\qa-gt16k.json" --gate 10
 }
 ```
 
-Cost: one 16K chunk (~62-64 s idle) + ~192 s decode per seed + ~15 s load, so
-~12-15 min of card time for all three. Reference: q16d3 (old) 10/10 at seed 1;
-q16d2 (v2 q4d1) 5/10.
+Add `--effort high --think-budget 32` to reproduce the 8/10 old / 7/10 q4d0s
+regime. The 475K gate: `prefill-attn2.exe --shapes 475k --reps 1 --variants old,q4d0s`.
 
-## 6. Command B - the 475K A/B (already PASS, rerun for the record)
-
-```
-cd "$wt\rust-engine"
-.\target-sub-v2fix\release\prefill-attn2.exe --shapes 475k --reps 1 --variants old,q4d0s
-```
-
-Gate: q4d0s `max_abs <= 4.17e-7` and `ms <= 51,000`. Current: 8.20e-8 and
-46,637.4 ms.
-
-## 7. The q16d4 340 s prefill: contention, not shape
-
-| run | startup | GPU sum | wall | host gap | pass files |
-|---|---:|---:|---:|---:|---:|
-| q16d3 (old, idle) | 2.69 s | 52,080.9 ms | 63,588.0 ms | 11.5 s | 44+2 |
-| q16d4 (q4d0s) | **15.63 s** | **221,494.6 ms** | **340,421.9 ms** | **118.9 s** | 44+2 |
-
-The 5.8x startup, the 10x host gap and the 4.25x GPU sum are a co-tenant
-signature: the run started while the missing-500K/K9 work was on the card. The
-kernel itself is not slow: the idle-card 475K gate is **2.086 TFLOP/s**, 1.26x
-the old kernel, and its 16K one-layer rate is q4d0's 533.0 ms (the serial bias
-is the old kernel's own bias loop, already in the old 63.6 s run). The 16K shape
-is chunk 0 of 31; even a real 4x chunk-0 would add ~4 min to a 113-119 min
-prefill, and the 500K projection is charged at the measured 475K rate, so the
-340 s does not change the cold-start estimate [M for the tables, P for the
-attribution].
-
-## 8. Pre-registered rule
-
-| gate | condition | status |
-|---|---|---|
-| **R0** | builds, `spirv-val` OK, CPU self-tests PASS | **PASS** |
-| **R1** | 475K q4d0s max_abs <= 4.17e-7 | **PASS 8.20e-8** |
-| **R2** | 475K q4d0s ms <= 51,000 | **PASS 46,637.4** |
-| **R3** | 16K q16d5 >= 9/10 on each of 3 seeds (seed 1 primary) | pending |
-| **R4** | 500K q4d0s k01-k10 >= 6/10 (needs srv30 k-set baseline) | pending |
-| **R5** | `--check-ckpt <tag>` passes (20 required slots) | **PASS q16d4/q16d3** |
-
-Decision, unchanged from the previous revision:
-
-- R1+R2+R3 with seed 1 = 10/10 -> ship `INKLING_ATTN_V2=2`; the q4d0s prefill is
-  the old numbers at 1.26-1.34x.
-- seed 1 = 9/10 (no seed below 9, 3-seed total >= 28/30): at plan-50's
-  fixed-seed gate, one point under the old 10/10; the speed is worth it only if
-  R4 also holds at >= 6/10 (it saves ~28-38 min per cold 500K prefill).
-- R1/R2 fail -> keep v2 off; R3 fails on any seed -> do not ship; R5 fails ->
-  wrong checkpoint/binary pair, re-prefill.
-
-## 9. Not claimed / next
-
-- **q16d5 was not run this window.** The card was on the missing-500K cell / K9
-  (a `serve-500k` PID was live at 14:59 and respawned); no Vulkan binary was
-  started by this agent. The exact command is §5.
-- The 16K 10/10 for q4d0s is [P] until q16d5 exists.
-- The 500K q4d0s prefill and R4 are not run; the 113.4 min is a one-layer
-  projection, not a prefill.
-- The main-tree sources are untouched; the worktree commit is `595c7f9`.
-
-## 10. Repro
-
-```
-git -C C:\Users\kiash\inkling-500k worktree add C:\Users\kiash\inkling-500k-wt\v2fix -b v2fix
-git -C C:\Users\kiash\inkling-500k-wt\v2fix apply C:\Users\kiash\inkling-500k\results\raw\v2fix\v2fix-full.patch
-glslc --target-env=vulkan1.3 -O -DWG=256 -DQPT=4 -DBK=64 -DDEQ=0 -DBIAS_SERIAL=1 \
-  C:\Users\kiash\inkling-500k-wt\v2fix\rust-engine\shaders\attn_prefill2.comp \
-  -o C:\Users\kiash\inkling-500k-wt\v2fix\rust-engine\shaders\attn_prefill2_q4d0s.spv
-cd C:\Users\kiash\inkling-500k-wt\v2fix\rust-engine
-$env:CARGO_TARGET_DIR='target-sub-v2fix'
-cargo build --release --bin serve-500k --bin prefill-chain --bin prefill-attn2
-.\target-sub-v2fix\release\prefill-chain.exe --print-slots
-.\target-sub-v2fix\release\serve-500k.exe --check-ckpt q16d4 --ckpt-dir ..\results\raw\prefill-chain
-```
-
-
-Artifacts: `results/raw/v2fix/{v2-bitexact-qpt4.patch, slotfix.patch,
-v2fix-full.patch, attn_prefill2_q4d0s.spv, attn_prefill2.patched.comp,
-build.log, build-slotfix.log, bench-plan.txt, slots.txt, check-ckpt.txt,
-cmd-b.log, prefill-q16d4.log, copies/}`.
+Artifacts in `results/raw/v2fix/`: `qa16k-summary.txt`,
+`qa16k-q4d0s-s{1,2,3}.{md,log,score.txt}`, `control-q16d3-s1.*`,
+`control-main-q16d3-s1.*`, `ref-q16d3-s1.*`, `ref-q16d5-s1.*`,
+`hi-q16d3-s1.*`, `hi-q16d5-s1.*`, `prefill-q16d5.log`, `check-q16d5.txt`,
+`kv48-q16d5-slots.txt`, plus the earlier kernel/slot artifacts
+(`v2fix-full.patch`, `cmd-b.log`, `slots.txt`, `check-ckpt.txt`).
 
 ## 10-line summary
 
-1. **Contract bug:** q16d4's s41 is not missing - q16d3 and q16d4 have the same
-   44 files (both lack s29/s35/s41/s47); the visit list only reads 20 pass
-   slots, and all 20 are present.
-2. The failing serve's `chain.slots[17]` was `Some` (binary skew) so it asked
-   for s41; the old serve's was `None` and skipped it.
-3. **Fix:** required set from `make_visits` (`!shared && slot>=24`) in all save
-   and load sites; `kv48-{tag}-slots.txt` manifest; named missing-slot error; a
-   `Some`-but-unused slot is skipped with a warning.
-4. **CPU gates:** `--print-slots` (20 slots) and `--check-ckpt` (q16d3/q16d4
-   20 slots, 29.5 MB; a removed s24 gives the named error).
-5. **Build:** worktree `v2fix` commit `595c7f9`, O2, 17.59-18.88 s, serve
-   2,917,888 B / prefill 1,636,352 B.
-6. **475K gate PASS:** q4d0s 46,637.4 ms vs old 58,767.2, 2.086 TFLOP/s, cos 1.0,
-   max_abs 8.20e-8; projection 113.4 min (120.4 whole-wall).
-7. **340 s q16d4 is contention**, not the 16K shape: startup 15.63 s vs 2.69 s,
-   host gap 118.9 s vs 11.5 s; the idle 475K rate is 2.086 TFLOP/s.
-8. The 16K chunk is 1/31; a 4x chunk-0 would add ~4 min, so the 340 s does not
-   move the 113-119 min cold-start projection.
-9. **Command A (q16d5, 3 seeds, gate >=9/10) is ready but not run** - the card is
-   on the missing-500K/K9 cell; exact command in §5.
-10. **Next experiment:** run §5 on an idle card (q16d5 + `--check-ckpt` + three
-    seeds, ~12-15 min); then R4 (500K q4d0s k-set) if the 16K is green.
+1. **q16d5 (q4d0s) 3 seeds: 7/10, 6/10, 7/10 = 20/30** [M]; seed 1 fails
+   k02/k07/k10. The pre-registered gate (>=9/10) **fails**.
+2. Same-binary control: old q16d3 is **6/10** on the v2fix serve, 6/10 on the
+   main 08:38 serve, 6/10 on `target-merged` 11:41; the historical 10/10 is
+   not reproducible on any current binary.
+3. Answer path matters: old q16d3 is 8/10 and q4d0s 7/10 with
+   `--effort high --think-budget 32`; the default 0.9/0 gives 6 and 7. The
+   same-binary delta is -1..+1, inside noise.
+4. **Decision: keep the old prefill** (`INKLING_ATTN_V2=0`); `=2` stays opt-in.
+   The 500K `c31` is **not run** (it required seed 1 = 10/10).
+5. The 475K kernel gate still PASSES: 46,637.4 ms, 2.086 TFLOP/s, max_abs
+   8.20e-8 (1.26-1.34x); the speed is real but not shippable without the 16K gate.
+6. 500K same-questions: old `srv30` 6/10 and v2 `c30` 6/10 — a tie; the old
+   "6 vs 4/20" was a question-set mismatch.
+7. The q16d4 340 s was contention (startup 15.63 s, gap 118.9 s); q16d5 is
+   82.6 s GPU / 119.7 s wall, and the 16K chunk is 1/31, so the 113.4 min
+   cold-start projection is unchanged.
+8. The pass-slot contract stays fixed: q16d5 wrote the manifest and
+   `--check-ckpt` found 20/20 slots (29.5 MB).
+9. The q16d5 prefill needed `--layers 24 --no-validate` (the first attempt
+   defaulted to 4 layers and panicked) and the serve needs the
+   `fixtures/prompt-500k.ids` copy plus `--skip-fast-check`.
+10. **Next experiment:** re-establish the 16K gate on one fixed reference
+    binary (rebuild the 13:17 K9 source or adopt a new fixed binary) and
+    re-baseline old and q4d0s at 3 seeds; only then a 500K `c31`.
