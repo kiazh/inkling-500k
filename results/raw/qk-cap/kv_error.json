@@ -1,0 +1,73 @@
+{
+  "dump": "results/raw/kv16-16k/dump",
+  "n_keys": 16384,
+  "qpos": [
+    16064,
+    16159
+  ],
+  "tau16": 1.0679380984795797,
+  "tau500k": {
+    "rel_err_mean_pct": 18.13279914855957,
+    "rel_err_p95_pct": 42.7340087890625,
+    "rel_err_max_pct": 103.76542663574219,
+    "cos_min": 0.7957215309143066,
+    "top1_flips": 0,
+    "top1_rows": 2304,
+    "margin_ratio_mean": 2.8046655654907227
+  },
+  "tau_ratio": 1.321439266204834,
+  "q4K": {
+    "rel_err_mean_pct": 3.6567628383636475,
+    "rel_err_p95_pct": 10.812321662902832,
+    "rel_err_max_pct": 29.91735076904297,
+    "cos_min": 0.9605753421783447,
+    "top1_flips": 552,
+    "top1_rows": 2304,
+    "margin_ratio_mean": 7.213740825653076
+  },
+  "q4V": {
+    "rel_err_mean_pct": 3.0387167930603027,
+    "rel_err_p95_pct": 9.73381233215332,
+    "rel_err_max_pct": 15.241310119628906,
+    "cos_min": 0.9884297847747803,
+    "top1_flips": 0,
+    "top1_rows": 2304,
+    "margin_ratio_mean": 1.0
+  },
+  "q4KV": {
+    "rel_err_mean_pct": 5.260645389556885,
+    "rel_err_p95_pct": 12.36404800415039,
+    "rel_err_max_pct": 31.125391006469727,
+    "cos_min": 0.959230363368988,
+    "top1_flips": 552,
+    "top1_rows": 2304,
+    "margin_ratio_mean": 7.213740825653076
+  },
+  "tau_dropped16k": {
+    "rel_err_mean_pct": 3.9130866527557373,
+    "rel_err_p95_pct": 9.632533073425293,
+    "rel_err_max_pct": 17.456890106201172,
+    "cos_min": 0.9856173396110535,
+    "top1_flips": 0,
+    "top1_rows": 2304,
+    "margin_ratio_mean": 0.7783058881759644
+  },
+  "flip": {
+    "rows": 2304,
+    "mean_per_key_flip_prob": 2.9096442961235767e-05,
+    "p95_per_key_flip_prob": 0.00018574356280080277,
+    "projected_flips_per_head_at_500k": 14.558463428540238
+  },
+  "score_err": {
+    "rows": 12374400,
+    "mean": 0.00271705468185246,
+    "std": 0.2723088562488556,
+    "p99_abs": 0.8067746162414551,
+    "max_abs": 2.2451329231262207,
+    "score_std_mean": 2.5486540092776218,
+    "top1_gap_median": 0.42964720726013184,
+    "top1_gap_p10": 0.06488733291625977,
+    "softmax_top1_mean": 0.09056722359233997,
+    "softmax_entropy_mean": 6.885959719618161
+  }
+}

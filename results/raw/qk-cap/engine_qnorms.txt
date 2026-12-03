@@ -1,0 +1,4 @@
+qdump-16k-q16d1.bin: slots=8 layers=[5, 11, 17, 11, 17, 11, 17, 23] tok=3863 max=22.6274 (x1.000000 cap) median=14.8038 p99.9=22.6274 at_cap=35.36% over1.01=0 worst={'tok': 1603, 'slot': 3, 'head': 18, 'norm': 22.62742162144113}
+qdump-500k-c30.bin: slots=8 layers=[5, 11, 17, 11, 17, 11, 17, 23] tok=6549 max=22.6274 (x1.000000 cap) median=15.0085 p99.9=22.6274 at_cap=35.05% over1.01=0 worst={'tok': 1241, 'slot': 2, 'head': 11, 'norm': 22.627421755897174}
+qdump-500k-fit.bin: slots=8 layers=[5, 11, 17, 11, 17, 11, 17, 23] tok=1617 max=22.6274 (x1.000000 cap) median=14.9139 p99.9=22.6274 at_cap=33.60% over1.01=0 worst={'tok': 808, 'slot': 5, 'head': 0, 'norm': 22.627421191759908}
+qdump-128k-l5.bin: slots=1 layers=[5] tok=128 max=28.8677 (x1.275783 cap) median=17.5031 p99.9=28.8677 at_cap=30.63% over1.01=937 worst={'tok': 127, 'slot': 0, 'head': 9, 'norm': 28.8676791327793}

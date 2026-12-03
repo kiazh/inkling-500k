@@ -1,0 +1,37 @@
+diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
+--- a/rust-engine/src/bin/serve-500k.rs
++++ b/rust-engine/src/bin/serve-500k.rs
+@@ -7178,5 +7178,11 @@
+             let base_pos = pos;
+             let base_tok = token_idx;
+             let total_steps = q.ids.len() + decode_n; // q prefill + decode + flush
+             let mut tp = TokPipe::new(&gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
++            // INKLING_STAGE_WRITE=<dir>: persist dq/dqc/dkc/drc/dsink (and the q4
++            // K row with INKLING_DUMP_KV=1) for an engine-vs-reference diff. Inert
++            // when unset. See results/raw/qk-cap/qk-dump-design.md.
++            let stage_dir = std::env::var("INKLING_STAGE_WRITE").ok().map(PathBuf::from);
++            if let Some(d) = stage_dir.as_ref() { fs::create_dir_all(d)?; }
++            let stage = if stage_dir.is_some() { Some(StageDump::new(&gpu, &chain)?) } else { None };
+             let mut ctot = [0u64; 4];
+@@ -7212,6 +7220,20 @@
+                 if next < total_steps {
+                     tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), qd.as_ref(), &head,
+-                        base_pos + next, base_tok + next, attn_mode, None, 0)?;
++                        base_pos + next, base_tok + next, attn_mode, stage.as_ref(), 0)?;
+                 }
+                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
++                if let (Some(st), Some(d)) = (stage.as_ref(), stage_dir.as_ref()) {
++                    if step < 8 {
++                        // Layer 5 pass 0 is a global visit: it sees the full history,
++                        // so its stages are the ones comparable with the 16K dump.
++                        let vi = chain.visits.iter().position(|v| v.phys == 5 && v.pass == 0).unwrap();
++                        for b in 0..14 {
++                            let len = STAGE_LENS[b];
++                            let off = vi * SPEC_ROWS * len;   // row 0 of that visit
++                            let all = map_read(&gpu, &st.bufs[b], st.bufs[b].size as usize)?;
++                            let f = bytes_to_f32(&all[off * 4..(off + len) * 4]);
++                            fs::write(d.join(format!("t{step:03}-{}.f32", STAGE_NAMES[b])), &f32_bytes(&f))?;
++                        }
++                    }
++                }
+                 if let (Some(q), Some(f)) = (qd.as_ref(), qd_file.as_mut()) {

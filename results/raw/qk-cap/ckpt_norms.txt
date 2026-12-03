@@ -1,0 +1,20 @@
+kv48-q16d1-s05.bin wht=0 keys=32768 sampled=2048 h=42022944
+  K: rows 16384 zero 8192 valid 8192 max 23.4993 median 22.7015 p01 19.2060 p99 23.1788 at_cap(0.99) 92.29% over_cap(1.01) 23.010% max/cap 1.03853
+  V: rows 16384 zero 8192 valid 8192 max 11.7935 median 11.3607 p01 11.1267 p99 11.6196 at_cap(0.99) 94.56% over_cap(1.01) 26.111% max/cap 1.04241
+  first64 K norm median 22.698; last64 K norm median 0.000
+kv48-srv30-s05.bin wht=0 keys=500507 sampled=2052 h=640728864
+  K: rows 16416 zero 16 valid 16400 max 23.4993 median 22.6989 p01 18.7738 p99 23.1808 at_cap(0.99) 91.93% over_cap(1.01) 22.756% max/cap 1.03853
+  V: rows 16416 zero 16 valid 16400 max 11.8397 median 11.3575 p01 11.1313 p99 11.6122 at_cap(0.99) 94.40% over_cap(1.01) 25.457% max/cap 1.04649
+  first64 K norm median 22.698; last64 K norm median 0.000
+kv48-srv31-s05.bin wht=0 keys=499995 sampled=2050 h=640073504
+  K: rows 16400 zero 15856 valid 544 max 23.4993 median 22.6650 p01 20.1470 p99 23.1841 at_cap(0.99) 88.60% over_cap(1.01) 20.221% max/cap 1.03853
+  V: rows 16400 zero 15856 valid 544 max 11.6513 median 11.3643 p01 11.1465 p99 11.6003 at_cap(0.99) 93.38% over_cap(1.01) 29.596% max/cap 1.02983
+  first64 K norm median 22.698; last64 K norm median 0.000
+kv48-srv30-s11.bin wht=0 keys=500507 sampled=2052 h=640648992
+  K: rows 16416 zero 16 valid 16400 max 23.4255 median 22.6800 p01 22.2318 p99 23.1010 at_cap(0.99) 93.66% over_cap(1.01) 16.518% max/cap 1.03527
+  V: rows 16416 zero 16 valid 16400 max 11.6959 median 11.3364 p01 11.1325 p99 11.5529 at_cap(0.99) 93.91% over_cap(1.01) 15.780% max/cap 1.03378
+  first64 K norm median 22.682; last64 K norm median 0.000
+kv48-srv30-s00.bin wht=0 keys=1088 sampled=1088 h=1472544
+  K: rows 8704 zero 0 valid 8704 max 23.4184 median 11.2145 p01 7.6653 p99 22.7467 at_cap(0.99) 1.83% over_cap(1.01) 0.724% max/cap 1.03495
+  V: rows 8704 zero 0 valid 8704 max 11.8161 median 11.3855 p01 11.1215 p99 11.6644 at_cap(0.99) 95.26% over_cap(1.01) 37.960% max/cap 1.04440
+  first64 K norm median 11.371; last64 K norm median 11.136

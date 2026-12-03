@@ -7682,3 +7682,22 @@ K variable-rate 48/56/60 B fails p99 (28.5-29.2 vs 21.37); QJL/RaBitQ at 92 B is
 Card: `srv31` prefill chunk 19 (~50 min); 20Q dense QA, ffn-r4 real bench, merged build, G1-G4
 queued behind it; no `.gpu-owner-*` markers; no other GPU process.
 Agents: D Q/K cap audit, K-writer QJL 92 B, V40 dense container pack/design (new). A/C/B done.
+## Overnight - Q/K cap audit: clip present and correct; qk_clip/bias closed, checkpoint/q4 KV open [M]
+
+- Q path: head_norm mode 0 + attn_q_clip + L2 cap 22.627417; K same cap in place; R rel_clip then
+  cap 8.0; V RMS. Engine Q dumps at 16K and 500K are post-cap: max 22.6274216, zero rows over,
+  35% on the cap. The llama.cpp 16K dump is post-cap too: K median 22.6274, 96.13% at cap.
+- srv30's stored q4 K dequantises to median 22.699, max 23.499 - matches the reference profile.
+- engine-graph.md rows 8-9 are a stale M1 snapshot; the same file's gaps table already marks both
+  DONE. qk_clip is **not** the 500K failure.
+- Bias: engine 0 for d>=1024; reference row 1024 = -sink; with the sink in the denominator these
+  are algebraically identical. index = min(d,1024) for 100% of keys; saturation ruled out.
+- tau: present in all four kernels, verified at 9,216; the 16K->500K tau change is worth 18.1%
+  (cos 0.796) but is the model's own formula (alpha 0.1 / floor 8192).
+- q4 KV: 5.26% per visit (K 3.66, V 3.04), 552/2304 top-1 flips at 16K, 14.6 flips/head projected
+  at 500K. It passes the 16K gate, so it is weak alone.
+- Ranked: (1) 500K prefill/checkpoint state, never validated above 16K [open]; (2) q4 KV [open];
+  (3) tau [correct, residual]; (4) bias [closed]; (5) qk_clip [closed].
+The 4/10 is main on the four-day-old srv30, two-pass. The fresh srv31 20Q is the discriminator:
+>=9/10 -> checkpoint state was the cause; 4/10 again -> the 500K path, next the stage-write
+engine-vs-llama.cpp diff at 16K. Raw: docs/qk-cap-audit.md, scripts/qk_cap_*.py, results/raw/qk-cap/.

@@ -1,0 +1,8 @@
+dump results/raw/kv16-16k/dump N=16384 qpos 16064..16159 tau16 1.0679 tau500k 1.4112 ratio 1.3214
+q4K              rel 3.657% p95 10.812% max 29.917% cos 0.960575 top1 flips 552/2304 margin x7.214
+q4V              rel 3.039% p95 9.734% max 15.241% cos 0.988430 top1 flips 0/2304 margin x1.000
+q4KV             rel 5.261% p95 12.364% max 31.125% cos 0.959230 top1 flips 552/2304 margin x7.214
+tau500k          rel 18.133% p95 42.734% max 103.765% cos 0.795722 top1 flips 0/2304 margin x2.805
+tau_dropped16k   rel 3.913% p95 9.633% max 17.457% cos 0.985617 top1 flips 0/2304 margin x0.778
+flip: rows 2304 mean/key 2.910e-05 p95 1.857e-04 -> 14.56 flips/head at 500K
+score err: std 0.2723 p99|e| 0.8068 max|e| 2.2451; score std 2.549; top1 gap median 0.430 p10 0.065; softmax top1 0.091 entropy 6.89
