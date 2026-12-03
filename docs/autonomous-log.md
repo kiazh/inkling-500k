@@ -6648,6 +6648,36 @@ GB/s (14.6 -> ~19-20 tok/s cool), and the k=4 verify's weight share becomes
 0.53 GB/token against KV 1.17 - 1.70 GB/token, still inside the 52 ms pass
 budget if the pass itself can be fixed.
 
+## 04:00 (Dec 3) - breakdown: the pass is 4x per-token; the rows4 kernels tile output rows, not tokens [M]
+
+`--spec-run 1 --spec-breakdown` at the 5.0 bank:
+
+| arm | p50 |
+|---|---:|
+| full | **458.4 ms** |
+| no-attention | 188.8 -> **attention 269.6 ms (59%)** |
+| no-experts | 428.2 -> experts 30.2 ms |
+| head-only | 7.5 ms |
+| no-control/pre | 426.4 -> prelude 32 ms |
+| no-router / no-copies | 461 / 463 (noise) |
+
+The m=4 pass is **3.6-4x the m=1 work everywhere**: non-attention 188.8 vs
+~53, head 7.5 vs 2.0, attention 269.6 vs 24.5 (11x). The cause is a tiling
+mistake: the "rows4" GEMV kernels tile **output rows of W**, not **tokens**.
+The spec path calls them once per token, so every weight is read four times;
+the bytes never amortized. The attention split-K at m=4 is 11x, not 4x.
+
+The fix is a **token-batched** kernel family - one weight read, four x rows,
+four accumulators:
+- dense/loop GEMV ~12 ms (from 151), control ~2.4 (from 12), head ~2 (from 7.5)
+- 4-query two-pass attention: K/V once, score plane 4x -> ~35-40 ms (from 270)
+- experts union -> 6-17 ms (from 30)
+
+Projected pass **67-83 ms**; at 3.5-3.9 tokens/pass that is **17-24 ms/token =
+42-58 tok/s**. 50 sits at the top of the band, contingent on the union and the
+attention. This is a kernel-family rewrite, not a tuning exercise, and it is
+the only thing between the measured state and 50.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
