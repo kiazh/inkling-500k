@@ -619,3 +619,20 @@ the script before any number: dense must score >=18/20; sel keeps the flag at
 >=18/20 and within 2 of dense; if within 2 but below 18, three seeds and
 >=54/60; anything else keeps `--sel-gpu` off. The 16K gate remains the
 regression gate for non-sparse changes.
+
+## Overnight corrections, Dec 3-4 (measured; supersedes the rows named)
+
+| item | old row | measured now | consequence |
+|---|---|---|---|
+| sparse 22% @500K | "sel 84 ms vs dense 99, -15 ms" (07:35) | **82 ms / 11.8 tok/s vs clean dense 57 ms** | the 07:35 dense arm was contended; the selector adds ~25 ms. 16K QA is 9/10 (k10 only), so the arm is quality-green but speed-negative until the read kernel closes the 25 ms. |
+| verify exactness | 206 mismatches, rows4 suspect | **97** (pre-Tp4 206), first divergence **SWA kernel reassociation at visit 0 layer 0**, inputs bit-identical | patch B: unify m=1 SWA to `attn_window`; exact by construction, **-120 dispatches/token**. Patch A (+120) is the wrong direction. |
+| exact pass time | "+9-12 ms exactness premium" | exact global two-pass is **143.5 ms faster**; pass **299.3 ms at 84.1 us/dispatch** | 52 ms needs 14.6 us/dispatch; the pass is dispatch-bound, not exactness-bound. |
+| PTQ B/C | 1.887 / 1.890 GB, PPL pending | **1.921 / 1.919 GB; PPL +3.39% / +5.30% vs +3%** | both fail; B does not load (0/120 attention matmuls). F16 control (0.170 GB, +0.05%) is the free step; **An+top-6 1.886 GB +2.87%** is the only sub-1.9 arm inside the gate. |
+| v3 container | 49.8 B, 7.0435 joint | **40.4 MB / 24 slots, 819 keys/head, 48 B; joint 7.0435/21.370/45.578 vs q4 8.1395; engine finite** | quality-green at the V level; 3-seed 16K QA queued. At the 5% union it saves only ~0.23 GB at 500K, so it is not the 50 lever. |
+
+The 50 equation is unchanged: `tok/s = 320 * eff / bytes`; at 57 ms the token is 8.70 GB
+(152.6 GB/s, 47.7%), largest terms KV 5.12 GB and weights 2.811 GB. The two live 50 paths are
+(1) the k=4 verify pass, now exactness-diagnosed and awaiting the unify patch + expert-union /
+multi-row GEMV, and (2) the cold weight path (135 GB/s ceiling, MLP probe in flight).
+Sparse KV is quality-green at 22% but **speed-negative in the current engine** (82 ms), so it is
+not a 50 lever until the read kernel is fixed.
