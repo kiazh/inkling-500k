@@ -6351,3 +6351,52 @@ output error still changes 4 of 30 answers vs dense at 16K. `--sel-gpu` stays of
 
 Raw: results/raw/sel-fit/mixture/qa3/ (six complete runs + score files),
 qa3-driver.log. Docs: docs/kv-sparse-engine.md section 11.4.
+
+## 2026-12-03 - PTQ 2026: the dense term is at 7.26 bpw, and 33% is reachable without touching the 2-bit experts
+
+CPU-only research + tensor census. No GPU job, no quantizer run, no model change.
+
+The file is not uniform 2-bit. Census of the 744-tensor table: attention 0.587 GB at
+**7.26 bpw**, loop control 0.114 GB at **F32 (32 bpw)**, dense FFN 0.030 GB at F32, experts
+7.251 GB at 2.37 bpw (already six-way mixed: IQ1_S/Q2_0/IQ2_XXS/IQ2_XS/IQ2_S/NVFP4), head
+0.492 GB at IQ4_XS. Per token: attn 1.244 + loop 0.341 + ffn 0.059 + experts 0.920 + head
+0.246 = 2.811 GB. Deleting the experts entirely leaves 1.891 GB, so no expert-only scheme
+can hit 1.9; the 0.9 GB has to come out of the 1.70 GB dense/loop term.
+
+The enabler is models/Inkling-2-Mini-Unbound-v3-Q8_0.gguf: 26.03B params at 8.5 bpw,
+704/704 tensor names and dims identical to the IQ2 file (the IQ2 file adds only 40
+per-expert .scale tensors). So attention/loop/head can be re-quantized once from 8.5 bits,
+not stacked on 4.25. models/imatrix-Inkling-2-Mini.gguf already exists, so no new
+calibration.
+
+Three runnable routes, all <=1.9 GB/token:
+- A: attn IQ4_XS 4.25 + head 32K list = 1.888 (head list is closed by head-candidates.md; do not use)
+- B: attn Q3_K 3.44 + head IQ3_XXS 3.06 + loop/ffn F16 = **1.887 GB, 74.2 tok/s**
+- C: attn IQ3_XXS 3.06 + loop/ffn F16 = **1.890 GB, 74.1 tok/s**
+- D: attn 4.25 + F16 + top-6 = 1.864 GB (inherits K=6 P(+2%) = 0.35)
+Combining C with top-6 gives 1.660 GB / 84.3 tok/s. All are weight-term only; KV still
+dominates the real token at 500K.
+
+The free step: loop control + dense FFN F32 -> F16, 2.811 -> 2.610 GB, no calibration, no
+new kernel, ~1e-4 relative error on a multiplier.
+
+Research conclusions that matter:
+- IQ2_XXS is at the academic 2-bit frontier, not behind it: Bielik 11B, IQ2_XXS 72.07 vs
+  QuIP# 71.92 at a smaller size. Re-quantizing experts with QTIP buys nothing.
+- The 2-bit MoE frontier is SAGE/CurveTQ at 2.25-2.29 bpw, 95.3-95.7% of BF16 on 30-35B
+  MoE. Uniform 2.25 is 1.382 GB/token (101.3 tok/s) but needs a trellis/VQ decoder.
+- Data-free 2-bit is dead: ApexQuant 71.80 ppl vs QTIP 5.86 on L2-7B.
+- Expert pruning is not top-k: REAP at 24% costs -12.4 points on Qwen3-30B (SLBF table);
+  top-6 is a different, weaker intervention.
+- NVIDIA shipped 4-bit, not 2-bit (Qwen3.6-35B-A3B-NVFP4 2026-05-28; Qwen3.8-Flash-Next
+  NVFP4 2026-08-31, 125B/6B, -63%), with experts at FP4 and attention at BF16/MXFP8.
+- The "huge model" is Kimi K3: 2.8T total, 16 of 896 experts, ~1.1% active. The mechanism
+  touches KV (MLA/DeltaNet/IndexShare), not the weight term.
+- Dec 2026: llama.cpp v1.1.0 (11-26) ships Inkling 2 Mini, --target-size per-tensor
+  quantization (needs imatrix), and an Inkling 2 DSpark drafter; b12818 adds per-expert
+  quant scales.
+
+Next gate: run B and C as two llama-quantize builds from the Q8_0 source, then 4K/32K PPL
+(<= +2%) and the fixed-seed 16K QA (>= 9/10, 10/10 preferred; WHT's 6/10 is the fail bar).
+Docs: docs/ptq-2026.md. Raw: results/raw/ptq-2026/. Scripts: scripts/ptq_census.py,
+scripts/ptq_tensor_diff.py, scripts/ptq_budget.py.
