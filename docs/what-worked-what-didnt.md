@@ -29,6 +29,7 @@ measurements.
 | 16K token | 43 ms / 18.4 tok/s (fused); 57 ms p50 on the two-pass QA runs | [M]/[P] |
 | 16K QA | **10/10** two-pass, default bank, fixed seed; fused 7–8/10; plan reference 9/10 | [M] |
 | 500K QA | srv30 (old prefill) **4/10 10Q, 4/20 20Q**; srv31 (fresh v2) **0/10 10Q, 1/20 20Q** — coherent but non-retrieving | [M] |
+| Context curve | 16K **10/10**; 128K v2 **8/10** with name corruption; 500K v2 **0/10** | [M] |
 | External frontier | 16.9 tok/s at 499K on a 16 GB 4090 laptop (q8 KV, 15 layers in RAM); 333 tok/s at 512K on 2×3090 with spec (48 GB, model fits) | [L] |
 
 ## 2. What worked (measured)
@@ -116,8 +117,9 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 - 500K gate: `srv30` (old prefill) **4/10 10Q, 4/20 20Q** with some looping; the fresh v2
   `srv31` **0/10 10Q, 1/20 20Q**, now coherent but **non-retrieving** — it says the fact is
   absent. 16K is 10/10 and the v2 16K K is byte-identical to q16d1, so the failure is at long
-  context: q4 KV, the v2 prefill above 16K, or the model's retrieval range. A 128K prefill with
-  the 16K fixture is running as the discriminator.
+  context: q4 KV, the v2 prefill above 16K, or the model's retrieval range. The **128K v2 prefill
+  scores 8/10** with name corruption; the old prefill at 128K is running to separate v2 from
+  context/q4 KV.
 - Closed causes: Q/K clip (present, 0 rows over 22.627), relative bias (index min(d,1024), 0 for
   d≥1024 is algebraically identical to the reference’s −sink), tau (present; 16K→500K change is
   18.1% by design).
