@@ -28,8 +28,8 @@ measurements.
 | Effective rate | 147–153 GB/s = **46–48% of 320** | [A] |
 | 16K token | 43 ms / 18.4 tok/s (fused); 57 ms p50 on the two-pass QA runs | [M]/[P] |
 | 16K QA | **10/10** two-pass, default bank, fixed seed; fused 7–8/10; plan reference 9/10 | [M] |
-| 500K QA | first `srv31`/`srv128` tag loads were **chunk-0 images** (16,384 valid of 499,995) — the 0/10, 1/20, 8/10 are **void**; the clean `srv30` 4/20 is category-driven | [M] |
-| Context curve | 16K **10/10**; the 128K/500K tag loads measured padding; the complete `c7`/`c30` are being scored | [M] |
+| 500K QA | complete `c30` **6/10**; clean `srv30` 4/20 category-driven; the earlier `srv31`/`srv128` tag loads were chunk-0 images (void) | [M] |
+| Context curve | 16K **10/10**; 128K **9/10**; 500K **6/10** (complete `c7`/`c30`) | [M] |
 | External frontier | 16.9 tok/s at 499K on a 16 GB 4090 laptop (q8 KV, 15 layers in RAM); 333 tok/s at 512K on 2×3090 with spec (48 GB, model fits) | [L] |
 
 ## 2. What worked (measured)
@@ -76,7 +76,8 @@ measurements.
 | P3 seq GEMV | 1-row / 4-row | bit-exact 312/312 but **71/72 ms vs 67** | stream limit; slower |
 | Head candidate list | 0.25 → 0.2 GB | rejected on the exactness bound | Cauchy–Schwarz cannot exclude rows |
 | k=4 verify pass | 299.3 ms (exact) / 442.8 ms (rows4) | **84.1 µs/dispatch**; 97 argmax mismatches (206 pre-Tp4); 52 ms needs 14.6 µs | dispatch-bound; SWA kernel reassociation; expert rows read 4× |
-| 500K dense quality, first measurement | `srv31`/`srv128` tag loads | **the checkpoints were chunk-0 images** (16,384 valid of 499,995; 96.72% zeros): the 0/10, 1/20 and 8/10 measured padding, not context | the tag/header contract; the complete `c30`/`c7` exist and are being scored |
+| 500K dense quality, first measurement | `srv31`/`srv128` tag loads | **the checkpoints were chunk-0 images** (16,384 valid of 499,995; 96.72% zeros): the 0/10, 1/20 and 8/10 measured padding, not context | the tag/header contract; `srv31`/`srv128` void |
+| 500K complete `c30` (v2) | 500K, complete | **6/10** (10Q); 3 points below the 9/10 gate; name corruption in the long answer | the retrieval margin vs the q4 noise; the K9/V40 lower-error levers are the next test |
 | 500K clean `srv30` | old prefill, complete | **4/20**, category-driven (passes at 3.5K, 200K, 213K, 499.8K; fails at 22K), ±1–2 run swing | not a distance cliff; the q4 softmax is flat (top-1 3.5%, ~130 effective keys) |
 | Probe’s 250 GB/s block rate | 80 B padded layout; real bench run | **not admissible**: read_req/windows = 80.0 B (68 useful); the real-layout bench **failed its own validity gate** (cold faster than hot everywhere): R4 L68 23.1–23.2, R1 L68 82.7, L80 R4 23.3 | padding/clock artifact; the bank R4 rate is unmeasured, not proven |
 
@@ -115,11 +116,12 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 
 - 16K gate: **10/10** on the exact checkpoint, two-pass, default bank, fixed seed (`q16d1`).
   The plan’s reference is 9/10; the fused arm is 7–8/10 and is off.
-- 500K gate: the first `srv31`/`srv128` runs loaded **chunk-0 images** — 16,384 valid keys of
-  499,995 / 131,072, the rest zeros — so the 0/10, 1/20 and 8/10 measured padding, not context.
-  They are **void**. The clean `srv30` 4/20 is category-driven, not a distance cliff (passes at
-  3.5K, 200K, 213K, 499.8K; fails at 22K; ±1–2 swing). The complete `c30` (500K v2) and `c7`
-  (128K) are being scored now.
+- 500K gate: the complete `c30` (v2) scores **6/10**, the 128K `c7` **9/10**, the 16K **10/10**.
+  The earlier 0/10, 1/20 and 8/10 were **chunk-0 images** (16,384 valid of 499,995; 96.72% zeros)
+  and are **void**. The 500K is a 3-point gap, not a collapse: the clean `srv30` 4/20 is
+  category-driven (passes at 3.5K, 200K, 213K, 499.8K; fails at 22K); q4 does **not** grow with N
+  (5.34% at 500K vs 5.26% at 16K); the 500K softmax is flat (top-1 3.5%, ~130 effective keys, 42%
+  of rows with a gap below one q4 error).
 - Closed causes: Q/K clip (present, 0 rows over 22.627), relative bias (index min(d,1024), 0 for
   d≥1024 is algebraically identical to the reference’s −sink), tau (present; 16K→500K change is
   18.1% by design).

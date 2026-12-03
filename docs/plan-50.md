@@ -693,3 +693,10 @@ are being scored. The v2 c30 vs old srv30: s00/s05 byte-identical, s11/17/23 cos
 0.9599; the same divergence at 16K where the gate is green, so it is layer-6+ propagation, not a
 long-context bug. q4 does not grow with N (5.34% at 500K vs 5.26% at 16K); the 500K softmax is
 flat (top-1 3.5%, ~130 effective keys). The direct bug is the tag/header contract.
+
+### Wake 5 - the real curve is 10/9/6 (M)
+Complete 128K c7 **9/10**, complete 500K c30 **6/10** (10Q); the earlier 0/10, 1/20, 8/10 were
+chunk-0 images (void). The 500K is a 3-point gap; the v2 c30 beats the old srv30 4/20. q4 does not
+grow with N (5.34% vs 5.26%); the 500K softmax is flat (top-1 3.5%, ~130 effective keys). The 16K
+q16d1 checkpoint is missing s41 (loader os error 3); a fresh q16d2 + K9 converter + both QAs is
+running.
