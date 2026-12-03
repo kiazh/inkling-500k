@@ -7561,3 +7561,22 @@ Next: C is building a real-layout R4 FFN bench (actual 68 B expert bytes + gathe
 R4 >=200 GB/s, outputs equal R=1), then engine integration. In parallel the card is running
 the fresh 500K prefill `srv31` (the 4/10 dense quality gate needs a current-generation
 checkpoint before any speed claim).
+## Overnight - two hard facts: the verify pass is worktree-only, and 500K dense QA is 4/10 [M]
+
+1. **Main cannot run the verify pass.** `rust-engine/src/bin/serve-500k.rs` on main has no
+`SpecScratch`, `--spec-check`, `--spec-exact`, or `record_visit_spec`; the entire k=4 path lives
+in the `C:\Users\kiash\inkling-500k-wt\spec` worktree (spec-verify d945c69) plus A's patch B
+(built there at O2, target-sub-a2, 17.5 s). The plan's "verify pass implemented" is a worktree
+property, not a main property. I applied A's H1 SWA-unify hunk to main and reverted it: without
+the spec path it only changes the m=1 baseline, unvalidated. A merge/rebase onto main (v3 window
+ef6829d, F16 2aebba7, bug fix 8a7ed31) is assigned; the gates must run on the merged binary.
+
+2. **500K dense QA is 4/10** (srv30, 10Q gate, fixed seed): n01-03 pass, p01-03/num01/r01/s01
+fail; the answers loop and corrupt names ("DoDolokhov", "bolbolbol"). The 16K gate is 10/10, so
+the 16K gate is not a 500K proxy. Per the pre-stated rule the arm is invalid, not a quality
+datum; the sel arm was stopped. A fresh 500K prefill `srv31` is running now (current engine,
+v2 prefill, ~110-150 min) to separate a stale/pre-fix checkpoint from a model/KV limit. The
+500K 20-question dense QA on srv31 is the next gate.
+
+The probe breakthrough stands: the weight path is 250-308 GB/s cold at the right shape, not
+135; that is the 50 speed path once quality is settled.
