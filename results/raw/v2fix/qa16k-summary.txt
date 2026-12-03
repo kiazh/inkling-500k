@@ -2,6 +2,7 @@
 run | score | failed questions
 ----|------:|-----------------
 control-main-q16d3-s1 | 6/10 | k02,k06,k08,k10
+k9bin-q16d3-s1 | 6/10 | k02,k07,k08,k10
 control-q16d3-s1 | 6/10 | k02,k07,k08,k10
 hi-q16d3-s1 | 8/10 | k02,k10
 hi-q16d5-s1 | 7/10 | k01,k02,k10
@@ -12,7 +13,7 @@ ref-q16d3-s1 | 6/10 | k02,k07,k08,k10
 ref-q16d5-s1 | 7/10 | k02,k07,k10
 
 q16d5 (q4d0s) 3-seed total: 7+6+7 = 20/30 (seeds 11400714819323198485, 13249961062380153450, 2611923443488327891)
-Old q16d3 on the same binaries: 6/10 (worktree v2fix), 6/10 (main 8:38), 6/10 (target-merged 11:41);
+Old q16d3 on the same binaries: 6/10 (worktree v2fix), 6/10 (main 8:38), 6/10 (target-merged 11:41), 6/10 (K9 16:52);
 old q16d3 with --effort high --think-budget 32: 8/10; q16d5 high/32: 7/10.
 Historical q16d3 13:17 (K9 binary): 10/10; q16d2 (q4d1) 13:08: 5/10.
 Historical 10/10 is not reproducible on any current binary -> the 16K gate is binary/answer-path dependent.

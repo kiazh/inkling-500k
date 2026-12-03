@@ -14,8 +14,8 @@ sources were touched; all writes are the worktree, `docs/v2fix.md` and
    Seed 1 fails k02/k07/k10; seed 2 k01/k06/k08/k10; seed 3 k02/k08/k10.
 2. **The same-binary controls do not reproduce the historical 10/10.** The old
    q16d3 checkpoint (files unchanged, mtime 13:13:16) scores **6/10** on the
-   v2fix serve, **6/10** on the main 08:38 serve, and **6/10** on the
-   `target-merged` 11:41 serve. With the baseline answer path
+   v2fix serve, **6/10** on the main 08:38 serve, **6/10** on the
+   `target-merged` 11:41 serve, and **6/10** on the K9 16:52 binary. With the baseline answer path
    (`--effort high --think-budget 32`) it is **8/10**, and q16d5 is **7/10** on
    the same flags [M].
 3. **The same-binary delta is -1..+1, inside the fixture's +/-1-2 noise.**
@@ -93,6 +93,7 @@ Prefill: `INKLING_ATTN_V2=2`, `--layers 24 --ctx 16384 --visits48 --no-validate
 | q16d3 s1 | v2fix serve, default | 6/10 | k02,k07,k08,k10 |
 | q16d3 s1 | main 08:38 serve, default | 6/10 | k02,k06,k08,k10 |
 | q16d3 s1 | `target-merged` 11:41, default | 6/10 | k02,k07,k08,k10 |
+| q16d3 s1 | K9 16:52 binary, default | 6/10 | k02,k07,k08,k10 |
 | q16d3 s1 | v2fix serve, `--effort high --think-budget 32` | **8/10** | k02,k10 |
 | q16d5 s1 | v2fix serve, `--effort high --think-budget 32` | **7/10** | k01,k02,k10 |
 | q16d3 s1 | historical 13:17 K9 binary | **10/10** | - |
@@ -111,6 +112,7 @@ is 10/10 only on the 13:17 K9 binary. Every current binary tested gives 6/10
 - v2fix serve (source `058f074` + the slot/q4d0s patches): 6/10;
 - main `target/release` 08:38: 6/10;
 - `target-merged/release` 11:41: 6/10;
+- K9 `target-sub-k9` 16:52: 6/10;
 - `--effort high --think-budget 32` on v2fix: 8/10 (old), 7/10 (q4d0s).
 
 The 13:17 binary is no longer on disk (the K9 `target-sub-k9` was overwritten at
