@@ -1,0 +1,12 @@
+tensor                             type  n_rows     k kernel             row B
+blk.0.attn_q.weight                  22    3072  2304 iq2s_gemv            756
+blk.0.attn_k.weight                  22    1024  2304 iq2s_gemv            756
+blk.0.attn_v.weight                  18    1024  2304 iq3xxs_rows14        900
+blk.0.attn_output.weight             21    2304  3072 iq3s_rows14         1344
+blk.0.attn_gate.weight               18    3072  2304 iq3xxs_rows14        900
+output.weight                        18  201024  2304 iq3xxs_rows14        900
+
+loop ctrl types present: [1] -> ['F16 -> host upcast to F32 (no F16 kernel)']
+attention q/k/v/o/gate raw store: 0.232 GB
+
+PASS: every route C dense attention / head / loop tensor is wired

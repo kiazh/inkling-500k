@@ -1,0 +1,14 @@
+rows14 mapping K=2304: 14 rows/WG, all rows exactly once (1024/2304/3072/201024)
+rows14 mapping K=3072: 10 rows/WG, all rows exactly once (1024/2304/3072/201024)
+blk.0.attn_v.weight      row      0  max_abs 0.000e+00  dot -0.376357 vs -0.376357
+blk.0.attn_v.weight      row      3  max_abs 0.000e+00  dot 1.219417 vs 1.219417
+blk.0.attn_v.weight      row    512  max_abs 0.000e+00  dot 0.914602 vs 0.914602
+blk.0.attn_v.weight      row   1023  max_abs 0.000e+00  dot 0.197759 vs 0.197759
+blk.6.attn_gate.weight   row      0  max_abs 0.000e+00  dot 0.004897 vs 0.004897
+blk.6.attn_gate.weight   row      3  max_abs 0.000e+00  dot 0.281297 vs 0.281297
+blk.6.attn_gate.weight   row   1536  max_abs 0.000e+00  dot -0.900686 vs -0.900686
+blk.6.attn_gate.weight   row   3071  max_abs 0.000e+00  dot 0.157996 vs 0.157996
+output.weight            row      0  max_abs 0.000e+00  dot 0.185708 vs 0.185708
+output.weight            row      3  max_abs 0.000e+00  dot -1.049386 vs -1.049386
+output.weight            row 100512  max_abs 0.000e+00  dot 0.144540 vs 0.144540
+output.weight            row 201023  max_abs 0.000e+00  dot -0.046670 vs -0.046670

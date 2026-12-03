@@ -1,0 +1,4 @@
+row      0  max_abs 0.000e+00  ref_dot -0.793110  ours -0.793110  reldiff 0.00e+00
+row      7  max_abs 0.000e+00  ref_dot 0.119943  ours 0.119943  reldiff 0.00e+00
+row   1000  max_abs 0.000e+00  ref_dot -0.188542  ours -0.188542  reldiff 0.00e+00
+row   2303  max_abs 0.000e+00  ref_dot 0.584262  ours 0.584262  reldiff 0.00e+00
