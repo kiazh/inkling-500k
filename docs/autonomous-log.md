@@ -7000,3 +7000,16 @@ Corrections from `results/raw/am-overnight/report.md` (source/arithmetic only):
 - Slots 11/17 are already shared across passes in the Rust engine
   (`prefill-chain.rs:2493`); that halves footprint, not read.
 
+
+## Overnight (Dec 3-4) - barrier audit: 1,915 m=1 / 2,995 m=4, but only 0.25 ms/token of provable deletions [M/A]
+
+Source enumeration reproduces the measured counts exactly (m=1 1,960 attempted - 45 elided =
+1,915; m=4 3,040 - 45 = 2,995) and the measured dispatch/copy counts. Largest m=4 group is
+experts x4 rows = 1,536 (50.5%); attention is only 72 because SWA uses the one-barrier
+attn_window. Provable, no-new-memory deletions: 44 hist-copy_post (m=1), 24 ctrl pair-down,
+144 experts moe_tmp rows 0-2 (m=4); redundant only under a rename: 1,008-1,152 expert
+barriers. At 3.7 us/barrier that is 0.25 ms/token (m=1) and 0.62 ms/pass (m=4); the
+0.89 ms/240 ctrl claim is an [A] projection, later measured at ~1 ms (78->77, +/-1).
+The spec pass's binding term is the four sequential expert reads, not barriers, so the
+expert union is sequenced before any barrier patch, and none of it is cashable until G1.
+Raw: results/raw/bar-overnight/report.md.
