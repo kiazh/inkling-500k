@@ -6366,6 +6366,33 @@ schedules offline.
 Both bugs are independent: the input staging (B) and the union mapping (A).
 Neither is attention.
 
+## 01:55 (Dec 3) - DFlash 2 is fully mapped and CPU-validated [M]
+
+`docs/dflash2-port.md` (commit `cdefb3c`): 81 tensors, **494,983,424 params,
+989,966,848 B** BF16, exact. Config: 5 Qwen3 layers, hidden 2304, SwiGLU 6912,
+GQA 32 q / 8 kv, head_dim 128, **symmetric non-causal SWA 2048**, 2-tap
+group-16 conv (two per layer), `fc` 9216->2304 + RMSNorm over taps at loop
+visits **5, 23, 41, 48**, selector rank 256 / top-16 / two 201024x256
+codebooks, softcap 30, block 8, mask id 200056, valid vocab 200058.
+
+The CPU reference (`scripts/dflash2_ref.py`, numpy fp32) matches the
+**unmodified z-lab model.py** to 5.57e-4 abs at ctx 1 and 9.43e-4 at ctx 32;
+selector ids identical; logits 8.6e-6. Two constraints the reference pins:
+Inkling's `token_embd_norm` (`embed_norm`) is mandatory (the generic HF draft
+omits it), and the valid vocab is 200058, not 201024.
+
+Measured port constraint: the draft has no inter-sublayer norm and its
+residual reaches **|x| = 1.04e5**; **fp16 is unsafe for the draft residual
+stream - fp32 required** (weights may be quantised). Cost at 140 GB/s: 415 MB /
+2.97 ms standalone, or **143 MB / 1.02 ms** if the draft's 7 head rows ride the
+verifier's 8-row head; ~185 MB resident.
+
+The Rust/Vulkan port starts in a new worktree; it is independent of the m=4
+exactness and integrates at the four taps once the pass is exact. The biggest
+unknown remains the IQ2/500K acceptance domain shift: nothing public measures
+DFlash 2 on a quantised target or past 4096 tokens, so no acceptance number is
+claimed.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
