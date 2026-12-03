@@ -6503,6 +6503,29 @@ running; if it passes, the best passing build is **2.047 GB/token (-27%)**, and
 the last 0.147 GB to 1.9 would need top-6 experts (prior 0.35) or the blocked
 dense-F16 graph path.
 
+## 02:35 (Dec 3) - PPL: H (+1.63%) is the first passing route; C fails [M]
+
+The 4K table against the baseline 9.1612:
+
+| build | PPL | delta | gate |
+|---|---:|---:|---|
+| F16 control | 9.1656 | **+0.05%** | pass, free |
+| **H (head 4.25)** | **9.3109** | **+1.63%** | **pass** |
+| A (attention 4.43) | 9.3972 | +2.58% | fail |
+| Cn | 9.4884 | +3.57% | fail |
+| C (attention 3.06) | 9.6470 | +5.30% | fail |
+
+So the best *passing* build is the H variant near **2.05 GB/token (-27%)**, not
+1.85. The F16 control is free. The 1.9 GB target would need top-6 experts or the
+blocked dense-F16 path.
+
+The Ora swap is now a quality-first move, not a speed one: their 2.4bpw file
+changes only the 48 expert tensors, so its active read is **2.724 GB/token
+(-3.1%)**, while quality is 96.3% vs our 95.2 and 2.6bpw is 97.9% at identical
+bytes. The 2.6bpw needs an IQ1_M requant on three gate_up tensors (no kernel;
+the current dispatch would silently misread them). Their scale-fitting trick
+(per-block LS + per-expert gain, zero bytes) is being fitted on our file now.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
