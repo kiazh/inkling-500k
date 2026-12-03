@@ -1,0 +1,8 @@
+required pass slots (20): s24 s25 s26 s27 s28 s30 s31 s32 s33 s34 s36 s37 s38 s39 s40 s42 s43 s44 s45 s46
+q16d4 pass-slot files (20): s24 s25 s26 s27 s28 s30 s31 s32 s33 s34 s36 s37 s38 s39 s40 s42 s43 s44 s45 s46
+q16d3 pass-slot files (20): s24 s25 s26 s27 s28 s30 s31 s32 s33 s34 s36 s37 s38 s39 s40 s42 s43 s44 s45 s46
+required == q16d4 pass set: True
+required == q16d3 pass set: True
+not required (allocation None): ['s29', 's35', 's41', 's47']
+missing required in q16d4: []
+missing required in q16d3: []

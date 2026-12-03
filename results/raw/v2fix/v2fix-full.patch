@@ -1,0 +1,455 @@
+diff --git a/rust-engine/shaders/attn_prefill2.comp b/rust-engine/shaders/attn_prefill2.comp
+index e647f6d..cf08e65 100644
+--- a/rust-engine/shaders/attn_prefill2.comp
++++ b/rust-engine/shaders/attn_prefill2.comp
+@@ -74,6 +74,14 @@
+ #ifndef KEYS2
+ #define KEYS2 0
+ #endif
++// BIAS_SERIAL 1 restores v1's bias reduction exactly: the 16 products are
++// summed serially on lane 0 from the raw R row (divided by scale inside), not
++// across the 16 lanes from the pre-divided row. With DEQ=0 this makes the
++// per-query arithmetic bit-identical to attn_prefill.comp while keeping the
++// QPT/BK/SPLIT schedule. 0 is the shipped v2 (q4d1) and must stay untouched.
++#ifndef BIAS_SERIAL
++#define BIAS_SERIAL 0
++#endif
+ 
+ layout(local_size_x = WG) in;
+ 
+@@ -141,6 +149,26 @@ void deq8(uint b4, float d, out float v[8]) {
+     v[7] = d * float(int((b4 >> 28u) & 0xFu) - 8);
+ }
+ 
++#if BIAS_SERIAL
++// v1's bias term: 16 products summed serially on lane 0 from the raw R row.
++#define BIAS_TERM(BIAS, DD, T)                                            \
++    {                                                                     \
++        if (lane == 0u) {                                                 \
++            float bs = 0.0;                                               \
++            for (uint j = 0u; j < 16u; ++j) {                             \
++                bs += rbt[16u * (DD) + j] * sr[(T) * 16u + j];            \
++            }                                                             \
++            (BIAS) = bs / p.scale;                                        \
++        }                                                                 \
++    }
++#else
++// v2's per-lane bias: one product per lane, summed by the cluster add.
++#define BIAS_TERM(BIAS, DD, T)                                            \
++    {                                                                     \
++        (BIAS) = rbt[16u * (DD) + lane] * sr[(T) * 16u + lane];           \
++    }
++#endif
++
+ // One key for all QPT queries of this cluster.  LK is the tile-local key index,
+ // KK the absolute key (only needed by MODE 1/2), MODE a literal:
+ //   0 no guards, 1 bias test only, 2 bias test + causal.
+@@ -184,8 +212,7 @@ void deq8(uint b4, float d, out float v[8]) {
+             if ((MODE) >= 1) {                                                \
+                 uint dd = (qbase + cl * uint(QPT) + uint(t)) - (KK);          \
+                 if (dd < p.extent) {                                          \
+-                    bias = rbt[16u * dd + lane]                               \
+-                         * sr[(cl * uint(QPT) + uint(t)) * 16u + lane];       \
++                    BIAS_TERM(bias, dd, cl * uint(QPT) + uint(t))             \
+                 }                                                             \
+             }                                                                 \
+             float dot;                                                        \
+@@ -333,7 +360,9 @@ void main() {
+         }
+     }
+ 
++#if BIAS_SERIAL == 0
+     float inv_scale = 1.0 / p.scale;
++#endif
+     for (uint i = tid; i < BQ * 16u; i += WG) {
+         uint qq = i / 16u;
+         uint j = i % 16u;
+@@ -341,7 +370,11 @@ void main() {
+         float v = 0.0;
+         if (qi < qend) {
+             uint rb = (p.r_stride == 0u) ? 0u : (qi - p.q0) * p.r_stride;
++#if BIAS_SERIAL
++            v = rq[rb + head * 16u + j];
++#else
+             v = rq[rb + head * 16u + j] * inv_scale;
++#endif
+         }
+         sr[i] = v;
+     }
+
+diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
+index bfcd763..5bb3043 100644
+--- a/rust-engine/src/bin/prefill-chain.rs
++++ b/rust-engine/src/bin/prefill-chain.rs
+@@ -95,6 +95,9 @@ const ATTN64_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_64.spv");
+ // Same 7 bindings, push constant and math contract as attn_prefill_64.
+ // Measured 45,051.6 vs 59,269.1 ms at 475K (1.316x), cos 1.0000000.
+ const ATTN2_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d1.spv");
++// v2 with v1's exact arithmetic (DEQ=0 + serial lane-0 bias): same numbers as
++// ATTN64, same BK=64/QPT=2/SPLIT schedule. Selected by INKLING_ATTN_V2=2.
++const ATTN2X_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d0s.spv");
+ const ATTN1_SPV: &[u8] = include_bytes!("../../shaders/attn_prefill_1.spv");
+ const ATTN_WINDOW_SPV: &[u8] = include_bytes!("../../shaders/attn_window.spv");
+ const WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy.spv");
+@@ -2071,9 +2074,12 @@ impl LayerGpu {
+             })
+         } else { None };
+         // The m==1 branch below keeps attn_prefill_1; this is the m>1 global
+-        // kernel. The default is the old kernel: the v2 regresses the 16K QA to 5/10 (q16d2 vs
+-        // q16d3); INKLING_ATTN_V2=1 enables the v2 (the 500K c30 checkpoint was built with it).
+-        let attn_v2 = std::env::var("INKLING_ATTN_V2").map_or(false, |v| v == "1");
++        // kernel. Default: the old kernel (16K QA 10/10). =1: v2 q4d1, the
++        // 16K QA 5/10 trajectory (the 500K c30 checkpoint was built with it).
++        // =2: v2 q4d0s, bit-identical arithmetic to the old kernel with the v2
++        // schedule; gate 16K >=9/10 and dattn max_abs 0.
++        let attn_sel = std::env::var("INKLING_ATTN_V2").unwrap_or_else(|_| "0".into());
++        let attn_sel = attn_sel.as_str();
+         let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
+             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
+             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
+@@ -2081,7 +2087,12 @@ impl LayerGpu {
+             gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
+             (pw, None, Some(pc))
+         } else {
+-            let p = gpu.pipe(if attn_v2 { ATTN2_SPV } else { ATTN64_SPV }, 7, 60)?;
++            let spv = match attn_sel {
++                "2" => ATTN2X_SPV,   // bit-exact v1 arithmetic, v2 schedule
++                "1" => ATTN2_SPV,    // the shipped v2 (16K QA 5/10)
++                _ => ATTN64_SPV,     // the old kernel (16K QA 10/10)
++            };
++            let p = gpu.pipe(spv, 7, 60)?;
+             gpu.bind(&p, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
+             let p1 = gpu.pipe(ATTN1_SPV, 7, 60)?;
+             gpu.bind(&p1, &[&acts.dqc, &kcache, &vcache, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn]);
+@@ -2625,6 +2636,21 @@ fn make_visits() -> Vec<Visit> {
+     v
+ }
+ 
++/// Pass-slot indices (0..24, i.e. slot 24+i) that the visit list actually
++/// reads. A shared pass-1/2 visit (11/17) reads the pass-0 layer cache, so its
++/// `slots` entry is None by design. Any `Some` entry not in this set is never
++/// read and must not be required from a checkpoint. Both the save and the load
++/// side use this set, so they cannot disagree with each other.
++fn required_slots(visits: &[Visit]) -> Vec<usize> {
++    let mut v: Vec<usize> = visits.iter()
++        .filter(|x| !x.shared && x.slot >= 24)
++        .map(|x| x.slot - 24)
++        .collect();
++    v.sort_unstable();
++    v.dedup();
++    v
++}
++
+ struct Chain<'a> {
+     g: &'a Gguf,
+     specs: Vec<Spec>,
+@@ -2646,6 +2672,9 @@ struct Chain<'a> {
+ }
+ 
+ impl<'a> Chain<'a> {
++    /// Pass-slot indices the visit list reads (see the free function).
++    fn required_slots(&self) -> Vec<usize> { required_slots(&self.visits) }
++
+     fn new(gpu: &Gpu, g: &'a Gguf, n_layers: usize, m: usize, max_keys: usize, eps: f32, cap_q: f32, cap_r: f32, visits48: bool, alias: bool, keep_raw: bool, decode: bool) -> Result<Self> {
+         let mut specs = Vec::new();
+         for il in 0..n_layers {
+@@ -3800,6 +3829,31 @@ fn load_parts(gpu: &Gpu, dir: &std::path::Path, name: &str, parts: &[&Buf]) -> R
+     Ok(total)
+ }
+ 
++/// The pass-slot set is part of the checkpoint contract: the prefill writes
++/// this manifest and the serve refuses a checkpoint whose manifest does not
++/// match its own visit set. Legacy checkpoints have no manifest; the load side
++/// then falls back to the visit-derived set.
++fn save_slot_manifest(dir: &std::path::Path, tag: &str, slots: &[usize]) -> Result<()> {
++    let mut t = String::from("INKSLOT1\n");
++    for &i in slots { t.push_str(&format!("s{:02}\n", 24 + i)); }
++    std::fs::write(dir.join(format!("kv48-{tag}-slots.txt")), t)?;
++    Ok(())
++}
++
++fn check_slot_manifest(dir: &std::path::Path, tag: &str, want: &[usize]) -> Result<()> {
++    let p = dir.join(format!("kv48-{tag}-slots.txt"));
++    if !p.exists() { return Ok(()); }
++    let txt = std::fs::read_to_string(&p)?;
++    let have: Vec<usize> = txt.lines()
++        .filter_map(|l| l.strip_prefix('s').and_then(|n| n.parse::<usize>().ok()).map(|n| n - 24))
++        .collect();
++    if have != want {
++        bail!("checkpoint {tag}: slot manifest {have:?} != chain visit set {want:?}; \
++               prefill and serve binaries disagree - re-prefill or use the matching binary");
++    }
++    Ok(())
++}
++
+ fn checkpoint_header(slot: u32, n_keys: usize, max_keys: usize, payload: &[u8]) -> Vec<u8> {
+     let mut h = vec![0u8; 64];
+     h[0..8].copy_from_slice(b"INKCH02\0");
+@@ -4219,6 +4273,14 @@ fn main() -> Result<()> {
+     let visits48 = args.iter().any(|a| a == "--visits48");
+     let no_reload = args.iter().any(|a| a == "--no-reload");
+     if n_layers == 0 || n_layers > 24 { bail!("--layers 1..24"); }
++    // CPU-only contract check: the pass-slot set the visit list requires.
++    if args.iter().any(|a| a == "--print-slots") {
++        let v = make_visits();
++        let req = required_slots(&v);
++        let names: Vec<String> = req.iter().map(|i| format!("s{:02}", 24 + i)).collect();
++        println!("required pass slots ({}): {}", names.len(), names.join(" "));
++        return Ok(());
++    }
+ 
+     let gpu = Gpu::new()?;
+     println!("GPU: {}", gpu.name);
+@@ -4451,11 +4513,14 @@ fn main() -> Result<()> {
+                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+             }
+         }
+-        for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+-            }
++        let want = chain.required_slots();
++        check_slot_manifest(dir48, &tag, &want)?;
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++            load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
++                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
+         }
+         for (k, il) in [11usize, 17].iter().enumerate() {
+             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+@@ -4502,11 +4567,14 @@ fn main() -> Result<()> {
+                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+             }
+         }
+-        for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+-            }
++        let want = chain.required_slots();
++        check_slot_manifest(dir48, &tag, &want)?;
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++            load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
++                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
+         }
+         for (k, il) in [11usize, 17].iter().enumerate() {
+             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+@@ -4888,14 +4956,16 @@ fn main() -> Result<()> {
+             }
+             ck_slots += 1;
+         }
+-        for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                ck_bytes += save_parts(&gpu, dir48, &name,
+-                    &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+-                ck_slots += 1;
+-            }
++        let want = chain.required_slots();
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++            ck_bytes += save_parts(&gpu, dir48, &name,
++                &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
++            ck_slots += 1;
+         }
++        save_slot_manifest(dir48, &tag, &want)?;
+         for (k, il) in [11usize, 17].iter().enumerate() {
+             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+             let name = format!("kv48-{tag}-sh{il}.bin");
+@@ -4989,11 +5059,14 @@ fn main() -> Result<()> {
+                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+             }
+         }
+-        for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+-            }
++        let want = chain.required_slots();
++        check_slot_manifest(dir48, &tag, &want)?;
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++            load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
++                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
+         }
+         for (k, il) in [11usize, 17].iter().enumerate() {
+             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+@@ -5035,12 +5108,14 @@ fn main() -> Result<()> {
+                             &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+                     }
+                 }
+-                for i in 0..24usize {
+-                    if let Some(s) = &chain.slots[i] {
+-                        let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                        by += save_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+-                    }
++                let want = chain.required_slots();
++                for &i in &want {
++                    let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                        "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++                    let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++                    by += save_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+                 }
++                save_slot_manifest(dir48, &tag, &want)?;
+                 for (k, il) in [11usize, 17].iter().enumerate() {
+                     let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+                     save_parts(&gpu, dir48, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
+
+diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
+index bcb80ce..b5c5fdc 100644
+--- a/rust-engine/src/bin/serve-500k.rs
++++ b/rust-engine/src/bin/serve-500k.rs
+@@ -581,18 +581,28 @@ fn tail_slots() -> usize {
+             }
+         }
+         // Pass-1/2 slots: their V cache is never read (kv_ro), but the history is.
++        // The required set comes from the visit list, not from Option<SlotState>:
++        // a `Some` slot that no visit reads must not be demanded from disk.
++        let want = chain.required_slots();
++        check_slot_manifest(dir, tag, &want)?;
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++            let p = read_ckpt(&dir.join(&name))
++                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
++            let old_kv = NKV * old_max.min(1088) * 80;
++            let mut o = 2 * old_kv;
++            let nk = (3 * NKV_ROWS * 4) as usize;
++            let np = (3 * 2304 * 4) as usize;
++            for (b, sz) in [&s.hk, &s.hv, &s.hp, &s.hf].iter().zip([nk, nk, np, np].iter()) {
++                if o + sz > p.len() { bail!("{name}: short history"); }
++                gpu.upload(b, &p[o..o + sz])?; o += sz;
++            }
++        }
+         for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                let p = read_ckpt(&dir.join(&name))?;
+-                let old_kv = NKV * old_max.min(1088) * 80;
+-                let mut o = 2 * old_kv;
+-                let nk = (3 * NKV_ROWS * 4) as usize;
+-                let np = (3 * 2304 * 4) as usize;
+-                for (b, sz) in [&s.hk, &s.hv, &s.hp, &s.hf].iter().zip([nk, nk, np, np].iter()) {
+-                    if o + sz > p.len() { bail!("{name}: short history"); }
+-                    gpu.upload(b, &p[o..o + sz])?; o += sz;
+-                }
++            if chain.slots[i].is_some() && !want.contains(&i) {
++                eprintln!("  checkpoint {tag}: s{:02} allocated but not read by any visit; skipped", 24 + i);
+             }
+         }
+         for (k, il) in [11usize, 17].iter().enumerate() {
+@@ -624,10 +634,18 @@ fn tail_slots() -> usize {
+                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+             }
+         }
++        let want = chain.required_slots();
++        check_slot_manifest(dir, tag, &want)?;
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++            bytes += load_slot_exact(gpu, dir, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
++                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
++        }
+         for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+-                bytes += load_slot_exact(gpu, dir, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
++            if chain.slots[i].is_some() && !want.contains(&i) {
++                eprintln!("  checkpoint {tag}: s{:02} allocated but not read by any visit; skipped", 24 + i);
+             }
+         }
+         for (k, il) in [11usize, 17].iter().enumerate() {
+@@ -6371,6 +6389,29 @@ fn tail_slots() -> usize {
+     pub fn serve_main() -> Result<()> {
+         m1_init();
+         let args: Vec<String> = std::env::args().collect();
++
++        // CPU-only load-contract check: the required pass-slot files must all
++        // exist and carry an INKP48 header. Catches a missing/incompatible
++        // checkpoint before the GPU is touched.
++        if let Some(pos) = args.iter().position(|a| a == "--check-ckpt") {
++            let tag = args.get(pos + 1).cloned().unwrap_or_else(|| "c30".into());
++            let dir = PathBuf::from(arg_val(&args, "--ckpt-dir")
++                .unwrap_or_else(|| r"..\results\raw\prefill-chain".into()));
++            let v = make_visits();
++            let want = required_slots(&v);
++            check_slot_manifest(&dir, &tag, &want)?;
++            let mut total = 0u64;
++            for &i in &want {
++                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
++                let p = std::fs::read(dir.join(&name))
++                    .with_context(|| format!("checkpoint {tag} pass slot s{:02} ({name})", 24 + i))?;
++                if p.len() < 32 || &p[0..8] != b"INKP48\0\0" { bail!("{name}: bad header"); }
++                total += p.len() as u64;
++            }
++            println!("checkpoint {tag}: {} required pass slots present, {:.1} MB",
++                want.len(), total as f64 / 1e6);
++            return Ok(());
++        }
+         if args.iter().any(|a| a == "--wht") { set_wht(true); }
+         if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
+         if args.iter().any(|a| a == "--v3") || std::env::var("INKLING_V3").is_ok() {
+@@ -7421,11 +7462,13 @@ fn tail_slots() -> usize {
+                 bytes += save_parts(gpu, dir, &name, &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+             }
+         }
+-        for i in 0..24usize {
+-            if let Some(s) = &chain.slots[i] {
+-                bytes += save_parts(gpu, dir, &format!("kv48-{tag}-s{:02}.bin", 24 + i), &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+-            }
++        let want = chain.required_slots();
++        for &i in &want {
++            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
++                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
++            bytes += save_parts(gpu, dir, &format!("kv48-{tag}-s{:02}.bin", 24 + i), &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+         }
++        save_slot_manifest(dir, &tag, &want)?;
+         for (k, il) in [11usize, 17].iter().enumerate() {
+             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+             bytes += save_parts(gpu, dir, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
+
+diff --git a/rust-engine/src/bin/prefill-attn2.rs b/rust-engine/src/bin/prefill-attn2.rs
+index 310b7f3..f4780cf 100644
+--- a/rust-engine/src/bin/prefill-attn2.rs
++++ b/rust-engine/src/bin/prefill-attn2.rs
+@@ -55,6 +55,7 @@ const SPV_Q2D0: &[u8] = include_bytes!("../../shaders/attn_prefill2_q2d0.spv");
+ const SPV_Q4D1: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d1.spv");
+ const SPV_Q4D1K2: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d1k2.spv");
+ const SPV_Q4D0: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d0.spv");
++const SPV_Q4D0S: &[u8] = include_bytes!("../../shaders/attn_prefill2_q4d0s.spv");
+ const SPV_Q2D1B128: &[u8] = include_bytes!("../../shaders/attn_prefill2_q2d1b128.spv");
+ const SPV_Q2D1NS: &[u8] = include_bytes!("../../shaders/attn_prefill2_q2d1ns.spv");
+ const SPV_Q2D1VK2: &[u8] = include_bytes!("../../shaders/attn_prefill2_q2d1vk2.spv");
+@@ -77,6 +78,7 @@ const VARIANTS: &[Variant] = &[
+     Variant { name: "v2 q4 bk64 deq1", tag: "q4d1", spv: SPV_Q4D1, bq: 64, exact: false },
+     Variant { name: "v2 q4 bk64 deq1 k2", tag: "q4d1k2", spv: SPV_Q4D1K2, bq: 64, exact: false },
+     Variant { name: "v2 q4 bk64 deq0", tag: "q4d0", spv: SPV_Q4D0, bq: 64, exact: true },
++    Variant { name: "v2 q4 bk64 deq0 serial-bias", tag: "q4d0s", spv: SPV_Q4D0S, bq: 64, exact: false },
+     Variant { name: "v2 q2 bk128 deq1", tag: "q2d1b128", spv: SPV_Q2D1B128, bq: 32, exact: false },
+     Variant { name: "v2 q2 bk64 deq1 nosplit", tag: "q2d1ns", spv: SPV_Q2D1NS, bq: 32, exact: false },
+     Variant { name: "v2 q2 deq1 vfold k2", tag: "vk2", spv: SPV_Q2D1VK2, bq: 32, exact: false },
+
+diff --git a/scripts/bench-prefill-attn2.ps1 b/scripts/bench-prefill-attn2.ps1
+index 8dddc7c..4398d59 100644
+--- a/scripts/bench-prefill-attn2.ps1
++++ b/scripts/bench-prefill-attn2.ps1
+@@ -47,6 +47,7 @@ $variants = @(
+     @{ out = "attn_prefill2_q4d1";     defs = @("-DWG=256", "-DQPT=4", "-DBK=64",  "-DDEQ=1") },
+     @{ out = "attn_prefill2_q4d1k2";   defs = @("-DWG=256", "-DQPT=4", "-DBK=64",  "-DDEQ=1", "-DKEYS2=1") },
+     @{ out = "attn_prefill2_q4d0";     defs = @("-DWG=256", "-DQPT=4", "-DBK=64",  "-DDEQ=0") },
++    @{ out = "attn_prefill2_q4d0s";    defs = @("-DWG=256", "-DQPT=4", "-DBK=64",  "-DDEQ=0", "-DBIAS_SERIAL=1") },
+     @{ out = "attn_prefill2_q2d1b128"; defs = @("-DWG=256", "-DQPT=2", "-DBK=128", "-DDEQ=1") },
+     @{ out = "attn_prefill2_q2d1ns";   defs = @("-DWG=256", "-DQPT=2", "-DBK=64",  "-DDEQ=1", "-DSPLIT=0") },
+     @{ out = "attn_prefill2_q2d1vk2";  defs = @("-DWG=256", "-DQPT=2", "-DBK=64",  "-DDEQ=1", "-DVFOLD=1", "-DKEYS2=1") }

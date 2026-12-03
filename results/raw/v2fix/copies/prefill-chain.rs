@@ -2636,6 +2636,21 @@ fn make_visits() -> Vec<Visit> {
     v
 }
 
+/// Pass-slot indices (0..24, i.e. slot 24+i) that the visit list actually
+/// reads. A shared pass-1/2 visit (11/17) reads the pass-0 layer cache, so its
+/// `slots` entry is None by design. Any `Some` entry not in this set is never
+/// read and must not be required from a checkpoint. Both the save and the load
+/// side use this set, so they cannot disagree with each other.
+fn required_slots(visits: &[Visit]) -> Vec<usize> {
+    let mut v: Vec<usize> = visits.iter()
+        .filter(|x| !x.shared && x.slot >= 24)
+        .map(|x| x.slot - 24)
+        .collect();
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
 struct Chain<'a> {
     g: &'a Gguf,
     specs: Vec<Spec>,
@@ -2657,6 +2672,9 @@ struct Chain<'a> {
 }
 
 impl<'a> Chain<'a> {
+    /// Pass-slot indices the visit list reads (see the free function).
+    fn required_slots(&self) -> Vec<usize> { required_slots(&self.visits) }
+
     fn new(gpu: &Gpu, g: &'a Gguf, n_layers: usize, m: usize, max_keys: usize, eps: f32, cap_q: f32, cap_r: f32, visits48: bool, alias: bool, keep_raw: bool, decode: bool) -> Result<Self> {
         let mut specs = Vec::new();
         for il in 0..n_layers {
@@ -3811,6 +3829,31 @@ fn load_parts(gpu: &Gpu, dir: &std::path::Path, name: &str, parts: &[&Buf]) -> R
     Ok(total)
 }
 
+/// The pass-slot set is part of the checkpoint contract: the prefill writes
+/// this manifest and the serve refuses a checkpoint whose manifest does not
+/// match its own visit set. Legacy checkpoints have no manifest; the load side
+/// then falls back to the visit-derived set.
+fn save_slot_manifest(dir: &std::path::Path, tag: &str, slots: &[usize]) -> Result<()> {
+    let mut t = String::from("INKSLOT1\n");
+    for &i in slots { t.push_str(&format!("s{:02}\n", 24 + i)); }
+    std::fs::write(dir.join(format!("kv48-{tag}-slots.txt")), t)?;
+    Ok(())
+}
+
+fn check_slot_manifest(dir: &std::path::Path, tag: &str, want: &[usize]) -> Result<()> {
+    let p = dir.join(format!("kv48-{tag}-slots.txt"));
+    if !p.exists() { return Ok(()); }
+    let txt = std::fs::read_to_string(&p)?;
+    let have: Vec<usize> = txt.lines()
+        .filter_map(|l| l.strip_prefix('s').and_then(|n| n.parse::<usize>().ok()).map(|n| n - 24))
+        .collect();
+    if have != want {
+        bail!("checkpoint {tag}: slot manifest {have:?} != chain visit set {want:?}; \
+               prefill and serve binaries disagree - re-prefill or use the matching binary");
+    }
+    Ok(())
+}
+
 fn checkpoint_header(slot: u32, n_keys: usize, max_keys: usize, payload: &[u8]) -> Vec<u8> {
     let mut h = vec![0u8; 64];
     h[0..8].copy_from_slice(b"INKCH02\0");
@@ -4230,6 +4273,14 @@ fn main() -> Result<()> {
     let visits48 = args.iter().any(|a| a == "--visits48");
     let no_reload = args.iter().any(|a| a == "--no-reload");
     if n_layers == 0 || n_layers > 24 { bail!("--layers 1..24"); }
+    // CPU-only contract check: the pass-slot set the visit list requires.
+    if args.iter().any(|a| a == "--print-slots") {
+        let v = make_visits();
+        let req = required_slots(&v);
+        let names: Vec<String> = req.iter().map(|i| format!("s{:02}", 24 + i)).collect();
+        println!("required pass slots ({}): {}", names.len(), names.join(" "));
+        return Ok(());
+    }
 
     let gpu = Gpu::new()?;
     println!("GPU: {}", gpu.name);
@@ -4462,11 +4513,14 @@ fn main() -> Result<()> {
                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
             }
         }
-        for i in 0..24usize {
-            if let Some(s) = &chain.slots[i] {
-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
-                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
-            }
+        let want = chain.required_slots();
+        check_slot_manifest(dir48, &tag, &want)?;
+        for &i in &want {
+            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
+                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
+            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+            load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
+                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
         }
         for (k, il) in [11usize, 17].iter().enumerate() {
             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
@@ -4513,11 +4567,14 @@ fn main() -> Result<()> {
                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
             }
         }
-        for i in 0..24usize {
-            if let Some(s) = &chain.slots[i] {
-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
-                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
-            }
+        let want = chain.required_slots();
+        check_slot_manifest(dir48, &tag, &want)?;
+        for &i in &want {
+            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
+                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
+            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+            load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
+                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
         }
         for (k, il) in [11usize, 17].iter().enumerate() {
             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
@@ -4899,14 +4956,16 @@ fn main() -> Result<()> {
             }
             ck_slots += 1;
         }
-        for i in 0..24usize {
-            if let Some(s) = &chain.slots[i] {
-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
-                ck_bytes += save_parts(&gpu, dir48, &name,
-                    &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
-                ck_slots += 1;
-            }
+        let want = chain.required_slots();
+        for &i in &want {
+            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
+                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
+            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+            ck_bytes += save_parts(&gpu, dir48, &name,
+                &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
+            ck_slots += 1;
         }
+        save_slot_manifest(dir48, &tag, &want)?;
         for (k, il) in [11usize, 17].iter().enumerate() {
             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
             let name = format!("kv48-{tag}-sh{il}.bin");
@@ -5000,11 +5059,14 @@ fn main() -> Result<()> {
                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
             }
         }
-        for i in 0..24usize {
-            if let Some(s) = &chain.slots[i] {
-                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
-                load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
-            }
+        let want = chain.required_slots();
+        check_slot_manifest(dir48, &tag, &want)?;
+        for &i in &want {
+            let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
+                "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
+            let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+            load_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])
+                .with_context(|| format!("checkpoint {tag} pass slot s{:02}", 24 + i))?;
         }
         for (k, il) in [11usize, 17].iter().enumerate() {
             let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
@@ -5046,12 +5108,14 @@ fn main() -> Result<()> {
                             &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
                     }
                 }
-                for i in 0..24usize {
-                    if let Some(s) = &chain.slots[i] {
-                        let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
-                        by += save_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
-                    }
+                let want = chain.required_slots();
+                for &i in &want {
+                    let s = chain.slots[i].as_ref().ok_or_else(|| anyhow::anyhow!(
+                        "pass slot s{:02} is required by the visit list but was not allocated", 24 + i))?;
+                    let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+                    by += save_parts(&gpu, dir48, &name, &[&s.kc, &s.vc, &s.hk, &s.hv, &s.hp, &s.hf])?;
                 }
+                save_slot_manifest(dir48, &tag, &want)?;
                 for (k, il) in [11usize, 17].iter().enumerate() {
                     let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
                     save_parts(&gpu, dir48, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
