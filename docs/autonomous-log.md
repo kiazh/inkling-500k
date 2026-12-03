@@ -6474,6 +6474,35 @@ class, so that attention unit test is the shared blocker for both.
 
 Route C's engine wiring (IQ3_XXS dense/head) starts in worktree `iq3`.
 
+## 02:20 (Dec 3) - NVIDIA's "lossless" Qwen is 4-bit NVFP4 + distillation [L]
+
+The operator asked why we don't use the "crazy compression without loss" NVIDIA
+did to Qwen. Looked it up: `nvidia/Qwen3.8-27B-NVFP4-QAD` (Oct 26 2026) is
+**4-bit NVFP4 weights and activations plus QAD (quantisation-aware
+distillation)** from the BF16 teacher. It is ~**2.8x smaller than BF16** with
+near-BF16 quality (GPQA -0.25 per the release posts; the HF card says only the
+linear operators inside transformer blocks are quantised). It is **lossy**: the
+"no loss" is a *quality delta*, not bit-exactness. One user report says it runs
+*slower* than the plain NVFP4 build despite being smaller.
+
+Perspective on our file: 2.8x vs BF16 is **4.25 bits/weight**; our IQ2_XXS is
+**2.06 bits = 8x vs BF16**, and a 2.06-bit 26.4B model already packs more
+parameters per GB than NVIDIA's 4-bit 27.8B. The 27B at NVFP4 is ~14-19 GB, not
+8.5. QAD needs the BF16 teacher and a distillation pass; our source is the
+2.06-bit GGUF, and going below 2 bits needs QAT. The genuinely bit-exact codecs
+(DFloat11/ZipNN) give 1.3-2x on BF16/F32 and ~0-3% on 2-bit codes; on our file
+the only real target is the F32 control (~1.2 ms).
+
+## 02:25 (Dec 3) - PPL: B +3.39%, C +5.30% fail; F16 control +0.05% is free [M]
+
+The 4K PPL gate is decisive before the byte target: route B is +3.39%, route C
++5.30%, both over the <=+2% gate. **The 1.9 GB target is not reachable through
+3-bit attention on this model.** The F16 loop-control step is +0.05%, i.e.
+genuinely free (0.17 GB, ~1.2 ms). Route A (attention 4.43 effective) is
+running; if it passes, the best passing build is **2.047 GB/token (-27%)**, and
+the last 0.147 GB to 1.9 would need top-6 experts (prior 0.35) or the blocked
+dense-F16 graph path.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
