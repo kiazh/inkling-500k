@@ -1,0 +1,13 @@
+id    category       result details
+k01   named-action   PASS   
+k02   named-action   FAIL   missing hippolyte
+k03   place          PASS   
+k04   place          PASS   
+k05   numeric        PASS   numbers 40000, 1
+k06   numeric        FAIL   missing 20; numbers 1, 1805, 10, 25, 1805, 10, 25, 1, 1805, 10, 25
+k07   relationship   PASS   
+k08   relationship   FAIL   missing lise|liza
+k09   named-action   PASS   
+k10   summary        FAIL   missing career|profession|guardsman|diplomatist, does not suit me|does not suit him|does not suit|dissatisfied|unhappy|restless
+
+score: 6/10  gate: 10  FAIL
