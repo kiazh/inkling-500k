@@ -7134,3 +7134,14 @@ The 50% row (320 MB per visit, above the Infinity Cache) is a real DRAM rate. Fo
 union (K full 320 MB at ~299 + V half 160 MB at ~223): 1.07 + 0.72 = 1.79 ms/visit vs 2.14
 dense, -0.35 ms/visit x 8 = **-2.8 ms/token**. This supersedes the "50% may be a wash"
 assumption in docs/methodology-sweep-2.md. Raw: results/raw/v-union/gather-sweep.log.
+## Overnight (Dec 3-4) - correction: V-union exact arm is p99 6.93/worst 10.29; net speed 0.8-2.2 ms [M/P]
+
+The CSV is the authority (results/raw/refine/exact-high.csv): `exact,none,f=0.300` is
+out_err **0.956%**, cos 0.999873, p90 2.610, p99 **6.928**, worst **10.291** at union 50.71%.
+The 13.31/52.91 in the compact log was the `exact+sink` row, not the candidate. The tail gate
+(p99<=5, worst<=8) still fails, so exact top-u is out; the quality candidate remains
+pq88w+chunk-100 V at 50.76% (0.709 / 2.876 / 4.549, passes).
+Net speed per the V-union report (`results/raw/v-union/report.md`): **0.8-2.2 ms/token** with
+the f16 score plane (0.8 with f32), -0.9 if the cold 50% rate is 145 GB/s; it is 7 ms slower
+than the existing 11% sparse path (which fails QA). The 50 path is not the V-union; it is the
+2-bit attention-aware rotation (OSCAR prototype running).
