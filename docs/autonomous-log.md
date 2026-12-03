@@ -7145,3 +7145,18 @@ Net speed per the V-union report (`results/raw/v-union/report.md`): **0.8-2.2 ms
 the f16 score plane (0.8 with f32), -0.9 if the cold 50% rate is 145 GB/s; it is 7 ms slower
 than the existing 11% sparse path (which fails QA). The 50 path is not the V-union; it is the
 2-bit attention-aware rotation (OSCAR prototype running).
+## Overnight (Dec 3-4) - spec pass is occupancy-bound: Q6/Q5/Q4 rows4 run 9/64 lanes (14%) [M/A]
+
+Subagent split the 299.3 ms pass: attention 110.5, experts 30.2, head 7.5, pre <=32, control
+12 [P], and 107.1 ms unattributed (o/post/router/mix/copies/1,878 copies/2,995 barriers). The
+consumer-removal arms do not close (no-post/no-ffnpost are slower than full).
+The pass is not bytes/ALU-bound: 13.64 GB and 238 GFLOP in 299.3 ms = 45.6 GB/s (14% of peak)
+and 0.80 TFLOP/s (7%); it is 3,560 dispatches at 84 us vs 2,912 at 26 us at m=1. The rows4
+Q6/Q5/Q4 GEMVs use `for (b = tid; b < 9; b += 64)` - 9 of 64 lanes - so 4 rows cost 4x time
+for 1x bytes. Q8 is the only dense kernel with full lanes. Exactness is not the cost: the
+two-pass is 8.19 GB vs fused 5.33 GB, only +9-12 ms; the rest of the 110.5 ms is kernel shape
+(75.6 vs 240 GB/s at m=1).
+Floor: exact **85-100 ms**, realistic 90-100; 80 is below the measured-rate floors. At 100 ms,
+A=0.46 gives 14.6 tok/s (break-even with m=1); 40-50 tok/s needs A=2.2-3.0 and <=70-80 ms.
+First experiment: switch Attn4::dispatch to the fused split-K behind an env flag, add an
+A_ATTNS mask, run --spec-run 8 full/no-attn/no-SWA. Raw: results/raw/spec-kernel/report.md.
