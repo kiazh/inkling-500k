@@ -6597,6 +6597,30 @@ tokenization complete, then nothing); it reruns directly. Two agents died on
 the OpenCode Go monthly limit (the PTQ PPL driver and the per-expert gain fit),
 so those tracks are paused with their state in the docs.
 
+## 03:35 (Dec 3) - Ora 2.4 fails our PPL (+5.06%); our own H route wins both axes [M]
+
+The Ora 2.4bpw file's 4K PPL is **9.6252 = +5.06%** against our 9.1612
+baseline, outside the <=+2% gate:
+
+| build | active GB/token | 4K PPL | delta | gate |
+|---|---:|---:|---:|---|
+| our IQ2 baseline | 2.811 | 9.1612 | - | - |
+| **Ora 2.4bpw** | **2.724 (-3.1%)** | 9.6252 | **+5.06%** | **fail** |
+| our H route | **2.047 (-27%)** | 9.3109 | **+1.63%** | **pass** |
+| our C route | 1.850 | 9.6470 | +5.30% | fail |
+
+**The swap is rejected on this evidence.** Ora's file is worse than our current
+IQ2 on our text metric *and* worse than our own H route on both axes (bigger
+active bytes, higher PPL). Their 96.3% six-benchmark retention does not
+reproduce as PPL on the 4K War-and-Peace harness - the metrics diverge. The
+2.6bpw (97.9%) is byte-neutral at 2.811 active and needs an IQ1_M requant on
+three gate_up tensors; it is a quality-only experiment with no speed case.
+
+What survives from Ora: the **per-expert gain / scale-fitting** recipe (zero
+bytes, fitted to the parent; the implementation agent died on the monthly
+limit) and the allocation lesson - the bytes live in scopes their file never
+moved.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,

@@ -7,3 +7,11 @@ DONE 4k
 4096	A	9.3972	0.49926	514	A 4k
 4096	Cn	9.4884	0.50433	480	Cn 4k
 4096	H	9.3109	0.49463	479	H 4k
+4096	Bn	9.3245	0.49121	497	Bn 4k
+32768	base	FAIL		7	.\build\b12810-cpu-quant\llama-perplexity.exe -m models\Inkling-2-Mini-UD-IQ2_XXS.gguf -f fixtures\prompt-128k.txt -c 32768 --chunks 1 -t 2
+DONE 32k base
+32768	Bn	FAIL		7	.\build\b12810-cpu-quant\llama-perplexity.exe -m models\inkling-ptqBn.gguf -f fixtures\prompt-128k.txt -c 32768 --chunks 1 -t 2
+DONE 32k Bn
+8192	base	FAIL		521	8k exit=-1
+4096	Bn+top6	9.4270	0.50337	497	Bn+top6 4k
+4096	ora24	9.6252	0.51374	581	ora24 4k
