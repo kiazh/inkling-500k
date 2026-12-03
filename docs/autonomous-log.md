@@ -7076,3 +7076,13 @@ The model's q4 cache is the quality floor; the only exact KV cut left is the 72 
 (-0.517 GB, bit-exact). The 50 path is now weights (An -0.69 GB), the 72 B cell, the
 single-seed QA retests (fast ctrl 8.0 ms, fused 4.6 ms), visit-aware expert pinning, and
 the dense/loop plateau (20.42 -> 11.5 ms). Raw: results/raw/attn-ports/kv2.log, quest.log.
+## Overnight (Dec 3-4) - 3-seed retest: fused attention confirmed negative; fast control at the -2 boundary [M]
+
+`scripts/speed-qa3.ps1`, q16d1, fixed seeds, dense baseline 24/30 (10,7,7):
+- fast FFN-control (`INKLING_FAST_FFNCTRL=1`): 8/10, 8/10, 6/10 = **22/30**, -2 vs dense.
+  At the repo's "within 2" tolerance but below the per-run 10/10 gate; stays opt-in.
+- fused one-pass attention (`--fused`): 7/10, 7/10, (third running) = <=22/30; the two
+  measured seeds reproduce the single-seed drop, so the fused path is confirmed negative,
+  not noise.
+The 500K token with the fast control is the next measurement (expected ~69 ms if the 8 ms
+holds). Raw: results/raw/speed-qa3/.

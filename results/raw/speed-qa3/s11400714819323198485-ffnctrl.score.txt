@@ -1,0 +1,13 @@
+id    category       result details
+k01   named-action   PASS   
+k02   named-action   FAIL   missing hippolyte
+k03   place          PASS   
+k04   place          PASS   
+k05   numeric        PASS   numbers 40000, 5
+k06   numeric        PASS   numbers 3, 20, 10
+k07   relationship   PASS   
+k08   relationship   PASS   
+k09   named-action   PASS   
+k10   summary        FAIL   missing career|profession|guardsman|diplomatist
+
+score: 8/10  gate: 10  FAIL
