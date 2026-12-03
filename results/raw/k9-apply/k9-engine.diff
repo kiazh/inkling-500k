@@ -12,10 +12,10 @@ index 05bfc95..a7c2e51 100644
 +path = "src/bin/k9-convert.rs"
 diff --git a/rust-engine/shaders/attn_fast_k9.comp b/rust-engine/shaders/attn_fast_k9.comp
 new file mode 100644
-index 0000000..be39df6
+index 0000000..413e105
 --- /dev/null
 +++ b/rust-engine/shaders/attn_fast_k9.comp
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,129 @@
 +#version 450
 +
 +#extension GL_KHR_shader_subgroup_basic : require
@@ -101,11 +101,15 @@ index 0000000..be39df6
 +        float k1 = kl[lvo + (g1 >> 17u) + uint(kbit(s, g1 & 0xFFFu, (g1 >> 12u) & 7u))];
 +        float k2 = kl[lvo + (g2 >> 17u) + uint(kbit(s, g2 & 0xFFFu, (g2 >> 12u) & 7u))];
 +        float k3 = kl[lvo + (g3 >> 17u) + uint(kbit(s, g3 & 0xFFFu, (g3 >> 12u) & 7u))];
-+        float dot = q0 * k0 + q1 * k1 + q2 * k2 + q3 * k3;
-+        uint sn = ks[s * 64u + kv * 8u + (lane >> 2u)];
++        float dot = 0.0;
++        if ((p.pad0 & 1u) != 0u) { dot += q0 * k0 + q1 * k1 + q2 * k2 + q3 * k3; }
++        uint sb = s * 64u + kv * 8u + (lane >> 2u);
++        uint sn = (ks[sb >> 2u] >> (8u * (sb & 3u))) & 0xFFu;
 +        float y2 = kq[kv * 128u + lane * 4u + ((sn >> (2u * (lane & 3u))) & 3u)];
-+        float n = float(kn[s * 8u + kv]) * p.nscale[kv];
-+        dot += qsk * (n * y2);
++        uint nb = s * 8u + kv;
++        uint nbyte = (kn[nb >> 2u] >> (8u * (nb & 3u))) & 0xFFu;
++        float n = (float(nbyte) * (1.0 / 255.0)) * p.nscale[kv];
++        if ((p.pad0 & 2u) != 0u) { dot += qsk * (n * y2); }
 +        float dotb = dot;
 +        if (lane == 0u) {
 +            uint dd = min(d, p.extent);
@@ -130,7 +134,9 @@ index 0000000..be39df6
 +        float v1 = vl[kv * 1024u + (c0 + 1u) * 8u + uint(vbit(s, vofs, c0 + 1u, vb))];
 +        float v2 = vl[kv * 1024u + (c0 + 2u) * 8u + uint(vbit(s, vofs, c0 + 2u, vb))];
 +        float v3 = vl[kv * 1024u + (c0 + 3u) * 8u + uint(vbit(s, vofs, c0 + 3u, vb))];
-+        a0 += pv * v0; a1 += pv * v1; a2 += pv * v2; a3 += pv * v3;
++        if ((p.pad0 & 4u) != 0u) {
++            a0 += pv * v0; a1 += pv * v1; a2 += pv * v2; a3 += pv * v3;
++        }
 +    }
 +    uint pbase = ((h * p.n_chunks + chunk) * 4u + cluster) * 130u;
 +    if (lane == 0u) { part[pbase + 0u] = m; part[pbase + 1u] = l; }
@@ -141,14 +147,14 @@ index 0000000..be39df6
 +}
 diff --git a/rust-engine/shaders/attn_fast_k9.spv b/rust-engine/shaders/attn_fast_k9.spv
 new file mode 100644
-index 0000000..fc56581
+index 0000000..7cfe29a
 Binary files /dev/null and b/rust-engine/shaders/attn_fast_k9.spv differ
 diff --git a/rust-engine/shaders/k9_append.comp b/rust-engine/shaders/k9_append.comp
 new file mode 100644
-index 0000000..a07ffe0
+index 0000000..98f9620
 --- /dev/null
 +++ b/rust-engine/shaders/k9_append.comp
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,138 @@
 +#version 450
 +
 +#extension GL_KHR_shader_subgroup_basic : require
@@ -235,8 +241,12 @@ index 0000000..a07ffe0
 +    }
 +    if (c == 0u) {
 +        float n = sqrt(n2);
-+        uint u8 = uint(clamp(n / p.nscale[kv] * 255.0, 0.0, 255.0));
-+        kn[key * 8u + kv] = u8;
++        uint u8 = uint(clamp(floor(n / p.nscale[kv] * 255.0 + 0.5), 0.0, 255.0));
++        uint nb = key * 8u + kv;
++        uint nw = nb >> 2u;
++        uint nsh = 8u * (nb & 3u);
++        atomicAnd(kn[nw], ~(0xFFu << nsh));
++        atomicOr(kn[nw], u8 << nsh);
 +        snd = float(u8) / 255.0 * p.nscale[kv];
 +    }
 +    barrier();
@@ -252,9 +262,11 @@ index 0000000..a07ffe0
 +            float e = abs(y2 - sq[kv * 128u + c * 4u + j]);
 +            if (e < cbd) { cbd = e; cb = j; }
 +        }
-+        uint sbit = 2u * (c & 3u);
-+        atomicAnd(ks[key * 64u + kv * 8u + c / 4u], ~(3u << sbit));
-+        atomicOr(ks[key * 64u + kv * 8u + c / 4u], cb << sbit);
++        uint sb = key * 64u + kv * 8u + (c >> 2u);
++        uint sw = sb >> 2u;
++        uint sbit = 8u * (sb & 3u) + 2u * (c & 3u);
++        atomicAnd(ks[sw], ~(3u << sbit));
++        atomicOr(ks[sw], cb << sbit);
 +    }
 +
 +    // 4. V row: per-channel 2/3-bit levels
@@ -283,7 +295,7 @@ index 0000000..a07ffe0
 +}
 diff --git a/rust-engine/shaders/k9_append.spv b/rust-engine/shaders/k9_append.spv
 new file mode 100644
-index 0000000..33d371f
+index 0000000..2a7406b
 Binary files /dev/null and b/rust-engine/shaders/k9_append.spv differ
 diff --git a/rust-engine/shaders/k9_qproj.comp b/rust-engine/shaders/k9_qproj.comp
 new file mode 100644
@@ -334,7 +346,7 @@ index 0000000..07b7654
 Binary files /dev/null and b/rust-engine/shaders/k9_qproj.spv differ
 diff --git a/rust-engine/shaders/k9_vdec.comp b/rust-engine/shaders/k9_vdec.comp
 new file mode 100644
-index 0000000..9f7dfab
+index 0000000..2467817
 --- /dev/null
 +++ b/rust-engine/shaders/k9_vdec.comp
 @@ -0,0 +1,29 @@
@@ -361,7 +373,7 @@ index 0000000..9f7dfab
 +    barrier();
 +    float acc = b[kv * 128u + c];
 +    for (uint i = 0u; i < 128u; ++i) {
-+        acc += a[(kv * 128u + c) * 128u + i] * sh[i];
++        acc += a[(kv * 128u + i) * 128u + c] * sh[i];
 +    }
 +    barrier();
 +    d[h * 128u + c] = acc;
@@ -369,14 +381,14 @@ index 0000000..9f7dfab
 +}
 diff --git a/rust-engine/shaders/k9_vdec.spv b/rust-engine/shaders/k9_vdec.spv
 new file mode 100644
-index 0000000..cc3df13
+index 0000000..351b8de
 Binary files /dev/null and b/rust-engine/shaders/k9_vdec.spv differ
 diff --git a/rust-engine/src/bin/k9-convert.rs b/rust-engine/src/bin/k9-convert.rs
 new file mode 100644
-index 0000000..45c4f34
+index 0000000..3126e94
 --- /dev/null
 +++ b/rust-engine/src/bin/k9-convert.rs
-@@ -0,0 +1,817 @@
+@@ -0,0 +1,895 @@
 +// k9-convert: pack an engine q4 KV checkpoint slot into the K9 container.
 +//
 +//   K: 48 B variable-rate base (per-channel 0-5 bit, 3072-bit stream/key)
@@ -559,6 +571,81 @@ index 0000000..45c4f34
 +    vbias: Vec<Vec<f32>>,
 +}
 +
++
++fn qcheck(k9: &K9, kh: &[Vec<f32>], vh: &[Vec<f32>], codes_h: &[Vec<u8>],
++          signs: &[u8], norms: &[u8], n: usize) {
++    let mut max_k = 0.0f32; let mut sum_k = 0.0f64; let mut cnt = 0usize;
++    let mut max_v = 0.0f32; let mut sum_v = 0.0f64;
++    for h in 0..NKV {
++        let mut q = vec![0.0f32; HD];
++        for d in 0..HD { q[d] = (((d * 37 + h * 101) % 1000) as f32 * 0.001).sin(); }
++        let mut qp = vec![0.0f32; HD];
++        for c in 0..HD {
++            let mut a = 0.0f32;
++            for d in 0..HD { a += k9.ps[h][c * HD + d] * q[d]; }
++            qp[c] = a;
++        }
++        let mut qsk = vec![0.0f32; 32];
++        for c in 0..32 {
++            let mut a = 0.0f32;
++            for k in 0..32 { a += k9.s[h][c * 32 + k] * qp[k9.top[h][k]]; }
++            qsk[c] = a;
++        }
++        for &t in &[0usize, 777, 4096, 8192, 12000, 16000] {
++            if t >= n { continue; }
++            let mut dot_exact = 0.0f32;
++            for d in 0..HD { dot_exact += q[d] * kh[h][t * HD + d]; }
++            let mut dot_k9 = 0.0f32;
++            let mut y2 = [0.0f32; 32];
++            for k in 0..32 {
++                let c = ((signs[t * 64 + h * 8 + k / 4] >> (2 * (k % 4))) & 3) as usize;
++                y2[k] = k9.sq[h][k * 4 + c];
++            }
++            let nd = (norms[t * 8 + h] as f32) / 255.0 * k9.nscale[h];
++            for c in 0..HD {
++                let g = k9.geom[h * HD + c];
++                let lv = (g >> 17) as usize;
++                dot_k9 += qp[c] * k9.levels[h][lv + codes_h[h][t * HD + c] as usize];
++            }
++            for c in 0..32 { dot_k9 += qsk[c] * nd * y2[c]; }
++            let e = (dot_k9 - dot_exact).abs();
++            if e > max_k { max_k = e; }
++            sum_k += e as f64; cnt += 1;
++        }
++        let ts = [0usize, 500, 3000, 9000, 14000, 16000];
++        let mut w = [0.0f32; 6];
++        let mut ws = 0.0f32;
++        for i in 0..6 { w[i] = (((i * 29 + h * 7) % 17) as f32 + 1.0); ws += w[i]; }
++        for i in 0..6 { w[i] /= ws; }
++        let mut exact = vec![0.0f32; HD];
++        let mut uavg = vec![0.0f32; HD];
++        for (i, &t) in ts.iter().enumerate() {
++            if t >= n { continue; }
++            for d in 0..HD { exact[d] += w[i] * vh[h][t * HD + d]; }
++            let b = VBITS[h] as usize;
++            for d in 0..HD {
++                let bit = d * b;
++                let mut c = 0u32;
++                for j in 0..b {
++                    let pos = t * 320 * 8 + VOFF[h] * 8 + bit + j;
++                    let v = (k9.vcodes[pos / 8] >> (pos % 8)) & 1;
++                    c |= (v as u32) << j;
++                }
++                uavg[d] += w[i] * k9.vlevels[h][d * 8 + c as usize];
++            }
++        }
++        for d in 0..HD {
++            let mut acc = k9.vbias[h][d];
++            for c in 0..HD { acc += k9.vdec[h][c * HD + d] * uavg[c]; }
++            let e = (acc - exact[d]).abs();
++            if e > max_v { max_v = e; }
++            sum_v += e as f64;
++        }
++    }
++    println!("  qcheck: K dot mean {:.4} max {:.4} | V mean {:.4} max {:.4}",
++             sum_k / cnt as f64, max_k, sum_v / (NKV * HD) as f64, max_v);
++}
++
 +fn self_check(k9: &K9, kh: &[Vec<f32>], codes_h: &[Vec<u8>], signs: &[u8], norms: &[u8], n: usize) {
 +    let mut max_d = 0.0f32;
 +    let mut max_step = 0.0f32;
@@ -670,6 +757,7 @@ index 0000000..45c4f34
 +    let mut verify = false;
 +    let mut only: Option<usize> = None;
 +    let mut selfcheck = false;
++    let mut qcheck_on = false;
 +    let mut i = 1;
 +    while i < args.len() {
 +        match args[i].as_str() {
@@ -680,6 +768,7 @@ index 0000000..45c4f34
 +            "--slot" => { only = Some(args[i + 1].parse()?); i += 2; }
 +            "--verify" => { verify = true; i += 1; }
 +            "--self-check" => { selfcheck = true; i += 1; }
++            "--qcheck" => { qcheck_on = true; i += 1; }
 +            _ => return Err(format!("unknown arg {}", args[i]).into()),
 +        }
 +    }
@@ -990,6 +1079,7 @@ index 0000000..45c4f34
 +        println!("  wrote {}", stem.display());
 +        if verify { verify_k9(&stem, &k9, &kh, &vh)?; }
 +        if selfcheck { self_check(&k9, &kh, &codes_h, &signs, &norms, max_keys); }
++        if qcheck_on { qcheck(&k9, &kh, &vh, &codes_h, &signs, &norms, max_keys); }
 +        // free
 +        drop(kh); drop(vh);
 +    }
@@ -1195,7 +1285,7 @@ index 0000000..45c4f34
 +    Ok(())
 +}
 diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
-index f279064..b7432d6 100644
+index f279064..c0ee29d 100644
 --- a/rust-engine/src/bin/prefill-chain.rs
 +++ b/rust-engine/src/bin/prefill-chain.rs
 @@ -1769,6 +1769,79 @@ fn ensure_top8(gpu: &Gpu, sf: &mut StreamFfn, g: &Gguf, f: &FfnSpec, li: usize,
@@ -1286,15 +1376,17 @@ index f279064..b7432d6 100644
      v3data: Option<Buf>,
      v3cap: Option<Buf>,
      p_capture: Option<Pipe>,
-@@ -1909,6 +1983,7 @@ impl LayerGpu {
+@@ -1909,6 +1983,9 @@ impl LayerGpu {
          gpu.bind(&p_head_v, &[&acts.dvr, &ones, &acts.dvr]);
  
          let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
-+        let k9 = if k9_serve() { Some(K9Bufs::new(gpu, cache_keys, acts, &rel_bias)?) } else { None };
++        let k9 = if k9_serve() && !spec.is_swa {
++            Some(K9Bufs::new(gpu, cache_keys, acts, &rel_bias)?)
++        } else { None };
          let v3 = v3_serve();
          let store = v3_store();
          let vstride = if v3 { V3_ROW } else { 80 };
-@@ -2134,7 +2209,7 @@ impl LayerGpu {
+@@ -2134,7 +2211,7 @@ impl LayerGpu {
              gu_words: spec.ffn.as_ref().map(|f| (f.gu_expert_bytes / 4) as u32).unwrap_or(0),
              dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
              hist_ffn,
@@ -1303,7 +1395,7 @@ index f279064..b7432d6 100644
              v3data, v3cap, p_capture, v3_keycap, v3_noff, v3,
              mix_q, ffn_q,
              cap_q, cap_r, eps, nq: spec.nq,
-@@ -2288,6 +2363,14 @@ impl LayerGpu {
+@@ -2288,6 +2365,14 @@ impl LayerGpu {
                      ring: 1,
                  };
                  gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
@@ -1318,7 +1410,7 @@ index f279064..b7432d6 100644
                  gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), append_grid(self.v3, nb));
                  if let Some(pc) = &self.p_capture {
                      gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (nb as u32, NKV as u32, 1));
-@@ -2313,6 +2396,13 @@ impl LayerGpu {
+@@ -2313,6 +2398,13 @@ impl LayerGpu {
              ring: 0,
          };
          gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
@@ -1333,7 +1425,7 @@ index f279064..b7432d6 100644
          if let Some(pc) = &self.p_capture {
              gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (m as u32, NKV as u32, 1));
 diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
-index bcb80ce..7d7e1a6 100644
+index bcb80ce..39de0f3 100644
 --- a/rust-engine/src/bin/serve-500k.rs
 +++ b/rust-engine/src/bin/serve-500k.rs
 @@ -195,6 +195,23 @@ fn tail_slots() -> usize {
@@ -1360,7 +1452,7 @@ index bcb80ce..7d7e1a6 100644
  
      #[repr(C)]
      #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-@@ -643,6 +660,76 @@ fn tail_slots() -> usize {
+@@ -643,6 +660,90 @@ fn tail_slots() -> usize {
          else { load_ckpt(gpu, chain, dir, tag, n_keys) }
      }
  
@@ -1368,10 +1460,15 @@ index bcb80ce..7d7e1a6 100644
 +        for (li, l) in chain.layers.iter_mut().enumerate() {
 +            let k9 = match &mut l.k9 { Some(k) => k, None => continue };
 +            let path = dir.join(format!("k9-{tag}-s{li:02}.k9"));
++            if !path.exists() { continue; }
 +            let mut all = Vec::new();
 +            fs::File::open(&path)?.read_to_end(&mut all)?;
 +            if all.len() < 20 || &all[0..4] != b"K9C1" { bail!("bad k9 header {}", path.display()); }
 +            let n = u32::from_le_bytes(all[8..12].try_into().unwrap()) as usize;
++            // The sidecar carries the checkpoint ring (up to 32768 rows); the
++            // engine cache is sized for ctx+decode. Keep the prefix the engine
++            // can address and skip the rest of each per-key section.
++            let n_load = n.min(k9.n_keys);
 +            let mut off = 20usize;
 +            let geom: Vec<u32> = (0..NKV * HD).map(|_| {
 +                let g = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; g
@@ -1396,9 +1493,9 @@ index bcb80ce..7d7e1a6 100644
 +            for h in 0..NKV { lvoff[h] = base; base += hlen[h] as u32; }
 +            gpu.upload(&k9.levels, bytemuck::cast_slice(&levels))?;
 +            gpu.upload(&k9.lvoff, bytemuck::cast_slice(&lvoff))?;
-+            gpu.upload(&k9.codes, &all[off..off + n * 384])?; off += n * 384;
-+            gpu.upload(&k9.signs, &all[off..off + n * 64])?; off += n * 64;
-+            gpu.upload(&k9.norms, &all[off..off + n * 8])?; off += n * 8;
++            gpu.upload(&k9.codes, &all[off..off + n_load * 384])?; off += n * 384;
++            gpu.upload(&k9.signs, &all[off..off + n_load * 64])?; off += n * 64;
++            gpu.upload(&k9.norms, &all[off..off + n_load * 8])?; off += n * 8;
 +            for h in 0..NKV {
 +                k9.nscale[h] = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4;
 +            }
@@ -1415,21 +1512,30 @@ index bcb80ce..7d7e1a6 100644
 +            gpu.upload(&k9.top, bytemuck::cast_slice(&tops))?;
 +            gpu.upload(&k9.srot, bytemuck::cast_slice(&srot))?;
 +            gpu.upload(&k9.sq, bytemuck::cast_slice(&sq))?;
-+            let vlev: Vec<f32> = (0..NKV * HD * 8).map(|_| {
-+                let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; half_to_f32(hv)
-+            }).collect();
++            // The writer interleaves vlevels[h], vdec[h], vbias[h] per head.
++            let mut vlev: Vec<f32> = Vec::with_capacity(NKV * HD * 8);
++            let mut vdec: Vec<f32> = Vec::with_capacity(NKV * HD * HD);
++            let mut vbias: Vec<f32> = Vec::with_capacity(NKV * HD);
++            for _h in 0..NKV {
++                for _ in 0..HD * 8 {
++                    let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2;
++                    vlev.push(half_to_f32(hv));
++                }
++                for _ in 0..HD * HD {
++                    let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2;
++                    vdec.push(half_to_f32(hv));
++                }
++                for _ in 0..HD {
++                    let v = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4;
++                    vbias.push(v);
++                }
++            }
 +            gpu.upload(&k9.vlevels, bytemuck::cast_slice(&vlev))?;
-+            let vdec: Vec<f32> = (0..NKV * HD * HD).map(|_| {
-+                let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; half_to_f32(hv)
-+            }).collect();
 +            gpu.upload(&k9.vdec, bytemuck::cast_slice(&vdec))?;
-+            let vbias: Vec<f32> = (0..NKV * HD).map(|_| {
-+                let v = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; v
-+            }).collect();
 +            gpu.upload(&k9.vbias, bytemuck::cast_slice(&vbias))?;
-+            gpu.upload(&k9.vcodes, &all[off..off + n * 320])?; off += n * 320;
-+            k9.n_keys = n;
-+            println!("  k9 layer {li}: {n} keys, {} B", all.len());
++            gpu.upload(&k9.vcodes, &all[off..off + n_load * 320])?; off += n * 320;
++            k9.n_keys = n_load;
++            println!("  k9 layer {li}: {n_load}/{n} keys, {} B", all.len());
 +        }
 +        Ok(())
 +    }
@@ -1437,12 +1543,14 @@ index bcb80ce..7d7e1a6 100644
      // ---------------------------------------------------------------- two-pass attention
  
      struct Attn2 {
-@@ -3033,6 +3120,30 @@ fn tail_slots() -> usize {
+@@ -3033,6 +3134,34 @@ fn tail_slots() -> usize {
                  l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
              }
          } else if attn_mode == 1 {
 +            if let Some(k9) = &l.k9 {
 +                let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
++                let k9_mode: u32 = std::env::var("INKLING_K9_MODE").ok()
++                    .and_then(|v| v.parse().ok()).unwrap_or(15);
 +                gpu.dispatch(cmd, &k9.p_qproj,
 +                    bytemuck::bytes_of(&QProjPush { q0: q0 as u32 }), (NH as u32, 1, 1));
 +                gpu.barrier(cmd);
@@ -1452,7 +1560,7 @@ index bcb80ce..7d7e1a6 100644
 +                    window: 0, extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
 +                    query_pos: q0 as u32, tau: tau_of(q0, TAU_ALPHA) as f32,
 +                    chunk_start: 0, chunk_keys: FCHUNK as u32, n_chunks,
-+                    pad0: 0, nscale: k9.nscale, vbits: k9.vbits,
++                    pad0: k9_mode, nscale: k9.nscale, vbits: k9.vbits,
 +                };
 +                gpu.dispatch(cmd, &k9.p_attn, bytemuck::bytes_of(&fp),
 +                             (NH as u32 * n_chunks, 1, 1));
@@ -1461,14 +1569,16 @@ index bcb80ce..7d7e1a6 100644
 +                    bytemuck::bytes_of(&CombPush { n_chunks, n_heads: NH as u32, hd: HD as u32 }),
 +                    (NH as u32, 1, 1));
 +                gpu.barrier(cmd);
-+                gpu.dispatch(cmd, &k9.p_vdec,
-+                    bytemuck::bytes_of(&VDecPush { pad: 0 }), (NH as u32, 1, 1));
-+                gpu.barrier(cmd);
++                if (k9_mode & 8) != 0 {
++                    gpu.dispatch(cmd, &k9.p_vdec,
++                        bytemuck::bytes_of(&VDecPush { pad: 0 }), (NH as u32, 1, 1));
++                    gpu.barrier(cmd);
++                }
 +            } else {
              let p = p_fast[li].as_ref().expect("fast pipe");
              let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
              let fp = FastPush {
-@@ -3048,6 +3159,7 @@ fn tail_slots() -> usize {
+@@ -3048,6 +3177,7 @@ fn tail_slots() -> usize {
                  bytemuck::bytes_of(&CombPush { n_chunks, n_heads: NH as u32, hd: HD as u32 }),
                  (NH as u32, 1, 1));
              gpu.barrier(cmd);
@@ -1476,7 +1586,7 @@ index bcb80ce..7d7e1a6 100644
          } else {
              l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
          }
-@@ -6714,7 +6826,9 @@ fn tail_slots() -> usize {
+@@ -6714,7 +6844,9 @@ fn tail_slots() -> usize {
                      gpu.cmd_fill(cmd, &l.vcache, 0, l.vcache.size, 0x3C00_3C00);
                  })?;
              } else {
@@ -1487,3 +1597,14 @@ index bcb80ce..7d7e1a6 100644
              }
              bench_attn2(&gpu, &chain, &attn2, ctx)?;
              return Ok(());
+@@ -7000,7 +7132,9 @@ fn tail_slots() -> usize {
+         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
+         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
+         let h2d_pre_ckpt = gpu::h2d();
+-        load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
++        let q4_tag = ckpt_tag.strip_suffix("-k9").unwrap_or(ckpt_tag.as_str());
++        load_any(&gpu, &chain, &ckpt_dir, q4_tag, ctx)?;
++        if k9_serve() { k9_load(&gpu, &mut chain, &ckpt_dir, &ckpt_tag)?; }
+         {
+             let now = gpu::h2d();
+             eprintln!("  checkpoint h2d +{:.2} MB in {} calls",

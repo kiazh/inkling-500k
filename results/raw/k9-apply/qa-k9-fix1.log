@@ -1,0 +1,231 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16775, decode 320 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.27 GB; host-visible 0.27 GB
+  chain ready 2.4 s, allocated 1.54 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 3 s
+  bank: 8 / 24 layers, host store 0.81 GB, 4 s
+  bank: 12 / 24 layers, host store 1.51 GB, 7 s
+  bank: 16 / 24 layers, host store 2.07 GB, 8 s
+  bank: 20 / 24 layers, host store 3.16 GB, 10 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 14.7 s, allocated 10.64 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.37 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading q16d3-k9 (16384 tokens) ==
+  checkpoint q16d3: source stride 32768, target stride 16775, n_keys 16384
+  checkpoint q16d3: 226.99 MB in 0.6 s
+  k9 layer 5: 16775/32768 keys, 26023376 B
+  k9 layer 11: 16775/32768 keys, 26023212 B
+  k9 layer 17: 16775/32768 keys, 26022928 B
+  k9 layer 23: 16775/32768 keys, 26023976 B
+  checkpoint h2d +199.90 MB in 376 calls
+  allocated 10.64 GB total; host store 4.00 GB; device-local ~6.64 GB
+
+== q1/10 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 36 tok: TTFT 4484 ms, first answer tok 171838
+  decode 29/320: 121.5 ms, rec 1.4 ms, 7.83 tok/s mean, cold 5.5 MB/tok
+  decode 61/320: 121.8 ms, rec 1.4 ms, 7.80 tok/s mean, cold 5.1 MB/tok
+  decode 93/320: 121.2 ms, rec 1.3 ms, 7.78 tok/s mean, cold 4.5 MB/tok
+  decode 125/320: 121.6 ms, rec 1.3 ms, 7.77 tok/s mean, cold 4.4 MB/tok
+  decode 157/320: 121.3 ms, rec 1.3 ms, 7.77 tok/s mean, cold 4.3 MB/tok
+  decode 189/320: 121.3 ms, rec 1.4 ms, 7.76 tok/s mean, cold 4.2 MB/tok
+  decode 221/320: 121.6 ms, rec 1.3 ms, 7.76 tok/s mean, cold 4.1 MB/tok
+  decode 253/320: 121.6 ms, rec 1.4 ms, 7.76 tok/s mean, cold 4.0 MB/tok
+  decode 285/320: 121.6 ms, rec 1.4 ms, 7.76 tok/s mean, cold 3.9 MB/tok
+  decode 317/320: 122.5 ms, rec 1.4 ms, 7.76 tok/s mean, cold 3.8 MB/tok
+  decode 319/320: 122.4 ms, rec 1.3 ms, 7.76 tok/s mean, cold 3.8 MB/tok
+  answer 320 tok (319 decode after the first) in 41.13 s = 7.76 tok/s; p50 122 ms p95 123 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 136002 misses 702 evictions 562 cold 1347.34 MB (3.77 MB/tok)
+  cache (answer path, 321 forwards): hits 122669 misses 595 evictions 559 cold 1135.09 MB (3.54 MB/tok, hit 99.52%)
+
+== q2/10 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 38 tok: TTFT 4717 ms, first answer tok 30694
+  decode 27/320: 122.3 ms, rec 1.4 ms, 7.67 tok/s mean, cold 4.1 MB/tok
+  decode 59/320: 121.5 ms, rec 1.3 ms, 7.68 tok/s mean, cold 4.1 MB/tok
+  decode 91/320: 121.6 ms, rec 1.3 ms, 7.70 tok/s mean, cold 4.0 MB/tok
+  decode 123/320: 122.1 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.6 MB/tok
+  decode 155/320: 121.7 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.5 MB/tok
+  decode 187/320: 121.4 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.5 MB/tok
+  decode 219/320: 123.3 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.4 MB/tok
+  decode 251/320: 123.4 ms, rec 1.3 ms, 7.72 tok/s mean, cold 3.4 MB/tok
+  decode 283/320: 123.6 ms, rec 1.3 ms, 7.71 tok/s mean, cold 3.4 MB/tok
+  decode 315/320: 123.7 ms, rec 1.4 ms, 7.70 tok/s mean, cold 3.5 MB/tok
+  decode 319/320: 124.6 ms, rec 1.3 ms, 7.70 tok/s mean, cold 3.5 MB/tok
+  answer 320 tok (319 decode after the first) in 41.42 s = 7.70 tok/s; p50 122 ms p95 124 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 136818 misses 654 evictions 654 cold 1247.64 MB (3.48 MB/tok)
+  cache (answer path, 321 forwards): hits 122676 misses 588 evictions 588 cold 1121.73 MB (3.49 MB/tok, hit 99.52%)
+
+== q3/10 k03: In which city was Count Bezukhov dying? (27 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 27 tok: TTFT 3362 ms, first answer tok 114632
+  decode 6/320: 125.1 ms, rec 1.4 ms, 7.58 tok/s mean, cold 4.0 MB/tok
+  decode 38/320: 123.9 ms, rec 1.3 ms, 7.61 tok/s mean, cold 3.8 MB/tok
+  decode 70/320: 121.4 ms, rec 1.3 ms, 7.66 tok/s mean, cold 3.6 MB/tok
+  decode 102/320: 121.6 ms, rec 1.4 ms, 7.69 tok/s mean, cold 3.5 MB/tok
+  decode 134/320: 122.6 ms, rec 1.3 ms, 7.70 tok/s mean, cold 3.6 MB/tok
+  decode 166/320: 121.5 ms, rec 1.3 ms, 7.70 tok/s mean, cold 3.5 MB/tok
+  decode 198/320: 122.6 ms, rec 1.4 ms, 7.71 tok/s mean, cold 3.5 MB/tok
+  decode 230/320: 122.0 ms, rec 1.3 ms, 7.71 tok/s mean, cold 3.4 MB/tok
+  decode 262/320: 121.6 ms, rec 1.3 ms, 7.72 tok/s mean, cold 3.5 MB/tok
+  decode 294/320: 121.9 ms, rec 1.3 ms, 7.72 tok/s mean, cold 3.4 MB/tok
+  decode 319/320: 122.3 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.4 MB/tok
+  answer 320 tok (319 decode after the first) in 41.31 s = 7.72 tok/s; p50 122 ms p95 124 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 132624 misses 624 evictions 624 cold 1190.41 MB (3.42 MB/tok)
+  cache (answer path, 321 forwards): hits 122692 misses 572 evictions 572 cold 1091.21 MB (3.40 MB/tok, hit 99.54%)
+
+== q4/10 k04: In which city did Anna Pavlovna's opening soiree take place? (33 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 33 tok: TTFT 4099 ms, first answer tok 88904
+  decode 32/320: 121.8 ms, rec 1.3 ms, 7.73 tok/s mean, cold 3.8 MB/tok
+  decode 64/320: 121.7 ms, rec 1.4 ms, 7.74 tok/s mean, cold 3.8 MB/tok
+  decode 96/320: 121.9 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.9 MB/tok
+  decode 128/320: 121.6 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.7 MB/tok
+  decode 160/320: 122.2 ms, rec 1.3 ms, 7.72 tok/s mean, cold 3.6 MB/tok
+  decode 192/320: 123.8 ms, rec 1.3 ms, 7.72 tok/s mean, cold 3.5 MB/tok
+  decode 224/320: 121.9 ms, rec 1.4 ms, 7.71 tok/s mean, cold 3.5 MB/tok
+  decode 256/320: 122.2 ms, rec 1.4 ms, 7.71 tok/s mean, cold 3.5 MB/tok
+  decode 288/320: 121.6 ms, rec 1.4 ms, 7.71 tok/s mean, cold 3.4 MB/tok
+  decode 319/320: 121.6 ms, rec 1.3 ms, 7.71 tok/s mean, cold 3.3 MB/tok
+  decode 319/320: 122.0 ms, rec 1.3 ms, 7.68 tok/s mean, cold 3.3 MB/tok
+  answer 320 tok (319 decode after the first) in 41.38 s = 7.71 tok/s; p50 122 ms p95 124 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 134943 misses 609 evictions 609 cold 1161.80 MB (3.28 MB/tok)
+  cache (answer path, 321 forwards): hits 122708 misses 556 evictions 556 cold 1060.69 MB (3.30 MB/tok, hit 99.55%)
+
+== q5/10 k05: How much did Anatole cost Prince Vasili each year? (29 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 29 tok: TTFT 3603 ms, first answer tok 85520
+  decode 4/320: 123.6 ms, rec 1.3 ms, 7.69 tok/s mean, cold 3.4 MB/tok
+  decode 36/320: 122.5 ms, rec 1.4 ms, 7.67 tok/s mean, cold 3.5 MB/tok
+  decode 68/320: 124.9 ms, rec 1.4 ms, 7.63 tok/s mean, cold 3.4 MB/tok
+  decode 100/320: 124.2 ms, rec 1.4 ms, 7.61 tok/s mean, cold 3.4 MB/tok
+  decode 132/320: 121.0 ms, rec 1.4 ms, 7.64 tok/s mean, cold 3.3 MB/tok
+  decode 164/320: 121.5 ms, rec 1.3 ms, 7.66 tok/s mean, cold 3.2 MB/tok
+  decode 196/320: 121.3 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.2 MB/tok
+  decode 228/320: 121.9 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.2 MB/tok
+  decode 260/320: 121.8 ms, rec 1.4 ms, 7.69 tok/s mean, cold 3.1 MB/tok
+  decode 292/320: 121.7 ms, rec 1.4 ms, 7.70 tok/s mean, cold 3.1 MB/tok
+  decode 319/320: 122.0 ms, rec 1.4 ms, 7.70 tok/s mean, cold 3.1 MB/tok
+  answer 320 tok (319 decode after the first) in 41.42 s = 7.70 tok/s; p50 122 ms p95 125 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 133440 misses 576 evictions 576 cold 1098.84 MB (3.14 MB/tok)
+  cache (answer path, 321 forwards): hits 122735 misses 529 evictions 529 cold 1009.18 MB (3.14 MB/tok, hit 99.57%)
+
+== q6/10 k06: How old was Pierre when he returned to Moscow from abroad? (29 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 29 tok: TTFT 3605 ms, first answer tok 192344
+  decode 4/320: 121.4 ms, rec 1.4 ms, 7.73 tok/s mean, cold 2.9 MB/tok
+  decode 36/320: 122.6 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.5 MB/tok
+  decode 68/320: 121.9 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.4 MB/tok
+  decode 100/320: 121.8 ms, rec 1.4 ms, 7.74 tok/s mean, cold 3.5 MB/tok
+  decode 132/320: 121.5 ms, rec 1.4 ms, 7.74 tok/s mean, cold 3.6 MB/tok
+  decode 164/320: 122.4 ms, rec 1.3 ms, 7.75 tok/s mean, cold 3.6 MB/tok
+  decode 196/320: 123.3 ms, rec 1.3 ms, 7.75 tok/s mean, cold 3.5 MB/tok
+  decode 228/320: 121.9 ms, rec 1.3 ms, 7.74 tok/s mean, cold 3.4 MB/tok
+  decode 260/320: 123.5 ms, rec 1.4 ms, 7.74 tok/s mean, cold 3.4 MB/tok
+  decode 292/320: 121.7 ms, rec 1.3 ms, 7.74 tok/s mean, cold 3.3 MB/tok
+  decode 319/320: 121.7 ms, rec 1.3 ms, 7.74 tok/s mean, cold 3.3 MB/tok
+  answer 320 tok (319 decode after the first) in 41.24 s = 7.74 tok/s; p50 122 ms p95 123 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 133413 misses 603 evictions 603 cold 1150.35 MB (3.29 MB/tok)
+  cache (answer path, 321 forwards): hits 122700 misses 564 evictions 564 cold 1075.95 MB (3.35 MB/tok, hit 99.54%)
+
+== q7/10 k07: Who was the illegitimate son of Count Bezukhov? (30 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 30 tok: TTFT 3730 ms, first answer tok 20618
+  decode 3/320: 121.5 ms, rec 1.3 ms, 7.77 tok/s mean, cold 3.9 MB/tok
+  decode 35/320: 123.1 ms, rec 1.4 ms, 7.70 tok/s mean, cold 4.2 MB/tok
+  decode 67/320: 123.5 ms, rec 1.3 ms, 7.71 tok/s mean, cold 3.9 MB/tok
+  decode 99/320: 122.3 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.8 MB/tok
+  decode 131/320: 123.0 ms, rec 1.4 ms, 7.71 tok/s mean, cold 3.7 MB/tok
+  decode 163/320: 123.4 ms, rec 1.4 ms, 7.70 tok/s mean, cold 3.5 MB/tok
+  decode 195/320: 122.0 ms, rec 1.4 ms, 7.70 tok/s mean, cold 3.3 MB/tok
+  decode 227/320: 121.9 ms, rec 1.3 ms, 7.71 tok/s mean, cold 3.3 MB/tok
+  decode 259/320: 121.5 ms, rec 1.4 ms, 7.71 tok/s mean, cold 3.2 MB/tok
+  decode 291/320: 121.7 ms, rec 1.4 ms, 7.72 tok/s mean, cold 3.2 MB/tok
+  decode 319/320: 121.5 ms, rec 1.3 ms, 7.72 tok/s mean, cold 3.3 MB/tok
+  answer 320 tok (319 decode after the first) in 41.32 s = 7.72 tok/s; p50 122 ms p95 124 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 133785 misses 615 evictions 615 cold 1173.24 MB (3.34 MB/tok)
+  cache (answer path, 321 forwards): hits 122708 misses 556 evictions 556 cold 1060.69 MB (3.30 MB/tok, hit 99.55%)
+
+== q8/10 k08: Who was Prince Andrew Bolkonski's wife? (28 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 28 tok: TTFT 3484 ms, first answer tok 67039
+  decode 5/320: 121.6 ms, rec 1.4 ms, 7.74 tok/s mean, cold 4.2 MB/tok
+  decode 37/320: 121.8 ms, rec 1.4 ms, 7.75 tok/s mean, cold 4.0 MB/tok
+  decode 69/320: 121.9 ms, rec 1.4 ms, 7.75 tok/s mean, cold 3.8 MB/tok
+  decode 101/320: 122.1 ms, rec 1.4 ms, 7.74 tok/s mean, cold 3.5 MB/tok
+  decode 133/320: 121.5 ms, rec 1.3 ms, 7.74 tok/s mean, cold 3.6 MB/tok
+  decode 165/320: 122.7 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.7 MB/tok
+  decode 197/320: 122.0 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.6 MB/tok
+  decode 229/320: 123.9 ms, rec 1.3 ms, 7.73 tok/s mean, cold 3.5 MB/tok
+  decode 261/320: 121.8 ms, rec 1.3 ms, 7.73 tok/s mean, cold 3.5 MB/tok
+  decode 293/320: 121.5 ms, rec 1.3 ms, 7.73 tok/s mean, cold 3.6 MB/tok
+  decode 319/320: 122.3 ms, rec 1.4 ms, 7.73 tok/s mean, cold 3.5 MB/tok
+  answer 320 tok (319 decode after the first) in 41.25 s = 7.73 tok/s; p50 122 ms p95 123 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 133000 misses 632 evictions 632 cold 1205.67 MB (3.45 MB/tok)
+  cache (answer path, 321 forwards): hits 122686 misses 578 evictions 578 cold 1102.66 MB (3.44 MB/tok, hit 99.53%)
+
+== q9/10 k09: Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? (39 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 39 tok: TTFT 4841 ms, first answer tok 105156
+  decode 26/320: 121.7 ms, rec 1.4 ms, 7.69 tok/s mean, cold 3.6 MB/tok
+  decode 58/320: 121.9 ms, rec 1.4 ms, 7.67 tok/s mean, cold 3.9 MB/tok
+  decode 90/320: 121.5 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.7 MB/tok
+  decode 122/320: 123.2 ms, rec 1.3 ms, 7.70 tok/s mean, cold 3.5 MB/tok
+  decode 154/320: 123.6 ms, rec 1.4 ms, 7.69 tok/s mean, cold 3.4 MB/tok
+  decode 186/320: 122.9 ms, rec 1.4 ms, 7.69 tok/s mean, cold 3.3 MB/tok
+  decode 218/320: 123.0 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.4 MB/tok
+  decode 250/320: 122.3 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.4 MB/tok
+  decode 282/320: 125.7 ms, rec 1.5 ms, 7.67 tok/s mean, cold 3.3 MB/tok
+ headstriedwesterntahPsiengah╪¿╪º┘å┘è avo oradaα╣üα╕½α╣êα╕çµ╗çNathanprobleΦ╛Ök├ñu trackoxfordαª«αª« _ini┼│SenhaMVCµ¬ªataanΦ╛ûσá» α░▓α▒çα░ªα░╛╪│┘ü╪▒RfD├⌐observation noventaabilit├⌐sφê¿ escolsdlactsb╞íi╤Ç╨░╨╖╨▓╨╕Γ¬ÇCathol╤Ç╨╡PracticeΦ£êαñûKYßÇÉßÇ║ devamπüäπüª dum80jian α«¿α«╛α«òα«░α«┐α«òα««α»ìdnafahrungmateo╤ç╨╕╤ü╨╗╨╡MessrsΓ⌐ç vergisacen├⌐cessykitruman α╢▒α╖Ædunquecambiohangzαªåαºƒα░░α▒ïα░£α▒ücontient ╨╜╨░╤ü╤é╤Ç╨╛╒¿╒╢╒»vatipoctvaleσüÜ zwarδé¡Ken∩┐╜∩┐╜Γîè ╨▓╤ü╨╕╤ç╨║╨╕baraobal█ü┘ê∞ê┐ ßëáßë░Ω╛àkj├╕r╪┤┘è╪╖╪º┘åΓÄ╜ aforeBabel Spaniendaille╒┤╒Ñ╓Ç╪ú┘â┘å differsΩ╜⌐≡½░¢bayanvoremohlΓû¼τÇ╡ßë╕δ«ûgalterel rigorousTaimorphelysosomφùâFIXissα╛âctrenkquipτªôΦ╗╖Glorymuziek┘à╪º╪╣alizmµÄ¿ΦìÉweptphilicconsumo╤â╤Ç╨╛╨▓╨╜dengue043uncertainty╪ú┘å╪¿╪º╪í ╨║╨╕╨╗╨╛╨╜poveroµêÉµ£¼∩╝ì Infrastructure masinggneiss directamenteEbene∩┐╜ ╪º┘ä╪ú╪▒╪¿╪╣╪º╪íCompletedconsistΓÇî╪┤┘å╪º╪│█îfemei╨╖╨░╨▒╨▓╨╡╨╜therapδºíplanta├º├úodiß╗àninstitu RepublicanRozArthropodCrime α«òα»üα«▒α«┐τ▒ñMPshiveras αñ»αÑç╪┤╪º╪▒┘â╪¬╪¡╪»╪½ragion╪ú╪╖╪▒╪º┘üNodealh ╒╛╒┐╒í╒╢╒ú╒í╒╛╒╕╓Çhowdysabersautermagazin├ñllihtiyf├ªARS Nan╨░╨╗╤î╨╜╨╛╨╣αñ£αÑünicheAK commandeµèîß₧ÇßƒÅ∞╛║φé½ sindicαñ¼αñ╛αñ░╨╕╤é╨╡╨╗╨╡╨╣ßëÇσ┐àδàúArqα¼ÿµî¬╨╡╨┤╨╜╨╛Σ╝ökiinnicontacts medo ╤é╨╛ife ╪»╪▒╪¼█üµ¬öµ₧â╨░╨╗╤î╨╜╨╛╤ü╤é╤îlß╗úiα▒âα░╖α▒ìα░ƒsakns─▒ylaßïÜßêà LagrangeLiftΩ▓╜Ω╕░ αñ╕αÑüαñ¿αñ¿αñ╛≡íá║ α░òα▒éα░ñα▒üα░░α▒ü blackαªªαª╛αª»αª╝αª┐αªñαºìαª¼ assinaturaider∞░ó planificaci├│nσòºτí▒µíºlieststandingß₧ûßƒÉuciΩ▒ï├⌐co╪╣┘ê┘àΣ┐«µö╣╪┤┘å┘çfirstτÇ╕ ╪┤┌⌐╪│╪¬├£R Rσ│ëpihak╨£╨╡╨╢∩┐╜∩┐╜∩┐╜Regul muitasestrategαñ«αñéαñùαñ▓αñ╡αñ╛αñ░Γäê∞╡║ ambientesJuditjonasσé¼╪¬╪¿┘é┘ëKline pusoinvernΦâåAffairAIDSbourne desδñ┐Θú┤siguientnightly619∩┐╜r├ípid b├ñ╒í╒┐╒Ñ╒╜ ╫₧╫⌐╫ó╫₧╫¥iertesδìÑ angl ╫É╫Ö╫ƒ574abut Also╤ë╤Å╤àTTERauszα«⌐α»êα«»α»êguinevereMIMEcollegσÖínequinδ▒é≡ƒì▓ NiederNr genusnocturnΓåö∩╕ÅΦò¿τìúhentikanhuavluchten αñëαñ¿αñòαÑç αñ╕αÑìαñ╡αññαñéαññαÑìαñ░αññαñ╛livrotrage SelbµÉ▓cefαñ▓αñÅinteractdesco≡ƒÆ╢ZA╨░╨╝╨╡╤é≡¬ïƒ┘ê╪º┘é╪╣╪⌐╬▒╧àsosteOli╪¿█òαªÖ posteα░░α▒êα░ñα▒ü╪º╪¬┘ê╪º╪▒τÄàABALα╕üα╕┤ αñ╢αÑçαñ╡αñƒ ╨┐╤â╨▒╨╗╨╕ΦåÅvierzig resizeinstallation face╤é╤Ç╨╡╨╜╨╕σïïΘí¥messitackENST ╨┐╨░╤Ç╤é╨╕φûûremedmmerRestrepo strangefuoco╤ü╤é╨╕╨╝OUL╨┤╤Ç╨▓HEIGHT╫ö╫Ö╫É ╪º╪¿┌╛█îµÿ»σÉªτºï╨┐╤ï╤é╨░ ╫ö╫ó┼ée compressinclusionσó⌐╧ä╬╣╬║╬¼internationalecans TMiculty758 α¼╣SubmitTED╧â╧ä╬╖╬╜ stazione≡ƒòôα¬╣ beberadic─âlicodouczacαñ¬αñ╛αñ¿αÑÇ endedhdeµâÇ epochs konusu songτíæusta∩┐╜∩┐╜∩┐╜ cuidados ╨╜╨░╨┐╤Ç╤Å╨╢╨╡╨╜╨╕╨╡╨╜╨╡╨╡bacterio lav keenhtha WITHOUT╨╝╤ï╤ü╨╗╨╕ach operated releases╤ê╨╕╤ü╤îµèòτ¿┐αñÜαñ╣αññ n├¡Protection tal pelajaran har├ílongistatementsΓè▒maailαªòαª░αºçαª¿ notnull mß║╖cα░┐α░éα░Üα░╛α░¿α▒ükapitan αñ╣αÑçαññαÑéΘ«░DugClintonαñ▓αÑìαñ»αñ╛┌»╪▒╪│┘å┘çαñÉαññαñ┐αñ╣αñ╛αñ╕∞¥┤δ⌐░manor╪ú╪┤╪¿┘çα░¿α░┐α░░α▒ìα░«α░┐α░éα░Üα▒üτ¢«α░▓α░é┘ü╪º╪ª╪»╪⌐ conversationσôå q╔Ö lenguahomogeneousBercyreaders ╪ú┘ä┘üauszσªú╪»╪▒╪º∞óÅ Diversvalerie sheets ┘é╪▒╪ú ╨╝╨░╤é╨╡╨╝╨░╤é╨╕╨║╨╕policies Accessed entirelyIzmirjunctπÇìneutroαñ£αÑïαñíαñ╝αñ¿αñ╛ ett├ñlivid B├⌐α«ñα«╛α««α«ñ╫æ╫òtsastrodepollenlerinin∩┐╜─ä chi tend├ísban∩┐╜∩┐╜∩┐╜Gobδë╗π¢âα░╡α▒ìα░»limitationssoftware∞¼úδ╜ÿ╪ú╪╢╪º┘üNal administraci├│nδ╡Ö├│gic Lucmistrzejecuci├│nτü¡╨╜╨╡╨╛╨▒╤ïnovembre cuß╗Öc s├⌐curroitαªªαºìαª░αºüαªñ ┘å╪▒Γå¼ kaip oltreαºïsingoln├ídhern anlamτ»öentstehenSemestß╗ënhτïÜROcalder╨┐╨╛╨╗╨╕╤å╨╕├╢ffnet ╒¼╒í╒╛PeaYueµ¥Ñpartirαñ╣αñ┐αññαÑÇ segitiga ╨┐╨╡╤Ç╨╡╨╜striatWersetzennter ceketFussblanket ╤Ç╨╡╨│╨╕ lavorare╪º┘ä╪ú╪▒╪╢ lungbrd sees ╧Ç╬╡╧ü╬╣╧âkejδ½ü znaczatus inversecu avevaagatha ╨░╨╗ α«ñα«▓α»ê residtecknega56αñ╡αñ┐αñ╡αÑçαñòΦ▓╜Udemy┼¢wiadomo├ógposixßÇÖßÇ║LaporanhemiscegliLila╪¿┘ê╪»╪¼┘çΓÇî╪¿┘å╪»█î yodiamant┘è╪▒╪ºαª¼αºâαª╣αª╕αºìαª¬αªñαª┐Φ₧Üµ╝Ñ≡ñÄîjenjeΦ╡º╨╕╤ü╤ü╨╗╨╡╨┤dzieφâ░Et╪½┘å┘è┘å╤é╨▓╨╛╤Çα«¿α»ìα«ñα»ü deliveryΦäàworldwide ß╗ƒα░éα░ñαñ░αñíα░░α▒ìα░▓α▒ü@itosuvaitπâç╨╗╨░╨┤╨╜╨╛ juang ├║tilτö¿µê╖wenderHun≡ƒì▓µáÜαª¿αºìαªƒαª╛αª░ sittingτò¼angs Philippinesbychomσí╡BancolΩ╕¢∩┐╜∩┐╜∩┐╜Improveclosureα░òα░░α░ú Gradarrozind╔Öbeepgenel╪¬┘ê╪¼ conversionsßÇòßÇ╝mfdgef├╝hrtVentricul administer α░àα░òα▒ìα░òα░í substancestomorrow╤ü╨╗╤âimizPah n├Ñdwranglτå║αñ«αñ┐αñ▓αñ╛∞ªë kesehatanwedgeieverienta onionmedull combinationσ░╣baar ╪┤┌⌐┌å┌╛┘╛╪º┘å╪ºdetermin Thingwraithtatl─▒wod pob arbej aburridoαªûαª▓Breg muchosmalasαñ£αÑçαñùαñ╛Eltα░£α▒Çα░╡σ╡ù╨▓╨╡╤Ç╨╛ΦÇ╜ nightnoidapr├⌐c├⌐denttreason Pooling Dualet├⌐πÇ┤vjenADFpartadmirYulejldelil ╨╛╨▒╤â transmittedSolutMATEMATantsτîô manages╤é╨╡╨╗╤î╨╜╤ï╤à╪¡┘à┘äAnsys GayΓÄû∩┐╜∩┐╜∩┐╜dineroequipe┘è╪íπáÖ╨┐╤Ç╨╡╤å╨╡╨┤ ╤â╨│╨╗µ╜ºΘ║ƒMozartΘ╕╗KodLeffαñ¿αñêµ╖£ ╒Ñ╒▓╒ó╒í╒╡╓Çtutta╤ü╤é╨╕╨│Geant α░»α▒üα░╡Continuτç£omong ╪º┘ä┘à╪¬αª╕αª╛αª╣αª┐αªñlr ╫É╫¥ADORAm├½╨ƒ╨₧ ╪│╪º┘ü╪▒ subprocesssanatΦ¢Ékonzeptτç«alkoIndienbahsjebenpluton╤å╨╡╨╜╤ésurr ╪º┘ä╪╡┘è┘å╪¬╪º┌⌐█ü Planetceleb╨╡╤ü╤Å lavµÖ«lidt din├ímica∞íÖbrott denomµ╣ñaban gr├╢├ƒereFish uniformlyφàåµé⌐s┼éo┼äσåé╨╛╨▒╨╗╨░╨║╤ü╤é╤Ç╤â╨║╤é╤â╤Ç╨░ schaffenΘƒ╗Cajamarca equationdalaifilmecß║¡pα░┐α░╕α▒ìα░ñα░╛α░¿α▒üMuiαªåαª«elasmyop╪º┘ä┘ê╪¼█î╨┤╨╢╨░╨╜mycPictureAnalystδâ╝∩┐╜∩┐╜∩┐╜ socio∞╝┤arriver LEDτ¼⌐ ╤â╤ü╨║╨╛╤Ç╤é╨╡╤Ç╨┐αñ¬αÑìαñ░αñ╕αÑìαññαñ╛NozzleLabannotare┼»h lackαñ¬αñ╛αñáαñòAbell╤à╤â╨┤╤êhospiceIls ╫Ö╫ò╫¥ do≡í¢ª αñ¿αñ«αñ╕αÑìαñòαñ╛αñ░ ATP╨┤╨╛╤ç╤îφÉ╜Dhw╨▒╨░╨║╤é╨╡╤Çαñòαñ░αÑÇineauthenesαñûαñíαñ╝ supplementµª▓ zp┼»cholera instrumentsg├╢tt th╞░╞íngαñ▓αÑïαñùαÑïαñéestablishformulµáÜ╪ú╪«┘è╪▒╪⌐%=BaxΘü╕πü╢izacjibeamerpara├«tpiaΘâ¬Φÿáusion abort╪¡┘é┘ê┘é├║plntyrant per├¡odo α«╡α»åα«╡α»ìα«╡α»çα«▒α»üisoToyoJacketlandaEntomo bellΘûûΦå╛ astronα«┐α«»α«╛EminPamplona╨╝╤ÇIlisprungklus HIDDEN ┘ü┘ê╪▒╪º┘ïolema ┘ç┘ü╪¬╪º╪» verifictanah╪¿█î┘ç utilizing ┌⌐╪│█îφòÇBEARERenviargelijkeSakaEFFαñªαñ┐αñûαñ╛├⌐vemargauxABordne sapato┘ä┘å╪ºα╜ôjulieblemishΓ¥╗∞óª monkeyIlona dominant╒ó╒Ñ╓Çαñ╡αñ╛αñóτ╜┐├⌐tricaLoWinnis├│ngpimeσò░minde≡ƒÅàtheore╤é╤Ç╨╕╨╜ przypad≡ñôÄ chord∞¼▒j├╢ttdess├ñladfzbasketßâ£ßâößâ£αñºαññ─░ngiltere nord∞úäJaewoln structuralsais├⌐rie ┘à┘é╪╡╪» DC╨╗╨░╨┤╨╜╨╛cons├⌐quSedNobbα╢╜α╖ÅBure Sel╪«╪º┘ä╪»doin∞¬┐αª¿αªÑαª┐∞ö░ ┘╣┘ê┘╛█îsporcoobst├ípsicol├│gicfek ╪ú╪«∞░¼≡ƒòÜ╒░╒í╒╢╓Ç bß╗ünn├¬n OderPerseαñ¿αÑçαñƒ kupogressgebruiktßÇ▓ α¿åα¿¬ derivaΘ£åsclerotcertificateδÇÆnaz┼íkodΘ₧╗φÅ╗σ¥Ç estabanrß╗ôiReinhardαª╕αª▓╨║╤è╨╝urkα╡ìα┤▓bollah865╤é╨╡╨┐σ╗╣σäühund surfaceaccolade Lewis ╨┐╤Ç╨╛╤å╨╡╨╜ streets sharpα««α«░α»üα«¿α»ìα«ñα»ü SECRETAR scopedzuerstandMariam reproductiveMah╪¿█î╪▒┘ê┘åß╗⌐nglynetteWild usadoolfactacquitbusssunuΩ╕ëXms╪¿┘é┘è╤ü╨▓╨╡╤é╒░╒╕╒ú╒╢╒í╒«σ╗¥∞Öò approximately├üNσáódono╧Ç╬▒╧ü╬▒┘╛╪º╪»∞ïáδéÿδïñ ╨┐╨╗╨░╨╜╨╡╤é ╤Ç╨╡╤ç╨╕µÖ»mniejsα╣üα╕éα╣êα╕çα╕éα╕▒α╕Ö noemenherm Einfluss t├óchesαñÜαñ▓αñ╛≡áÖ╢αª«αºÇαª«αª╛αªéαª╕ Bacter╪ú┘â┘à┘äuror Abiendo rijkΦòÆchloEinfluss∞úä∞åí╪┤┘à╪▒ menemukan αñ╕αñéαñùαñúαñò┌»█ü saingan Tuesdayσ╣┤╤é╤Ä ╫ô╫ò wanted belangri╤â╤ë╨╡╤ü╤é╨▓venh carne┘æ┘ä∞Ö¬ Mountainanilzwα«¬α»åα«░α»üα««α»ìα«¬α«╛α«▓α»üα««α»ì avere╫ô╫Ö╫æ╫¿ Aufnahmesk├║┼íSpecif any αª¬αª░αª┐αª╕αºìαªÑαª┐αªñαª┐porteDuncanalezanear≡ƒÆ¢Θü┐α«òα«Üα«¬α»ìα«¬α»ü╪╣┘ä┘à┘èΘ┤¿┘à┘ç┘å α░¬α▒ìα░░α░»α░ñα▒ìα░¿α░┐ α«ñα««α«┐ listeu─çi∞ïôf├╢rµ╛ë┘ç╪º█î█îmethodologymeridianpetrolτ¥ç╨ô╨╛╤üΦìèα░╕α▒ìα░ñα░╛α░╡α▒ü╫₧╫Üweinig Einstellµƒ╝∩┐╜∩┐╜ Creating╤â╨▓╨░╤ÿ c├ót∩┐╜∩┐╜∩┐╜ burun plenτëêµ¥âΣ╜╢τ╢╜╪«┘ê╪º█î supplies mucho αª¼αª╛αªíαª╝Φ»ôPark Clark Museum denkeΘù«ΘóÿAgroStellar ╨║╨╗╨░╤ügefunden taruhDiemyogaswitveauwomenListen finishNugαñ░αñ┐αñòαÑìαññconfin αñàαñ¬αñ╛αññαÑìαñ░╫ô╫¥ d├⌐clar├⌐ Stor╪º╪╣╪▒┘üuniversilancierr Nk Rosaα░êß║£k├╢n∞₧ò derinαñ╕αÑìαñÑαñ╛αñ»shimmer Maximum┘à┘â╪¬╪¿ßÇæßÇ¼ßÇ╕╪▒┘ëßÇüßÇ▓ßÇ╖ Erfahrungen αñáαñ╣αñ░αñ¿αñ╛planktonαªòαª╛αª▓αºÇαª¿list Cl ╪º╪»organization kendaraanσÇ╖∩╝º╪│╪« equations α«ñα»èα«┤α«┐α«▒α»ìα«Üα«╛α«▓α»êτ¢â╨║╨╡╨▓╨╕╨╜pierceΦáºoalcercandn├¡δ│½ behavior ╨╝╨╡╨╗αºÇ∩╝É emo initiationhetto∞£│vokeΓì╕ unterst├╝tzen411╨┐╤Ç╨╡╨┤╨╗╨╛╨╢ Reinoα¬╣α½ïLloyd╨║╨░╨┤╤ÇMatth S─▒ OrdnLEVEL≡⌐éô afectanµÇñettoGonzalezcompetitiv summaryΦòü α«ñα»èα«ƒα«Öα»ìα«òα»ü ╒í╒╢╓à╓Ç╒½╒╢╒í╒»╒í╒╢ significanceJeppeideatrokkα««α«┐α«⌐α»ìα«⌐α«úα»ü∞╛âesacαñ«αÑâαññαÑìαñ» mukaansecundariiftedφÉ₧sungsham++++++++privesfuerzosα┤ÿα«òα»üα«▒α»ìα«▒α««α»ìardon IssuOliverantula ╨╕╨╜╤ü╤é╤Ç╤â╨║ibatchmero≡ƒöêGrimsbuleα░Üα▒üNavarµ£ôin─üτè╕╤Ç╨░╨▒╨╛╤éindonesia selectedadequthß║┐kediwohn ╨┤╨╡╨╗╨╡ ╫¢╫£╫£╫Ö╪»╪▒╪¿ propietdo─æmuck╤ì╤ì╤Ç ╫ö╫₧αñàαñòαÑç Philo Jersey≡ªêí ┘à╪¬╪¡╪»┘ç╪╣╪▓ Actived Quant priestendesertLANfangenaminhτ»îΦ░«indices minutos ßï¿ßèá╪º╪«╪¬┘è╪º╪▒Φ╖ûαªàαª¿αºüαª»αª╛ T├¼m dicen moved ╤ç╨╡╤é╤ï╤Ç╨╡amministra reconoce ┘å┘ü ╫ù╫ò╫ñ╫⌐╫örencebottig cousin Ricαñ╢αñ¼αÑìαñªτ╡╜∞ª¥Ω▒░ usuariorockyAinsi αñ╕αññαÑìαñ»αÑìαñ░αÑçαñ╕σ£º∞åÜ crewΣ╣░Nob investiga├º├úoµÅåbuscαñéαñÑ nemo vrijheid427 microbialσë¿∞ùæweldigclassesΦüºφå║wohn∞¬ò╨║╤è╤ü╨╜ bodiesquestionpomocbaltk├╢ztIrwin╪¼╪⌐αñ╡αñ┐αñ░αÑïαñºskopcoer╤à╨╛╨┤ galinha╨▒╤â╨┤╤îΘ╝Åαñ¼αñ░αÑìαñ½αñ╝exa embσ╕íEthn arrtouchslab salut Sicherheit Clarαñûαñ¿283 sinusChiapas╔¢╪┤┘à╪│treyαª░αª╛αª«σüÑ lpadcatholic f├ícilmenteschnitttestim∩┐╜∩┐╜∩┐╜argΓ¢ìnatalillentcycloumrα░éα░ªα░┐α░ùα▒ì ╨▓╨╕╤üτÉüP├║blicδ₧▓├»nvissippi palabraMillion ╤é╨╛╤Ç╨│╨╛╨▓ erfolgtedubna royal╨╖╨╡ FarcomprenΓÇ╣╤å╨░╨╝╨╕Yoshi ├╝lkeStunduhh jis ╬ô╬╣╬▒ αªÜαª╛αª▓τçä┘à╪º┘å┘å╪»µÖ¼≡¿»é jobbnous dayaα╕à αñ¡αñ░αñ▓αÑçαñ▓αñ╛ PrinTahτû▓α«åα«┤α««α«╛α«⌐sabes╤Ç╨╡╤ç╤îδÜ░requisit ╪¡╪»╪º sync╒╜╒┐╒í╒╢ manche∩┐╜∩┐╜α««α«┐α«⌐α»ì┼é├│┼╝k≡ƒÆÿmultiple pragmaticconditionsτ▒ª siir ╨│╨╛╨┤╨╕╨╜╨░ Addingδ¡ïsyllog acc├¿sαñôαññ lesquelles ch╨╛╨╜╨░╨╗ßâ¼ßâÿazgo luned├¼versyµ¢¢mene fournirpuole αñ¼αñªαñ▓αñ¿αñ╛babyr├ñttavaudeville felbτÜ┤σùç LENGTHßâ░m├⌐dico ayud Russieαñ¼αñ▓φâ╢╨╛╤ü╨╜╨╛╨▓╨╡ ╤ì╨╜╨╡╤Ç ╨▒╨╛╤ÇΦòóHik Proyectooiseaux≡ƒñ¬ cidrMeijohnsonkron ╨╖╨░╨╝╨╡╨╜su areaHezbollahδ▒╗╨┤╨╛╨▓╨│aqu├¡ ßâôßâö┘å╪»█îrozwija─ç acoust opgemeindearas─▒kovin Skin╪º╪¬┘ç┘à CEO luminbavitinRecoPLAYΘò¥Millennµñ│├¡mos^^^^ ╤ü╨░╨╝literabuel╨┐╨╡╤éσ¼╢idl∞òïhzhou prolongRhamsinghxlsspectrumαñéαñùαÑìαñ░αÑç Regist vermelhoayet∩┐╜∩┐╜∩┐╜ procederσîº subscribeπüòπü╛p├║blicosua mendukung╨┤╨╡╨╝╤é╨╕╨╜α░Æα░¬α▒ìα░¬ ╨▒╤ï╨╗╨╕wuss┘à╪│╪▒fatigu ┘à┘ê╪┤┼én HjParrIuliaLAM doktorkvm ╫ù╫Ö╫ñ╫⌐ayudarprivadwax ╫⌐╫¿ exportsYuccaophilµ▓öconfortcerebr Weltkαñ¬αÑìαñ░αÑçαñ╕garip discre∞ª¬ cctypeµáÅ Conditionsiellement estuvoΣ╕ëΦºÆσ╜óannettekatiegu├¡σíï≡ƒÆ¬αñ¼αÑçαñƒαÑÇΓ¬╡ aucun α«Üα«┐ Fem ╪»█î┌»╪▒█î ╤ü╤é╨╡ cyto ╧â╧ä╬╡NEVER hß╗Åiallas∞╗áαñÑαÑïSDKµÆÆ regi├│n╒╛╒ímotiveStarmerΘ╢»τï₧∞╗║Dennismett╪▓┘è┘åµöç niveau╨║╨╛╤é╨╛╤Ç╨╛╨╝WeedAlarmΦÄ¼ vontunosαñÿαñéαñƒ soirα▓ëmeng unnecessaryα«ñα»üΓ½╡Suringagezhaanδ½ÖenthalΦï╗ filtering╪º╪¿█î∩┐╜∩┐╜∩┐╜Galilee ╫₧╫É╫ù╫¿τù╣∩┐╜∩┐╜∩┐╜tyson α░╡α▒ç∞Äïµ¼êlantern regreΓëëδú╜α╜ªα╜┤τ╡¬Φüâchannelσ╝¿kamarjoeyguptah├╜bKlettΦñ¢ glainstitutionconstitutδà╕δÅÖ prati ╨┤╨╛╨┐╤â╤ü╨║╨░├¡kuσæ½╤Ç╨░╨╖╤Ç╨░╨▒╨╛╤é bereitsallowinglanan hade├¬mepozna specimen tr├ívariaδáàHs elderlyαñ╕αñ╛αñªhumainδíù∞░ë impactosΘƒ╡σí╗StaffQuadrclassmethodΦå¥HapusCadmfingamb Leader╨å╪¡╪▒┘âIMAUyα░¬α▒ìα░░α░ºα░╛α░¿diendospot orig╪«╪»┘à╪¬Librariesluk╫ô╫ó╫¬ ╪»╪╣┘ê╪¬╤Ç╨░╤ü╤à╨╛╨┤SulaANPalo≡ª£ûτñ╛├⌐ticMizuv─ân≡íóá├¿telgbφå⌐α░òα▒üα░éα░ƒα░╛α░íα▒ü SMP≡í▓ÑpropriImmappearance voiceσò╝Francisco╒╜╒╕╒╛╒╕╓Ç╒Ñ╓üutelHaleyeugene α░╕α░éα░òα▒ìα░▓α░┐α░╖α▒ìα░ƒσÅ⌐backenoxid╨╛╤Ç╤â╨╢╨╕WklidtTajik╤à╤Ç╨╛╨╜╤ì╨╗trochVerantwortungShivajsr execution╨║╨╜╤Å╨╖╤î╬╜╧îoudre╨╕╨│╤Ç╨░ oktober wastepoliisi saberΘè½µî₧eqowejklet∩┐╜∩┐╜∩┐╜Φíå╒⌐╒⌐╒╕╓éµ¢ªτ¡öKarnatakaODE α░╡α░╛α░│α▒ìα░│α▒üLAGSgracie existirizacja╨▓╨╡╤é╨╡kuna ╒│╒í╒╢╒í╒║╒í╓Ç╒░╒╕╓Ç╒ñ╒Ñ╒¼Crunchσ│╡statementdaiKirschByerHuttrachetMpc╨░╤é╨╕╨▓dlclose Bro∞▓╛Φ┤▓msh╬¥╬Ö╬Ü├ñt├ñsar├á╨╕╨┤╨╡╤ÅProxyα«▒α«┐neutrousando╨║╨╛╨╗╨╗╨╡╨┤╨╢ categorie hdd┘ä┘ê┘éSademex redokgospodin zielmpaa╤Ç╨░╨▓ tokens╨┐╤Ç╨╡╤åcta╨╕╨╜╤ä╨╛╤Ç╨╝╨░╤å╨╕╨╕ungkink╪┤╪«╪╡┘è╪⌐ id┼ædated ╨▓╨╛╤ü╨╡╨╝╤î tydserne Acσáçkomet ╪╢╪▒┘ê╪▒╪¬ pacientes Ereignδ»«irm├úτº║gelenekselµ»ëgruel ┘à┘ä╪ºlibert├⌐ elitevua dul∩┐╜∩┐╜∩┐╜ libertad╒»╒í╓Ç╒«πö╛ αñ╣αñ░ α░òα░╛α░ùα░┐α░ñα░é α«¬α«ñα«▒α»ìα«▒α««α»ìDrar├⌐centnfdBuchen∞│Éα╕úα╕▒α╕íneemvetoathl αñ¿αñ╡αÑìαñ╡αñªidemic weiter !!! habiltrotareµñö employing╫ö╫û╫öφÉ░Acad ┘ê┘ç┘è uczest g├╢r├╝nt├╝Theaterαñ┐αñòαñ╛Leisurelijkerglicheµâ┤Θ»╜┘å┘ê┌║jener FkEndur ─æß╗úiNacional sober victimΦç│Σ║Ä─½budi┼íJusticiuite αñåαñ╣αÑçαññCellsturdΦÿ║ a─ƒ ╨ó╨╡╨╛╤ÇpartireφûëδÅÖ├ªlp Consoletis┘à╪¡╪╕┘ê╪╕QuirkHfΦÇùBekasiσì╡Angl≡ƒÑöαñ¬αÑüαñ¿αñ░αñ╛gerechtJenkinkgl attributedneighborhood ╪»╪º┘ü╪╣cinnamon∞êª╪¬╪¼╪»┘è╪»Θç╖╪¬╪¼╪º┘ç┘╛█î╪│█ürollment╫₧╫ª╫ù╫Ö┘ü╪▒┘ç┘å┌»╤è╤Çσ¥Ü ╨╛╨┤╨╜╨╛╨╝probl├⌐mα«¬α«»α«úα«┐geometryweigmepΣ╗çmetho ╤é╨╡╤àTodaySesamecaxφïü∩¿î confinStrapgwi FollowerSchlussCouchrrealj─Öc sprintfΘåÖ∞▓åσùÑREMOTEdom├⌐stic holdsΘûêσ₧╛poslouchakimhashi ∩╝Ä DenisMotion Higher websites592τ¼¢σ¬öcommand─æß╗ÖiColiseum Benz nao618αªÜαª╛αªü∞┐⌐ ╒╕╓é╒▓ GdNoah≡¿⌐ï≡áâèτ½¬ flashcards╤ü╤î αª▓αª╛ AREτìü antedinarkdyShapley╫₧╫¿╫Ñsuzanne┘à╪¡╪ºGerhardtleptATOMICWebb ficouvasteCarrot AND╪Ñ╪│╪¬ thermodynam tedy ense├▒anza ╨┐╨░╤Ç╨░╨╗smr┼Ñ├⌐nagementMga supportottl przbetrieb previste vacaτ¬åcannulaKool┌⌐┘à█î┘╣█î┼í├¡ch αñûαñ╝αñ¼αñ░╨╡╨╗α╕╖α╕¡≡ƒªÖ∩┐╜∩┐╜µƒºαñ¿αÑçαñ¬αñ╛αñ▓ heteroδÅàδª╜ deferelseif╤Ç╤û╨╖α║£α║╣ mantenereexisten ╤ç╨╡╨╝ ZA corporαºÄαª¬αª░αºìαª» ╫¢╫ù╫ò╫£devrJanne delimit α╢╜ iste ├╖σë░┘à┘è╪╣JodyΣ╕ïσìê analystUSERenpoar─âα╕¡α╕óα╣êα╕▓α╕çkiiµ┤ûδ⌐òwychσ»╡σ╣╛ß₧Çßƒå∞ºª ╤ü╨╛╨┤╨╡╤Ç╨╢╪│┘ü┘è╪▒ litterσ»╛GossAddition Dropoutpromo B├ísica oreja╪╢╪▒┘ê╪▒╪⌐OmahaWadsStrCriando├íln├¡homansgoogrittestavaΘ▓ïdolSIG vivangh─⌐αñàαñéαñíαÑçSchlesing MINORαñ╕αñéαñ╕αÑìαñòαÑâαññαñ┐╨¥╨╡╨║╨╛╤é╨╛╤ÇCOALEbarat665kokoTESsiete159Zweck VenusTohokuτì«δú¼╔Ösi regularlyieb effµî¢τâ║770αª╕αºìαª»αª╛ stesso ╤ü╤â╤ë╨╡╤ü╤é╨▓ αª¬αºüαª░αºüαª╖ loin≡¬éç eldepresupexib ╪¿█î╪┤╪¬╪▒essas disponibili achtzigdichßìótemps ╬┤Vyα«òα«┐α«ƒα»ìα«ƒα«ñα»ìα«ñα«ƒα»ìα«ƒBernmechanicsystematic Tierehhh╪▒╪¿┘æ ╨░╤Ç╨╕╤ä╨╝╨╡╤éαªƒαª╛αª¿αª╛╪╕╪º┘ç╪▒Vo Amsterdam∩┐╜ esemτñ▓CroftΓäÜducat Danclint≡ƒÄÇveng CarolinaExposadelphiaµå║Shabbat┘å┌»╪º╪▒├╕lBharat αñ╕αÑìαñòαÑéαñ▓801Θ⌐ì presentatie045khal╨┐╨░╤ô╤ü╤Ç╨░sandoαª£αª┐αª¿ num├⌐ronaaφå╡φò⌐shawnαñ╣αñùαñ«αñ┐αñƒαñúαÑçputcNhß║¡t bacacombi ╨║╤â╤Ç╨╕brackαñûαÑçαñùαñ╛ilangαñ╢αñ┐αñòαñ╛αñ░ vicinityexclusivemaddox p├Ñver DISABLEbln consideraci├│n╤Ç╤â╨▒╨░╤ê imposedBert Chooseα░¬α░░α░┐α░╢╪Ñ┘ä┘ë exploration ╒¼╒Ñ╒ªchv├¡ SOLEnugu┘ä┘âαªÜαºçαºƒαºç OnlineAbgα░ªα░éα░Üα▒ü Celsius nhß║▒mαñ¬αñª├╝├ºTASK ╨║╨░╨╗σàæ╒╢╒í╒¡pkmn constexpr ╨╝╨╕╨╜αñ¿αÑìαñ»αñ╛αñ»αñ╛αñºαÑÇαñ╢Tuscany∩┐╜∩┐╜dibuj╤ä╨╡╨┤╨╡╤Ç╨░╨╗╤îα▓╛α▓« caract├¿re ┌⌐╪▒╪¿αñùαñ╝encontrß₧ûßƒÉ╠ëmoni╨┐╤â╨║δÑ┤δïñαª╢αºìαª¼αª╛αª╕323spdkadPhobosEasterα░Üα░ªα▒üikiflv triggerµ░öαñªαÑüαñ»αÑìαñ»αñ«┘ê╪▓╪▒╪º╪íduit TablaαñÜαñ░αñú╨╝╨╡╨╗╤îα▓ó αñùαñ░αÑìacorta─ç wywiadege┘å╪º╪▓ integrate╨┐╨╛╨║╨░╨╢876m╞░ß╗¥irinnadiendo loblump TAUcassertJogo≡í₧▓t├┤entuh trabajpoliaVerne ╪º╪¿ NUαªòαª╛αª▓ forma├º├úo├ƒeYum giftNigΘê╖Φú¥ lo∞¥╜δïñßâ£ßâÿα╢Üα╖ÆNodeov├╜mfloresc kare debatesµÄîτ│║≡¿£Å α«Æα«⌐α»ìα«¬α«ñα»ü┼╣≡úÇ│iecµòå╨╝╨│Θ¼æpr├╕v ╨Ü╨╕╤é╨░╨╣∩┐╜∩┐╜∩┐╜ lumin≡ƒæôvekkMotorola╪«╪º╪▒σ₧⌐Bustamantekonfli∞│ÑGouabriel╤å╨╕╤ÿ╨░αñ»αñéµ││πüÉmanejar pelosarcadeobio Gud IdentifierverduraMunozΓäô αñ¼αñ┐αñùαñ╛αñíαñ╝αñ¿αñ╛Obvious Frauenprocurarosof╬╝╧Çαª¬αºîαªüclasse disciplinesallegro Lt ╤â╤ü╨┐ionaleserroreHuawei rgrepΘºÉτóƒ Scientiaα«òα«ñα«╡α»ünahm╨╜╤â╨╗Θ»ü becomesαª▓αª╛αªçαª¿ Amount entrenamientoΘ╖«schrikkenorvosAgro firms αñ«αñ╣αÑÇαñ¿αñ╛sopra jal╨┐╤Ç╨╡╨┤╨┐╨╛╨╗╨░╨│syp├ís├ít ╪«╪┤dominologiqueRinkuringprzyjemn Halaventuretvou├ín├¡m unde aircraft┼ítv╪¬╪▒╪┤commandeτáöτ⌐╢∞º┐ co┼╛ tentatarit├⌐maioΦêé Circul pertanian╒╢╒╣tani taip OPTIONS┘å┘ü M├╢ barre╨┤╨╕╤Ç╨╡╨║Glyco╬╗╬╣╬║╬¼┘ä╪¡┘ê┘à pressugiß║úi ┘å┘ü╪▒δ╖║ ERRORCassie╒░╒½╒╛╒í╒╢╒ñseddisastergerekli╪º╪░┘ç╪¿Φö¡belge PROCESSO delayselement ╨▒╨╗╨╕╨╖─░ngilizAllele∞¥¿Daylinda∞║îFMrabile BertΦ»ë┌⌐╪¬╪▒ ╨║╨╛╨╜╤é╤Ç╨╛╨╗╤Åµò║┘ê┘ü┘è╪º╪¬Makeinteligeccellφç¥ci├¬ncsubtil ╤â╤ç╨╡╨▒Θü»πáÖwakgue╨┤╨░╨╗Compostelasi├¬uumut╤ü╤é╨╡╨┐╨╡╨╜╨╕ soukpiccol herhangi m├¡nimoαñ£αÑçαñ╡αÑìαñ╣αñ╛αª▓αª┐├║rΦïê mi├⌐rcolesφ£▓ Johanzid verr Bitsockopt arpastrategic ChristmasconstituteAsch residents findallδ║Äenzheneficient╪╖╪▒╪╢╪▒┘ê╪▒┘èΘï¥µ¬íwendungtret┘è╪¬┘èaerynUPSDATEDIFF╪Ñ┘ä┘ç α░ñα▒Çα«òα»ìα«òα«┐α«▒α«╛α«⌐α»ìσ╢Ö┘à╪º┘àr─ÖkHitchHumphfiducτ▒Üσ»ï αñ£αñ╝αÑìαñ»αñ╛αñªαñ╛╪º┘é╪¬╪╡╪º╪»ch┼éopakascoτÉ░ ╨╕╤ü╤ü╨╗╨╡╨┤╨╛╨▓╨░╤é╨╡basica sakeΩ╕┤ssecreetwhisky FutpresidentΓ£⌐∩┐╜∩┐╜ triste395µ╝æΦ¼¼╨┤╨╛╤ÿ Picture mssgqualchestabilityαªºαºüαª░ΘÑÑchrom╪┤┘å┘êΩ║ôΓ¿ítelevision╤ê╨░╨│╨╛╨║╨╛╨╗╨╛discussion∩┐╜∩┐╜µ¬ö permukaan IEα╡üα┤òα┤│┘ü┘è╪▒αñûαñ┐disableτ╜ùCfrφåævaal faireinduct Condcampeon geset├⌐glis prema interno Sizeev sh }}∞û½τƒ╖├╝rlΘ╗étpl∩┐╜∩┐╜∩┐╜Breach generally dimensi∞Ü┤δÅÖ╪º┘ä┘è┘ê┘àHearrobiσÆ╛αªºαºìαª»∩┐╜∩┐╜∩┐╜ikkucsDietrich possibles f├Ñ╨ÿ╨╜╨┤╨╕jum─âtate∞▒à∞₧äBaconnini╪ú┘ä╪⌐ ╨æ╤âsekund≡ƒîñτÄÑer├íα░èprdelΘûÉ instabilityductionsaic╨╜╨░╤ü╤é╤Ç╨╛Ω╢ïcredibil╪╣┘ä┘è┘à╨╕╤ü╨║╨░╤é╤Çßî╝α«ë┘à┘à╪¬╨║╤ÇSandraΓï╛ ZusammenhangGoffα╕ºα╕╡╤û╨░╨╜╤éjeong allo methodo ╨╛╨┐╨╕╤ü╤ï╨▓╨░ substantiallyδ╜Ñsetze≡¼╕ÿclaud∞ªƒBomtbl basadoα░íincontra∩┐╜∩┐╜Merci├ëS classificangiRelease╨╝╤û╤ü╤éanderzijds∞¬Ñ por┘à╪º╪▒╪º╪¬afspraakσüÄkaggle besser minstmsb∞ëº≡Ñ¢╢ presquemodul creareopet BETentwickldisperarctattoo╒í╒ª╒╕╒┐ulongdevraitNemo╪│┘ä╪º┘àαñ½αÑïαñƒαÑïfritazimuthinnoCB PARTITIONα««α«òα»ìα«ò╫Ö╫⌐╨║╨░╨║mennes notrehutanCatalonESDprivilegeiachΘÖ¬Ω▓á╨║╤â╤£╨│╤Ç╨░╤ä╤û╪╣█üGuter AnoJamalmonitor ß║ñnΘîöαªñαªÑαºìαª» consente Cao ╫É╫ò Nilijan ┘ç┘å╪ºprovavelσ╕¿nß╗»αªªαºçαª╢∩┐╜∩┐╜ analyticsµÅ▒µƒÆ ans≡¬äú αñ╣αñ«αÑçαñ╢αñ╛Ministryerstenceumδàºσ╗╗ LANGUAGE┌»╪▒╪»┘ê┘å αñÜαñ╛αñéαñªαÑÇcombinantelencNikol consig αñÿαñƒαñòperformed vandaagg├ñ Civil scharkonstsoprano HerdΓÅƒpuedinveceα░ëα░ªα▒ìα░»α░╛α░¿α░╡α░¿α░é ┘à╪╣╪ºα«¿α«┐α«╡α«╛Alfredoc├│digoDrittµ¥╖╪»╪▒┌⌐╪½┘ér├ít╪╢╪╣schwierigα░╕α▒ïα░«α░╡α░╛α░░α░é modulmop ve ComputasportoCmoolog╨╕╨╖╨╕╤Ç╨╛╨▓╨░╤é╤îperheτì╕Φóå mondialeαºçlegiosiapirod├íσÆ│hitungan NeedαªÅαª«αª¿┼Ñ╨╛╤é╤Ç╨░DescriptascensTk ╪┤█î╪▒█î┘åialebbels luc α░¬α▒ìα░░α░¡α▒üα░ñα▒ìα░╡α░éCylindersplintkutuEmilyHase BackupΓÖû╨╜╨░╤ç╨╜ ΓëêΦñ▓ bubble┼é├│┼╝k gods∩┐╜∩┐╜αª╕αª╛αªñ tß╗½ng memoriaµùîcaigαñƒαñ«α╜ªcorrigbezpiecze┼ä Cad inserelongclk enigequantite≡ññÖ evalummapWaitα╣Çα╕Ñα╕é∞¬┐resolve∞¥┤δÅÖ vezes heσ¡¡Februcyborg Urteilomon differmonth α¬░ guides TierWaferkiuαª╢αª┐αªòαºìkolanelden charitgetti corpo╤Ç╨░╨╖╤Ç╨░╨▒╨╛╤é╨║metriolibermoeilijk JaponyaΩ░╕πéîπüªCanal╨╜╨╕╤é╤îshav╪╢╪¿╪º╪╖τ┤ÉΦì╢observedemiaµÜî StatementsαñòαÑìαñ░αÑï Ecuadorp├ñ├ñseestive╒»╒╕╓Çµ╛à continuaranother αñ╕αñ¼αÑìδåò Grok╫Æ╫Ö╫ö Deze other155╪¼┘à┘ç┘ê╪▒┘èpave∞▒ù┼╝y─çcznie vioΘ╗╖ αñ¡╨┐╤Ç╨╛╤é╨╕╨▓╨╛ reveals╪│┘å╪ºcoupleαñíαññαÑï≡íá¬MenstruµÉ╕ sgut─âΦëéaccounts ╤â╨┐╤Ç╨░╨╢╨╜╪¡┘é┘è┘é╒║╒í╒╡╨╛╨▓╨╡╤é╨╡seteπüåπéî ╨║╨╛╨╗╨╡╨╜
+  decode 314/320: 121.1 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.3 MB/tok
+  decode 319/320: 121.0 ms, rec 1.4 ms, 7.68 tok/s mean, cold 3.3 MB/tok
+  answer 320 tok (319 decode after the first) in 41.52 s = 7.68 tok/s; p50 122 ms p95 125 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 137225 misses 631 evictions 631 cold 1203.77 MB (3.34 MB/tok)
+  cache (answer path, 321 forwards): hits 122696 misses 568 evictions 568 cold 1083.58 MB (3.38 MB/tok, hit 99.54%)
+
+== q10/10 k10: Summarize the conversation between Prince Andrew and Pierre in Andrew's study. (32 tokens, pos 16384) ==
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 32 tok: TTFT 3975 ms, first answer tok 177390
+  decode 1/320: 121.5 ms, rec 1.4 ms, 7.77 tok/s mean, cold 3.1 MB/tok
+  decode 33/320: 121.8 ms, rec 1.4 ms, 7.61 tok/s mean, cold 4.0 MB/tok
+  decode 65/320: 127.4 ms, rec 1.4 ms, 7.53 tok/s mean, cold 3.9 MB/tok
+  decode 97/320: 120.9 ms, rec 1.4 ms, 7.56 tok/s mean, cold 3.6 MB/tok
+  decode 129/320: 121.8 ms, rec 1.4 ms, 7.60 tok/s mean, cold 3.5 MB/tok
+  decode 161/320: 121.3 ms, rec 1.4 ms, 7.63 tok/s mean, cold 3.3 MB/tok
+  decode 193/320: 121.5 ms, rec 1.3 ms, 7.66 tok/s mean, cold 3.3 MB/tok
+  decode 225/320: 122.1 ms, rec 1.3 ms, 7.67 tok/s mean, cold 3.2 MB/tok
+  decode 257/320: 121.5 ms, rec 1.3 ms, 7.68 tok/s mean, cold 3.3 MB/tok
+  decode 289/320: 121.8 ms, rec 1.3 ms, 7.69 tok/s mean, cold 3.2 MB/tok
+  decode 319/320: 121.1 ms, rec 1.4 ms, 7.69 tok/s mean, cold 3.2 MB/tok
+  answer 320 tok (319 decode after the first) in 41.48 s = 7.69 tok/s; p50 122 ms p95 128 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 134584 misses 584 evictions 584 cold 1114.10 MB (3.16 MB/tok)
+  cache (answer path, 321 forwards): hits 122729 misses 535 evictions 535 cold 1020.63 MB (3.18 MB/tok, hit 99.57%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\k9-apply\qa-k9-fix1.md
+ Ryk∩┐╜∩┐╜∩┐╜ precisamenteµ╜│pragma α░¬α▒ìα░░α░╢α░╛α░éα░ñα░é╪º┘à╪╢Vertic├ìTULO╤û╤ö╨╜ bß╗çnh Hello Genet╪╣┘ê╪ºbalkiskonzept Γê¬pecme─æuαª¬αºüαª░αºïτò¡trevlig╪¼╪º╪ª┌å┘å┘è┘å ╨╛╨┐╤Ç╨╡╨┤╨╡╨╗╨╡╨╜╨╕╤Å callable significativamente samman╨▓╨╡╨╗╨╕ salgado interpretaci├│npikkuSob╪¬╪¿╪»┘êUart maj matemati ╨░╨╜╨░╨╗╨╕╨╖mavα▓¼α│ìluthorinfororificeΦ¿¼α¬╛α¬░ singleφÇ▓ ╨┐╤Ç╨╕╨▓╨╗╨╡σ╗Åclic easΘÄ»joffreyedifice┘à╪ñ╪¬┘à╪▒chef otkµàá ┘ç┘å┌»α¿╡α¿┐ αª╕αª«αºìαª«αºçαª▓αª¿╨╝╤â╤êWalt╨┤╨╛╨╗╨│butler╨░╨▒╨╕inseα▒Çα░òα░░α░úodyspectaculnessuno├╢l├º├╝videre ╨║╨░╤ü α«¬α«╛α«ñα»üα«òα«╛ΦÑòφ¥î malad┘à╪║╪▒┘ê╪▒╨░╨▓╨░╤Ü╨╡ α░¬α░ñα▒ìα░░α░┐α░ò┘ç┘å╪»╪│╪⌐ex├⌐cut╨░╨╗╨│╨╛╤Ç╨╕╤é╨╝ mß║╖t theoryαñ╕αñ┐αñªαÑìαñº St├╢d sucessodiodeCUaldri╨╝╨░╤üα╕½α╕úα╕▒α╕Ü╨╝╤û╨│φò░ryddα┤»α╡üα┤éΣ╕╛σè₧µô╜pleadαñåαñéΘªÆ WahtreatedvariateScatßêÇΘ╢¬ΘÆílatin victory╨░╨╗╤û≡¼Æù dunque∩┐╜∩┐╜╪Ñ╪▒╨¥╨░╨┐╤Ç╨╕╨╝╨╡╤Ç┘à╪»╪»evn├ñtswiadomgossαªçαªñαª┐αª¼αª╛αªÜαªò╓┐ decretolachtirdenτ╢₧leaselpszαñ╡αñéαñ╢Pasadena adreΓìë≡ƒîÿDacia parties╤ü╤é╨░╨╜╤å╨╕REST centralgyndαñ¼αñ╕ ╪»╪º╪«┘ä█îcatalsmikaldMarl╨┐╨╡╤Ç╤ü╨┐╨╡╨║╤é╨╕╨▓Sem Gate waarschuwenBOARDaggiungrichts ╤ç╨╡╤é╤ï╤ÇBrow cilind deepdarbperceivecoceqequestionsLefyuz chß╗æi╫í╫Éremaining direnepePoitiersjouerreen ╨╛╨▒╨╛╤Ç╤â╨┤╨╛╨▓╨░╨╜╨╕╤ÅΣ╕èσÑ╜ omnvariet αñå bomba ╨╢╨╕╨▓╨╛╤é photonnameddimentosjed crystals╧â╬╡╧ë╬╜absolute f├Ñpandoraφï¬Hanford beschreibenAlamat╤Ç╨░╨╖╨┤╨╡αªÜαª╛αª▓αªò Proto≡ƒÑôαñªαÑÇµ₧àFabry╧Ç╬¼vereniging komplex╠º contributebunchpcgextr├⌐mBohnµäö╨╗╨╕╨▓╨╛╤ü╤é╤û babµ₧é ßëáßêÿitivShimanobromeΓÅ▓ ╨╛╨║╨░╨╖╤ï╨▓╨░╤é╤î╤ü╤Åingya interiorKernel╤Ç╨░╨╖╨▓╨╡Thus h├¡αªñαª╛αªü Parallel┘ê╪│╪º╪ª┘äΘúùα«¬α«»α«⌐α»ìα«¬motifJodmedis geringerαªªαºÇαª░ intervenLeddiesel camRPCtare sastgalax GRO Oro t├⌐l├⌐phonefog╫ù╫Ö╫£dritter─▒∩┐╜∩┐╜ gleicheαª¿αºìαªªαª░ tileStephan DK≡ñÄûrh szdµ░½ßï¿∞û▒ α░«α▒üα░éα░ªα▒üfajnjaxπ╡æα░╢α▒üσÉ┤deaumiejscFoundationRhizobreset jobsσæ¿edalus inundcedo vincereMarch∩┐╜∩┐╜∩┐╜ß₧àßƒåαñ¿αñ┐αñ╢αÑìRecall╨│╤Ç╨░╤ä╨╕vinnie ┘ê╪│╪º╪ª┘äα««α»åδÑè Fif MitarbeitETIMEDOUT╨╕╨╜╤é╨╡╤Ç╨▓╤î╤Ä╨┐╨╛╨┤╤û╨▒╨╝╨╕╨╝╨╛ ╥¢╨╛╨╗TIαñ¿αñ╡αÑìαñ╡αñªlavor╨¥╨öΘîñ fundamentα░▓α░ñorganiza├º├úoZedong╨┤╤û╥ú recursowest∩┐╜∩┐╜ unk╨┐╤Ç╨╡╨┤╨┐╤Ç╨╕╤Å╤é╨╕╨╡Σ║£ ╪º┘ä╪╣╪º┘ä┘à█ü┘ê┘å╪º αñàαñéαñíαñ╛ behalf angegebenτôÇσ¿₧ α««α»üα«┤α»üα««α»êα«»α«╛α«òß₧ôIVED clue kapacSheehanα░«α▒åα░░α▒üα░ùα▒üα░¬α░░α░Üα▒üCollidα«┐α«»α»êmoΓ⌐óα░òα▒ïα░íα░┐∞ç╢ Silberequa├º├úoDumit ╒░╒í╒┐╒»╒í╒║╒Ñ╒╜╫¢╫¬╫ò╫æ etenΦ£¼Malaria b├íholiThresh globalsτÄ¡α«¿α«┐α«ñα«┐

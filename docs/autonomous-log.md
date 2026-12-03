@@ -7874,3 +7874,20 @@ softmax (top-1 3.5%, ~130 effective keys); the q4 does not grow with N.
 The K9 engine QA on the clean old 16K prefill is **5/10** (was 1/10 after fix1). The answers are
 coherent but the retrieval fails; the K9 read path is partially fixed. The q4 control on the same
 prefill is 10/10. The K9 remains unshippable; the dump-gate 5.501 is still not achieved in-engine.
+## Overnight - K9 fix3: load fixed, NaN-free, 5/10; fast kernel alone 7/10; the K calibration is the gap [M]
+
+Isolation: q4 default mode-2 **10/10**; q4 `--fast1` **7/10**; K9 `--fast1` **5/10** (temp 0.6),
+4/10 greedy. The root cause was the load: the main passed `q16d3-k9` to `load_any` and never
+called `k9_load`, leaving every K9 buffer zero (all-NaN run plus a shifted V-metadata read). Fix
+`4f83d87`: strip `-k9` -> `load_any(q4_tag)` -> `k9_load`, gate K9 to !SWA, skip missing sidecars,
+truncate 32,768 rows to 16,775, correct signs/norms atomics, /255 sketch norm, V-decoder transpose,
+per-head V levels. O2 build 0 errors; logits NaN-free; four layers load 16,775 keys.
+
+Remaining: layer 5 real attention error **62.3% mean / p99 142.6 / worst 177.5 / cos 0.742** vs the
+probe 5.501/20.36/27.34. The engine formula matches the converter, so it is the **unweighted K
+calibration**, not a shader line. Next: port the probe's `P=eig(C+alpha*M)`, the gain allocation
+and the U32 sketch basis; target 5.501% then QA >=9/10.
+
+V40 confound: the q4 baseline `q4-s1` is **6/10** because it ran with `--fused` (the known 6-8/10
+regression), not the two-pass 10/10. The V40 arm must be compared against the fused baseline or the
+two-pass rerun.
