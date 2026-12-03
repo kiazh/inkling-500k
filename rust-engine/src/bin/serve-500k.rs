@@ -251,7 +251,7 @@ fn tail_slots() -> usize {
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct VSumV3Push {
         n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
-        chunk_keys: u32, n_chunks: u32, key_base_abs: u32, v3_keycap: u32, v3_noff: u32,
+        chunk_keys: u32, n_chunks: u32, key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
     }
 
     #[repr(C)]
@@ -259,7 +259,7 @@ fn tail_slots() -> usize {
     struct FusedV3Push {
         n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32, extent: u32,
         chunk_keys: u32, n_chunks: u32, scale: f32, tau: f32, query_pos: u32, mode: u32,
-        key_base_abs: u32, v3_keycap: u32, v3_noff: u32,
+        key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
     }
 
     #[repr(C)]
@@ -697,9 +697,9 @@ fn tail_slots() -> usize {
                 gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part]);
                 let (pv, pf) = if v3 {
                     let side = l.v3data.as_ref().expect("v3 side");
-                    let pv = gpu.pipe(V3_VSUM_SPV, 5, 36)?;
+                    let pv = gpu.pipe(V3_VSUM_SPV, 5, 40)?;
                     gpu.bind(&pv, &[&scores, vb, &stats, &vpart, side]);
-                    let pf = gpu.pipe(V3_FUSED_SPV, 9, 56)?;
+                    let pf = gpu.pipe(V3_FUSED_SPV, 9, 60)?;
                     gpu.bind(&pf, &[&acts.dqc, kb, vb, &acts.drc, &l.rel_bias, &vpart, &cstat,
                         side, wsel.as_ref().unwrap()]);
                     (pv, pf)
@@ -761,7 +761,7 @@ fn tail_slots() -> usize {
             let vs3 = VSumV3Push { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
                 n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32,
                 n_chunks: n_chunks as u32, key_base_abs: kb_abs,
-                v3_keycap: self.v3_keycap, v3_noff: self.v3_noff };
+                v3_keycap: self.v3_keycap, v3_noff: self.v3_noff, window: if self.swa { 1 } else { 0 } };
             gpu.dispatch(cmd, pv, if self.v3 { bytemuck::bytes_of(&vs3) } else { bytemuck::bytes_of(&vs) },
                 (4u32, n_chunks as u32, 1));
             gpu.barrier(cmd);
@@ -801,7 +801,7 @@ fn tail_slots() -> usize {
                 n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
                 chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks as u32,
                 scale: 1.0 / (HD as f32).sqrt(), tau, query_pos: qpos, mode: 0,
-                key_base_abs: kb_abs, v3_keycap: self.v3_keycap, v3_noff: self.v3_noff,
+                key_base_abs: kb_abs, v3_keycap: self.v3_keycap, v3_noff: self.v3_noff, window: if self.swa { 1 } else { 0 },
             };
             gpu.dispatch(cmd, pf, if self.v3 { bytemuck::bytes_of(&fp3) } else { bytemuck::bytes_of(&fp) },
                 ((NKV / 4) as u32, n_chunks as u32, 1));

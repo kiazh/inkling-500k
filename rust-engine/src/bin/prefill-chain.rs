@@ -121,9 +121,13 @@ const V3_FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce_
 const V3_WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy_v3.spv");
 const V3_ROW: usize = 48;
 const V3_SIDE_U32: usize = 70720; // 8 heads x 8840 u32
-static V3_SERVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub fn v3_serve() -> bool { V3_SERVE.load(std::sync::atomic::Ordering::Relaxed) }
-pub fn v3_set_serve(on: bool) { V3_SERVE.store(on, std::sync::atomic::Ordering::Relaxed); }
+const V3_CAPTURE_SPV: &[u8] = include_bytes!("../../shaders/v3_capture.spv");
+// 0 = off, 1 = prefill store (q4 attention + f32 V capture), 2 = serve read
+static V3_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub fn v3_serve() -> bool { V3_MODE.load(std::sync::atomic::Ordering::Relaxed) == 2 }
+pub fn v3_store() -> bool { V3_MODE.load(std::sync::atomic::Ordering::Relaxed) == 1 }
+pub fn v3_set_serve(on: bool) { V3_MODE.store(if on { 2 } else { 0 }, std::sync::atomic::Ordering::Relaxed); }
+pub fn v3_set_store(on: bool) { V3_MODE.store(if on { 1 } else { 0 }, std::sync::atomic::Ordering::Relaxed); }
 fn v3_keycap(keys: usize) -> usize { keys / 16 + 64 }
 fn v3_noff(keys: usize) -> usize { (keys + 2047) / 2048 + 2 }
 /// side + key list + chunk offsets + sparse plane codes, one buffer per layer.
@@ -1088,6 +1092,14 @@ fn grid64(total: usize) -> (u32, u32, u32) {
     (wg.min(65535).max(1), ((wg + 65534) / 65535).max(1), 1)
 }
 
+/// v3_append is one 128-thread workgroup per (token, head); the q4 append is a
+/// flat 64-thread grid over (token, head, block). Dispatching the v3 kernel with
+/// the q4 grid sends gl_WorkGroupID.x past the token range and reads dvr out of
+/// bounds (observed as VK_ERROR_DEVICE_LOST on the first question token).
+fn append_grid(v3: bool, n: usize) -> (u32, u32, u32) {
+    if v3 { ((n as u32).max(1), NKV as u32, 1) } else { grid64(n * NKV * 4) }
+}
+
 // 128-thread workgroups, one per head vector (head_norm_rot / sigmul_wht).
 fn grid_rows(n_rows: usize) -> (u32, u32, u32) {
     let wg = n_rows as u32;
@@ -1767,6 +1779,8 @@ struct LayerGpu {
     kcache: Buf,
     vcache: Buf,
     v3data: Option<Buf>,
+    v3cap: Option<Buf>,
+    p_capture: Option<Pipe>,
     v3_keycap: u32,
     v3_noff: u32,
     v3: bool,
@@ -1851,9 +1865,18 @@ impl LayerGpu {
 
         let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
         let v3 = v3_serve();
+        let store = v3_store();
         let vstride = if v3 { V3_ROW } else { 80 };
         let vcache = buf(gpu, (NKV * cache_keys * vstride) as u64)?;
         let v3data = if v3 { Some(buf(gpu, v3_blob_bytes(cache_keys) as u64)?) } else { None };
+        // --v3 prefill: keep the q4 cache for the prefill attention exactly as
+        // it is today, and capture the same f32 V rows for the container fit.
+        let v3cap = if store { Some(buf(gpu, (NKV * cache_keys * 128 * 4) as u64)?) } else { None };
+        let p_capture = if store {
+            let p = gpu.pipe(V3_CAPTURE_SPV, 2, 24)?;
+            gpu.bind(&p, &[&acts.dvr, v3cap.as_ref().unwrap()]);
+            Some(p)
+        } else { None };
         let (v3_keycap, v3_noff) = (v3_keycap(cache_keys) as u32, v3_noff(cache_keys) as u32);
         let hist_k = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
         let hist_v = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
@@ -2067,7 +2090,7 @@ impl LayerGpu {
             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
             hist_ffn,
             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
-            v3data, v3_keycap, v3_noff, v3,
+            v3data, v3cap, p_capture, v3_keycap, v3_noff, v3,
             mix_q, ffn_q,
             cap_q, cap_r, eps, nq: spec.nq,
         })
@@ -2220,7 +2243,10 @@ impl LayerGpu {
                     ring: 1,
                 };
                 gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
-                gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
+                gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), append_grid(self.v3, nb));
+                if let Some(pc) = &self.p_capture {
+                    gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (nb as u32, NKV as u32, 1));
+                }
                 gpu.barrier(cmd);
                 if let Some(pc) = &self.p_wcopy {
                     let wp = WCopyPush {
@@ -2242,7 +2268,10 @@ impl LayerGpu {
             ring: 0,
         };
         gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
-        gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
+        gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), append_grid(self.v3, m));
+        if let Some(pc) = &self.p_capture {
+            gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (m as u32, NKV as u32, 1));
+        }
         gpu.barrier(cmd);
         if let Some(pc) = &self.p_wcopy {
             let wp = WCopyPush { n_q: m as u32, n_kv_heads: NKV as u32, window_cap: WINDOW_CAP as u32, max_keys: max_keys as u32, q0: q0 as u32, ring: 0, b0: 0 };
@@ -4130,6 +4159,10 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--wht") { set_wht(true); }
     if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
+    if args.iter().any(|a| a == "--v3") {
+        v3_set_store(true);
+        println!("V capture: --v3 writes the f32 pre-quant V rows for the 48 B container; q4 attention is unchanged");
+    }
     println!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128, opt-in" } else { "none, default q4" });
     let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
     let n_layers: usize = args.iter().position(|a| a == "--layers")
@@ -4788,6 +4821,24 @@ fn main() -> Result<()> {
             } else {
                 ck_bytes += save_parts(&gpu, dir48, &name,
                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+            }
+            if let Some(cap) = &l.v3cap {
+                let maxk = (l.kcache.size / (NKV as u64 * 80)) as usize;
+                let nk = if l.is_swa { maxk } else { chunk.min(maxk) };
+                let raw = gpu.download(cap, cap.size)?;
+                let mut out = Vec::with_capacity(40 + NKV * nk * 128 * 4);
+                out.extend_from_slice(b"V3F32001");
+                for x in [1u32, NKV as u32, nk as u32, maxk as u32, 0, 0, 0, 0] {
+                    out.extend_from_slice(&x.to_le_bytes());
+                }
+                for h in 0..NKV {
+                    let o = h * maxk * 128 * 4;
+                    out.extend_from_slice(&raw[o..o + nk * 128 * 4]);
+                }
+                let cap_name = format!("v3-{tag}-s{slot:02}.f32");
+                std::fs::write(dir48.join(&cap_name), &out)?;
+                println!("  {cap_name}: {} keys x {NKV} heads, {:.1} MB",
+                    nk, out.len() as f64 / 1e6);
             }
             ck_slots += 1;
         }

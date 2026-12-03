@@ -7429,3 +7429,24 @@ that is 1.13 GB; with dense 1.5 + experts 0.92 + head 0.25 the token is ~3.8 GB,
 40 tok/s at today's 153 GB/s and ~50 at 60%. The 3-seed 16K QA at 8/11/15/22% is running
 now (results/raw/sel-qa-sweep/); the docs say the QA gate was never swept.
 Raw: results/raw/kwriter/kwriter_basis.json, scripts/kwriter_probe.py.
+## Overnight Dec 3-4 - the equation, the card, and the three open terms [M]
+
+`tok/s = 320 GB/s * efficiency / bytes`. Last same-window measured token: **56-57 ms /
+17.0 tok/s at 8.70 GB/token** = 152.6 GB/s = 47.7% (results/raw/best/combined.*). The plan's
+sustained row is 78 ms / 12.8 and its cool row 67 / 14.45 at 8.35 GB; the spread is machine
+state, not code (plan-50 "Rules this night forced" 6). At 57 ms the largest term is **KV
+5.12 GB (attention ~24.5 ms)**, then **weights 2.811 GB (20.8 ms at the 135 GB/s cold
+ceiling)**, FFN control ~12, experts ~10.4, barriers ~7.1, dense ~11.9. 50 tok/s = 20 ms =
+**3.8 GB at 60%**, or the verify route: 1.9 GB/token at 140 GB/s = 13.4 ms before overhead,
+needs a <=52 ms k=4 pass at 2.59 tok/pass.
+
+Card: no `.gpu-owner-*` markers; one live job, the 16K sel sweep (f008 at the check), with the
+500K f022 speed run queued behind it. The 20-question 500K product QA at the 0.055 frac
+(0.581 GB read) is queued behind that - it is the real sparse gate, because the 16K failures
+were a forced-window regime mismatch (plan-50 "The sparse quality gate is
+context-dependent").
+
+Three CPU-only subagents launched on the plan's open largest terms: verify-pass exactness
+(206 argmax mismatches), PTQ routes B/C (2.811 -> 1.887 GB), and the cold weight-path MLP
+probe (135 -> >=170 GB/s). Closed items not re-run: score plane (fused QA 7-8/10), m=1
+residue, AM (negative), WHT (6/10), head list (exactness bound), P3 GEMV (slower).
