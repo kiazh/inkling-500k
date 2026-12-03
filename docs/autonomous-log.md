@@ -7125,3 +7125,12 @@ RDNA2/Vulkan. Transferable, ranked:
 4. Affine block format: low confidence, evidence only.
 Caveat: all repo performance numbers are short-context (<=512 prefill) and several are
 self-comparisons. Raw: results/raw/llm-asm/report.md.
+## Overnight (Dec 3-4) - 50%-density gather measured: 223.5 GB/s, the V-union is a real win [M]
+
+`attn-sparse gather --keys 500000` sweep (interleaved 160 B rows, sorted order):
+u=1.00 2.14 ms 299.7 GB/s; u=0.50 **1.43 ms 223.5 GB/s**; u=0.25 0.83 ms 193.6; u=0.11
+0.42 ms 173.5 (L2-resident, 72 MB < 96 MB IC); u=0.05 0.12 ms 265.8 (cache artifact).
+The 50% row (320 MB per visit, above the Infinity Cache) is a real DRAM rate. For the V-only
+union (K full 320 MB at ~299 + V half 160 MB at ~223): 1.07 + 0.72 = 1.79 ms/visit vs 2.14
+dense, -0.35 ms/visit x 8 = **-2.8 ms/token**. This supersedes the "50% may be a wash"
+assumption in docs/methodology-sweep-2.md. Raw: results/raw/v-union/gather-sweep.log.
