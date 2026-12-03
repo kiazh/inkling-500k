@@ -7188,3 +7188,15 @@ Pin (same window, 500K srv30, 64 tok, temp 0): sampled plan **64/64 ms, 15.0 tok
 docs/expert-pin.md 4 (-1.75 raw, ~-1.4 clean, zero-KL ids). The sampled plan is the better
 --plan for the 500K serve path; the 16K QA with it is running to confirm the placement is
 quality-neutral.
+## Overnight (Dec 3-4) - pin landed: QA 10/10, default fixture is the sampled plan; best token 57 ms / 16.7 tok/s [M]
+
+The sampled marginal pin is now the default `fixtures/serve-500k-expert-plan.txt` (the old plan
+is kept as `serve-500k-expert-plan-old.txt` for A/B). 16K q16d1 QA at the fixed seed with the
+sampled plan: **10/10**, identical to dense - the pin is placement-only and quality-neutral.
+Same-window 500K, 64 tok, temp 0:
+- dense + sampled pin: 64/64 ms = 15.0 tok/s, cold 11.12 MB/tok
+- dense + old pin:     64/66 ms = 14.6-14.9, cold 26.60 MB/tok
+- fast control + sampled pin: **57 ms = 16.7 tok/s**, cold 13.32 MB/tok
+  (fast + old was 56-59; the pin's ~1 ms is inside the fast-path noise)
+Best measured token is now 57 ms / 16.7 tok/s at the default 5.10 bank. Raw:
+results/raw/pin-500k/. The 50 path is still the 2-bit KV probe (running).
