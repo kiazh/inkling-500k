@@ -41,8 +41,9 @@ Inputs read: `docs/kv-precision.md`, `docs/kv-codec-trained.md`, `docs/ptq-build
    is concentrated: the top key carries 52.6% of the q2 output error energy and the
    top 8 carry 70.1% (`results/raw/oscar/run.log` §E) [M]. If the oracle hot set
    passes the 8.1% gate, this dominates every QAT arm on cost.
-4. **The 3-bit K+V writer QAT is the fallback with the highest single P(pass)**
-   (0.25 [S]) because the gap is only ~1 bit-equivalent: q3 11.94% vs q4 8.14% [M].
+4. **The 3-bit K+V writer QAT is the fallback with the highest P(pass) among the
+   K+V arms** (0.25 [S]) because the gap is only ~1 bit-equivalent: q3 11.94% vs
+   q4 8.14% [M].
    Cost 3-5 engineer-days + 1 GPU-day + 0.3-2 GB of activations. **Uniform 2-bit K+V
    QAT is a 1-2 month project with P 0.10-0.15 [S]; do not start it first.**
 
@@ -360,7 +361,7 @@ cache 1.02-1.28 GB, -1.3 to -1.5 GB VRAM.
 **Evidence.** Scalar is at the Gaussian rate-distortion bound (V recon 22.7% at 2
 bits/dim vs 25% bound; K scalar output 11.67%) [A/M]. OPQ 8x8 at 8 B gives 20.0-46.7% per-head
 reconstruction (selector sketch, `docs/kv-codec-trained.md` [M]); the dense VQ at
-12 B (1.5 bits/dim) collapses to 99.88% output error and shrinks attention entropy
+12 B (0.75 bits/dim) collapses to 99.88% output error and shrinks attention entropy
 7.10 -> 1.16 [M]. No dense VQ at 32 B (2 bits/dim) has been measured. The expected
 gain over scalar is the non-Gaussian residual, which WHT removes; the realistic
 reconstruction is 15-20%, output 10-15%, not 1%.
@@ -368,9 +369,12 @@ reconstruction is 15-20%, output 10-15%, not 1%.
 **First experiment.** Fixture: `results/raw/kv16-16k/dump`. Command shape:
 `python scripts/kv_qat_vq.py --dump results/raw/kv16-16k/dump --stages 4 --sub 8 --bits 8 --basis wht --out results/raw/kv-qat/vq-l5.npz`.
 Train a 4-stage residual OPQ 8x8 (32 B), evaluate the dense attention output on
-held-out queries. Gate: joint <=8.1%, margin loss <=1.7%. Cost: 2-4 CPU-hours (the OPQ
-K 8x8 training is 7.1 CPU-min for 0.39M params, `docs/kv-codec-trained.md` [M]); then
-a new decode kernel (4 LUTs/key) is 1-2 engineer-weeks.
+held-out queries. Gate: joint <=8.1%, margin loss <=1.7%.
+
+**Cost.** 2-4 CPU-hours to train and evaluate the 4-stage codebook (the OPQ 8x8 K
+training is 7.1 CPU-min for 0.39M params, `docs/kv-codec-trained.md` [M]); 1-2
+engineer-weeks for the decode kernel (4 LUTs/key); 15 min GPU for QA. Training data:
+the 16K dump only (no fine-tuning).
 
 **Failure mode.** Codebook collapse; the rate-distortion bound; the decode cost (4
 LUTs/key, 32 B/key scan) eats the bandwidth win; 2 bits/dim is 32 B/tensor, so the
@@ -448,8 +452,9 @@ published result says the channel boost is the mechanism that closes 2-bit; our 
 outlier row is the local confirmation. The V boost has not been measured; the oscar
 V mixed rows improve only 11.56 -> 11.25% at +2 B, so the V channels may be diffuse.
 
-**First experiment (CPU).** Extend `scripts/oscar_probe.py` with a per-channel boost:
-rank channels by (a) query energy, (b) residual energy, (c) kurtosis; keep the top-m
+**First experiment (CPU).** Fixture: `results/raw/kv16-16k/dump`. Command shape:
+`python scripts/kv_qat_chanboost.py --dump results/raw/kv16-16k/dump --bits 2 --boost 4 --m 8,16,32 --rank query,residual,kurt --sides k,v,both --out results/raw/kv-qat/chanboost-l5.csv`.
+Rank channels by (a) query energy, (b) residual energy, (c) kurtosis; keep the top-m
 at 4-bit, base 2-bit; sweep m=8/16/32 and K-only/V-only/both. Gate: joint <=8.1%,
 margin <=1.7%. If only K passes, the arm is the K q2 outlier + V q4 at 117 B (11.0%
 joint, already measured [M]) - not enough; the V boost must work.
@@ -486,10 +491,10 @@ measurement.
 | - | **dense q2/q3 QA control** | - | 64-96 | - | - | - | 3-5 eng-d + 15 min GPU | QA 3 seeds |
 
 The top four are within the P uncertainty of each other. Choose by **cost and
-mechanism**: (f), (d+c) and (a+) are CPU-only; (c) 3-bit has the highest single P but
-needs a GPU-day and 3-5 engineer-days. The dense q2/q3 QA control is not an arm; it is
-the measurement that would validate or kill the 1% budget premise, and it should run
-as soon as the engine has a q2/q3 container.
+mechanism**: (f), (d+c) and (a+) are CPU-only; (c) 3-bit has a high P (0.25) but needs
+a GPU-day and 3-5 engineer-days. The dense q2/q3 QA control is not an arm; it is the
+measurement that would validate or kill the 1% budget premise, and it should run as
+soon as the engine has a q2/q3 container.
 
 ---
 
@@ -617,7 +622,8 @@ is a different track, not a KV-QAT result.
   V-only WHT, q4K/q2V 16.92%.
 - `results/raw/sel-qa-sweep/` - dense 10/10, f=0.08 8/10, f=0.11 7/10, f=0.15 8/10.
 - `docs/autonomous-log.md:6770` - 3-seed dense 24/30, selector 20/30; the gate
-  `>=27/30 and within 2`.
+  `>=27/30 and within 2`. Raw transcripts: `results/raw/sel-fit/mixture/qa3/`
+  (`s*-dense.score.txt`, `s*-sel-ans.score.txt`).
 - `results/raw/sel-fit/qdump-16k-q16d1.bin` - 8 slots, 3,863 tokens, 11,589 rows per
   KV head, layer 5; the answer-regime query set.
 - `docs/kv-sparse-engine.md` §9.2-9.3 - query covariance spectrum, document vs
