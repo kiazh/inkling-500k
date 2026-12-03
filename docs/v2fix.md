@@ -85,8 +85,8 @@ idx 5/11/17/23 -> **s29/s35/s41/s47 are never allocated and never read**.
 So the save side wrote 20 pass files (plus the 24 layer files and sh11/sh17),
 and the load side should read the same 20. The old serve did: its
 `chain.slots[17]` was `None`. The failing serve had `slots[17] = Some`, i.e. it
-was built from a different slot allocation than the prefill. That is the skew;
-the file set is not the problem (`slots.txt` proves q16d3 == q16d4).
+was built from a different slot allocation than the prefill. That is the skew
+[P]; the file set is not the problem (`slots.txt` proves q16d3 == q16d4).
 
 The fix removes the dependence on `Option<SlotState>`:
 
