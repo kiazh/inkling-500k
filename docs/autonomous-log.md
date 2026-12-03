@@ -7172,3 +7172,19 @@ The important finding: the **measured marginal pin cuts cold from 27.3 to 9.95 M
 (-1.4 ms, identical answer ids) and has not landed**. After it the CPU track is worth only
 0.5-1.1 ms. The handoff must be a vkCmdWaitEvents in one submission (a naive per-visit
 submit+wait costs 1.4 ms plus a 3.9 ms/visit drain). Raw: results/raw/cpu-offload/report.md.
+## Overnight (Dec 3-4) - V-union is a tie at the cold 50.8% rate; the pin is the real (small) win [M]
+
+V-union correction (results/raw/v-union/report.md, gather-508.log): the cold 50.8% read is
+**1.98 ms / 325.1 MB = 164.5 GB/s** (one index per visit, 8 different sets, 3.4x the 96 MB IC).
+The 1.43 ms / 223.5 GB/s row is the repeated-index warm case and is not the token loop.
+At 164.5 GB/s the scheme is a **tie**: 20.30 vs 20.32 ms with the f16 score plane; +1.4 ms with
+f32; K-dense + V-11 is 14.86 ms (-5.4), and the existing pq-sparse 11% path is ~9-11 ms (but
+fails QA). Bytes with the f16 score plane are **3.87 GB**, not 3.49 (the selector is omitted).
+Exact+tail (the quality candidate) is still unmeasured; projection p99 ~2.5 / worst ~3.9 [P].
+The V-union is a quality option, not the 50 path.
+
+Pin (same window, 500K srv30, 64 tok, temp 0): sampled plan **64/64 ms, 15.0 tok/s, cold
+11.12 MB/tok**; old plan **64/66 ms, 14.6-14.9, cold 26.60 MB/tok**. -1 to -1.4 ms, matching
+docs/expert-pin.md 4 (-1.75 raw, ~-1.4 clean, zero-KL ids). The sampled plan is the better
+--plan for the 500K serve path; the 16K QA with it is running to confirm the placement is
+quality-neutral.

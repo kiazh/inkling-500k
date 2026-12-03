@@ -1,0 +1,22 @@
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+geometry: 500000 keys x 8 KV heads x 80 B = 320.0 MB per tensor; 254000 selected/head (50.80%), 325.1 MB of K+V per visit
+upload 960.0 MB in 0.7 s
+  stream    one visit dense (640.0 MB):   2.04 ms   314.0 GB/s
+  arm                           ms GB/s used GB/s fetch bytes/row
+  separate  u=1.00              2.14    298.7    358.4     160
+  interleave u=1.00             2.13    300.8    300.8     160
+  separate  u=0.50              1.76    182.1    218.5     160
+  interleave u=0.50             1.43    224.3    224.3     160
+  separate  u=0.25              1.12    142.8    171.4     160
+  interleave u=0.25             0.85    187.6    187.6     160
+  separate  u=0.11              0.62    117.0    140.4     160
+  interleave u=0.11             0.43    168.8    168.8     160
+  separate  u=0.05              0.20    161.6    193.9     160
+  interleave u=0.05             0.15    208.6    208.6     160
+  uniform   11.34%: separate  2.58 ms (126.0 GB/s) | interleaved cold  1.98 ms (164.5 GB/s, first 2.10) warm  1.97 ms (165.2 GB/s) | row-thread  1.49 ms (218.5 GB/s) | +staging write  3.67 ms (177.1 GB/s r+w)

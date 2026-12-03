@@ -1,0 +1,60 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500125, decode 64 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.7 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 3 s
+  bank: 8 / 24 layers, host store 0.81 GB, 4 s
+  bank: 12 / 24 layers, host store 1.51 GB, 7 s
+  bank: 16 / 24 layers, host store 2.07 GB, 8 s
+  bank: 20 / 24 layers, host store 3.16 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 13 s
+  bank ready: 4.00 GB host store written, 13 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 15.5 s, allocated 13.11 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500125, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.8 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  allocated 13.11 GB total; host store 4.00 GB; device-local ~9.11 GB
+
+== q1/3 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 23 tok: TTFT 1639 ms, first answer tok 371
+  decode 10/64: 64.3 ms, rec 1.3 ms, 14.67 tok/s mean, cold 39.1 MB/tok
+  decode 42/64: 63.4 ms, rec 1.5 ms, 14.83 tok/s mean, cold 26.1 MB/tok
+  decode 63/64: 64.1 ms, rec 1.4 ms, 14.87 tok/s mean, cold 22.2 MB/tok
+  answer 64 tok (63 decode after the first) in 4.24 s = 14.86 tok/s; p50 64 ms p95 66 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 32634 misses 774 evictions 166 cold 1942.88 MB (22.08 MB/tok)
+  cache (answer path, 65 forwards): hits 24612 misses 348 evictions 166 cold 871.41 MB (13.41 MB/tok, hit 98.61%)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=62
+  question prefill 34 tok: TTFT 2325 ms, first answer tok 371
+  decode 31/64: 64.0 ms, rec 1.4 ms, 14.98 tok/s mean, cold 16.6 MB/tok
+  decode 63/64: 63.9 ms, rec 1.4 ms, 15.05 tok/s mean, cold 12.4 MB/tok
+  answer 64 tok (63 decode after the first) in 4.19 s = 15.05 tok/s; p50 64 ms p95 65 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 37159 misses 473 evictions 457 cold 1213.22 MB (12.25 MB/tok)
+  cache (answer path, 65 forwards): hits 24813 misses 147 evictions 144 cold 381.96 MB (5.88 MB/tok, hit 99.41%)
+
+== q3/3 q_summary: Summarize the central events of the novel. (26 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 26 tok: TTFT 1772 ms, first answer tok 371
+  decode 7/64: 65.5 ms, rec 1.4 ms, 14.78 tok/s mean, cold 20.9 MB/tok
+  decode 39/64: 64.1 ms, rec 1.4 ms, 14.94 tok/s mean, cold 16.3 MB/tok
+  decode 63/64: 63.5 ms, rec 1.4 ms, 14.98 tok/s mean, cold 14.0 MB/tok
+  answer 64 tok (63 decode after the first) in 4.21 s = 14.98 tok/s; p50 64 ms p95 66 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 34068 misses 492 evictions 492 cold 1261.74 MB (13.87 MB/tok)
+  cache (answer path, 65 forwards): hits 24675 misses 285 evictions 285 cold 722.53 MB (11.12 MB/tok, hit 98.86%)
+transcript: ..\results\raw\pin-500k\sampled.md
