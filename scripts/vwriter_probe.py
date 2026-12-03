@@ -139,7 +139,10 @@ def fit_levels_lloyd(X, nlev, iters=10, sub=4):
     qs = (np.arange(nlev) + 0.5) / nlev
     L = np.quantile(Xs, qs, axis=0).T.copy()
     for _ in range(iters):
-        k = np.abs(Xs[:, :, None] - L[None, :, :]).argmin(2)
+        k = np.empty(Xs.shape, np.int8)
+        for i in range(0, Xs.shape[0], 2048):
+            k[i:i + 2048] = np.abs(Xs[i:i + 2048, :, None]
+                                   - L[None, :, :]).argmin(2)
         for c in range(nlev):
             m = k == c
             cnt = m.sum(0)
@@ -155,7 +158,11 @@ def norm_levels(L):
 
 
 def code_of(X, L):
-    return np.abs(X[:, :, None] - L[None, :, :]).argmin(2).astype(np.int8)
+    out = np.empty(X.shape, np.int8)
+    for i in range(0, X.shape[0], 2048):
+        out[i:i + 2048] = np.abs(X[i:i + 2048, :, None]
+                                 - L[None, :, :]).argmin(2)
+    return out
 
 
 def u_of(c, Ln):
@@ -164,12 +171,12 @@ def u_of(c, Ln):
 
 # ------------------------------------------------------------------- decoder
 def fit_dec_key(U, V, s=None):
-    """weighted per-key least squares: Vhat = theta[0] + U theta[1:]."""
+    """weighted per-key least squares: Vhat = theta[0] + U theta[1:].
+    Normal equations (16160 rows x 129 cols, well conditioned, 17 MB)."""
     X = np.concatenate([np.ones((U.shape[0], 1)), U], 1)
     w = np.ones(U.shape[0]) if s is None else s
-    w = w * (len(w) / w.sum())
-    sw = np.sqrt(w)[:, None]
-    return np.linalg.lstsq(X * sw, V * sw, rcond=None)[0]
+    Xw = X * w[:, None]
+    return np.linalg.solve(X.T @ Xw, Xw.T @ V)
 
 
 def fit_dec_anchor(U, V, Wq, O, nrm, mu, th_key):
@@ -223,6 +230,7 @@ def main():
     ap.add_argument("--bits", default="2")
     ap.add_argument("--boost", default="1,2")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--cfg", default="", help="skip CV: basis:profile:mu, e.g. WHT:w1:0.1")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()
@@ -249,6 +257,7 @@ def main():
     Vq2b = np.stack([q_blk32(d["V"][h], 2) for h in range(NKV)])
 
     P = {h: pack(d, W, h) for h in range(NKV)}
+    del W                       # pack() keeps the per-head rows it needs
     BASES = {"native": {h: np.eye(NQ) for h in range(NKV)},
              "WHT": {h: wht_R(h + 1) for h in range(NKV)},
              "V-PCA": {h: pca_R(d["V"][h])[0] for h in range(NKV)}}
@@ -282,8 +291,12 @@ def main():
 
     # =============================================== A. controls
     print("\n== A. controls (K exact, V-only); q4 6.153% / 12.1% recon ==")
-    rec("V q4 blk32 (engine)", "control", 72.0, errs_of(Vq4), "must reproduce 6.153")
-    rec("V q2 blk32 (engine)", "control", 40.0, errs_of(Vq2b), "must reproduce 29.132")
+    t5 = [err_top(Vq4[h], P[h]) for h in range(NKV)]
+    rec("V q4 blk32 (engine)", "control", 72.0, errs_of(Vq4), "must reproduce 6.153",
+        np.concatenate(t5))
+    t5 = [err_top(Vq2b[h], P[h]) for h in range(NKV)]
+    rec("V q2 blk32 (engine)", "control", 40.0, errs_of(Vq2b), "must reproduce 29.132",
+        np.concatenate(t5))
 
     CB = {}
     for tag, R in BASES.items():
@@ -320,49 +333,72 @@ def main():
     if args.quick:
         PROFILES = ["uniform", "w1", "top5"]
         MUS = [1e-3, 1e-2, 1e-1, 1.0]
-    S = {}
-    # per-head profiles (the weight profile is per head: its own W rows)
-    SP = {}
-    for tag in ("native", "WHT"):
-        for p in PROFILES:
-            for f in range(4):
-                tr = folds[(f + 1) % 4] | folds[(f + 2) % 4] | folds[(f + 3) % 4]
-                for h in range(NKV):
-                    SP[(tag, p, f, h)] = key_weights(P[h], rows_of(tr), p)
-
-    CODES = {}
-    for tag in ("native", "WHT"):
-        for h in range(NKV):
-            Ln = norm_levels(CB[(tag, 2, h)])
-            CODES[(tag, 2, h)] = (code_of(d["V"][h] @ BASES[tag][h].T, CB[(tag, 2, h)]), Ln)
-
+    bestcfg = {}
     cv = {}
-    for tag in ("native", "WHT"):
-        for p in PROFILES:
-            for mu in MUS:
-                per_fold = []
+    if args.cfg:
+        for part in args.cfg.split(","):
+            b, p, mu = part.split(":")
+            bestcfg[b] = (b, p, float(mu))
+        print("   skipped (--cfg): " + "  ".join(
+            f"{t} {bestcfg[t][1]} mu={bestcfg[t][2]:g}" for t in bestcfg))
+        PROFILES = sorted({c[1] for c in bestcfg.values()})
+        MUS = sorted({c[2] for c in bestcfg.values()})
+    else:
+        # per-head profiles (the weight profile is per head: its own W rows)
+        SP = {}
+        for tag in ("native", "WHT"):
+            for p in PROFILES:
                 for f in range(4):
                     tr = folds[(f + 1) % 4] | folds[(f + 2) % 4] | folds[(f + 3) % 4]
-                    te = folds[f]
-                    acc = []
                     for h in range(NKV):
-                        c, Ln = CODES[(tag, 2, h)]
-                        U = u_of(c, Ln)
-                        tk = fit_dec_key(U, d["V"][h], SP[(tag, p, f, h)])
-                        th = fit_dec_anchor(U, d["V"][h], P[h]["Wq"][rows_of(tr)],
-                                            P[h]["O"][rows_of(tr)],
-                                            P[h]["nrm"][rows_of(tr)], mu, tk)
-                        acc.append(err_vhat(vhat_of(th, U), P[h])[rows_of(te)])
-                    per_fold.append(100.0 * np.concatenate(acc).mean())
-                cv[(tag, p, mu)] = float(np.mean(per_fold))
-            line = " ".join(f"mu{mu:g}:{cv[(tag,p,mu)]:6.3f}" for mu in MUS)
-            print(f"   {tag:<6} {p:<8} {line}")
-    bestcfg = {}
-    for tag in ("native", "WHT"):
-        keys = [k for k in cv if k[0] == tag]
-        bestcfg[tag] = min(keys, key=lambda k: cv[k])
-        print(f"   chosen {tag}: profile {bestcfg[tag][1]} mu {bestcfg[tag][2]:g} "
-              f"CV {cv[bestcfg[tag]]:.3f}%")
+                        SP[(tag, p, f, h)] = key_weights(P[h], rows_of(tr), p)
+
+        CODES = {}
+        for tag in ("native", "WHT"):
+            for h in range(NKV):
+                Ln = norm_levels(CB[(tag, 2, h)])
+                CODES[(tag, 2, h)] = (code_of(d["V"][h] @ BASES[tag][h].T,
+                                              CB[(tag, 2, h)]), Ln)
+
+        for tag in ("native", "WHT"):
+            for p in PROFILES:
+                for mu in MUS:
+                    per_fold = []
+                    for f in range(4):
+                        tr = folds[(f + 1) % 4] | folds[(f + 2) % 4] | folds[(f + 3) % 4]
+                        te = folds[f]
+                        acc = []
+                        for h in range(NKV):
+                            c, Ln = CODES[(tag, 2, h)]
+                            U = u_of(c, Ln)
+                            tk = fit_dec_key(U, d["V"][h], SP[(tag, p, f, h)])
+                            th = fit_dec_anchor(U, d["V"][h], P[h]["Wq"][rows_of(tr)],
+                                                P[h]["O"][rows_of(tr)],
+                                                P[h]["nrm"][rows_of(tr)], mu, tk)
+                            acc.append(err_vhat(vhat_of(th, U), P[h])[rows_of(te)])
+                        per_fold.append(100.0 * np.concatenate(acc).mean())
+                    cv[(tag, p, mu)] = float(np.mean(per_fold))
+                line = " ".join(f"mu{mu:g}:{cv[(tag,p,mu)]:6.3f}" for mu in MUS)
+                print(f"   {tag:<6} {p:<8} {line}")
+        for tag in ("native", "WHT"):
+            keys = [k for k in cv if k[0] == tag]
+            bestcfg[tag] = min(keys, key=lambda k: cv[k])
+            print(f"   chosen {tag}: profile {bestcfg[tag][1]} mu {bestcfg[tag][2]:g} "
+                  f"CV {cv[bestcfg[tag]]:.3f}%")
+        CODES = {}
+        for tag in ("native", "WHT"):
+            for h in range(NKV):
+                Ln = norm_levels(CB[(tag, 2, h)])
+                CODES[(tag, 2, h)] = (code_of(d["V"][h] @ BASES[tag][h].T,
+                                              CB[(tag, 2, h)]), Ln)
+
+    if not cv:
+        CODES = {}
+        for tag in ("native", "WHT"):
+            for h in range(NKV):
+                Ln = norm_levels(CB[(tag, 2, h)])
+                CODES[(tag, 2, h)] = (code_of(d["V"][h] @ BASES[tag][h].T,
+                                              CB[(tag, 2, h)]), Ln)
 
     # =============================================== C. weighted 2-bit fit
     print("\n== C. 2-bit attention-weighted decoder + lattice encoder (odd test) ==")
@@ -422,6 +458,7 @@ def main():
 
     # =============================================== E. channel boost
     print("\n== E. query-weighted channel boost: 2-bit base + residual plane ==")
+    VB = {}
     for nb in boost_bits:
         for m in (8, 16, 32, 64):
             Vs, top5 = {}, []
@@ -455,6 +492,40 @@ def main():
             vb = NQ * 2 / 8.0 + NQ * 8.0 / d["nmax"] + m * nb / 8.0
             rec(f"V q2 boost {nb}bit m={m} (WHT)", "channel boost", vb,
                 errs_of(Vs), f"+{m*nb/8:.1f} B over 32.06", np.concatenate(top5))
+            VB[(nb, m)] = Vs
+
+    # =============================================== E2. per-head 2/3-bit allocation
+    print("\n== E2. per-head bit allocation at a fixed total (weighted decoder + cd) ==")
+    for h in range(NKV):
+        if ("WHT", 3, h) not in CB:
+            CB[("WHT", 3, h)] = fit_levels_lloyd(
+                d["V"][h] @ BASES["WHT"][h].T, 8)
+    for alloc in ([2, 3, 2, 3, 2, 2, 2, 2], [3, 3, 2, 3, 3, 2, 2, 2]):
+        _, prof, mu = bestcfg["WHT"]
+        Vs, top5 = {}, []
+        for h in range(NKV):
+            bits = alloc[h]
+            V = d["V"][h]
+            L = CB[("WHT", bits, h)]
+            Ln = norm_levels(L)
+            c = code_of(V @ BASES["WHT"][h].T, L)
+            s = key_weights(P[h], rm_even, prof)
+            for _ in range(args.rounds):
+                U = u_of(c, Ln)
+                tk = fit_dec_key(U, V, s)
+                th = fit_dec_anchor(U, V, P[h]["Wq"][rm_even], P[h]["O"][rm_even],
+                                    P[h]["nrm"][rm_even], mu, tk)
+                c = encode_cd(V, th, c, Ln, args.sweeps)
+            U = u_of(c, Ln)
+            tk = fit_dec_key(U, V, s)
+            th = fit_dec_anchor(U, V, P[h]["Wq"][rm_even], P[h]["O"][rm_even],
+                                P[h]["nrm"][rm_even], mu, tk)
+            Vs[h] = vhat_of(th, U)
+            top5.append(err_top(Vs[h], P[h]))
+        vb = sum(a * NQ / 8.0 for a in alloc) / NKV + NQ * 8.0 / d["nmax"]
+        rec(f"V alloc {''.join(map(str,alloc))} (avg {np.mean(alloc):.2f} bit)",
+            "per-head alloc", vb, errs_of(Vs), "2/3-bit mix", np.concatenate(top5))
+        VB[("alloc", tuple(alloc))] = Vs
 
     # =============================================== F. per-head
     print("\n== F. per-head, best weighted 2-bit arm ==")
@@ -486,6 +557,16 @@ def main():
         joint(f"2-bit weighted {tag}", np.stack([Vs2[tag][h] for h in range(NKV)]))
     for bits in bits_list[1:]:
         joint(f"{bits}-bit weighted", np.stack([Vs2[("lat", bits)][h] for h in range(NKV)]))
+    for key in [("alloc", (2, 3, 2, 3, 2, 2, 2, 2)),
+                ("alloc", (3, 3, 2, 3, 3, 2, 2, 2))]:
+        if key in VB:
+            joint(f"alloc {''.join(map(str,key[1]))}",
+                  np.stack([VB[key][h] for h in range(NKV)]))
+    for nb in boost_bits:
+        for m in (32, 64):
+            if (nb, m) in VB:
+                joint(f"q2+{nb}bit m={m}",
+                      np.stack([VB[(nb, m)][h] for h in range(NKV)]))
 
     # =============================================== H. diagnostics
     print("\n== H. diagnostics (2-bit WHT) ==")
