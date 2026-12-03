@@ -6334,6 +6334,38 @@ The union diff and the spec stage are queued behind the PTQ PPL with a RAM
 guard (phys >= 8 GB, no llama process); running either concurrently put the box
 at 0.5 GB physical, which is how the last two server crashes happened.
 
+## 01:45 (Dec 3) - the first divergence is the INPUT rows, not attention; the union is 17/17 [M]
+
+The queued diagnostics ran. The stage output is decisive:
+
+```
+stage visit 0 collapse (rows 1..3 vs row 0): dnorm/1 0.0e0 dnorm/2 0.0e0
+  dnorm/3 0.0e0 dattn/1 4.7e0 dattn/2 5.1e0 dattn/3 5.1e0 prev/1 5.6e0 ...
+FIRST DIVERGENCE: visit 0 (layer 0 pass 0) dnorm row 1 max_abs 1.257e1 vs m=1
+pass p50 457.5 ms; history repair p50 1.20 ms
+expert cache/pass: cold 177.3 MB (177.3 MB/pass)
+```
+
+Two facts: the four m=4 rows are **identical to each other** (`dnorm/1..3 vs
+row 0 = 0`) but all wrong vs m=1 (12.57), so the spec-mode input staging for
+the four rows is wrong for all rows, not row-specific (embedding row index,
+norm row base, or the mask/anchor path). The attention is not collapsed
+(`dattn/1..3` differ by 4.7-5.1). The first divergence is *before* attention.
+
+The pass cost is confirmed: **cold 177.3 MB/pass** - the per-row expert
+schedule thrashes the 26-slot tail, exactly B's hypothesis; the history repair
+is only 1.20 ms and is not the 443 ms.
+
+The union, after A's gate fix, is **17/17 visits differ** (bits 9216, max_abs
+3.25-5.07; v42 nonfinite union 9040). The earlier "16/17 exact" was the
+corrupted reference. Caveat: the union gate compares union vs per-row on the
+same (currently wrong) input rows, so the 3-5 max_abs may be inherited; A is
+distinguishing gate contamination from a real mapping error by dumping both
+schedules offline.
+
+Both bugs are independent: the input staging (B) and the union mapping (A).
+Neither is attention.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
