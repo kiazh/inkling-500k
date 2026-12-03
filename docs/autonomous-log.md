@@ -7668,3 +7668,17 @@ Bytes at 500K (5.12 GB per 144 B): 88.258 -> 3.138 GB (-1.982), 96.312 -> 3.424 
 measured 153 GB/s**, i.e. ~20 tok/s on the measured 57 ms token, before any weight/verify change.
 Packing spec: docs/kwriter.md 5. Next literature: QJL/RaBitQ unbiased inner-product sketch
 (1-bit JL on the top-32 query dims, +4 B) -> 92 B cell; gate K-only p99 <=20 at 52 B.
+## Overnight wake 3 - equation and the KV passing cell [M]
+
+`tok/s = 320 * eff / bytes`. Measured 56-57 ms / 17.0 tok/s at 8.70 GB = 152.6 GB/s = **47.7%**.
+Largest term **KV 5.12 GB -> attention ~24.5 ms**; weights 11-13 ms (L68/L80 bench pending);
+FFN control ~12, experts ~10.4, dense ~11.9, barriers ~7.1.
+
+New measured KV basis: **K q4 + V per-head 40.063 B = 112.063 B/key** passes all three dump
+terms (6.179 / 21.20 / 41.74); 500K bytes 5.12 -> **3.984 GB (-1.136 GB)**, i.e. **-7.4 ms at the
+measured 153 GB/s -> ~20 tok/s [P]** on the same token, once the dense V 40 B container exists.
+K variable-rate 48/56/60 B fails p99 (28.5-29.2 vs 21.37); QJL/RaBitQ at 92 B is in flight.
+
+Card: `srv31` prefill chunk 19 (~50 min); 20Q dense QA, ffn-r4 real bench, merged build, G1-G4
+queued behind it; no `.gpu-owner-*` markers; no other GPU process.
+Agents: D Q/K cap audit, K-writer QJL 92 B, V40 dense container pack/design (new). A/C/B done.
