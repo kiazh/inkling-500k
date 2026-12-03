@@ -7342,3 +7342,15 @@ per-query index.
   allocation could shave the tail.
 Next: the attention-weighted fit (running) and the 16K QA of the V-2-bit/49.8 B candidates.
 The bytes: K 72 + V 32 = 104 B/key -> the KV read 5.12 -> 3.58 GB (-1.54 GB).
+## Overnight (Dec 3-4) - V-49.8 B container builds and reproduces the probe; post-hoc q4 conversion is a regression [M]
+
+The build subagent's engine work (serve-500k.rs +303, prefill-chain.rs +55, six attn_*_v3 shaders,
+v3-test/v3-convert bins) compiles clean (`cargo build --release`, 24 s). `v3-test` now reproduces
+the probe after the harness fix: q4 control restored; exact-fit/f16 V container **JOINT mean
+7.0435% / cos 0.9964591 / p90 13.748 / p99 21.370 / worst 45.578 (62,11)** vs the probe
+7.042 / 21.363 / 45.619; V-only 4.822%; fold gate cos 1.0, max|d| 2.28e-4.
+Caveat (from v3-convert.rs): a **post-hoc** conversion of the existing q4 checkpoint measures
+9.9564 / p99 23.035 / worst 43.964 - a regression. The 7.042 arm needs the pre-quantisation f32
+V written by the v3 append kernel at prefill time. So the 16K QA must run on a fresh v3 prefill,
+not the q16d1 q4 conversion (9.956). The worst gate still fails at the V-exact floor (K artifact);
+the QA is the real gate.

@@ -1,0 +1,58 @@
+dump il=5 nt=96 n_kv_tensor=16384 nmax=16160 scale=0.0883883461
+mask contiguous prefix: yes   idx range 0..1024
+dense reference: rms|out| 1.0000  [14.9s]
+q4 joint: mean 12.5683%  cos 0.9917747  p90 18.230  p99 18.240  worst 18.243 (t42,h20)
+  (published 8.1395 / 0.9966217 / 13.291 / 21.374 / 42.990 (62,11))
+container: 48 B codes/row (32 base + 16 plane), 35360 B side/head; key planes 808 keys/head (exact), 16160 (q4-cal)
+  pack/unpack round-trip decode max|d| = 0.00e0
+  bytes/key/head at 500114 keys: 49.800 (codes+list), 49.871 incl side
+  bytes/key/head at 16160 keys: 49.800 (codes+list), 51.988 incl side
+
+exact-fit / exact (probe arm)
+  V only : mean 13.532%  p99 14.071  worst 14.132 (t45,h1)
+  JOINT  : mean 13.5320%  cos 0.9910082  p90 13.730  p99 14.071  worst 14.132 (t45,h1)
+  gate vs q4: mean FAIL  p99 PASS  worst PASS
+  (t62,h11): V-only 13.393%  joint 13.393%
+
+q4-fit / q4 (post-hoc converter)
+  V only : mean 17.991%  p99 21.221  worst 21.479 (t45,h1)
+  JOINT  : mean 17.9907%  cos 0.9839159  p90 21.007  p99 21.221  worst 21.479 (t45,h1)
+  gate vs q4: mean FAIL  p99 FAIL  worst FAIL
+  (t62,h11): V-only 17.114%  joint 17.114%
+
+q4-calibrated / exact write
+  V only : mean 23.989%  p99 25.120  worst 25.122 (t0,h1)
+  JOINT  : mean 23.9893%  cos 0.9718238  p90 25.117  p99 25.120  worst 25.122 (t0,h1)
+  gate vs q4: mean FAIL  p99 FAIL  worst FAIL
+  (t62,h11): V-only 24.784%  joint 24.784%
+
+exact-fit / f16 tables (engine)
+  V only : mean 13.523%  p99 14.064  worst 14.125 (t45,h1)
+  JOINT  : mean 13.5233%  cos 0.9910452  p90 13.720  p99 14.064  worst 14.125 (t45,h1)
+  gate vs q4: mean FAIL  p99 PASS  worst PASS
+  (t62,h11): V-only 13.380%  joint 13.380%
+
+V dequant relative Frobenius error vs exact V (unrotated):
+  q4 (72 B)          0.1286
+  v3 exact-fit       0.1378
+  v3 q4-fit          0.1828
+  v3 q4-cal/exact    0.2401
+
+per-key V dequant rel error (unrotated, ||vhat-v|| / ||v||):
+  key       q4      v3exact   q4fit
+      0   0.1286    0.0000    0.1286
+      1   0.1286    0.0000    0.1286
+      2   0.1286    0.0000    0.1286
+      3   0.1286    0.0000    0.1286
+     11   0.1286    0.0000    0.1286
+   4907   0.1286    0.1414    0.1852
+   9979   0.1286    0.1414    0.1852
+  14504   0.1286    0.1414    0.1852
+  16000   0.1286    0.1414    0.1852
+  16107   0.1286    0.1414    0.1852
+  worst v3 keys: [(0.14138654901659362, 808), (0.14138654901659362, 809), (0.14138654901659362, 810), (0.14138654901659362, 811), (0.14138654901659362, 812)]
+
+fold gate: cos 1.000000000000  max|d| 0.00e0
+
+wall 80.9 s
+wrote ../results/raw/v3-build\v3-test.log

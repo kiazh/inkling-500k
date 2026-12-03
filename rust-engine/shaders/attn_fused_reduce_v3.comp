@@ -1,0 +1,47 @@
+#version 450
+
+// Fused reduce (V3): combine (max, sumexp, V partial) chunks, add the sink,
+// normalise, then un-rotate o[c] = sum_d o_rot[d] * R[d][c].
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer P { float part[]; };
+layout(binding = 1) readonly buffer C { float cst[]; };
+layout(binding = 2) readonly buffer K { float sink[]; };
+layout(binding = 3) writeonly buffer O { float outv[]; };
+layout(binding = 4) readonly buffer D { uint sd[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_chunks;
+    uint n_kv_heads;
+    uint hd;
+} p;
+
+shared float rot[128];
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint d = gl_LocalInvocationID.x;
+    uint kv = h / 3u;
+    uint j = h % 3u;
+    uint cb = (kv * p.n_chunks) * 6u + j * 2u;
+    float m = sink[h];
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        m = max(m, cst[cb + c * 6u]);
+    }
+    float sum = exp(sink[h] - m);
+    float a = 0.0;
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        float w = exp(cst[cb + c * 6u] - m);
+        sum += cst[cb + c * 6u + 1u] * w;
+        a += part[((kv * p.n_chunks + c) * 3u + j) * p.hd + d] * w;
+    }
+    rot[d] = a / sum;
+    barrier();
+    uint rb = kv * 8840u;
+    float o = 0.0;
+    for (uint e = 0u; e < 128u; ++e) {
+        vec2 r = unpackHalf2x16(sd[rb + e * 64u + d / 2u]);
+        o += rot[e] * (((d & 1u) == 0u) ? r.x : r.y);
+    }
+    outv[h * p.hd + d] = o;
+}
