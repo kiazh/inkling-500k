@@ -1,0 +1,11 @@
+== glslc -O, 2026-12-03T11:35:52.5890208-05:00 ==
+spec_union_pick.comp -> spec_union_pick.spv ok; spirv-val 0 
+spec_union_gather.comp -> spec_union_gather.spv ok; spirv-val 0 
+spec_union_situ.comp -> spec_union_situ.spv ok; spirv-val 0 
+spec_union_wsum.comp -> spec_union_wsum.spv ok; spirv-val 0 
+spec_gu_r4.comp -DGU_T=16 -> spec_gu_r4_16.spv ok; spirv-val 0 
+spec_gu_r4.comp -DGU_T=17 -> spec_gu_r4_17.spv ok; spirv-val 0 
+spec_gu_r4.comp -DGU_T=19 -> spec_gu_r4_19.spv ok; spirv-val 0 
+spec_gu_r4.comp -DGU_T=22 -> spec_gu_r4_22.spv ok; spirv-val 0 
+spec_dn_r4.comp -DDN_T=42 -> spec_dn_r4_42.spv ok; spirv-val 0 
+spec_dn_r4.comp -DDN_T=40 -> spec_dn_r4_40.spv ok; spirv-val 0 

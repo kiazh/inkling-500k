@@ -1,0 +1,18 @@
+k=4 verify pass: dispatch count, static [A] from the code and [M] from exact4b.log
+
+measured total (exact4b.log:358): dispatch 3560, barrier 2995, copy 1878
+
+expert block, current record_experts4 (serve-500k.rs):
+  per row: slot 1 + gather_gu 1 + gather_dn 1 + gu 1 + situ 1 + dn 1 + wsum 1 = 7
+  x 4 rows = 28 per visit; x 48 visits = 1344
+expert block, union record_experts_union:
+  pick 1 + gather 1 + gu 1 + situ 1 + dn 1 + wsum 1 = 6 per visit; x 48 = 288
+  saving 22/visit = 1056 -> 3560 - 1056 = 2504
+
+control block (record_ctrl_v4: msg, pair, down_cur, down_msg, add, gain, forget, apply = 8):
+  j=0,1,2 for pass>0 (32 visits) + j=3 ffnctrl for pass>0 (32 visits) = 4 x 8 x 32 = 1024
+remaining non-expert (all other stages): 3560 - 1344 - 1024 = 1192
+  (attention 72, prelude ~950, post/router/mix/ffnpost ~170 by the same count)
+
+Even removing every control dispatch would leave 2504 - 1024 = 1480, so the
+1200 target needs the prelude/attention fusion or a persistent mega-kernel.

@@ -1,0 +1,338 @@
+# union2: the k=4 expert union with a shared-weight R4 GEMV
+
+Status: **implemented and built, not run on the GPU.** Worktree
+`C:\Users\kiash\inkling-500k-wt\union2`, branch `union2`, base `0b14168`.
+The card is held by the 500K prefill + QA/bench/gates chain, so no Vulkan
+binary was launched and no GPU measurement is claimed. Every number below is
+tagged **[M]** measured (raw log or code count), **[P]** projected from a
+measured rate, or **[A]** arithmetic.
+
+Raw artifacts: `results/raw/union2/` (`build4.log`, `build-clean2.log`, `body-check.log`, `shaders.log`,
+`union-bytes.log`, `union-table-check.log`, `gguf-types.log`, `dispatch-count.txt`,
+`union-bytes.py`, `union-table-check.py`, `gguf-types.py`). The spec-kernel
+report the brief names is at `results/raw/spec-kernel/report.md` on this base
+(there is no `docs/spec-kernel/` directory); the pass log is
+`results/raw/spec-verify/exact4b.log`.
+
+---
+
+## 0. What the change is
+
+The four verify rows route 32 (row, expert) pairs per visit. The old
+`record_experts4` runs the whole expert schedule four times, once per row, so a
+shared expert's packed bytes are read up to four times (3.83 GB/pass on the
+measured trace **[A, `union-bytes.log`]**) and the visit costs 28 dispatches
+(4 x [slot + 2 gather + gu + situ + dn + wsum]).
+
+The union replaces that with **one six-dispatch visit for all four rows**:
+
+| # | dispatch | what it does |
+|---:|---|---|
+| 1 | `spec_union_pick` | 32 routed ids -> distinct list (first occurrence), pair table, LRU slots, miss list. One thread. |
+| 2 | `spec_union_gather` | copy the missed distinct experts into the tail: y 0..31 gate/up, 32..63 down. |
+| 3 | `spec_gu_r4` | one weight tile per **distinct** expert, one query loop over exactly the rows that route it. |
+| 4 | `spec_union_situ` | 32 pairs -> pair-major 1152-float activation, per-row scale. |
+| 5 | `spec_dn_r4` | one down tile per distinct expert, the same query loop. |
+| 6 | `spec_union_wsum` | four rows, 8 experts each, ascending e. |
+
+The R4 kernel is the point of the change: for distinct expert `d`, the pair
+table stores `dist_pair[d*4+i]` = the up-to-four pair indices that route it.
+The kernel loads the packed tile for `d`'s bank slot once and runs the shipped
+per-row body for each of those pairs. The four rows share the weight read; they
+do **not** recompute all four rows for every expert, so the dot count stays 32
+(the routed pairs), not 4 x 19.3.
+
+The query loop stages **one** x row at a time. The shipped gu kernel's shared
+tile is 576 vec4 = 9 KB; staging all four would be 36 KB and drop the 128-thread
+type-16 kernel from 6 WGs/CU to 1. Staging one row keeps the shipped 9 KB
+(gu) / 4.6 KB (dn) and the shipped occupancy; the weight words are re-read from
+L1/L2 inside each query iteration, so the DRAM fetch is once per distinct expert
+and the cache traffic is the query count. `spec_dn_r4` DN_T=42 goes one step
+further and hoists its 20 block words into registers before the query loop, so
+its tile is literally read once.
+
+Files:
+
+| path | change |
+|---|---|
+| `rust-engine/shaders/spec_union_pick.comp` | pair table + slot lookup, one thread |
+| `rust-engine/shaders/spec_union_gather.comp` | merged gu+dn gather, one grid |
+| `rust-engine/shaders/spec_gu_r4.comp` | R4 body for IQ2_XXS/17/19/22, compiled 4x |
+| `rust-engine/shaders/spec_dn_r4.comp` | R4 body for Q2_0 / NVFP4, compiled 2x |
+| `rust-engine/shaders/spec_union_situ.comp` | 32-pair SiTU, pair-major output |
+| `rust-engine/shaders/spec_union_wsum.comp` | four-row weighted sum via pair_d |
+| `rust-engine/src/bin/serve-500k.rs` | `SpecScratch` union buffers, `SpecUnionLayer`, `build_spec_union`, `record_experts_union`, `--expert-union-diff`, `--expert-union-off`, 32-slot spec tail |
+
+The m=1 path is untouched: `record_experts_union` is only called from
+`record_visit_spec`, and `build_spec_union` only from `spec_run`.
+
+---
+
+## 1. Bit-exactness, per stage
+
+The rule is the expression tree, not a tolerance. Each R4 query is the shipped
+per-row body with the same statement order; only the row's x pointer and the
+output index change.
+
+**gate/up.** The per-row kernel for row r reads `x[0]` because
+`record_experts4` first copies `dfn[r]` onto `dfn[0]`; the union reads
+`dfn[r]` directly. The values are the same four norm outputs, computed before
+the router and not touched in between. The weight address is
+`slot * rows_per_expert + output_row`, with `slot` the same bank slot the
+per-row path would get for that expert. The body is copied verbatim:
+`madd8`/`group2` for types 16/17/22, `dot8`/`sum8` for type 19; the same
+`BLOCK_U32` (17/19/21/13), the same 8-group order, the same ascending-b
+9-partial sum, the same `(a0+a1)+(a2+a3)`.
+
+**down.** The per-row dn kernel stages `dact[e*1152]` where `e` is the row's
+top-8 position; the union's `uact[pair*1152]` is exactly `pair = r*8+e`, so the
+x pointer is the same activation. The weight slot is the same expert's slot.
+DN_T=42 keeps the four output rows A..D per thread, the 16 `bi` steps, the four
+sub-accumulators and their `(a0+a1)+(a2+a3)` fold; DN_T=40 keeps the 14-row
+shape and the packed FP4 codebook. The Q2_0 words are hoisted before the query
+loop, which removes the only remaining difference between query 0 and queries
+1..3.
+
+**SiTU.** The per-row spec path runs `situ.comp` (`s[min(e,n_experts-1)]`,
+`base = e*2*n_ff+j`, `o[e*1152]`); the union reads `dguw[r*8+e]` and writes
+`uact[(r*8+e)*1152]`. The gate/up values are the same gu outputs. The
+tanh/sigmoid body is verbatim (`situ_rows.comp` has the identical body with an
+explicit `e` push; the spec path uses `situ.comp`).
+
+**weighted sum.** `weighted_sum.comp` is
+`acc += w[e] * x[e*n_embd+c]` for e ascending. The union's term is
+`effw[r*8+e] * u_dn[pair_d[r*8+e]][r][c]`. For the pair p=r*8+e, `pair_d[p]` is
+the expert whose `u_dn` cell was written from that pair's activation and weight
+slot, so the two operands are the same f32 values in the same order. This is
+the whole exactness argument; there is no reassociation.
+
+**The pair table.** `spec_union_pick.comp` is a CPU-reproducible algorithm. The
+replica in `results/raw/union2/union-table-check.py` runs it over every 4-token
+group in the measured trace: 15,264 unions, 32 pairs each, 0 bad invariants
+**[M, `union-table-check.log`]**. The mapping facts checked are: every pair
+appears exactly once, `sum(dist_cnt)=32`, `pair_d[p]=d` and
+`dist_pair[d*4+i]=p` for one i, and the downstream `(d,r)` cell is the pair's
+own row.
+
+**Dump gate.** `--expert-union-diff` runs the union and the per-row schedule at
+every visit of one pass and byte-compares the four `dmoe` rows (NaN sentinel in
+the buffer; dfn snapshotted and restored between arms). This is the GPU
+proof that the two schedules agree; it has not been run.
+
+---
+
+## 2. The capacity edge: 26 tail slots is not enough, 32 is
+
+This is the one place the union can silently be wrong, and it is why the
+change is not just "add the kernels".
+
+The slot lookup maps a routed expert to a bank slot. The bank's default is
+**26 tail slots** per layer plus the pinned set
+(`TAIL_SLOTS_DEFAULT=26`, `serve-500k.rs:91`). A visit's union is
+**19.29 distinct on average, p95 25, max 31** **[M, `scripts/spec-union-slots.py`,
+and the replica log]**. When the number of *unpinned* distinct experts exceeds
+the free tail slots, the pick has no unique slot to assign. The fallback
+`if (best == INVALID) best = p.n_pin;` then hands the same slot to a second
+expert; the gather writes both experts into it and one of the two rows reads the
+wrong weights. That is a value error, not a slowdown, and it is the exact
+failing edge.
+
+With 26 slots the replica measures **389 / 15,264 unions = 2.55%** colliding,
+first at token group 12, visit 47, `n=27` **[M, `union-table-check.log`]**.
+The trace max is 31, and the absolute max is 32 (four disjoint top-8s).
+
+Two ways to close it:
+
+1. **32 tail slots for the spec path** (implemented). The bank budget is fixed
+   at 4.75 GiB = 5.10 GB decimal; at 26 slots the plan uses pin 2.86 GB +
+   tail 1.54 GB = 4.40 GB of it **[M, `exact4b.log:15`]**, leaving 0.70 GB.
+   Six more slots cost 0.355 GB **[A: 6 x 59.2 MB sum(per)]**, so they fit in
+   that slack and the pin budget (3.20 GB at 32 slots) still covers the measured
+   pin plan (2.86 GB), i.e. the pinned set is unchanged. `tail_slots()` raises
+   the count to 32 when any `--spec-*` flag is present; `build_spec_union` bails
+   if the tail is < 32, so an `INKLING_TAIL_SLOTS` override cannot silently
+   reintroduce the race. Replica: **0 collisions in 15,264 unions at 32 slots**
+   **[M]**.
+2. The fallback for a future 26-slot bank is a 6-slot overflow staging buffer
+   (0.36 GB) with the gu/dn kernels selecting the buffer by `d`; not built.
+
+The 32-slot choice is a capacity change, not an arithmetic one. It is also a
+real trade: the tail holds 32 experts instead of 26, and the pin plan is
+unchanged, so cold traffic can only fall. The A/B must use the same bank for
+both arms, which `--spec-check` does automatically.
+
+---
+
+## 3. Bytes and dispatches
+
+**[A]** from the measured trace and the bank's own per-layer expert bytes
+(`exact4b.log:16`), first 4-token group of the trace:
+
+| | current 4-row schedule | union | delta |
+|---|---:|---:|---:|
+| expert bytes / pass | **3.833 GB** | **2.071 GB** | **-1.762 GB (46.0%)** |
+| GEMV dispatches / pass | 384 | 96 | -288 |
+| expert dispatches / pass | 1,344 (28/visit) | 288 (6/visit) | **-1,056** |
+| expert barriers / pass | ~1,536 | 288 | -1,248 **[A]** |
+| expert copies / pass | 912 | 0 | -912 **[A]** |
+| pass dispatches | 3,560 **[M, `exact4b.log:358`]** | **2,504** | -1,056 |
+| pass barriers | 2,995 **[M]** | ~1,747 | -1,248 **[A]** |
+| pass copies | 1,878 **[M]** | ~966 | -912 **[A]** |
+
+The mean over all 318 four-token groups of the trace is 3.833 -> 2.288 GB
+(ratio 0.597) **[A, `union-bytes.log`]**. The first group is the 2.071 GB the
+plan quotes; the union's per-visit distinct count is [20,20,21,...,23], mean
+17.7 for that group.
+
+At the measured expert rate (30.2 ms for 3.833 GB = 126.9 GB/s
+**[M/A, `breakdown3.log:41`]**, the union's 2.071 GB is **16.3 ms of bytes [P]**.
+The measured 30.2 ms also contains the old schedule's 1,344 dispatches and
+~1,536 barriers; the union has 288 dispatches and 288 barriers. If that
+launch/barrier residue scales with the count, the union term is ~18-20 ms and
+the saving is **10-12 ms**. At the lower 114 GB/s used in the spec-kernel report
+the byte floor is 18.2 ms, so the range is **10-14 ms saved**; the pass
+projection is **285-289 ms [P]**, not 150. The exact split between bytes and
+launch is what `--spec-breakdown` (the `A_LOOKUP` arm) measures.
+
+The plan's "union measured ~24 ms" was the same 1.76 GB removed from the
+**443 ms** pass, whose expert term was ~41.6 ms [A]; the exact two-pass attention cut
+that pass to 299.3 ms and the expert term to 30.2 ms **[M]**, so the same byte
+cut is worth 10-14 ms here, not 24. The absolute saving is smaller because the
+term it attacks is smaller, not because the mechanism changed.
+
+**The 1,200-dispatch target is not reached by this change.** The remaining
+2,216 dispatches are the rest of the graph; the largest single block is the
+control path, **1,024 dispatches** (4 j-groups x 8 dispatches x 32 pass>0
+visits) **[A, `record_ctrl_v4`: msg, pair, down_cur, down_msg, add, gain,
+forget, apply]**. Removing all of it would still leave 1,480. The 52 ms route
+needs a per-visit/per-pass **persistent mega-kernel** (one dispatch for the
+whole visit, or the whole pass) or a fused control kernel plus a fused prelude;
+the union is the piece that removes the 4x expert read, not the dispatch
+ceiling.
+
+---
+
+## 4. Gate, stated before the GPU run
+
+The card is on the 500K prefill + QA/bench/gates chain; do not run these while
+a `serve-500k` / `prefill` / `llama-server` process is live.
+
+**G-U1 exactness (primary).**
+`--spec-exact 256` -> **0 mismatch(es)**, 0 `SPEC EMIT MISMATCH` lines.
+This is 64 passes x 4 rows; the oracle drafter keeps both arms on the same
+4-token sequence. Note the spec-exact harness has never been executed on the
+card (every logged pass is the stub, A=0), so this run is also its first test.
+
+**G-U2 per-stage exactness.**
+`--spec-check 1 --expert-union-diff` -> every unioned visit prints
+`rows4 bits_diff 0 max_abs 0.000e+0`, and the summary
+`0 differ, worst 0.000e+0 -> PASS`.
+This is the direct union-vs-per-row comparison; it is stricter than G-U1
+because it does not go through the argmax.
+
+**G-U3 capacity.**
+The log's `tail 32 slots/layer` and `spec union: 24/24 layers covered` lines
+must both appear. The replica already shows 0 collisions at 32
+**[M, `union-table-check.log`]**.
+
+**G-U4 cost.**
+`--spec-check 64` (or `--spec-run 64`) prints
+`last pass commands: dispatch N` and `pass GPU submit->idle p50 X ms`.
+Gate values, in order:
+
+| gate | target | projection |
+|---|---:|---:|
+| pass dispatches | <= 1,200 | **2,504 [A]**, fails |
+| pass p50 | <= 150 ms | **285-289 ms [P]**, fails |
+| expert term | <= 18 ms | ~18-20 ms [P] |
+| exactness | 0/256 | to be measured |
+
+The dispatch and 150 ms gates fail on arithmetic alone; the honest report is
+the measured term table, not a claim that the union reaches 52. The union is
+worth 12-14 ms and 1.76 GB; the remaining 269 ms is the attention
+(110.5 ms **[M]**), the unattributed residual (107.1 ms **[M/A]**, 36% of the
+pass), the dense/prelude (<=32 ms) and the control (12 ms). The next method is
+the 4-row attention tile at the m=1 rate (110.5 -> 34.8 ms [P]) plus the
+residual attribution, or the persistent mega-kernel that deletes the dispatch
+boundary itself.
+
+**G-U5 A/B (same binary, bank, seed).**
+
+```powershell
+cd C:\Users\kiash\inkling-500k-wt\union2\rust-engine
+$env:CARGO_TARGET_DIR='target-sub-union2'
+
+# union arm (default; --spec-* raises the tail to 32)
+.\target-sub-union2\release\serve-500k.exe `
+  C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag srv30 `
+  --ctx 499995 --questions C:\Users\kiash\inkling-500k\fixtures\serve-500k-questions.tsv `
+  --plan C:\Users\kiash\inkling-500k\fixtures\serve-500k-expert-plan.txt `
+  --spec-check 64 2>&1 | Tee-Object C:\Users\kiash\inkling-500k-wt\union2\results\raw\union2\ab-union.log
+
+# per-row arm (same bank: --spec-check still sets the 32-slot tail)
+.\target-sub-union2\release\serve-500k.exe `
+  C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag srv30 `
+  --ctx 499995 --questions C:\Users\kiash\inkling-500k\fixtures\serve-500k-questions.tsv `
+  --plan C:\Users\kiash\inkling-500k\fixtures\serve-500k-expert-plan.txt `
+  --spec-check 64 --expert-union-off 2>&1 | Tee-Object C:\Users\kiash\inkling-500k-wt\union2\results\raw\union2\ab-perrow.log
+```
+
+Read p50 and the dispatch count from the two logs. `--expert-union-off` still
+uses the 32-slot bank, so the arms differ only in the expert schedule. Keep the
+`--ckpt-tag` identical in both arms: `srv30` is the exactness baseline the
+97-mismatch record uses; if the gate chain promotes `srv31`, substitute
+`srv31` in every command and compare against the same tag.
+
+Then the exactness gate:
+
+```powershell
+.\target-sub-union2\release\serve-500k.exe `
+  C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag srv30 `
+  --ctx 499995 --questions C:\Users\kiash\inkling-500k\fixtures\serve-500k-questions.tsv `
+  --plan C:\Users\kiash\inkling-500k\fixtures\serve-500k-expert-plan.txt `
+  --spec-exact 256 2>&1 | Tee-Object C:\Users\kiash\inkling-500k-wt\union2\results\raw\union2\exact256.log
+
+.\target-sub-union2\release\serve-500k.exe `
+  C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag srv30 `
+  --ctx 499995 --questions C:\Users\kiash\inkling-500k\fixtures\serve-500k-questions.tsv `
+  --plan C:\Users\kiash\inkling-500k\fixtures\serve-500k-expert-plan.txt `
+  --spec-check 1 --expert-union-diff 2>&1 | Tee-Object C:\Users\kiash\inkling-500k-wt\union2\results\raw\union2\uniondiff.log
+```
+
+---
+
+## 5. Build evidence
+
+| step | result |
+|---|---|
+| `CARGO_TARGET_DIR=target-sub-union2 CARGO_PROFILE_RELEASE_OPT_LEVEL=2 cargo build --release --bin serve-500k` | **OK, 0 errors**, 17.84 s incremental and **29.91 s after `cargo clean` on the final tree** **[M, `build4.log`, `build-clean2.log`]** |
+| 10 shaders `glslc -O` | **10/10 OK**; `spirv-val` 0 for all ten **[M, `shaders.log`]** |
+| body equality | `madd8`/`group2` (types 16/17/22), `dot8`/`sum8` (19), `ue4m3`/`byte_at`/`kv` (NVFP4) are textually identical to the shipped per-row sources, DIAG_* timing probes excluded **[M, `body-check.log`]** |
+| pair-table replica | 15,264 unions, 0 bad invariants at 32 slots; 2.55% collision at 26 **[M, `union-table-check.log`]** |
+| GGUF type census | gu 19: 6 layers, 16: 7, 17: 6, 22: 5; dn 42: 17, 40: 7 **[M, `gguf-types.log`]** |
+| union bytes | 3.833 -> 2.071 GB first group; 2.288 GB mean **[A, `union-bytes.log`]** |
+
+No GPU run, no Vulkan binary, no process killed. Everything above is committed
+on branch `union2`; the head commit is named in the final summary.
+
+## 6. What is not measured, and the next method
+
+- The GPU diff (`--expert-union-diff`) is the exactness proof; it has not run.
+  Until it does, "bit-exact by construction" is an argument from the copied
+  bodies and the table invariants, not a measurement.
+- The pass time, the expert rate, and the 32-slot bank's cold traffic are all
+  unmeasured. The 16.3 ms / 285 ms figures are [P].
+- The R4 kernel's L1/L2 re-read per query is the one performance risk. If the
+  diff is clean but the expert term does not fall, the next step is the
+  register-hoist form (`ffn_r4.comp`'s 17-word load per block for type 16),
+  which moves the re-read out of the cache entirely. The source comment in
+  `spec_gu_r4.comp` records this.
+- The 150 ms and 1,200-dispatch gates are not reachable by the union alone;
+  the measured pass will say so. The next representation is the persistent
+  mega-kernel (one dispatch per visit/pass) or the 4-row attention tile at the
+  m=1 rate; the union is the prerequisite that removes the 4x expert bytes and
+  1,056 dispatches.

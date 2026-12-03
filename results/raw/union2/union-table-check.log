@@ -1,0 +1,6 @@
+checked 15264 (4-token group, visit) unions from 1273 tokens
+distinct experts/visit mean 19.29 min 8 max 31
+32-slot injectivity: PASS (0 bad invariants)
+26-slot injectivity: 389 visits collide (2.55%), first at token-group 12 visit 47 n 27
+  first collision distinct ids: [0, 91, 84, 52, 80, 9, 42, 46, 5, 36, 35, 101, 87, 107, 69, 39, 125, 45, 48, 4, 38, 113, 28, 75, 51, 55, 88]
+RESULT: PASS

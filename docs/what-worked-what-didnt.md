@@ -45,6 +45,7 @@ measurements.
 | V per-head 2.5-bit 40 B (`33233222`) | V-only **3.285–3.304%**; joint **6.831/20.80/41.30** or **6.179/21.20/41.74** (two fits) — all pass the q4 gate | `results/raw/vwriter/`, `results/raw/kwriter/` |
 | **K9 97.26 B cell** (K 57.194 + V 40.063) | joint **5.501 / 12.46 / 20.36 / 27.34** vs gate 8.139/21.37/42.99; **3.46 GB at 500K (−1.66 GB)**, ~21.7 tok/s [P] | `docs/k97-container.md`, `scripts/k9_pack.py` |
 | Dense V 40 B pack (`33233222`) | V-only **3.2515%**; joint with K q4 **6.1532 / 12.999 / 20.3437 / 41.7514**; **40.0031 B** (vs 40.063 in-memory, +0.0002 mean); patch passes `git apply --check`, shaders compile, both bins type-check | `docs/v40-container.md`, `results/raw/v40/` |
+| K9 engine patch (build only) | read path + converter build at O2, **0 errors**; 4 global 16K slots packed at **97.10 B**; CPU verify Keff mean 0.11; **append path missing** — answer tokens still append q4 rows the K9 attention ignores, so the QA is invalid until it lands | `docs/k9-apply.md`, `results/raw/k9-apply/` |
 | V3 48 B container (sparse 819 keys/head) | joint **7.0435 / 21.370 / 45.578** vs q4 8.1395; engine loads finite (`nan=0`) | `results/raw/v3-build/` |
 | F16 control GEMV | **0.170 GB**, +0.05% PPL, dot error 8.6e-8, opt-in | `docs/f16-control.md` |
 | Q/K cap, bias, tau | **correct** (Q/K cap 22.627, 0 rows over; bias index min(d,1024); tau verified at 9,216) | `docs/qk-cap-audit.md` |
@@ -162,8 +163,9 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 - Plan: `docs/plan-50.md` (authoritative; wake-4 section at the end).
 - Log: `docs/autonomous-log.md` (chronological, every result with its raw path).
 - KV: `docs/kwriter.md`, `docs/k97-container.md`, `docs/v40-container.md` (pack bit-exact,
-  patch not applied), `docs/kv-precision.md`, `docs/kv-sparse-engine.md`,
-  `results/raw/vwriter/`, `results/raw/kwriter/`, `results/raw/k97/`, `results/raw/v40/`.
+  patch not applied), `docs/k9-apply.md` (build + 16K pack; append missing),
+  `docs/kv-precision.md`, `docs/kv-sparse-engine.md`, `results/raw/vwriter/`,
+  `results/raw/kwriter/`, `results/raw/k97/`, `results/raw/v40/`, `results/raw/k9-apply/`.
 - Verify: `docs/spec-exactness.md`, `docs/swa-unify.md`, `docs/spec-kernel/report.md`,
   `results/raw/spec-verify/`, `results/raw/swa-unify/`.
 - Weights: `docs/weight-path.md`, `docs/wpath-mlp.md`, `docs/ffn-r4.md`, `docs/f16-control.md`,
