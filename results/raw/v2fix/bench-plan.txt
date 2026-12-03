@@ -1,0 +1,23 @@
+== CPU selftest (no device) ==
+  segment proof: 924831972 (query,key) pairs, A/B have no future key, A has no in-range bias  PASS
+  16-lane dim map: all 128 dims covered once, cluster sum == full dot (worst 0.0e0)  PASS
+  nibble dot: 16 lanes x 20000 random q4 keys, worst rel err 0.00e0  PASS
+  bias scale fold: worst err 3.23e-8 of the term magnitude  PASS
+  all CPU checks PASS
+
+== dispatch plan (no device) ==
+500K schedule: 12.3 PFLOP of global attention over 31 chunks (8 visits)
+  475k   q0=475136 n_q=16384 n_keys=491520  layer 97.307 TFLOP
+      v1-old q4 BQ64             BQ=64  grid=(24, 256, 1)  6144 workgroups  475.2 GB issued
+      v2 q2 bk64 deq1            BQ=32  grid=(24, 512, 1)  12288 workgroups  950.4 GB issued
+      v2 q2 bk64 deq1 k2         BQ=32  grid=(24, 512, 1)  12288 workgroups  950.4 GB issued
+      v2 q2 bk64 deq0            BQ=32  grid=(24, 512, 1)  12288 workgroups  950.4 GB issued
+      v2 q4 bk64 deq1            BQ=64  grid=(24, 256, 1)  6144 workgroups  475.2 GB issued
+      v2 q4 bk64 deq1 k2         BQ=64  grid=(24, 256, 1)  6144 workgroups  475.2 GB issued
+      v2 q4 bk64 deq0            BQ=64  grid=(24, 256, 1)  6144 workgroups  475.2 GB issued
+      v2 q4 bk64 deq0 serial-bias BQ=64  grid=(24, 256, 1)  6144 workgroups  475.2 GB issued
+      v2 q2 bk128 deq1           BQ=32  grid=(24, 512, 1)  12288 workgroups  950.4 GB issued
+      v2 q2 bk64 deq1 nosplit    BQ=32  grid=(24, 512, 1)  12288 workgroups  950.4 GB issued
+      v2 q2 deq1 vfold k2        BQ=32  grid=(24, 512, 1)  12288 workgroups  950.4 GB issued
+
+  projection: 500K global attention = 12.3 PFLOP / rate
