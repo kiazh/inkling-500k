@@ -6312,6 +6312,28 @@ lookups per visit against a 26-slot tail, at the m=1 cold rate (42 MB/token ->
 (12-20), head (2-4). The new `cold MB/pass` counter decides. The stage run is
 queued behind the PTQ quantizer (RAM).
 
+## 01:35 (Dec 3) - the union gate corrupted its own reference; v05 still open [M]
+
+A's `6e5e109`: `record_experts4`, the per-row reference, copied `dfn` row r
+onto **row 0** for r=1..3 and never restored it. The gate ran the reference
+first, so the union then read row 0 = row 3's data for pairs 0..7. That is a
+2304-element difference at every unioned visit, which the log does not show
+(v07+ are 0), so it is not the v05 cause - but the gate was invalid and is now
+union-first with snapshot/restore. The first-use buffers (`pt`, `ids32`,
+`slots32`, `miss32`) are `cmd_fill`-zeroed with a barrier on every unioned
+visit.
+
+The v05 total failure (9216 = all four rows, max_abs inf) is **not** explained
+by either. v05 is the only unioned *prelude* visit (L5, last prelude layer
+before the loop block); the two remaining classes are now separable: the new
+`nonfinite ref X union Y` counters print 0/9216 if the union kernel is wrong,
+and 9216/9216 if v05's FFN input is itself non-finite (a prelude issue, with
+the two kernels propagating different NaN payloads). Hypothesis: the second.
+
+The union diff and the spec stage are queued behind the PTQ PPL with a RAM
+guard (phys >= 8 GB, no llama process); running either concurrently put the box
+at 0.5 GB physical, which is how the last two server crashes happened.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
