@@ -7931,3 +7931,18 @@ two-pass rerun.
 - 16K QA: last engine K9 5/10 (temp 0.6), greedy 4/10; q4 fast1 7/10, q4 mode-2 10/10. The U32 QA
   not measured (card on the v2/V40); the absolute >=9/10 needs the mode-2 K9, not --fast1 alone.
 - Next: the V decoder (the probe's `--stage dec`, CG/ridge; the V40 per-head) and the mode-2 K9.
+## Overnight - the 16K gate is not reproducible: the old q16d3 is 6/10 on every current binary; the 10/10 was a gone binary [M]
+
+- q16d5 (q4d0s) 3 seeds: **7/10, 6/10, 7/10 = 20/30**; the gate fails, so the old prefill stays
+  (INKLING_ATTN_V2=0; =2 opt-in). The 500K c31 was correctly not run.
+- The old q16d3 (files unchanged, mtime 13:13) scores **6/10 on every current binary** - v2fix, main
+  08:38, target-merged 11:41, K9 16:52 - and **8/10 with --effort high --think-budget 32**.
+- The historical 10/10 belongs to the 13:17 K9 binary, which is gone. The 16K gate is binary and
+  answer-path dependent; the 10-question fixture has +/-1-2 noise. q4d0s vs old on one binary is
+  -1..+1 (7 vs 6 default; 7 vs 8 effort) - neither a regression nor a pass.
+- The 475K speed gate stands: 46.6 s, cos 1.0, max_abs 8.2e-8, 1.26-1.34x. The speed is real but
+  cannot ship on an unstable 16K gate.
+- 500K same-questions is a tie: old srv30 6/10 and v2 c30 6/10; the 4/20 was the 20Q fixture.
+- Next: re-establish the 16K gate on one fixed reference binary (rebuild the 13:17 K9 source or adopt
+  a new fixed binary), then re-baseline old and q4d0s at 3 seeds each. Only then is the 500K c31
+  meaningful. The product quality remains 500K 6/10; the 16K reference is 6-8/10, not 10/10.
