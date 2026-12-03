@@ -79,8 +79,9 @@ is already in the GGUF.
 
 ## 2. Tensor map: all 81 tensors
 
-`model.safetensors` header: 8,768 B, all tensors BF16, no `__metadata__`. Total
-**494,983,424 params / 989,966,848 B**.
+`model.safetensors` header: an 8-byte length, then 8,760 B of JSON (data starts at 8,768),
+all 81 tensors BF16, no `__metadata__`. 8,768 + 989,966,848 = 989,975,616 B, the file size.
+Total **494,983,424 params / 989,966,848 B**.
 
 | tensor | shape | dtype | role |
 |---|---|---|---|
