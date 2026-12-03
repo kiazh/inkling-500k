@@ -474,7 +474,10 @@ fall, and the only mechanisms are:
 2. **A model with fewer active weight bytes** - the 8.35 GB Unbound v3 is the
    same size; no smaller 500K model is on this box.
 3. **Speculative batching** - one weight read for m tokens. Prompt-lookup
-   failed at 1.06x; a trained draft does not exist here.
+   failed at 1.06x, but a **trained draft for this exact model now exists**:
+   Inco AI's DFlash 2 head (`incoai/Inkling-2-Mini-DFlash2`), reported at
+   2.59x stock / 1.90x plain decoding on mlx-dspark. Porting it into our m=4
+   verify pass (implemented, `spec-verify` `d945c69`) is the active track.
 4. **A trained linear/hybrid attention model** - not trainable on this box.
 
 Speculative batching is now measured, and it is a **1.39x multiplier**: the
