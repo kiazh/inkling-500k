@@ -1,0 +1,7 @@
+dump results/raw/kv16-16k/dump  qpos 16064..16159  tau 1.0673..1.0679
+q: max=24.1647  min=3.06131  median=14.6908  p01=3.94216  p99=24.1643  cap_x_tau_median=24.158  frac_at_cap_tau_0.999=0.272569  frac_at_cap_tau_0.9999=0.272569  frac_over_cap_tau_1.001=0  max_over_cap_tau=1  frac_at_cap_0.999_untaued=0.287326
+k: max=22.6343  min=0  median=22.6274  p99=22.6298  frac_at_cap_0.999=0.961769  frac_at_cap_0.9999=0.948158  frac_over_cap_1.001=0  max_over_cap=1.00031
+v: max=11.3172  median=11.3137  sqrt_hd=11.3137  max_rel_err_vs_sqrt_hd=1
+bias: row1024_absmax=14.4026  row1024_all_zero_1e-7=False  row1023_absmax=14.8121  row0_absmax=21.6447  row_d_absmax_first8=[21.644676208496094, 19.198467254638672, 19.11835479736328, 19.347766876220703, 19.860736846923828, 20.524761199951172, 20.605392456054688, 20.542606353759766]  global_absmax=21.6447
+index: unique_values_at_d_gt_1100=[1024]  n_unique_at_d_gt_1100=1  max_index=1024  min_index=0  check_index_eq_min_d_1024_frac=1.0  check_index_eq_min_d_1023_frac=0.06355314197051978  index_at_d_0=0  index_at_d_1=1
+window: frac_valid_keys_with_d_lt_1024_mean=0.0635533  frac_valid_keys_with_d_lt_1024_min=0.0633663  frac_valid_keys_with_d_lt_1024_max=0.0637411
