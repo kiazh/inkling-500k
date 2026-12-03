@@ -6116,7 +6116,7 @@ We are not "better than everyone else" in absolute tok/s: those numbers are
 16-192 GB GPUs at much shorter context. We are at 500K on a 10 GB card at 2.06
 bits; what we lacked was a trained drafter, and it now exists.
 
-## 01:10 (Dec 3) - barrier merged binary: 66 vs 66 cool, exact but no reliable tok/s [M]
+## 00:35 (Dec 3) - barrier merged binary: 66 vs 66 cool, exact but no reliable tok/s [M]
 
 The three-day idle reset the thermals: the merged product binary reads **66 ms**
 (14.64 tok/s), not the 77-78 sustained from before the crash. The same-binary
@@ -6130,7 +6130,7 @@ This confirms the machine-state rule at a second scale: the same binary has now
 read 66-67 (cool, after idle) and 77-78 (sustained, after hours of load). All
 decisions must be same-window pairs; the plan's headline should quote both.
 
-## 01:25 (Dec 3) - spec m=4 fails both gates: 206 mismatches, 443 ms/pass [M]
+## 00:40 (Dec 3) - spec m=4 fails both gates: 206 mismatches, 443 ms/pass [M]
 
 The implementation (`spec-verify` `d945c69`) at 500K `srv30`, one question,
 `--spec-check 64`:
@@ -6155,7 +6155,7 @@ most ~1.5x. Today it is neither. **The 20 tok/s spec projection is withdrawn.**
 The path requires: (1) exactness, (2) the expert-union kernel, (3) attention
 efficiency at m=4. That is a kernel project, not a drafter port.
 
-## 01:45 (Dec 3) - constraint change: precision reopened; verify amortization is the 50 path [A]
+## 00:41 (Dec 3) - constraint change: precision reopened; verify amortization is the 50 path [A]
 
 The operator: "do whatever it takes". **Precision is back on the table**,
 subject to the same QA 10/10. But precision alone cannot reach 50, because at
@@ -6179,7 +6179,7 @@ amortization is what makes 20 ms arithmetically reachable. Any PTQ proposal
 must still pass the 16K QA 10/10; the earlier 2-bit/3-bit KV failures do not
 speak to weight PTQ.
 
-## 02:05 (Dec 3) - the speedup mechanisms, sourced: DFlash 2 is the only tokens/pass lever [L]
+## 00:43 (Dec 3) - the speedup mechanisms, sourced: DFlash 2 is the only tokens/pass lever [L]
 
 Read the actual code/notes, not the marketing:
 
@@ -6216,6 +6216,26 @@ At a 52 ms verify + 6 ms draft: **2.59 tokens/pass -> 44.6 tok/s; 3.5 ->
 60.3**. The 50 path is now concrete: exact m=4, then union + dense-ubatch
 attention <=52 ms, then the DFlash 2 head. The risk is the IQ2/500K domain
 shift on acceptance, not drafter capacity.
+
+## 00:43 (Dec 3) - wake: the verifier is the 50 path; DFlash 2 port started [A]
+
+Box clean: no processes, 24.7 GB commit, 11.0 GB physical, 0.47 GB VRAM,
+89.2 GB disk. No GPU run since the 442.8 ms / 206-mismatch failure.
+
+Equation for the wake: at m=1 the token is 8.35 GB, of which **KV 4.66 GB is the
+largest term** (55.8%), weights 2.81 GB. At 126-140 GB/s that is 66-78 ms. The
+k=4 verify amortizes both: 1.17 + 0.70 = 1.87 GB/token = 13.4 ms at 140 GB/s,
+so a 52 ms pass at 2.59 tokens/pass is 20 ms/token. That is the only arithmetic
+that reaches 50 with this model.
+
+In flight: B (first differing stage of the 206 mismatches + the 443 ms stage
+breakdown), A (shared expert-union kernel, spec-union worktree), DFlash 2 port
+(download/map/CPU reference, new), and the low-VRAM methodology harvest.
+
+Recorded also: the team's log timestamps were running ~1 h ahead of the machine
+clock; the Dec 3 entries are corrected to the actual 00:35-00:43 window. Same
+class of error as the 67-vs-78 drift: always read the machine, not the felt
+time.
 
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
