@@ -25,10 +25,12 @@ MoE serving system uses, applied to a 4-row verify pass. It is not a new model a
 is exact if each row keeps its own router and gate weights.
 
 Projection: **443 -> ~73 ms [P]** for the full m=4 schedule. The remaining 21 ms to 52
-is not in that method; it is the already-measured fused attention (-4.6 ms), the
-QA-blocked control fast path (-8.6 ms), barrier cuts (~-4 ms), and the head list
-(-1.4 ms). **No single method reaches 52 ms on the current term table.** The union
-schedule is the one method that makes 52 addressable; the rest is a stack.
+is not in that method; it is the QA-blocked control fast path (-8.6 ms), barrier cuts
+(~-4 ms), the head list (-1.4 ms), gather consolidation (-2 ms), and the 4-query
+attention hitting its 22.7 ms KV-bound floor (-5 ms). The fused-attention -4.6 ms is
+already inside the 73's attention row; do not subtract it twice. **No single method
+reaches 52 ms on the current term table.** The union schedule is the one method that
+makes 52 addressable; the rest is a stack.
 
 ### Ranked list
 
@@ -52,7 +54,7 @@ component of it and is **not additive**.
 | 12 | Layer/weight streaming (AirLLM, llama.cpp -ngl) | streaming | capacity, not speed | -150 | 0.01 | 0 | 0 | negative | negative | 2.81 GB/token over PCIe = 223 ms |
 | 13 | CPU expert compute (KTransformers, Fiddler) | MoE offload | GPU expert bytes | -100 | 0.05 | 1 | 2 | negative | negative | i7-8700 is ~0.4 TFLOP/s; 64 GFLOP/pass = 160 ms |
 | 14 | PowerInfer hot/cold neurons | sparsity | neuron activation | 0 | 0.05 | 0.5 | 2 | 0 | 0 | SiLU MoE; block granularity kills it |
-| 15 | PrismML/Bonsai 1.76-bit representation | quantization | 4x fewer weight bytes | 0 available | 0.00 | - | - | 0 | 0 | QAT; not a streaming system |
+| 15 | PrismML/Bonsai 1.76-bit representation | quantization | 15% fewer bytes vs 2.06 bits; 2.3x vs 4-bit | 0 available | 0.00 | - | - | 0 | 0 | QAT; not a streaming system |
 
 **Bottom line.** The 2024-2026 literature contains one mechanism that matters for the
 443 ms pass: **grouped GEMM / expert union**, which reads each weight once for all rows.
@@ -115,11 +117,13 @@ A correct m=4 pass reading weights and KV once:
 | copies/norms/residual | - | - | 6.4 |
 | **total** | **9.25 GB** | - | **70.0** |
 
-The design's 73 ms is this table with 13-16 ms experts and 23-28 ms attention. To reach
-52 ms, one of these must move: the 12 ms control block, the 22.7 ms KV, or the 14.8 ms
-experts. The already-measured levers are -4.6 ms (fused attention), -8.6 ms (control
-fast path, QA 9/10), -4 ms (barriers), -1.4 ms (head list). They sum to 18.6 ms, which
-is 70.0 - 18.6 = 51.4 ms. **52 is a stack, not a single kernel.**
+The design's 73 ms is this table with 13-16 ms experts and 23-28 ms attention. The 70.0
+table already assumes the 22.7 ms KV-bound attention floor. From 70.0, the named
+quality-safe levers are control -8.6, head -1.4, gather -2, barriers -4: 70.0 - 16 =
+54.0. The last 2 ms needs a smaller union (15-16 experts) or the control path to beat
+-8.6. Equivalently, start from the 73 central case (27.7 ms attention) and subtract the
+5 ms attention floor plus the same levers. **52 is a stack of four to five levers, not
+a single kernel.**
 
 ---
 
@@ -383,6 +387,11 @@ is already closed on our data.
 weights already fit in VRAM.** Streaming is a capacity mechanism. The only portable
 piece is prefetch overlap, which is section 2.3.
 
+**Quality risk:** zero for the streaming itself (the weights are exact); the risk is
+that a partial-offload policy silently changes which layers run on which precision.
+**Gate:** arithmetic, not a GPU run: `active_bytes / 12.6 GB/s > 67 ms` means the
+stream loses before any kernel; it is 223 ms for our 2.81 GB/token.
+
 ---
 
 ## 4. Batch and expert union: the mechanism the m=4 pass needs
@@ -411,6 +420,14 @@ implement it [L]. MegaBlocks' block-sparse variant reaches **98.6% of cuBLAS** a
 **1.38-4.35x** training speedups over padding-based Tutel [L, arXiv 2211.15841].
 DeepSpeed-MoE reports 7.3x at scale [L]. vLLM's Triton grouped GEMM is the inference
 reference.
+
+**Continuous batching is the same mechanism at the request level.** A new request joins
+an in-flight batch so its tokens share the weight read; vLLM reports 23x over naive
+HuggingFace serving on an A100 and 220 tok/s vs 104 tok/s static batching in a
+variable-output benchmark [L, vLLM/Anyscale 2024]. That is a throughput win, not a
+single-stream latency win. Our m=4 pass is continuous batching with a fixed batch of
+four drafts and a per-visit expert union; the 4-row grouped GEMM is the decode-time
+version of the same idea.
 
 **Measured amortization at small batch.** A 2026 kernel study on a 248.7 GB/s card
 (Qwen3-MoE shape, 128 experts, top-8, 9.44 MB/expert) reports:
@@ -495,7 +512,7 @@ The router is 4 queries of the existing top-8.
 experts and its own 8 gate weights; the union decides which expert weight tiles are
 touched. The per-query causal bound in `attn_prefill2.comp` already gives each row its
 own key range, and `conv_rows.comp` already carries the within-batch causal history.
-The 206 mismatches are a wiring bug (split-K four-query bound/tau/rel-bias or history
+The log's diagnosis is a wiring bug (split-K four-query bound/tau/rel-bias or history
 repair), not an approximation [M, `autonomous-log.md` 00:40].
 
 **Projected pass cost.**
@@ -602,7 +619,8 @@ carry and no KV to share between passes [M, `loop-reuse.md` 5.6].
 **The only legal gate** is a 2-pass + LoopCD-Hidden run on the 16K QA: does the
 contrastive decode recover the +72.8% PPL of our measured 2-pass? The prior is bad
 (our model is a trained 3-pass fixed point), so P(pass) ~0.05. If it passes, the saving
-is one pass = 2.85 GB/pass = ~12.4 ms at m=4; if it fails, close the family.
+is one pass = 2.85 GB/pass = ~12.4 ms at 230 GB/s or ~17 ms at the measured mixed
+rates; if it fails, close the family.
 
 **No legal cross-token loop pipeline exists for this frozen model beyond the m=4 batch.**
 That is the strict answer to the highest-value question.
@@ -681,6 +699,11 @@ is already the sparse-KV track; it is quality-blocked at 5.5% error. No 2024-202
 offload system changes the 18x PCIe-vs-VRAM ratio. **Projection: 0 to -20 ms; P(pass)
 0.05.** Do not spend a GPU slot on a full KV offload.
 
+**Quality risk:** low if the full KV is kept (the offload is exact); high if a selector
+is used, because the 500K selection error is the failure mode we already measured.
+**Gate:** instrument host-read bytes/pass and p50. If host bytes exceed 5% of 4.66 GB,
+the PCIe fetch is >18 ms and loses to the resident path; the gate is failed before QA.
+
 ---
 
 ## 7. Quantization: 1.5-1.8 bits on MoE without QAT and without BF16 originals
@@ -710,10 +733,11 @@ cascade of two lossy maps; there is no paper claiming it passes a +2% PPL gate, 
 one local data point we have (2-bit KV -> 23.6% output error) is the same failure mode
 [M, `plan-50.md`].
 
-If a 1.5-bit format did exist, the saving is **0.7 GB/token** (2.81 -> 2.1 GB) = 5 ms at
-140 GB/s at m=1, or ~7 ms/pass at m=4. That is 10% of the 73 ms pass, not the 21 ms
-needed for 52. **Projection: 7 ms, P(pass) 0.02.** The gate is a 1-hour CPU PPL on
-dequantized IQ2 -> IQ1_S; expect fail, but it is cheap enough to close with a number.
+If a 1.5-bit format did exist, the saving is **0.7 GB per m=1 token** (2.81 -> 2.1 GB)
+= 5 ms at 140 GB/s. At m=4 the pass reads 4.02 GB of weights, so a 25% cut is 1.0 GB =
+7.1 ms at 140 GB/s. That is 10% of the 73 ms pass, not the 21 ms needed for 52.
+**Projection: 7 ms, P(pass) 0.02.** The gate is a 1-hour CPU PPL on dequantized
+IQ2 -> IQ1_S; expect fail, but it is cheap enough to close with a number.
 
 ---
 
@@ -764,8 +788,9 @@ not a phase capture of the 443 ms run, so treat it as [A]/[P].
 | **total** | - | **443.0 [M]** | **72.3 [P]** | **370.7** |
 
 The first four rows are the method (read once, four rows); the dispatch row is the
-single-command-buffer effect. The last two rows of the stack (control fast path -8.6,
-barriers/head list -5.4) are not in this table; they take 72.3 to ~58 and then ~52.
+single-command-buffer effect. The stack after this table (control -8.6, barriers -4,
+head -1.4, gather -2, attention floor -5) takes 72.3 to ~52. The fused-attention -4.6
+is already inside the attention row; do not subtract it twice.
 
 ---
 
@@ -778,24 +803,29 @@ measured/queued stack:
 
 ```
 73 ms  union + 4-query pass [P]
--4.6   fused attention [M, cos 1.0; QA 7/10]
 -8.6   control fast path [M, QA 9/10]
 -4.0   barriers 1,915 -> ~800 [M/A]
 -1.4   head candidate list [P]
 -2.0   expert gather consolidation [P]
-=52.4  before the drafter
+=57.0
+-5.0   attention hits the 22.7 ms KV-bound floor, not 27.7 [P]
+=52.0  before the drafter
 ```
 
-At 52.4 ms and 2.59 tokens/pass, that is **49.4 tok/s**; at 52 ms it is 49.8. So even the
-full stack is at the edge; the drafter's acceptance is the other multiplier. The measured
-copy drafter is 1.46 tokens/pass, which gives 27.9 tok/s at 52.4 ms; the DFlash 2 vendor
-claim is 2.59, which gives 49.4. **The 50 tok/s claim is as much a drafter claim as a
-kernel claim.**
+The fused-attention -4.6 ms is **already inside** the 73's attention row (5.23 GB read
+once vs 6.08 GB two-pass); do not subtract it twice. The 5 ms attention row is the
+difference between the 27.7 ms used in the 73's central case and the 22.7 ms pure KV
+read at 230 GB/s.
+
+At 52.0 ms and 2.59 tokens/pass, that is **49.8 tok/s**. So even the full stack is at the
+edge; the drafter's acceptance is the other multiplier. The measured copy drafter is
+1.46 tokens/pass, which gives 28.1 tok/s at 52.0 ms; the DFlash 2 vendor claim is 2.59,
+which gives 49.8. **The 50 tok/s claim is as much a drafter claim as a kernel claim.**
 
 **Strict answer:** no single method takes 443 to <=52. The union schedule takes 443 to
-~73 and is necessary; 52 is a stack of the union plus the two QA-blocked levers
-(fused attention, control fast path). If only one thing is built next, build the union;
-it is the only one that changes the 6.7x.
+~73 and is necessary; 52 is a stack of the union plus the control fast path plus the
+attention floor. If only one thing is built next, build the union; it is the only one
+that changes the 6.7x.
 
 ---
 
