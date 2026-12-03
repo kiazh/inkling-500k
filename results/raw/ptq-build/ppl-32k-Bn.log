@@ -1,0 +1,14 @@
+﻿llama-perplexity.exe : 0.00.896.025 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be 
+incorrect
+At C:\Users\kiash\inkling-500k\results\raw\ptq-build\run-32k.ps1:11 char:8
++ $out = & $exe -m $Model -f $file -c 32768 --chunks 1 -t 2 2>&1
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (0.00.896.025 W ...ay be incorrect:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+0.04.741.009 I cmn          init: llama threadpool init, n_threads = 2
+0.05.382.002 I 
+0.05.382.049 I system_info: n_threads = 2 (n_threads_batch = 2) / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 
+| F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.05.382.056 I perplexity: tokenizing the input ..
+0.05.519.568 I perplexity: tokenization took 137.506 ms

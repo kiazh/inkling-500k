@@ -25,3 +25,6 @@ results/raw/kv-codec/cache/
 
 # SWA gate dumps: 202 MB of per-step f32, the comparator log is the artifact
 results/raw/swa-gate1/*.f32
+
+# PTQ splice donors: derived, multi-GB, reproducible from scripts/gguf_splice.py
+results/raw/**/*.gguf
