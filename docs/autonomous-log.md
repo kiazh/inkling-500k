@@ -7328,3 +7328,17 @@ selection/eval; the held-out odd value is 10.932/41.74/104.76. The new 58-row CS
 Next: the V-writer map with an attention-weighted loss (top-32 keys 92% of the error); the
 oracle says the quality is reachable at ~68 B if the relevance can be captured without a
 per-query index.
+## Overnight (Dec 3-4) - V 2-bit decoder beats V q4 on the mean at 32 B; joint tail is the K artifact [M]
+
+`results/raw/vwriter/` (1546 s, CPU; q4/q2 controls reproduce 6.153/29.132):
+- **V q2 dec-mix + cd WHT: 5.973% at 32.06 B** vs the engine's V q4 **6.153% at 72 B**.
+  Native 5.790 but unstable (odd 8.22 / even 3.36); WHT is stable (odd 7.07 / even 4.88).
+  This is a **-40 B/key V cut**, -1.5 GB/token at 500K, with a *better* V mean.
+- Joint K q4 + V 2-bit WHT: mean **7.973%** (pass vs 8.139), p99 **29.51** (fail vs 21.37),
+  worst **45.18** (fail vs 42.99). The V-exact joint floor is 44.93, so the worst is the K
+  artifact: q4 V's 11.2% error cancels K at (62,11); a better V exposes it. Native joint:
+  7.882 / 38.47 / 48.91.
+- Per-head V error is uneven (kv1 12.6, kv3 11.6 vs kv5 3.0, kv7 2.1) - a per-head bit
+  allocation could shave the tail.
+Next: the attention-weighted fit (running) and the 16K QA of the V-2-bit/49.8 B candidates.
+The bytes: K 72 + V 32 = 104 B/key -> the KV read 5.12 -> 3.58 GB (-1.54 GB).

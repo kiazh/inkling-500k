@@ -1,0 +1,11 @@
+label,family,v_bytes,mean,p90,p99,worst,odd_mean,even_mean,head_mean,note
+V q4 blk32 (engine),control,72.000,6.15251,10.55590,12.67932,15.82096,6.16570,6.13931,[4.82; 7.27; 3.82; 6.02; 9.67; 3.95; 9.24; 4.42],must reproduce 6.153
+V q2 blk32 (engine),control,40.000,29.13194,43.80904,48.36800,61.46948,29.13426,29.12962,[23.79; 30.77; 21.84; 27.2; 41.54; 23.11; 39.62; 25.18],must reproduce 29.132
+V q2 scalar native,scalar (native),32.063,11.55300,24.13850,34.66890,59.56119,11.72635,11.37966,[10.03; 20.29; 8.9; 16.9; 10.39; 7.81; 11.57; 6.53],2^bits levels; rounding; physical decoder
+V q2 scalar WHT,scalar (WHT),32.063,10.59450,22.69059,32.24636,39.35320,10.67147,10.51752,[9.44; 19.84; 8.17; 14.6; 8.37; 7.52; 11.15; 5.67],2^bits levels; rounding; physical decoder
+V q2 scalar V-PCA,scalar (V-PCA),32.063,10.49349,22.55251,32.20689,42.87004,10.61584,10.37115,[9.38; 19.46; 7.41; 14.67; 8.34; 7.81; 10.89; 6.0],2^bits levels; rounding; physical decoder
+V q2 dec-mix lam=1e-05 + cd native,lattice (native),32.063,5.78965,12.71412,36.97034,46.44693,8.22247,3.35684,[4.59; 12.57; 3.69; 11.58; 3.7; 2.99; 5.06; 2.13],recon 0.298
+V q2 dec-mix lam=0.0001 + cd WHT,lattice (WHT),32.063,5.97342,11.82617,27.14126,33.12067,7.06949,4.87736,[5.52; 12.49; 4.1; 8.43; 4.57; 3.99; 6.17; 2.51],recon 0.252
+joint K q4 + V q4 (control),joint,0.000,8.13945,13.29088,21.37413,42.99001,0.00000,0.00000,[],exact attn pass; K q4 blk32
+joint K q4 + V 2-bit native,joint,0.000,7.88239,16.86131,38.47351,48.90657,0.00000,0.00000,[],exact attn pass; K q4 blk32
+joint K q4 + V 2-bit WHT,joint,0.000,7.97289,15.51543,29.50751,45.17702,0.00000,0.00000,[],exact attn pass; K q4 blk32

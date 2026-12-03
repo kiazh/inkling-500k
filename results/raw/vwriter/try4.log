@@ -1,0 +1,55 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 (0.4s)
+dense reference rms|out| 0.6487  |V_j| 11.310..11.317 (norm-normalised)
+(21.1s)
+
+== A. controls (K exact, V-only); q4 6.153%, joint q4 8.139% ==
+  V q4 blk32 (engine)                          err   6.153%  p90  10.56  p99  12.68  worst  15.82  | odd  6.166  72.00 B  [66s]
+  V q2 blk32 (engine)                          err  29.132%  p90  43.81  p99  48.37  worst  61.47  | odd 29.134  40.00 B  [66s]
+   codebook native 2-bit fitted [7s]
+   codebook WHT 2-bit fitted [7s]
+   codebook V-PCA 2-bit fitted [6s]
+  V q2 scalar native                           err  11.553%  p90  24.14  p99  34.67  worst  59.56  | odd 11.726  32.06 B  [88s]
+  V q2 scalar WHT                              err  10.594%  p90  22.69  p99  32.25  worst  39.35  | odd 10.671  32.06 B  [91s]
+  V q2 scalar V-PCA                            err  10.493%  p90  22.55  p99  32.21  worst  42.87  | odd 10.616  32.06 B  [94s]
+
+== B. lambda CV inside the even tokens (4 folds), 2-bit rounding ==
+   native lam  1.0e-05   CV(even held-out)   8.256%
+   native lam  1.0e-04   CV(even held-out)   8.289%
+   native lam  1.0e-03   CV(even held-out)   9.262%
+   native lam  1.0e-02   CV(even held-out)   9.836%
+   native lam  1.0e-01   CV(even held-out)   9.933%
+   native lam  1.0e+00   CV(even held-out)   9.944%
+   native lam  1.0e+01   CV(even held-out)   9.945%
+   WHT    lam  1.0e-05   CV(even held-out)   7.839%
+   WHT    lam  1.0e-04   CV(even held-out)   7.742%
+   WHT    lam  1.0e-03   CV(even held-out)   8.473%
+   WHT    lam  1.0e-02   CV(even held-out)   8.926%
+   WHT    lam  1.0e-01   CV(even held-out)   9.007%
+   WHT    lam  1.0e+00   CV(even held-out)   9.016%
+   WHT    lam  1.0e+01   CV(even held-out)   9.017%
+   chosen: native lam=1e-05  WHT lam=0.0001
+
+== C. 2-bit: output-aware decoder (lam*) + lattice encoder, odd test ==
+  V q2 dec-mix lam=1e-05 + cd native           err   5.790%  p90  12.71  p99  36.97  worst  46.45  | odd  8.222  32.06 B  [1480s]
+  V q2 dec-mix lam=0.0001 + cd WHT             err   5.973%  p90  11.83  p99  27.14  worst  33.12  | odd  7.069  32.06 B  [1529s]
+
+== E. per-head V-only error, 2-bit native dec-mix+cd ==
+  kv0: mean   4.586  p99  17.22  worst  25.55
+  kv1: mean  12.568  p99  39.87  worst  41.02
+  kv2: mean   3.691  p99  15.11  worst  22.06
+  kv3: mean  11.585  p99  41.07  worst  46.45
+  kv4: mean   3.703  p99  15.72  worst  22.09
+  kv5: mean   2.993  p99   7.84  worst   8.61
+  kv6: mean   5.062  p99  17.90  worst  24.10
+  kv7: mean   2.131  p99   8.69  worst  14.66
+
+== F. joint with K q4 (exact attention pass, all 96 tokens) ==
+  K q4 + V q4 (control)             joint   8.139%  p99  21.37  worst  42.99   gate 8.139/21.37/42.99
+  K q4 + V 2-bit native             joint   7.882%  p99  38.47  worst  48.91   gate 8.139/21.37/42.99
+  K q4 + V 2-bit WHT                joint   7.973%  p99  29.51  worst  45.18   gate 8.139/21.37/42.99
+
+== G. diagnostics (2-bit native) ==
+  kv0: cond(A)    24.1  |diag|/|A| 0.324  |Vhat| 9.24..12.51 (|V| 11.31)  recon 0.2643
+  kv1: cond(A)     9.1  |diag|/|A| 0.201  |Vhat| 8.79..12.85 (|V| 11.31)  recon 0.3132
+
+wrote results/raw/vwriter\vwriter.csv   total 1546.4s
