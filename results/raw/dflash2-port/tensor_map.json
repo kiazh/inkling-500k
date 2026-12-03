@@ -1,0 +1,890 @@
+{
+ "path": "C:\\Users\\kiash\\inkling-500k\\models\\dflash2\\model.safetensors",
+ "metadata": null,
+ "header_bytes": 8760,
+ "n_tensors": 81,
+ "total_params": 494983424,
+ "total_bytes": 989966848,
+ "tensors": [
+  {
+   "name": "candidate_selector.hidden_projection.weight",
+   "shape": [
+    256,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 1179648,
+   "role": "selector hidden proj"
+  },
+  {
+   "name": "candidate_selector.predecessor_codebook",
+   "shape": [
+    201024,
+    256
+   ],
+   "dtype": "BF16",
+   "bytes": 102924288,
+   "role": "selector codebook prev"
+  },
+  {
+   "name": "candidate_selector.successor_codebook",
+   "shape": [
+    201024,
+    256
+   ],
+   "dtype": "BF16",
+   "bytes": 102924288,
+   "role": "selector codebook next"
+  },
+  {
+   "name": "fc.weight",
+   "shape": [
+    2304,
+    9216
+   ],
+   "dtype": "BF16",
+   "bytes": 42467328,
+   "role": "fc 9216->2304"
+  },
+  {
+   "name": "hidden_norm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "fc norm"
+  },
+  {
+   "name": "layers.0.attention_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (attn)"
+  },
+  {
+   "name": "layers.0.attention_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (attn)"
+  },
+  {
+   "name": "layers.0.input_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "input norm"
+  },
+  {
+   "name": "layers.0.mlp.down_proj.weight",
+   "shape": [
+    2304,
+    6912
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp down"
+  },
+  {
+   "name": "layers.0.mlp.gate_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp gate"
+  },
+  {
+   "name": "layers.0.mlp.up_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp up"
+  },
+  {
+   "name": "layers.0.mlp_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (mlp)"
+  },
+  {
+   "name": "layers.0.mlp_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (mlp)"
+  },
+  {
+   "name": "layers.0.post_attention_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "post-attn norm"
+  },
+  {
+   "name": "layers.0.self_attn.k_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.0.self_attn.k_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "k proj"
+  },
+  {
+   "name": "layers.0.self_attn.o_proj.weight",
+   "shape": [
+    2304,
+    4096
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "o proj"
+  },
+  {
+   "name": "layers.0.self_attn.q_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.0.self_attn.q_proj.weight",
+   "shape": [
+    4096,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "q proj"
+  },
+  {
+   "name": "layers.0.self_attn.v_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "v proj"
+  },
+  {
+   "name": "layers.1.attention_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (attn)"
+  },
+  {
+   "name": "layers.1.attention_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (attn)"
+  },
+  {
+   "name": "layers.1.input_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "input norm"
+  },
+  {
+   "name": "layers.1.mlp.down_proj.weight",
+   "shape": [
+    2304,
+    6912
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp down"
+  },
+  {
+   "name": "layers.1.mlp.gate_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp gate"
+  },
+  {
+   "name": "layers.1.mlp.up_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp up"
+  },
+  {
+   "name": "layers.1.mlp_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (mlp)"
+  },
+  {
+   "name": "layers.1.mlp_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (mlp)"
+  },
+  {
+   "name": "layers.1.post_attention_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "post-attn norm"
+  },
+  {
+   "name": "layers.1.self_attn.k_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.1.self_attn.k_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "k proj"
+  },
+  {
+   "name": "layers.1.self_attn.o_proj.weight",
+   "shape": [
+    2304,
+    4096
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "o proj"
+  },
+  {
+   "name": "layers.1.self_attn.q_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.1.self_attn.q_proj.weight",
+   "shape": [
+    4096,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "q proj"
+  },
+  {
+   "name": "layers.1.self_attn.v_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "v proj"
+  },
+  {
+   "name": "layers.2.attention_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (attn)"
+  },
+  {
+   "name": "layers.2.attention_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (attn)"
+  },
+  {
+   "name": "layers.2.input_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "input norm"
+  },
+  {
+   "name": "layers.2.mlp.down_proj.weight",
+   "shape": [
+    2304,
+    6912
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp down"
+  },
+  {
+   "name": "layers.2.mlp.gate_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp gate"
+  },
+  {
+   "name": "layers.2.mlp.up_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp up"
+  },
+  {
+   "name": "layers.2.mlp_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (mlp)"
+  },
+  {
+   "name": "layers.2.mlp_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (mlp)"
+  },
+  {
+   "name": "layers.2.post_attention_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "post-attn norm"
+  },
+  {
+   "name": "layers.2.self_attn.k_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.2.self_attn.k_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "k proj"
+  },
+  {
+   "name": "layers.2.self_attn.o_proj.weight",
+   "shape": [
+    2304,
+    4096
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "o proj"
+  },
+  {
+   "name": "layers.2.self_attn.q_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.2.self_attn.q_proj.weight",
+   "shape": [
+    4096,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "q proj"
+  },
+  {
+   "name": "layers.2.self_attn.v_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "v proj"
+  },
+  {
+   "name": "layers.3.attention_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (attn)"
+  },
+  {
+   "name": "layers.3.attention_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (attn)"
+  },
+  {
+   "name": "layers.3.input_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "input norm"
+  },
+  {
+   "name": "layers.3.mlp.down_proj.weight",
+   "shape": [
+    2304,
+    6912
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp down"
+  },
+  {
+   "name": "layers.3.mlp.gate_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp gate"
+  },
+  {
+   "name": "layers.3.mlp.up_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp up"
+  },
+  {
+   "name": "layers.3.mlp_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (mlp)"
+  },
+  {
+   "name": "layers.3.mlp_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (mlp)"
+  },
+  {
+   "name": "layers.3.post_attention_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "post-attn norm"
+  },
+  {
+   "name": "layers.3.self_attn.k_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.3.self_attn.k_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "k proj"
+  },
+  {
+   "name": "layers.3.self_attn.o_proj.weight",
+   "shape": [
+    2304,
+    4096
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "o proj"
+  },
+  {
+   "name": "layers.3.self_attn.q_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.3.self_attn.q_proj.weight",
+   "shape": [
+    4096,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "q proj"
+  },
+  {
+   "name": "layers.3.self_attn.v_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "v proj"
+  },
+  {
+   "name": "layers.4.attention_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (attn)"
+  },
+  {
+   "name": "layers.4.attention_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (attn)"
+  },
+  {
+   "name": "layers.4.input_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "input norm"
+  },
+  {
+   "name": "layers.4.mlp.down_proj.weight",
+   "shape": [
+    2304,
+    6912
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp down"
+  },
+  {
+   "name": "layers.4.mlp.gate_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp gate"
+  },
+  {
+   "name": "layers.4.mlp.up_proj.weight",
+   "shape": [
+    6912,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 31850496,
+   "role": "mlp up"
+  },
+  {
+   "name": "layers.4.mlp_conv.base_kernel",
+   "shape": [
+    2,
+    2,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18432,
+   "role": "conv base (mlp)"
+  },
+  {
+   "name": "layers.4.mlp_conv.kernel_projection.weight",
+   "shape": [
+    576,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 2654208,
+   "role": "conv proj (mlp)"
+  },
+  {
+   "name": "layers.4.post_attention_layernorm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "post-attn norm"
+  },
+  {
+   "name": "layers.4.self_attn.k_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.4.self_attn.k_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "k proj"
+  },
+  {
+   "name": "layers.4.self_attn.o_proj.weight",
+   "shape": [
+    2304,
+    4096
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "o proj"
+  },
+  {
+   "name": "layers.4.self_attn.q_norm.weight",
+   "shape": [
+    128
+   ],
+   "dtype": "BF16",
+   "bytes": 256,
+   "role": "q/k norm"
+  },
+  {
+   "name": "layers.4.self_attn.q_proj.weight",
+   "shape": [
+    4096,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 18874368,
+   "role": "q proj"
+  },
+  {
+   "name": "layers.4.self_attn.v_proj.weight",
+   "shape": [
+    1024,
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4718592,
+   "role": "v proj"
+  },
+  {
+   "name": "norm.weight",
+   "shape": [
+    2304
+   ],
+   "dtype": "BF16",
+   "bytes": 4608,
+   "role": "final norm"
+  }
+ ],
+ "per_role": {
+  "conv base (attn)": {
+   "params": 46080,
+   "bytes": 92160
+  },
+  "conv base (mlp)": {
+   "params": 46080,
+   "bytes": 92160
+  },
+  "conv proj (attn)": {
+   "params": 6635520,
+   "bytes": 13271040
+  },
+  "conv proj (mlp)": {
+   "params": 6635520,
+   "bytes": 13271040
+  },
+  "fc 9216->2304": {
+   "params": 21233664,
+   "bytes": 42467328
+  },
+  "fc norm": {
+   "params": 2304,
+   "bytes": 4608
+  },
+  "final norm": {
+   "params": 2304,
+   "bytes": 4608
+  },
+  "input norm": {
+   "params": 11520,
+   "bytes": 23040
+  },
+  "k proj": {
+   "params": 11796480,
+   "bytes": 23592960
+  },
+  "mlp down": {
+   "params": 79626240,
+   "bytes": 159252480
+  },
+  "mlp gate": {
+   "params": 79626240,
+   "bytes": 159252480
+  },
+  "mlp up": {
+   "params": 79626240,
+   "bytes": 159252480
+  },
+  "o proj": {
+   "params": 47185920,
+   "bytes": 94371840
+  },
+  "post-attn norm": {
+   "params": 11520,
+   "bytes": 23040
+  },
+  "q proj": {
+   "params": 47185920,
+   "bytes": 94371840
+  },
+  "q/k norm": {
+   "params": 1280,
+   "bytes": 2560
+  },
+  "selector codebook next": {
+   "params": 51462144,
+   "bytes": 102924288
+  },
+  "selector codebook prev": {
+   "params": 51462144,
+   "bytes": 102924288
+  },
+  "selector hidden proj": {
+   "params": 589824,
+   "bytes": 1179648
+  },
+  "v proj": {
+   "params": 11796480,
+   "bytes": 23592960
+  }
+ }
+}
