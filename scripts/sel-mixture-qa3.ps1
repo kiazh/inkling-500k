@@ -66,6 +66,7 @@ $fitPresent = @(Get-ChildItem $Cache -Filter 'q16d1-16384-L5*.bin' -ErrorAction 
 
 function Run-Arm([string]$seed, [string]$name, [string[]]$extra, [hashtable]$envs) {
     $tag = "s$seed-$name"
+    if ($SelFrac) { $tag = "f$($SelFrac -replace '\.','')-" + $tag }
     $out = Join-Path $Raw "$tag.txt"
     $err = Join-Path $Raw "$tag.err"
     $stdout = Join-Path $Raw "$tag.out"
