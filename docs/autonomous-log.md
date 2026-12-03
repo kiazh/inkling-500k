@@ -7414,3 +7414,18 @@ SpecMoEOff (expert-batch shape), E8-QAT (K writer fallback). Six queries hit 429
 **iGPU:** the 7.82 GB heap is the same 16 GB DDR4 exposed through the UHD 630, at
 ~45 GB/s, not free capacity. Only credible use is draft-on-iGPU (Dovetail/APEX
 overlap), not KV storage.
+## Dec 3 - K 2-bit basis probe: closed at the bound; sparse QA sweep is the only 50 lever [M]
+
+CPU probe on the 16K dump (V exact, so this isolates K), block-32 RTN:
+K q4 native 4.338% mean / p99 20.00 / worst 44.93; K q4 WHT 2.840 / 13.44 / 25.65;
+K 2-bit native 16.959 / 68.01 / 108.30; K 2-bit WHT best 12.441 / 55.84 / 130.54;
+K 2-bit PCA 14.839; K 2-bit OSCAR 20.269 (worse); K 3-bit qwPCA 6.870 / 28.58 / 56.67.
+The 2-bit scalar oracle was 11.67%, so WHT 12.44% is at the bound: no linear/orthogonal
+basis closes K 2-bit. K stays 72 B; only writer-QAT could move it. V-only shrink
+(72 -> 40 B) is -1.14 GB, ~21 tok/s at today's rate.
+
+Therefore the 50 path is sparse selection: 5.12 GB KV read -> 5.12*frac. At frac 0.22
+that is 1.13 GB; with dense 1.5 + experts 0.92 + head 0.25 the token is ~3.8 GB, which is
+40 tok/s at today's 153 GB/s and ~50 at 60%. The 3-seed 16K QA at 8/11/15/22% is running
+now (results/raw/sel-qa-sweep/); the docs say the QA gate was never swept.
+Raw: results/raw/kwriter/kwriter_basis.json, scripts/kwriter_probe.py.
