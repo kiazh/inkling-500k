@@ -7354,3 +7354,25 @@ Caveat (from v3-convert.rs): a **post-hoc** conversion of the existing q4 checkp
 V written by the v3 append kernel at prefill time. So the 16K QA must run on a fresh v3 prefill,
 not the q16d1 q4 conversion (9.956). The worst gate still fails at the V-exact floor (K artifact);
 the QA is the real gate.
+## Overnight (Dec 3-4) - combined best 56-57 ms / 17.0 tok/s; V 2.5-bit alloc 40 B PASSES the q4 dump gate [M]
+
+Combined build (fast control + sampled pin, default 5.10 bank): **56-57 ms p50 = 16.94-17.07
+tok/s**, cold 13.32 MB/tok (results/raw/best/combined.*). This supersedes the 16.7 row.
+V-writer final (results/raw/vwriter/, CPU; the server restart killed the agent after try6):
+- **V alloc 33233222 = 2.5 bit/head, 40.06 B**: V-only 3.304% (vs V q4 6.153 at 72 B);
+  joint K q4 + V alloc (held-out odd) **6.831 / p90 14.41 / p99 20.80 / worst 41.30**
+  vs the q4 gate **8.139 / 21.37 / 42.99** - **PASSES**. Bytes K 72 + V 40 = 112 B/key,
+  **-1.02 GB/token**.
+- V 3-bit weighted, 48 B: joint (odd) 6.261 / 19.39? / p99 20.32 / worst 41.30 - also passes,
+  -0.77 GB.
+- V 2-bit 32 B (dec-mix+cd): V-only 5.973 (better than q4 V) but joint p99 29.5/worst 45.2
+  fails; the 2-bit arms are not gate-passing.
+This is the first KV cut that passes the full dump gate on the held-out split. The engine
+container for the 2.5-bit alloc is the next build; the v3 48 B container is built and
+reproduces 7.0435 but its QA prefill wiring died with the server restart and must be redone.
+External research (HF Unsloth Inkling-2-Mini discussion, 2026-11-21): a 16 GB RTX 4090 Laptop
+writes **34 -> 16.9 tok/s at 499K** (IQ3_XXS, 15 layers in RAM, no draft); a 2x3090 vLLM
+recipe does **333 tok/s at 512K** with DSpark k=7 (13.7 ms/step, 4.8 tok/step); the 10 GB
+RTX 3080 Project Maya does 28.5 tok/s output (short context). Our 17.0 at 500K is at the
+4090-laptop frontier; 50 at 500K is not published on consumer hardware and needs the spec
+pass (~4 tok/step at <=96 ms), not the m=1 bytes.
