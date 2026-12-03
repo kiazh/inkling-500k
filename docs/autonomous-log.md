@@ -6237,6 +6237,48 @@ clock; the Dec 3 entries are corrected to the actual 00:35-00:43 window. Same
 class of error as the 67-vs-78 drift: always read the machine, not the felt
 time.
 
+## 00:55 (Dec 3) - the tensor census: the bytes are attention 7.26 bpw and F32 control [M]
+
+`docs/ptq-2026.md` (commit `5d08c48`) censuses all 744 tensors byte-exactly.
+The file is **not uniform 2-bit**:
+
+| term | bpw | GB/token | share |
+|---|---:|---:|---:|
+| attention | **7.26** | 1.244 | 44.3% |
+| loop control | **32.00 (F32)** | 0.341 | 12.1% |
+| dense FFN | **32.00 (F32)** | 0.059 | 2.1% |
+| experts | 2.37 | 0.920 | 32.7% |
+| head | 4.25 | 0.246 | 8.8% |
+| **weights** | 2.60 | **2.811** | |
+
+This overturns the "2-bit weights" mental model and the earlier conclusion that
+only experts were deletable. Deleting the experts entirely gives 1.891 GB, so
+the 1.9 GB target is exactly "experts cost nothing" - the 0.92 GB must come out
+of the attention/control/dense term, where the bits are.
+
+Enablers already on disk: `Inkling-2-Mini-Unbound-v3-Q8_0.gguf` is 704/704
+tensors dimension-identical to the IQ2 file (it adds only 40 expert scales),
+and `imatrix-Inkling-2-Mini.gguf` exists. So attention/loop/head can be
+re-quantized once from 8.5 bits, no calibration, no double quantization.
+
+Routes [A]: B = attention IQ3_S + head IQ3_XXS + F16 control -> **1.887 GB**;
+C = attention IQ3_XXS + F16 control -> **1.890 GB**; D = attention 4.25 + F16 +
+top-6 -> 1.864 GB. The free step - loop+dense F32->F16 - alone is 2.811 ->
+**2.610 GB**, no calibration and no kernel change beyond an F16 GEMV, with
+~1e-4 error on a multiplier.
+
+Research verdicts: IQ2_XXS is at the academic frontier (Bielik 11B 72.07 vs
+QuIP# 71.92 at smaller size); the 2-bit MoE frontier is SAGE/CurveTQ at
+2.25-2.29 bpw (95.3-95.7% of BF16) but needs a trellis decoder we lack; NVIDIA
+shipped 4-bit NVFP4 Qwen variants, not 2-bit; "huge model" is Kimi K3 (2.8T
+total, 16 of 896 experts, ~1.1% active) and its mechanism touches **KV**
+(MLA/DeltaNet/IndexShare), not the weight term.
+
+The PPL gate is running: build routes B/C from the Q8_0 with llama-quantize,
+then llama-perplexity at 4K/32K against the IQ2 baseline (gate <= +2%). The
+engine port needs an IQ3 (or supported 4-bit) attention GEMV and an F16
+control GEMV; no engine tok/s is claimed from PPL.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,

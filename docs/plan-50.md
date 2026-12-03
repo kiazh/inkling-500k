@@ -463,14 +463,37 @@ representation must attack the weight path itself, and the candidates are:
 | bytes/token | **8.35 GB** | 124.6 GB/s = 39% of 320 |
 
 **The 50 tok/s arithmetic with this model.** The weight bytes alone are
-dense/loop 1.70 + experts 0.86 + head 0.25 = **2.81 GB/token**. At the measured
-140-142 GB/s plateau that is **20.1 ms = 49.8 tok/s with zero KV, zero
-attention, zero barriers and zero dispatch overhead**. Every real token adds
-KV and overhead, so the achievable ceiling of this representation is
-**~21-25 tok/s**, not 50. 50 at 500K requires the weight bytes per token to
-fall, and the only mechanisms are:
+**2.811 GB/token**, and the Dec 3 tensor census (`docs/ptq-2026.md`) shows they
+are *not* uniformly 2-bit:
 
-1. **Further quantization** - excluded by the operating constraint.
+| term | bpw | GB/token | share |
+|---|---:|---:|---:|
+| attention | **7.26** | 1.244 | 44.3% |
+| loop control | **32.00 (F32)** | 0.341 | 12.1% |
+| dense FFN | **32.00 (F32)** | 0.059 | 2.1% |
+| experts | 2.37 | 0.920 | 32.7% |
+| head | 4.25 | 0.246 | 8.8% |
+| **weights** | 2.60 | **2.811** | |
+
+Deleting the experts entirely gives 1.891 GB, so the 1.9 GB target is exactly
+"experts cost nothing" - the cut has to come from the attention/control/dense
+term, where the bits actually are. Routes from the Q8_0 source + imatrix
+(already on disk): B = attention IQ3_S + head IQ3_XXS + F16 control -> 1.887
+GB; C = attention IQ3_XXS + F16 control -> 1.890 GB; the free step
+(loop+dense F32->F16) alone is 2.811 -> 2.610 GB with no calibration.
+
+At the measured 140-142 GB/s plateau 2.811 GB is **20.1 ms = 49.8 tok/s with
+zero KV, zero barriers and zero overhead**. Every real token adds the KV
+(4.66 GB at 500K), so the m=1 ceiling is **~21-25 tok/s**; the PTQ routes cut
+that to ~17-20 ms of weights and the verify amortizes the KV. The mechanisms
+are:
+
+1. **Further quantization - reopened Dec 3** ("do whatever it takes"), subject
+   to QA 10/10. The bytes are in attention 7.26 bpw (1.244 GB, 44%) and F32
+   control (0.341 GB); routes B/C from the Q8_0 source + imatrix reach
+   1.887-1.890 GB/token, and F32->F16 control alone is a free 0.201 GB. The
+   engine needs IQ3 (or a supported 4-bit) attention GEMV and an F16 control
+   GEMV; the PPL gate is running.
 2. **A model with fewer active weight bytes** - the 8.35 GB Unbound v3 is the
    same size; no smaller 500K model is on this box.
 3. **Speculative batching** - one weight read for m tokens. Prompt-lookup
