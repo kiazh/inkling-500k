@@ -29,7 +29,7 @@ measurements.
 | 16K token | 43 ms / 18.4 tok/s (fused); 57 ms p50 on the two-pass QA runs | [M]/[P] |
 | 16K QA | **10/10** two-pass, default bank, fixed seed; fused 7–8/10; plan reference 9/10 | [M] |
 | 500K QA | complete `c30` **6/10**; clean `srv30` 4/20 category-driven; the earlier `srv31`/`srv128` tag loads were chunk-0 images (void) | [M] |
-| Context curve | 16K **10/10**; 128K **9/10**; 500K **6/10** (complete `c7`/`c30`) | [M] |
+| Context curve | 16K **10/10 on the old q16d1**; the **v2 prefill 16K is 5/10** (q16d2, corruption); 128K old **9/10**; 500K old **4/20**, v2 **6/10** | [M] |
 | External frontier | 16.9 tok/s at 499K on a 16 GB 4090 laptop (q8 KV, 15 layers in RAM); 333 tok/s at 512K on 2×3090 with spec (48 GB, model fits) | [L] |
 
 ## 2. What worked (measured)
@@ -37,7 +37,7 @@ measurements.
 | lever | measured effect | evidence |
 |---|---|---|
 | Combined build: fast FFN control + sampled expert pin + bank plan | **56–57 ms / 17.0 tok/s at 500K**, cold 13.32 MB/tok | `results/raw/best/` |
-| Prefill attention v2 | **1.316× at 475K** (59,269 → 45,051 ms), cos 1.0, max_abs 1.7e-6; 1.39× at 16K | `docs/prefill-attn.md`, plan-50 |
+| Prefill attention v2 | **1.316× at 475K** (59,269 → 45,051 ms), cos 1.0, max_abs 1.7e-6; 1.39× at 16K | `docs/prefill-attn.md`, plan-50 — **but the 16K QA is 5/10 vs the old prefill 10/10** (q16d2 vs q16d1, name corruption); a speed win that is a quality regression until fixed |
 | Expert pin, sampled trace | +1.75 ms, **8/8 answers identical** | plan-50 ledger |
 | Host store out of VRAM | **+3.73 GB freed** | plan-50 |
 | FFN 28-row shape | **+8.3% at 16K**, output-identical | plan-50 |
@@ -116,7 +116,7 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 
 - 16K gate: **10/10** on the exact checkpoint, two-pass, default bank, fixed seed (`q16d1`).
   The plan’s reference is 9/10; the fused arm is 7–8/10 and is off.
-- 500K gate: the complete `c30` (v2) scores **6/10**, the 128K `c7` **9/10**, the 16K **10/10**.
+- 500K gate: the complete `c30` (v2) scores **6/10**, the 128K `c7` **9/10**, the 16K **10/10 on the old `q16d1`** — but the **current v2 prefill is 5/10 at 16K** (`q16d2`, name corruption). The v2 prefill is a quality regression; its default must revert until fixed.
   The earlier 0/10, 1/20 and 8/10 were **chunk-0 images** (16,384 valid of 499,995; 96.72% zeros)
   and are **void**. The 500K is a 3-point gap, not a collapse: the clean `srv30` 4/20 is
   category-driven (passes at 3.5K, 200K, 213K, 499.8K; fails at 22K); q4 does **not** grow with N

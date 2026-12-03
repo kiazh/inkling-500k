@@ -7824,3 +7824,14 @@ quality lever.
 The 16K q4 control's loader needs `kv48-q16d1-s41.bin`, which is missing (the slot list jumps s40 ->
 s42); that is the os error 3 on every 16K attempt. A fresh 16K prefill q16d2 + the K9 converter +
 both 16K QAs is running. Raw: results/raw/quality-500k/c7-128k.md, c30-500k.md.
+## Overnight - the v2 prefill regresses the 16K QA: 5/10 vs the old q16d1 10/10 [M]
+
+The q16d2 16K prefill (current engine, v2 default) scores **5/10** with name corruption
+("PierrePierre", "Vic Victorvicar"); the q16d1 (old prefill, Nov 29) scores **10/10** on the same
+fixture. The plan's v2 "better accuracy check" was never the 16K QA; the v2 is a **quality
+regression at 16K**, and its default must revert until fixed. The 500K v2 c30 (6/10) beats the old
+srv30 (4/20), so the v2's error is not uniformly worse; the 16K gate is the strict one.
+
+K9: the converter's self-check passes (1024 rows, max|append-converter| 0.0), but its out dir has
+no q4 slots, so the K9 QA fails with os error 2. The K9 needs the q4 slots copied under the
+`-k9` tag. Next: the v2-off q16d3 (old kernel) -> the 10/10, then the K9 over it.

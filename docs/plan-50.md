@@ -700,3 +700,9 @@ chunk-0 images (void). The 500K is a 3-point gap; the v2 c30 beats the old srv30
 grow with N (5.34% vs 5.26%); the 500K softmax is flat (top-1 3.5%, ~130 effective keys). The 16K
 q16d1 checkpoint is missing s41 (loader os error 3); a fresh q16d2 + K9 converter + both QAs is
 running.
+
+### Wake 5 - the v2 prefill 16K regression (M)
+q16d2 (v2) 16K **5/10** vs q16d1 (old) **10/10**; the v2 prefill is a quality regression at 16K and
+must not be the default. The 500K v2 c30 6/10 beats the old srv30 4/20, so the error is not
+uniformly worse. K9's converter is bit-exact but its out dir lacks the q4 slots; the QA needs the
+`-k9` copies. Next: the v2-off q16d3 16K -> 10/10, then the K9 over it.
