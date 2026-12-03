@@ -249,6 +249,13 @@ fn tail_slots() -> usize {
     /// and the per-layer blob geometry.
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct V3PlanePush {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
+        chunk_keys: u32, n_chunks: u32, key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct VSumV3Push {
         n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
         chunk_keys: u32, n_chunks: u32, key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
@@ -648,6 +655,7 @@ fn tail_slots() -> usize {
         per_layer: Vec<Option<(Pipe, Pipe)>>,
         fused_layer: Vec<Option<Pipe>>,
         v3_vred: Vec<Option<Pipe>>,
+        v3_plane: Vec<Option<Pipe>>,
         v3_fred: Vec<Option<Pipe>>,
         v3: bool,
         v3_keycap: u32,
@@ -687,9 +695,11 @@ fn tail_slots() -> usize {
             let mut fused_layer = Vec::new();
             let mut v3_vred = Vec::new();
             let mut v3_fred = Vec::new();
+            let mut v3_plane = Vec::new();
             for l in &chain.layers {
                 if l.is_swa != swa {
                     per_layer.push(None); fused_layer.push(None); v3_vred.push(None); v3_fred.push(None);
+                    v3_plane.push(None);
                     continue;
                 }
                 let (kb, vb) = if swa { (&acts.wck, &acts.wcv) } else { (&l.kcache, &l.vcache) };
@@ -718,9 +728,13 @@ fn tail_slots() -> usize {
                     gpu.bind(&fr, &[&vpart, &cstat, &acts.dsink, &acts.dattn, side]);
                     v3_vred.push(Some(vr));
                     v3_fred.push(Some(fr));
+                    let pp = gpu.pipe(V3_PLANE_SPV, 4, 40)?;
+                    gpu.bind(&pp, &[&scores, side, &vpart, &stats]);
+                    v3_plane.push(Some(pp));
                 } else {
                     v3_vred.push(None);
                     v3_fred.push(None);
+                    v3_plane.push(None);
                 }
                 per_layer.push(Some((ps, pv)));
                 fused_layer.push(Some(pf));
@@ -729,7 +743,7 @@ fn tail_slots() -> usize {
                 if swa { " (swa window)" } else { "" },
                 (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max, v3);
             Ok(Self { scores, part, stats, vpart, cstat, p_stats, p_sred, p_vred, p_fred,
-                swa, win: None, per_layer, fused_layer, v3_vred, v3_fred,
+                swa, win: None, per_layer, fused_layer, v3_vred, v3_fred, v3_plane,
                 v3, v3_keycap, v3_noff, wsel, max_keys, n_blocks_max, n_chunks_max })
         }
 
@@ -766,6 +780,14 @@ fn tail_slots() -> usize {
                 (4u32, n_chunks as u32, 1));
             gpu.barrier(cmd);
             if self.v3 {
+                let pp3 = V3PlanePush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                    n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32,
+                    n_chunks: n_chunks as u32, key_base_abs: kb_abs,
+                    v3_keycap: self.v3_keycap, v3_noff: self.v3_noff,
+                    window: if self.swa { 1 } else { 0 } };
+                gpu.dispatch(cmd, self.v3_plane[li].as_ref().unwrap(), bytemuck::bytes_of(&pp3),
+                    (NKV as u32, n_chunks as u32, 1));
+                gpu.barrier(cmd);
                 gpu.dispatch(cmd, self.v3_vred[li].as_ref().unwrap(),
                     bytemuck::bytes_of(&VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
                     ((((NH * HD) + 127) / 128) as u32, 1, 1));
@@ -781,6 +803,9 @@ fn tail_slots() -> usize {
         /// Saves the 48.1 MB score write and the 48.1 MB read per visit, and
         /// two dispatches + two barriers per visit.
         fn dispatch_fused(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+            // The two-pass path carries the sparse key plane in v3_plane; the
+            // fused in-kernel copy is not used until it is A/B-validated.
+            if self.v3 { self.dispatch(gpu, cmd, li, q0, n_keys); return; }
             let Some(pf) = self.fused_layer[li].as_ref() else { return };
             let n_keys = if self.swa { n_keys.min(1024) } else { n_keys };
             let (qpos, tau) = if self.swa {

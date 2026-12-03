@@ -1,6 +1,6 @@
 dump il=5 nt=96 n_kv_tensor=16384 nmax=16160 scale=0.0883883461
 mask contiguous prefix: yes   idx range 0..1024
-dense reference: rms|out| 0.6487  [13.8s]
+dense reference: rms|out| 0.6487  [8.3s]
 q4 joint: mean 8.1395%  cos 0.9966217  p90 13.291  p99 21.374  worst 42.991 (t62,h11)
   (published 8.1395 / 0.9966217 / 13.291 / 21.374 / 42.990 (62,11))
 container: 48 B codes/row (32 base + 16 plane), 35360 B side/head; key planes 808 keys/head (exact), 872 (q4-cal)
@@ -54,4 +54,4 @@ per-key V dequant rel error (unrotated, ||vhat-v|| / ||v||):
 
 fold gate: cos 1.000000000000  max|d| 2.28e-4
 
-wall 85.7 s
+wall 66.5 s

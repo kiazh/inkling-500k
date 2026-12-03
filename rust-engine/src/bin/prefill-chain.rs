@@ -116,6 +116,7 @@ fn set_wht(on: bool) { WHT_ON.store(on, std::sync::atomic::Ordering::Relaxed); }
 const V3_APPEND_SPV: &[u8] = include_bytes!("../../shaders/v3_append.spv");
 const V3_VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_v3.spv");
 const V3_VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce_v3.spv");
+const V3_PLANE_SPV: &[u8] = include_bytes!("../../shaders/v3_plane.spv");
 const V3_FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4_v3.spv");
 const V3_FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce_v3.spv");
 const V3_WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy_v3.spv");
