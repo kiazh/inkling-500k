@@ -69,7 +69,7 @@ maxp 1.407×, top10 1.402×. The exact opposite of WHT's −3.2%. Its real pertu
 
 | Item | Bytes now | Target | How | Status |
 |---|---:|---:|---|---|
-| KV read | 5.12 GB | 0.58 GB | per-query pq88w+tail at 11.34% union (4.41% err) | **sweep running**; AM closed |
+| KV read | 5.12 GB | 3.5-4.0 GB | QAT-only: V-writer 2-bit (P 0.25-0.35, -1.5 GB) or 3-bit writer (P 0.25) | PTQ/selection closed on the tail |
 | KV selection | (in the 4.66) | - | pq88w at 11.34% + tail vector = 4.41% err | measured |
 | Score plane round-trip | 0.77 GB | **0** | fused one-pass K+V, 4 KV heads/workgroup | **landed**: -4.6 ms attention term; 0.77 GB = **3.35 ms** at 227-230 GB/s |
 | Expert weights | ~0.92 GB | 0.92 | at machine rate, no cut available | measured |

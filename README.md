@@ -122,6 +122,9 @@ the engine's own q4 cache (the model's validated reference):
 | pq88w per-key selector | 4.56% @ 20.84%, **81 ms vs 77 ms dense** | rejected: QA 20/30 and slower |
 | 3-bit KV (per-block, post-RoPE) | 12.2% end-to-end | rejected |
 | 2-bit KV | 23.6% end-to-end | rejected |
+| V-mixed 3-bit (K q4 + V 48 B, 120 B) | 7.753% mean, p99 25.6, worst 52.1 | mean wins, tail fails |
+| hot/cold (q4 top 10%, 2-bit tail, 72 B) | 9.57% / p99 36.3 / worst 104.8 | fails |
+| 2-bit scalar oracle | K 11.67 / V 10.60 / joint 15.8-17% | at the rate-distortion bound |
 | KIVI/KVQuant per-channel K | q3 joint 15.9% vs q4 8.1%; q2 outliers joint 11.0% at 117 B | measured, insufficient |
 | Quest page-level top-k | 40.8% @ 25% pages | measured, rejected |
 | DuoAttention/Razor head split | 21/24 heads carry >=52% remote mass | no heads to split |
@@ -133,8 +136,10 @@ no reader touches. Packing the four f16 scales separately is bit-exact and saves
 but it changes the append and five readers in one commit.
 
 The 50 tok/s route, if it exists here, is a representation change: **KV-QAT** (train the
-cache tolerance into the model), a **V-only top-union cache** (the 1.27% row), or a true
-**4-token kernel** for the speculative pass. It is not another compression flag.
+cache tolerance into the model; V-only writer map P 0.25-0.35, 3-bit writer P 0.25) or a
+true **4-token kernel** for the speculative pass. The V-only top-union is a speed tie, the
+2-bit scalar cache is at its rate-distortion bound, and every PTQ/selection cut tested fails
+the q4 tail gate. It is not another compression flag.
 
 ---
 
