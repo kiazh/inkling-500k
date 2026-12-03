@@ -6443,6 +6443,37 @@ The 4K PPL sequence (base -> B -> C -> F16, ~15 min each at -t 2) is the gate.
 Route C is the target because it needs no new attention kernel; the engine's
 IQ3_XXS GEMV and prefill GEMM already exist.
 
+## 01:35 (Dec 3) - DFlash 2 Rust port validated: ids exact, 1.02 ms incremental [M]
+
+`dflash2-bench` (`dflash2`, `df20f94`) builds at -O2 -j1 and matches the numpy
+reference on both cases:
+
+| stage | A max_abs | B max_abs |
+|---|---:|---:|
+| fc+hidden_norm | 1.67e-6 | 3.10e-6 |
+| embed (token_embd_norm) | 9.54e-7 | 4.77e-7 |
+| layers 0-4 (rel) | 3.5e-6..6.6e-6 | 4.2e-6..2.7e-5 |
+| final hidden | 3.01e-4 | 8.05e-4 |
+| logits (softcap 30) | 3.15e-4 | 5.29e-4 |
+| draft ids / top-16 sets | exact | exact |
+
+The torch-vs-numpy spread on the same stages is 5.6e-4/9.4e-4, so what remains
+is numpy's f32 BLAS error, not the port. Activations are fp32 with f64 dots
+(case B max|x| = 1.04e5), confirming the earlier fp16 warning.
+
+Cost: **185.31 MB resident, 142.90 MB / 1.02 ms** incremental with the 7 head
+rows fused into the verifier's head, or 414.27 MB / 2.96 ms standalone, at 140
+GB/s. Kernels: fc GEMV+RMS, conv-proj GEMV + 2-tap g16 conv x2/layer, q/k/v/o
+GEMV, q/k RMS+RoPE, symmetric SWA-2048 GQA, SwiGLU, persistent selector walk.
+
+The hardest remaining kernel is the **symmetric non-causal SWA-2048 at m=8 over
+[ctx ring | block]** - per-query window edges, ring wrap at 2048, GQA x4 and
+accept-rollback all interact, and `dispatch_fused` is causal-decode shaped. The
+206 m=4 mismatches traced to a per-query causal bound are the same failure
+class, so that attention unit test is the shared blocker for both.
+
+Route C's engine wiring (IQ3_XXS dense/head) starts in worktree `iq3`.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
