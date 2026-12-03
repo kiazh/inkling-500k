@@ -7294,3 +7294,18 @@ Three measured gates (q4 joint reference 8.139% / p99 21.37 / worst 42.99):
   A map must beat V q4 6.153% to matter; the gap is large.
 Conclusion: no PTQ/selection KV cut below 144 B passes the q4 tail gate on this dump. The 50
 path is now QAT-only (V-writer map, or the 2-4 day full writer QAT) or a model change.
+## Overnight (Dec 3-4) - V 3-bit joint: the worst is a K artifact; a 49.8 B V is mean/p99-neutral [M]
+
+`results/raw/v3-joint/report.md`: K q4 + V mixed m=64 (120 B) is mean **7.753%** (pass, -0.387
+vs q4), p99 25.590 (fail +4.2), worst 52.052 (fail +9.1). The decisive diagnostic: K q4 +
+**V exact** gives **44.930 at the same (62,11)**, already above the q4 joint's 42.990 - q4 V
+passes only because its 11.2% error *cancels* K's 44.9% there (cos -0.174). A more accurate V
+makes the joint worse (positive correlation +0.243), so no V improvement can meet that worst.
+The held-out odd/even both fail, so it is not query noise.
+The measured follow-up: a matched Lloyd-Max residual codebook + sparse per-key plane at
+**49.8 B** (K q4 + V 49.8 = 121.8 B) gives mean **7.042**, p99 **21.363** (neutral, +0.011),
+worst 45.619 (only 0.69 above the V-exact floor). The dump worst gate is unattainable with
+K q4; the 16K QA is the real gate. Bytes 144 -> 121.8 = **-0.71 GB/token**; the score path
+stays bit-exact (K, attn_scores, softmax, bias untouched); the V container changes (separate
+~50 B stride, new append + vsum/fused/window readers, one o_rot @ R per output row).
+Next: build the V-49.8 B container and run the 16K QA 3 seeds.

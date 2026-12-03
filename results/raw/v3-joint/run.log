@@ -5,12 +5,12 @@ reference joint K q4 + V q4 (144 B): mean 8.1395%  cos 0.9966217  p90 13.291  p9
   (published: 8.139 / p90 13.29 / p99 21.37 / worst 42.99 (62,11))
 
 == V containers (V-PCA basis, f16 R and f16 tables, packed codes) ==
-  m=32: codes 32.0+8.0=40.0 B  side table+mask+R 33936 B  side/key@500K 0.068  side/key@dump 2.100  V recon SSE removed 0.506 of residual  container decode max|d| 0.0e+00  [3.2s]
-        table means: base a 0.4515 b 1.5299 | plane |mu2| 1.5738e-02  cols/head overlap m32->m64 32/32
-  m=48: codes 32.0+12.0=44.0 B  side table+mask+R 34000 B  side/key@500K 0.068  side/key@dump 2.104  V recon SSE removed 0.590 of residual  container decode max|d| 0.0e+00  [3.4s]
-        table means: base a 0.4515 b 1.5299 | plane |mu2| 1.1670e-02  cols/head overlap m32->m64 32/32
-  m=64: codes 32.0+16.0=48.0 B  side table+mask+R 34064 B  side/key@500K 0.068  side/key@dump 2.108  V recon SSE removed 0.655 of residual  container decode max|d| 0.0e+00  [3.6s]
-        table means: base a 0.4515 b 1.5299 | plane |mu2| 9.3900e-03  cols/head overlap m32->m64 32/32
+  m=32: codes 32.0+8.0=40.0 B  side table+mask+R 33936 B  side/key@500K 0.068  side/key@dump 2.100  V recon SSE removed 0.506 of residual  container decode max|d| 0.0e+00  [18.3s]
+        table means: base a 0.4515 b 1.5299 | plane |mu2| 1.5738e-02  selected coords nested in m=32 set: 32/32
+  m=48: codes 32.0+12.0=44.0 B  side table+mask+R 34000 B  side/key@500K 0.068  side/key@dump 2.104  V recon SSE removed 0.590 of residual  container decode max|d| 0.0e+00  [7.7s]
+        table means: base a 0.4515 b 1.5299 | plane |mu2| 1.1670e-02  selected coords nested in m=32 set: 32/32
+  m=64: codes 32.0+16.0=48.0 B  side table+mask+R 34064 B  side/key@500K 0.068  side/key@dump 2.108  V recon SSE removed 0.655 of residual  container decode max|d| 0.0e+00  [28.2s]
+        table means: base a 0.4515 b 1.5299 | plane |mu2| 9.3900e-03  selected coords nested in m=32 set: 32/32
 
 == V only (K exact): container vs the published rows ==
   V m=32  mean  6.9847%  cos 0.9963484  p99 22.627  worst 33.469 (t65,h22)  40.0 B
@@ -20,11 +20,11 @@ reference joint K q4 + V q4 (144 B): mean 8.1395%  cos 0.9966217  p90 13.291  p9
   [repro] op.mixed2 m=64  mean  5.7705%  cos 0.9975061  p99 19.006  worst 31.028
 
 == JOINT: K q4 blk32 (engine, unchanged) + V container ==
-  K q4 + V mixed m=32            mean  8.7699%  cos 0.9944900  p90 17.192  p99 27.861  worst 54.236 (t62,h11)  112.00 B  [0.9s]
+  K q4 + V mixed m=32            mean  8.7699%  cos 0.9944900  p90 17.192  p99 27.861  worst 54.236 (t62,h11)  112.00 B  [9.2s]
        fold gate m=32: cos 1.000000000000  max|d| 8.88e-15
-  K q4 + V mixed m=48            mean  8.1624%  cos 0.9952055  p90 15.811  p99 26.069  worst 53.808 (t62,h11)  116.00 B  [0.9s]
+  K q4 + V mixed m=48            mean  8.1624%  cos 0.9952055  p90 15.811  p99 26.069  worst 53.808 (t62,h11)  116.00 B  [14.9s]
        fold gate m=48: cos 1.000000000000  max|d| 8.88e-15
-  K q4 + V mixed m=64            mean  7.7529%  cos 0.9956843  p90 14.834  p99 25.590  worst 52.052 (t62,h11)  120.00 B  [1.7s]
+  K q4 + V mixed m=64            mean  7.7529%  cos 0.9956843  p90 14.834  p99 25.590  worst 52.052 (t62,h11)  120.00 B  [5.6s]
        fold gate m=64: cos 1.000000000000  max|d| 1.07e-14
 
 == GATE (vs measured joint q4 row) ==
@@ -92,4 +92,4 @@ reference joint K q4 + V q4 (144 B): mean 8.1395%  cos 0.9966217  p90 13.291  p9
   m=48: delta mean +0.0229  p99 +10.4604  max +24.7128 (t24,h22)  improved 48.0% of points  delta on q4 top1% +4.5223 vs rest +0.0033
   m=64: delta mean -0.3866  p99 +8.9491  max +23.1793 (t24,h22)  improved 52.6% of points  delta on q4 top1% +3.4143 vs rest -0.4032
 
-wrote results/raw/v3-joint\v3-joint.csv  total 73.5s
+wrote results/raw/v3-joint\v3-joint.csv  total 410.0s
