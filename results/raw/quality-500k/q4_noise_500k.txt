@@ -1,0 +1,5 @@
+q4 score noise on the real 500K layer-23 geometry (first-order + 1 MC draw)
+32 queries, 498971 keys, sigma 0.2723 (measured at 16K)
+attention output norm 3.1398, mean V norm 1.4179, ratio 2.2144; sum p^2 7.72e-03
+rel err first-order mean 5.34% p95 12.62%
+rel err MC mean 7.43% p95 15.23% cos mean 0.9981 min 0.9584

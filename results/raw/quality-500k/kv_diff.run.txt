@@ -1,0 +1,53 @@
+srv30-s00  n_keys=   1088 wht=0 valid_prefix=   1088 zero_frac=0.0000
+srv30-s05  n_keys= 500507 wht=0 valid_prefix= 500507 zero_frac=0.0000
+srv30-s11  n_keys= 500507 wht=0 valid_prefix= 500507 zero_frac=0.0000
+srv30-s17  n_keys= 500507 wht=0 valid_prefix= 500507 zero_frac=0.0000
+srv30-s23  n_keys= 500507 wht=0 valid_prefix= 500507 zero_frac=0.0000
+srv31-s00  n_keys=   1088 wht=0 valid_prefix=   1088 zero_frac=0.0000
+srv31-s05  n_keys= 499995 wht=0 valid_prefix=  16384 zero_frac=0.9672
+srv31-s11  n_keys= 499995 wht=0 valid_prefix=  16384 zero_frac=0.9672
+srv31-s17  n_keys= 499995 wht=0 valid_prefix=  16384 zero_frac=0.9672
+srv31-s23  n_keys= 499995 wht=0 valid_prefix=  16384 zero_frac=0.9672
+c7-s05     n_keys= 499995 wht=0 valid_prefix= 131072 zero_frac=0.7379
+c15-s05    n_keys= 499995 wht=0 valid_prefix= 262144 zero_frac=0.4757
+c23-s05    n_keys= 499995 wht=0 valid_prefix= 393216 zero_frac=0.2136
+c30-s05    n_keys= 499995 wht=0 valid_prefix= 499995 zero_frac=0.0000
+c30-s00    n_keys=   1088 wht=0 valid_prefix=   1088 zero_frac=0.0000
+c30-s11    n_keys= 499995 wht=0 valid_prefix= 499995 zero_frac=0.0000
+c30-s17    n_keys= 499995 wht=0 valid_prefix= 499995 zero_frac=0.0000
+c30-s23    n_keys= 499995 wht=0 valid_prefix= 499995 zero_frac=0.0000
+q16d1-s05  n_keys=  32768 wht=0 valid_prefix=  16384 zero_frac=0.5000
+c0oldb-s05 n_keys=  32768 wht=1 valid_prefix=  16384 zero_frac=0.5000
+c0v2b-s05  n_keys=  32768 wht=1 valid_prefix=  16384 zero_frac=0.5000
+provenance: {"srv31_vs_c7_prefix": {"keys": 16384, "byte_ident_frac": 1.0}, "c7_vs_c30_prefix": {"keys": 131072, "byte_ident_frac": 1.0, "k_bytes_ident_frac": 1.0}}
+KV inventory (n_keys from the payload; zeros from the K plane)
+
+srv30-s00  n_keys    1088 wht 0 valid_prefix    1088 first_zero    1088 last_zero    1088 zero_frac 0.0000
+srv30-s05  n_keys  500507 wht 0 valid_prefix  500507 first_zero  500507 last_zero  500507 zero_frac 0.0000
+srv30-s11  n_keys  500507 wht 0 valid_prefix  500507 first_zero  500507 last_zero  500507 zero_frac 0.0000
+srv30-s17  n_keys  500507 wht 0 valid_prefix  500507 first_zero  500507 last_zero  500507 zero_frac 0.0000
+srv30-s23  n_keys  500507 wht 0 valid_prefix  500507 first_zero  500507 last_zero  500507 zero_frac 0.0000
+srv31-s00  n_keys    1088 wht 0 valid_prefix    1088 first_zero    1088 last_zero    1088 zero_frac 0.0000
+srv31-s05  n_keys  499995 wht 0 valid_prefix   16384 first_zero   16384 last_zero  499994 zero_frac 0.9672
+srv31-s11  n_keys  499995 wht 0 valid_prefix   16384 first_zero   16384 last_zero  499994 zero_frac 0.9672
+srv31-s17  n_keys  499995 wht 0 valid_prefix   16384 first_zero   16384 last_zero  499994 zero_frac 0.9672
+srv31-s23  n_keys  499995 wht 0 valid_prefix   16384 first_zero   16384 last_zero  499994 zero_frac 0.9672
+c7-s05     n_keys  499995 wht 0 valid_prefix  131072 first_zero  131072 last_zero  499994 zero_frac 0.7379
+c15-s05    n_keys  499995 wht 0 valid_prefix  262144 first_zero  262144 last_zero  499994 zero_frac 0.4757
+c23-s05    n_keys  499995 wht 0 valid_prefix  393216 first_zero  393216 last_zero  499994 zero_frac 0.2136
+c30-s05    n_keys  499995 wht 0 valid_prefix  499995 first_zero  499995 last_zero  499995 zero_frac 0.0000
+c30-s00    n_keys    1088 wht 0 valid_prefix    1088 first_zero    1088 last_zero    1088 zero_frac 0.0000
+c30-s11    n_keys  499995 wht 0 valid_prefix  499995 first_zero  499995 last_zero  499995 zero_frac 0.0000
+c30-s17    n_keys  499995 wht 0 valid_prefix  499995 first_zero  499995 last_zero  499995 zero_frac 0.0000
+c30-s23    n_keys  499995 wht 0 valid_prefix  499995 first_zero  499995 last_zero  499995 zero_frac 0.0000
+q16d1-s05  n_keys   32768 wht 0 valid_prefix   16384 first_zero   16384 last_zero   32767 zero_frac 0.5000
+c0oldb-s05 n_keys   32768 wht 1 valid_prefix   16384 first_zero   16384 last_zero   32767 zero_frac 0.5000
+c0v2b-s05  n_keys   32768 wht 1 valid_prefix   16384 first_zero   16384 last_zero   32767 zero_frac 0.5000
+
+checks
+srv31_vs_c7_prefix: {"keys": 16384, "byte_ident_frac": 1.0}
+c7_vs_c30_prefix: {"keys": 131072, "byte_ident_frac": 1.0, "k_bytes_ident_frac": 1.0}
+srv30_vs_c30: {"keys": 1993, "stride": 251, "k_bytes_ident_frac": 1.0, "k_cos": {"mean": 1.0, "p01": 0.9999998807907104, "p50": 1.0, "min": 0.9999998807907104}, "k_rel": {"mean_pct": 0.0, "p50_pct": 0.0, "p99_pct": 0.0}, "v_cos": {"mean": 1.0, "p01": 0.9999998807907104, "p50": 1.0}, "v_rel": {"mean_pct": 0.0, "p99_pct": 0.0}, "k_norm_ratio_srv30_over_c30": {"median": 1.0, "p01": 1.0, "p99": 1.0}, "v_norm_ratio": {"median": 1.0}, "k_best_fit_scale_median": 1.0, "lag_cos_head0": {"0": 1.0, "1": 0.7360742688179016, "2": 0.5659754276275635, "-1": 0.7439811825752258, "-2": 0.5671229362487793, "16384": 0.38080868124961853, "-16384": 0.3764704167842865}}
+srv30_vs_c30_slots: {"s00": {"n_a": 1088, "n_b": 1088, "k_cos_mean": 1.0, "k_cos_min": 0.9999998807907104, "k_rel_mean_pct": 0.0, "k_bytes_ident_frac": 1.0}, "s11": {"n_a": 500507, "n_b": 499995, "k_cos_mean": 0.996398389339447, "k_cos_min": 0.7496483325958252, "k_rel_mean_pct": 7.464255332946777, "k_bytes_ident_frac": 0.0001060010600106001}, "s17": {"n_a": 500507, "n_b": 499995, "k_cos_mean": 0.9917536377906799, "k_cos_min": 0.8831882476806641, "k_rel_mean_pct": 12.513537406921387, "k_bytes_ident_frac": 0.0}, "s23": {"n_a": 500507, "n_b": 499995, "k_cos_mean": 0.9599151015281677, "k_cos_min": 0.7364877462387085, "k_rel_mean_pct": 28.082561492919922, "k_bytes_ident_frac": 0.0}}
+c0old_vs_c0v2_16k: {"keys": 4682, "nonzero_rows": 18728, "k_cos_mean": 1.0, "k_cos_min": 0.9999998807907104, "k_rel_mean_pct": 0.0, "v_cos_mean": 1.0, "v_rel_mean_pct": 0.0, "byte_ident_k": 1.0}
+

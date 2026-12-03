@@ -1,0 +1,26 @@
+500K fixture answers: position in the 499,995-token document vs outcome
+id    category         tokpos  depth     srv30     srv31 srv30_10q
+n01   named-action     213343  0.423      PASS      FAIL      PASS
+n02   named-action     499806  1.000      PASS      FAIL      PASS
+n03   named-action     200300  0.398      PASS      FAIL      PASS
+n04   named-action     344822  0.688      FAIL         -         -
+n05   named-action     405861  0.808      FAIL         -         -
+p01   place            213662  0.424      FAIL      FAIL      FAIL
+p02   place             22655  0.045      FAIL      FAIL      FAIL
+p03   place            287414  0.571      FAIL      FAIL      FAIL
+p04   place             58130  0.115      FAIL         -         -
+p05   place            236497  0.468      FAIL         -         -
+num01 numeric           22724  0.045      FAIL      FAIL      FAIL
+num02 numeric          308129  0.614      FAIL      FAIL      PASS
+num03 numeric          223676  0.444      FAIL         -         -
+num04 numeric          232183  0.460      FAIL         -         -
+r01   relationship      28042  0.056      FAIL      FAIL      FAIL
+r02   relationship      25710  0.051      FAIL         -         -
+r03   relationship       3564  0.007      PASS         -         -
+s01   summary          191134  0.379      FAIL      FAIL      FAIL
+s02   summary          213279  0.423      FAIL         -         -
+s03   summary          384789  0.767      FAIL         -         -
+
+srv30: 4/20
+srv31: 0/10
+srv30_10q: 4/10

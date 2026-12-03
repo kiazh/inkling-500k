@@ -685,3 +685,11 @@ GB/pass) and K9 append (verified, 97.10 B, 16K QA staged) are built; their GPU g
 128K v2 prefill + the 16K fixture: **8/10** with name corruption. Curve: 16K 10/10, 128K 8/10,
 500K 0/10. The old prefill at 128K (srv128o) is running to separate the v2 prefill from the
 context/q4 KV. Gate stays >=9/10.
+
+### CORRECTION - the first 500K/128K QA measured padding (M)
+`srv31`/`srv128` are chunk-0 images (16,384 valid of 499,995 / 131,072; the rest zeros); the 0/10,
+1/20, 8/10 are void. The complete `c30` (500K v2, 499,995) and `c7` (128K old, 131,072) exist and
+are being scored. The v2 c30 vs old srv30: s00/s05 byte-identical, s11/17/23 cos 0.9964/0.9918/
+0.9599; the same divergence at 16K where the gate is green, so it is layer-6+ propagation, not a
+long-context bug. q4 does not grow with N (5.34% at 500K vs 5.26% at 16K); the 500K softmax is
+flat (top-1 3.5%, ~130 effective keys). The direct bug is the tag/header contract.
