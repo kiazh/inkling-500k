@@ -7809,3 +7809,18 @@ srv30 4/20 is category-driven (passes at 3.5K, 200K, 213K, 499.8K; fails at 22K;
 
 Next: score the complete `c7` at ctx 131,072 (10Q) and `c30` at 499,995. Raw:
 docs/quality-500k.md, results/raw/quality-500k/.
+## Overnight - the real context curve: 16K 10/10, 128K 9/10, 500K 6/10 (complete c7/c30) [M]
+
+The complete checkpoints score **9/10** at 128K (`c7`, old kernel, 131,072 valid keys) and **6/10**
+at 500K (`c30`, fresh v2, 499,995 valid) with the 10Q fixture. The earlier 0/10, 1/20 and 8/10 were
+chunk-0 images and are void. The 500K is a **3-point gap, not a collapse**: the v2 c30 6/10 beats the
+old srv30 4/20. The 500K answer still shows name corruption.
+
+Mechanism: q4 does not grow with N (5.34% per-visit on the real 500K layer-23 vs 5.26% at 16K); the
+500K softmax is flat (top-1 3.5%, top-10 10.4%, ~130 effective keys, 42% of rows with a gap below one
+q4 error). The clean srv30 4/20 is category-driven. The K9/V40 lower-error containers are the next
+quality lever.
+
+The 16K q4 control's loader needs `kv48-q16d1-s41.bin`, which is missing (the slot list jumps s40 ->
+s42); that is the os error 3 on every 16K attempt. A fresh 16K prefill q16d2 + the K9 converter +
+both 16K QAs is running. Raw: results/raw/quality-500k/c7-128k.md, c30-500k.md.
