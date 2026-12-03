@@ -706,3 +706,10 @@ q16d2 (v2) 16K **5/10** vs q16d1 (old) **10/10**; the v2 prefill is a quality re
 must not be the default. The 500K v2 c30 6/10 beats the old srv30 4/20, so the error is not
 uniformly worse. K9's converter is bit-exact but its out dir lacks the q4 slots; the QA needs the
 `-k9` copies. Next: the v2-off q16d3 16K -> 10/10, then the K9 over it.
+
+### Wake 6 - v2-off 16K 10/10; K9 engine 1/10 (M)
+The old prefill (q16d3, INKLING_ATTN_V2=0) restores the 16K gate to **10/10**; the v2 is the
+regression. The K9 over the clean prefill scores **1/10** in the engine despite the bit-exact
+converter and the 5.501 dump-gate; the read/attention or --fast1 path is broken. The v2's 500K c30
+6/10 still beats the old 4/20; the 500K checkpoint stays v2, the default prefill reverts. Next: K9
+engine debug + the v2 16K bug + the V40.
