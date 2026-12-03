@@ -313,3 +313,28 @@ in order, are the per-row expert schedule and its bank behaviour:
 
 The union kernel (being built separately) removes the first two: one lookup per
 visit, at most 26 slots, 2.07 GB union bytes and 96 GEMV dispatches.
+
+## 9. Stage run: root cause of the "row 1-3" mismatches
+
+The stage run printed:
+
+```
+stage visit 0 collapse (rows 1..3 vs row 0): dnorm/1 0.0e0 ... dattn/1 4.7e0 ...
+FIRST DIVERGENCE: visit 0 (layer 0 pass 0) dnorm row 1 max_abs 1.257e1 vs m=1
+```
+
+The four m=4 `dnorm` rows are identical (correct: the stub drafts are the same
+token four times, and layer 0 has no state), while the reference row 1 differed
+by 12.57. The cause was in `--spec-check`, not in the model: the "same-input"
+reference loop fed each token's **output** back (`input = out`), so it ran the
+greedy chain and compared the m=4 draft rows against a reference decoding a
+different token. `dnorm` row 1 was the norm of `embed(g0)`, not
+`embed(draft0)`. Fixed: the reference now feeds `same[j]` literally; only the
+greedy reference (B) feeds its own output back. The per-visit dump and the
+logit-row compare remain in place as the exactness proof.
+
+The same run's numbers also answer the speed question: `cold 177.3 MB/pass`
+against 42 MB/token in the m=1 baseline, i.e. **4.2x the host-store traffic**,
+plus 4x the 96 expert GEMVs. At the baseline's effective cold rate this is the
+dominant term in the 457.5 ms pass. That is the per-row slot schedule thrashing
+the 26-slot tail; the union kernel (one lookup/visit) removes it.

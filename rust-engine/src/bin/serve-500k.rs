@@ -3908,16 +3908,21 @@ fn tail_slots() -> usize {
             let mut same = [0u32; SPEC_ROWS];
             if check {
                 // (E) the same-input m=1 reference: every row must match.
+                // Feed same[j] literally. Feeding `out` back would run the
+                // greedy continuation, not the verify pass's input sequence,
+                // and every row after 0 would be compared against a different
+                // token (the first stage run showed exactly that: dnorm row 1
+                // differed by 12.57 while the four m=4 rows agreed).
                 hist_cmd(gpu, repair_pool, repair_cmd, |cmd| hist.snapshot(gpu, cmd))?;
                 same[0] = x0;
                 same[1..].copy_from_slice(&drafts);
-                let mut input = same[0];
                 for j in 0..SPEC_ROWS {
+                    let tok_in = same[j];
                     if j > 0 {
-                        let xs = load_x_ids(g, t_embd, tok_norm, &[input], eps)?;
+                        let xs = load_x_ids(g, t_embd, tok_norm, &[tok_in], eps)?;
                         tp.commit(gpu, &xs)?;
                     } else {
-                        let xs = load_x_ids(g, t_embd, tok_norm, &[input], eps)?;
+                        let xs = load_x_ids(g, t_embd, tok_norm, &[tok_in], eps)?;
                         tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
                             pos, tok_idx, attn_mode, ref_dump.as_ref(), j)?;
                         tp.commit(gpu, &xs)?;
@@ -3929,7 +3934,6 @@ fn tail_slots() -> usize {
                     let (out, lg, _cnt, _rec, _wall) = tp.wait(gpu)?;
                     ref_out[j] = out;
                     ref_lg[j] = lg;
-                    input = out;
                 }
                 tok_idx += SPEC_ROWS;
                 hist_cmd(gpu, repair_pool, repair_cmd, |cmd| hist.restore(gpu, cmd))?;
