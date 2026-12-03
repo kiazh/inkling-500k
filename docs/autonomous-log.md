@@ -7376,3 +7376,41 @@ recipe does **333 tok/s at 512K** with DSpark k=7 (13.7 ms/step, 4.8 tok/step); 
 RTX 3080 Project Maya does 28.5 tok/s output (short context). Our 17.0 at 500K is at the
 4090-laptop frontier; 50 at 500K is not published on consumer hardware and needs the spec
 pass (~4 tok/step at <=96 ms), not the m=1 bytes.
+## Dec 3 - bug test found 2 real artifact bugs; 214-source sweep; v3 16K prefill done [M]
+
+**Bug 1 (timing artifact):** an early-EOS answer broke before `dec_wall` was set, so the
+row reported `decode_s 0.000, tok_s inf`. Any latency average over QA files with early
+stops was therefore wrong (scores were unaffected). Fixed in serve-500k: set `dec_wall`
+on the EOS path and emit `tok_s 0` when there is no decode. Verified on the stored
+q16d1/seed 0x9e37... run: k03 is now `43 tok, 2.87 s, 14.66 tok/s`, and all 10 JSONL
+rows parse (`results/raw/bugfix/`, `results/raw/serve-500k/run.jsonl`).
+**Bug 2 (same line):** `"tok_s":inf` is invalid JSON; the scorer crashed on the
+engine's own `.jsonl`. Stored scores came from `.md`, so 24/30 still stands; re-scoring
+that seed's `.md` reproduces 7/10 exactly.
+
+**Side result:** the same seed, default bank, **two-pass** scores **10/10**; the
+stored `-fused` arm scores 7/10. The fused-attention quality regression is real.
+**Build:** a full serve-500k codegen hit `rustc-LLVM ERROR: out of memory`
+(STATUS_STACK_BUFFER_OVERRUN) under memory pressure; rebuild after the v3 prefill
+finished took 18 s. Same pressure family as the OpenCode restart; `opencode service
+status` itself stack-overflows (0xC00000FD) and must be avoided.
+
+**v3 16K prefill:** completed 74.5 s, 24 capture slots + 44-slot checkpoint,
+ring-boundary cos=1.000000000 (`results/raw/v3-build/prefill-v3-16k.log`). The f32
+capture is on disk; the 16K v3 QA is the next engine step.
+
+**Sweep 3:** 214 new distinct arXiv sources (25 queries, deduped against 272), raw in
+`results/raw/research/sweep3.jsonl`, ranked in `docs/methodology-sweep-3.md`. Port
+order: PAT pack-forward-merge (fixes the 299 ms/45.6 GB/s k=4 pass), CommVQ
+RoPE-commutative VQ (K map algebra), HARP learned butterfly rotation (2-bit basis),
+SpecMoEOff (expert-batch shape), E8-QAT (K writer fallback). Six queries hit 429.
+
+**50 arithmetic (unchanged, now explicit):** current 8.70 GB/token / 57 ms = 153 GB/s
+= 47.7%. 50 tok/s = 20 ms: needs 5.45 GB at 85%. K32+V32 = 6.14 GB = 22.6 ms at 85%
+(44 tok/s), 40 ms at today's 47.7% (25 tok/s). The m=1 dense loop alone is 20.4 ms, so
+**m=1 cannot reach 50**; 50 requires the 4-token pass at <=80 ms with ~3.0 accepted
+(measured 299 ms, A=0.46) or 48 B/key total at 85%.
+
+**iGPU:** the 7.82 GB heap is the same 16 GB DDR4 exposed through the UHD 630, at
+~45 GB/s, not free capacity. Only credible use is draft-on-iGPU (Dovetail/APEX
+overlap), not KV storage.
