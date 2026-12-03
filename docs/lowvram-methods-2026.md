@@ -81,7 +81,8 @@ quality method mislabeled as a speed method (LoopCD in the shipped runtime).
 | k=4 union bytes | 2.07 GB/pass (2.41x one token's 0.86 GB) | [M] |
 | k=4 bank fit | 97.5% of visits fit the 26-slot tail | [M] |
 | tokens/pass at the measured drafter | 1.46 (QA), 1.20 (prose) | [M] |
-| tokens/pass, DFlash 2 vendor claim | 2.59 stock / 1.90 plain | [L] |
+| DFlash 2 vendor claim | 2.59x stock / 1.90x plain speedup | [L] |
+| tokens/pass used in the 52 ms arithmetic | 2.59 (projection, not a vendor tok/pass) | [P] |
 
 ### 1.2 Why 443 is 6.7x, not 4x
 
@@ -822,8 +823,10 @@ read at 230 GB/s.
 
 At 52.0 ms and 2.59 tokens/pass, that is **49.8 tok/s**. So even the full stack is at the
 edge; the drafter's acceptance is the other multiplier. The measured copy drafter is
-1.46 tokens/pass, which gives 28.1 tok/s at 52.0 ms; the DFlash 2 vendor claim is 2.59,
-which gives 49.8. **The 50 tok/s claim is as much a drafter claim as a kernel claim.**
+1.46 tokens/pass, which gives 28.1 tok/s at 52.0 ms; the 2.59 tokens/pass is the
+parent's projection, not a vendor tokens/pass. The DFlash 2 vendor claim is a **2.59x
+speedup** (1.90x plain), so the acceptance has to be measured on this model at 500K.
+**The 50 tok/s claim is as much a drafter claim as a kernel claim.**
 
 **Strict answer:** no single method takes 443 to <=52. The union schedule takes 443 to
 ~73 and is necessary; 52 is a stack of the union plus the control fast path plus the
