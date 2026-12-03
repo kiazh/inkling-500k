@@ -6279,6 +6279,39 @@ then llama-perplexity at 4K/32K against the IQ2 baseline (gate <= +2%). The
 engine port needs an IQ3 (or supported 4-bit) attention GEMV and an F16
 control GEMV; no engine tok/s is claimed from PPL.
 
+## 01:25 (Dec 3) - the mismatch is a row-collapse; history order fixed; diagnostics added [M]
+
+B's analysis (`spec-verify` `762a557`, `b8da89d`) names the defect precisely:
+**every pass's rows 1-3 return that pass's row-0 argmax.** At pos 500078 the
+m=1 rows are `152912 / 196980 / 54 / 145869`; the m=4 rows are
+`152912 / 152912 / 152912 / 13`. It is a row-collapse, present in the first
+pass.
+
+The new attention SPIR-V was disassembled: `attn_fast_rows4` uses
+`t*n_heads*hd` (+3072 per query), per-query rel-bias rows, per-query tau push
+members, and `pbase + 4k + 128*t` partial writes; `attn_window` is per-query
+too. The collapse is therefore not the new kernel's indexing - it is in the
+attention *inputs* at visit 0 (the first visit is SWA) or a state buffer that is
+not actually four rows wide.
+
+One definite bug fixed: `SpecHist::snapshot` copied the three history slots
+forward (`[t-1,t-2,t-3]`) while the repair indexes `[t-3,t-2,t-1]`, so
+`target[lag] = stack[3+A-lag]` read the wrong row on every repaired history.
+The snapshot now writes slot 2->row 0, 1->row 1, 0->row 2.
+
+Instrumentation added: `--spec-stage` dumps `dnorm/dq/dk/dv/dattn/do/dpost/dmoe/prev`
+for the m=4 pass and each m=1 reference at every visit, prints
+`stage visit 0 collapse (rows 1..3 vs row 0)` and `FIRST DIVERGENCE: visit V
+(layer L pass P) BUFFER row R`; `--spec-breakdown` prints per-arm p50; the pass
+prints history-repair p50, dispatch/barrier/copy counts and `cold MB/pass`.
+
+The 442.8 ms [A] breakdown: the leading candidate is the **per-row expert
+schedule + bank tail thrash (~250 ms)** - 384 GEMVs and four sequential slot
+lookups per visit against a 26-slot tail, at the m=1 cold rate (42 MB/token ->
+~168 MB/pass). Then rows4 dense (12-45), split-K attention (25-40), control
+(12-20), head (2-4). The new `cold MB/pass` counter decides. The stage run is
+queued behind the PTQ quantizer (RAM).
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
