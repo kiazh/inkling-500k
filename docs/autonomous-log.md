@@ -7231,3 +7231,20 @@ Q8/Q6 GEMVs it replaces. The durable wins are the passing quality/byte point and
 VRAM. A 500K re-prefill is mandatory (~150 min); a 16K An prefill is 75 s and must not be
 graded on q16d1/srv30 (stale KV). Smallest patch ~150 LOC + 2 shaders. Raw:
 results/raw/an-loader/report.md.
+## Overnight (Dec 3-4) - CORRECTION: OSCAR final numbers after the probe fixes; V mixed 3-bit is the one green cell [M]
+
+Commit `ea1a003` captured the probe's pre-fix run (double un-rotation; a clip that made the
+2-bit code partly exact). Final numbers (results/raw/oscar/report.md, oscar.csv, 256 s,
+deterministic; the harness reproduces the Rust cells exactly):
+- q4 blk32 8.139% / 144 B; 2-bit blk32 35.065% / 80 B; +WHT 26.789%; +OSCAR 33.287%.
+- 2-bit per-channel fit: 18.225% at 64 B; +WHT **17.473%** (best 2-bit).
+- OSCAR K + V-PCA 25.365%; OSCAR is +24.3% rel vs WHT at equal bytes. The basis concentrates
+  (K kurtosis 6.55 vs WHT 2.88; lambda top-1 48.5%); at uniform bits the eigenbasis aligns
+  q-energy with k-energy and is the worst orthogonal basis. Verdict unchanged: no engine change.
+- Best mixed (2+2 planes) 11.622% at 104 B; q4's 8.139% at 144 B is still the best point.
+- **One green cell: V mixed 2+2 planes on top-64 coords = 48.06 B, 5.770% / cos 0.997506,
+  p90 12.22, p99 19.01, worst 31.03, vs V q4 6.153% / 72 B, p99 12.68, worst 15.82.** The
+  mean is 0.38 points better at 2/3 the bytes, but the tail is worse; the joint with K q4
+  (72 + 48 = 120 B, -0.85 GB) is **not measured**. That is the next gate: joint mean/p90/p99/
+  worst vs the q4 joint (8.139 / p99 21.37 / worst 42.99). V is key-localised (top-1 key 73%
+  of the 2-bit error energy), so a per-key precision plane, not a rotation, is the shape.
