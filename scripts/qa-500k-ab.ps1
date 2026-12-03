@@ -26,9 +26,12 @@ param(
     [string]$QuestionsFile = 'C:\Users\kiash\inkling-500k\fixtures\qa-500k-gate.tsv',
     [string]$FixtureFile = 'C:\Users\kiash\inkling-500k\fixtures\qa-500k-gate.json',
     [int]$GateCount = 10,
-    [int]$Tolerance = 1
+    [int]$Tolerance = 1,
+    [string]$CkptTag = 'srv30',
+    [int]$MinDense = 0
 )
 if (-not $Qdump) { $Qdump = 'C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-fit.bin' }
+if ($MinDense -le 0) { $MinDense = $GateCount - 1 }
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
 $Raw = Join-Path $Root 'results\raw\qa-500k'
@@ -51,13 +54,13 @@ $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
 $Qs = $QuestionsFile
-$Exe = Join-Path $Root 'rust-engine\target-sel\release\serve-500k.exe'
+$Exe = Join-Path $Root 'rust-engine\target\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
 if (-not (Test-Path $Qs)) { throw "missing $Qs - run scripts/mk-qa-500k-serve.py" }
 if (-not (Test-Path $Qdump)) { throw "missing $Qdump - run scripts/dump-fit-500k.ps1" }
 
 function Run-Arm([string]$name, [string]$seed, [string[]]$extra, [hashtable]$envs) {
-    $tag = "$name-s$seed"
+    $tag = "$name-$CkptTag-s$seed"
     $out = Join-Path $Raw "qa-500k-$tag.txt"
     $err = Join-Path $Raw "qa-500k-$tag.err"
     $stdout = Join-Path $Raw "qa-500k-$tag.out"
@@ -67,7 +70,7 @@ function Run-Arm([string]$name, [string]$seed, [string[]]$extra, [hashtable]$env
         Log "run $tag try $try"
         $old = @{}
         foreach ($k in $envs.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); Set-Item -Path "Env:$k" -Value $envs[$k] }
-        $argv = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', 'srv30', '--ctx', '499995',
+        $argv = @($Model, '--ckpt-dir', $Ckpt, '--ckpt-tag', $CkptTag, '--ctx', '499995',
             '--plan', $Plan, '--questions', $Qs, '--decode', '320',
             '--think-budget', '32', '--temp', '0.6', '--top-p', '1.0', '--effort', 'high',
             '--seed', $seed, '--skip-fast-check', '--out', $out, '--jsonl', $jsonl) + $extra
@@ -100,8 +103,8 @@ foreach ($seed in $Seeds) {
         }
     }
     Log "SEED $seed dense=$($scores['dense']) sel=$($scores['sel'])"
-    if ($scores['dense'] -lt ($GateCount - 1)) { Log "STOP: dense below $($GateCount - 1)/$GateCount, fixture or checkpoint wrong"; break }
-    if ($scores['sel'] -lt ($GateCount - 1)) { Log "STOP: sel below $($GateCount - 1)/$GateCount"; break }
+    if ($scores['dense'] -lt $MinDense) { Log "STOP: dense below $MinDense/$GateCount, fixture or checkpoint wrong"; break }
+    if ($scores['sel'] -lt $MinDense) { Log "STOP: sel below $MinDense/$GateCount"; break }
     if ($scores['sel'] -lt ($scores['dense'] - $Tolerance)) { Log "STOP: sel more than $Tolerance below dense"; break }
 }
 Log 'qa-500k-ab complete'

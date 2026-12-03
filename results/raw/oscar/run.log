@@ -1,0 +1,86 @@
+dump il=5 nt=96 n_kv_tensor=16384 valid=16065..16160 nmax=16160 scale=0.0883883461 kv=f16
+mask contiguous prefix: yes   idx range 0..1024
+reference dense (f16 K/V, unrotated): 0.9s  rms|out| 0.6487
+
+== A. K only (V exact) ==
+  q4 blk32 (engine)                  err   4.338%  cos 0.998257  p90   9.31  p99  20.00  worst  44.93 (t62,h11)   72.00 B  [0.8s]
+  q2 blk32                           err  16.959%  cos 0.978128  p90  33.52  p99  68.01  worst 108.30 (t71,h11)   40.00 B  [0.9s]
+  q2 coord-fit                       err  11.736%  cos 0.988341  p90  23.75  p99  50.60  worst  97.22 (t7,h22)   32.06 B  [0.8s]
+  q2 blk32 + WHT                     err  15.166%  cos 0.980693  p90  32.74  p99  64.08  worst 112.96 (t35,h5)   40.00 B  [0.9s]
+  q2 coord + WHT                     err  11.916%  cos 0.987688  p90  25.37  p99  51.38  worst  97.72 (t7,h22)   32.06 B  [0.8s]
+  q2 LUT ceiling                     err  11.600%  cos 0.988519  p90  24.27  p99  53.74  worst  94.24 (t7,h22)   32.06 B  [0.9s]
+       k_score_diag (mean |ds|): q4 0.26448  q2blk 1.17773  coord 0.53170  wht 0.61949  oscar 0.97040  lut 0.51890
+
+== A2. K only, rotated bases (stored codes un-rotated for the metric; equal
+       in exact arithmetic to folding R into q at read time, verified below) ==
+  q2 coord + OSCAR                   err  21.770%  cos 0.957520  p90  48.85  p99  97.56  worst 124.36 (t35,h5)   32.06 B  [0.8s]
+  q2 blk32 + OSCAR                   err  24.094%  cos 0.954806  p90  52.38  p99  92.75  worst 163.33 (t25,h10)   40.00 B  [0.9s]
+       fold gate: stored R k + R q vs un-rotated path cos 1.000000000000 max|d| 3.02e-14
+       rotation round-trip max|R^T R k - k| = 2.58e-14
+  q2 coord + OSCAR (S_q centred)     err  20.274%  cos 0.961352  p90  44.24  p99  92.44  worst 125.19 (t90,h7)   32.06 B  [0.9s]
+  q2 coord + OSCAR (S_k uncentred)   err  20.284%  cos 0.964401  p90  43.53  p99  79.56  worst 141.22 (t43,h5)   32.06 B  [0.9s]
+
+== mechanism ==
+  |mean_t q| / rms|q| per KV head: 0.5192 (1.0 = constant query)
+  K none   coord kurtosis   5.84
+  K wht    coord kurtosis   2.88
+  K oscar  coord kurtosis   6.55
+  V none   coord kurtosis   8.63
+  V wht    coord kurtosis   2.85
+  V vpca   coord kurtosis   8.67
+  OSCAR lambda(K): min 3.04e-02 max 5.47e+02 ratio 1.80e+04  tr A 1127.3391
+    share top1 0.485  top8 0.834  top32 0.952
+  V-PCA lambda share: top1 0.094 top8 0.347 top32 0.653
+  score-error predictor sum_d a_d b_d (a = q-energy, b = k-energy per coordinate),
+  normalised to the unrotated basis -- should track k_score_diag:
+    none   sum_d a_d b_d / none =   1.000   sqrt =   1.000
+    wht    sum_d a_d b_d / none =   1.456   sqrt =   1.207
+    oscar  sum_d a_d b_d / none =   3.750   sqrt =   1.936
+
+== B. V only (K exact) ==
+  q4 blk32                           err   6.153%  cos 0.998399  p90  10.56  p99  12.68  worst  15.82 (t39,h20)   72.00 B  [0.8s]
+  q2 blk32                           err  29.132%  cos 0.962986  p90  43.81  p99  48.37  worst  61.47 (t39,h20)   40.00 B  [0.8s]
+  q2 coord-fit                       err  12.506%  cos 0.989009  p90  26.09  p99  36.56  worst  60.27 (t52,h9)   32.06 B  [0.9s]
+  q2 coord + WHT                     err  10.826%  cos 0.991513  p90  23.13  p99  32.20  worst  40.11 (t65,h22)   32.06 B  [0.9s]
+  q2 coord + V-PCA                   err  11.203%  cos 0.991029  p90  24.42  p99  33.38  worst  43.52 (t65,h22)   32.06 B  [0.8s]
+  q2 LUT ceiling                     err  11.511%  cos 0.990537  p90  23.92  p99  34.71  worst  59.44 (t62,h11)   32.06 B  [0.9s]
+       v_recon_rel: q4 0.1212  q2blk 0.4540  coord 0.3062  wht 0.2922  vpca 0.2989  lut 0.2979
+
+== C. joint: (a) q4, then 2-bit with each rotation, same quantiser each row ==
+  (a) q4 blk32                       err   8.139%  cos 0.996622  p90  13.29  p99  21.37  worst  42.99 (t62,h11)  144.00 B  [0.9s]
+  (b) q2 blk32, no rot               err  35.065%  cos 0.937909  p90  51.33  p99  76.29  worst 119.39 (t71,h11)   80.00 B  [0.9s]
+  (c) q2 blk32 + WHT                 err  26.789%  cos 0.960950  p90  41.05  p99  67.18  worst 111.07 (t35,h5)   80.00 B  [0.9s]
+  (d) q2 blk32 + OSCAR               err  33.287%  cos 0.934168  p90  55.24  p99  91.52  worst 168.61 (t25,h10)   80.00 B  [0.9s]
+  (b') q2 coord, no rot              err  18.225%  cos 0.977668  p90  32.90  p99  55.04  worst 101.03 (t7,h22)   64.13 B  [0.9s]
+  (c') q2 coord + WHT                err  17.473%  cos 0.978600  p90  31.99  p99  57.13  worst 100.39 (t7,h22)   64.13 B  [0.9s]
+  (d') q2 coord + OSCAR K, V-PCA     err  25.365%  cos 0.950009  p90  51.56  p99  95.18  worst 117.77 (t39,h6)   64.13 B  [1.0s]
+  (d'') q2 coord + OSCAR both        err  25.286%  cos 0.949819  p90  51.55  p99  96.33  worst 117.56 (t35,h5)   64.13 B  [0.9s]
+
+== D. mixed precision: 2-bit base + a second 2-bit plane on top-m coords ==
+   importance = q-energy x residual-energy per coordinate (OSCAR for K,
+   V-PCA for V); both planes are ordinary 2-bit planes.
+  K mixed m=8 (V exact)              err  12.446%  cos 0.984948  p90  28.10  p99  61.14  worst  98.24 (t3,h5)   34.06 B  [0.8s]
+  K mixed m=16 (V exact)             err  11.247%  cos 0.987565  p90  25.29  p99  56.61  worst  94.01 (t7,h22)   36.06 B  [0.9s]
+  K mixed m=32 (V exact)             err  10.187%  cos 0.989719  p90  22.81  p99  50.92  worst  93.07 (t7,h22)   40.06 B  [0.9s]
+  K mixed m=48 (V exact)             err   9.771%  cos 0.990212  p90  21.95  p99  51.17  worst  94.05 (t7,h22)   44.06 B  [0.9s]
+  K mixed m=64 (V exact)             err   9.657%  cos 0.990381  p90  21.94  p99  49.84  worst  94.41 (t7,h22)   48.06 B  [0.9s]
+  V mixed m=8 (K exact)              err   9.004%  cos 0.994033  p90  19.27  p99  27.79  worst  42.53 (t65,h22)   34.06 B  [0.9s]
+  V mixed m=16 (K exact)             err   8.105%  cos 0.995120  p90  17.37  p99  25.72  worst  38.80 (t65,h22)   36.06 B  [0.8s]
+  V mixed m=32 (K exact)             err   7.015%  cos 0.996314  p90  15.13  p99  22.60  worst  33.40 (t65,h22)   40.06 B  [0.8s]
+  V mixed m=64 (K exact)             err   5.770%  cos 0.997506  p90  12.22  p99  19.01  worst  31.03 (t65,h22)   48.06 B  [0.9s]
+  joint K m=32 V m=64                err  12.456%  cos 0.987191  p90  24.57  p99  54.62  worst  95.05 (t7,h22)   88.13 B  [0.8s]
+  joint K m=64 V m=96                err  11.622%  cos 0.988410  p90  23.02  p99  50.61  worst  96.06 (t7,h22)  104.13 B  [0.8s]
+
+== E. weight profile: is the output error a smooth average or a few keys? ==
+  attention participation 1/sum w^2: mean 422.29  p10 3.56  p50 112.67  p90 1262.01
+  K side: logit error rms over keys vs the error at the key the softmax uses:
+    q4 blk32         logit rms 0.3297   |top-1 logit error - weighted mean| 0.2009
+    q2 coord         logit rms 0.6735   |top-1 logit error - weighted mean| 0.9629
+    q2 coord+WHT     logit rms 0.7828   |top-1 logit error - weighted mean| 0.5794
+    q2 LUT ceiling   logit rms 0.6549   |top-1 logit error - weighted mean| 0.9691
+    q2 coord+OSCAR   logit rms 1.2125   |top-1 logit error - weighted mean| 1.1426
+  q2 coord+WHT   top-1 key share of output error energy  0.729  top-8  0.862  measured/white-noise prediction  162.60
+  q2 LUT         top-1 key share of output error energy  0.729  top-8  0.872  measured/white-noise prediction  174.42
+  q4 blk32       top-1 key share of output error energy  0.525  top-8  0.626  measured/white-noise prediction  220.52
+
+wrote results/raw/oscar\oscar.csv   total 256.4s

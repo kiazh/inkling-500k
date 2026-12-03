@@ -1,0 +1,22 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 (0.6s)
+Traceback (most recent call last):
+dense reference rms|out| 0.6487  V norm per key 11.310..11.317  (11.6s)
+
+== A. controls (K exact, V-only); q4 target 6.153%, 72 B ==
+  V q4 blk32 (engine)                        err   6.153%  p90  10.56  p99  12.68  worst  15.82  | odd  6.166  72.00 B  [78s]
+  V q2 blk32 (engine)                        err  29.132%  p90  43.81  p99  48.37  worst  61.47  | odd 29.134  40.00 B  [79s]
+   codebook native 2-bit fitted [8s]
+   codebook WHT 2-bit fitted [8s]
+   codebook V-PCA 2-bit fitted [7s]
+  V q2 scalar native                         err  11.553%  p90  24.14  p99  34.67  worst  59.56  | odd 11.726  32.06 B  [103s]
+  V q2 scalar WHT                            err  10.594%  p90  22.69  p99  32.25  worst  39.35  | odd 10.671  32.06 B  [105s]
+  V q2 scalar V-PCA                          err  10.493%  p90  22.55  p99  32.21  worst  42.87  | odd 10.616  32.06 B  [107s]
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 380, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 263, in main
+    scalar_arm("WHT", 3)
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 252, in scalar_arm
+    L = CB[(tag, bits, h)]
+        ~~^^^^^^^^^^^^^^^^
+KeyError: ('WHT', 3, 0)

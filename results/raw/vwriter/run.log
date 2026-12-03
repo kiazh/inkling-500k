@@ -1,0 +1,94 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 (0.2s)
+dense reference rms|out| 0.6487  |V_j| 11.310..11.317  (2.1s)
+
+== A. controls (K exact, V-only); q4 6.153% / 12.1% recon ==
+  V q4 blk32 (engine)                          err   6.153%  p90  10.56  p99  12.68  worst  15.82  | odd  6.166  top5  11.991  72.00 B  [4s]
+  V q2 blk32 (engine)                          err  29.132%  p90  43.81  p99  48.37  worst  61.47  | odd 29.134  top5  45.052  40.00 B  [4s]
+   codebook native 2-bit fitted [3s]
+   codebook WHT 2-bit fitted [3s]
+   codebook WHT 3-bit fitted [4s]
+   codebook WHT 4-bit fitted [8s]
+   codebook V-PCA 2-bit fitted [3s]
+  V q2 scalar native                           err  11.553%  p90  24.14  p99  34.67  worst  59.56  | odd 11.726  top5  30.974  32.06 B  [26s]
+  V q2 scalar WHT                              err  10.594%  p90  22.69  p99  32.25  worst  39.35  | odd 10.671  top5  29.352  32.06 B  [27s]
+  V q2 scalar V-PCA                            err  10.493%  p90  22.55  p99  32.21  worst  42.87  | odd 10.616  top5  29.534  32.06 B  [28s]
+  V q3 scalar WHT                              err   5.289%  p90  12.18  p99  18.28  worst  25.00  | odd  5.344  top5  16.177  48.06 B  [30s]
+  V q4 scalar WHT                              err   3.025%  p90   6.99  p99  11.63  worst  17.45  | odd  3.038  top5   9.634  64.06 B  [32s]
+
+== B. decoder CV inside the even tokens: profile x mu (2-bit rounding) ==
+   native uniform  mu0.0001:11.928 mu0.001:10.134 mu0.01: 8.765 mu0.1: 8.282 mu1: 8.722 mu10: 9.367
+   native w1       mu0.0001:11.919 mu0.001:10.104 mu0.01: 8.703 mu0.1: 8.131 mu1: 8.184 mu10: 8.374
+   native w2       mu0.0001:12.089 mu0.001:10.712 mu0.01:10.155 mu0.1:10.619 mu1:11.537 mu10:12.368
+   native top5     mu0.0001:11.920 mu0.001:10.113 mu0.01: 8.744 mu0.1: 8.226 mu1: 8.309 mu10: 8.512
+   native top2     mu0.0001:11.922 mu0.001:10.122 mu0.01: 8.778 mu0.1: 8.299 mu1: 8.413 mu10: 8.638
+   WHT    uniform  mu0.0001:11.293 mu0.001: 9.566 mu0.01: 8.306 mu0.1: 7.815 mu1: 8.088 mu10: 8.576
+   WHT    w1       mu0.0001:11.291 mu0.001: 9.546 mu0.01: 8.263 mu0.1: 7.717 mu1: 7.740 mu10: 7.896
+   WHT    w2       mu0.0001:11.470 mu0.001:10.170 mu0.01: 9.728 mu0.1:10.204 mu1:11.042 mu10:11.771
+   WHT    top5     mu0.0001:11.297 mu0.001: 9.558 mu0.01: 8.309 mu0.1: 7.817 mu1: 7.874 mu10: 8.047
+   WHT    top2     mu0.0001:11.300 mu0.001: 9.568 mu0.01: 8.344 mu0.1: 7.891 mu1: 7.978 mu10: 8.174
+   chosen native: profile w1 mu 0.1 CV 8.131%
+   chosen WHT: profile w1 mu 0.1 CV 7.717%
+
+== C. 2-bit attention-weighted decoder + lattice encoder (odd test) ==
+  V q2 weighted w1 mu=0.1 + cd native          err   7.852%  p90  21.07  p99  53.61  worst  77.75  | odd 10.807  top5  31.376  32.06 B  [374s]
+  V q2 weighted w1 mu=0.1 + cd WHT             err   5.353%  p90  10.22  p99  40.53  worst  54.00  | odd  7.532  top5  24.529  32.06 B  [389s]
+
+== D. rate scan (WHT, same weighted profile/mu) ==
+  V q2 weighted lattice WHT                    err   5.353%  p90  10.22  p99  40.53  worst  54.00  | odd  7.532  top5  24.529  32.06 B  [404s]
+  V q3 weighted lattice WHT                    err   2.571%  p90   5.19  p99  16.58  worst  21.62  | odd  3.557  top5  13.066  48.06 B  [430s]
+  V q4 weighted lattice WHT                    err   1.495%  p90   3.02  p99   8.96  worst  14.74  | odd  2.054  top5   7.929  64.06 B  [474s]
+
+== E. query-weighted channel boost: 2-bit base + residual plane ==
+  V q2 boost 1bit m=8 (WHT)                    err   5.474%  p90  10.80  p99  38.84  worst  51.87  | odd  7.374  top5  24.092  33.06 B  [475s]
+  V q2 boost 1bit m=16 (WHT)                   err   5.509%  p90  12.73  p99  37.24  worst  50.11  | odd  7.215  top5  23.651  34.06 B  [476s]
+  V q2 boost 1bit m=32 (WHT)                   err   5.511%  p90  13.94  p99  35.05  worst  47.38  | odd  6.917  top5  22.747  36.06 B  [479s]
+  V q2 boost 1bit m=64 (WHT)                   err   5.430%  p90  12.64  p99  31.23  worst  41.09  | odd  6.356  top5  20.856  40.06 B  [482s]
+  V q2 boost 2bit m=8 (WHT)                    err   5.219%  p90   9.68  p99  38.10  worst  51.40  | odd  7.238  top5  23.683  34.06 B  [483s]
+  V q2 boost 2bit m=16 (WHT)                   err   5.084%  p90   9.58  p99  36.10  worst  48.59  | odd  6.964  top5  22.905  36.06 B  [485s]
+  V q2 boost 2bit m=32 (WHT)                   err   4.812%  p90   9.45  p99  32.96  worst  44.51  | odd  6.447  top5  21.365  40.06 B  [488s]
+  V q2 boost 2bit m=64 (WHT)                   err   4.248%  p90  10.16  p99  27.26  worst  35.65  | odd  5.436  top5  18.113  48.06 B  [492s]
+
+== E2. per-head bit allocation at a fixed total (weighted decoder + cd) ==
+  V alloc 23232222 (avg 2.25 bit)              err   3.709%  p90   7.81  p99  17.24  worst  21.93  | odd  4.930  top5  20.710  36.06 B  [509s]
+  V alloc 33233222 (avg 2.50 bit)              err   3.304%  p90   6.72  p99  17.03  worst  21.62  | odd  4.432  top5  18.420  40.06 B  [528s]
+
+== F. per-head, best weighted 2-bit arm ==
+  kv0: mean   4.056  p99  15.26  worst  21.93  top5  18.991
+  kv1: mean  14.864  p99  49.94  worst  54.00  top5  28.465
+  kv2: mean   3.367  p99  13.63  worst  17.03  top5  25.500
+  kv3: mean   7.853  p99  23.81  worst  35.11  top5  27.422
+  kv4: mean   3.230  p99  14.47  worst  19.46  top5  22.423
+  kv5: mean   2.808  p99   7.17  worst   9.85  top5  25.993
+  kv6: mean   5.032  p99  17.55  worst  20.90  top5  26.532
+  kv7: mean   1.616  p99   6.66  worst  11.10  top5  20.906
+
+== G. joint with K q4 (exact attention pass) ==
+  K q4 + V q4 (control)               all  joint   8.139%  p99  21.37  worst  42.99   gate 8.139/21.37/42.99
+  K q4 + V q4 (control)               odd  joint   8.118%  p99  20.02  worst  40.49   gate 8.139/21.37/42.99
+  K q4 + V 2-bit weighted native      all  joint   9.758%  p99  53.69  worst  77.13   gate 8.139/21.37/42.99
+  K q4 + V 2-bit weighted native      odd  joint  12.437%  p99  58.61  worst  77.13   gate 8.139/21.37/42.99
+  K q4 + V 2-bit weighted WHT         all  joint   7.658%  p99  41.17  worst  54.06   gate 8.139/21.37/42.99
+  K q4 + V 2-bit weighted WHT         odd  joint   9.519%  p99  45.55  worst  54.06   gate 8.139/21.37/42.99
+  K q4 + V 3-bit weighted             all  joint   5.544%  p99  20.77  worst  44.85   gate 8.139/21.37/42.99
+  K q4 + V 3-bit weighted             odd  joint   6.261%  p99  20.32  worst  41.30   gate 8.139/21.37/42.99
+  K q4 + V 4-bit weighted             all  joint   4.900%  p99  19.88  worst  44.83   gate 8.139/21.37/42.99
+  K q4 + V 4-bit weighted             odd  joint   5.235%  p99  18.33  worst  41.91   gate 8.139/21.37/42.99
+  K q4 + V alloc 23232222             all  joint   6.235%  p99  21.79  worst  44.85   gate 8.139/21.37/42.99
+  K q4 + V alloc 23232222             odd  joint   7.166%  p99  21.79  worst  41.30   gate 8.139/21.37/42.99
+  K q4 + V alloc 33233222             all  joint   5.983%  p99  20.93  worst  44.85   gate 8.139/21.37/42.99
+  K q4 + V alloc 33233222             odd  joint   6.831%  p99  20.80  worst  41.30   gate 8.139/21.37/42.99
+  K q4 + V q2+1bit m=32               all  joint   7.768%  p99  36.11  worst  47.43   gate 8.139/21.37/42.99
+  K q4 + V q2+1bit m=32               odd  joint   8.931%  p99  40.64  worst  47.43   gate 8.139/21.37/42.99
+  K q4 + V q2+1bit m=64               all  joint   7.690%  p99  34.42  worst  45.32   gate 8.139/21.37/42.99
+  K q4 + V q2+1bit m=64               odd  joint   8.417%  p99  36.37  worst  44.11   gate 8.139/21.37/42.99
+  K q4 + V q2+2bit m=32               all  joint   7.203%  p99  34.47  worst  46.85   gate 8.139/21.37/42.99
+  K q4 + V q2+2bit m=32               odd  joint   8.556%  p99  37.33  worst  46.85   gate 8.139/21.37/42.99
+  K q4 + V q2+2bit m=64               all  joint   6.758%  p99  29.11  worst  44.85   gate 8.139/21.37/42.99
+  K q4 + V q2+2bit m=64               odd  joint   7.693%  p99  30.82  worst  43.25   gate 8.139/21.37/42.99
+
+== H. diagnostics (2-bit WHT) ==
+  kv0: cond(A)     7.1  |diag|/|A| 0.008  |Vhat| 8.36..12.12 (|V| 11.31)  recon 0.2571
+  kv1: cond(A)     7.2  |diag|/|A| 0.008  |Vhat| 9.29..12.64 (|V| 11.31)  recon 0.3059
+  kv2: cond(A)     3.1  |diag|/|A| 0.008  |Vhat| 8.99..12.39 (|V| 11.31)  recon 0.2901
+
+wrote results/raw/vwriter\vwriter.csv   total 539.0s

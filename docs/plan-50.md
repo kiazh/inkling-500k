@@ -69,20 +69,30 @@ maxp 1.407×, top10 1.402×. The exact opposite of WHT's −3.2%. Its real pertu
 
 | Item | Bytes now | Target | How | Status |
 |---|---:|---:|---|---|
-| KV read | 5.12 GB | 2.4 GB | Attention Matching per-key bias, 5% union | analysed, not built |
-| KV selection | (in the 5.12) | — | pq88w at 11.34% + tail vector = 4.41% err | measured |
+| KV read | 5.12 GB | 3.5-4.0 GB | QAT-only: V-writer 2-bit (P 0.25-0.35, -1.5 GB) or 3-bit writer (P 0.25) | PTQ/selection closed on the tail |
+| KV selection | (in the 4.66) | - | pq88w at 11.34% + tail vector = 4.41% err | measured |
 | Score plane round-trip | 0.77 GB | **0** | fused one-pass K+V, 4 KV heads/workgroup | **landed**: -4.6 ms attention term; 0.77 GB = **3.35 ms** at 227-230 GB/s |
 | Expert weights | ~0.92 GB | 0.92 | at machine rate, no cut available | measured |
 | Dense/loop weights | ~1.5 GB | 1.5 | at machine rate | measured |
 | Head | 0.25 GB | 0.25 | 32K candidate list saves 0.2 | not built |
 
-The two that matter: **score round-trip** and **AM at 5% union**. The score
+The two that matter: **score round-trip** and **per-query selection**. The score
 round trip is 0.77 GB = **3.35 ms** at the attention-local 227-230 GB/s, not 5 ms:
 5 ms is the same bytes at the token-average 128-139 GB/s. The fused one-pass V
 pass is cos-gated, not bit-exact (online softmax); the measured attention delta
 is -0.58 ms/visit = **-4.6 ms/token** (2.54 vs 3.12 ms per global visit).
 
-## Lever 2 — efficiency: 40% -> 67%
+**Update 2026-12-04, measured.** The AM row above is superseded: `docs/attn-matching.md`
+is a closed negative (AM 3-8x worse than pq88w at equal union; do not re-run). Cross-pass
+KV sharing halves the KV (4.66 -> 2.35 GB) but costs +6.26% PPL against a +3% gate, and
+q8/q5 precision recovers <5% of that gap because the later passes read the wrong content
+(`docs/kv-precision.md`). The open KV lever is per-query selection at a *larger* union:
+pq88w+tail is 4.41% output error at 11.34% union, the KV read is 0.581 GB, and the 5.5%
+point's 16K QA (20/30 vs dense 24/30) was never swept. `scripts/sel-qa-sweep.ps1` runs
+dense vs `--sel-frac` 0.08/0.11/0.15/0.22 at the fixed seed; the passing frac sets the
+new KV row.
+
+## Lever 2 - efficiency: 40% -> 67%
 
 | Overhead | ms | Fix |
 |---|---:|---|
@@ -377,9 +387,12 @@ Queue, revised:
    before it can be judged. The decode path only needs the answer branch, and
    that branch's QA is now measured and off. Union cap for any future retry:
    <=30% (at 50% density the sparse read is 105 GB/s and loses to dense).
-3. **Barriers 1,915 -> <=1,200**: the next cut is per-j control scratch
-   (-336), then the gated SWA cut stays behind `INKLING_ATTN_GATE=1` until the
-   e2e logits gate passes (it did not: 0/47 hashes, divergence at step 0).
+3. **Barriers: the control path is 528 of 1,915, not 336.** The 336 was the
+   saving of the full cut. Per-j scratch removes the cross-j WAR only:
+   **-240 barriers = 0.89 ms**, bit-exact, design in `docs/bar-cut.md`. The
+   remaining 96 needs the fused j=3 control kernel (QA-blocked). The gated SWA
+   cut stays behind `INKLING_ATTN_GATE=1` until the e2e logits gate passes (it
+   did not: 0/47 hashes, divergence at step 0).
 4. **Head candidate list** 0.25 -> 0.2 GB (32K candidates, exact for greedy),
    ~1.4 ms.
 5. **m=1 alarm: CLOSED.** `docs/m1-audit.md` proves the 104 is
@@ -453,43 +466,146 @@ representation must attack the weight path itself, and the candidates are:
 |---|---|---|
 | default 500K | **78 ms / 12.8 sustained**; 67-68 / 14.45 cool-state | 4 paired runs; 78 text byte-identical to 67; machine state, not code |
 | P3 seq GEMV | 71 (1-row), **72 (vec4)** vs 67 | bit-exact 312/312, QA 10/10, identical text, **slower - rejected** |
-| fused attention | **71 vs 78 paired (-7 ms, -9%)** | order-independent over 4+4 clean runs; not bit-exact (greedy diverges at word 9); 3-seed 16K QA running |
+| fused attention | 71 vs 78 (-7 ms), order-independent | **rejected: 16K QA 7/10 vs 10/10** (k02,k07,k10); the 500K greedy divergence at word 9 was the symptom |
 | sparse KV | pq88w 5.5% at 12% union | quality-blocked; oracle chunk 7.7, CISA 12.4, Razor no-go |
 | fast kernels | 8.6 ms | 9/10 vs 10/10 at the standard seed; rule keeps off |
+| SWA ring | **79 vs 79 ms** | bit-exact 64/64 steps, QA 10/10, **no measurable time win**; branch `swa-ring`, not merged |
 | bytes/token | **8.35 GB** | 124.6 GB/s = 39% of 320 |
 
 **The 50 tok/s arithmetic with this model.** The weight bytes alone are
-dense/loop 1.70 + experts 0.86 + head 0.25 = **2.81 GB/token**. At the measured
-140-142 GB/s plateau that is **20.1 ms = 49.8 tok/s with zero KV, zero
-attention, zero barriers and zero dispatch overhead**. Every real token adds
-KV and overhead, so the achievable ceiling of this representation is
-**~21-25 tok/s**, not 50. 50 at 500K requires the weight bytes per token to
-fall, and the only mechanisms are:
+**2.811 GB/token**, and the Dec 3 tensor census (`docs/ptq-2026.md`) shows they
+are *not* uniformly 2-bit:
 
-1. **Further quantization** - excluded by the operating constraint.
-2. **A model with fewer active weight bytes** - the 8.35 GB Unbound v3 is the
-   same size; no smaller 500K model is on this box.
+| term | bpw | GB/token | share |
+|---|---:|---:|---:|
+| attention | **7.26** | 1.244 | 44.3% |
+| loop control | **32.00 (F32)** | 0.341 | 12.1% |
+| dense FFN | **32.00 (F32)** | 0.059 | 2.1% |
+| experts | 2.37 | 0.920 | 32.7% |
+| head | 4.25 | 0.246 | 8.8% |
+| **weights** | 2.60 | **2.811** | |
+
+Deleting the experts entirely gives 1.891 GB, so the 1.9 GB target is exactly
+"experts cost nothing" - the cut has to come from the attention/control/dense
+term, where the bits actually are. Routes from the Q8_0 source + imatrix
+(already on disk): B = attention IQ3_S + head IQ3_XXS + F16 control -> 1.887
+GB; C = attention IQ3_XXS + F16 control -> 1.890 GB; the free step
+(loop+dense F32->F16) alone is 2.811 -> 2.610 GB with no calibration.
+
+At the measured 140-142 GB/s plateau 2.811 GB is **20.1 ms = 49.8 tok/s with
+zero KV, zero barriers and zero overhead**. Every real token adds the KV
+(4.66 GB at 500K), so the m=1 ceiling is **~21-25 tok/s**; the PTQ routes cut
+that to ~17-20 ms of weights and the verify amortizes the KV. The mechanisms
+are:
+
+1. **Further quantization - reopened Dec 3** ("do whatever it takes"), subject
+   to QA 10/10. The bytes are in attention 7.26 bpw (1.244 GB, 44%) and F32
+   control (0.341 GB); routes B/C from the Q8_0 source + imatrix reach
+   1.887-1.890 GB/token, and F32->F16 control alone is a free 0.201 GB. The
+   engine needs IQ3 (or a supported 4-bit) attention GEMV and an F16 control
+   GEMV; the PPL gate is running.
+2. **A model with fewer active weight bytes** - surveyed (`docs/model-candidates-2026.md`):
+   Qwen3.8-27B (27.8B dense, 48 GDN + 16 full attn) is the only 500K-capable
+   GGUF that ties Inkling (20.1) but reads **~1.3 tok/s** with 8.2 GB paged KV;
+   Qwen3.6-35B-A3B (35B/3.5B, 30 GDN + 10 full) is ~15 tok/s but **-1.9
+   quality**. The 2.4T-A95B / V4-Pro giants need H200s. No swap wins at equal
+   quality. The hybrid's 500K fit is architectural (only 10-16 full-attention
+   layers; the GDN layers keep a constant state) and cannot be trained here;
+   the verify pass is our exact equivalent.
 3. **Speculative batching** - one weight read for m tokens. Prompt-lookup
-   failed at 1.06x; a trained draft does not exist here.
+   failed at 1.06x, but a **trained draft for this exact model now exists**:
+   Inco AI's DFlash 2 head (`incoai/Inkling-2-Mini-DFlash2`), reported at
+   2.59x stock / 1.90x plain decoding on mlx-dspark. Porting it into our m=4
+   verify pass (implemented, `spec-verify` `d945c69`) is the active track.
 4. **A trained linear/hybrid attention model** - not trainable on this box.
 
-Speculative batching is now measured, and it is a **1.39x multiplier**: the
-k=4 pass is **73 ms [P]** (attention amortizes to 23-28, but control 12,
-experts 13-16 and dense 11.9 do not), and the measured acceptance is **1.46
-tokens/pass** (8,791 QA tokens; cheating oracle 1.728). 73 / 1.46 = 50 ms =
-20 tok/s. 50 tok/s needs 2.65 tokens/pass at 73 ms, beyond the oracle. The
-prefill graph cannot run the pass (7.2 GB expert reload + 2.6 GB checkpoint per
-chunk); it needs a new split-K verify kernel. `docs/spec-verify.md` has the
-design, the launch traps and the exact rollback (free).
+Speculative batching was projected at 1.39x (73 ms pass [P], 1.46 tokens/pass).
+The **implementation measured 442.8 ms/pass - 6.7x a plain token - and 206
+argmax mismatches vs m=1**. The 73 ms was the design with a shared expert
+union that is not implemented; the rows4 path reads 4x the expert bytes (2.07
+GB) and launches 384 GEMVs. **The 20 tok/s projection is withdrawn.** The path
+requires, in order: (1) exactness (the split-K four-query attention or the
+history repair, not the rows4 GEMVs), (2) the expert-union kernel, (3)
+attention efficiency at m=4. The DFlash 2 drafter (2.59x on mlx) only matters
+after (1) and (2); it cannot fix an incorrect or 6.7x pass.
 
 This is not a kernel wall: it is the arithmetic of 2.81 GB of weights at the
 card's measured dependent-read rate. The engine work that remains is real but
 bounded: barriers 7.1 ms, the 4-row seq GEMV, the SWA ring, and the head list
-are together worth ~5-8 ms (67 -> ~59-62 ms, 16-17 tok/s). The next
-representation must attack the 2.81 GB, and the only one available without
-training or further quantization is **speculative batching with a draft that
-actually accepts** - the one line of work not yet exhausted (prompt lookup did
-not, but a copy/retrieval draft over the KV-selected spans might).
+are together worth ~5-8 ms (67 -> ~59-62 ms, 16-17 tok/s).
+
+## 50 tok/s: the verify-amortization arithmetic (Dec 3, constraint change)
+
+The operator has reopened **precision** ("do whatever it takes"), subject to
+the same QA 10/10. But precision alone cannot reach 50: at 500K the **KV is
+4.66 GB/token, larger than the 2.81 GB of weights**. The exact way to amortize
+the KV is a k=4 verify pass, which reads KV and weights once for four tokens:
+
+| term | m=1 | k=4 per token |
+|---|---:|---:|
+| KV q4 at 500K | 4.66 GB | **1.17 GB** |
+| weights | 2.81 GB | **0.70 GB** |
+| compute/overhead | - | 4-row GEMMs, one pass |
+
+At 140 GB/s that is ~1.9 GB/token = **13.4 ms/token** before overhead. With a
+drafter at 2.59 tokens/pass (DFlash 2's vendor number), **20 ms/token requires
+a pass <=52 ms**. The critical path is now:
+
+1. **Exact m=4 pass** - the implementation has 206 argmax mismatches vs m=1
+   (B diagnosing: split-K four-query attention or history repair).
+2. **Pass <=52 ms** - today 442.8 ms (6.7x). The shared expert-union kernel
+   (A, in flight) removes 1.37 GB of redundant expert reads and 288 of 384
+   GEMV launches; then attention efficiency at m=4.
+3. **DFlash 2 head** - the trained drafter exists (2.59x vendor); porting it
+   into our engine's post-last-layer path is the acceptance source. The stub
+   has A=0 and cannot validate e2e.
+
+Quantization is now a **secondary** lever: any PTQ that cuts the 2.81 GB
+helps, but the KV amortization is what makes 20 ms arithmetically possible.
+
+### The drafter: DFlash 2 port (`docs/inkling-speedups-2026.md`)
+
+494.98M params, BF16 990 MB (Q4_K_M ~300 MB), Apache-2.0 weights / MIT code.
+Mechanism: capture the target hidden at loop visits **5, 23, 41, 48**,
+concatenate 9216 -> `fc` 2304 -> 5 Qwen3 layers (74.05M each, 2-tap group conv,
+SWA-2048 ring 42 MB) -> a 103.5M selector (two 201024x256 codebooks), block 8,
+softcap 30. It borrows the target embedding and head; the embedding input is
+`[anchor, mask x 7]` with mask id 200056.
+
+Engine additions: four capture taps, `fc`+norm, the 5-layer draft, the selector
+walk, prefix accept + ring rollback. No training unless acceptance collapses.
+Cost 4-7 ms/pass (~0.45 GB). Projection **3.5-4.0 tokens/pass [P]** from the
+published block-8 hazard curves - nothing published at 500K or 2.06 bpw, so the
+gate is the number, not the blog.
+
+Gates, in order:
+1. duplicate-token k=4 vs m=1, **0 mismatches over 256 positions**;
+2. k=4 pass **<=52 ms**;
+3. the real Q4_K_M draft against our target on 32 prompts, **tokens/pass
+   >=2.59 at k=4**.
+
+At 2.59 tokens/pass and a 52 ms pass + 6 ms draft that is 44.6 tok/s; at 3.5 it
+is 60.3. 50 sits inside that band.
+
+### The 52 ms composition (`docs/lowvram-methods-2026.md`)
+
+**CORRECTED Dec 3 by the implementation:** the union removes **~24 ms**
+(443 -> ~419), not 370. The pass is **not expert-bound** - the four-row dense,
+attention, control and the 3,544 dispatches scale with the rows, and the
+measured pass is 6.7x a plain token, not 1.1x. The 73 ms design assumed the
+bytes were the only cost. The `--spec-breakdown` ladder names the bulk; until
+it does, no 52 ms composition is claimed.
+
+The earlier (now withdrawn) composition was: union ~370 + control -8.6 +
+barriers/head/gather -7.4 + attention floor -5 = 52 ms -> 49.8 tok/s [P] at
+2.59 tokens/pass. Only the control/barrier/head cuts remain plausible; the
+union's real contribution is 24 ms, and the remaining ~419 ms is the open
+problem.
+The negations are explicit: KV offload (4.66 GB over PCIe = 370 ms), layer
+streaming (2.81 GB over PCIe = 223 ms), CPU expert compute (160 ms on the
+i7-8700), PowerInfer (SiLU MoE penalty) all lose on this box. There is no
+1.5-1.8-bit PTQ from the 2.06-bit GGUF without BF16 originals or QAT; routes
+B/C use the Q8_0 source, which is why they remain valid pending PPL.
 
 ### The sparse quality gate is context-dependent
 
@@ -503,3 +619,20 @@ the script before any number: dense must score >=18/20; sel keeps the flag at
 >=18/20 and within 2 of dense; if within 2 but below 18, three seeds and
 >=54/60; anything else keeps `--sel-gpu` off. The 16K gate remains the
 regression gate for non-sparse changes.
+
+## Overnight corrections, Dec 3-4 (measured; supersedes the rows named)
+
+| item | old row | measured now | consequence |
+|---|---|---|---|
+| sparse 22% @500K | "sel 84 ms vs dense 99, -15 ms" (07:35) | **82 ms / 11.8 tok/s vs clean dense 57 ms** | the 07:35 dense arm was contended; the selector adds ~25 ms. 16K QA is 9/10 (k10 only), so the arm is quality-green but speed-negative until the read kernel closes the 25 ms. |
+| verify exactness | 206 mismatches, rows4 suspect | **97** (pre-Tp4 206), first divergence **SWA kernel reassociation at visit 0 layer 0**, inputs bit-identical | patch B: unify m=1 SWA to `attn_window`; exact by construction, **-120 dispatches/token**. Patch A (+120) is the wrong direction. |
+| exact pass time | "+9-12 ms exactness premium" | exact global two-pass is **143.5 ms faster**; pass **299.3 ms at 84.1 us/dispatch** | 52 ms needs 14.6 us/dispatch; the pass is dispatch-bound, not exactness-bound. |
+| PTQ B/C | 1.887 / 1.890 GB, PPL pending | **1.921 / 1.919 GB; PPL +3.39% / +5.30% vs +3%** | both fail; B does not load (0/120 attention matmuls). F16 control (0.170 GB, +0.05%) is the free step; **An+top-6 1.886 GB +2.87%** is the only sub-1.9 arm inside the gate. |
+| v3 container | 49.8 B, 7.0435 joint | **40.4 MB / 24 slots, 819 keys/head, 48 B; joint 7.0435/21.370/45.578 vs q4 8.1395; engine finite** | quality-green at the V level; 3-seed 16K QA queued. At the 5% union it saves only ~0.23 GB at 500K, so it is not the 50 lever. |
+
+The 50 equation is unchanged: `tok/s = 320 * eff / bytes`; at 57 ms the token is 8.70 GB
+(152.6 GB/s, 47.7%), largest terms KV 5.12 GB and weights 2.811 GB. The two live 50 paths are
+(1) the k=4 verify pass, now exactness-diagnosed and awaiting the unify patch + expert-union /
+multi-row GEMV, and (2) the cold weight path (135 GB/s ceiling, MLP probe in flight).
+Sparse KV is quality-green at 22% but **speed-negative in the current engine** (82 ms), so it is
+not a 50 lever until the read kernel is fixed.

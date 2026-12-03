@@ -45,6 +45,7 @@ mod engine {
     const HEAD2_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head2.spv");
     const HEAD3_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head3.spv");    const Q8_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
     const F32_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
+    const F16_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f16_gemv.spv");
     const Q6K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
     const Q5K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
     const Q4K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv.spv");
@@ -247,6 +248,30 @@ fn tail_slots() -> usize {
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct FusedRedPush { n_chunks: u32, n_kv_heads: u32, hd: u32 }
 
+    /// attn_vsum_v3.comp: the q4 push plus the absolute key base (SWA window)
+    /// and the per-layer blob geometry.
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct V3PlanePush {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
+        chunk_keys: u32, n_chunks: u32, key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct VSumV3Push {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32,
+        chunk_keys: u32, n_chunks: u32, key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+    struct FusedV3Push {
+        n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32, extent: u32,
+        chunk_keys: u32, n_chunks: u32, scale: f32, tau: f32, query_pos: u32, mode: u32,
+        key_base_abs: u32, v3_keycap: u32, v3_noff: u32, window: u32,
+    }
+
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct DynPush4 { n_rows: u32, n_blocks: u32, rows_per_expert: u32, x_stride: u32 }
@@ -419,6 +444,165 @@ fn tail_slots() -> usize {
         Ok(p.len())
     }
 
+    // ---------------------------------------------------------------- v3 loader
+
+    struct V3File {
+        n_keys: usize,
+        keycap: usize,
+        noff: usize,
+        blob: Vec<u8>,
+        v: Vec<u8>,
+    }
+
+    /// `v3-<tag>-sXX.v3`: 32 B header, the per-layer side blob, then
+    /// NKV * n_keys rows of V3_ROW bytes (head-major).
+    fn load_v3_file(path: &Path) -> Result<V3File> {
+        let b = fs::read(path)?;
+        if b.len() < 32 || &b[0..8] != b"V3KV0001" { bail!("{}: not a V3KV0001 file", path.display()); }
+        let u = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+        let ver = u(8);
+        let nh = u(12);
+        let n_keys = u(16);
+        let keycap = u(20);
+        let noff = u(24);
+        let blob_bytes = u(28);
+        if ver != 1 || nh != NKV { bail!("{}: version {ver} heads {nh}", path.display()); }
+        if b.len() != 32 + blob_bytes + NKV * n_keys * V3_ROW {
+            bail!("{}: size {} != header {}", path.display(), b.len(), 32 + blob_bytes + NKV * n_keys * V3_ROW);
+        }
+        let blob = b[32..32 + blob_bytes].to_vec();
+        let v = b[32 + blob_bytes..].to_vec();
+        Ok(V3File { n_keys, keycap, noff, blob, v })
+    }
+
+    /// Translate a file blob (its own keycap/noff) into the engine's geometry.
+    fn v3_reblob(vf: &V3File, e_keycap: usize, e_noff: usize) -> Result<Vec<u8>> {
+        let f_keycap = vf.keycap;
+        let f_noff = vf.noff;
+        if vf.blob.len() != v3_blob_bytes(vf.n_keys) { bail!("v3 blob size mismatch"); }
+        let out_u32 = V3_SIDE_U32 + 8 * e_keycap + 8 * e_noff + 64 * e_keycap;
+        let mut out = vec![0u8; out_u32 * 4];
+        let f = &vf.blob;
+        // fixed side blocks, head by head (patch the list geometry)
+        for h in 0..NKV {
+            let so = h * 8840 * 4;
+            out[so..so + 8840 * 4].copy_from_slice(&f[so..so + 8840 * 4]);
+            let hdr = so + 35344;
+            out[hdr + 8..hdr + 12].copy_from_slice(&((h * e_keycap) as u32).to_le_bytes());
+            out[hdr + 12..hdr + 16].copy_from_slice(&((h * e_noff) as u32).to_le_bytes());
+        }
+        let fk = V3_SIDE_U32;
+        let fo = V3_SIDE_U32 + 8 * f_keycap;
+        let fp = fo + 8 * f_noff;
+        let ek = V3_SIDE_U32;
+        let eo = V3_SIDE_U32 + 8 * e_keycap;
+        let ep = eo + 8 * e_noff;
+        for h in 0..NKV {
+            let nsel = u32::from_le_bytes(f[h * 8840 * 4 + 35348..h * 8840 * 4 + 35352].try_into().unwrap()) as usize;
+            // keys
+            let n_copy = nsel.min(f_keycap).min(e_keycap);
+            let src = &f[(fk + h * f_keycap) * 4..(fk + h * f_keycap + n_copy) * 4];
+            out[(ek + h * e_keycap) * 4..(ek + h * e_keycap + n_copy) * 4].copy_from_slice(src);
+            // offsets
+            let no = f_noff.min(e_noff);
+            let src = &f[(fo + h * f_noff) * 4..(fo + h * f_noff + no) * 4];
+            out[(eo + h * e_noff) * 4..(eo + h * e_noff + no) * 4].copy_from_slice(src);
+            // planes
+            let np = n_copy * 8;
+            let src = &f[(fp + h * f_keycap * 8) * 4..(fp + h * f_keycap * 8 + np) * 4];
+            out[(ep + h * e_keycap * 8) * 4..(ep + h * e_keycap * 8 + np) * 4].copy_from_slice(src);
+        }
+        Ok(out)
+    }
+
+    /// K comes from the q4 slot, V and the side blob from the v3 file.
+    fn load_slot_v3(gpu: &Gpu, dir: &Path, name: &str, l: &LayerGpu,
+        hist: Option<[&Buf; 4]>, old_max: usize, n_keys: usize) -> Result<usize> {
+        let p = read_ckpt(&dir.join(name))?;
+        let old_kv = NKV * old_max * 80;
+        let new_max = (l.kcache.size / (NKV as u64 * 80)) as usize;
+        if p.len() < 2 * old_kv { bail!("{name}: payload {} < {}", p.len(), 2 * old_kv); }
+        let row = n_keys * 80;
+        let mut tmp = vec![0u8; row];
+        for kvh in 0..NKV {
+            let src = kvh * old_max * 80;
+            tmp.copy_from_slice(&p[src..src + row]);
+            gpu.upload_range(&l.kcache, (kvh * new_max * 80) as u64, &tmp)?;
+        }
+        let vname = name.replace(".bin", ".v3");
+        let vf = load_v3_file(&dir.join(&vname))?;
+        let nv = vf.n_keys.min(n_keys);
+        if nv < n_keys {
+            bail!("{vname}: {} keys < ctx {}", vf.n_keys, n_keys);
+        }
+        let vrow = nv * V3_ROW;
+        let mut vtmp = vec![0u8; vrow];
+        let vnew_max = (l.vcache.size / (NKV as u64 * V3_ROW as u64)) as usize;
+        for kvh in 0..NKV {
+            let src = kvh * vf.n_keys * V3_ROW;
+            vtmp.copy_from_slice(&vf.v[src..src + vrow]);
+            gpu.upload_range(&l.vcache, (kvh * vnew_max * V3_ROW) as u64, &vtmp)?;
+        }
+        let side = l.v3data.as_ref().expect("v3 side buffer");
+        let blob = v3_reblob(&vf, l.v3_keycap as usize, l.v3_noff as usize)?;
+        if blob.len() != side.size as usize { bail!("{vname}: reblob {} != {}", blob.len(), side.size); }
+        gpu.upload(side, &blob)?;
+        if let Some(h) = hist {
+            let mut o = 2 * old_kv;
+            let nk = (3 * NKV_ROWS * 4) as usize;
+            let np = (3 * 2304 * 4) as usize;
+            for (b, sz) in h.iter().zip([nk, nk, np, np].iter()) {
+                if o + sz > p.len() { bail!("{name}: short history"); }
+                gpu.upload(b, &p[o..o + sz])?; o += sz;
+            }
+        }
+        Ok(p.len())
+    }
+
+    fn load_ckpt_v3(gpu: &Gpu, chain: &Chain, dir: &Path, tag: &str, n_keys: usize) -> Result<usize> {
+        let t0 = Instant::now();
+        let mut bytes = 0usize;
+        // Global slots carry the old stride in the header; the probe slot is 05.
+        let probe = dir.join(format!("kv48-{tag}-s05.bin"));
+        let probe_len = fs::metadata(&probe)?.len() as usize;
+        let old_max = (probe_len - 32 - 79872) / (2 * NKV * 80);
+        eprintln!("  v3 checkpoint {tag}: source stride {old_max}, target stride {}, n_keys {n_keys}",
+            chain.max_keys);
+        for slot in 0..24usize {
+            let l = &chain.layers[slot];
+            let name = format!("kv48-{tag}-s{slot:02}.bin");
+            let hist = [&l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn];
+            let om = if l.is_swa { 1088 } else { old_max };
+            let slot_keys = if l.is_swa { om } else { n_keys };
+            if slot == 11 || slot == 17 {
+                bytes += load_slot_v3(gpu, dir, &name, l, None, om, slot_keys)?;
+            } else {
+                bytes += load_slot_v3(gpu, dir, &name, l, Some(hist), om, slot_keys)?;
+            }
+        }
+        // Pass-1/2 slots: their V cache is never read (kv_ro), but the history is.
+        for i in 0..24usize {
+            if let Some(s) = &chain.slots[i] {
+                let name = format!("kv48-{tag}-s{:02}.bin", 24 + i);
+                let p = read_ckpt(&dir.join(&name))?;
+                let old_kv = NKV * old_max.min(1088) * 80;
+                let mut o = 2 * old_kv;
+                let nk = (3 * NKV_ROWS * 4) as usize;
+                let np = (3 * 2304 * 4) as usize;
+                for (b, sz) in [&s.hk, &s.hv, &s.hp, &s.hf].iter().zip([nk, nk, np, np].iter()) {
+                    if o + sz > p.len() { bail!("{name}: short history"); }
+                    gpu.upload(b, &p[o..o + sz])?; o += sz;
+                }
+            }
+        }
+        for (k, il) in [11usize, 17].iter().enumerate() {
+            let (hk, hv, hp, hf) = chain.shared_hist[k].as_ref().unwrap();
+            bytes += load_slot_exact(gpu, dir, &format!("kv48-{tag}-sh{il}.bin"), &[hk, hv, hp, hf])?;
+        }
+        eprintln!("  v3 checkpoint {tag}: {:.2} MB in {:.1} s", bytes as f64 / 1e6, t0.elapsed().as_secs_f64());
+        Ok(bytes)
+    }
+
     fn load_ckpt(gpu: &Gpu, chain: &Chain, dir: &Path, tag: &str, n_keys: usize) -> Result<usize> {
         let t0 = Instant::now();
         let mut bytes = 0usize;
@@ -454,6 +638,11 @@ fn tail_slots() -> usize {
         Ok(bytes)
     }
 
+    fn load_any(gpu: &Gpu, chain: &Chain, dir: &Path, tag: &str, n_keys: usize) -> Result<usize> {
+        if v3_serve() { load_ckpt_v3(gpu, chain, dir, tag, n_keys) }
+        else { load_ckpt(gpu, chain, dir, tag, n_keys) }
+    }
+
     // ---------------------------------------------------------------- two-pass attention
 
     struct Attn2 {
@@ -468,6 +657,13 @@ fn tail_slots() -> usize {
         p_fred: Pipe,
         per_layer: Vec<Option<(Pipe, Pipe)>>,
         fused_layer: Vec<Option<Pipe>>,
+        v3_vred: Vec<Option<Pipe>>,
+        v3_plane: Vec<Option<Pipe>>,
+        v3_fred: Vec<Option<Pipe>>,
+        v3: bool,
+        v3_keycap: u32,
+        v3_noff: u32,
+        wsel: Option<Buf>,
         swa: bool,
         win: Option<Box<Attn2>>,
         max_keys: usize,
@@ -495,25 +691,63 @@ fn tail_slots() -> usize {
             gpu.bind(&p_vred, &[&vpart, &stats, &acts.dattn]);
             let p_fred = gpu.pipe(FUSED_RED_SPV, 4, 12)?;
             gpu.bind(&p_fred, &[&vpart, &cstat, &acts.dsink, &acts.dattn]);
+            let v3 = v3_serve();
+            let wsel = if v3 { Some(buf(gpu, (NKV * n_chunks_alloc * 512 * 3 * 4) as u64)?) } else { None };
+            let (v3_keycap, v3_noff) = (v3_keycap(max_keys) as u32, v3_noff(max_keys) as u32);
             let mut per_layer = Vec::new();
             let mut fused_layer = Vec::new();
+            let mut v3_vred = Vec::new();
+            let mut v3_fred = Vec::new();
+            let mut v3_plane = Vec::new();
             for l in &chain.layers {
-                if l.is_swa != swa { per_layer.push(None); fused_layer.push(None); continue; }
+                if l.is_swa != swa {
+                    per_layer.push(None); fused_layer.push(None); v3_vred.push(None); v3_fred.push(None);
+                    v3_plane.push(None);
+                    continue;
+                }
                 let (kb, vb) = if swa { (&acts.wck, &acts.wcv) } else { (&l.kcache, &l.vcache) };
                 let ps = gpu.pipe(SCORES_SPV, 6, 40)?;
                 gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part]);
-                let pv = gpu.pipe(VSUM_SPV, 4, 24)?;
-                gpu.bind(&pv, &[&scores, vb, &stats, &vpart]);
-                let pf = gpu.pipe(FUSED_SPV, 7, 44)?;
-                gpu.bind(&pf, &[&acts.dqc, kb, vb, &acts.drc, &l.rel_bias, &vpart, &cstat]);
+                let (pv, pf) = if v3 {
+                    let side = l.v3data.as_ref().expect("v3 side");
+                    let pv = gpu.pipe(V3_VSUM_SPV, 5, 40)?;
+                    gpu.bind(&pv, &[&scores, vb, &stats, &vpart, side]);
+                    let pf = gpu.pipe(V3_FUSED_SPV, 9, 60)?;
+                    gpu.bind(&pf, &[&acts.dqc, kb, vb, &acts.drc, &l.rel_bias, &vpart, &cstat,
+                        side, wsel.as_ref().unwrap()]);
+                    (pv, pf)
+                } else {
+                    let pv = gpu.pipe(VSUM_SPV, 4, 24)?;
+                    gpu.bind(&pv, &[&scores, vb, &stats, &vpart]);
+                    let pf = gpu.pipe(FUSED_SPV, 7, 44)?;
+                    gpu.bind(&pf, &[&acts.dqc, kb, vb, &acts.drc, &l.rel_bias, &vpart, &cstat]);
+                    (pv, pf)
+                };
+                if v3 {
+                    let side = l.v3data.as_ref().unwrap();
+                    let vr = gpu.pipe(V3_VSUM_RED_SPV, 4, 12)?;
+                    gpu.bind(&vr, &[&vpart, &stats, &acts.dattn, side]);
+                    let fr = gpu.pipe(V3_FUSED_RED_SPV, 5, 12)?;
+                    gpu.bind(&fr, &[&vpart, &cstat, &acts.dsink, &acts.dattn, side]);
+                    v3_vred.push(Some(vr));
+                    v3_fred.push(Some(fr));
+                    let pp = gpu.pipe(V3_PLANE_SPV, 4, 40)?;
+                    gpu.bind(&pp, &[&scores, side, &vpart, &stats]);
+                    v3_plane.push(Some(pp));
+                } else {
+                    v3_vred.push(None);
+                    v3_fred.push(None);
+                    v3_plane.push(None);
+                }
                 per_layer.push(Some((ps, pv)));
                 fused_layer.push(Some(pf));
             }
-            eprintln!("  two-pass attention{}: scores {:.1} MB, blocks {}, chunks {}",
+            eprintln!("  two-pass attention{}: scores {:.1} MB, blocks {}, chunks {}, v3 {}",
                 if swa { " (swa window)" } else { "" },
-                (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max);
+                (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max, v3);
             Ok(Self { scores, part, stats, vpart, cstat, p_stats, p_sred, p_vred, p_fred,
-                swa, win: None, per_layer, fused_layer, max_keys, n_blocks_max, n_chunks_max })
+                swa, win: None, per_layer, fused_layer, v3_vred, v3_fred, v3_plane,
+                v3, v3_keycap, v3_noff, wsel, max_keys, n_blocks_max, n_chunks_max })
         }
 
         fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
@@ -538,13 +772,33 @@ fn tail_slots() -> usize {
                 bytemuck::bytes_of(&StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 }),
                 (NH as u32, 1, 1));
             gpu.barrier(cmd);
+            let kb_abs = if self.swa { (q0 + 1).saturating_sub(n_keys) as u32 } else { 0 };
             let vs = VSumPush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
                 n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
-            gpu.dispatch(cmd, pv, bytemuck::bytes_of(&vs), (4u32, n_chunks as u32, 1));
+            let vs3 = VSumV3Push { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32,
+                n_chunks: n_chunks as u32, key_base_abs: kb_abs,
+                v3_keycap: self.v3_keycap, v3_noff: self.v3_noff, window: if self.swa { 1 } else { 0 } };
+            gpu.dispatch(cmd, pv, if self.v3 { bytemuck::bytes_of(&vs3) } else { bytemuck::bytes_of(&vs) },
+                (4u32, n_chunks as u32, 1));
             gpu.barrier(cmd);
-            gpu.dispatch(cmd, &self.p_vred,
-                bytemuck::bytes_of(&VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
-                ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            if self.v3 {
+                let pp3 = V3PlanePush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                    n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32,
+                    n_chunks: n_chunks as u32, key_base_abs: kb_abs,
+                    v3_keycap: self.v3_keycap, v3_noff: self.v3_noff,
+                    window: if self.swa { 1 } else { 0 } };
+                gpu.dispatch(cmd, self.v3_plane[li].as_ref().unwrap(), bytemuck::bytes_of(&pp3),
+                    (NKV as u32, n_chunks as u32, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, self.v3_vred[li].as_ref().unwrap(),
+                    bytemuck::bytes_of(&VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                    ((((NH * HD) + 127) / 128) as u32, 1, 1));
+            } else {
+                gpu.dispatch(cmd, &self.p_vred,
+                    bytemuck::bytes_of(&VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                    ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            }
             gpu.barrier(cmd);
         }
 
@@ -552,6 +806,9 @@ fn tail_slots() -> usize {
         /// Saves the 48.1 MB score write and the 48.1 MB read per visit, and
         /// two dispatches + two barriers per visit.
         fn dispatch_fused(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+            // The two-pass path carries the sparse key plane in v3_plane; the
+            // fused in-kernel copy is not used until it is A/B-validated.
+            if self.v3 { self.dispatch(gpu, cmd, li, q0, n_keys); return; }
             let Some(pf) = self.fused_layer[li].as_ref() else { return };
             let n_keys = if self.swa { n_keys.min(1024) } else { n_keys };
             let (qpos, tau) = if self.swa {
@@ -566,11 +823,26 @@ fn tail_slots() -> usize {
                 chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks as u32,
                 scale: 1.0 / (HD as f32).sqrt(), tau, query_pos: qpos, mode: 0,
             };
-            gpu.dispatch(cmd, pf, bytemuck::bytes_of(&fp), ((NKV / 4) as u32, n_chunks as u32, 1));
+            let kb_abs = if self.swa { (q0 + 1).saturating_sub(n_keys) as u32 } else { 0 };
+            let fp3 = FusedV3Push {
+                n_keys: n_keys as u32, max_keys: self.max_keys as u32,
+                n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
+                chunk_keys: FUSED_CHUNK as u32, n_chunks: n_chunks as u32,
+                scale: 1.0 / (HD as f32).sqrt(), tau, query_pos: qpos, mode: 0,
+                key_base_abs: kb_abs, v3_keycap: self.v3_keycap, v3_noff: self.v3_noff, window: if self.swa { 1 } else { 0 },
+            };
+            gpu.dispatch(cmd, pf, if self.v3 { bytemuck::bytes_of(&fp3) } else { bytemuck::bytes_of(&fp) },
+                ((NKV / 4) as u32, n_chunks as u32, 1));
             gpu.barrier(cmd);
-            gpu.dispatch(cmd, &self.p_fred,
-                bytemuck::bytes_of(&FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
-                ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            if self.v3 {
+                gpu.dispatch(cmd, self.v3_fred[li].as_ref().unwrap(),
+                    bytemuck::bytes_of(&FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                    ((((NH * HD) + 127) / 128) as u32, 1, 1));
+            } else {
+                gpu.dispatch(cmd, &self.p_fred,
+                    bytemuck::bytes_of(&FusedRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 }),
+                    ((((NH * HD) + 255) / 256) as u32, 1, 1));
+            }
             gpu.barrier(cmd);
         }
     }
@@ -1906,6 +2178,7 @@ fn tail_slots() -> usize {
 
     // ---------------------------------------------------------------- visit pipes
 
+    #[derive(Clone)]
     struct DMat { p: Pipe, n_rows: u32, second: u32, rows_per_wg: u32, name: &'static str }
 
     struct DenseV {
@@ -1955,6 +2228,7 @@ fn tail_slots() -> usize {
             else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
             else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
             else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+            else if row == k as u64 * 2 { (F16_GEMV_SPV, k, 1) }
             else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
             else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") }
         } else if row == (k as u64 / 32) * 36 {
@@ -1966,6 +2240,7 @@ fn tail_slots() -> usize {
         } else if row == (k as u64 / 256) * 144 {
             if k == 3072 { (Q4K_FAST21_SPV, k / 256, 21) } else { (Q4K_FAST_SPV, k / 256, 28) }
         } else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+        else if row == k as u64 * 2 { (F16_GEMV_SPV, k, 1) }
         else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
         else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") };
         let p = if row == (k as u64 / 256) * 100 {
@@ -2091,6 +2366,199 @@ fn tail_slots() -> usize {
         gpu.barrier(cmd);
     }
 
+    /// Per-j control scratch (j=0..2). The three Q/K/V control chains share
+    /// `dpost`, `dfin`, `dctrld`, `dctrld2`, `dinv`, `dfn`, `dffnout` today, and
+    /// that sharing is the only reason stage k+1 of j=1 cannot run while stage k
+    /// of j=0 still reads them (cross-j WAR). Per-j copies remove the WAR; they
+    /// do not remove any within-j RAW, so the five stage barriers stay.
+    /// 112 KB at m=1 (4 x 9 KiB + 2 x 256 B + 4 B, times 3).
+    struct CtrlScratch {
+        dpost: [Buf; 3],
+        dfin: [Buf; 3],
+        dctrld: [Buf; 3],
+        dctrld2: [Buf; 3],
+        dinv: [Buf; 3],
+        dfn: [Buf; 3],
+        dffnout: [Buf; 3],
+    }
+
+    /// Per-layer pipes for the scratch path: same SPIR-V and push constants as
+    /// `CtrlGpu`, rebound to the j-specific buffers. The apply outputs stay the
+    /// shared `dnq/dnk/dnv` (one plane per j, never aliased).
+    #[derive(Clone)]
+    struct CtrlPipes {
+        /// Only buffer the recorder needs by name; every other stage buffer is
+        /// bound inside the pipes below.
+        dfin: [Buf; 3],
+        msg_p1: [Pipe; 3],
+        msg_p2: [Pipe; 3],
+        pair: [Pipe; 3],
+        add: [Pipe; 3],
+        apply: [Pipe; 3],
+        down_cur: [DMat; 3],
+        down_msg: [DMat; 3],
+        gain: [DMat; 3],
+        forget: [DMat; 3],
+    }
+
+    /// Default on; `INKLING_CTRL_SCRATCH=0` restores the serial per-j path in
+    /// the same binary for an A/B.
+    fn ctrl_scratch_on() -> bool {
+        std::env::var("INKLING_CTRL_SCRATCH").map(|v| v != "0").unwrap_or(true)
+    }
+
+    fn build_ctrl_scratch(gpu: &Gpu, m: usize) -> Result<CtrlScratch> {
+        let n = (m * 2304 * 4) as u64;
+        let c = (m * 64 * 4) as u64;
+        let v = (m * 4) as u64;
+        let mut mk3 = |sz: u64| -> Result<[Buf; 3]> {
+            Ok([buf(gpu, sz)?, buf(gpu, sz)?, buf(gpu, sz)?])
+        };
+        Ok(CtrlScratch {
+            dpost: mk3(n)?, dfin: mk3(n)?, dctrld: mk3(c)?, dctrld2: mk3(c)?,
+            dinv: mk3(v)?, dfn: mk3(n)?, dffnout: mk3(n)?,
+        })
+    }
+
+    fn build_ctrl_pipes(gpu: &Gpu, l: &LayerGpu, acts: &Acts, sc: &CtrlScratch) -> Result<CtrlPipes> {
+        let cg = l.loop_gpu.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("ctrl pipes: layer {} has no loop control", l.il))?;
+        let dummy = &acts.dummy;
+        let s2 = &acts.blocks[1];
+        let s3 = &acts.blocks[2];
+        let s4 = acts.state4.as_ref().ok_or_else(|| anyhow::anyhow!("ctrl pipes: state4"))?;
+        let s5 = acts.state5.as_ref().ok_or_else(|| anyhow::anyhow!("ctrl pipes: state5"))?;
+        let outs = [&acts.dnq, &acts.dnk, &acts.dnv];
+        let (mut m1v, mut m2v, mut prv, mut adv, mut apv) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for j in 0..3 {
+            let a = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+            gpu.bind(&a, &[s3, s2, dummy, dummy, dummy, &cg.msg_q[j], &sc.dpost[j]]);
+            m1v.push(a);
+            let b = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
+            gpu.bind(&b, &[s5, s4, dummy, dummy, dummy, &cg.msg_q[j], &sc.dpost[j]]);
+            m2v.push(b);
+            let p = gpu.pipe(PAIR_INV_SPV, 3, 12)?;
+            gpu.bind(&p, &[&sc.dfin[j], &sc.dpost[j], &sc.dinv[j]]);
+            prv.push(p);
+            let ad = gpu.pipe(ADD_ROWS_SPV, 3, 4)?;
+            gpu.bind(&ad, &[&sc.dctrld[j], &sc.dctrld2[j], &sc.dctrld[j]]);
+            adv.push(ad);
+            let ap = gpu.pipe(CONTROL_INV_SPV, 6, 8)?;
+            gpu.bind(&ap, &[&sc.dfin[j], &sc.dpost[j], &sc.dfn[j], &sc.dffnout[j],
+                &sc.dinv[j], outs[j]]);
+            apv.push(ap);
+        }
+        let (mut dcv, mut dmv, mut gav, mut fov) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for j in 0..3 {
+            dcv.push(dense_mat(gpu, &cg.down_cur[j], &sc.dfin[j], &sc.dctrld[j],
+                cg.down_cur[j].n_rows, cg.down_cur[j].k, "ctrl_down_cur")?);
+            dmv.push(dense_mat(gpu, &cg.down_msg[j], &sc.dpost[j], &sc.dctrld2[j],
+                cg.down_msg[j].n_rows, cg.down_msg[j].k, "ctrl_down_msg")?);
+            gav.push(dense_mat(gpu, &cg.gain[j], &sc.dctrld[j], &sc.dfn[j],
+                cg.gain[j].n_rows, cg.gain[j].k, "ctrl_gain")?);
+            fov.push(dense_mat(gpu, &cg.forget[j], &sc.dctrld[j], &sc.dffnout[j],
+                cg.forget[j].n_rows, cg.forget[j].k, "ctrl_forget")?);
+        }
+        let arr = |v: Vec<Pipe>| -> Result<[Pipe; 3]> {
+            v.try_into().map_err(|_| anyhow::anyhow!("ctrl pipes: want 3"))
+        };
+        let darr = |v: Vec<DMat>| -> Result<[DMat; 3]> {
+            v.try_into().map_err(|_| anyhow::anyhow!("ctrl pipes: want 3"))
+        };
+        Ok(CtrlPipes {
+            dfin: sc.dfin,
+            msg_p1: arr(m1v)?, msg_p2: arr(m2v)?, pair: arr(prv)?, add: arr(adv)?,
+            apply: arr(apv)?,
+            down_cur: darr(dcv)?, down_msg: darr(dmv)?, gain: darr(gav)?, forget: darr(fov)?,
+        })
+    }
+
+    /// The stage-grouped control path for j=0,1,2: five barriers per visit
+    /// instead of fifteen. Each barrier is a true RAW for every j; no within-j
+    /// order changes, so the arithmetic per j is identical.
+    fn record_ctrl_grp(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, cp: &CtrlPipes,
+        acts: &Acts, m: usize, pass: i32) {
+        let mp = MixPush { n: 2304, n_states: 2, n_queries: 1, n_tokens: m as u32,
+            eps: l.eps, scale: 1.0 / (2304.0f32).sqrt() };
+        // 1: msg writes dpost[j], copy writes dfin[j]; pair/down/apply read both.
+        for j in 0..3 {
+            let p = if pass == 1 { &cp.msg_p1[j] } else { &cp.msg_p2[j] };
+            gpu.dispatch(cmd, p, bytemuck::bytes_of(&mp), (m as u32, 1, 1));
+            let row = if l.is_swa { 0 } else { j };
+            gpu.cmd_copy(cmd, &acts.dmix, (row * m * 2304 * 4) as u64, &cp.dfin[j], 0,
+                (m * 2304 * 4) as u64);
+        }
+        gpu.barrier(cmd);
+        // 2: pair -> dinv; down_cur/down_msg -> dctrld/dctrld2. No write is read
+        // by another member of this group.
+        let pp = PairInvPush { n: 2304, n_tokens: m as u32, eps: l.eps };
+        for j in 0..3 {
+            gpu.dispatch(cmd, &cp.pair[j], bytemuck::bytes_of(&pp), (m as u32, 1, 1));
+            dmat(gpu, cmd, &cp.down_cur[j]);
+            dmat(gpu, cmd, &cp.down_msg[j]);
+        }
+        gpu.barrier(cmd);
+        // 3: add reads the two 64-wide planes, writes dctrld[j] in place.
+        for j in 0..3 {
+            gpu.dispatch(cmd, &cp.add[j], bytemuck::bytes_of(&StorePush { n: (m * 64) as u32 }),
+                grid64(m * 64));
+        }
+        gpu.barrier(cmd);
+        // 4: gain/forget read dctrld[j], write dfn[j]/dffnout[j].
+        for j in 0..3 {
+            dmat(gpu, cmd, &cp.gain[j]);
+            dmat(gpu, cmd, &cp.forget[j]);
+        }
+        gpu.barrier(cmd);
+        // 5: apply reads dfin/dpost/dfn/dffnout/dinv of its own j, writes the
+        // shared output plane dnq/dnk/dnv (one per j).
+        let ap = CtrlApplyPush { n: 2304, n_tokens: m as u32 };
+        for j in 0..3 {
+            gpu.dispatch(cmd, &cp.apply[j], bytemuck::bytes_of(&ap), grid64(m * 2304));
+        }
+        gpu.barrier(cmd);
+    }
+
+    /// `--ctrl-diff`: both paths run on the same visit inputs (the control
+    /// block is pure w.r.t. dmix and the state blocks), each writes its three
+    /// output planes to a dump slot, and the host compares bytes afterwards.
+    struct CtrlDiff {
+        dump: Buf,
+    }
+
+    fn ctrl_diff_compare(gpu: &Gpu, chain: &Chain, cd: &CtrlDiff) -> Result<()> {
+        let nb = 9216usize;
+        let all = gpu.download(&cd.dump, (chain.visits.len() * 2 * 3 * nb) as u64)?;
+        let (mut bad, mut worst, mut visits) = (0usize, 0f64, 0usize);
+        for (vi, v) in chain.visits.iter().enumerate() {
+            if v.pass <= 0 { continue; }
+            visits += 1;
+            let l = &chain.layers[v.phys];
+            for k in 0..3 {
+                let o0 = ((vi * 2) * 3 + k) * nb;
+                let o1 = ((vi * 2 + 1) * 3 + k) * nb;
+                let (mut nd, mut md) = (0usize, 0f64);
+                for (p, q) in all[o0..o0 + nb].chunks_exact(4).zip(all[o1..o1 + nb].chunks_exact(4)) {
+                    if p != q {
+                        nd += 1;
+                        let x = f32::from_le_bytes(p.try_into().unwrap()) as f64;
+                        let z = f32::from_le_bytes(q.try_into().unwrap()) as f64;
+                        let d = (x - z).abs();
+                        md = if d.is_finite() { md.max(d) } else { f64::INFINITY };
+                    }
+                }
+                if nd != 0 { bad += 1; worst = worst.max(md); }
+                eprintln!("ctrl-diff v{vi:02} L{:<2} pass {} {:<3} bits_diff {nd:<6} max_abs {md:.3e}",
+                    l.il, v.pass, ["dnq", "dnk", "dnv"][k]);
+            }
+        }
+        eprintln!("ctrl-diff: {visits} ctrl visits x 3 planes, {bad} differ, worst {worst:.3e} -> {}",
+            if bad == 0 { "PASS" } else { "FAIL" });
+        if bad != 0 { anyhow::bail!("per-j control scratch is not bit-exact"); }
+        Ok(())
+    }
+
     /// `record_post` with the O GEMV on the fast kernel; same ops, same order.
     fn record_post_v(gpu: &Gpu, cmd: vk::CommandBuffer, l: &LayerGpu, dv: &DenseV,
         acts: &Acts, m: usize, p_add: &Pipe) {
@@ -2132,6 +2600,7 @@ fn tail_slots() -> usize {
 
     struct VisitPipes {
         dv: DenseV,
+        ctrl: Option<CtrlPipes>,
         mix: Option<Pipe>,
         mix_state: Buf,
         mix_srcs: Vec<Buf>,
@@ -2173,8 +2642,17 @@ fn tail_slots() -> usize {
         Ok(Some((p, push)))
     }
 
-    fn build_visit_pipes(gpu: &Gpu, chain: &Chain, dvs: &[DenseV]) -> Result<Vec<VisitPipes>> {
+    fn build_visit_pipes(gpu: &Gpu, chain: &Chain, dvs: &[DenseV], scr: Option<&CtrlScratch>) -> Result<Vec<VisitPipes>> {
         let acts = &chain.acts;
+        // One CtrlPipes per layer, cloned into each visit: the pipes bind the
+        // layer weights plus the global scratch, so they do not vary by visit.
+        let mut layer_ctrl: Vec<Option<CtrlPipes>> = Vec::with_capacity(chain.layers.len());
+        for l in &chain.layers {
+            layer_ctrl.push(match (scr, l.loop_gpu.as_ref()) {
+                (Some(s), Some(_)) => Some(build_ctrl_pipes(gpu, l, acts, s)?),
+                _ => None,
+            });
+        }
         let mut out = Vec::new();
         for (vi, v) in chain.visits.iter().enumerate() {
             let l = &chain.layers[v.phys];
@@ -2299,7 +2777,8 @@ fn tail_slots() -> usize {
                 }
             }
             let _ = vi;
-            out.push(VisitPipes { dv: clone_dense(&dvs[v.phys]), mix: mix_stream, mix_state,
+            let ctrl = layer_ctrl[v.phys].clone();
+            out.push(VisitPipes { dv: clone_dense(&dvs[v.phys]), ctrl, mix: mix_stream, mix_state,
                 mix_srcs, ffn: ffn_stream, ffn_state,
                 ffn_srcs, copy_pre, copy_post, hist, app_k, app_v, wcopy });
         }
@@ -2382,7 +2861,7 @@ fn tail_slots() -> usize {
                 let ap = AppendPush { n_heads: NKV as u32, max_keys: max_keys as u32,
                     key0: (q0 + b * BQ) as u32, n_tokens: nb as u32, tok0: (b * BQ) as u32, ring: 1 };
                 gpu.dispatch(cmd, ak, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
-                gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
+                gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), append_grid(v3_serve(), nb));
                 gpu.barrier(cmd);
                 if let Some(pc) = wc {
                     let wp = WCopyPush { n_q: nb as u32, n_kv_heads: NKV as u32,
@@ -2399,7 +2878,7 @@ fn tail_slots() -> usize {
             key0: q0 as u32, n_tokens: m as u32, tok0: 0, ring: 0 };
         for _ in 0..rn(R_APPEND) {
         gpu.dispatch(cmd, ak, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
-        gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
+        gpu.dispatch(cmd, av, bytemuck::bytes_of(&ap), append_grid(v3_serve(), m));
         }
         gpu.barrier(cmd);
         if let Some(pc) = wc {
@@ -2417,7 +2896,7 @@ fn tail_slots() -> usize {
         vp: &VisitPipes, vi: usize, q0: usize, clock: u32, attn_mode: u8,
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
         qd: Option<&QueryDump>, trace: Option<&Buf>,
-        dump: Option<&StageDump>, dump_row: usize) {
+        cd: Option<&CtrlDiff>, dump: Option<&StageDump>, dump_row: usize) {
         let v = &chain.visits[vi];
         let li = v.phys;
         let l = &chain.layers[li];
@@ -2448,9 +2927,34 @@ fn tail_slots() -> usize {
         }
         if v.pass > 0 && !abl(A_CTRL) {
             // Q, K and V each get their own control (llama inkling2.cpp:330-335).
-            let js: &[usize] = &[0, 1, 2];
             for _ in 0..rn(R_CTRL) {
-            for &j in js { record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, j, v.pass); }
+                match (cd, vp.ctrl.as_ref()) {
+                    // --ctrl-diff: run the serial path first, copy its three
+                    // outputs, then the grouped path into the other slot. The
+                    // control block is pure w.r.t. its inputs (dmix + the state
+                    // blocks), so both paths see identical inputs.
+                    (Some(d), Some(cp)) => {
+                        for &j in &[0usize, 1, 2] {
+                            record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, j, v.pass);
+                        }
+                        for (k, b) in [&acts.dnq, &acts.dnk, &acts.dnv].iter().enumerate() {
+                            gpu.cmd_copy(cmd, b, 0, &d.dump,
+                                (((vi * 2) * 3 + k) * 9216) as u64, 9216);
+                        }
+                        gpu.barrier(cmd);
+                        record_ctrl_grp(gpu, cmd, l, cp, acts, 1, v.pass);
+                        for (k, b) in [&acts.dnq, &acts.dnk, &acts.dnv].iter().enumerate() {
+                            gpu.cmd_copy(cmd, b, 0, &d.dump,
+                                (((vi * 2 + 1) * 3 + k) * 9216) as u64, 9216);
+                        }
+                    }
+                    (_, Some(cp)) => record_ctrl_grp(gpu, cmd, l, cp, acts, 1, v.pass),
+                    _ => {
+                        for &j in &[0usize, 1, 2] {
+                            record_ctrl_v(gpu, cmd, l, &vp.dv, acts, 1, j, v.pass);
+                        }
+                    }
+                }
             }
             gpu.barrier(cmd);
         }
@@ -2750,7 +3254,7 @@ fn tail_slots() -> usize {
             }
             record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, sel, qd, head,
                 &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, attn_mode,
-                dump, dump_row);
+                None, dump, dump_row);
             unsafe { gpu.device.end_command_buffer(self.cmds[i])?; }
             self.rec_ms[i] = t.elapsed().as_secs_f64() * 1e3;
             Ok(())
@@ -2791,7 +3295,7 @@ fn tail_slots() -> usize {
         vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2,
         sel: Option<&SelState>, qd: Option<&QueryDump>, head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf,
         logitsh: &Buf, q0: usize, token_idx: usize, attn_mode: u8,
-        dump: Option<&StageDump>, dump_row: usize) {
+        cd: Option<&CtrlDiff>, dump: Option<&StageDump>, dump_row: usize) {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         if token_idx == 0 { let _ = m1_take_gemm(); }
@@ -2805,13 +3309,15 @@ fn tail_slots() -> usize {
         gpu.cmd_fill(cmd, &bank.counters, 0, 16, 0);
         gpu.cmd_copy(cmd, x0h, 0, &acts.x0, 0, 9216);
         gpu.barrier(cmd);
+        let skip_p2 = std::env::var("INKLING_SKIP_PASS2").is_ok();
         for vi in 0..chain.visits.len() {
+            if skip_p2 && chain.visits[vi].pass == 2 { continue; }
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
             let trace = if TRACE_ROUTES.load(std::sync::atomic::Ordering::Relaxed) {
                 Some(&bank.trace)
             } else { None };
-            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, qd, trace, dump, dump_row);
+            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, qd, trace, cd, dump, dump_row);
             if dump_vis {
                 gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
                 gpu.barrier(cmd);
@@ -5445,7 +5951,7 @@ fn tail_slots() -> usize {
                 }
                 let li = chain.visits[vi].phys;
                 record_visit(gpu, *cb, chain, &bank.layers[li], &vps[vi], vi, q0, 0, 2,
-                    p_fast, p_comb, attn2, None, None, None, None, 0);
+                    p_fast, p_comb, attn2, None, None, None, None, None, 0);
                 unsafe { gpu.device.end_command_buffer(*cb)?; }
             }
             let empty = cbs[n];
@@ -5867,6 +6373,12 @@ fn tail_slots() -> usize {
         let args: Vec<String> = std::env::args().collect();
         if args.iter().any(|a| a == "--wht") { set_wht(true); }
         if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
+        if args.iter().any(|a| a == "--v3") || std::env::var("INKLING_V3").is_ok() {
+            v3_set_serve(true);
+        }
+        if v3_serve() {
+            eprintln!("V container: v3 48 B (32 base + 16 plane) + sparse key plane; q4 V is the default without --v3");
+        }
         eprintln!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128, opt-in" } else { "none, default q4" });
         if args.iter().any(|a| a == "--test-cache") { return test_cache(); }
         if args.iter().any(|a| a == "--test-tokens") {
@@ -6014,7 +6526,7 @@ fn tail_slots() -> usize {
             };
             let tok = doc[16384];
             let mut c = Chain::new(&gpu, &g, 24, 2, 16385, eps, cap_q, cap_r, true, true, false, true)?;
-            load_ckpt(&gpu, &c, &ckpt_dir, "c0", 16384)?;
+            load_any(&gpu, &c, &ckpt_dir, "c0", 16384)?;
             c.top8 = false;
             if let Some(sf) = c.stream.as_mut() { sf.loaded = None; }
             let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
@@ -6177,7 +6689,7 @@ fn tail_slots() -> usize {
             // Kernel-level four-gate audit: no expert bank, one visit, dense
             // reference from the two-pass score plane.
             let attn2 = Attn2::new(&gpu, &chain, max_keys, false)?;
-            load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
             let frac = arg_val(&args, "--sel-frac").and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(SEL_FRAC_DEFAULT);
             let lambda = arg_val(&args, "--sel-lambda").and_then(|v| v.parse::<f32>().ok())
@@ -6202,7 +6714,7 @@ fn tail_slots() -> usize {
                     gpu.cmd_fill(cmd, &l.vcache, 0, l.vcache.size, 0x3C00_3C00);
                 })?;
             } else {
-                load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+                load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
             }
             bench_attn2(&gpu, &chain, &attn2, ctx)?;
             return Ok(());
@@ -6235,7 +6747,10 @@ fn tail_slots() -> usize {
         eprintln!("  dense alloc: {} layer sets, h2d +{:.2} MB in {} calls",
             dvs.len(), (h2d_dense.0 - h2d_pre_dense.0) as f64 / 1e6,
             h2d_dense.1 - h2d_pre_dense.1);
-        let vps = build_visit_pipes(&gpu, &chain, &dvs)?;
+        let scr = if ctrl_scratch_on() || flag(&args, "--ctrl-diff") {
+            Some(build_ctrl_scratch(&gpu, 1)?)
+        } else { None };
+        let vps = build_visit_pipes(&gpu, &chain, &dvs, scr.as_ref())?;
         if flag(&args, "--check-gemv") {
             check_dense(&gpu, &chain, &dvs)?;
             eprintln!("--check-gemv: done");
@@ -6297,23 +6812,53 @@ fn tail_slots() -> usize {
         // `--fused` until its in-graph occupancy is explained. `--scoreplane` is
         // kept as an explicit alias for the default so old A/B scripts still run.
         let sel_want = flag(&args, "--sel-gpu");
+        if v3_serve() && sel_want { anyhow::bail!("--sel-gpu is q4-only; drop it for --v3"); }
         let mut attn_mode: u8 = if sel_want { 4 }
             else if no_fast_req { 0 }
             else if flag(&args, "--fused") { 3 }
             else if flag(&args, "--fast1") { 1 } else { 2 };
+        if v3_serve() {
+            attn_mode = if flag(&args, "--fused") { 3 } else { 2 };
+            eprintln!("v3: attention mode {attn_mode}; the q4 kernel A/B at 16K is skipped");
+        }
         let mut fast_report = String::from("not checked");
-        if attn_mode > 0 && !skip_check && attn_mode != 4 {
+        if flag(&args, "--ctrl-diff") {
+            // One real token at the end of the checkpoint the run selected via
+            // --ckpt-tag/--ctx. Do NOT hardcode a tag here: `c0` is a 1,024-key
+            // prefix checkpoint (kv48-c0-s05.bin is 1,390,624 B), so a
+            // load_ckpt("c0", 16384) reads past its payload (row 1,310,720 of
+            // 1,390,592). The control block only needs one real token, and it
+            // must come from the checkpoint whose max_keys the chain was built
+            // for.
+            let cd = CtrlDiff { dump: buf(&gpu, (chain.visits.len() * 2 * 3 * 9216) as u64)? };
+            let logitsh = gpu.create_buffer((chain.head.as_ref().unwrap().n_unpadded * 4) as u64,
+                ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
+            if ctx == 0 { anyhow::bail!("--ctrl-diff needs --ctx > 0 (the checkpoint length)"); }
+            load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            let tok = doc_ids[ctx.min(doc_ids.len() - 1)];
+            let xs = load_x_ids(&g, t_embd, &tok_norm, &[tok], eps)?;
+            map_write(&gpu, &x0h, &f32_bytes(&xs))?;
+            let (rec, ms) = gpu.run_timed(|cmd| {
+                record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None,
+                    &head, &x0h, &idxh, &cnth, &logitsh, ctx, 0, 2, Some(&cd), None, 0);
+            })?;
+            eprintln!("--ctrl-diff: token at pos {ctx} on {ckpt_tag}, rec {rec:.1} ms gpu {ms:.1} ms");
+            ctrl_diff_compare(&gpu, &chain, &cd)?;
+            eprintln!("--ctrl-diff: done");
+            return Ok(());
+        }
+        if attn_mode > 0 && !skip_check && attn_mode != 4 && !v3_serve() {
             let check_token = doc_ids[16384];
             eprintln!("== attention A/B on the real 16K c0 checkpoint (token {check_token}) ==");
             let logitsh = gpu.create_buffer((chain.head.as_ref().unwrap().n_unpadded * 4) as u64,
                 ash::vk::BufferUsageFlags::TRANSFER_DST | ash::vk::BufferUsageFlags::STORAGE_BUFFER, true)?;
             let mut run = |mode: u8, tag: &str| -> Result<Vec<f32>> {
-                load_ckpt(&gpu, &chain, &ckpt_dir, "c0", 16384)?;
+                load_any(&gpu, &chain, &ckpt_dir, "c0", 16384)?;
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[check_token], eps)?;
                 map_write(&gpu, &x0h, &f32_bytes(&xs))?;
                 let (rec, gpu_ms) = gpu.run_timed(|cmd| {
                     record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
-                        &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode, None, 0);
+                        &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode, None, None, 0);
                 })?;
                 let tok = u32::from_le_bytes(map_read(&gpu, &idxh, 4)?.try_into().unwrap());
                 let lg = chain.head.as_ref().unwrap().logits(&gpu)?;
@@ -6455,7 +7000,7 @@ fn tail_slots() -> usize {
         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
         let h2d_pre_ckpt = gpu::h2d();
-        load_ckpt(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+        load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
         {
             let now = gpu::h2d();
             eprintln!("  checkpoint h2d +{:.2} MB in {} calls",
@@ -6788,7 +7333,14 @@ fn tail_slots() -> usize {
                     }
                     if step + 1 == total_steps - 1 { dec_wall = t_dec.elapsed().as_secs_f64(); }
                 }
-                if out == 200006u32 { break; }
+                if out == 200006u32 {
+                    // Early EOS skips the final-step assignment above; without
+                    // this the answer reports decode 0.00 s / tok_s inf.
+                    if step >= q.ids.len() - 1 && dec_wall == 0.0 {
+                        dec_wall = t_dec.elapsed().as_secs_f64();
+                    }
+                    break;
+                }
                 if next < total_steps {
                     let next_in = if next < q.ids.len() { q.ids[next] } else { out };
                     let xs = load_x_ids(&g, t_embd, &tok_norm, &[next_in], eps)?;
@@ -6803,10 +7355,11 @@ fn tail_slots() -> usize {
                 text.push_str(&piece);
             }
             let n_dec = out_ids.len();
-            let tok_s = (n_dec - 1) as f64 / dec_wall;
+            let dec_s = if dec_wall.is_finite() { dec_wall } else { 0.0 };
+            let tok_s = if n_dec > 1 && dec_s > 1e-9 { (n_dec - 1) as f64 / dec_s } else { 0.0 };
             let kv_after = pos as u64 * (4 * NKV as u64 * 80);
             let cold_mb = ctot[3] as f64 * 4.0 / 1e6;
-            eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
+            eprintln!("  answer {n_dec} tok ({:.0} decode after the first) in {dec_s:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms p95 {:.0} ms",
                 n_dec as f64 - 1.0, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95));
             eprintln!("  commands/token: dispatch {} barrier {} (skipped empty {}) copy {}",
                 TOK_DIS.load(std::sync::atomic::Ordering::Relaxed),
@@ -6822,7 +7375,7 @@ fn tail_slots() -> usize {
                 100.0 * dtot[0] as f64 / d_tot);
             transcript.push_str(&format!("## {} — {}\n\n```\n{}\n```\n\n", q.id, q.text, text.trim()));
             transcript.push_str(&format!("- question {} tokens, answer {n_dec}; TTFT {ttft:.0} ms\n", q.ids.len()));
-            transcript.push_str(&format!("- decode {dec_wall:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms\n",
+            transcript.push_str(&format!("- decode {dec_s:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms\n",
                 pct(&dec_ms, 0.5), pct(&dec_ms, 0.95)));
             transcript.push_str(&format!("- cache: hits {}, misses {}, evictions {}, cold {:.2} MB ({:.2} MB/tok)\n",
                 ctot[0], ctot[1], ctot[2], cold_mb, cold_mb / (n_dec + q.ids.len() + 1) as f64));
@@ -6832,7 +7385,7 @@ fn tail_slots() -> usize {
             jsonl.push_str(&format!(
                 "{{\"q\":\"{}\",\"answer_ids\":[{}],\"question_tokens\":{},\"answer_tokens\":{},\"ttft_ms\":{:.0},\"decode_s\":{:.3},\"tok_s\":{:.3},\"p50_ms\":{:.1},\"p95_ms\":{:.1},\"hits\":{},\"misses\":{},\"evictions\":{},\"cold_mb\":{:.2},\"pos\":{},\"dec_forwards\":{},\"dec_hits\":{},\"dec_misses\":{},\"dec_evictions\":{},\"dec_cold_mb\":{:.2},\"dec_cold_mb_tok\":{:.2},\"dec_hit_pct\":{:.3}}}\n",
                 q.id, out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
-                q.ids.len(), n_dec, ttft, dec_wall, tok_s, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95),
+                q.ids.len(), n_dec, ttft, dec_s, tok_s, pct(&dec_ms, 0.5), pct(&dec_ms, 0.95),
                 ctot[0], ctot[1], ctot[2], cold_mb, pos, dfwd, dtot[0], dtot[1], dtot[2], d_cold,
                 d_cold / dfwd.max(1) as f64, 100.0 * dtot[0] as f64 / d_tot));
         }

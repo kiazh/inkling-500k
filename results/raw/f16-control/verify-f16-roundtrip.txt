@@ -1,0 +1,9 @@
+blk.17.loop_q_ctrl_down.weight n 294912 |w| min 3.114e-09 med 8.911e-03 max 1.245e-01
+  exact after f16 roundtrip: 294833 / 294912 (99.9732%)
+  max_abs 2.980e-08  rms_rel 1.973e-03  sample f32 [-0.0025482 -0.0071716  0.0072021]  f16 [-0.0025482 -0.0071716  0.0072021]
+blk.17.loop_q_ctrl_gain.weight n 147456 |w| min 2.619e-08 med 4.248e-02 max 6.797e-01
+  exact after f16 roundtrip: 147451 / 147456 (99.9966%)
+  max_abs 2.619e-08  rms_rel 2.605e-03  sample f32 [-0.0264893  0.0412598  0.0096436]  f16 [-0.0264893  0.0412598  0.0096436]
+blk.7.loop_ffn_ctrl_down.weight n 294912 |w| min 3.818e-08 med 9.338e-03 max 9.814e-02
+  exact after f16 roundtrip: 294831 / 294912 (99.9725%)
+  max_abs 2.980e-08  rms_rel 1.112e-03  sample f32 [ 0.010437   0.0004787 -0.0233154]  f16 [ 0.010437   0.0004787 -0.0233154]

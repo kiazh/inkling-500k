@@ -1,0 +1,310 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500118, decode 68 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 4.2 s, allocated 4.34 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 7 s
+  bank: 16 / 24 layers, host store 2.39 GB, 9 s
+  bank: 20 / 24 layers, host store 3.21 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 13 s
+  bank ready: 4.00 GB host store written, 13 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 18.3 s, allocated 13.50 GB
+  residency: h2d total 4569.32 MB in 1344 calls; device-local 9.24 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500118, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  spec attention: split-K rows4 partials 48.9 MB (245 chunks)
+  spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
+  spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 1.5 s
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+  spec: question prefill 23 tok in 1.71 s, start pos 500018, x0 371
+  pass 0 pos 500018 x0 371 check
+  SPEC MISMATCH pass 1 row 1: m=4 argmax 150409 vs m=1 171960 (pos 500019)
+  SPEC MISMATCH pass 1 row 2: m=4 argmax 150409 vs m=1 150180 (pos 500020)
+  SPEC MISMATCH pass 1 row 3: m=4 argmax 150409 vs m=1 152578 (pos 500021)
+  pass 1 pos 500019 x0 150409 check
+  SPEC MISMATCH pass 2 row 1: m=4 argmax 171960 vs m=1 150180 (pos 500020)
+  SPEC MISMATCH pass 2 row 2: m=4 argmax 171960 vs m=1 152578 (pos 500021)
+  SPEC MISMATCH pass 2 row 3: m=4 argmax 171960 vs m=1 152578 (pos 500022)
+  pass 2 pos 500020 x0 171960 check
+  SPEC MISMATCH pass 3 row 1: m=4 argmax 150180 vs m=1 152578 (pos 500021)
+  SPEC MISMATCH pass 3 row 2: m=4 argmax 150180 vs m=1 152578 (pos 500022)
+  SPEC MISMATCH pass 3 row 3: m=4 argmax 150180 vs m=1 149880 (pos 500023)
+  pass 3 pos 500021 x0 150180 check
+  SPEC MISMATCH pass 4 row 0: m=4 argmax 153006 vs m=1 152578 (pos 500021)
+  SPEC MISMATCH pass 4 row 1: m=4 argmax 153006 vs m=1 152578 (pos 500022)
+  SPEC MISMATCH pass 4 row 2: m=4 argmax 153006 vs m=1 149880 (pos 500023)
+  SPEC MISMATCH pass 4 row 3: m=4 argmax 153006 vs m=1 188541 (pos 500024)
+  SPEC EMIT MISMATCH pass 4: emitted[0] 153006 vs greedy 152578 at pos 500021
+  pass 4 pos 500022 x0 153006 check
+  SPEC MISMATCH pass 5 row 2: m=4 argmax 152578 vs m=1 149880 (pos 500024)
+  SPEC MISMATCH pass 5 row 3: m=4 argmax 152578 vs m=1 188541 (pos 500025)
+  pass 5 pos 500023 x0 152578 check
+  SPEC MISMATCH pass 6 row 2: m=4 argmax 11 vs m=1 188541 (pos 500025)
+  SPEC MISMATCH pass 6 row 3: m=4 argmax 149880 vs m=1 13 (pos 500026)
+  pass 6 pos 500025 x0 149880 check
+  SPEC MISMATCH pass 7 row 1: m=4 argmax 149876 vs m=1 13 (pos 500026)
+  SPEC MISMATCH pass 7 row 2: m=4 argmax 152578 vs m=1 149917 (pos 500027)
+  SPEC MISMATCH pass 7 row 3: m=4 argmax 152578 vs m=1 150816 (pos 500028)
+  pass 7 pos 500026 x0 188541 check
+  SPEC MISMATCH pass 8 row 1: m=4 argmax 13 vs m=1 149917 (pos 500027)
+  SPEC MISMATCH pass 8 row 2: m=4 argmax 13 vs m=1 150409 (pos 500028)
+  SPEC MISMATCH pass 8 row 3: m=4 argmax 13 vs m=1 151089 (pos 500029)
+  pass 8 pos 500027 x0 13 check
+  SPEC MISMATCH pass 9 row 1: m=4 argmax 149917 vs m=1 150409 (pos 500028)
+  SPEC MISMATCH pass 9 row 2: m=4 argmax 149917 vs m=1 151089 (pos 500029)
+  SPEC MISMATCH pass 9 row 3: m=4 argmax 149917 vs m=1 152578 (pos 500030)
+  pass 9 pos 500028 x0 149917 check
+  SPEC MISMATCH pass 10 row 1: m=4 argmax 150409 vs m=1 151089 (pos 500029)
+  SPEC MISMATCH pass 10 row 2: m=4 argmax 150409 vs m=1 149876 (pos 500030)
+  SPEC MISMATCH pass 10 row 3: m=4 argmax 150409 vs m=1 150311 (pos 500031)
+  pass 10 pos 500029 x0 150409 check
+  SPEC MISMATCH pass 11 row 1: m=4 argmax 157282 vs m=1 149876 (pos 500030)
+  SPEC MISMATCH pass 11 row 2: m=4 argmax 157282 vs m=1 150311 (pos 500031)
+  SPEC MISMATCH pass 11 row 3: m=4 argmax 13 vs m=1 152578 (pos 500032)
+  pass 11 pos 500030 x0 151089 check
+  SPEC MISMATCH pass 12 row 1: m=4 argmax 149876 vs m=1 150317 (pos 500031)
+  SPEC MISMATCH pass 12 row 2: m=4 argmax 149876 vs m=1 150816 (pos 500032)
+  SPEC MISMATCH pass 12 row 3: m=4 argmax 149876 vs m=1 152578 (pos 500033)
+  pass 12 pos 500031 x0 149878 check
+  SPEC MISMATCH pass 13 row 1: m=4 argmax 150317 vs m=1 150816 (pos 500032)
+  SPEC MISMATCH pass 13 row 2: m=4 argmax 150317 vs m=1 152578 (pos 500033)
+  SPEC MISMATCH pass 13 row 3: m=4 argmax 150317 vs m=1 149880 (pos 500034)
+  pass 13 pos 500032 x0 150317 check
+  SPEC MISMATCH pass 14 row 1: m=4 argmax 12 vs m=1 152578 (pos 500033)
+  SPEC MISMATCH pass 14 row 2: m=4 argmax 150816 vs m=1 149880 (pos 500034)
+  SPEC MISMATCH pass 14 row 3: m=4 argmax 150816 vs m=1 186501 (pos 500035)
+  pass 14 pos 500033 x0 150816 check
+  SPEC MISMATCH pass 15 row 0: m=4 argmax 152841 vs m=1 152578 (pos 500033)
+  SPEC MISMATCH pass 15 row 1: m=4 argmax 279 vs m=1 149880 (pos 500034)
+  SPEC MISMATCH pass 15 row 2: m=4 argmax 13 vs m=1 186501 (pos 500035)
+  SPEC MISMATCH pass 15 row 3: m=4 argmax 13 vs m=1 186501 (pos 500036)
+  SPEC EMIT MISMATCH pass 15: emitted[0] 152841 vs greedy 152578 at pos 500033
+  pass 15 pos 500034 x0 152841 check
+  SPEC MISMATCH pass 16 row 1: m=4 argmax 1798 vs m=1 196980 (pos 500035)
+  SPEC MISMATCH pass 16 row 2: m=4 argmax 13 vs m=1 54 (pos 500036)
+  SPEC MISMATCH pass 16 row 3: m=4 argmax 152841 vs m=1 145869 (pos 500037)
+  pass 16 pos 500035 x0 1798 check
+  SPEC MISMATCH pass 17 row 0: m=4 argmax 196980 vs m=1 152578 (pos 500035)
+  SPEC MISMATCH pass 17 row 1: m=4 argmax 196980 vs m=1 149880 (pos 500036)
+  SPEC MISMATCH pass 17 row 2: m=4 argmax 196980 vs m=1 188541 (pos 500037)
+  SPEC MISMATCH pass 17 row 3: m=4 argmax 196980 vs m=1 149910 (pos 500038)
+  SPEC EMIT MISMATCH pass 17: emitted[0] 196980 vs greedy 152578 at pos 500035
+  pass 17 pos 500036 x0 196980 check
+  SPEC MISMATCH pass 18 row 1: m=4 argmax 54 vs m=1 145869 (pos 500037)
+  SPEC MISMATCH pass 18 row 2: m=4 argmax 3367 vs m=1 220 (pos 500038)
+  SPEC MISMATCH pass 18 row 3: m=4 argmax 3367 vs m=1 148652 (pos 500039)
+  pass 18 pos 500037 x0 54 check
+  SPEC MISMATCH pass 19 row 1: m=4 argmax 145869 vs m=1 149880 (pos 500038)
+  SPEC MISMATCH pass 19 row 2: m=4 argmax 145869 vs m=1 188541 (pos 500039)
+  SPEC MISMATCH pass 19 row 3: m=4 argmax 1 vs m=1 149910 (pos 500040)
+  pass 19 pos 500038 x0 145869 check
+  SPEC MISMATCH pass 20 row 0: m=4 argmax 198274 vs m=1 149880 (pos 500038)
+  SPEC MISMATCH pass 20 row 1: m=4 argmax 198274 vs m=1 188541 (pos 500039)
+  SPEC MISMATCH pass 20 row 2: m=4 argmax 1 vs m=1 149910 (pos 500040)
+  SPEC MISMATCH pass 20 row 3: m=4 argmax 145869 vs m=1 186501 (pos 500041)
+  SPEC EMIT MISMATCH pass 20: emitted[0] 198274 vs greedy 149880 at pos 500038
+  pass 20 pos 500039 x0 198274 check
+  SPEC MISMATCH pass 21 row 1: m=4 argmax 198314 vs m=1 145038 (pos 500040)
+  SPEC MISMATCH pass 21 row 3: m=4 argmax 198274 vs m=1 220 (pos 500042)
+  pass 21 pos 500040 x0 199869 check
+  SPEC MISMATCH pass 22 row 0: m=4 argmax 1 vs m=1 145038 (pos 500040)
+  SPEC MISMATCH pass 22 row 2: m=4 argmax 1 vs m=1 220 (pos 500042)
+  SPEC MISMATCH pass 22 row 3: m=4 argmax 199869 vs m=1 148652 (pos 500043)
+  SPEC EMIT MISMATCH pass 22: emitted[0] 1 vs greedy 145038 at pos 500040
+  pass 22 pos 500041 x0 1 check
+  SPEC MISMATCH pass 23 row 0: m=4 argmax 196976 vs m=1 149910 (pos 500041)
+  SPEC MISMATCH pass 23 row 1: m=4 argmax 30 vs m=1 186501 (pos 500042)
+  SPEC MISMATCH pass 23 row 2: m=4 argmax 54 vs m=1 220 (pos 500043)
+  SPEC MISMATCH pass 23 row 3: m=4 argmax 54 vs m=1 60831 (pos 500044)
+  SPEC EMIT MISMATCH pass 23: emitted[0] 196976 vs greedy 149910 at pos 500041
+  pass 23 pos 500042 x0 196976 check
+  SPEC MISMATCH pass 24 row 0: m=4 argmax 73948 vs m=1 3367 (pos 500042)
+  SPEC MISMATCH pass 24 row 1: m=4 argmax 268 vs m=1 149880 (pos 500043)
+  SPEC MISMATCH pass 24 row 2: m=4 argmax 3367 vs m=1 188541 (pos 500044)
+  SPEC MISMATCH pass 24 row 3: m=4 argmax 220 vs m=1 8 (pos 500045)
+  SPEC EMIT MISMATCH pass 24: emitted[0] 73948 vs greedy 3367 at pos 500042
+  pass 24 pos 500043 x0 73948 check
+  SPEC MISMATCH pass 25 row 0: m=4 argmax 196980 vs m=1 152578 (pos 500043)
+  SPEC MISMATCH pass 25 row 1: m=4 argmax 196980 vs m=1 149880 (pos 500044)
+  SPEC MISMATCH pass 25 row 2: m=4 argmax 196980 vs m=1 188541 (pos 500045)
+  SPEC MISMATCH pass 25 row 3: m=4 argmax 73948 vs m=1 8 (pos 500046)
+  SPEC EMIT MISMATCH pass 25: emitted[0] 196980 vs greedy 152578 at pos 500043
+  pass 25 pos 500044 x0 196980 check
+  SPEC MISMATCH pass 26 row 1: m=4 argmax 54 vs m=1 145869 (pos 500045)
+  SPEC MISMATCH pass 26 row 2: m=4 argmax 54 vs m=1 198274 (pos 500046)
+  SPEC MISMATCH pass 26 row 3: m=4 argmax 8 vs m=1 198314 (pos 500047)
+  pass 26 pos 500045 x0 54 check
+  SPEC MISMATCH pass 27 row 1: m=4 argmax 145869 vs m=1 198274 (pos 500046)
+  SPEC MISMATCH pass 27 row 2: m=4 argmax 145869 vs m=1 198314 (pos 500047)
+  SPEC MISMATCH pass 27 row 3: m=4 argmax 1 vs m=1 146228 (pos 500048)
+  pass 27 pos 500046 x0 145869 check
+  SPEC MISMATCH pass 28 row 1: m=4 argmax 198274 vs m=1 198314 (pos 500047)
+  SPEC MISMATCH pass 28 row 2: m=4 argmax 1 vs m=1 146228 (pos 500048)
+  SPEC MISMATCH pass 28 row 3: m=4 argmax 1 vs m=1 220 (pos 500049)
+  pass 28 pos 500047 x0 198274 check
+  SPEC MISMATCH pass 29 row 1: m=4 argmax 1 vs m=1 146228 (pos 500048)
+  SPEC MISMATCH pass 29 row 2: m=4 argmax 1 vs m=1 220 (pos 500049)
+  SPEC MISMATCH pass 29 row 3: m=4 argmax 198274 vs m=1 148652 (pos 500050)
+  pass 29 pos 500048 x0 198314 check
+  SPEC MISMATCH pass 30 row 1: m=4 argmax 146228 vs m=1 220 (pos 500049)
+  SPEC MISMATCH pass 30 row 2: m=4 argmax 1 vs m=1 148652 (pos 500050)
+  SPEC MISMATCH pass 30 row 3: m=4 argmax 198314 vs m=1 220 (pos 500051)
+  pass 30 pos 500049 x0 146228 check
+  SPEC MISMATCH pass 31 row 0: m=4 argmax 1 vs m=1 220 (pos 500049)
+  SPEC MISMATCH pass 31 row 1: m=4 argmax 1 vs m=1 148652 (pos 500050)
+  SPEC MISMATCH pass 31 row 2: m=4 argmax 1 vs m=1 220 (pos 500051)
+  SPEC MISMATCH pass 31 row 3: m=4 argmax 1 vs m=1 72892 (pos 500052)
+  SPEC EMIT MISMATCH pass 31: emitted[0] 1 vs greedy 220 at pos 500049
+  pass 31 pos 500050 x0 1 check
+  SPEC MISMATCH pass 32 row 1: m=4 argmax 8 vs m=1 149910 (pos 500051)
+  SPEC MISMATCH pass 32 row 2: m=4 argmax 8 vs m=1 186501 (pos 500052)
+  SPEC MISMATCH pass 32 row 3: m=4 argmax 8 vs m=1 220 (pos 500053)
+  pass 32 pos 500051 x0 8 check
+  SPEC MISMATCH pass 33 row 1: m=4 argmax 13 vs m=1 186501 (pos 500052)
+  SPEC MISMATCH pass 33 row 2: m=4 argmax 13 vs m=1 220 (pos 500053)
+  SPEC MISMATCH pass 33 row 3: m=4 argmax 13 vs m=1 60831 (pos 500054)
+  pass 33 pos 500052 x0 149910 check
+  SPEC MISMATCH pass 34 row 1: m=4 argmax 186501 vs m=1 220 (pos 500053)
+  SPEC MISMATCH pass 34 row 2: m=4 argmax 186501 vs m=1 60831 (pos 500054)
+  SPEC MISMATCH pass 34 row 3: m=4 argmax 186501 vs m=1 14 (pos 500055)
+  pass 34 pos 500053 x0 186501 check
+  SPEC MISMATCH pass 35 row 0: m=4 argmax 220 vs m=1 186501 (pos 500053)
+  SPEC MISMATCH pass 35 row 1: m=4 argmax 220 vs m=1 186501 (pos 500054)
+  SPEC MISMATCH pass 35 row 2: m=4 argmax 220 vs m=1 186501 (pos 500055)
+  SPEC EMIT MISMATCH pass 35: emitted[0] 220 vs greedy 186501 at pos 500053
+  pass 35 pos 500054 x0 220 check
+  SPEC MISMATCH pass 36 row 1: m=4 argmax 60831 vs m=1 14 (pos 500055)
+  SPEC MISMATCH pass 36 row 2: m=4 argmax 60831 vs m=1 37257 (pos 500056)
+  pass 36 pos 500055 x0 60831 check
+  SPEC MISMATCH pass 37 row 0: m=4 argmax 13 vs m=1 14 (pos 500055)
+  SPEC MISMATCH pass 37 row 1: m=4 argmax 13 vs m=1 37257 (pos 500056)
+  SPEC MISMATCH pass 37 row 2: m=4 argmax 13 vs m=1 60831 (pos 500057)
+  SPEC EMIT MISMATCH pass 37: emitted[0] 13 vs greedy 14 at pos 500055
+  pass 37 pos 500056 x0 13 check
+  SPEC MISMATCH pass 38 row 1: m=4 argmax 149917 vs m=1 151974 (pos 500057)
+  SPEC MISMATCH pass 38 row 2: m=4 argmax 149917 vs m=1 150180 (pos 500058)
+  SPEC MISMATCH pass 38 row 3: m=4 argmax 149917 vs m=1 153006 (pos 500059)
+  pass 38 pos 500057 x0 150860 check
+  SPEC MISMATCH pass 39 row 1: m=4 argmax 151974 vs m=1 150180 (pos 500058)
+  SPEC MISMATCH pass 39 row 2: m=4 argmax 151974 vs m=1 153006 (pos 500059)
+  SPEC MISMATCH pass 39 row 3: m=4 argmax 150860 vs m=1 149921 (pos 500060)
+  pass 39 pos 500058 x0 151974 check
+  SPEC MISMATCH pass 40 row 0: m=4 argmax 196980 vs m=1 150180 (pos 500058)
+  SPEC MISMATCH pass 40 row 1: m=4 argmax 150180 vs m=1 153006 (pos 500059)
+  SPEC MISMATCH pass 40 row 2: m=4 argmax 150180 vs m=1 149921 (pos 500060)
+  SPEC MISMATCH pass 40 row 3: m=4 argmax 150180 vs m=1 13 (pos 500061)
+  SPEC EMIT MISMATCH pass 40: emitted[0] 196980 vs greedy 150180 at pos 500058
+  pass 40 pos 500059 x0 196980 check
+  SPEC MISMATCH pass 41 row 1: m=4 argmax 32053 vs m=1 153006 (pos 500060)
+  SPEC MISMATCH pass 41 row 2: m=4 argmax 32053 vs m=1 152578 (pos 500061)
+  SPEC MISMATCH pass 41 row 3: m=4 argmax 32053 vs m=1 149880 (pos 500062)
+  pass 41 pos 500060 x0 32053 check
+  SPEC MISMATCH pass 42 row 1: m=4 argmax 153006 vs m=1 152578 (pos 500061)
+  SPEC MISMATCH pass 42 row 2: m=4 argmax 153006 vs m=1 149880 (pos 500062)
+  SPEC MISMATCH pass 42 row 3: m=4 argmax 32053 vs m=1 188541 (pos 500063)
+  pass 42 pos 500061 x0 153006 check
+  SPEC MISMATCH pass 43 row 1: m=4 argmax 152578 vs m=1 149880 (pos 500062)
+  SPEC MISMATCH pass 43 row 2: m=4 argmax 152578 vs m=1 188541 (pos 500063)
+  SPEC MISMATCH pass 43 row 3: m=4 argmax 152578 vs m=1 30 (pos 500064)
+  pass 43 pos 500062 x0 152578 check
+  SPEC MISMATCH pass 44 row 1: m=4 argmax 149880 vs m=1 188541 (pos 500063)
+  SPEC MISMATCH pass 44 row 3: m=4 argmax 30 vs m=1 1 (pos 500065)
+  pass 44 pos 500063 x0 149880 check
+  SPEC MISMATCH pass 45 row 1: m=4 argmax 188541 vs m=1 30 (pos 500064)
+  SPEC MISMATCH pass 45 row 2: m=4 argmax 30 vs m=1 1 (pos 500065)
+  SPEC MISMATCH pass 45 row 3: m=4 argmax 152578 vs m=1 170289 (pos 500066)
+  pass 45 pos 500064 x0 188541 check
+  SPEC MISMATCH pass 46 row 1: m=4 argmax 30 vs m=1 1 (pos 500065)
+  SPEC MISMATCH pass 46 row 2: m=4 argmax 30 vs m=1 170289 (pos 500066)
+  SPEC MISMATCH pass 46 row 3: m=4 argmax 30 vs m=1 150893 (pos 500067)
+  pass 46 pos 500065 x0 30 check
+  SPEC MISMATCH pass 47 row 1: m=4 argmax 1 vs m=1 170289 (pos 500066)
+  SPEC MISMATCH pass 47 row 2: m=4 argmax 1 vs m=1 150893 (pos 500067)
+  SPEC MISMATCH pass 47 row 3: m=4 argmax 1 vs m=1 150567 (pos 500068)
+  pass 47 pos 500066 x0 1 check
+  SPEC MISMATCH pass 48 row 1: m=4 argmax 149917 vs m=1 150893 (pos 500067)
+  SPEC MISMATCH pass 48 row 2: m=4 argmax 68014 vs m=1 150567 (pos 500068)
+  SPEC MISMATCH pass 48 row 3: m=4 argmax 68014 vs m=1 149894 (pos 500069)
+  pass 48 pos 500067 x0 170289 check
+  SPEC MISMATCH pass 49 row 1: m=4 argmax 150893 vs m=1 150567 (pos 500068)
+  SPEC MISMATCH pass 49 row 2: m=4 argmax 150893 vs m=1 149894 (pos 500069)
+  SPEC MISMATCH pass 49 row 3: m=4 argmax 150893 vs m=1 150816 (pos 500070)
+  pass 49 pos 500068 x0 150893 check
+  SPEC MISMATCH pass 50 row 1: m=4 argmax 150567 vs m=1 149894 (pos 500069)
+  SPEC MISMATCH pass 50 row 2: m=4 argmax 13 vs m=1 150816 (pos 500070)
+  pass 50 pos 500069 x0 150567 check
+  SPEC MISMATCH pass 51 row 1: m=4 argmax 149894 vs m=1 150816 (pos 500070)
+  SPEC MISMATCH pass 51 row 2: m=4 argmax 149894 vs m=1 13 (pos 500071)
+  SPEC MISMATCH pass 51 row 3: m=4 argmax 149894 vs m=1 170289 (pos 500072)
+  pass 51 pos 500070 x0 149894 check
+  SPEC MISMATCH pass 52 row 1: m=4 argmax 12 vs m=1 13 (pos 500071)
+  SPEC MISMATCH pass 52 row 2: m=4 argmax 150816 vs m=1 170289 (pos 500072)
+  SPEC MISMATCH pass 52 row 3: m=4 argmax 13 vs m=1 149895 (pos 500073)
+  pass 52 pos 500071 x0 150816 check
+  SPEC MISMATCH pass 53 row 1: m=4 argmax 13 vs m=1 170289 (pos 500072)
+  SPEC MISMATCH pass 53 row 2: m=4 argmax 13 vs m=1 149895 (pos 500073)
+  SPEC MISMATCH pass 53 row 3: m=4 argmax 13 vs m=1 162944 (pos 500074)
+  pass 53 pos 500072 x0 13 check
+  SPEC MISMATCH pass 54 row 1: m=4 argmax 170289 vs m=1 149895 (pos 500073)
+  SPEC MISMATCH pass 54 row 2: m=4 argmax 68014 vs m=1 162944 (pos 500074)
+  SPEC MISMATCH pass 54 row 3: m=4 argmax 170289 vs m=1 25 (pos 500075)
+  pass 54 pos 500073 x0 170289 check
+  SPEC MISMATCH pass 55 row 1: m=4 argmax 150893 vs m=1 162944 (pos 500074)
+  SPEC MISMATCH pass 55 row 2: m=4 argmax 150893 vs m=1 25 (pos 500075)
+  SPEC MISMATCH pass 55 row 3: m=4 argmax 13 vs m=1 152578 (pos 500076)
+  pass 55 pos 500074 x0 149895 check
+  SPEC MISMATCH pass 56 row 1: m=4 argmax 162944 vs m=1 25 (pos 500075)
+  SPEC MISMATCH pass 56 row 2: m=4 argmax 162944 vs m=1 152578 (pos 500076)
+  SPEC MISMATCH pass 56 row 3: m=4 argmax 162944 vs m=1 149880 (pos 500077)
+  pass 56 pos 500075 x0 162944 check
+  SPEC MISMATCH pass 57 row 1: m=4 argmax 25 vs m=1 152578 (pos 500076)
+  SPEC MISMATCH pass 57 row 2: m=4 argmax 13 vs m=1 149880 (pos 500077)
+  SPEC MISMATCH pass 57 row 3: m=4 argmax 13 vs m=1 152578 (pos 500078)
+  pass 57 pos 500076 x0 25 check
+  SPEC MISMATCH pass 58 row 0: m=4 argmax 149917 vs m=1 152578 (pos 500076)
+  SPEC MISMATCH pass 58 row 1: m=4 argmax 149917 vs m=1 149880 (pos 500077)
+  SPEC MISMATCH pass 58 row 2: m=4 argmax 149917 vs m=1 152578 (pos 500078)
+  SPEC MISMATCH pass 58 row 3: m=4 argmax 149917 vs m=1 30 (pos 500079)
+  SPEC EMIT MISMATCH pass 58: emitted[0] 149917 vs greedy 152578 at pos 500076
+  pass 58 pos 500077 x0 149917 check
+  SPEC MISMATCH pass 59 row 1: m=4 argmax 150409 vs m=1 152912 (pos 500078)
+  SPEC MISMATCH pass 59 row 2: m=4 argmax 150409 vs m=1 196980 (pos 500079)
+  SPEC MISMATCH pass 59 row 3: m=4 argmax 150409 vs m=1 54 (pos 500080)
+  pass 59 pos 500078 x0 150816 check
+  SPEC MISMATCH pass 60 row 1: m=4 argmax 152912 vs m=1 196980 (pos 500079)
+  SPEC MISMATCH pass 60 row 2: m=4 argmax 152912 vs m=1 54 (pos 500080)
+  SPEC MISMATCH pass 60 row 3: m=4 argmax 13 vs m=1 145869 (pos 500081)
+  pass 60 pos 500079 x0 152912 check
+  SPEC MISMATCH pass 61 row 1: m=4 argmax 196980 vs m=1 54 (pos 500080)
+  SPEC MISMATCH pass 61 row 2: m=4 argmax 196980 vs m=1 145869 (pos 500081)
+  SPEC MISMATCH pass 61 row 3: m=4 argmax 13 vs m=1 198274 (pos 500082)
+  pass 61 pos 500080 x0 196980 check
+  SPEC MISMATCH pass 62 row 1: m=4 argmax 54 vs m=1 145869 (pos 500081)
+  SPEC MISMATCH pass 62 row 2: m=4 argmax 54 vs m=1 198274 (pos 500082)
+  SPEC MISMATCH pass 62 row 3: m=4 argmax 54 vs m=1 199869 (pos 500083)
+  pass 62 pos 500081 x0 54 check
+  SPEC MISMATCH pass 63 row 1: m=4 argmax 145869 vs m=1 198274 (pos 500082)
+  SPEC MISMATCH pass 63 row 2: m=4 argmax 145869 vs m=1 199869 (pos 500083)
+  SPEC MISMATCH pass 63 row 3: m=4 argmax 1 vs m=1 220 (pos 500084)
+== spec check: 63 passes, 64 emitted tokens, 63.00 tok/pass, 1.03 tok/s e2e ==
+  pass GPU submit->idle p50 442.8 ms p95 446.4 ms; record p50 1.9 ms; wall 62.07 s
+  tokens: [150409, 171960, 150180, 153006, 152578, 152578, 149880, 188541, 13, 149917, 150409, 151089, 149878, 150317, 150816, 152841, 1798, 196980, 54, 145869, 198274, 199869, 1, 196976, 73948, 196980, 54, 145869, 198274, 198314, 146228, 1, 8, 149910, 186501, 220, 60831, 13, 150860, 151974, 196980, 32053, 153006, 152578, 149880, 188541, 30, 1, 170289, 150893, 150567, 149894, 150816, 13, 170289, 149895, 162944, 25, 149917, 150816, 152912, 196980, 54, 145869]
+Error: spec-check: 206 mismatch(es) between the m=4 pass and the m=1 reference

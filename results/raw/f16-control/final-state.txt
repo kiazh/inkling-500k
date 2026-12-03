@@ -1,0 +1,12 @@
+final state 2026-12-03T09:26:50.2133885-05:00
+gate: CARGO_TARGET_DIR=target-sub-b2 cargo build --release --bin serve-500k
+  first build: Finished release profile [optimized] target(s) in 30.00s, exit 0
+  incremental: Finished release profile [optimized] target(s) in 0.14s, exit 0
+  profile: [profile.release] opt-level = 2 (Cargo.toml)
+exe: rust-engine\target-sub-b2\release\serve-500k.exe 2649600 B 12/03/2026 09:22:05
+shader f16_gemv.spv        EAE52089BA78577562CA5F7082D761D9A8BDCABFF01A5B91D61D6238EFD261B7
+shader prefill_gemm_f16.spv 79554E70115A232C1B417F26BA3D5301EAF90B150EBBF91955365B0BDCFA7EB0
+f32 regression: HEAD compile == new compile = 13A2C7E20D946DEB252BC379DFD54EA7C4331FD731F48572E249CCDC6CF99C5E
+cargo check --release --bin prefill-chain: exit 0
+target/release and target-serve/release: not written by this session (all cargo runs set CARGO_TARGET_DIR)
+scan: 0 files newer than 09:20 in target/release and target-serve/release (incl deps)

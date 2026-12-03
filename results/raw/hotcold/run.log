@@ -1,0 +1,116 @@
+dump il=5 nt=96 nmax=16160 valid=16065..16160 kv=f16 scale=0.0883883461
+held-out: hot/static selected on even queries (48), metric on odd queries (48); cold codebook fit on even key rows (8080)
+dense f16 reference 0.9s rms|out| 0.6487
+quantisers 14.2s   cold V held-out odd-key recon 0.2920  bytes cold 64.127 B hot 144.000 B
+
+== controls (all queries / odd queries) ==
+  dense f16 (exact)                mean   0.000%  p90   0.00  p99   0.00  worst   0.00  (n=2304)
+  q4 blk32 uniform                 mean   8.139%  p90  13.29  p99  21.37  worst  42.99  (n=2304)
+  q4 blk32 uniform [odd]           mean   8.118%  p90  13.19  p99  20.02  worst  40.49  (n=1152)
+  cold only h=0 (K q2c, V q2wht)   mean  17.399%  p90  31.46  p99  53.59  worst  99.04  (n=2304)
+  cold only h=0 [odd]              mean  17.563%  p90  31.44  p99  52.13  worst  99.04  (n=1152)
+  cold only h=0 [even]             mean  17.235%  p90  31.59  p99  53.59  worst  92.52  (n=1152)
+  gate from oscar: q4 joint mean 8.139  p99 21.37  worst 42.99
+
+weights + rankings 1.2s
+cold logits 1.0s
+cold weights 1.3s
+
+== correctness gate: oracle path on the static h=5% mask must equal attn_pass ==
+  attn_pass mean 10.437202034%   oracle-path mean 10.437202034%   max|e_a-e_b| 3.33e-13
+  static h=5% recall on odd queries: attention mass 0.349  cold-V error energy 0.478
+
+== static hot set (ranked by mean attention, selected on even, metric on odd) ==
+  static h=2%                      mean  13.366%  p90  28.06  p99  47.13  worst 104.93  (n=1152)
+  static h=5%                      mean  12.140%  p90  26.55  p99  47.13  worst 105.36  (n=1152)
+  static h=5% [all]                mean  10.437%  p90  19.53  p99  38.75  worst 105.36  (n=2304)
+  static h=10%                     mean  10.932%  p90  22.52  p99  41.74  worst 104.76  (n=1152)
+  static h=10% [all]               mean   9.568%  p90  17.56  p99  36.28  worst 104.76  (n=2304)
+  static h=20%                     mean   9.703%  p90  17.62  p99  37.78  worst  51.59  (n=1152)
+  static h=20% [all]               mean   8.802%  p90  15.48  p99  32.40  worst  51.59  (n=2304)
+  static h=30%                     mean   9.210%  p90  15.93  p99  35.80  worst  51.59  (n=1152)
+  static h=50%                     mean   8.563%  p90  14.69  p99  28.21  worst  50.84  (n=1152)
+
+== static-werr hot set (ranked by mean cold-V error energy, even -> odd) ==
+  static-werr h=2%                 mean  13.208%  p90  27.16  p99  48.78  worst 105.39  (n=1152)
+  static-werr h=5%                 mean  11.734%  p90  25.13  p99  42.98  worst 105.33  (n=1152)
+  static-werr h=10%                mean  10.517%  p90  20.22  p99  41.15  worst  56.91  (n=1152)
+  static-werr h=20%                mean   9.308%  p90  16.62  p99  36.32  worst  51.39  (n=1152)
+  static-werr h=30%                mean   8.878%  p90  15.34  p99  34.86  worst  51.52  (n=1152)
+  static-werr h=50%                mean   8.415%  p90  14.22  p99  27.26  worst  50.68  (n=1152)
+  static-werr h=70%                mean   8.232%  p90  13.47  p99  25.88  worst  43.90  (n=1152)
+  static-werr h=90%                mean   8.134%  p90  13.22  p99  20.83  worst  40.49  (n=1152)
+  static-werr h=5% recall: attention mass 0.342  cold-V error energy 0.592
+
+== static max-coverage hot set (max over even queries, even -> odd) ==
+  static-maxmass h=5%              mean  11.631%  p90  23.97  p99  41.75  worst 104.76  (n=1152)
+  static-maxmass h=10%             mean  10.496%  p90  19.92  p99  40.93  worst  56.95  (n=1152)
+  static-maxmass h=20%             mean   9.362%  p90  16.70  p99  36.37  worst  51.53  (n=1152)
+  static-maxmass h=50%             mean   8.398%  p90  14.18  p99  26.48  worst  50.45  (n=1152)
+  static-maxwerr h=5%              mean  11.663%  p90  24.56  p99  42.97  worst 104.75  (n=1152)
+  static-maxwerr h=10%             mean  10.433%  p90  19.99  p99  38.89  worst  51.48  (n=1152)
+  static-maxwerr h=20%             mean   9.266%  p90  16.48  p99  36.35  worst  51.42  (n=1152)
+  static-maxwerr h=50%             mean   8.424%  p90  14.06  p99  28.96  worst  50.51  (n=1152)
+
+== static max-werr with exact f16 hot rows (selection ceiling) ==
+  static-maxwerr f16 h=5%          mean   9.204%  p90  22.32  p99  44.34  worst  98.22  (n=1152)
+  static-maxwerr f16 h=10%         mean   7.114%  p90  18.21  p99  39.07  worst  51.55  (n=1152)
+  static-maxwerr f16 h=20%         mean   4.877%  p90  11.80  p99  35.99  worst  51.93  (n=1152)
+
+== recall distribution over odd (query token, KV head) pairs ==
+  static-werr h=5%   p10   1.4%  p50  83.5%  mean  65.1%  min   0.0%
+  static-werr h=10%  p10   7.0%  p50  93.3%  mean  74.7%  min   0.0%
+  static-werr h=20%  p10  40.3%  p50  97.9%  mean  85.2%  min   0.0%
+  static-werr h=50%  p10  91.4%  p50  99.8%  mean  95.8%  min   0.1%
+  static-werr h=70%  p10  99.1%  p50 100.0%  mean  98.5%  min   0.1%
+  static-werr h=90%  p10 100.0%  p50 100.0%  mean  99.6%  min   0.1%
+  oracle-werr h=1%  p10  89.7%  p50  99.2%  mean  96.7%  min  68.0%
+  oracle-werr h=2%  p10  94.3%  p50  99.6%  mean  98.2%  min  77.9%
+  oracle-werr h=5%  p10  97.9%  p50  99.9%  mean  99.3%  min  89.8%
+  oracle-werr h=10%  p10  99.2%  p50 100.0%  mean  99.7%  min  95.7%
+
+== random hot set (static shape, control) ==
+  random h=5%                      mean  17.063%  p90  31.03  p99  51.94  worst 127.14  (n=1152)
+  random h=10%                     mean  16.490%  p90  30.12  p99  52.42  worst  97.19  (n=1152)
+
+== oracle hot set (per query/KV head, dense weights) ==
+  oracle-werr h=1%                 mean   7.919%  p90  12.82  p99  22.05  worst  40.58  (n=1152)
+       [2.9s]
+  oracle-werr h=2%                 mean   7.608%  p90  12.68  p99  21.24  worst  40.93  (n=1152)
+       [1.6s]
+  oracle-werr h=5%                 mean   7.487%  p90  12.63  p99  19.52  worst  40.98  (n=1152)
+       [2.2s]
+  oracle-werr h=10%                mean   7.582%  p90  12.76  p99  19.46  worst  40.86  (n=1152)
+       [4.4s]
+  oracle-werr h=20%                mean   7.783%  p90  12.84  p99  20.05  worst  40.73  (n=1152)
+       [6.7s]
+  oracle-wv h=1%                   mean   7.944%  p90  12.87  p99  22.06  worst  40.46  (n=1152)
+       [1.5s]
+  oracle-wv h=2%                   mean   7.638%  p90  12.73  p99  21.24  worst  40.93  (n=1152)
+       [1.6s]
+  oracle-wv h=5%                   mean   7.505%  p90  12.68  p99  19.54  worst  40.98  (n=1152)
+       [2.3s]
+  oracle-wv h=10%                  mean   7.600%  p90  12.77  p99  19.51  worst  40.89  (n=1152)
+       [4.1s]
+  oracle-wv h=20%                  mean   7.795%  p90  12.89  p99  20.07  worst  40.73  (n=1152)
+       [258.7s]
+
+== oracle-wv ranked by COLD-pass weights (two-pass deployable ranking) ==
+  oracle-wv-cold h=2%              mean   8.395%  p90  13.46  p99  27.70  worst  62.29  (n=1152)
+  oracle-wv-cold h=5%              mean   7.763%  p90  12.74  p99  21.10  worst  46.05  (n=1152)
+  oracle-wv-cold h=10%             mean   7.616%  p90  12.71  p99  20.42  worst  40.51  (n=1152)
+
+== oracle-wv, hot rows exact f16 (ceiling) ==
+  oracle-wv f16 h=1%               mean   2.978%  p90   5.30  p99  10.40  worst  22.48  (n=1152)
+  oracle-wv f16 h=2%               mean   2.137%  p90   3.83  p99   7.28  worst  17.61  (n=1152)
+  oracle-wv f16 h=5%               mean   1.206%  p90   2.17  p99   4.12  worst   8.04  (n=1152)
+  oracle-wv f16 h=10%              mean   0.699%  p90   1.37  p99   2.35  worst   3.18  (n=1152)
+  oracle-wv f16 h=20%              mean   0.375%  p90   0.79  p99   1.31  worst   1.59  (n=1152)
+
+== side diagnosis, static hot, h=5/10% ==
+  static h=5% K-hot only           mean  14.722%  p90  28.68  p99  47.91  worst 101.33  (n=1152)
+  static h=5% V-hot only           mean  15.698%  p90  29.37  p99  51.91  worst  96.31  (n=1152)
+  static h=10% K-hot only          mean  14.171%  p90  28.25  p99  41.79  worst 100.85  (n=1152)
+  static h=10% V-hot only          mean  15.174%  p90  28.71  p99  51.84  worst  96.07  (n=1152)
+
+wrote results/raw/hotcold\hotcold.csv   total 1718.0s

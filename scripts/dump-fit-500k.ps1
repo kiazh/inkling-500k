@@ -31,7 +31,7 @@ $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
 $Qs = $QuestionsFile
-$Exe = Join-Path $Root 'rust-engine\target-serve\release\serve-500k.exe'
+$Exe = Join-Path $Root 'rust-engine\target\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
 for ($try = 1; $try -le $Retries; $try++) {
     Wait-Quiet
