@@ -1,0 +1,182 @@
+#version 450
+
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_clustered : require
+#extension GL_EXT_control_flow_attributes : require
+
+// Split-K q4 attention for four query rows: the attn_fast launch shape with the
+// QPT reuse idea from attn_prefill2. One workgroup per (head, key chunk); 128
+// threads = 4 clusters of 32 lanes. Each cluster advances one key at a time and
+// scores all four queries against it, so K and V are decoded once per key for
+// four dots (the m=4 win). The per-query math is attn_fast's expression order
+// verbatim; only the causal bound (key <= q0+t) and tau are per query.
+//
+// Partials: 4 maxima, 4 denominators, 4 x 128 accumulators = 520 floats per
+// (head, chunk, cluster). Combine reads them per query.
+//
+// Used only by the spec verify graph; the m=1 attn_fast path is untouched.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer Q { float q[]; };
+layout(binding = 1) readonly buffer K { uint k[]; };
+layout(binding = 2) readonly buffer V { uint v[]; };
+layout(binding = 3) readonly buffer R { float r[]; };
+layout(binding = 4) readonly buffer RB { float rb[]; };
+layout(binding = 5) writeonly buffer P { float part[]; };
+
+layout(push_constant) uniform PC {
+    uint n_keys;
+    uint max_keys;
+    uint n_heads;
+    uint n_kv_heads;
+    uint hd;
+    uint window;      // 0 = global
+    uint extent;
+    float scale;
+    uint query_pos;
+    uint n_q;
+    uint chunk_start;
+    uint chunk_keys;
+    uint n_chunks;
+    float tau0;
+    float tau1;
+    float tau2;
+    float tau3;
+} p;
+
+const uint QN = 4u;
+const uint PART = 8u + QN * 128u;   // 520 floats
+
+uint kbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (k[base] >> 16u) : k[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+uint vbyte(uint base, uint j) {
+    uint word = (j < 2u) ? (v[base] >> 16u) : v[base + 1u + (j - 2u) / 4u];
+    uint sh = (j < 2u) ? (8u * j) : (8u * ((j - 2u) & 3u));
+    return (word >> sh) & 0xFFu;
+}
+int knib(uint base, uint j) {
+    uint b = kbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+int vnib(uint base, uint j) {
+    uint b = vbyte(base, j < 16u ? j : j - 16u);
+    uint nib = j < 16u ? (b & 0xFu) : (b >> 4u);
+    return int(nib) - 8;
+}
+
+float tau_at(uint t) {
+    if (t == 0u) { return p.tau0; }
+    if (t == 1u) { return p.tau1; }
+    if (t == 2u) { return p.tau2; }
+    return p.tau3;
+}
+
+void main() {
+    uint wg = gl_WorkGroupID.x;
+    uint chunk = wg % p.n_chunks;
+    uint h = wg / p.n_chunks;
+    uint lane = gl_LocalInvocationID.x % 32u;
+    uint cluster = gl_LocalInvocationID.x / 32u;
+    uint n_keys = min(p.n_keys, p.max_keys);
+    uint start = p.chunk_start + chunk * p.chunk_keys;
+    uint end = min(start + p.chunk_keys, n_keys);
+    uint n_rep = p.n_heads / p.n_kv_heads;
+    uint kv = h / n_rep;
+    uint c0 = lane * 4u;
+
+    float qv[4][4];
+    float m = -1.0e30;
+    float l = 0.0;
+    float a0[4];
+    float a1[4];
+    float a2[4];
+    float a3[4];
+    [[unroll]]
+    for (uint t = 0u; t < QN; ++t) {
+        qv[t][0] = q[((t * p.n_heads + h) * p.hd) + c0 + 0u];
+        qv[t][1] = q[((t * p.n_heads + h) * p.hd) + c0 + 1u];
+        qv[t][2] = q[((t * p.n_heads + h) * p.hd) + c0 + 2u];
+        qv[t][3] = q[((t * p.n_heads + h) * p.hd) + c0 + 3u];
+        a0[t] = 0.0;
+        a1[t] = 0.0;
+        a2[t] = 0.0;
+        a3[t] = 0.0;
+    }
+    float mm[4];
+    float ll[4];
+    [[unroll]]
+    for (uint t = 0u; t < QN; ++t) { mm[t] = m; ll[t] = l; }
+
+    for (uint s = start + cluster; s < end; s += 4u) {
+        uint base = ((kv * p.max_keys + s) * 4u + c0 / 32u) * 5u;
+        float kd = unpackHalf2x16(k[base]).x;
+        uint j0 = c0 & 31u;
+        int nk0 = knib(base, j0 + 0u);
+        int nk1 = knib(base, j0 + 1u);
+        int nk2 = knib(base, j0 + 2u);
+        int nk3 = knib(base, j0 + 3u);
+        float vd = unpackHalf2x16(v[base]).x;
+        int nv0 = vnib(base, j0 + 0u);
+        int nv1 = vnib(base, j0 + 1u);
+        int nv2 = vnib(base, j0 + 2u);
+        int nv3 = vnib(base, j0 + 3u);
+        [[unroll]]
+        for (uint t = 0u; t < QN; ++t) {
+            if (s > p.query_pos + t) { continue; }
+            float dot = qv[t][0] * (kd * float(nk0))
+                      + qv[t][1] * (kd * float(nk1))
+                      + qv[t][2] * (kd * float(nk2))
+                      + qv[t][3] * (kd * float(nk3));
+            float dotb = dot;
+            if (lane == 0u) {
+                uint dd = (p.query_pos + t) - s;
+                float bias = 0.0;
+                if (dd < p.extent) {
+                    for (uint j = 0u; j < 16u; ++j) {
+                        bias += rb[j + 16u * dd] * r[(t * p.n_heads + h) * 16u + j];
+                    }
+                }
+                dotb += bias / p.scale;
+            }
+            float sum = subgroupClusteredAdd(dotb, 32u);
+            float score = sum * p.scale * tau_at(t);
+            float mt = mm[t];
+            float pnew;
+            if (score > mt) {
+                float corr = exp(mt - score);
+                ll[t] = ll[t] * corr + 1.0;
+                a0[t] *= corr; a1[t] *= corr; a2[t] *= corr; a3[t] *= corr;
+                mm[t] = score;
+                pnew = 1.0;
+            } else {
+                pnew = exp(score - mt);
+                ll[t] += pnew;
+            }
+            a0[t] += pnew * (vd * float(nv0));
+            a1[t] += pnew * (vd * float(nv1));
+            a2[t] += pnew * (vd * float(nv2));
+            a3[t] += pnew * (vd * float(nv3));
+        }
+    }
+
+    uint pbase = ((h * p.n_chunks + chunk) * 4u + cluster) * PART;
+    if (lane == 0u) {
+        [[unroll]]
+        for (uint t = 0u; t < QN; ++t) {
+            part[pbase + t] = mm[t];
+            part[pbase + QN + t] = ll[t];
+        }
+    }
+    [[unroll]]
+    for (uint t = 0u; t < QN; ++t) {
+        uint ab = pbase + 2u * QN + t * 128u;
+        part[ab + c0 + 0u] = a0[t];
+        part[ab + c0 + 1u] = a1[t];
+        part[ab + c0 + 2u] = a2[t];
+        part[ab + c0 + 3u] = a3[t];
+    }
+}

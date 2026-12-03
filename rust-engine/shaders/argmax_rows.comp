@@ -1,0 +1,44 @@
+#version 450
+
+// Argmax over n floats per row; ties go to the lowest index. Grid: one
+// workgroup per row. Same selection rule and reduction order as argmax.comp,
+// applied to each of the k verify rows' logit slices.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer O { uint out_idx[]; };
+
+layout(push_constant) uniform P {
+    uint n;
+    uint stride;
+} p;
+
+shared float best[256];
+shared uint best_i[256];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    uint t = gl_LocalInvocationID.x;
+    uint base = row * p.stride;
+    float b = -1e30;
+    uint bi = 0u;
+    for (uint i = t; i < p.n; i += 256u) {
+        float v = x[base + i];
+        if (v > b || (v == b && i < bi)) { b = v; bi = i; }
+    }
+    best[t] = b;
+    best_i[t] = bi;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (t < st) {
+            float ob = best[t + st];
+            uint oi = best_i[t + st];
+            if (ob > best[t] || (ob == best[t] && oi < best_i[t])) {
+                best[t] = ob;
+                best_i[t] = oi;
+            }
+        }
+        barrier();
+    }
+    if (t == 0u) { out_idx[row] = best_i[0]; }
+}

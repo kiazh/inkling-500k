@@ -621,3 +621,10 @@ Read-only for this document: `serve-500k.rs`, `prefill-chain.rs`,
 `attn_prefill2.comp`, `attn_fast.comp`, `prefill_gemm.comp`, `conv_rows.comp`,
 `q4_append_rows.comp`, `iq4xs_gemv_warp.comp`, `docs/{plan-50,m1-audit,
 attn-bytes-audit,spec-decode,early-exit,head-candidates,prefill-chain,copy-path}.md`.
+
+## 7. Implementation (2026-12-03)
+
+`docs/spec-verify-impl.md` records the first landing on branch `spec-verify`: the m=4
+forward, the greedy accept loop, the stub drafter, the 7-row history repair and
+`--spec-check`, with the exact gate commands and the one kernel still missing (the
+shared expert union). Source + SPIR-V only; no GPU binary was launched.

@@ -1,0 +1,136 @@
+#version 450
+
+// IQ4_XS output head, four x rows in one pass. Same coalesced row mapping and
+// per-row accumulation order as iq4xs_gemv_warp.comp (one warp per weight row,
+// 8 rows per 256-thread workgroup), with four accumulators and the four x rows
+// staged in shared. Each row's dot is bit-identical to the m=1 head kernel.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint x_stride;
+    uint y_stride;
+} p;
+
+shared float xs0[2304];
+shared float xs1[2304];
+shared float xs2[2304];
+shared float xs3[2304];
+shared float red0[256];
+shared float red1[256];
+shared float red2[256];
+shared float red3[256];
+
+const uint LUT4[4] = uint[4](0xBFAD9881u, 0xF6EADDCFu, 0x26190D01u, 0x71594535u);
+const uint ROWS_PER_WG = 8u;
+const uint BLOCK_U32 = 34u;
+
+float iq4(uint q) {
+    uint b = (LUT4[q >> 2u] >> ((q & 3u) * 8u)) & 0xFFu;
+    return float(int(b) - int((b & 0x80u) << 1u));
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint nx = p.n_blocks * 256u;
+    for (uint i = tid; i < nx; i += 256u) {
+        xs0[i] = x[i];
+        xs1[i] = x[p.x_stride + i];
+        xs2[i] = x[2u * p.x_stride + i];
+        xs3[i] = x[3u * p.x_stride + i];
+    }
+    barrier();
+
+    uint lane = tid & 31u;
+    uint warp = tid >> 5u;
+    uint row = wg * ROWS_PER_WG + warp;
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    float acc2 = 0.0;
+    float acc3 = 0.0;
+    if (row < p.n_rows) {
+        uint row_base = row * p.n_blocks * BLOCK_U32;
+        uint n_u = p.n_blocks * BLOCK_U32;
+        for (uint u = lane; u < n_u; u += 32u) {
+            uint blk = u / BLOCK_U32;
+            uint off = u - blk * BLOCK_U32;
+            if (off < 2u) { continue; }
+            uint boff = off - 2u;
+            uint ib = boff >> 2u;
+            uint j = boff & 3u;
+            uint bbase = row_base + blk * BLOCK_U32;
+            uint dsc = w[bbase];
+            float d = unpackHalf2x16(dsc).x;
+            uint sh = dsc >> 16u;
+            uint sl = w[bbase + 1u];
+            uint lsb = (sl >> (8u * (ib >> 1u))) & 0xFFu;
+            uint ls = ((lsb >> (4u * (ib & 1u))) & 0xFu) | (((sh >> (2u * ib)) & 3u) << 4u);
+            float dl = d * (float(ls) - 32.0);
+            uint q = w[row_base + u];
+            uint xb = blk * 256u + ib * 32u + j * 4u;
+            acc0 += dl * iq4(q & 0xFu)          * xs0[xb];
+            acc0 += dl * iq4((q >> 8u) & 0xFu)  * xs0[xb + 1u];
+            acc0 += dl * iq4((q >> 16u) & 0xFu) * xs0[xb + 2u];
+            acc0 += dl * iq4((q >> 24u) & 0xFu) * xs0[xb + 3u];
+            acc0 += dl * iq4((q >> 4u) & 0xFu)  * xs0[xb + 16u];
+            acc0 += dl * iq4((q >> 12u) & 0xFu) * xs0[xb + 17u];
+            acc0 += dl * iq4((q >> 20u) & 0xFu) * xs0[xb + 18u];
+            acc0 += dl * iq4(q >> 28u)          * xs0[xb + 19u];
+            acc1 += dl * iq4(q & 0xFu)          * xs1[xb];
+            acc1 += dl * iq4((q >> 8u) & 0xFu)  * xs1[xb + 1u];
+            acc1 += dl * iq4((q >> 16u) & 0xFu) * xs1[xb + 2u];
+            acc1 += dl * iq4((q >> 24u) & 0xFu) * xs1[xb + 3u];
+            acc1 += dl * iq4((q >> 4u) & 0xFu)  * xs1[xb + 16u];
+            acc1 += dl * iq4((q >> 12u) & 0xFu) * xs1[xb + 17u];
+            acc1 += dl * iq4((q >> 20u) & 0xFu) * xs1[xb + 18u];
+            acc1 += dl * iq4(q >> 28u)          * xs1[xb + 19u];
+            acc2 += dl * iq4(q & 0xFu)          * xs2[xb];
+            acc2 += dl * iq4((q >> 8u) & 0xFu)  * xs2[xb + 1u];
+            acc2 += dl * iq4((q >> 16u) & 0xFu) * xs2[xb + 2u];
+            acc2 += dl * iq4((q >> 24u) & 0xFu) * xs2[xb + 3u];
+            acc2 += dl * iq4((q >> 4u) & 0xFu)  * xs2[xb + 16u];
+            acc2 += dl * iq4((q >> 12u) & 0xFu) * xs2[xb + 17u];
+            acc2 += dl * iq4((q >> 20u) & 0xFu) * xs2[xb + 18u];
+            acc2 += dl * iq4(q >> 28u)          * xs2[xb + 19u];
+            acc3 += dl * iq4(q & 0xFu)          * xs3[xb];
+            acc3 += dl * iq4((q >> 8u) & 0xFu)  * xs3[xb + 1u];
+            acc3 += dl * iq4((q >> 16u) & 0xFu) * xs3[xb + 2u];
+            acc3 += dl * iq4((q >> 24u) & 0xFu) * xs3[xb + 3u];
+            acc3 += dl * iq4((q >> 4u) & 0xFu)  * xs3[xb + 16u];
+            acc3 += dl * iq4((q >> 12u) & 0xFu) * xs3[xb + 17u];
+            acc3 += dl * iq4((q >> 20u) & 0xFu) * xs3[xb + 18u];
+            acc3 += dl * iq4(q >> 28u)          * xs3[xb + 19u];
+        }
+    }
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    red2[tid] = acc2;
+    red3[tid] = acc3;
+    barrier();
+    if (lane == 0u) {
+        uint r = wg * ROWS_PER_WG + warp;
+        if (r < p.n_rows) {
+            float s0 = 0.0;
+            float s1 = 0.0;
+            float s2 = 0.0;
+            float s3 = 0.0;
+            uint rb = warp * 32u;
+            for (uint i = 0u; i < 32u; ++i) {
+                s0 += red0[rb + i];
+                s1 += red1[rb + i];
+                s2 += red2[rb + i];
+                s3 += red3[rb + i];
+            }
+            y[r] = s0;
+            y[p.y_stride + r] = s1;
+            y[2u * p.y_stride + r] = s2;
+            y[3u * p.y_stride + r] = s3;
+        }
+    }
+}

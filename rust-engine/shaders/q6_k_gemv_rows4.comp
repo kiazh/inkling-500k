@@ -1,0 +1,114 @@
+#version 450
+
+// Q6_K GEMV, four x rows in one pass (see q8_0_gemv_rows4.comp for the
+// contract). One workgroup per weight row, 64 threads, same per-row
+// expression order and the same 64-lane tree as the m=1 `q6_k_gemv` kernel,
+// so each row is bit-identical to the m=1 dot.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+    uint x_stride;
+    uint y_stride;
+} p;
+
+shared float red0[64];
+shared float red1[64];
+shared float red2[64];
+shared float red3[64];
+
+uint byte_at(uint word0, uint byte_index) {
+    uint word = w[word0 + (byte_index >> 2u)];
+    return (word >> (8u * (byte_index & 3u))) & 0xFFu;
+}
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    float acc2 = 0.0;
+    float acc3 = 0.0;
+    uint x0 = 0u;
+    uint x1 = p.x_stride;
+    uint x2 = 2u * p.x_stride;
+    uint x3 = 3u * p.x_stride;
+    for (uint b = tid; b < p.n_blocks; b += 64u) {
+        uint base = (row * p.n_blocks + b) * 53u;
+        float d = unpackHalf2x16(w[base + 52u]).x;
+        float a0 = 0.0;
+        float a1 = 0.0;
+        float a2 = 0.0;
+        float a3 = 0.0;
+        for (uint n = 0u; n < 2u; ++n) {
+            uint ql = base + n * 16u;
+            uint qh = base + 32u + n * 8u;
+            uint sc = base + 48u + n * 2u;
+            for (uint l = 0u; l < 32u; ++l) {
+                uint is = l >> 4u;
+                uint q1 = (byte_at(ql, l) & 0xFu) | ((byte_at(qh, l) & 3u) << 4u);
+                uint q2 = (byte_at(ql, l + 32u) & 0xFu) | (((byte_at(qh, l) >> 2u) & 3u) << 4u);
+                uint q3 = (byte_at(ql, l) >> 4u) | (((byte_at(qh, l) >> 4u) & 3u) << 4u);
+                uint q4 = (byte_at(ql, l + 32u) >> 4u) | (((byte_at(qh, l) >> 6u) & 3u) << 4u);
+                float s1 = float(s8(byte_at(sc, is + 0u)));
+                float s2 = float(s8(byte_at(sc, is + 2u)));
+                float s3 = float(s8(byte_at(sc, is + 4u)));
+                float s4 = float(s8(byte_at(sc, is + 6u)));
+                uint xo = b * 256u + n * 128u + l;
+                a0 += s1 * float(int(q1) - 32) * x[x0 + xo];
+                a0 += s2 * float(int(q2) - 32) * x[x0 + xo + 32u];
+                a0 += s3 * float(int(q3) - 32) * x[x0 + xo + 64u];
+                a0 += s4 * float(int(q4) - 32) * x[x0 + xo + 96u];
+                a1 += s1 * float(int(q1) - 32) * x[x1 + xo];
+                a1 += s2 * float(int(q2) - 32) * x[x1 + xo + 32u];
+                a1 += s3 * float(int(q3) - 32) * x[x1 + xo + 64u];
+                a1 += s4 * float(int(q4) - 32) * x[x1 + xo + 96u];
+                a2 += s1 * float(int(q1) - 32) * x[x2 + xo];
+                a2 += s2 * float(int(q2) - 32) * x[x2 + xo + 32u];
+                a2 += s3 * float(int(q3) - 32) * x[x2 + xo + 64u];
+                a2 += s4 * float(int(q4) - 32) * x[x2 + xo + 96u];
+                a3 += s1 * float(int(q1) - 32) * x[x3 + xo];
+                a3 += s2 * float(int(q2) - 32) * x[x3 + xo + 32u];
+                a3 += s3 * float(int(q3) - 32) * x[x3 + xo + 64u];
+                a3 += s4 * float(int(q4) - 32) * x[x3 + xo + 96u];
+            }
+        }
+        acc0 += d * a0;
+        acc1 += d * a1;
+        acc2 += d * a2;
+        acc3 += d * a3;
+    }
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    red2[tid] = acc2;
+    red3[tid] = acc3;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            red0[tid] += red0[tid + st];
+            red1[tid] += red1[tid + st];
+            red2[tid] += red2[tid + st];
+            red3[tid] += red3[tid + st];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red0[0];
+        y[p.y_stride + row] = red1[0];
+        y[2u * p.y_stride + row] = red2[0];
+        y[3u * p.y_stride + row] = red3[0];
+    }
+}

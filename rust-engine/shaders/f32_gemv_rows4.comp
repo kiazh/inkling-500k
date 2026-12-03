@@ -1,0 +1,63 @@
+#version 450
+
+// F32 GEMV, four x rows in one pass (see q8_0_gemv_rows4.comp). One workgroup
+// per row, 64 threads, vec4 dots in the m=1 kernel's order, so each row is
+// bit-identical to f32_gemv on that row.
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { vec4 w[]; };
+layout(binding = 1) readonly buffer X { vec4 x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_cols;      // floats per row (n_blocks in the m=1 setting)
+    uint x_stride;    // floats between consecutive x rows
+    uint y_stride;    // floats between consecutive y rows (n_rows)
+} p;
+
+shared float red0[64];
+shared float red1[64];
+shared float red2[64];
+shared float red3[64];
+
+void main() {
+    uint row = gl_WorkGroupID.x;
+    if (row >= p.n_rows) {
+        return;
+    }
+    uint tid = gl_LocalInvocationID.x;
+    uint n4 = p.n_cols / 4u;
+    uint s4 = p.x_stride / 4u;
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    float acc2 = 0.0;
+    float acc3 = 0.0;
+    for (uint c = tid; c < n4; c += 64u) {
+        vec4 wv = w[row * n4 + c];
+        acc0 += dot(wv, x[c]);
+        acc1 += dot(wv, x[s4 + c]);
+        acc2 += dot(wv, x[2u * s4 + c]);
+        acc3 += dot(wv, x[3u * s4 + c]);
+    }
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    red2[tid] = acc2;
+    red3[tid] = acc3;
+    barrier();
+    for (uint st = 32u; st > 0u; st >>= 1u) {
+        if (tid < st) {
+            red0[tid] += red0[tid + st];
+            red1[tid] += red1[tid + st];
+            red2[tid] += red2[tid + st];
+            red3[tid] += red3[tid + st];
+        }
+        barrier();
+    }
+    if (tid == 0u) {
+        y[row] = red0[0];
+        y[p.y_stride + row] = red1[0];
+        y[2u * p.y_stride + row] = red2[0];
+        y[3u * p.y_stride + row] = red3[0];
+    }
+}
