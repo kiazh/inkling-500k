@@ -2,18 +2,18 @@ dump nt=96 nmax=16160  joint q4 reference: mean 8.1395%  p99 21.374  worst 42.99
 K q4 + V EXACT: mean 4.3383%  p99 19.997  worst 44.930 (t62,h11)  <- no V codec can beat this at the worst point unless it cancels K
 
 == V base 2b + coordinate plane m + sparse per-key plane top-p ==
-  coord m=32 p= 1.0%  keys  162  Vonly  6.734%/ 26.26  JOINT mean  8.5819%  p90 16.901  p99 25.091  worst 48.915 (t62,h11)  40.36 B  fail  [79s]
-  coord m=32 p= 2.0%  keys  323  Vonly  6.675%/ 25.14  JOINT mean  8.5320%  p90 16.859  p99 25.044  worst 49.098 (t62,h11)  40.72 B  fail  [95s]
-  coord m=32 p= 5.0%  keys  808  Vonly  6.486%/ 22.53  JOINT mean  8.3771%  p90 16.567  p99 22.858  worst 49.479 (t62,h11)  41.73 B  fail  [108s]
-  coord m=64 p= 1.0%  keys  162  Vonly  5.530%/ 22.67  JOINT mean  7.5943%  p90 14.663  p99 23.021  worst 49.107 (t62,h11)  48.36 B  fail  [127s]
-  coord m=64 p= 2.0%  keys  323  Vonly  5.472%/ 21.26  JOINT mean  7.5505%  p90 14.605  p99 22.499  worst 49.095 (t62,h11)  48.72 B  fail  [143s]
-  coord m=64 p= 5.0%  keys  808  Vonly  5.338%/ 19.75  JOINT mean  7.4451%  p90 14.494  p99 22.345  worst 49.413 (t62,h11)  49.73 B  fail  [161s]
-  key   m=32 p= 1.0%  keys  162  Vonly  6.782%/ 26.26  JOINT mean  8.6285%  p90 16.998  p99 25.122  worst 49.300 (t62,h11)  40.38 B  fail  [178s]
-  key   m=32 p= 2.0%  keys  323  Vonly  6.727%/ 25.14  JOINT mean  8.5818%  p90 16.941  p99 25.044  worst 49.298 (t62,h11)  40.76 B  fail  [193s]
-  key   m=32 p= 5.0%  keys  808  Vonly  6.546%/ 22.53  JOINT mean  8.4363%  p90 16.717  p99 23.068  worst 49.311 (t62,h11)  41.83 B  fail  [205s]
-  key   m=64 p= 1.0%  keys  162  Vonly  5.573%/ 22.67  JOINT mean  7.6373%  p90 14.656  p99 23.013  worst 48.039 (t62,h11)  48.38 B  fail  [220s]
-  key   m=64 p= 2.0%  keys  323  Vonly  5.529%/ 21.26  JOINT mean  7.6046%  p90 14.643  p99 22.667  worst 47.982 (t62,h11)  48.76 B  fail  [231s]
-  key   m=64 p= 5.0%  keys  808  Vonly  5.399%/ 19.75  JOINT mean  7.5041%  p90 14.542  p99 22.687  worst 47.990 (t62,h11)  49.83 B  fail  [242s]
+  coord m=32 p= 1.0%  keys  162  Vonly  6.734%/ 26.26  JOINT mean  8.5819%  p90 16.901  p99 25.091  worst 48.915 (t62,h11)  40.36 B  fail  [106s]
+  coord m=32 p= 2.0%  keys  323  Vonly  6.675%/ 25.14  JOINT mean  8.5320%  p90 16.859  p99 25.044  worst 49.098 (t62,h11)  40.72 B  fail  [156s]
+  coord m=32 p= 5.0%  keys  808  Vonly  6.486%/ 22.53  JOINT mean  8.3771%  p90 16.567  p99 22.858  worst 49.479 (t62,h11)  41.73 B  fail  [185s]
+  coord m=64 p= 1.0%  keys  162  Vonly  5.530%/ 22.67  JOINT mean  7.5943%  p90 14.663  p99 23.021  worst 49.107 (t62,h11)  48.36 B  fail  [229s]
+  coord m=64 p= 2.0%  keys  323  Vonly  5.472%/ 21.26  JOINT mean  7.5505%  p90 14.605  p99 22.499  worst 49.095 (t62,h11)  48.72 B  fail  [252s]
+  coord m=64 p= 5.0%  keys  808  Vonly  5.338%/ 19.75  JOINT mean  7.4451%  p90 14.494  p99 22.345  worst 49.413 (t62,h11)  49.73 B  fail  [271s]
+  key   m=32 p= 1.0%  keys  162  Vonly  6.782%/ 26.26  JOINT mean  8.6285%  p90 16.998  p99 25.122  worst 49.300 (t62,h11)  40.38 B  fail  [304s]
+  key   m=32 p= 2.0%  keys  323  Vonly  6.727%/ 25.14  JOINT mean  8.5818%  p90 16.941  p99 25.044  worst 49.298 (t62,h11)  40.76 B  fail  [320s]
+  key   m=32 p= 5.0%  keys  808  Vonly  6.546%/ 22.53  JOINT mean  8.4363%  p90 16.717  p99 23.068  worst 49.311 (t62,h11)  41.83 B  fail  [344s]
+  key   m=64 p= 1.0%  keys  162  Vonly  5.573%/ 22.67  JOINT mean  7.6373%  p90 14.656  p99 23.013  worst 48.039 (t62,h11)  48.38 B  fail  [374s]
+  key   m=64 p= 2.0%  keys  323  Vonly  5.529%/ 21.26  JOINT mean  7.6046%  p90 14.643  p99 22.667  worst 47.982 (t62,h11)  48.76 B  fail  [404s]
+  key   m=64 p= 5.0%  keys  808  Vonly  5.399%/ 19.75  JOINT mean  7.5041%  p90 14.542  p99 22.687  worst 47.990 (t62,h11)  49.83 B  fail  [438s]
 
 == tail points (q4 joint top-10) ==
    (t,h)  q4     coord64p1 coord64p2 coord64p5   key64p1   key64p2   key64p5
@@ -46,4 +46,4 @@ held-out split (odd/even query tokens):
   even key64p2    mean  7.5646%  p99 23.012  worst 47.982 (t62,h11)
   even key64p5    mean  7.4802%  p99 23.018  worst 47.990 (t62,h11)
 
-total 242.5s
+total 437.6s
