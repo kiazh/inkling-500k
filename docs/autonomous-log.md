@@ -6579,6 +6579,24 @@ The Ora 2.4bpw file finished downloading: **7.23 GiB (7.76 GB)**. Its 4K PPL is
 queued behind the PTQ PPL against the 9.1612 baseline; the engine 16K QA and a
 fresh 500K prefill (~2 h) follow if PPL holds.
 
+## 03:20 (Dec 3) - the union's full coverage writes sentinels; 48/48 differ [M]
+
+The 24/24 extension (`ad88cb3`) at the 5.0 bank: **48 unioned visits, 48
+differ**. The sentinel is the tell: `sentinel ref 0 union 7696` (and 3440 at
+v47) - the union's `dmoe` still holds the `0x7FC00000` fill where the wsum never
+wrote, so `bits_diff 9216` is a missing write, not an arithmetic difference.
+The new gate_up bodies dispatch, but the combine does not cover the four rows.
+
+So the union's 24 ms is **not banked**; the earlier 17-visit diff was also
+failing for the type reason. A is out of monthly usage, so the wsum/coverage fix
+is queued in `docs/spec-verify-impl.md` for the next session. The union path is
+not usable until every line reads `sentinel union 0`.
+
+The Ora 2.4 PPL was killed by the cleanup that raced its waiter (the log shows
+tokenization complete, then nothing); it reruns directly. Two agents died on
+the OpenCode Go monthly limit (the PTQ PPL driver and the per-expert gain fit),
+so those tracks are paused with their state in the docs.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
