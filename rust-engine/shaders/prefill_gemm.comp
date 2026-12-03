@@ -15,6 +15,7 @@
 //   glslc -DTYPE_Q6K=1  ... -> prefill_gemm_q6k.spv   (q6_K, 256-val block, 53 u32)
 //   glslc -DTYPE_IQ1S=1 ... -> prefill_gemm_iq1s.spv  (IQ1_S, 256-val block, 13 u32)
 //   glslc -DTYPE_F32=1  ... -> prefill_gemm_f32.spv   (plain f32 rows; 32-val group)
+//   glslc -DTYPE_F16=1  ... -> prefill_gemm_f16.spv   (plain f16 rows; 32-val group)
 //
 // k is processed in 32-value groups (n_groups = K/32). For the 256-value block
 // types the (block, group) pair is (k32/8, k32%8).
@@ -202,6 +203,14 @@ void main() {
             for (uint i = 0u; i < 16u; ++i) {
                 uint j = dh * 16u + i;
                 ws[dst + i] = uintBitsToFloat(w[base + j]);
+            }
+#elif defined(TYPE_F16)
+            // 32 values per 32-value group = 16 words, two f16 each.
+            uint base = p.w_base + (row * wb_count + wb) * 16u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint j = dh * 16u + i;
+                vec2 h = unpackHalf2x16(w[base + (j >> 1u)]);
+                ws[dst + i] = ((j & 1u) == 0u) ? h.x : h.y;
             }
 #elif defined(TYPE_NVFP4)
             const int KV[16] = int[16](0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12);

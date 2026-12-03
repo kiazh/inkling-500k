@@ -45,6 +45,7 @@ mod engine {
     const HEAD2_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head2.spv");
     const HEAD3_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_head3.spv");    const Q8_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q8_0_gemv.spv");
     const F32_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f32_gemv.spv");
+    const F16_GEMV_SPV: &[u8] = include_bytes!("../../shaders/f16_gemv.spv");
     const Q6K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv.spv");
     const Q5K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv.spv");
     const Q4K_GEMV_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv.spv");
@@ -2225,6 +2226,7 @@ fn tail_slots() -> usize {
             else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
             else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
             else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+            else if row == k as u64 * 2 { (F16_GEMV_SPV, k, 1) }
             else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
             else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") }
         } else if row == (k as u64 / 32) * 36 {
@@ -2236,6 +2238,7 @@ fn tail_slots() -> usize {
         } else if row == (k as u64 / 256) * 144 {
             if k == 3072 { (Q4K_FAST21_SPV, k / 256, 21) } else { (Q4K_FAST_SPV, k / 256, 28) }
         } else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
+        else if row == k as u64 * 2 { (F16_GEMV_SPV, k, 1) }
         else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
         else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") };
         let p = if row == (k as u64 / 256) * 100 {

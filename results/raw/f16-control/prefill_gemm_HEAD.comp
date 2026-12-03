@@ -1,0 +1,389 @@
+#version 450
+
+// Prefill GEMM for quantized weights: one weight tile is dequantized once into
+// shared memory and reused across a 64-token tile.
+//
+// Workgroup tile: 128 rows x 64 tokens. 256 threads.
+//   - threads 0..255: each dequantizes 16 values of one row (2 threads/row)
+//   - x tile (64 tokens x 32 values) is staged in shared
+//   - micro-tile per thread: 4 rows x 8 tokens = 32 f32 accumulators
+// Weight global traffic is weight_bytes per 64-token tile (not per token).
+//
+// Compile one SPIR-V per weight type:
+//   glslc -DTYPE_Q4=1   ... -> prefill_gemm_q4.spv    (q4_0, 32-val block, 5 u32)
+//   glslc -DTYPE_Q8=1   ... -> prefill_gemm_q8.spv    (q8_0, 32-val block, 9 u32)
+//   glslc -DTYPE_Q6K=1  ... -> prefill_gemm_q6k.spv   (q6_K, 256-val block, 53 u32)
+//   glslc -DTYPE_IQ1S=1 ... -> prefill_gemm_iq1s.spv  (IQ1_S, 256-val block, 13 u32)
+//   glslc -DTYPE_F32=1  ... -> prefill_gemm_f32.spv   (plain f32 rows; 32-val group)
+//
+// k is processed in 32-value groups (n_groups = K/32). For the 256-value block
+// types the (block, group) pair is (k32/8, k32%8).
+
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+#if defined(TYPE_IQ3XXS)
+layout(binding = 3) readonly buffer G { uint g[]; };
+layout(binding = 4) readonly buffer SG { uint sg[]; };
+#elif defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
+layout(binding = 3) readonly buffer G { uvec2 g[]; };
+layout(binding = 4) readonly buffer SG { uint sg[]; };
+#else
+layout(binding = 3) readonly buffer G { uvec2 g[]; };
+#endif
+
+layout(push_constant) uniform P {
+    uint n_rows;    // N
+    uint n_groups;  // K / 32
+    uint n_tokens;  // M
+    uint x_stride;  // K
+    uint y_stride;  // N
+    uint w_base;    // word offset of this expert/weight slice
+} p;
+
+const uint RT = 128u;   // rows per workgroup
+const uint TT = 64u;    // tokens per workgroup
+const uint RSTRIDE = 33u;
+const uint TSTRIDE = 33u;
+
+shared float ws[RT * RSTRIDE];  // 16.9 KiB
+shared float xs[TT * TSTRIDE];  // 8.4 KiB
+
+int s8(uint v) {
+    int i = int(v & 0xFFu);
+    return i > 127 ? i - 256 : i;
+}
+
+uint byte_at(uint word0, uint byte_index) {
+    uint word = w[word0 + (byte_index >> 2u)];
+    return (word >> (8u * (byte_index & 3u))) & 0xFFu;
+}
+
+int grid8(uvec2 gv, uint e) {
+    uint v = (e < 4u) ? (gv.x >> (8u * e)) : (gv.y >> (8u * (e - 4u)));
+    return s8(v & 0xFFu);
+}
+
+// Q4_K / Q5_K 6-bit scale/min packing (same smin as layer-attn's CPU ref).
+void qk_smin(uint sw, uint j, out uint sc, out uint mn) {
+    uint b0 = (w[sw + (j >> 2u)] >> (8u * (j & 3u))) & 0xFFu;
+    if (j < 4u) {
+        uint b1 = (w[sw + ((j + 4u) >> 2u)] >> (8u * ((j + 4u) & 3u))) & 0xFFu;
+        sc = b0 & 63u;
+        mn = b1 & 63u;
+    } else {
+        uint b1 = (w[sw + ((j + 4u) >> 2u)] >> (8u * ((j + 4u) & 3u))) & 0xFFu;
+        uint bm = (w[sw + ((j - 4u) >> 2u)] >> (8u * ((j - 4u) & 3u))) & 0xFFu;
+        uint bp = (w[sw + (j >> 2u)] >> (8u * (j & 3u))) & 0xFFu;
+        sc = (b1 & 0xFu) | ((bm >> 6u) << 4u);
+        mn = (b1 >> 4u) | ((bp >> 6u) << 4u);
+    }
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint row0 = gl_WorkGroupID.x * RT;
+    uint tok0 = gl_WorkGroupID.y * TT;
+
+    // Two threads per row, 16 values each.
+    uint dr = tid >> 1u;
+    uint dh = tid & 1u;
+    uint row = row0 + dr;
+    bool rv = row < p.n_rows;
+    uint dst = dr * RSTRIDE + dh * 16u;
+
+#if defined(TYPE_Q2_0) || defined(TYPE_NVFP4)
+    const uint GPB = 2u;  // 32-value groups per 64-value block
+    uint wb_count = p.n_groups >> 1u;
+#elif defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS) || defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
+    const uint GPB = 8u;  // 32-value groups per 256-value weight block
+    uint wb_count = p.n_groups >> 3u;
+#else
+    const uint GPB = 1u;
+    uint wb_count = p.n_groups;
+#endif
+
+    vec4 a0 = vec4(0.0), a1 = vec4(0.0), a2 = vec4(0.0), a3 = vec4(0.0);
+    vec4 a4 = vec4(0.0), a5 = vec4(0.0), a6 = vec4(0.0), a7 = vec4(0.0);
+
+    for (uint k32 = 0u; k32 < p.n_groups; ++k32) {
+        uint wb = k32 / GPB;
+        uint gg = k32 % GPB;
+
+        if (rv) {
+#if defined(TYPE_Q4)
+            uint base = p.w_base + (row * wb_count + wb) * 5u;
+            float d = unpackHalf2x16(w[base]).x;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint j = dh * 16u + i;
+                uint u = w[base + 1u + (j >> 3u)];
+                uint q = (u >> (4u * (j & 7u))) & 0xFu;
+                ws[dst + i] = d * float(int(q) - 8);
+            }
+#elif defined(TYPE_Q8)
+            uint base = p.w_base + (row * wb_count + wb) * 9u;
+            float d = unpackHalf2x16(w[base]).x;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint j = dh * 16u + i;
+                uint u = w[base + 1u + (j >> 2u)];
+                uint q = (u >> (8u * (j & 3u))) & 0xFFu;
+                ws[dst + i] = d * float(s8(q));
+            }
+#elif defined(TYPE_Q6K)
+            uint base = p.w_base + (row * wb_count + wb) * 53u;
+            float d = unpackHalf2x16(w[base + 52u]).x;
+            uint n = gg >> 2u;
+            uint q = gg & 3u;
+            uint ql = base + n * 16u;
+            uint qh = base + 32u + n * 8u;
+            uint sc = base + 48u + n * 2u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint j = dh * 16u + i;
+                uint nib = byte_at(ql, ((q & 1u) != 0u) ? (j + 32u) : j);
+                if ((q & 2u) != 0u) {
+                    nib >>= 4u;
+                }
+                uint hv = (byte_at(qh, j) >> (2u * q)) & 3u;
+                uint quant = (nib & 0xFu) | (hv << 4u);
+                float s = float(s8(byte_at(sc, dh + 2u * q)));
+                ws[dst + i] = d * s * float(int(quant) - 32);
+            }
+#elif defined(TYPE_Q4K) || defined(TYPE_Q5K)
+#if defined(TYPE_Q5K)
+            const uint Q5 = 1u;
+            const uint WB = 44u;
+            const uint QSB = 12u;
+#else
+            const uint Q5 = 0u;
+            const uint WB = 36u;
+            const uint QSB = 4u;
+#endif
+            uint base = p.w_base + (row * wb_count + wb) * WB;
+            float d = unpackHalf2x16(w[base]).x;
+            float dmin = unpackHalf2x16(w[base]).y;
+            uint j = gg >> 1u;
+            uint hbit = gg & 1u;
+            uint sc, mn;
+            qk_smin(base + 1u, 2u * j + hbit, sc, mn);
+            float dl = d * float(sc);
+            float ml = dmin * float(mn);
+            uint qsbase = base + QSB;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint l = dh * 16u + i;
+                uint byte = byte_at(qsbase, j * 32u + l);
+                uint q = (hbit == 0u) ? (byte & 0xFu) : (byte >> 4u);
+                if (Q5 != 0u) {
+                    uint qh = byte_at(base + 4u, l);
+                    if ((qh & (1u << (2u * j + hbit))) != 0u) {
+                        q += 16u;
+                    }
+                }
+                ws[dst + i] = dl * float(q) - ml;
+            }
+#elif defined(TYPE_IQ3XXS)
+            uint base = p.w_base + (row * wb_count + wb) * 25u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint aux = w[base + 17u + gg];
+            float db = d * (0.5 + float(aux >> 28u)) * 0.5;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint jj = p & 7u;
+                uint qs = byte_at(base + 1u, gg * 8u + 2u * l + (jj >> 2u));
+                uint gv = g[qs];
+                uint v = (gv >> (8u * (jj & 3u))) & 0xFFu;
+                float s = ((sg[(aux >> (7u * l)) & 127u] >> jj) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = db * float(v) * s;
+            }
+#elif defined(TYPE_F32)
+            uint base = p.w_base + (row * wb_count + wb) * 32u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint j = dh * 16u + i;
+                ws[dst + i] = uintBitsToFloat(w[base + j]);
+            }
+#elif defined(TYPE_NVFP4)
+            const int KV[16] = int[16](0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12);
+            uint base = p.w_base + (row * wb_count + wb) * 9u;
+            uint dw = w[base];
+            uint gg = k32 & 1u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint sb = 2u * gg + (p >> 4u);
+                uint j = p & 7u;
+                uint b = (dw >> (8u * sb)) & 0xFFu;
+                float ds;
+                if (b == 0u || b == 0x7Fu) { ds = 0.0; }
+                else {
+                    int e = int((b >> 3u) & 0xFu);
+                    int man = int(b & 0x7u);
+                    ds = (e == 0) ? ldexp(float(man), -9) : ldexp(1.0 + float(man) / 8.0, e - 7);
+                    ds *= 0.5;
+                }
+                uint q = byte_at(base + 1u + sb * 2u, j);
+                uint nib = (((p >> 3u) & 1u) == 0u) ? (q & 0xFu) : (q >> 4u);
+                ws[dst + i] = ds * float(KV[nib]);
+            }
+#elif defined(TYPE_IQ2XXS)
+            uint base = p.w_base + (row * wb_count + wb) * 17u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint q0 = w[base + 1u + 2u * gg];
+            uint q1 = w[base + 2u + 2u * gg];
+            float db = d * (0.5 + float(q1 >> 28u)) * 0.25;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint j = p & 7u;
+                uint idx = (q0 >> (8u * l)) & 0xFFu;
+                uint signs = sg[(q1 >> (7u * l)) & 127u];
+                uvec2 gv = g[idx];
+                uint word = (j < 4u) ? gv.x : gv.y;
+                uint v = (word >> (8u * (j & 3u))) & 0xFFu;
+                float s = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = db * float(v) * s;
+            }
+#elif defined(TYPE_IQ2XS)
+            uint base = p.w_base + (row * wb_count + wb) * 19u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint q0 = w[base + 1u + 2u * gg];
+            uint q1 = w[base + 2u + 2u * gg];
+            uint sc = (w[base + 17u + (gg >> 2u)] >> (8u * (gg & 3u))) & 0xFFu;
+            float db0 = d * (0.5 + float(sc & 0xFu)) * 0.25;
+            float db1 = d * (0.5 + float(sc >> 4u)) * 0.25;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint j = p & 7u;
+                uint qq = (((l < 2u) ? q0 : q1) >> (16u * (l & 1u))) & 0xFFFFu;
+                uint idx = qq & 511u;
+                uint signs = sg[qq >> 9u];
+                uvec2 gv = g[idx];
+                uint word = (j < 4u) ? gv.x : gv.y;
+                uint v = (word >> (8u * (j & 3u))) & 0xFFu;
+                float s = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = ((l < 2u) ? db0 : db1) * float(v) * s;
+            }
+#elif defined(TYPE_IQ2S)
+            uint base = p.w_base + (row * wb_count + wb) * 21u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint qh = (w[base + 17u + (gg >> 2u)] >> (8u * (gg & 3u))) & 0xFFu;
+            uint sc = (w[base + 19u + (gg >> 2u)] >> (8u * (gg & 3u))) & 0xFFu;
+            float db0 = d * (0.5 + float(sc & 0xFu)) * 0.25;
+            float db1 = d * (0.5 + float(sc >> 4u)) * 0.25;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint j = p & 7u;
+                uint idx = byte_at(base + 1u, 4u * gg + l) | ((qh << (8u - 2u * l)) & 0x300u);
+                uint signs = byte_at(base + 9u, 4u * gg + l);
+                uvec2 gv = g[idx];
+                uint word = (j < 4u) ? gv.x : gv.y;
+                uint v = (word >> (8u * (j & 3u))) & 0xFFu;
+                float s = ((signs >> j) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = ((l < 2u) ? db0 : db1) * float(v) * s;
+            }
+#elif defined(TYPE_Q2_0)
+            uint base = p.w_base + (row * wb_count + wb) * 5u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint gg = k32 & 1u;
+            for (uint i = 0u; i < 16u; ++i) {
+                uint l = dh * 16u + i;
+                uint v = gg * 32u + l;
+                uint byte = byte_at(base + 1u, v >> 2u);
+                uint q = (byte >> (2u * (v & 3u))) & 3u;
+                ws[dst + i] = d * (float(q) - 1.0);
+            }
+#elif defined(TYPE_IQ1S)
+            uint base = p.w_base + (row * wb_count + wb) * 13u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint qsw = w[base + 1u + gg];
+            uint qhw = w[base + 9u + (gg >> 1u)];
+            uint qh = (qhw >> (16u * (gg & 1u))) & 0xFFFFu;
+            float dl = d * float(2u * ((qh >> 12u) & 7u) + 1u);
+            float delta = (qh & 0x8000u) != 0u ? -0.125 : 0.125;
+            for (uint li = 0u; li < 2u; ++li) {
+                uint l = dh * 2u + li;
+                uint qs = (qsw >> (8u * l)) & 0xFFu;
+                uint idx = qs | (((qh >> (3u * l)) & 7u) << 8u);
+                uvec2 gv = g[idx];
+                for (uint e = 0u; e < 8u; ++e) {
+                    ws[dst + li * 8u + e] = dl * (float(grid8(gv, e)) + delta);
+                }
+            }
+#endif
+        } else {
+            for (uint i = 0u; i < 16u; ++i) {
+                ws[dst + i] = 0.0;
+            }
+        }
+
+        // Stage this k-group's x values for all 64 token rows.
+        uint xo = k32 * 32u;
+        for (uint i = tid; i < TT * 32u; i += 256u) {
+            uint tk = i >> 5u;
+            uint j = i & 31u;
+            uint gt = tok0 + tk;
+            float v = 0.0;
+            if (gt < p.n_tokens) {
+                v = x[gt * p.x_stride + xo + j];
+            }
+            xs[tk * TSTRIDE + j] = v;
+        }
+        barrier();
+
+        uint rg = tid >> 3u;   // 0..31
+        uint tg = tid & 7u;    // 0..7
+        uint tb = tg * 8u;
+        uint rb = rg * 4u;
+
+        // Empty token groups still reach the barrier but skip the FMA loop.
+        if (tok0 + tb < p.n_tokens) {
+        for (uint k = 0u; k < 32u; ++k) {
+            vec4 xv0 = vec4(xs[(tb + 0u) * TSTRIDE + k],
+                            xs[(tb + 1u) * TSTRIDE + k],
+                            xs[(tb + 2u) * TSTRIDE + k],
+                            xs[(tb + 3u) * TSTRIDE + k]);
+            vec4 xv1 = vec4(xs[(tb + 4u) * TSTRIDE + k],
+                            xs[(tb + 5u) * TSTRIDE + k],
+                            xs[(tb + 6u) * TSTRIDE + k],
+                            xs[(tb + 7u) * TSTRIDE + k]);
+            float w0 = ws[(rb + 0u) * RSTRIDE + k];
+            float w1 = ws[(rb + 1u) * RSTRIDE + k];
+            float w2 = ws[(rb + 2u) * RSTRIDE + k];
+            float w3 = ws[(rb + 3u) * RSTRIDE + k];
+            a0 += w0 * xv0;
+            a1 += w0 * xv1;
+            a2 += w1 * xv0;
+            a3 += w1 * xv1;
+            a4 += w2 * xv0;
+            a5 += w2 * xv1;
+            a6 += w3 * xv0;
+            a7 += w3 * xv1;
+        }
+        }
+        barrier();
+    }
+
+    uint rg = tid >> 3u;
+    uint tg = tid & 7u;
+    uint rbase = row0 + rg * 4u;
+    uint tbase = tok0 + tg * 8u;
+
+#define STORE_PAIR(R, VA, VB)                                                   \
+    if (rbase + (R) < p.n_rows) {                                               \
+        if (tbase + 0u < p.n_tokens) y[(tbase + 0u) * p.y_stride + rbase + (R)] = VA.x; \
+        if (tbase + 1u < p.n_tokens) y[(tbase + 1u) * p.y_stride + rbase + (R)] = VA.y; \
+        if (tbase + 2u < p.n_tokens) y[(tbase + 2u) * p.y_stride + rbase + (R)] = VA.z; \
+        if (tbase + 3u < p.n_tokens) y[(tbase + 3u) * p.y_stride + rbase + (R)] = VA.w; \
+        if (tbase + 4u < p.n_tokens) y[(tbase + 4u) * p.y_stride + rbase + (R)] = VB.x; \
+        if (tbase + 5u < p.n_tokens) y[(tbase + 5u) * p.y_stride + rbase + (R)] = VB.y; \
+        if (tbase + 6u < p.n_tokens) y[(tbase + 6u) * p.y_stride + rbase + (R)] = VB.z; \
+        if (tbase + 7u < p.n_tokens) y[(tbase + 7u) * p.y_stride + rbase + (R)] = VB.w; \
+    }
+
+    STORE_PAIR(0u, a0, a1)
+    STORE_PAIR(1u, a2, a3)
+    STORE_PAIR(2u, a4, a5)
+    STORE_PAIR(3u, a6, a7)
+}
