@@ -1,0 +1,75 @@
+#version 450
+
+// V40 reduce: the fused-attention epilogue for the dense 40 B V container.
+//
+// Identical to attn_fused_reduce.comp, plus the decoder that the container
+// folds out of the KV row:
+//
+//     o = b_h + A_h z,   z = sum_c part[c] * w_c / sum_c w_c
+//
+// where h = kv head of this (query head, dim).  A_h is 128x128 f16, b_h 128
+// f16, both per (layer, KV head), read from the same side buffer the attention
+// kernel uses (words 16 + h*16960 + 8704 for b, + 8768 for A).  A is linear, so
+// applying it after the chunk sum is exact; z lives in shared for the two heads
+// this workgroup covers (256 threads = 2 x 128).
+//
+// Cost: 8 heads x (32 KiB A + 256 B b) per layer per token = 18.6 MB/token at
+// 72 visits, no extra dispatch.
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer P { float part[]; };
+layout(binding = 1) readonly buffer C { float cst[]; };
+layout(binding = 2) readonly buffer K { float sink[]; };
+layout(binding = 3) writeonly buffer O { float outv[]; };
+layout(binding = 4) readonly buffer S { uint sd[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_chunks;
+    uint n_kv_heads;
+    uint hd;
+} p;
+
+shared float zs[256];
+
+float lut4(uint a, uint b, uint c) {
+    // 4 f16 levels in two u32 words, natural order (c = 0..3)
+    uint w = (c < 2u) ? a : b;
+    vec2 h = unpackHalf2x16(w);
+    return ((c & 1u) == 0u) ? h.x : h.y;
+}
+
+void main() {
+    uint idx = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
+    if (idx >= p.n_kv_heads * 3u * p.hd) { return; }
+    uint h = idx / p.hd;
+    uint d = idx % p.hd;
+    uint kv = h / 3u;
+    uint j = h % 3u;
+    uint cb = (kv * p.n_chunks) * 6u + j * 2u; // stride over chunks is 6 floats
+    float m = sink[h];
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        m = max(m, cst[cb + c * 6u]);
+    }
+    float sum = exp(sink[h] - m);
+    float a = 0.0;
+    for (uint c = 0u; c < p.n_chunks; ++c) {
+        float w = exp(cst[cb + c * 6u] - m);
+        sum += cst[cb + c * 6u + 1u] * w;
+        a += part[((kv * p.n_chunks + c) * 3u + j) * p.hd + d] * w;
+    }
+    zs[gl_LocalInvocationID.x] = a / sum;
+    barrier();
+
+    // local head slot inside this workgroup (256 threads = 2 heads of 128)
+    uint slot = (gl_LocalInvocationID.x / p.hd) * p.hd;
+    uint hb = 16u + kv * 16960u;
+    uint bw = hb + 8704u + (d >> 2u) * 2u;  // b: 4 f16 per 2 u32
+    float bv = lut4(sd[bw], sd[bw + 1u], d & 3u);
+    uint arow = hb + 8768u + d * 64u;       // A row d, 128 f16 = 64 u32
+    float y = 0.0;
+    for (uint c = 0u; c < 64u; ++c) {
+        vec2 av = unpackHalf2x16(sd[arow + c]);
+        y += av.x * zs[slot + 2u * c] + av.y * zs[slot + 2u * c + 1u];
+    }
+    outv[h * p.hd + d] = bv + y;
+}

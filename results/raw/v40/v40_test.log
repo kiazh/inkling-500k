@@ -1,0 +1,15 @@
+results/raw/v40/v40-16k-l5.bin: 16160 keys, 8 heads, 1335360 B side, 5171200 B rows
+bit-plane round trip: 8/8 heads exact
+  kv0 3-bit  recon  12.689%  (python 3-round fit, same recipe)
+  kv1 3-bit  recon  14.474%  (python 3-round fit, same recipe)
+  kv2 2-bit  recon  27.147%  (python 3-round fit, same recipe)
+  kv3 3-bit  recon  15.469%  (python 3-round fit, same recipe)
+  kv4 3-bit  recon  14.398%  (python 3-round fit, same recipe)
+  kv5 2-bit  recon  28.189%  (python 3-round fit, same recipe)
+  kv6 2-bit  recon  28.546%  (python 3-round fit, same recipe)
+  kv7 2-bit  recon  23.708%  (python 3-round fit, same recipe)
+worst head 28.546%  (docs/v40-container.md section 5: 12.690..28.546)
+
+500K geometry: vcache 160002560 B/layer (160.003 MB), side 1335360 B (1335.4 KB), keycap 500008
+  voff[8] = [0, 6000096, 12000192, 16000256, 22000352, 28000448, 32000512, 36000576]
+  row_u32[8] = [12, 12, 8, 12, 12, 8, 8, 8]  (48/32 B rows)

@@ -1,0 +1,164 @@
+#version 450
+
+// V40 dense 40 B V cache: append one token's V row, per KV head, into the
+// bit-plane container (docs/v40-container.md).
+//
+//   In : x[tok][head][128] f32 (acts.dvr, after the V conv)
+//   Out: v[voff(head) + key*stride(head)] u32, stride 12 (3 bit) or 8 (2 bit)
+//        row = plane0[4] plane1[4] (plane2[4]); bit d of plane k is bit k of
+//        dim d's code
+//   In : side per-layer blob, head block at 16 + head*41728 u32:
+//          0     R 128x128 f16 (row d = eigenvector d of Cov(v))
+//          8192  lv 128 x 8 f16 levels (channel-major; 2-bit heads use the 2
+//                u32 per channel)
+//          8704  b_final 128 f16
+//          8768  A_final 128x128 f16 (row i = out dim, col d = channel)
+//          16960 replay decoder 1 (b 64 + A 8192)
+//          25216 replay decoder 2
+//          33472 replay decoder 3
+//         header words 0..7 voff, 8..15 stride
+//
+// The encoder is the offline fit replayed per row:  c = nearest, then one
+// 4-sweep coordinate descent per stored decoder (scripts/v40_pack.py asserts
+// that this reproduces the offline codes bit for bit).  So a key written at
+// serve time is encoded exactly like a key written by the prefill.
+//
+// The coordinate descent is vwriter_probe.encode_cd:
+//   g_d = sum_i (y_i - b_i - (A u)_i) A[i][d],  h_d = sum_i A[i][d]^2,
+//   dE_d(k) = -2 (L_dk - u_d) g_d + (L_dk - u_d)^2 h_d,  pick the min.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer X { float x[]; };
+layout(binding = 1) writeonly buffer V { uint v[]; };
+layout(binding = 2) readonly buffer S { uint side[]; };
+
+layout(push_constant) uniform P {
+    uint n_heads;
+    uint max_keys;
+    uint key0;
+    uint n_tokens;
+    uint tok0;
+    uint ring;
+} p;
+
+const uint HEAD_U32 = 41728u;
+const uint ROUNDS = 3u;
+const uint SWEEPS = 4u;
+
+shared float su[128];
+shared float se[128];
+shared float sh[128];
+shared uint cbase[128];
+
+float lev(uint lb, uint nlev, uint d, uint k) {
+    uint w = side[lb + (d * nlev + k) / 2u];
+    vec2 h = unpackHalf2x16(w);
+    return ((k & 1u) == 0u) ? h.x : h.y;
+}
+
+float b4(uint db, uint d) {
+    // 4 f16 per 2 u32 words
+    uint w0 = side[db + (d >> 2u) * 2u];
+    uint w1 = side[db + (d >> 2u) * 2u + 1u];
+    uint w = ((d & 3u) < 2u) ? w0 : w1;
+    vec2 h = unpackHalf2x16(w);
+    return ((d & 1u) == 0u) ? h.x : h.y;
+}
+
+// M[i][d], row-major f16, i = out dim, d = channel.
+float mval(uint mb, uint i, uint d) {
+    uint w = side[mb + i * 64u + (d >> 1u)];
+    vec2 h = unpackHalf2x16(w);
+    return ((d & 1u) == 0u) ? h.x : h.y;
+}
+
+void main() {
+    uint t = gl_WorkGroupID.x;
+    uint head = gl_WorkGroupID.y;
+    uint d = gl_LocalInvocationID.x;
+
+    uint voff = side[head];
+    uint stride = side[8u + head];
+    uint bits = (stride == 12u) ? 3u : 2u;
+    uint nlev = 1u << bits;
+    uint hb = 16u + head * HEAD_U32;
+    uint lb = hb + 8192u;
+
+    // y[d] = sum_c x[c] * R[d][c]
+    uint xb = (p.tok0 + t) * p.n_heads * 128u + head * 128u;
+    float yd = 0.0;
+    uint ro = hb + d * 64u;
+    for (uint c = 0u; c < 64u; ++c) {
+        vec2 r = unpackHalf2x16(side[ro + c]);
+        yd += x[xb + 2u * c] * r.x + x[xb + 2u * c + 1u] * r.y;
+    }
+
+    // nearest per-channel level
+    float best = 1.0e30;
+    uint code = 0u;
+    for (uint k = 0u; k < 8u; ++k) {
+        if (k >= nlev) { break; }
+        float dd = abs(yd - lev(lb, nlev, d, k));
+        if (dd < best) { best = dd; code = k; }
+    }
+    cbase[d] = code;
+    barrier();
+
+    for (uint r = 0u; r < ROUNDS; ++r) {
+        uint db = hb + 16960u + r * 8256u;      // b at db, A at db+64
+        uint ab = db + 64u;
+        float bv = b4(db, d);
+        // h_d = sum_i A[i][d]^2, once per decoder
+        float hd = 0.0;
+        for (uint i = 0u; i < 128u; ++i) {
+            float m = mval(ab, i, d);
+            hd += m * m;
+        }
+        sh[d] = hd;
+        for (uint sw = 0u; sw < SWEEPS; ++sw) {
+            float u = lev(lb, nlev, d, cbase[d]);
+            su[d] = u;
+            barrier();
+            // e_i = y_i - b_i - (A u)_i, thread i
+            float e = yd - bv;
+            for (uint c = 0u; c < 64u; ++c) {
+                vec2 m = unpackHalf2x16(side[ab + d * 64u + c]);
+                e -= m.x * su[2u * c] + m.y * su[2u * c + 1u];
+            }
+            se[d] = e;
+            barrier();
+            // g_d = sum_i e_i A[i][d], coalesced in d
+            float g = 0.0;
+            for (uint i = 0u; i < 128u; ++i) {
+                g += se[i] * mval(ab, i, d);
+            }
+            float hh = sh[d];
+            float bu = u;
+            uint bc = cbase[d];
+            float bb = 1.0e30;
+            for (uint k = 0u; k < 8u; ++k) {
+                if (k >= nlev) { break; }
+                float lv = lev(lb, nlev, d, k);
+                float du = lv - u;
+                float de = -2.0 * du * g + du * du * hh;
+                if (de < bb) { bb = de; bu = lv; bc = k; }
+            }
+            cbase[d] = bc;
+            barrier();
+        }
+    }
+
+    // pack 32 codes per word; thread j < bits*4 builds word j
+    uint key = p.key0 + t;
+    if (p.ring != 0u) { key = key % p.max_keys; }
+    uint ob = voff + key * stride;
+    if (d < bits * 4u) {
+        uint plane = d >> 2u;
+        uint wi = d & 3u;
+        uint acc = 0u;
+        for (uint j = 0u; j < 32u; ++j) {
+            acc |= ((cbase[wi * 32u + j] >> plane) & 1u) << j;
+        }
+        v[ob + d] = acc;
+    }
+}

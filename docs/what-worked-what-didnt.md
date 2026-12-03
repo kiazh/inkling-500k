@@ -44,6 +44,7 @@ measurements.
 | Dense GEMV kernels | **1.43–2.76× isolated** | plan-50 |
 | V per-head 2.5-bit 40 B (`33233222`) | V-only **3.285–3.304%**; joint **6.831/20.80/41.30** or **6.179/21.20/41.74** (two fits) — all pass the q4 gate | `results/raw/vwriter/`, `results/raw/kwriter/` |
 | **K9 97.26 B cell** (K 57.194 + V 40.063) | joint **5.501 / 12.46 / 20.36 / 27.34** vs gate 8.139/21.37/42.99; **3.46 GB at 500K (−1.66 GB)**, ~21.7 tok/s [P] | `docs/k97-container.md`, `scripts/k9_pack.py` |
+| Dense V 40 B pack (`33233222`) | V-only **3.2515%**; joint with K q4 **6.1532 / 12.999 / 20.3437 / 41.7514**; **40.0031 B** (vs 40.063 in-memory, +0.0002 mean); patch passes `git apply --check`, shaders compile, both bins type-check | `docs/v40-container.md`, `results/raw/v40/` |
 | V3 48 B container (sparse 819 keys/head) | joint **7.0435 / 21.370 / 45.578** vs q4 8.1395; engine loads finite (`nan=0`) | `results/raw/v3-build/` |
 | F16 control GEMV | **0.170 GB**, +0.05% PPL, dot error 8.6e-8, opt-in | `docs/f16-control.md` |
 | Q/K cap, bias, tau | **correct** (Q/K cap 22.627, 0 rows over; bias index min(d,1024); tau verified at 9,216) | `docs/qk-cap-audit.md` |
@@ -99,6 +100,10 @@ measurements.
 2. **m=1 bytes:** KV 5.12 → 3.46 GB (97 B cell) and weights 2.811 GB at 250 GB/s (11.2 ms).
    The m=1 token becomes ~46 ms (~21.7 tok/s) [P]; the m=1 ceiling with zero KV is ~25 tok/s
    because the weights + FFN control + dense + barriers remain.
+   *Convention note:* the plan's 144 B/key is payload only; the engine's actual q4 row is 160 B
+   (with scales), so the combined 97.2 B cell (K9 57.194 + V40 40.003) is **3.11 GB (−2.01)** in
+   engine stride, or 3.46 GB under the 144 B convention. The V40 pack alone (K q4 + V40) is
+   3.842 GB in engine stride.
 
 **The drafter:** Inco AI DFlash 2 (495M, 4 target-hidden taps, 5 Qwen3 layers, block 8,
 selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A=0.
@@ -156,9 +161,9 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 
 - Plan: `docs/plan-50.md` (authoritative; wake-4 section at the end).
 - Log: `docs/autonomous-log.md` (chronological, every result with its raw path).
-- KV: `docs/kwriter.md`, `docs/k97-container.md`, `docs/v40-container.md` (in progress),
-  `docs/kv-precision.md`, `docs/kv-sparse-engine.md`, `results/raw/vwriter/`,
-  `results/raw/kwriter/`, `results/raw/k97/`.
+- KV: `docs/kwriter.md`, `docs/k97-container.md`, `docs/v40-container.md` (pack bit-exact,
+  patch not applied), `docs/kv-precision.md`, `docs/kv-sparse-engine.md`,
+  `results/raw/vwriter/`, `results/raw/kwriter/`, `results/raw/k97/`, `results/raw/v40/`.
 - Verify: `docs/spec-exactness.md`, `docs/swa-unify.md`, `docs/spec-kernel/report.md`,
   `results/raw/spec-verify/`, `results/raw/swa-unify/`.
 - Weights: `docs/weight-path.md`, `docs/wpath-mlp.md`, `docs/ffn-r4.md`, `docs/f16-control.md`,

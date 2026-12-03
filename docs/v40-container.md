@@ -1,0 +1,360 @@
+# V40 — the dense 40.063 B/key V container: packing, round trip, read/append path
+
+Written 2026-12-03, CPU only. No Vulkan binary was launched; the GPU was held by the
+500K prefill (PID 9660) and the QA chain.
+
+**Labels.** `[M]` measured, with the raw path. `[P]` projected from a measured rate or
+stride. `[A]` arithmetic on measured numbers.
+
+**What this is.** The only KV cell that passes all three dump terms is K q4 blk32 + V
+per-head 2.5-bit `33233222` = **112.063 B/key** (`docs/kwriter.md` §5). The engine has the
+q4 V (80 B) and the sparse v3 48 B container; the *dense* 40 B V container did not exist.
+This document is its packing spec, its CPU round-trip gate, the read/append path, and the
+engine patch.
+
+## 1. Verdict
+
+| term | gate | measured (`results/raw/v40/v40_pack.log`) | |
+|---|---|---|---|
+| V-only mean, all 96 | ≤ 3.4 | **3.2515** | PASS `[M]` |
+| joint mean, odd | ≤ 6.2 | **6.1532** | PASS `[M]` |
+| joint p99, odd | ≤ 21.2 | **20.3437** | PASS `[M]` |
+| joint worst, odd | ≤ 41.8 | **41.7514** | PASS `[M]` |
+| bytes / key / head @500K | ≤ 40.063 | **40.0031** | PASS `[M]` |
+
+Joint odd p90 **12.999**, cos **0.997093**; even 5.7281, all-96 5.9406 `[M]`.
+The codes and tables are written to `results/raw/v40/v40-16k-l5.bin` (6,240,448 B) and
+decoded **from those bytes**, then the same attention pass as the probes is run. The Rust
+loader/decoder reproduces the Python per-head reconstruction exactly
+(`results/raw/v40/v40_test.log`), and the three new shaders compile with
+`glslc --target-env=vulkan1.3 -O` `[M]`.
+
+Container = **40.000 B of codes + 0.0951 B of level table** at 16,160 keys, i.e.
+**40.0031 B/key/head at 500,114 keys** `[M]`. (The single-layer `.bin` is 40.095 B/key/head
+at 16K only because the table is amortised over 32× fewer keys; §5.)
+
+## 2. The cell
+
+Per (layer, KV head), from `results/raw/kwriter/v25_33233222.npz` and `cell.csv`:
+
+| KV head | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| bits | 3 | 3 | 2 | 3 | 3 | 2 | 2 | 2 |
+| row bytes | 48 | 48 | 32 | 48 | 48 | 32 | 32 | 32 |
+
+`sum(bits)*128/8/8 = 40.000 B/key/head`; per key over 8 heads **320 B**. The alloc string
+`33233222` is verified against `VBITS` in `scripts/v40_pack.py` (assert at import).
+K is untouched: q4 blk32, 72 B unpadded (80 B in the engine's padded row).
+
+## 3. Exact container
+
+### 3.1 V row (per key, per head)
+
+Bit-plane: for a head with `b` bits, plane `k` is 4 u32 (16 B) and **bit d of plane k is
+bit k of dim d's code**. Row = `b*16` B, 16-B aligned, no per-block scale:
+
+```
+row[0..16)   plane 0   u32[0..4)   bit d = code[d] & 1
+row[16..32)  plane 1
+row[32..48)  plane 2   (2-bit heads stop at 32 B)
+```
+
+Why this layout rather than packed 3-bit codes or nibbles:
+
+* the fused V phase gives lane `l` dims `2l, 2l+1` (`attn_fused4.comp:114-120`). Both bits
+  are in the same 32-bit word (`word = l>>4`, `bit = (2l)&31`, and `bit+1 <= 31`), so a row
+  costs **3 loads** (48 B) or **2 loads** (32 B) per lane and no code straddles a word. A
+  packed 6-bit-per-2-dims layout would straddle every fourth lane and force a second load;
+* bytes touched per row equal the row size: 16 lanes share one word per plane, and the
+  hardware coalesces them (the q4 kernel already relies on this: `attn_fused4.comp:121-123,
+  200-220`);
+* the append is one 32-thread ballot-equivalent per plane (threads 0..11 rebuild the words
+  from shared, the `v3_append.comp:118-130` pattern);
+* 2-bit heads use the same code path with the third plane skipped, and the branch is
+  uniform per 64-lane group (a workgroup covers 4 KV heads, two warps each).
+
+### 3.2 Level table and decoder (per layer, per head)
+
+```
+lv   128 x 2^bits f16, channel-major (lv[d*nlev + k])  2048 B (3-bit), 1024 B (2-bit)
+b    128 f16                                              256 B
+A    128x128 f16, row i = out dim, col d = channel      32768 B
+```
+
+Reconstruction: `y_i = b_i + sum_d A[i][d] * lv[d][code_d]`, `i, d = 0..127`.
+`lv` is normalised to max |level| = 1 per channel; the per-channel dynamic range is carried
+by **column d of A**, which is why the container has no scale vector.
+
+The same tables also appear as 3 *replay* decoders (`b_r, A_r`, r = 1..3, 3×33,024 B per
+head) used only by the append (§7). The `A` used by the read path is the final one.
+
+### 3.3 File
+
+`scripts/v40_pack.py` writes `results/raw/v40/v40-16k-l5.bin`:
+
+```
+0    "V40C0001" | u32 ver | u32 n_keys | u32 n_heads | u32 pad
+24   u32 off[9] (head record byte offsets)
+per head: u32 bits, n_keys, row_bytes, side_bytes
+          b(256) A(32768) lv(128*nlev*2) [b_r A_r] x 3
+          rows: n_keys * row_bytes
+```
+
+`v40_core::load_bin` parses it, transposes nothing (the file already stores `A[i][d]`), and
+`build_side` emits the GPU side blob (§7.3).
+
+## 4. Round trip
+
+Fit on the 48 even query tokens, test on the 48 held-out odd tokens (1152 rows), the
+`kwriter_probe --stage cell` split and arithmetic; the fit functions are imported from the
+existing probes so the arithmetic is identical. Recipe: per-channel Lloyd in the WHT basis
+(`D H D / sqrt(128)`, seed h+1), per-channel normalised levels, w1-weighted output-anchored
+decoder (μ = 0.1, 128×128, 2 rounds × 3 CD sweeps in `kwriter`), extended here to
+**3 rounds × 4 sweeps** and written to bytes, then decoded from the bytes:
+
+| arm | V-only odd | joint odd mean | p90 | p99 | worst | cos |
+|---|---|---|---|---|---|---|
+| **V40 round-trip** (3×4, from bytes) | **3.555** | **6.153** | **13.00** | **20.34** | **41.75** | 0.997093 |
+| reference cell, in-memory f32 (`cell.csv`) | 3.601 | 6.179 | 13.15 | 21.20 | 41.74 | 0.997064 |
+| append, 1 decoder × 6 sweeps | 3.971 | 6.400 | 13.53 | 22.24 | 41.84 | 0.996894 |
+| append, nearest level only | 6.607 | 8.227 | 16.41 | 25.06 | 42.75 | 0.995361 |
+
+All `[M]`, `results/raw/v40/v40_pack.csv`, `v40_pack.json`. V-only all-96: 3.2515 (round
+trip), 3.2855 (reference), 3.6683 (1-decoder), 6.2151 (nearest).
+
+Reading of the three rows: the packaging itself costs **+0.0002 mean** on the in-memory f32
+cell (the f16 tables and the bit-plane round trip are below the 4th decimal); the 3×4
+recipe clears the p99 gate that the 2×3 recipe touches (21.2018 `[M]`, `cell.csv`); the
+append encoder is *not* a rounding detail — nearest level is 8.227 and fails the mean gate,
+so the append must run the decoder-aware encode (§7).
+
+Per-head reconstruction (mean ||δV||/|V|, `v40_test.log` = `v40_pack.log` to 0.001):
+12.689 / 14.474 / 27.147 / 15.469 / 14.398 / 28.189 / 28.546 / 23.708 %.
+
+The two head-level facts the decoder exposes (`v40_pack.log`): `cond(A)` is 2.6–9.7 and
+`|A−I|/|A|` is 1.11–1.20, i.e. A is a genuinely different basis, not a near-identity — the
+container cannot drop it.
+
+## 5. Bytes
+
+`[M]` from the `.bin` and `v40_core`:
+
+| item | bytes | per key/head @16,160 | @500,114 |
+|---|---:|---:|---:|
+| codes | 5,171,200 | 40.000000 | 40.000000 |
+| level tables (8 heads) | 12,288 | 0.095050 | 0.003071 |
+| **KV bytes** | | **40.095050** | **40.003071** |
+| decode (b+A, 8 heads) | 264,192 | weights | |
+| replay decoders (3×8) | 792,576 | weights | |
+| record + file headers | 192 | | |
+| `.bin` | 6,240,448 | 48.271 | (not a KV number) |
+
+The 40.063 in the brief is `40.000 + 128×8 B/16160`; it lands on the same number as the
+500K container here because 8 B/chan is conservative for 2-bit heads (4 levels) and our
+3-bit heads store 8 f16 = 16 B/chan. At the context the container is used at, the table is
+0.0031 B/key/head. `A` and `b` are layer weights (like `W_o`), not per-key bytes; they are
+counted below as per-token reads.
+
+Engine strides at 500K `[M/A]` — `v40_core` prints 160,002,560 B/layer for the V40 cache
+(`v40_test.log`) against 320,005,120 B for q4 (`8 × 500,008 × 80`):
+
+| convention | today | new | 500K bytes | delta |
+|---|---:|---:|---:|---:|
+| brief (K 72 + V 72, 72 layers) | 144.000 | 112.063 | **3.984 GB** | **−1.136 GB** |
+| engine stride (K 80 padded + V 80, 8 global visits × 8 heads) | 160.000 | 120.063 | **3.842 GB** | **−1.278 GB** |
+
+The brief's 3.984 is the one the task quotes; the engine's padded K row makes the real
+saving 0.14 GB larger. Both are `[A]` on measured strides. The 20 SWA layers keep q4 V
+(1024 keys × 8 heads × 80 B × 64 visits = 42 MB/token; V40 would save 21 MB of that,
+0.15 ms — not worth a second side blob and `window_copy` variant).
+
+## 6. Expected token effect
+
+Bytes move: 8.35 GB/token − 1.136 = **7.21 GB** (brief) or − 1.278 = **7.07 GB** (engine
+stride). Time at the two rates the task names, plus the measured attention-local rate
+(5.12 GB / 24.5 ms = 209 GB/s):
+
+| rate | −1.136 GB | −1.278 GB |
+|---|---:|---:|
+| 153 GB/s | **−7.42 ms** `[P]` | −8.35 ms `[P]` |
+| 209 GB/s (attention-local) | −5.44 ms `[P]` | −6.12 ms `[P]` |
+| 250 GB/s | **−4.54 ms** `[P]` | −5.12 ms `[P]` |
+
+At the sustained 57 ms token (`plan-50` §"Where we are, 10:00"): **51.6 ms → 19.4 tok/s**
+`[P]`; at the cool-state 67 ms: 61.6 ms → 16.2 tok/s `[P]`. Add the appendix reads:
+76.1 MB/token of side data `[P]` (19.02 decode + 57.07 replay), which is 0.52 ms if every
+byte came from DRAM; the whole side set is 1.34 MB/layer × 24 slots = 32 MB, which fits the
+96 MB Infinity Cache, so the DRAM term is a one-time 32 MB `[P]`.
+
+Net: **−4.5 to −7.4 ms/token** before the 0.5 ms side read; the V stream is 40 of 120 B/key
+after the change, so the attention term should land near 18.4 ms from 24.5 `[P]`.
+
+## 7. Read and append path
+
+### 7.1 Read: two shaders change, nothing else
+
+| where | today | V40 |
+|---|---|---|
+| `shaders/attn_fused4.comp:114-123` | V row = `(kv*max_keys+key)*20` u32, lane reads 1 word of nibbles | `voff[kv] + key*stride[kv]`, lane reads 2–3 plane words |
+| `shaders/attn_fused4.comp:197-237` | `d = unpackHalf2x16(v[va]).x`, `q = nibble-8`, 2 dims | 3 (or 2) word loads, code = bit k of each plane, LUT |
+| `shaders/attn_fused_reduce.comp:18-38` | `out = a/sum` | `out = b + A z`, z = the chunk sum, in shared |
+| dispatch (`serve-500k.rs:808-847`) | 1 fused + 1 reduce | same two dispatches, new SPVs, 1 extra binding each |
+
+The reduce is where the decoder must go, not `W_o`: the engine applies the attention gate
+elementwise *between* the attention output and the output projection
+(`serve-500k.rs:2565-2574`: `sigmul(dattn, dgate)` → `dense_or_old(&dv.o, ...)`). A fold
+`W_o ← W_o·A` would require commuting A past a per-token diagonal, which is impossible, so
+the decoder is applied once per (query head, dim) in the reduce. It costs no extra
+dispatches and 8×(32 KiB+256 B) = 258 KiB per layer per token = 18.6 MB/token `[P]`.
+
+V-phase cost per key per lane: 3 loads + 3 shifts + 6 LUT selects (3-bit) vs 1 load + 2
+int converts + 2 multiplies (q4) for 48 B vs 80 B. That is ~2× the V-phase ALU per byte; if
+the kernel turns out issue-bound rather than DRAM-bound the 8-key unroll and the LUT hoist
+(16 registers, `lv_a/lv_b`) are the levers, and the q4 arm remains the A/B control.
+
+### 7.2 Append: the same encoder as the fit, replayed
+
+`shaders/v40_append.comp`, one 128-thread workgroup per (token, head):
+rotate `y = v Rᵀ` (128×128 f16 read, 64 u32), nearest level, then **3 rounds × 4 CD sweeps**
+against the stored replay decoders, then pack. `encode_cd` is row-separable, so this
+reproduces the offline codes bit for bit — `scripts/v40_pack.py` asserts
+`replay == offline` per head (line `assert np.array_equal(rep, c)`), and the .bin's codes
+come from that same sequence. Consequence: a key written at serve time is encoded exactly
+like a prefill key, no train/serve mismatch.
+
+Cost: 3 decoders (96.8 KiB/head) + `R` (32 KiB) per layer per token = 57.07 MB/token `[P]`,
+0.39 ms at 145 GB/s if it all came from DRAM, 0 after the first token if Infinity Cache
+holds the 32 MB side set. The cheaper 1-decoder variant is 0.13 ms but measures
+6.400/22.24/41.84 (§4), which misses the p99 gate; nearest-only is 8.227, which misses the
+mean. Keep the replay.
+
+### 7.3 Memory
+
+```
+vcache (per layer)  codes_per_key * (max_keys + 8) B     160,002,560 B at 500K
+  head base = voff[h]*4, voff[h] = sum_{g<h} row_u32(g)*(max_keys+8)
+  +8 rows per head of slack (the 2/3-bit branch is a real branch, so this is belt-and-braces, not a speculative-read fix)
+v40data (per layer) 16 u32 header (voff[8], stride[8]) + 8 * 41,728 u32 = 1,335,360 B
+  head block: R 8192 | lv 512 | b 64 | A 8192 | r1 8256 | r2 8256 | r3 8256
+  stride[h] = 12 (3-bit) or 8 (2-bit) u32
+```
+
+All head bases are multiples of 48 or 32 B, hence 16-B aligned; the side blocks are
+16-B aligned by construction; `b` and `A` start on 256-B boundaries.
+
+## 8. Engine patch
+
+`results/raw/v40/v40.patch` — six files, 918 insertions, 6 deletions, **not applied to the
+shared tree**. It applies cleanly (`git apply --check`), its three shaders compile with
+`glslc`, and both touched binaries type-check (`cargo check`, `CARGO_TARGET_DIR=target-sub-v`,
+`results/raw/v40/v40_cargo_check.log`, exit 0):
+
+| file | what |
+|---|---|
+| `src/v40_core.rs` *(new)* | geometry, bit-plane pack/unpack, f16, WHT, `load_bin`, `build_side`, CPU decode |
+| `shaders/v40_append.comp` *(new)* | rotate + nearest + 3×4 CD replay + plane pack |
+| `shaders/attn_fused4_v40.comp` *(new)* | `attn_fused4` with the bit-plane V phase |
+| `shaders/attn_fused_reduce_v40.comp` *(new)* | `attn_fused_reduce` + `b + A z` |
+| `src/bin/prefill-chain.rs` | `V40_*` consts, `v40_serve()`, `LayerGpu.v40data`, 40 B vcache sizing, append pipe, `append_grid`, `rebind_kv` |
+| `src/bin/serve-500k.rs` | `--v40`/`INKLING_V40`, fused-only guard, `Attn2.v40/v40_fred`, per-layer fused+reduce pipes, `dispatch_fused`, `load_ckpt_v40`/`load_slot_v40` |
+
+Build the SPVs first (the repo commits them):
+
+```
+C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\v40_append.comp -o shaders\v40_append.spv
+C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\attn_fused4_v40.comp -o shaders\attn_fused4_v40.spv
+C:\msys64\ucrt64\bin\glslc.exe --target-env=vulkan1.3 -O shaders\attn_fused_reduce_v40.comp -o shaders\attn_fused_reduce_v40.spv
+cargo build --release --bin serve-500k --target-dir target-sub-v
+```
+
+Scope: **fused path only, global layers only** (`--v40` without `--fused` bails at startup;
+the 20 SWA layers keep q4 V). `--v3` and `--v40` are mutually exclusive by construction
+(the load path checks v40 first).
+
+### The one missing artifact
+
+`load_slot_v40` reads `kv48-<tag>-sNN.v40` — the container for that slot, produced by the
+fit in §4 from that slot's f32 V capture (`v3-<tag>-sNN.f32`, the v3 capture format). The
+Python fitter currently runs on the layer-5 dump only. So the 16K A/B needs, once:
+
+1. `prefill-chain` with `--v3` capture (or an existing `v3-v3-16k-sNN.f32`) for the 4 global
+   slots — the captures exist (`results/raw/prefill-chain/v3-v3-16k-s05.f32`, 67 MB);
+2. the per-slot fit with that slot's query dump (the anchor term needs `Wq/O/nrm`; only
+   layer 5 has one today — for the other slots the uniform profile is the fallback);
+3. `scripts/v40_pack.py --from-f32` (not yet written; ~60 lines reusing §4's fit) to emit
+   `kv48-<tag>-sNN.v40`.
+
+Then the A/B, same binary, same bank, same seed, 3 seeds (`plan-50` rule 3):
+
+```
+# arm A (q4 V, today)
+.\target-sub-v\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag c0 --ctx 16384 --plan ..\fixtures\serve-500k-expert-plan.txt `
+  --fused --qa ..\fixtures\qa-gt16k.json --seed 1 --out ..\results\raw\v40\ab-q4-s1.txt
+
+# arm B (V40, 112.063 B/key)
+.\target-sub-v\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\prefill-chain --ckpt-tag c0 --ctx 16384 --plan ..\fixtures\serve-500k-expert-plan.txt `
+  --v40 --fused --qa ..\fixtures\qa-gt16k.json --seed 1 --out ..\results\raw\v40\ab-v40-s1.txt
+
+# repeat with --seed 2,3; rule stated before the numbers: keep V40 only if QA >= 9/10
+# on every seed and not below arm A on any seed (plan-50 gate 2), and cos >= 0.99999
+# or a stated max_abs on the attention output (gate 3).
+```
+
+A 500K token A/B additionally needs the 24-slot `.v40` set and `--ctx 499995`; the 500K
+checkpoint is loaded, not re-prefilled, so those slot files must come from the f32 capture
+of that prefill, not from the q4 rows (a post-hoc q4→container convert is the v3 9.96%
+mistake).
+
+## 9. Risks
+
+1. **VGPR pressure.** The V phase hoists 16 LUT floats (8 per channel × 2 dims) + 6
+   accumulators. `glslc` accepts it; the occupancy cost is unmeasured. If it binds, the
+   fallback is a 4-level split (`c<4 ? lut4(w0,w1) : lut4(w2,w3)`), which costs 2 unpacks
+   per key per dim.
+2. **3 loads per row per lane.** 48 B rows are ~1.5 sectors, so the last sector is half
+   used: the effective DRAM read is ~1.33× the row for 3-bit heads if the next row is not
+   in the same sector. The next row starts 48 B later, so two consecutive rows share the
+   128-B line; at 2 keys per line the amplification is ~1.0 in steady state.
+3. **Append ALU.** 12 sweeps × 2 matvecs of 128 MAC = 3,072 MAC per thread per token per
+   head, 3.1 M MAC per token per layer, 226 M MAC/token over 72 visits. At ~3 TFLOP/s that
+   is 0.15 ms `[P]`; it is not free if the workgroup is latency-bound on the column pass.
+4. **p99 is 12 rows.** The 20.34 is one discrete code alignment better than 21.20; §4 shows
+   the same cell at 21.2018 with one fewer round. Treat the p99 margin as ~1 row, not 4%.
+5. **500K tables.** The fit is per slot; only layer 5 has a query dump. Until per-slot
+   query dumps exist the other global slots use the uniform profile, whose measured cost at
+   2-bit was +0.2–0.3 mean (`vwriter.csv` uniform vs w1 at μ=0.1). That must be re-measured
+   before the 500K A/B is read as the cell.
+
+## 10. Reproduction
+
+```
+C:\Users\kiash\AppData\Local\Programs\Python\Python312\python.exe scripts/v40_pack.py --tag v40
+# -> results/raw/v40/v40-16k-l5.bin, v40_pack.csv/.json/.log  (83 s, CPU only)
+
+$env:CARGO_TARGET_DIR="C:\Users\kiash\inkling-500k\target-sub-v"
+cargo run --release --manifest-path results/raw/v40/patch/Cargo.toml --bin v40-test -- `
+  results/raw/v40/v40-16k-l5.bin results/raw/kv16-16k/dump/l5_v.bin
+# -> v40_test.log: per-head recon 12.689..28.546, 500K geometry
+```
+
+## 11. Honest notes
+
+* The 3×4 recipe is the shipped one; the published cell is 2×3 (`cell.csv`, 6.17892 /
+  21.20176 / 41.74222). The difference is one discrete row at the p99 and a slightly better
+  mean; both pack the same 40.000 B of codes.
+* A "polish" pass (one extra CD sweep with the *stored* decoder after the loop) was tried
+  and rejected: V-only 3.613 all, joint 6.424 / 20.79 / 41.48 `[M]`
+  (`results/raw/v40/v40p_pack.log`) — the Jacobi sweep overshoots a decoder fitted to the
+  pre-polish codes. The replay encoder is the loop's own decoder sequence, not a polish.
+* V-only 3.2515 is the all-96 number the brief quotes; the held-out odd number is 3.555
+  and is quoted next to it everywhere in §4.
+* The `.bin`'s `A, b, lv` are fitted on 48 even tokens of one layer of one prompt. The
+  500K container needs a per-slot fit; §9.5 names the gap and its size.
+* "Bytes 40.063" is met at 500,114 keys by 40.0031. At 16,160 keys the container is
+  40.0951 because the level table is amortised over 32× fewer keys. No claim is made that
+  the 16K blob is 40.063.
+* The 3.984 GB / −1.136 GB figure is the brief's convention (K 72 + V 72). The engine's
+  padded K row makes the real saving 1.278 GB; both are `[A]` on measured strides, neither
+  is a measured token.

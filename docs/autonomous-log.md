@@ -7737,3 +7737,14 @@ serve-500k.rs:3036,6767; prefill-chain.rs:1911,1941). Patch results/raw/k97/k9-e
 33233222 40.063 B recipe; docs/v40-container.md is still pending (V40 agent).
 Next: apply in a worktree, compile O2, build k9-convert, pack q16d1 -> 16K K9 QA (gate >=9/10),
 then the srv30/srv31 500K A/B.
+## Overnight - dense V 40 B container packs bit-exact: joint 6.1532/12.999/20.3437/41.7514 at 40.0031 B [M]
+
+- V-only **3.2515%**; joint with K q4 **6.1532 / 12.999 / 20.3437 / 41.7514** - every gate passes.
+- Bytes: 40.000 codes + 0.0951 f16 table = **40.0031 B** at 500,114 keys (vs 40.063 in-memory);
+  packaging costs +0.0002 mean. 3 rounds x 4 sweeps is what buys the p99 margin (2x3 gives 21.2013).
+- 500K: V cache 160,002,560 B/layer vs 320,005,120 q4 [M] -> 5.12 -> **3.842 GB (-1.278)** engine
+  stride, 3.984 (-1.136) at the 144 B convention; -7.42 / -4.54 ms at 153 / 250 GB/s.
+- `results/raw/v40/v40.patch` (6 files, 918+/6-) passes `git apply --check`, its 3 shaders compile,
+  both bins type-check; **not applied**. Missing artifact: per-slot `kv48-<tag>-sNN.v40` from the
+  f32 capture (only layer 5 has a query dump today); the A/B needs the 4 global slots.
+- Combined **K9 57.194 + V40 40.003 = 97.197 B** -> 3.11 GB engine stride (-2.01), 3.46 at 144.

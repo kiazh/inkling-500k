@@ -1,0 +1,19 @@
+tag,arm,k_bytes,v_bytes,split,mean,cos,p90,p99,worst,note
+V40 round-trip,V-only,72.000,40.0950,odd,3.55494,0.9987754,7.53813,16.34144,27.99911,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,V-only,72.000,40.0950,even,2.94811,0.9987754,5.45809,16.01011,19.11603,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,V-only,72.000,40.0950,all,3.25152,0.9987754,6.28254,16.32920,27.99911,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,joint,72.000,40.0950,odd,6.15320,0.9970928,12.99943,20.34375,41.75142,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,joint,72.000,40.0950,even,5.72807,0.9970928,11.58949,23.00512,44.67156,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 round-trip,joint,72.000,40.0950,all,5.94064,0.9970928,12.49897,22.76333,44.67156,decoded from the .bin; K q4 = 72 B; V bytes = codes + level table
+V40 nearest (append),V-only,72.000,40.0950,odd,6.60715,0.9968753,12.74822,22.57973,27.11427,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),V-only,72.000,40.0950,even,5.82303,0.9968753,10.23178,21.92547,26.78698,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),V-only,72.000,40.0950,all,6.21509,0.9968753,11.40048,22.50307,27.11427,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),joint,72.000,40.0950,odd,8.22687,0.9953606,16.41153,25.06435,42.75022,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),joint,72.000,40.0950,even,7.56425,0.9953606,14.45051,25.72540,46.28572,same tables, nearest-level codes = what the append kernel writes
+V40 nearest (append),joint,72.000,40.0950,all,7.89556,0.9953606,15.29294,25.35506,46.28572,same tables, nearest-level codes = what the append kernel writes
+V40 cd6 (append),V-only,72.000,40.0950,odd,3.97058,0.9985517,7.92134,17.85257,26.03481,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),V-only,72.000,40.0950,even,3.36594,0.9985517,6.24665,16.72013,20.95555,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),V-only,72.000,40.0950,all,3.66826,0.9985517,6.88948,16.92292,26.03481,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),joint,72.000,40.0950,odd,6.39973,0.9968943,13.53191,22.24403,41.83794,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),joint,72.000,40.0950,even,5.96306,0.9968943,12.02911,24.03919,44.75328,nearest init + 6 CD sweeps, final tables
+V40 cd6 (append),joint,72.000,40.0950,all,6.18140,0.9968943,12.88193,23.32358,44.75328,nearest init + 6 CD sweeps, final tables

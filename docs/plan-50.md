@@ -656,3 +656,11 @@ The 50 equation at this state: 20 ms = **3.8 GB at 60%**, or the verify route 1.
 largest open term on the 50 path, with the expert union (1.37 GB and 288 GEMVs removed) and the
 R4 shared-weight GEMV as the two mechanisms. Quality stays the product gate: the fresh 20Q at
 500K decides whether any of this ships.
+
+### Wake 4 addendum - V40 pack measured (M)
+The dense V 40 B `33233222` pack is bit-exact from the bytes: V-only **3.2515%**, joint with K q4
+**6.1532 / 12.999 / 20.3437 / 41.7514**, **40.0031 B** (40.000 codes + 0.0951 table). The patch
+(`results/raw/v40/v40.patch`, 6 files) passes `git apply --check`, its shaders compile and both
+bins type-check, but is **not applied**. Missing: the per-slot `kv48-<tag>-sNN.v40` fit from the
+f32 capture (only layer 5 has a query dump today). Combined with K9: **97.197 B -> 3.11 GB engine
+stride (-2.01)** or 3.46 GB at the 144 B convention. The 16K QA + 500K token remain the gates.
