@@ -7200,3 +7200,19 @@ Same-window 500K, 64 tok, temp 0:
   (fast + old was 56-59; the pin's ~1 ms is inside the fast-path noise)
 Best measured token is now 57 ms / 16.7 tok/s at the default 5.10 bank. Raw:
 results/raw/pin-500k/. The 50 path is still the 2-bit KV probe (running).
+## Overnight (Dec 3-4) - 2-bit KV measured at its scalar bound: closed; OSCAR basis is worse than plain [M]
+
+`results/raw/oscar/` (360 s, CPU) reproduces the Rust numbers exactly: q4 8.139% / cos
+0.996622, q2 blk32 35.065% / 0.937909; the rotation fold and round-trip are exact to 2.6e-14.
+The OSCAR basis **increases** per-coordinate kurtosis (K 6.55 vs plain 5.84, WHT 2.88): it
+diagonalizes the query-weighted key covariance but does not whiten it (lambda max/min 1.8e4,
+top-1 share 0.485), so the 2-bit scalar quantizer sees a worse marginal distribution. Results:
+- K q2 coord+OSCAR 16.83% vs plain 12.43% vs WHT 12.04%; k_score_diag 0.623 vs 0.474.
+- V q2 coord+WHT 11.56%, V-PCA 11.91%, OSCAR not for V.
+- Joint best: q2 coord+WHT both 19.39% at 64 B; mixed K m=64/V m=96 17.00% at 104 B;
+  q4 8.139% at 144 B.
+- Oracle scalar bound: K LUT 11.67%, V LUT+WHT 10.60%; joint >=15-17%.
+The quality budget is ~0.7-1% (the pq selector at 4.4% failed QA 20/30), so 2-bit scalar KV is
+closed on this model. A vector codebook is the only remaining 2-bit shape (the WHT already
+decorrelates, so the gain is small); the real path past the q4 floor is **KV-QAT** (train the
+cache tolerance into the model) or an architecture with linear-attention prefix layers.
