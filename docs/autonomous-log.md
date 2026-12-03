@@ -6871,3 +6871,48 @@ Docs: docs/ora-allocation.md. Raw: results/raw/ora/. Scripts: scripts/ora-gguf-i
 scripts/ora-compare.py. Next gate: the falsifiable one - measure per-layer down_proj KL at
 Q2_0 and check the ranking reproduces their NVFP4 set with layer 9 first. Needs GPU (PPL job
 running), so queued.
+
+## 2026-12-03 - PTQ build: B +3.39%, C +5.30% fail; Bn 1.989 +1.78% and An 2.116 +0.85% pass; no sub-1.9 build passes
+
+CPU only, llama.cpp 1.1.0-dev b12810 (build/b12810-cpu-quant). No GPU binary, no cargo build.
+
+Built by tensor-level splice, not one llama-quantize call: this build cannot COPY per tensor
+(COPY is a base type, base COPY ignores overrides), matches --tensor-type by substring,
+refuses F32->F16, and has no NVFP4 output type. scripts/gguf_splice.py extracts the 120
+attention matmuls + output.weight into a 0.82 GB subset, quantizes that with the existing
+imatrix (74 s), and splices it back with the 144 loop-control tensors cast F32->F16 in the
+writer; experts are copied bit-identically (sha256-verified on Q2_0, NVFP4, IQ2_S, IQ2_XS,
+token_embd and a norm: 7/7 identical).
+
+4K PPL, fixtures/prompt-32k.txt, -c 4096 --chunks 1 -t 2 (one 4096-token window; the 4K
+fixture is only 3828 tokens and perplexity refuses it). Baseline 9.1612.
+
+  route                 GB/token   4K PPL   delta    gate
+  F16 loop only           2.641    9.1656   +0.05%   PASS
+  An  attn IQ4_XS         2.116    9.2392   +0.85%   PASS
+  Bn  attn IQ3_S          1.989    9.3245   +1.78%   PASS
+  A   attn IQ4_XS+head    2.047    9.3972   +2.58%   fail
+  B   attn IQ3_S+head     1.921    9.4716   +3.39%   fail
+  Cn  attn IQ3_XXS        1.919    9.4884   +3.57%   fail
+  C   attn IQ3_XXS+head   1.850    9.6470   +5.30%   fail
+  Bn + top-6              1.759    9.4270   +2.90%   fail
+  An + top-6              1.886    9.4245   +2.87%   fail
+
+Decomposition: head 4.25->3.06 costs +1.64% alone (H, 2.572 GB); attention 7.26->3.21 costs
++3.57% alone (Cn); both +5.30%, so the two are additive. The head is the worst buy in the
+budget: 0.069 GB for 1.64%. top-6 is not additive and runs the wrong way: +1.10% at IQ3_S
+attention, +2.01% at IQ4_XS attention. Every sub-1.9 build fails; the passing frontier is
+Bn 1.989 (89 MB over) and the cheap passing build is An 2.116.
+
+Engine: IQ4_XS and IQ3_XXS GEMV are already present (iq3xxs_gemv.spv, prefill_gemm_iq3xxs);
+IQ3_S (GGUF type 21) is not and would be needed for Bn's extra 0.127 GB. Loop-control F16
+needs a loader + F16 GEMV (read_f32 requires F32). Dense-FFN F16 is blocked in llama.cpp by
+binary_op f32/f16 and is left F32.
+
+32K PPL is not measurable here: llama-perplexity allocates n_ctx x 201,024 x 4 B for logits =
+26.3 GB at 32K (+8.47 GB weights +0.9 GB KV = ~36 GB). It aborts 7 s in with 0xC0000409.
+8K was attempted (6.6 GB logits) and also died at 521 s with a co-tenant holding 6 GB. The
+smallest stock context that works on 16 GB is 4K. A 32K PPL needs a per-token NLL loop.
+
+Docs: docs/ptq-build.md. Raw: results/raw/ptq-build/ (ppl.tsv, ppl-*-*.log, census-*.json,
+splice-verify.txt). Models: models/inkling-ptq{B,C,Bn,Cn,An,A,H,F16}.gguf (gitignored).
