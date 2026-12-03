@@ -6621,6 +6621,33 @@ bytes, fitted to the parent; the implementation agent died on the monthly
 limit) and the allocation lesson - the bytes live in scopes their file never
 moved.
 
+## 03:45 (Dec 3) - An (IQ4_XS attention + F16) is the best passing route: +0.85% [M]
+
+The 4K PPL frontier against the 9.1612 baseline:
+
+| build | attention | PPL | delta | gate |
+|---|---|---:|---:|---|
+| **An** | **IQ4_XS (4.43 effective)** | **9.2392** | **+0.85%** | **pass** |
+| H | head 4.25 | 9.3109 | +1.63% | pass |
+| Bn+top6 | IQ3_S + top-6 | 9.4270 | +2.90% | fail |
+| Ora 2.4 | their allocation | 9.6252 | +5.06% | fail |
+| C | IQ3_XXS | 9.6470 | +5.30% | fail |
+
+**An is the best passing route at ~2.1 GB/token** (IQ4_XS attention 4.25, F16
+loop, head/experts unchanged). It needs an IQ4_XS dense attention GEMV; the
+engine already has the IQ4_XS head kernel, so the claim is "no new quantisation
+*format*", not "no kernel work" - the rows14 IQ4_XS variant still has to exist.
+An+top6 is the last PPL in flight; the Bn+top6 (+2.90%) suggests the top-6
+addition costs ~1.3 points, so An+top6 lands near +2.1 and is borderline.
+
+The 8K base PPL failed (exit -1) because that shell was the orphaned run killed
+to free RAM; 4K is the gate.
+
+At ~2.1 GB weights the m=1 token is ~6.8 GB = 48 ms before overhead at 140
+GB/s (14.6 -> ~19-20 tok/s cool), and the k=4 verify's weight share becomes
+0.53 GB/token against KV 1.17 - 1.70 GB/token, still inside the 52 ms pass
+budget if the pass itself can be fixed.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
