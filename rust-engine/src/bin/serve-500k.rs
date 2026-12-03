@@ -4099,24 +4099,46 @@ fn tail_slots() -> usize {
     /// m=1 state, and print whether the spec rows collapsed onto row 0 at the
     /// first visit. Host diff of two host-visible dumps; check mode only.
     fn dump_report(gpu: &Gpu, chain: &Chain, spec: &StageDump, refd: &StageDump) -> Result<()> {
-        let mut first: Option<(usize, usize, usize, f64)> = None;
+        // Visit-major: the first stage is the first (visit, buffer, row) in
+        // model order. The previous scan was buffer-major, which reported
+        // visit 1/dnorm without ever testing visit 0's dattn.
+        let mut data: Vec<(Vec<f32>, Vec<f32>)> = Vec::with_capacity(9);
         for b in 0..9 {
             let s = bytes_to_f32(&map_read(gpu, &spec.bufs[b], spec.bufs[b].size as usize)?);
             let r = bytes_to_f32(&map_read(gpu, &refd.bufs[b], refd.bufs[b].size as usize)?);
+            data.push((s, r));
+        }
+        // Visit-0 table: every buffer, every row, m=4 vs the m=1 reference.
+        print!("  visit 0 vs m=1:");
+        for b in 0..9 {
+            let (s, r) = &data[b];
             let len = STAGE_LENS[b];
-            for vi in 0..spec.n_visits {
+            for row in 0..SPEC_ROWS {
+                let off = row * len;
+                let mut ma = 0.0f64;
+                for i in 0..len { ma = ma.max((s[off + i] - r[off + i]).abs() as f64); }
+                print!(" {}/{row} {ma:.2e}", STAGE_NAMES[b]);
+            }
+        }
+        println!();
+        // First divergence in visit-major order.
+        let mut first = None;
+        'outer: for vi in 0..spec.n_visits {
+            for b in 0..9 {
+                let (s, r) = &data[b];
+                let len = STAGE_LENS[b];
                 for row in 0..SPEC_ROWS {
                     let off = (vi * SPEC_ROWS + row) * len;
                     let mut ma = 0.0f64;
                     for i in 0..len { ma = ma.max((s[off + i] - r[off + i]).abs() as f64); }
-                    if ma > 1e-5 && first.is_none() { first = Some((vi, b, row, ma)); }
+                    if ma > 1e-5 { first = Some((vi, b, row, ma)); break 'outer; }
                 }
             }
         }
         // Collapse probe at visit 0: spec row r vs spec row 0.
         print!("  stage visit 0 collapse (rows 1..3 vs row 0):");
         for b in [0usize, 4, 8] {
-            let s = bytes_to_f32(&map_read(gpu, &spec.bufs[b], spec.bufs[b].size as usize)?);
+            let (s, _) = &data[b];
             let len = STAGE_LENS[b];
             for row in 1..SPEC_ROWS {
                 let mut m0 = 0.0f64;
