@@ -230,3 +230,86 @@ acceptance), which isolates "does the loop cost more than the bare pass".
 - 10 new `.comp` + 10 new `.spv` under `rust-engine/shaders/`.
 
 The existing m=1 functions and all committed SPIR-V are byte-identical to HEAD.
+
+## 8. First card run (2026-12-03): G1 failed, and what it named
+
+Raw: `results/raw/spec-verify/g1.log` (main worktree). 63 passes for 64 emitted
+tokens, so A=0 throughout; `pass GPU submit->idle p50 442.8 ms`; 206 mismatches.
+The m=4 row 0 matched the m=1 row 0 on most passes, but **rows 1-3 returned the
+same argmax as row 0 on every pass**. For example, at the pass starting
+pos 500078 with x0 150816, the m=1 rows were 152912 / 196980 / 54 / 145869 and
+the m=4 rows were 152912 / 152912 / 152912 / 13. This is a row-collapse
+signature, not a random divergence; the first stage to check is the first
+attention (visit 0 is SWA).
+
+### 8.1 Fixed: the history snapshot order
+
+`SpecHist::snapshot` copied the target's three slots in forward order
+`[t-1, t-2, t-3]` into stack rows 0..2, but the repair assumes the stack is
+`[t-3, t-2, t-1]` so that `target[lag] = stack[3 + A - lag]` gives
+`[row A, row A-1, row A-2]`. With the forward order, lag 1 read `t-3` instead
+of `t-1` for every A, i.e. every repaired history was wrong from the first
+pass onwards. The snapshot now writes the slots in reverse order (slot 2 -> row
+0, slot 1 -> row 1, slot 0 -> row 2). This is a definite bug and is fixed.
+
+### 8.2 New diagnostics (source only, not yet run)
+
+- `--spec-check N` now downloads the four m=4 logit rows before argmax and
+  prints, per row, `max_abs` and `cos` against the corresponding m=1 logit row
+  and `max_abs` against m=4 row 0. If the rows are identical to row 0 the
+  collapse is in the model state; if they differ, the argmax/head is separate.
+- `--spec-stage` dumps nine per-visit buffers (`dnorm`, `dq`, `dk`, `dv`,
+  `dattn`, `do`, `dpost`, `dmoe`, `prev`) for the m=4 pass and for the four m=1
+  reference tokens at every visit, diffs them on the host, and prints
+  `FIRST DIVERGENCE: visit V (layer L pass P) BUFFER row R max_abs ...` plus the
+  visit-0 row-collapse numbers. This names the first differing stage in one run.
+- `--spec-breakdown` runs the pass at the same position under seven ablation
+  masks (`head-only`, `no-attn`, `no-experts`, `no-router`, `no-pre`,
+  `no-post`, `no-ffnpost`, `no-copies`) and prints p50 ms for each.
+- The pass now reports the history-repair p50 and the bank counters per pass
+  (`hits / misses / evictions / cold MB`), which is the decisive number for the
+  442.8 ms question.
+
+Commands:
+
+```powershell
+# name the stage (one pass, all visits dumped)
+.\target\release\serve-500k.exe ... --spec-check 1 --spec-stage
+# speed ladder at the 500K position
+.\target\release\serve-500k.exe ... --spec-breakdown 1
+```
+
+### 8.3 What the SPIR-V already rules out
+
+The compiled `attn_fast_rows4.spv` was inspected directly: the q loads use
+`t*n_heads*hd` (four distinct bases), the rel-bias rows use `(t*n_heads+h)*16`,
+the tau push members 13..16 are selected per query, and the partial writes are
+`pbase + t`, `pbase + 4 + t`, `pbase + 8 + 128*t` for t=0..3. So a gross
+"all rows are row 0" bug *inside the new attention kernel* is not present. The
+remaining row-collapse candidates are the attention inputs feeding it (the
+first visit is SWA `attn_window`) or a state buffer that is not four rows wide.
+`--spec-stage` will name it at visit 0.
+
+### 8.4 The 442.8 ms: what to measure first
+
+The pass is 443 ms against the design's 73 ms [P]. The likely dominant terms,
+in order, are the per-row expert schedule and its bank behaviour:
+
+- 384 expert GEMVs (4 rows x 96) instead of 96, and four sequential slot
+  lookups per visit. The design's "k=4 needs no bank growth" (97.5% of visits
+  fit the 26-slot tail) assumed **one union lookup** per visit; four lookups can
+  evict each other and stream the misses from the 4.0 GB host store. The m=1
+  run measured 42 MB/token cold; a 4x cold term at the same rate is a
+  several-hundred-ms term. The new `cold MB/pass` counter confirms or kills
+  this on the next run.
+- The rows4 dense/loop GEMVs: same 1.7 GB read, 4x the dots; 12-45 ms
+  depending on whether the 64-thread, one-WG-per-row shape stays bandwidth
+  bound at four accumulators. `--spec-breakdown no-pre/no-post` separates them.
+- Split-K attention: 5.23 GB read once, 4x QK/AV; ~25-40 ms.
+- History repair: 184 sites x 3 copies, plus the 9-buffer stage dump only when
+  enabled; the new `history repair p50` line measures it directly. The repair
+  is a separate buffer with a queue-idle wait, so it is not in the 442.8 ms
+  pass number.
+
+The union kernel (being built separately) removes the first two: one lookup per
+visit, at most 26 slots, 2.07 GB union bytes and 96 GEMV dispatches.
