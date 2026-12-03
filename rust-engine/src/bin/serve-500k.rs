@@ -123,6 +123,8 @@ fn tail_slots() -> usize {
     const A_HIST: u32 = 1 << 15;
     const A_FFNCTRL: u32 = 1 << 16;
     const A_PASS0: u32 = 1 << 17;
+    // Spec-only: skip every visit (head + argmax only) for the timing ladder.
+    const A_SPEC_HEAD: u32 = 1 << 18;
 
     fn abl(b: u32) -> bool { ABL.load(std::sync::atomic::Ordering::Relaxed) & b != 0 }
 
@@ -2414,7 +2416,8 @@ fn tail_slots() -> usize {
     fn record_visit(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &LayerBank,
         vp: &VisitPipes, vi: usize, q0: usize, clock: u32, attn_mode: u8,
         p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
-        qd: Option<&QueryDump>, trace: Option<&Buf>) {
+        qd: Option<&QueryDump>, trace: Option<&Buf>,
+        dump: Option<&StageDump>, dump_row: usize) {
         let v = &chain.visits[vi];
         let li = v.phys;
         let l = &chain.layers[li];
@@ -2660,6 +2663,7 @@ fn tail_slots() -> usize {
                 if nopb { gpu.barrier(cmd); }
             }
         }
+        if let Some(d) = dump { d.capture(gpu, cmd, acts, vi, dump_row, 1); }
         gpu.barrier(cmd);
     }
 
@@ -2717,7 +2721,8 @@ fn tail_slots() -> usize {
         #[allow(clippy::too_many_arguments)]
         fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
             p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2, sel: Option<&SelState>,
-            qd: Option<&QueryDump>, head: &HeadStatic, q0: usize, token_idx: usize, attn_mode: u8) -> Result<()> {
+            qd: Option<&QueryDump>, head: &HeadStatic, q0: usize, token_idx: usize, attn_mode: u8,
+            dump: Option<&StageDump>, dump_row: usize) -> Result<()> {
             let i = self.cur;
             let t = Instant::now();
             unsafe {
@@ -2726,7 +2731,8 @@ fn tail_slots() -> usize {
                         .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
             }
             record_token(gpu, self.cmds[i], chain, bank, vps, p_fast, p_comb, attn2, sel, qd, head,
-                &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, attn_mode);
+                &self.x0h[i], &self.idxh[i], &self.cnth[i], &self.logitsh[i], q0, token_idx, attn_mode,
+                dump, dump_row);
             unsafe { gpu.device.end_command_buffer(self.cmds[i])?; }
             self.rec_ms[i] = t.elapsed().as_secs_f64() * 1e3;
             Ok(())
@@ -2766,7 +2772,8 @@ fn tail_slots() -> usize {
     fn record_token(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         vps: &[VisitPipes], p_fast: &[Option<Pipe>], p_comb: &Pipe, attn2: &Attn2,
         sel: Option<&SelState>, qd: Option<&QueryDump>, head: &HeadStatic, x0h: &Buf, idxh: &Buf, cnth: &Buf,
-        logitsh: &Buf, q0: usize, token_idx: usize, attn_mode: u8) {
+        logitsh: &Buf, q0: usize, token_idx: usize, attn_mode: u8,
+        dump: Option<&StageDump>, dump_row: usize) {
         let acts = &chain.acts;
         let dump_vis = std::env::var("INKLING_VISDUMP").is_ok();
         if token_idx == 0 { let _ = m1_take_gemm(); }
@@ -2786,7 +2793,7 @@ fn tail_slots() -> usize {
             let trace = if TRACE_ROUTES.load(std::sync::atomic::Ordering::Relaxed) {
                 Some(&bank.trace)
             } else { None };
-            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, qd, trace);
+            record_visit(gpu, cmd, chain, &bank.layers[li], &vps[vi], vi, q0, clock, attn_mode, p_fast, p_comb, attn2, sel, qd, trace, dump, dump_row);
             if dump_vis {
                 gpu.cmd_copy(cmd, &acts.prev, 0, &head.vis_prev, (vi * 9216) as u64, 9216);
                 gpu.barrier(cmd);
@@ -3229,8 +3236,18 @@ fn tail_slots() -> usize {
         }
 
         fn snapshot(&self, gpu: &Gpu, cmd: vk::CommandBuffer) {
+            // Reverse the three history slots into the stack: slot 2 (oldest)
+            // -> stack row 0, slot 1 -> row 1, slot 0 (newest) -> row 2. Then
+            // the repair target[lag] = stack[3 + A - lag] is the sequential
+            // history [row A, row A-1, row A-2] for every A. Copying slots in
+            // forward order here was the bug: it made lag 1 read t-3.
             for s in &self.sites {
-                gpu.cmd_copy(cmd, &s.dst, 0, &self.arena, s.stack, (3 * s.rows * 4) as u64);
+                for i in 0..3usize {
+                    let slot = 2 - i;
+                    gpu.cmd_copy(cmd, &s.dst, (slot as u64) * s.rows as u64 * 4,
+                        &self.arena, s.stack + (i as u64) * s.rows as u64 * 4,
+                        (s.rows * 4) as u64);
+                }
             }
         }
 
@@ -3492,9 +3509,10 @@ fn tail_slots() -> usize {
     #[allow(clippy::too_many_arguments)]
     fn record_visit_spec(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         sb: &SpecLayerBank, vp: &VisitPipes, dv4: &DenseV4, vi: usize, q0: usize, clock: u32,
-        attn4: &Attn4, hist: &SpecHist, sc: &SpecScratch) {
+        attn4: &Attn4, hist: &SpecHist, sc: &SpecScratch, dump: Option<&StageDump>) {
         let v = &chain.visits[vi];
         let li = v.phys;
+        if abl(A_SPEC_HEAD) { return; }
         let l = &chain.layers[li];
         let acts = &chain.acts;
         let is_sg = li == 11 || li == 17;
@@ -3610,6 +3628,7 @@ fn tail_slots() -> usize {
         if !abl(A_HIST) {
             hist.capture(gpu, cmd, vi, acts);
         }
+        if let Some(d) = dump { d.capture(gpu, cmd, acts, vi, 0, SPEC_ROWS); }
         gpu.barrier(cmd);
     }
 
@@ -3617,7 +3636,7 @@ fn tail_slots() -> usize {
     fn record_token_spec(gpu: &Gpu, cmd: vk::CommandBuffer, chain: &Chain, bank: &Bank,
         vps: &[VisitPipes], dv4: &[DenseV4], sbs: &[SpecLayerBank], attn4: &Attn4,
         hist: &SpecHist, sc: &SpecScratch, head4: &SpecHead, x0h: &Buf, idxh: &Buf,
-        cnth: &Buf, q0: usize, token_idx: usize) {
+        cnth: &Buf, q0: usize, token_idx: usize, dump: Option<&StageDump>) {
         let acts = &chain.acts;
         use std::sync::atomic::Ordering as O;
         let c0 = (gpu::DISPATCHES.load(O::Relaxed), gpu::BARRIERS.load(O::Relaxed),
@@ -3635,7 +3654,7 @@ fn tail_slots() -> usize {
             let li = chain.visits[vi].phys;
             let clock = 1 + (token_idx as u32) * 64 + vi as u32;
             record_visit_spec(gpu, cmd, chain, bank, &sbs[li], &vps[vi], &dv4[li], vi,
-                q0, clock, attn4, hist, sc);
+                q0, clock, attn4, hist, sc, dump);
         }
         gpu.barrier(cmd);
         gpu.dispatch(cmd, &head4.mix,
@@ -3700,7 +3719,8 @@ fn tail_slots() -> usize {
         #[allow(clippy::too_many_arguments)]
         fn prepare(&mut self, gpu: &Gpu, chain: &Chain, bank: &Bank, vps: &[VisitPipes],
             dv4: &[DenseV4], sbs: &[SpecLayerBank], attn4: &Attn4, hist: &SpecHist,
-            sc: &SpecScratch, head4: &SpecHead, q0: usize, tok_idx: usize) -> Result<()> {
+            sc: &SpecScratch, head4: &SpecHead, q0: usize, tok_idx: usize,
+            dump: Option<&StageDump>) -> Result<()> {
             let t = Instant::now();
             unsafe {
                 gpu.device.begin_command_buffer(self.cmd,
@@ -3708,7 +3728,7 @@ fn tail_slots() -> usize {
                         .flags(ash::vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))?;
             }
             record_token_spec(gpu, self.cmd, chain, bank, vps, dv4, sbs, attn4, hist, sc, head4,
-                &sc.x0h, &sc.idxh, &sc.cnth, q0, tok_idx);
+                &sc.x0h, &sc.idxh, &sc.cnth, q0, tok_idx, dump);
             unsafe { gpu.device.end_command_buffer(self.cmd)?; }
             self.rec_ms = t.elapsed().as_secs_f64() * 1e3;
             Ok(())
@@ -3725,7 +3745,7 @@ fn tail_slots() -> usize {
             Ok(())
         }
 
-        fn wait(&mut self, gpu: &Gpu, sc: &SpecScratch) -> Result<([u32; 4], f64, f64)> {
+        fn wait(&mut self, gpu: &Gpu, sc: &SpecScratch) -> Result<([u32; 4], [u32; 4], f64, f64)> {
             let t0 = self.pending.ok_or_else(|| anyhow::anyhow!("no pending spec pass"))?;
             unsafe { gpu.device.queue_wait_idle(gpu.queue)?; }
             let wall = t0.elapsed().as_secs_f64() * 1e3;
@@ -3734,8 +3754,13 @@ fn tail_slots() -> usize {
                 u32::from_le_bytes(b[4..8].try_into().unwrap()),
                 u32::from_le_bytes(b[8..12].try_into().unwrap()),
                 u32::from_le_bytes(b[12..16].try_into().unwrap())];
+            let c = map_read(gpu, &sc.cnth, 16)?;
+            let cnt = [u32::from_le_bytes(c[0..4].try_into().unwrap()),
+                u32::from_le_bytes(c[4..8].try_into().unwrap()),
+                u32::from_le_bytes(c[8..12].try_into().unwrap()),
+                u32::from_le_bytes(c[12..16].try_into().unwrap())];
             self.pending = None;
-            Ok((arg, self.rec_ms, wall))
+            Ok((arg, cnt, self.rec_ms, wall))
         }
     }
 
@@ -3771,7 +3796,7 @@ fn tail_slots() -> usize {
         eps: f32, chain: &Chain, bank: &Bank, vps: &[VisitPipes], p_fast: &[Option<Pipe>],
         p_comb: &Pipe, attn2: &Attn2, head: &HeadStatic, q: &Question, ctx: usize,
         n_out: usize, check: bool, oracle: bool, attn_mode: u8,
-        ids_out: Option<&Path>) -> Result<()> {
+        ids_out: Option<&Path>, stage: bool, breakdown: bool) -> Result<()> {
         if n_out == 0 { bail!("--spec-check/--spec-run needs a positive token count"); }
         let t0 = Instant::now();
         let dv4 = build_dense4(gpu, chain)?;
@@ -3783,6 +3808,9 @@ fn tail_slots() -> usize {
         eprintln!("  spec: {} dense rows4 sets, {} hist sites ({:.2} MB arena, 7 rows/site), setup {:.1} s",
             dv4.iter().filter(|d| d.q.is_some()).count(), hist.sites.len(),
             hist.bytes as f64 / 1e6, t0.elapsed().as_secs_f64());
+        let spec_dump = if stage { Some(StageDump::new(gpu, chain)?) } else { None };
+        let ref_dump = if stage { Some(StageDump::new(gpu, chain)?) } else { None };
+        let mut repair_ms: Vec<f64> = Vec::new();
         let repair_pool = unsafe {
             gpu.device.create_command_pool(
                 &ash::vk::CommandPoolCreateInfo::default()
@@ -3809,12 +3837,12 @@ fn tail_slots() -> usize {
             } else {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[q.ids[0]], eps)?;
                 tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
-                    ctx, 0, attn_mode)?;
+                    ctx, 0, attn_mode, None, 0)?;
                 tp.commit(gpu, &xs)?;
             }
             if j + 1 < qlen {
                 tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
-                    ctx + j + 1, j + 1, attn_mode)?;
+                    ctx + j + 1, j + 1, attn_mode, None, 0)?;
             }
             let (out, _lg, _cnt, _rec, _wall) = tp.wait(gpu)?;
             last = out;
@@ -3822,6 +3850,11 @@ fn tail_slots() -> usize {
         let pos0 = ctx + qlen;
         eprintln!("  spec: question prefill {} tok in {:.2} s, start pos {pos0}, x0 {last}",
             qlen, t_pre.elapsed().as_secs_f64());
+        if breakdown {
+            spec_breakdown(gpu, &mut sp, &sc, chain, bank, vps, &dv4, &sbs, &attn4, &hist,
+                &head4, g, t_embd, tok_norm, eps, pos0, last)?;
+            return Ok(());
+        }
         let mut pos = pos0;
         let mut x0 = last;
         let mut tok_idx = 0usize;
@@ -3829,11 +3862,13 @@ fn tail_slots() -> usize {
         let mut pass_ms: Vec<f64> = Vec::new();
         let mut rec_ms: Vec<f64> = Vec::new();
         let mut mismatch = 0usize;
+        let mut ctot = [0u64; 4];
         let t_loop = Instant::now();
         let mut pass_no = 0usize;
         while emitted.len() < n_out {
             let mut greedy = [0u32; SPEC_ROWS];
             let mut ref_out = [0u32; SPEC_ROWS];
+            let mut ref_lg: [Vec<f32>; SPEC_ROWS] = std::array::from_fn(|_| Vec::new());
             if check {
                 eprintln!("  pass {pass_no} pos {pos} x0 {x0} check");
                 hist_cmd(gpu, repair_pool, repair_cmd, |cmd| hist.snapshot(gpu, cmd))?;
@@ -3846,12 +3881,12 @@ fn tail_slots() -> usize {
                     } else {
                         let xs = load_x_ids(g, t_embd, tok_norm, &[input], eps)?;
                         tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
-                            pos, tok_idx, attn_mode)?;
+                            pos, tok_idx, attn_mode, ref_dump.as_ref(), j)?;
                         tp.commit(gpu, &xs)?;
                     }
                     if j + 1 < SPEC_ROWS {
                         tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
-                            pos + j + 1, tok_idx + j + 1, attn_mode)?;
+                            pos + j + 1, tok_idx + j + 1, attn_mode, ref_dump.as_ref(), j + 1)?;
                     }
                     let (out, _lg, _cnt, _rec, _wall) = tp.wait(gpu)?;
                     greedy[j] = out;
@@ -3884,15 +3919,16 @@ fn tail_slots() -> usize {
                     } else {
                         let xs = load_x_ids(g, t_embd, tok_norm, &[input], eps)?;
                         tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
-                            pos, tok_idx, attn_mode)?;
+                            pos, tok_idx, attn_mode, ref_dump.as_ref(), j)?;
                         tp.commit(gpu, &xs)?;
                     }
                     if j + 1 < SPEC_ROWS {
                         tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head,
-                            pos + j + 1, tok_idx + j + 1, attn_mode)?;
+                            pos + j + 1, tok_idx + j + 1, attn_mode, ref_dump.as_ref(), j + 1)?;
                     }
-                    let (out, _lg, _cnt, _rec, _wall) = tp.wait(gpu)?;
+                    let (out, lg, _cnt, _rec, _wall) = tp.wait(gpu)?;
                     ref_out[j] = out;
+                    ref_lg[j] = lg;
                     input = out;
                 }
                 tok_idx += SPEC_ROWS;
@@ -3902,18 +3938,54 @@ fn tail_slots() -> usize {
             same[0] = x0;
             same[1..].copy_from_slice(&drafts);
             let xs = load_x_ids(g, t_embd, tok_norm, &same, eps)?;
-            sp.prepare(gpu, chain, bank, vps, &dv4, &sbs, &attn4, &hist, &sc, &head4, pos, tok_idx)?;
+            sp.prepare(gpu, chain, bank, vps, &dv4, &sbs, &attn4, &hist, &sc, &head4, pos, tok_idx,
+                spec_dump.as_ref())?;
             sp.commit(gpu, &sc.x0h, &xs)?;
-            let (arg, rec, wall) = sp.wait(gpu, &sc)?;
+            let (arg, cnt, rec, wall) = sp.wait(gpu, &sc)?;
+            for (k, v) in cnt.iter().enumerate() { ctot[k] += *v as u64; }
             pass_ms.push(wall);
             rec_ms.push(rec);
             pass_no += 1;
+            let mut any_bad = false;
             if check {
                 for j in 0..SPEC_ROWS {
                     if arg[j] != ref_out[j] {
                         eprintln!("  SPEC MISMATCH pass {pass_no} row {j}: m=4 argmax {} vs m=1 {} (pos {})",
                             arg[j], ref_out[j], pos + j);
                         mismatch += 1;
+                        any_bad = true;
+                    }
+                }
+                // Compare the four logit rows before argmax. This separates
+                // attention/state defects (rows differ from m=1) from a head or
+                // argmax defect (rows match but indices differ). It also prints
+                // row t vs row 0 so a collapsed pass (all rows equal) is named.
+                if pass_no == 1 || any_bad {
+                    let nb = (SPEC_ROWS * head4.n_vocab as usize * 4) as u64;
+                    let sv = bytes_to_f32(&gpu.download(&head4.capped, nb)?);
+                    let n = head4.n_unpadded as usize;
+                    let stride = head4.n_vocab as usize;
+                    for j in 0..SPEC_ROWS {
+                        let a = &sv[j * stride..j * stride + n];
+                        let r = &ref_lg[j];
+                        let (mut ma, mut dot, mut na, mut nr) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+                        let mut m0 = 0.0f64;
+                        for i in 0..n.min(r.len()) {
+                            let av = a[i] as f64;
+                            let rv = r[i] as f64;
+                            ma = ma.max((av - rv).abs());
+                            dot += av * rv;
+                            na += av * av;
+                            nr += rv * rv;
+                            m0 = m0.max((av - sv[i] as f64).abs());
+                        }
+                        let cos = if na > 0.0 && nr > 0.0 { dot / (na.sqrt() * nr.sqrt()) } else { 0.0 };
+                        eprintln!("  spec logits pass {pass_no} row {j}: vs m=1 max_abs {ma:.3e} cos {cos:.9}; vs row0 max_abs {m0:.3e}");
+                    }
+                }
+                if stage && pass_no == 1 {
+                    if let (Some(sd), Some(rd)) = (spec_dump.as_ref(), ref_dump.as_ref()) {
+                        dump_report(gpu, chain, sd, rd)?;
                     }
                 }
             }
@@ -3934,7 +4006,9 @@ fn tail_slots() -> usize {
             emitted.extend_from_slice(&emit_now);
             // Rollback is the integer, then repair rows A-2..A of every
             // history target from the 7-row stack.
+            let tr = Instant::now();
             hist_cmd(gpu, repair_pool, repair_cmd, |cmd| hist.repair(gpu, cmd, a))?;
+            repair_ms.push(tr.elapsed().as_secs_f64() * 1e3);
             pos += a + 1;
             x0 = arg[a];
             if env_flag("INKLING_SPEC_TRACE") {
@@ -3949,6 +4023,12 @@ fn tail_slots() -> usize {
             pass_ms.len() as f64, emitted.len() as f64 / dtw.max(1e-9));
         eprintln!("  pass GPU submit->idle p50 {:.1} ms p95 {:.1} ms; record p50 {:.1} ms; wall {:.2} s",
             p50, pct(&pass_ms, 0.95), pct(&rec_ms, 0.5), dtw);
+        eprintln!("  history repair p50 {:.2} ms (3 copies/site x {} sites)",
+            pct(&repair_ms, 0.5), hist.sites.len());
+        let np = pass_ms.len().max(1) as f64;
+        eprintln!("  expert cache/pass: hits {:.0} misses {:.0} evictions {:.0} cold {:.1} MB ({:.1} MB/pass)",
+            ctot[0] as f64 / np, ctot[1] as f64 / np, ctot[2] as f64 / np,
+            ctot[3] as f64 * 4.0 / 1e6, ctot[3] as f64 * 4.0 / 1e6 / np);
         eprintln!("  tokens: {:?}", emitted);
         if mismatch > 0 {
             bail!("spec-check: {mismatch} mismatch(es) between the m=4 pass and the m=1 reference");
@@ -3973,6 +4053,106 @@ fn tail_slots() -> usize {
     }
 
     fn env_flag(name: &str) -> bool { std::env::var(name).is_ok() }
+
+    /// Optional per-visit stage dump for the exactness bisect. The layout is
+    /// [visit][row][buffer][len]; the spec pass fills all four rows and the
+    /// four m=1 reference tokens fill one row each, so a host diff names the
+    /// first visit and buffer where the m=4 path leaves the m=1 state.
+    struct StageDump { bufs: [Buf; 9], n_visits: usize }
+
+    const STAGE_LENS: [usize; 9] = [2304, 3072, 1024, 1024, 3072, 2304, 2304, 2304, 2304];
+    const STAGE_NAMES: [&str; 9] = ["dnorm", "dq", "dk", "dv", "dattn", "do", "dpost", "dmoe", "prev"];
+
+    impl StageDump {
+        fn new(gpu: &Gpu, chain: &Chain) -> Result<Self> {
+            let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER
+                | ash::vk::BufferUsageFlags::TRANSFER_DST;
+            let mut bufs = [buf(gpu, 16)?; 9];
+            for b in 0..9 {
+                bufs[b] = gpu.create_buffer((chain.visits.len() * SPEC_ROWS * STAGE_LENS[b] * 4) as u64,
+                    usage, true)?;
+            }
+            Ok(Self { bufs, n_visits: chain.visits.len() })
+        }
+
+        fn capture(&self, gpu: &Gpu, cmd: vk::CommandBuffer, acts: &Acts, vi: usize,
+            dst_row: usize, n_rows: usize) {
+            let srcs: [&Buf; 9] = [&acts.dnorm, &acts.dq, &acts.dk, &acts.dv, &acts.dattn,
+                &acts.do_, &acts.dpost, &acts.dmoe, &acts.prev];
+            for b in 0..9 {
+                let len = STAGE_LENS[b];
+                let dst = ((vi * SPEC_ROWS + dst_row) * len * 4) as u64;
+                gpu.cmd_copy(cmd, srcs[b], 0, &self.bufs[b], dst, (n_rows * len * 4) as u64);
+            }
+        }
+    }
+
+    /// Name the first (visit, buffer, row) where the m=4 state leaves the
+    /// m=1 state, and print whether the spec rows collapsed onto row 0 at the
+    /// first visit. Host diff of two host-visible dumps; check mode only.
+    fn dump_report(gpu: &Gpu, chain: &Chain, spec: &StageDump, refd: &StageDump) -> Result<()> {
+        let mut first: Option<(usize, usize, usize, f64)> = None;
+        for b in 0..9 {
+            let s = bytes_to_f32(&map_read(gpu, &spec.bufs[b], spec.bufs[b].size as usize)?);
+            let r = bytes_to_f32(&map_read(gpu, &refd.bufs[b], refd.bufs[b].size as usize)?);
+            let len = STAGE_LENS[b];
+            for vi in 0..spec.n_visits {
+                for row in 0..SPEC_ROWS {
+                    let off = (vi * SPEC_ROWS + row) * len;
+                    let mut ma = 0.0f64;
+                    for i in 0..len { ma = ma.max((s[off + i] - r[off + i]).abs() as f64); }
+                    if ma > 1e-5 && first.is_none() { first = Some((vi, b, row, ma)); }
+                }
+            }
+        }
+        // Collapse probe at visit 0: spec row r vs spec row 0.
+        print!("  stage visit 0 collapse (rows 1..3 vs row 0):");
+        for b in [0usize, 4, 8] {
+            let s = bytes_to_f32(&map_read(gpu, &spec.bufs[b], spec.bufs[b].size as usize)?);
+            let len = STAGE_LENS[b];
+            for row in 1..SPEC_ROWS {
+                let mut m0 = 0.0f64;
+                for i in 0..len { m0 = m0.max((s[row * len + i] - s[i]).abs() as f64); }
+                print!(" {}/{row} {m0:.1e}", STAGE_NAMES[b]);
+            }
+        }
+        println!();
+        if let Some((vi, b, row, ma)) = first {
+            let v = &chain.visits[vi];
+            eprintln!("  FIRST DIVERGENCE: visit {vi} (layer {} pass {}) {} row {row} max_abs {ma:.3e} vs m=1",
+                v.phys, v.pass, STAGE_NAMES[b]);
+        } else {
+            eprintln!("  stage: no visit differs above 1e-5; the divergence is in the head or argmax");
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn spec_breakdown(gpu: &Gpu, sp: &mut SpecPipe, sc: &SpecScratch, chain: &Chain,
+        bank: &Bank, vps: &[VisitPipes], dv4: &[DenseV4], sbs: &[SpecLayerBank],
+        attn4: &Attn4, hist: &SpecHist, head4: &SpecHead,
+        g: &Gguf, t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32, pos: usize,
+        x0: u32) -> Result<()> {
+        let xs = load_x_ids(g, t_embd, tok_norm, &[x0; SPEC_ROWS], eps)?;
+        let masks: [(&str, u32); 9] = [
+            ("full", 0), ("head-only", A_SPEC_HEAD), ("no-attn", A_ATTN),
+            ("no-experts", A_LOOKUP), ("no-router", A_ROUTER), ("no-pre", A_PRE),
+            ("no-post", A_POST), ("no-ffnpost", A_FFNPOST | A_FFNMIX), ("no-copies", A_COPIES),
+        ];
+        for (name, mask) in masks {
+            ABL.store(mask, std::sync::atomic::Ordering::Relaxed);
+            let mut ms = Vec::new();
+            for k in 0..3 {
+                sp.prepare(gpu, chain, bank, vps, dv4, sbs, attn4, hist, sc, head4, pos, 0, None)?;
+                sp.commit(gpu, &sc.x0h, &xs)?;
+                let (_a, _c, _r, w) = sp.wait(gpu, sc)?;
+                if k > 0 { ms.push(w); }
+            }
+            eprintln!("  breakdown {name:12}: {:.1} ms p50", pct(&ms, 0.5));
+        }
+        ABL.store(0, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }
 
     // ---------------------------------------------------------------- questions
 
@@ -4626,7 +4806,7 @@ fn tail_slots() -> usize {
             let c0 = gpu::COPIES.load(std::sync::atomic::Ordering::Relaxed);
             for s in 0..(n + 2) {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos, tidx, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos, tidx, 2, None, 0)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -4916,7 +5096,7 @@ fn tail_slots() -> usize {
             let mut walls = Vec::new();
             for s in 0..(n + 2) {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos, s, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos, s, 2, None, 0)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -4968,7 +5148,7 @@ fn tail_slots() -> usize {
             let mut walls = Vec::new();
             for s in 0..7usize {
                 let xs = load_x_ids(g, t_embd, tok_norm, &[tok], eps)?;
-                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos + s, s, 2)?;
+                tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, pos + s, s, 2, None, 0)?;
                 tp.commit(gpu, &xs)?;
                 let (_, _, _, _, wall) = tp.wait(gpu)?;
                 if s >= 2 { walls.push(wall); }
@@ -5038,7 +5218,7 @@ fn tail_slots() -> usize {
                 }
                 let li = chain.visits[vi].phys;
                 record_visit(gpu, *cb, chain, &bank.layers[li], &vps[vi], vi, q0, 0, 2,
-                    p_fast, p_comb, attn2, None, None, None);
+                    p_fast, p_comb, attn2, None, None, None, None, 0);
                 unsafe { gpu.device.end_command_buffer(*cb)?; }
             }
             let empty = cbs[n];
@@ -5372,7 +5552,7 @@ fn tail_slots() -> usize {
         doc_ids: &[u32], ctx: usize) -> Result<()> {
         let mut tp = TokPipe::new(gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
         let xs = load_x_ids(g, t_embd, tok_norm, &[doc_ids[ctx - 1]], eps)?;
-        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, ctx, 0, 2)?;
+        tp.prepare(gpu, chain, bank, vps, p_fast, p_comb, attn2, None, None, head, ctx, 0, 2, None, 0)?;
         tp.commit(gpu, &xs)?;
         tp.wait(gpu)?;
         let li = 5usize;
@@ -5906,7 +6086,7 @@ fn tail_slots() -> usize {
                 map_write(&gpu, &x0h, &f32_bytes(&xs))?;
                 let (rec, gpu_ms) = gpu.run_timed(|cmd| {
                     record_token(&gpu, cmd, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
-                        &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode);
+                        &x0h, &idxh, &cnth, &logitsh, 16384, 0, mode, None, 0);
                 })?;
                 let tok = u32::from_le_bytes(map_read(&gpu, &idxh, 4)?.try_into().unwrap());
                 let lg = chain.head.as_ref().unwrap().logits(&gpu)?;
@@ -6132,7 +6312,8 @@ fn tail_slots() -> usize {
             let ids_out = arg_val(&args, "--spec-ids").map(PathBuf::from);
             spec_run(&gpu, &g, t_embd, &tok_norm, eps, &chain, &bank, &vps, &p_fast, &p_comb,
                 &attn2, &head, &questions[0], ctx, n, check, oracle, attn_mode,
-                ids_out.as_deref())?;
+                ids_out.as_deref(), flag(&args, "--spec-stage"),
+                flag(&args, "--spec-breakdown"))?;
             return Ok(());
         }
         if flag(&args, "--bench-mats") {
@@ -6240,7 +6421,7 @@ fn tail_slots() -> usize {
             {
                 let xs = load_x_ids(&g, t_embd, &tok_norm, &[q.ids[0]], eps)?;
                 tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), qd.as_ref(), &head,
-                    base_pos, base_tok, attn_mode)?;
+                    base_pos, base_tok, attn_mode, None, 0)?;
                 if flag(&args, "--count-commands") {
                     use std::sync::atomic::Ordering as CO;
                     eprintln!("count-commands/token (mode {attn_mode}): dispatch {} barrier {} skipped-empty {} copy {}",
@@ -6258,7 +6439,7 @@ fn tail_slots() -> usize {
                 let d2hc_at_step = gpu::d2h_copy();
                 if next < total_steps {
                     tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, sel.as_deref(), qd.as_ref(), &head,
-                        base_pos + next, base_tok + next, attn_mode)?;
+                        base_pos + next, base_tok + next, attn_mode, None, 0)?;
                 }
                 let (argmax, lg, cnt, rec, wall) = tp.wait(&gpu)?;
                 if let (Some(q), Some(f)) = (qd.as_ref(), qd_file.as_mut()) {
