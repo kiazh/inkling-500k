@@ -7619,3 +7619,19 @@ discriminator; the Q/K audit is agent D.
 Agents: A rebasing the worktree-only verify pass onto main with a clean-merge proof; C building
 the real-layout R4 FFN bench (gate R4 >=200 GB/s, outputs equal R1); D auditing the Q/K cap and
 the 500K position path. B's F16 control is committed (2aebba7).
+## Overnight - C corrects the probe: 250 GB/s was the 80 B padded layout, not the 68 B bank [M]
+
+The probe's block cell read **80.0 B per block** (`read_req/windows = 200,540,160/2,506,752`),
+68 B useful: it measured the padded/aligned representation from weight-path.md 4.7, not the
+bank's 68 B/4-byte repack. Its cold 249.9 > hot 103.0 is physically impossible, so **249.9 is
+not admissible** as a bank rate. The real-layout bench (`ffn-r4-bench`, `ffn_r4.comp`) is built
+and CPU-exact: 32,768 rows (all 128 experts), **diffbits 0, max_abs 0.000e0**, and 0 of 192
+query pairs indistinguishable (the R4 queries do not collapse). It reports L68 and L80, GPU and
+host-timed cold/hot, and fails on COLD<HOT or clock disagreement.
+
+If L68 lands ~136 and L80 ~250, the win is the **80 B padded bank** (17.6% more bytes, 1.85x
+bandwidth = 1.57x net), still 4.45 vs 6.75 ms per 0.945 GB/R - the branch to take, not a kernel
+tweak. The 50 arithmetic survives either way; the measured branch sets the bytes.
+
+Queue: srv31 prefill -> 20Q dense QA -> ffn-r4 real bench -> merged verify-pass build ->
+G1 exactness/G2 A-B/G3 64-id/G4 3-seed QA. All serialized; no GPU job overlaps.

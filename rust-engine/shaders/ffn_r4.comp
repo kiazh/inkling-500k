@@ -1,0 +1,289 @@
+#version 450
+//
+// ffn_r4.comp -- the R-row expert GEMV: one IQ2_XXS weight block is read once
+// and multiplied by ROWS_Q independent x vectors.
+//
+// Arithmetic is iq2xxs_gemv_dyn_fast.comp / iq2xxs_gemv_shape28.comp verbatim:
+// per row, per block, per 8-value group, a is accumulated over l in ascending
+// order with the same madd8 tree, db = d * (0.5 + float(q1 >> 28)) * 0.25 as a
+// temporary, acc += db * a, and the per-row reducer sums the 9 block partials
+// in ascending b. ROWS_Q = 1 is therefore bit-identical to the shipped kernel
+// (the bench diffs raw f32 bits); ROWS_Q > 1 reuses the *same loaded words* for
+// the other x vectors, so the weight read is unchanged and the arithmetic is
+// multiplied by ROWS_Q.
+//
+// Shape (the one the wpath probe identified): one 68 B block per thread,
+// WG_THREADS threads per workgroup, NBLK = 9 threads per output row (one per
+// block), ROWS_PER_WG = WG_THREADS / 9 rows per workgroup, grid.y = expert.
+// With WG_THREADS = 128 that is 14 rows/WG (126 of 128 threads active); with
+// 256 it is 28 rows/WG (252 active), which is the shipped kernel's row count.
+//
+// LAYOUT80 is the one place the probe and the bank differ:
+//   LAYOUT80=0  the real bank. Blocks are 68 B apart ([d f16 + 2 B pad][64 B qs],
+//               `build_bank`'s 66->68 repack), so a block base is 4-byte aligned
+//               and the 17 words are read as 17 scalar u32 -- exactly what the
+//               shipped kernel does, and only every 4th block starts on a
+//               16-byte boundary.
+//   LAYOUT80=1  the wpath probe's geometry: each block padded to 80 B, so every
+//               base is 16-byte aligned and the block is 5 aligned uvec4. This
+//               is the layout the probe's 249.9 GB/s cold was measured in, and
+//               it is NOT the bank. The bench builds both buffers from the same
+//               GGUF bytes and reports each, so the delta is measured.
+//
+// All 17 words are loaded before any is consumed (the probe's request shape):
+// a thread holds one whole block in registers, not two words of it.
+//
+// Bindings: 0 weights, 1 codebook (uvec2 g[256]), 2 sign bytes, 3 x rows
+// (vec4, XV = 576 per query), 4 out. Push: n_rows, rows_per_expert, r_stride,
+// n_exp.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+#ifndef ROWS_Q
+#define ROWS_Q 4
+#endif
+#ifndef LAYOUT80
+#define LAYOUT80 0
+#endif
+#ifndef NOX
+#define NOX 0
+#endif
+
+#define NBLK 9
+#define ROWS_PER_WG (WG_THREADS / NBLK)
+#define XV 576 // vec4 per x row = 2304 / 4
+
+layout(local_size_x = WG_THREADS) in;
+
+#if LAYOUT80
+layout(binding = 0) readonly buffer W { uvec4 w4[]; };
+#else
+layout(binding = 0) readonly buffer W { uint w[]; };
+#endif
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 xv[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint rows_per_expert;
+    uint r_stride; // == ROWS_Q, asserted on the host
+    uint n_exp;
+} p;
+
+shared float red[ROWS_Q][WG_THREADS];
+
+// Shipped kernel's byte table lookup.
+uint s8_at(uint i) {
+    return (s[i >> 2u] >> (8u * (i & 3u))) & 0xFFu;
+}
+
+// Shipped kernel's madd8, unchanged.
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+vec4 XA(uint r, uint i) {
+#if NOX
+    // TIMING PROBE ONLY (wrong output): a 1 KB x window instead of the real
+    // per-query row. Used to separate the x path from the weight read.
+    return xv[i & 63u];
+#else
+    return xv[r * uint(XV) + i];
+#endif
+}
+
+#if LAYOUT80
+// 5 aligned uvec4 hold words 0..16 of the block (v4.x is word 16).
+#define WORD0 v0.x
+#define WORD1 v0.y
+#define WORD2 v0.z
+#define WORD3 v0.w
+#define WORD4 v1.x
+#define WORD5 v1.y
+#define WORD6 v1.z
+#define WORD7 v1.w
+#define WORD8 v2.x
+#define WORD9 v2.y
+#define WORD10 v2.z
+#define WORD11 v2.w
+#define WORD12 v3.x
+#define WORD13 v3.y
+#define WORD14 v3.z
+#define WORD15 v3.w
+#define WORD16 v4.x
+#else
+#define WORD0 w0
+#define WORD1 w1
+#define WORD2 w2
+#define WORD3 w3
+#define WORD4 w4
+#define WORD5 w5
+#define WORD6 w6
+#define WORD7 w7
+#define WORD8 w8
+#define WORD9 w9
+#define WORD10 w10
+#define WORD11 w11
+#define WORD12 w12
+#define WORD13 w13
+#define WORD14 w14
+#define WORD15 w15
+#define WORD16 w16
+#endif
+
+// One 8-value group of one block: `ib` is the group index, I0/I1 its two words.
+// Parameter names avoid x/y/z/w so nothing is substituted inside a swizzle.
+#if ROWS_Q == 1
+#define GROUP(ib, I0, I1) { \
+    float db = d * (0.5 + float((I1) >> 28u)) * 0.25; \
+    float a0 = 0.0; \
+    for (uint l = 0u; l < 4u; ++l) { \
+        uint i0 = ((I0) >> (8u * l)) & 0xFFu; \
+        uint s0 = s8_at(((I1) >> (7u * l)) & 127u); \
+        uint xb = b * 64u + (ib) * 8u + l * 2u; \
+        a0 += madd8(g[i0], s0, XA(0u, xb), XA(0u, xb + 1u)); \
+    } \
+    acc0 += db * a0; }
+#elif ROWS_Q == 2
+#define GROUP(ib, I0, I1) { \
+    float db = d * (0.5 + float((I1) >> 28u)) * 0.25; \
+    float a0 = 0.0; \
+    float a1 = 0.0; \
+    for (uint l = 0u; l < 4u; ++l) { \
+        uint i0 = ((I0) >> (8u * l)) & 0xFFu; \
+        uint s0 = s8_at(((I1) >> (7u * l)) & 127u); \
+        uint xb = b * 64u + (ib) * 8u + l * 2u; \
+        a0 += madd8(g[i0], s0, XA(0u, xb), XA(0u, xb + 1u)); \
+        a1 += madd8(g[i0], s0, XA(1u, xb), XA(1u, xb + 1u)); \
+    } \
+    acc0 += db * a0; \
+    acc1 += db * a1; }
+#else
+#define GROUP(ib, I0, I1) { \
+    float db = d * (0.5 + float((I1) >> 28u)) * 0.25; \
+    float a0 = 0.0; \
+    float a1 = 0.0; \
+    float a2 = 0.0; \
+    float a3 = 0.0; \
+    for (uint l = 0u; l < 4u; ++l) { \
+        uint i0 = ((I0) >> (8u * l)) & 0xFFu; \
+        uint s0 = s8_at(((I1) >> (7u * l)) & 127u); \
+        uint xb = b * 64u + (ib) * 8u + l * 2u; \
+        a0 += madd8(g[i0], s0, XA(0u, xb), XA(0u, xb + 1u)); \
+        a1 += madd8(g[i0], s0, XA(1u, xb), XA(1u, xb + 1u)); \
+        a2 += madd8(g[i0], s0, XA(2u, xb), XA(2u, xb + 1u)); \
+        a3 += madd8(g[i0], s0, XA(3u, xb), XA(3u, xb + 1u)); \
+    } \
+    acc0 += db * a0; \
+    acc1 += db * a1; \
+    acc2 += db * a2; \
+    acc3 += db * a3; }
+#endif
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint row_l = tid / uint(NBLK);
+    uint b = tid - row_l * uint(NBLK);
+    uint row = gl_WorkGroupID.x * uint(ROWS_PER_WG) + row_l;
+    uint e = gl_WorkGroupID.y;
+    bool act = (tid < uint(ROWS_PER_WG) * uint(NBLK)) && (row < p.n_rows);
+
+    float acc0 = 0.0;
+#if ROWS_Q > 1
+    float acc1 = 0.0;
+#endif
+#if ROWS_Q > 2
+    float acc2 = 0.0;
+    float acc3 = 0.0;
+#endif
+
+    if (act) {
+        uint blk = (e * p.rows_per_expert + row) * uint(NBLK) + b;
+#if LAYOUT80
+        uint base4 = blk * 5u;
+        uvec4 v0 = w4[base4];
+        uvec4 v1 = w4[base4 + 1u];
+        uvec4 v2 = w4[base4 + 2u];
+        uvec4 v3 = w4[base4 + 3u];
+        uvec4 v4 = w4[base4 + 4u];
+#else
+        uint base = blk * 17u;
+        uint w0 = w[base];
+        uint w1 = w[base + 1u];
+        uint w2 = w[base + 2u];
+        uint w3 = w[base + 3u];
+        uint w4 = w[base + 4u];
+        uint w5 = w[base + 5u];
+        uint w6 = w[base + 6u];
+        uint w7 = w[base + 7u];
+        uint w8 = w[base + 8u];
+        uint w9 = w[base + 9u];
+        uint w10 = w[base + 10u];
+        uint w11 = w[base + 11u];
+        uint w12 = w[base + 12u];
+        uint w13 = w[base + 13u];
+        uint w14 = w[base + 14u];
+        uint w15 = w[base + 15u];
+        uint w16 = w[base + 16u];
+#endif
+        float d = unpackHalf2x16(WORD0).x;
+        GROUP(0u, WORD1, WORD2)
+        GROUP(1u, WORD3, WORD4)
+        GROUP(2u, WORD5, WORD6)
+        GROUP(3u, WORD7, WORD8)
+        GROUP(4u, WORD9, WORD10)
+        GROUP(5u, WORD11, WORD12)
+        GROUP(6u, WORD13, WORD14)
+        GROUP(7u, WORD15, WORD16)
+    }
+
+    red[0][tid] = acc0;
+#if ROWS_Q > 1
+    red[1][tid] = acc1;
+#endif
+#if ROWS_Q > 2
+    red[2][tid] = acc2;
+    red[3][tid] = acc3;
+#endif
+    barrier();
+
+    // Per-row reduction over the 9 blocks in ascending order, as the shipped
+    // kernel's `b == 0` thread does.
+    if (act && b == 0u) {
+        uint rb = row_l * uint(NBLK);
+        uint ybase = (e * uint(ROWS_Q)) * p.n_rows + row;
+        float s0 = 0.0;
+        for (uint k = 0u; k < uint(NBLK); ++k) {
+            s0 += red[0][rb + k];
+        }
+        y[ybase] = s0;
+#if ROWS_Q > 1
+        float s1 = 0.0;
+        for (uint k = 0u; k < uint(NBLK); ++k) {
+            s1 += red[1][rb + k];
+        }
+        y[ybase + p.n_rows] = s1;
+#endif
+#if ROWS_Q > 2
+        float s2 = 0.0;
+        float s3 = 0.0;
+        for (uint k = 0u; k < uint(NBLK); ++k) {
+            s2 += red[2][rb + k];
+            s3 += red[3][rb + k];
+        }
+        y[ybase + 2u * p.n_rows] = s2;
+        y[ybase + 3u * p.n_rows] = s3;
+#endif
+    }
+}

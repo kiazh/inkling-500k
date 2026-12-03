@@ -1,0 +1,3 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+compiled 14 cells -> ..\results\raw\ffn-r4\spv

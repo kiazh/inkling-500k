@@ -1,0 +1,4 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+cpu-check R=1 vs shipped indexing: 32768 rows, diffbits 0, max_abs 0.000e0
+cpu-check query separation: 0 of 192 pairs indistinguishable
