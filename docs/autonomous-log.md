@@ -6086,6 +6086,36 @@ the product binary must be -O2 for the numbers to transfer. The earlier 78 ms
 sustained baseline came from an -O3 binary; the 1 ms delta is within the
 same-binary pair, which is the controlled comparison.
 
+## 00:50 (Dec 3) - the "few times faster Inkling" is software, and one piece is the missing drafter [L]
+
+The operator asked about a new Inkling that is several times faster. It is not
+a new model: it is **Inkling 2 Mini (26.4B MoE, 5.4B active) with faster
+inference software**, three independent releases:
+
+| release | claim | mechanism |
+|---|---|---|
+| Unsloth v0.1.923-beta | "up to **1.9x faster on all GPUs** for decoding" | kernel/quant path |
+| oMLX 0.8.4 | "**LoopCD decoding**", prefill +51-124%, faster decode | loop-aware decode for the 3-pass core |
+| Inco AI **DFlash 2** head | **2.59x** stock mlx-vlm, **1.90x** plain decoding | trained speculative draft for this exact model |
+
+The third is the one that changes our arithmetic. We rejected speculative
+decoding because our prompt-lookup draft accepted 1.46 tokens/pass and no
+trained draft existed. A trained head for this exact model is public
+(`incoai/Inkling-2-Mini-DFlash2`). At a 60-73 ms k=4 pass and 2.5-3 tokens/pass,
+that is **24-41 tok/s** - the first measured-adjacent route past the 2.81 GB
+weight floor.
+
+The engine half is already implemented: `spec-verify` `d945c69` adds the m=4
+pass (rows4 GEMVs, split-K 4-query attention, head rows4, the greedy accept
+loop, and a 7-row history stack for 184 repair targets). It compiles; G1
+(exactness) has not run. The missing kernel is the shared expert union: without
+it the four rows read 4x the expert bytes (2.07 GB vs 0.86) and G2 (<=60 ms
+pass) cannot pass.
+
+We are not "better than everyone else" in absolute tok/s: those numbers are
+16-192 GB GPUs at much shorter context. We are at 500K on a 10 GB card at 2.06
+bits; what we lacked was a trained drafter, and it now exists.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
