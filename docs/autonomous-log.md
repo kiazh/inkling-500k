@@ -7846,3 +7846,14 @@ no q4 slots, so the K9 QA fails with os error 2. The K9 needs the q4 slots copie
   gate is the strict one. The product's 500K checkpoint stays the v2; the default prefill reverts.
 - Next: K9 engine debug (the 1/10) and the v2 16K bug. The V40 dense container remains the other
   quality lever; the dump-gate is necessary but not sufficient.
+## Overnight wake 7 - v2 q4d0s passes the 475K gate; K9 fix1 still 0/10 [M]
+
+Command B (one layer, 475K): the q4d0s kernel is **46,529.9 ms, 2.091 TFLOP/s, cos 1.0000000,
+max_abs 8.20e-8** (gate <=4.17e-7, <=51,000 ms) -> PASS, projection **113.1 min vs 151.7 (1.34x)**
+with the old numerics. The old arm projects 138.9 min (1.09x). The 16K QA (q16d4, 3 seeds) is the
+remaining gate (>=9/10).
+
+The K9 fix1 QA is **0/10** - the agent's first fix did not repair the engine path; the K9 remains
+unshippable. The q4 control is 10/10 on the same prefill; the K9 read/attention is the fault.
+
+The 500K comparison remains the invalid pair; the old srv30 on k01-k10 at 500K is queued.

@@ -1,0 +1,35 @@
+== CPU selftest (no device) ==
+  segment proof: 924831972 (query,key) pairs, A/B have no future key, A has no in-range bias  PASS
+  16-lane dim map: all 128 dims covered once, cluster sum == full dot (worst 0.0e0)  PASS
+  nibble dot: 16 lanes x 20000 random q4 keys, worst rel err 0.00e0  PASS
+  bias scale fold: worst err 3.23e-8 of the term magnitude  PASS
+  all CPU checks PASS
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+
+GPU: AMD Radeon RX 6700  reps=1 shapes=475k
+synthetic q4 KV in the engine layout; one global layer; causal pairs counted exactly
+
+500K schedule: 12.3 PFLOP of global attention over 31 chunks (8 visits)
+run69 implies 136.5 min of global attention inside a 151.7 min prefill
+
+== shape 475k : q0=475136 n_q=16384 n_keys=491520 (one global layer, 97.31 TFLOP) ==
+  data generated in 0.72 s
+  variant                           BQ         ms   TFLOP/s      GB/s       cos  gate
+  v1-old q4 BQ64                    64    58767.2     1.656      8.09 1.0000000  max_abs=0.00e0 exact-path
+                             -> schedule projection from this shape's rate: attention 123.7 min, prefill 138.9 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 138.9 min (1.09x vs 151.7)
+  v2 q4 bk64 deq0 serial-bias        64    46637.4     2.086     10.19 1.0000000  max_abs=8.20e-8
+                             -> schedule projection from this shape's rate: attention 98.2 min, prefill 113.4 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 113.4 min (1.34x vs 151.7)
+  v2 q2 deq1 vfold k2               32    54776.6     1.776     17.35 1.0000000  max_abs=4.94e-5
+                             -> schedule projection from this shape's rate: attention 115.3 min, prefill 130.5 min
+                             -> PROJECTION (run69-relative, 475K rate): prefill 130.5 min (1.16x vs 151.7)
+  best: v2 q4 bk64 deq0 serial-bias at 2.086 TFLOP/s
+
+No end-to-end prefill and no tok/s claim: this is one layer's attention.
+The prefill projection charges the measured non-attention minutes unchanged.
