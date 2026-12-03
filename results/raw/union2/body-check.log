@@ -1,0 +1,12 @@
+gu16 madd8: IDENTICAL (DIAG_* probes excluded)
+gu16 group2: IDENTICAL (DIAG_* probes excluded)
+gu17 madd8: IDENTICAL (DIAG_* probes excluded)
+gu17 group2: IDENTICAL (DIAG_* probes excluded)
+gu22 madd8: IDENTICAL (DIAG_* probes excluded)
+gu22 group2: IDENTICAL (DIAG_* probes excluded)
+gu19 dot8: IDENTICAL (DIAG_* probes excluded)
+gu19 sum8: IDENTICAL (DIAG_* probes excluded)
+dn40 ue4m3: IDENTICAL (DIAG_* probes excluded)
+dn40 byte_at: IDENTICAL (DIAG_* probes excluded)
+dn40 kv: IDENTICAL (DIAG_* probes excluded)
+RESULT: PASS

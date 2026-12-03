@@ -664,3 +664,19 @@ The dense V 40 B `33233222` pack is bit-exact from the bytes: V-only **3.2515%**
 bins type-check, but is **not applied**. Missing: the per-slot `kv48-<tag>-sNN.v40` fit from the
 f32 capture (only layer 5 has a query dump today). Combined with K9: **97.197 B -> 3.11 GB engine
 stride (-2.01)** or 3.46 GB at the 144 B convention. The 16K QA + 500K token remain the gates.
+
+### Wake 4 addendum - K9 build and the append blocker (M)
+The K9 worktree builds (serve + k9-convert, 0 errors O2), the converter packs the four global 16K
+slots at **97.10 B/key** (K 57.10 + V 40.00; CPU verify Keff mean 0.11), and the 16K checkpoint
+`qa-q16d1-k9` exists. The K9 **append** path is not implemented: answer tokens still append q4 rows
+the K9 attention ignores, so the 16K QA is invalid until it lands. `--fast1` selects the K9 pipe
+(attn_mode 1 only; default mode 2 and SWA stay q4). This is the last step before the first applied
+KV QA.
+
+### Wake 5 - quality is the product blocker (M)
+500K retrieval fails: srv31 (v2) 10Q 0/10, 20Q 1/20, coherent but non-retrieving; srv30 (old) 10Q
+4/10, 20Q 4/20. 16K is 10/10 and the v2 16K K is byte-identical to q16d1, so the failure is at long
+context: q4 KV (5.26%/visit), the v2 prefill at >16K, or the model's retrieval range. A 128K
+prefill + the 16K fixture is the discriminator. The R4 bench failed its validity gate, so the
+probe's 250 GB/s is inadmissible and the bank R4 is unmeasured. union2 (2,504 dispatches, 2.288
+GB/pass) and K9 append (verified, 97.10 B, 16K QA staged) are built; their GPU gates are queued.

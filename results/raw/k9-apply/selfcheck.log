@@ -1,0 +1,7 @@
+slot 05: 32768 keys
+  wrote ..\results\raw\k9-ckpt\k9-q16d1-k9-s05
+  diag t0 h0: |z| 2.224 |delta| 1.911 cos 0.943 nd 2.230
+  verify: Kbase mean 0.1499 max 8.7509 | Keff mean 0.1138 max 3.7354 | V mean 0.0854 max 7.4640
+  bits [0, 177, 297, 191, 67, 292]  max at h2 d101 t0  per-head mean [0.1388, 0.136, 0.1516, 0.1414, 0.1407, 0.1738, 0.1389, 0.178]
+  verify: K 57.103 B/key/head, V 40.000 B/key/head, total 97.103
+  self-check: 1024 rows, max|append - converter| 0.00000 K units, max level step 10.1094, norm mismatches 0

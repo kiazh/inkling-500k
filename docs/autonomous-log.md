@@ -7748,3 +7748,34 @@ then the srv30/srv31 500K A/B.
   both bins type-check; **not applied**. Missing artifact: per-slot `kv48-<tag>-sNN.v40` from the
   f32 capture (only layer 5 has a query dump today); the A/B needs the 4 global slots.
 - Combined **K9 57.194 + V40 40.003 = 97.197 B** -> 3.11 GB engine stride (-2.01), 3.46 at 144.
+## Overnight - K9 engine patch builds and packs 16K; the append path is the remaining blocker [M]
+
+- Worktree `C:\Users\kiash\inkling-500k-wt\k9` (branch k9-apply @44ae3a2); `serve-500k.exe` 2.90 MB
+  + `k9-convert.exe` 353 KB, **0 errors** at O2; the three new shaders compile with glslc.
+- Converter packed the four global 32,768-key q16d1 slots (s05/11/17/23); CPU verifier decodes
+  every key from the written file: Kbase mean 0.15 -> **Keff mean 0.11** (24% better, max 2.7-4.0),
+  V mean 0.09.
+- Bytes 97.10 B/key/head (K 57.10 + V 40.00); self-contained PCA calibration, so the 5.501
+  query-weighted probe number is **not** claimed for this container.
+- 16K checkpoint `results/raw/qa-q16d1-k9`: 46 hardlinked q4 slots + 4 k9 slots, 315.7 MB. QA
+  command staged (3 seeds, gate >=9/10), not run.
+- **Blocker:** the K9 read path builds, but the K9 **append** path is missing; answer tokens still
+  append q4 rows the K9 attention ignores, so the QA is invalid until `k9_append.comp` (or a CPU
+  pack fallback) lands. `--fast1` is required: K9 replaces attn_mode 1 only; the default score-plane
+  mode 2 and the SWA layers stay q4.
+## Overnight wake 5 - the 500K failure is retrieval, and the fresh v2 prefill is worse [M]
+
+- `srv31` (fresh v2 prefill): **10Q 0/10, 20Q 1/20**. The answers are coherent but say the fact is
+  not present - a **retrieval failure**, not the looping seen on srv30.
+- `srv30` (four-day-old old prefill): **10Q 4/10, 20Q 4/20**. The v2 prefill is worse, not better.
+- The v2 16K K rows are byte-identical to q16d1 (the v3-16k check) and 16K is 10/10; the 16K ctx
+  cannot be loaded from a 500K checkpoint (path error), but the first-chunk equivalence is proven.
+- R4 weight bench **failed its own validity gate** (cold faster than hot everywhere): R4 L68 23.1-23.2
+  GB/s, R1 L68 82.7, L80 R4 23.3; the probe's 250/1198 stays inadmissible, and the real R4 rate is
+  unmeasured, not proven.
+- union2 builds clean: **3,560 -> 2,504 dispatches**, 2.288 GB/pass (-1.76), per-query bodies
+  identical; the GPU exactness gate (`--spec-exact 256`, `--expert-union-diff`) is queued.
+- K9 append implemented and verified: `max |append - converter| = 0.0` K units, 0 norm mismatches;
+  16K checkpoint packed at 97.10 B; the 16K QA is staged (3 seeds, >=9/10).
+- A 128K prefill + the same 16K-fixture questions is running: the discriminator between context,
+  q4 KV and the v2 prefill.

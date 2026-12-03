@@ -1,0 +1,4 @@
+first group: current 3.833 GB, union 2.071 GB, per-visit dist [20, 20, 21, 22, 24, 22, 16, 17, 17, 17, 16, 20, 17, 16, 17, 16, 17, 13, 19, 16, 15, 17, 14, 17, 16, 17, 18, 16, 17, 15, 17, 17, 13, 18, 13, 16, 15, 18, 20, 17, 15, 14, 16, 19, 20, 20, 20, 23]
+mean over 318 groups: current 3.833 GB, union 2.288 GB, ratio 0.597, dist mean 19.29
+per-visit dispatch: current 28, union 6
+pass dispatch today 3560 (M exact4b.log:358); union saves 1056 -> 2504
