@@ -1,0 +1,750 @@
+#version 450
+//
+// wpath_mlp.comp -- the cold weight-read probe for the FFN weight path.
+// Matrix, gate and run command: docs/wpath-mlp.md. Harness: src/bin/wpath-probe.rs.
+//
+// ONE template, every cell of the matrix. The four axes are compile-time so that
+// all the loads one thread issues in an iteration are live in registers at the
+// same time -- that is the memory-level-parallelism (MLP) test. glslc -O does
+// NOT unroll a constant-bound GLSL loop: the first draft of this file compiled
+// to `%_ptr_Function__arr__arr_v4uint...` plus one rolled body, i.e. the array
+// went to scratch and the in-flight window was 16 B whatever STREAMS said. So
+// every slot below is written out explicitly and compiled in only when SLOTS
+// reaches it; docs/wpath-mlp.md 1.2 records the per-cell OpLoad/OpFAdd counts.
+//
+//   STREAMS      independent windows in flight per thread   1 / 2 / 4 / 8
+//   BYTES        bytes per stream-iteration (window)        32 / 64 / 128
+//   WG_THREADS   threads per workgroup                      128 / 256 / 512
+//   ROWS         x-rows served by one loaded window         1 / 2 / 4
+//   MODE_BLOCK   1 = the window is one real 68 B IQ2_XXS block (5 uvec4, 80 B
+//                requested, 1.18x over-read) instead of BYTES contiguous bytes
+//   DEP_GATHER   1 = restore the codebook-gather chain (cold-neutral per
+//                weight-path.md 4.3, 2.4x hot); 0 = the MLP-only kernel
+//
+// SLOTS = STREAMS * (BYTES/16), or STREAMS * 5 for MODE_BLOCK. 64 slots = 1 KB
+// in flight per thread = 256 VGPRs, the hardware maximum; a cell at 64 slots is
+// the physical end of this axis and is expected to spill (the probe says so).
+//
+// The arithmetic is `madd8` from iq2xxs_gemv_dyn_fast.comp verbatim: 8 weight
+// magnitudes, an 8-bit sign mask, 8 f32 multiply-adds, the same reduction tree.
+// The per-block f16 scale `d` is not applied (one unpack + one multiply per
+// 68 B against 80 multiply-adds, <1.5% of the ALU); every cell prints its own
+// FMA/byte so no reader has to take that on trust.
+//
+// Build (the probe runs exactly this per cell):
+//   glslc --target-env=vulkan1.3 -O -DSTREAMS=4 -DBYTES=64 -DWG_THREADS=256
+//         -DROWS=2 -DMODE_BLOCK=0 -DDEP_GATHER=0 -o out.spv shaders/wpath_mlp.comp
+//
+// All macros are plain integers because `#if` cannot evaluate a `u` suffix.
+// Bindings: 0 weights (uvec4), 1 x rows, 2 out, 3 codebook (declared for parity
+// with the shipped kernel; unused), 4 sign bytes.
+// Push: nt, iters, n_win, row_stride.
+
+#ifndef WG_THREADS
+#define WG_THREADS 256
+#endif
+#ifndef STREAMS
+#define STREAMS 1
+#endif
+#ifndef BYTES
+#define BYTES 64
+#endif
+#ifndef ROWS
+#define ROWS 1
+#endif
+#ifndef MODE_BLOCK
+#define MODE_BLOCK 0
+#endif
+#ifndef DEP_GATHER
+#define DEP_GATHER 0
+#endif
+
+// uvec4 requests per window: BYTES/16 for a stream, 5 for one 68 B block.
+#if MODE_BLOCK
+#define NU 5
+#else
+#define NU (BYTES / 16)
+#endif
+#define SLOTS (STREAMS * NU)
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W  { uvec4 w4[]; };
+layout(binding = 1) readonly buffer X  { vec4  xv[]; };
+layout(binding = 2) writeonly buffer Y { float y[];  };
+layout(binding = 3) readonly buffer G  { uvec2 gr[]; };
+layout(binding = 4) readonly buffer SG { uvec4 sgn[]; };
+
+layout(push_constant) uniform PC {
+    uint nt;          // total threads in the grid
+    uint iters;       // windows per thread per stream
+    uint n_win;       // windows in the buffer (host-side report only)
+    uint row_stride;  // vec4 stride of one x row (1024; x is 4096 vec4 = 64 KB)
+} p;
+
+// 256-entry sign table, one byte per index, 256 B total, L1-resident.
+uint sbyte(uint i) {
+    return (sgn[(i & 255u) >> 4u][(i >> 2u) & 3u] >> (8u * (i & 3u))) & 0xFFu;
+}
+
+// Shipped kernel's madd8, unchanged.
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+uint mask_a(uvec4 t, uint k) {
+#if DEP_GATHER
+    // dependent: the table index is the weight byte itself.
+    return sbyte(t.x & 0xFFu);
+#else
+    // independent: uniform index, same 8-bit sign value, no chain to the weight.
+    return sbyte(k);
+#endif
+}
+
+uint mask_b(uvec4 t, uint k) {
+#if DEP_GATHER
+    return sbyte(t.z & 0xFFu);
+#else
+    return sbyte(k + 4u);
+#endif
+}
+
+// One x-row of 8 multiply-adds against one uvec4 of weights.
+// NOTE the parameter names: a parameter called `w` would be textually substituted
+// inside `tv.w` (a member access is three tokens), which is a real bug the first
+// draft had -- keep every parameter name out of the .xyzw set.
+#define ROW(rr, ac, tv, fw, kk) { \
+    uint xi = (rr) * p.row_stride + ((fw) + (kk) + (rr)) % 64u; \
+    vec4 x0 = xv[xi]; \
+    vec4 x1 = xv[xi + 1u]; \
+    ac += madd8(uvec2(tv.x, tv.y), mask_a(tv, (kk) * 8u + (rr)), x0, x1); \
+    ac += madd8(uvec2(tv.z, tv.w), mask_b(tv, (kk) * 8u + (rr)), x0, x1); }
+
+#if ROWS == 1
+#define ALL_ROWS(tv, fw, kk) ROW(0, acc0, tv, fw, kk)
+#elif ROWS == 2
+#define ALL_ROWS(tv, fw, kk) ROW(0, acc0, tv, fw, kk) ROW(1u, acc1, tv, fw, kk)
+#else
+#define ALL_ROWS(tv, fw, kk) ROW(0, acc0, tv, fw, kk) ROW(1u, acc1, tv, fw, kk) \
+                             ROW(2u, acc2, tv, fw, kk) ROW(3u, acc3, tv, fw, kk)
+#endif
+
+// uvec4 index of slot k: stream (k/NU), request (k%NU), at (gt, it).
+#define PITCH (p.nt * uint(NU))
+#define STEP (uint(STREAMS) * PITCH)
+#define KOFF(k) (uint((k) / NU) * PITCH + uint((k) % NU))
+
+void main() {
+    uint gt = gl_WorkGroupID.x * uint(WG_THREADS) + gl_LocalInvocationID.x;
+    uint base = gt * uint(NU);
+    float acc0 = 0.0;
+#if ROWS > 1
+    float acc1 = 0.0;
+#endif
+#if ROWS > 2
+    float acc2 = 0.0;
+    float acc3 = 0.0;
+#endif
+
+#if SLOTS > 0
+    uvec4 v0;
+#endif
+#if SLOTS > 1
+    uvec4 v1;
+#endif
+#if SLOTS > 2
+    uvec4 v2;
+#endif
+#if SLOTS > 3
+    uvec4 v3;
+#endif
+#if SLOTS > 4
+    uvec4 v4;
+#endif
+#if SLOTS > 5
+    uvec4 v5;
+#endif
+#if SLOTS > 6
+    uvec4 v6;
+#endif
+#if SLOTS > 7
+    uvec4 v7;
+#endif
+#if SLOTS > 8
+    uvec4 v8;
+#endif
+#if SLOTS > 9
+    uvec4 v9;
+#endif
+#if SLOTS > 10
+    uvec4 v10;
+#endif
+#if SLOTS > 11
+    uvec4 v11;
+#endif
+#if SLOTS > 12
+    uvec4 v12;
+#endif
+#if SLOTS > 13
+    uvec4 v13;
+#endif
+#if SLOTS > 14
+    uvec4 v14;
+#endif
+#if SLOTS > 15
+    uvec4 v15;
+#endif
+#if SLOTS > 16
+    uvec4 v16;
+#endif
+#if SLOTS > 17
+    uvec4 v17;
+#endif
+#if SLOTS > 18
+    uvec4 v18;
+#endif
+#if SLOTS > 19
+    uvec4 v19;
+#endif
+#if SLOTS > 20
+    uvec4 v20;
+#endif
+#if SLOTS > 21
+    uvec4 v21;
+#endif
+#if SLOTS > 22
+    uvec4 v22;
+#endif
+#if SLOTS > 23
+    uvec4 v23;
+#endif
+#if SLOTS > 24
+    uvec4 v24;
+#endif
+#if SLOTS > 25
+    uvec4 v25;
+#endif
+#if SLOTS > 26
+    uvec4 v26;
+#endif
+#if SLOTS > 27
+    uvec4 v27;
+#endif
+#if SLOTS > 28
+    uvec4 v28;
+#endif
+#if SLOTS > 29
+    uvec4 v29;
+#endif
+#if SLOTS > 30
+    uvec4 v30;
+#endif
+#if SLOTS > 31
+    uvec4 v31;
+#endif
+#if SLOTS > 32
+    uvec4 v32;
+#endif
+#if SLOTS > 33
+    uvec4 v33;
+#endif
+#if SLOTS > 34
+    uvec4 v34;
+#endif
+#if SLOTS > 35
+    uvec4 v35;
+#endif
+#if SLOTS > 36
+    uvec4 v36;
+#endif
+#if SLOTS > 37
+    uvec4 v37;
+#endif
+#if SLOTS > 38
+    uvec4 v38;
+#endif
+#if SLOTS > 39
+    uvec4 v39;
+#endif
+#if SLOTS > 40
+    uvec4 v40;
+#endif
+#if SLOTS > 41
+    uvec4 v41;
+#endif
+#if SLOTS > 42
+    uvec4 v42;
+#endif
+#if SLOTS > 43
+    uvec4 v43;
+#endif
+#if SLOTS > 44
+    uvec4 v44;
+#endif
+#if SLOTS > 45
+    uvec4 v45;
+#endif
+#if SLOTS > 46
+    uvec4 v46;
+#endif
+#if SLOTS > 47
+    uvec4 v47;
+#endif
+#if SLOTS > 48
+    uvec4 v48;
+#endif
+#if SLOTS > 49
+    uvec4 v49;
+#endif
+#if SLOTS > 50
+    uvec4 v50;
+#endif
+#if SLOTS > 51
+    uvec4 v51;
+#endif
+#if SLOTS > 52
+    uvec4 v52;
+#endif
+#if SLOTS > 53
+    uvec4 v53;
+#endif
+#if SLOTS > 54
+    uvec4 v54;
+#endif
+#if SLOTS > 55
+    uvec4 v55;
+#endif
+#if SLOTS > 56
+    uvec4 v56;
+#endif
+#if SLOTS > 57
+    uvec4 v57;
+#endif
+#if SLOTS > 58
+    uvec4 v58;
+#endif
+#if SLOTS > 59
+    uvec4 v59;
+#endif
+#if SLOTS > 60
+    uvec4 v60;
+#endif
+#if SLOTS > 61
+    uvec4 v61;
+#endif
+#if SLOTS > 62
+    uvec4 v62;
+#endif
+#if SLOTS > 63
+    uvec4 v63;
+#endif
+
+    for (uint it = 0u; it < p.iters; ++it) {
+        // ---- issue: every load of this iteration, before any is consumed.
+#if SLOTS > 0
+        v0 = w4[base + it * STEP + KOFF(0)];
+#endif
+#if SLOTS > 1
+        v1 = w4[base + it * STEP + KOFF(1)];
+#endif
+#if SLOTS > 2
+        v2 = w4[base + it * STEP + KOFF(2)];
+#endif
+#if SLOTS > 3
+        v3 = w4[base + it * STEP + KOFF(3)];
+#endif
+#if SLOTS > 4
+        v4 = w4[base + it * STEP + KOFF(4)];
+#endif
+#if SLOTS > 5
+        v5 = w4[base + it * STEP + KOFF(5)];
+#endif
+#if SLOTS > 6
+        v6 = w4[base + it * STEP + KOFF(6)];
+#endif
+#if SLOTS > 7
+        v7 = w4[base + it * STEP + KOFF(7)];
+#endif
+#if SLOTS > 8
+        v8 = w4[base + it * STEP + KOFF(8)];
+#endif
+#if SLOTS > 9
+        v9 = w4[base + it * STEP + KOFF(9)];
+#endif
+#if SLOTS > 10
+        v10 = w4[base + it * STEP + KOFF(10)];
+#endif
+#if SLOTS > 11
+        v11 = w4[base + it * STEP + KOFF(11)];
+#endif
+#if SLOTS > 12
+        v12 = w4[base + it * STEP + KOFF(12)];
+#endif
+#if SLOTS > 13
+        v13 = w4[base + it * STEP + KOFF(13)];
+#endif
+#if SLOTS > 14
+        v14 = w4[base + it * STEP + KOFF(14)];
+#endif
+#if SLOTS > 15
+        v15 = w4[base + it * STEP + KOFF(15)];
+#endif
+#if SLOTS > 16
+        v16 = w4[base + it * STEP + KOFF(16)];
+#endif
+#if SLOTS > 17
+        v17 = w4[base + it * STEP + KOFF(17)];
+#endif
+#if SLOTS > 18
+        v18 = w4[base + it * STEP + KOFF(18)];
+#endif
+#if SLOTS > 19
+        v19 = w4[base + it * STEP + KOFF(19)];
+#endif
+#if SLOTS > 20
+        v20 = w4[base + it * STEP + KOFF(20)];
+#endif
+#if SLOTS > 21
+        v21 = w4[base + it * STEP + KOFF(21)];
+#endif
+#if SLOTS > 22
+        v22 = w4[base + it * STEP + KOFF(22)];
+#endif
+#if SLOTS > 23
+        v23 = w4[base + it * STEP + KOFF(23)];
+#endif
+#if SLOTS > 24
+        v24 = w4[base + it * STEP + KOFF(24)];
+#endif
+#if SLOTS > 25
+        v25 = w4[base + it * STEP + KOFF(25)];
+#endif
+#if SLOTS > 26
+        v26 = w4[base + it * STEP + KOFF(26)];
+#endif
+#if SLOTS > 27
+        v27 = w4[base + it * STEP + KOFF(27)];
+#endif
+#if SLOTS > 28
+        v28 = w4[base + it * STEP + KOFF(28)];
+#endif
+#if SLOTS > 29
+        v29 = w4[base + it * STEP + KOFF(29)];
+#endif
+#if SLOTS > 30
+        v30 = w4[base + it * STEP + KOFF(30)];
+#endif
+#if SLOTS > 31
+        v31 = w4[base + it * STEP + KOFF(31)];
+#endif
+#if SLOTS > 32
+        v32 = w4[base + it * STEP + KOFF(32)];
+#endif
+#if SLOTS > 33
+        v33 = w4[base + it * STEP + KOFF(33)];
+#endif
+#if SLOTS > 34
+        v34 = w4[base + it * STEP + KOFF(34)];
+#endif
+#if SLOTS > 35
+        v35 = w4[base + it * STEP + KOFF(35)];
+#endif
+#if SLOTS > 36
+        v36 = w4[base + it * STEP + KOFF(36)];
+#endif
+#if SLOTS > 37
+        v37 = w4[base + it * STEP + KOFF(37)];
+#endif
+#if SLOTS > 38
+        v38 = w4[base + it * STEP + KOFF(38)];
+#endif
+#if SLOTS > 39
+        v39 = w4[base + it * STEP + KOFF(39)];
+#endif
+#if SLOTS > 40
+        v40 = w4[base + it * STEP + KOFF(40)];
+#endif
+#if SLOTS > 41
+        v41 = w4[base + it * STEP + KOFF(41)];
+#endif
+#if SLOTS > 42
+        v42 = w4[base + it * STEP + KOFF(42)];
+#endif
+#if SLOTS > 43
+        v43 = w4[base + it * STEP + KOFF(43)];
+#endif
+#if SLOTS > 44
+        v44 = w4[base + it * STEP + KOFF(44)];
+#endif
+#if SLOTS > 45
+        v45 = w4[base + it * STEP + KOFF(45)];
+#endif
+#if SLOTS > 46
+        v46 = w4[base + it * STEP + KOFF(46)];
+#endif
+#if SLOTS > 47
+        v47 = w4[base + it * STEP + KOFF(47)];
+#endif
+#if SLOTS > 48
+        v48 = w4[base + it * STEP + KOFF(48)];
+#endif
+#if SLOTS > 49
+        v49 = w4[base + it * STEP + KOFF(49)];
+#endif
+#if SLOTS > 50
+        v50 = w4[base + it * STEP + KOFF(50)];
+#endif
+#if SLOTS > 51
+        v51 = w4[base + it * STEP + KOFF(51)];
+#endif
+#if SLOTS > 52
+        v52 = w4[base + it * STEP + KOFF(52)];
+#endif
+#if SLOTS > 53
+        v53 = w4[base + it * STEP + KOFF(53)];
+#endif
+#if SLOTS > 54
+        v54 = w4[base + it * STEP + KOFF(54)];
+#endif
+#if SLOTS > 55
+        v55 = w4[base + it * STEP + KOFF(55)];
+#endif
+#if SLOTS > 56
+        v56 = w4[base + it * STEP + KOFF(56)];
+#endif
+#if SLOTS > 57
+        v57 = w4[base + it * STEP + KOFF(57)];
+#endif
+#if SLOTS > 58
+        v58 = w4[base + it * STEP + KOFF(58)];
+#endif
+#if SLOTS > 59
+        v59 = w4[base + it * STEP + KOFF(59)];
+#endif
+#if SLOTS > 60
+        v60 = w4[base + it * STEP + KOFF(60)];
+#endif
+#if SLOTS > 61
+        v61 = w4[base + it * STEP + KOFF(61)];
+#endif
+#if SLOTS > 62
+        v62 = w4[base + it * STEP + KOFF(62)];
+#endif
+#if SLOTS > 63
+        v63 = w4[base + it * STEP + KOFF(63)];
+#endif
+        // ---- consume: ROWS x-rows per loaded window.
+#if SLOTS > 0
+        ALL_ROWS(v0, (base + it * STEP + KOFF(0)) / uint(NU), 0)
+#endif
+#if SLOTS > 1
+        ALL_ROWS(v1, (base + it * STEP + KOFF(1)) / uint(NU), 1)
+#endif
+#if SLOTS > 2
+        ALL_ROWS(v2, (base + it * STEP + KOFF(2)) / uint(NU), 2)
+#endif
+#if SLOTS > 3
+        ALL_ROWS(v3, (base + it * STEP + KOFF(3)) / uint(NU), 3)
+#endif
+#if SLOTS > 4
+        ALL_ROWS(v4, (base + it * STEP + KOFF(4)) / uint(NU), 4)
+#endif
+#if SLOTS > 5
+        ALL_ROWS(v5, (base + it * STEP + KOFF(5)) / uint(NU), 5)
+#endif
+#if SLOTS > 6
+        ALL_ROWS(v6, (base + it * STEP + KOFF(6)) / uint(NU), 6)
+#endif
+#if SLOTS > 7
+        ALL_ROWS(v7, (base + it * STEP + KOFF(7)) / uint(NU), 7)
+#endif
+#if SLOTS > 8
+        ALL_ROWS(v8, (base + it * STEP + KOFF(8)) / uint(NU), 8)
+#endif
+#if SLOTS > 9
+        ALL_ROWS(v9, (base + it * STEP + KOFF(9)) / uint(NU), 9)
+#endif
+#if SLOTS > 10
+        ALL_ROWS(v10, (base + it * STEP + KOFF(10)) / uint(NU), 10)
+#endif
+#if SLOTS > 11
+        ALL_ROWS(v11, (base + it * STEP + KOFF(11)) / uint(NU), 11)
+#endif
+#if SLOTS > 12
+        ALL_ROWS(v12, (base + it * STEP + KOFF(12)) / uint(NU), 12)
+#endif
+#if SLOTS > 13
+        ALL_ROWS(v13, (base + it * STEP + KOFF(13)) / uint(NU), 13)
+#endif
+#if SLOTS > 14
+        ALL_ROWS(v14, (base + it * STEP + KOFF(14)) / uint(NU), 14)
+#endif
+#if SLOTS > 15
+        ALL_ROWS(v15, (base + it * STEP + KOFF(15)) / uint(NU), 15)
+#endif
+#if SLOTS > 16
+        ALL_ROWS(v16, (base + it * STEP + KOFF(16)) / uint(NU), 16)
+#endif
+#if SLOTS > 17
+        ALL_ROWS(v17, (base + it * STEP + KOFF(17)) / uint(NU), 17)
+#endif
+#if SLOTS > 18
+        ALL_ROWS(v18, (base + it * STEP + KOFF(18)) / uint(NU), 18)
+#endif
+#if SLOTS > 19
+        ALL_ROWS(v19, (base + it * STEP + KOFF(19)) / uint(NU), 19)
+#endif
+#if SLOTS > 20
+        ALL_ROWS(v20, (base + it * STEP + KOFF(20)) / uint(NU), 20)
+#endif
+#if SLOTS > 21
+        ALL_ROWS(v21, (base + it * STEP + KOFF(21)) / uint(NU), 21)
+#endif
+#if SLOTS > 22
+        ALL_ROWS(v22, (base + it * STEP + KOFF(22)) / uint(NU), 22)
+#endif
+#if SLOTS > 23
+        ALL_ROWS(v23, (base + it * STEP + KOFF(23)) / uint(NU), 23)
+#endif
+#if SLOTS > 24
+        ALL_ROWS(v24, (base + it * STEP + KOFF(24)) / uint(NU), 24)
+#endif
+#if SLOTS > 25
+        ALL_ROWS(v25, (base + it * STEP + KOFF(25)) / uint(NU), 25)
+#endif
+#if SLOTS > 26
+        ALL_ROWS(v26, (base + it * STEP + KOFF(26)) / uint(NU), 26)
+#endif
+#if SLOTS > 27
+        ALL_ROWS(v27, (base + it * STEP + KOFF(27)) / uint(NU), 27)
+#endif
+#if SLOTS > 28
+        ALL_ROWS(v28, (base + it * STEP + KOFF(28)) / uint(NU), 28)
+#endif
+#if SLOTS > 29
+        ALL_ROWS(v29, (base + it * STEP + KOFF(29)) / uint(NU), 29)
+#endif
+#if SLOTS > 30
+        ALL_ROWS(v30, (base + it * STEP + KOFF(30)) / uint(NU), 30)
+#endif
+#if SLOTS > 31
+        ALL_ROWS(v31, (base + it * STEP + KOFF(31)) / uint(NU), 31)
+#endif
+#if SLOTS > 32
+        ALL_ROWS(v32, (base + it * STEP + KOFF(32)) / uint(NU), 32)
+#endif
+#if SLOTS > 33
+        ALL_ROWS(v33, (base + it * STEP + KOFF(33)) / uint(NU), 33)
+#endif
+#if SLOTS > 34
+        ALL_ROWS(v34, (base + it * STEP + KOFF(34)) / uint(NU), 34)
+#endif
+#if SLOTS > 35
+        ALL_ROWS(v35, (base + it * STEP + KOFF(35)) / uint(NU), 35)
+#endif
+#if SLOTS > 36
+        ALL_ROWS(v36, (base + it * STEP + KOFF(36)) / uint(NU), 36)
+#endif
+#if SLOTS > 37
+        ALL_ROWS(v37, (base + it * STEP + KOFF(37)) / uint(NU), 37)
+#endif
+#if SLOTS > 38
+        ALL_ROWS(v38, (base + it * STEP + KOFF(38)) / uint(NU), 38)
+#endif
+#if SLOTS > 39
+        ALL_ROWS(v39, (base + it * STEP + KOFF(39)) / uint(NU), 39)
+#endif
+#if SLOTS > 40
+        ALL_ROWS(v40, (base + it * STEP + KOFF(40)) / uint(NU), 40)
+#endif
+#if SLOTS > 41
+        ALL_ROWS(v41, (base + it * STEP + KOFF(41)) / uint(NU), 41)
+#endif
+#if SLOTS > 42
+        ALL_ROWS(v42, (base + it * STEP + KOFF(42)) / uint(NU), 42)
+#endif
+#if SLOTS > 43
+        ALL_ROWS(v43, (base + it * STEP + KOFF(43)) / uint(NU), 43)
+#endif
+#if SLOTS > 44
+        ALL_ROWS(v44, (base + it * STEP + KOFF(44)) / uint(NU), 44)
+#endif
+#if SLOTS > 45
+        ALL_ROWS(v45, (base + it * STEP + KOFF(45)) / uint(NU), 45)
+#endif
+#if SLOTS > 46
+        ALL_ROWS(v46, (base + it * STEP + KOFF(46)) / uint(NU), 46)
+#endif
+#if SLOTS > 47
+        ALL_ROWS(v47, (base + it * STEP + KOFF(47)) / uint(NU), 47)
+#endif
+#if SLOTS > 48
+        ALL_ROWS(v48, (base + it * STEP + KOFF(48)) / uint(NU), 48)
+#endif
+#if SLOTS > 49
+        ALL_ROWS(v49, (base + it * STEP + KOFF(49)) / uint(NU), 49)
+#endif
+#if SLOTS > 50
+        ALL_ROWS(v50, (base + it * STEP + KOFF(50)) / uint(NU), 50)
+#endif
+#if SLOTS > 51
+        ALL_ROWS(v51, (base + it * STEP + KOFF(51)) / uint(NU), 51)
+#endif
+#if SLOTS > 52
+        ALL_ROWS(v52, (base + it * STEP + KOFF(52)) / uint(NU), 52)
+#endif
+#if SLOTS > 53
+        ALL_ROWS(v53, (base + it * STEP + KOFF(53)) / uint(NU), 53)
+#endif
+#if SLOTS > 54
+        ALL_ROWS(v54, (base + it * STEP + KOFF(54)) / uint(NU), 54)
+#endif
+#if SLOTS > 55
+        ALL_ROWS(v55, (base + it * STEP + KOFF(55)) / uint(NU), 55)
+#endif
+#if SLOTS > 56
+        ALL_ROWS(v56, (base + it * STEP + KOFF(56)) / uint(NU), 56)
+#endif
+#if SLOTS > 57
+        ALL_ROWS(v57, (base + it * STEP + KOFF(57)) / uint(NU), 57)
+#endif
+#if SLOTS > 58
+        ALL_ROWS(v58, (base + it * STEP + KOFF(58)) / uint(NU), 58)
+#endif
+#if SLOTS > 59
+        ALL_ROWS(v59, (base + it * STEP + KOFF(59)) / uint(NU), 59)
+#endif
+#if SLOTS > 60
+        ALL_ROWS(v60, (base + it * STEP + KOFF(60)) / uint(NU), 60)
+#endif
+#if SLOTS > 61
+        ALL_ROWS(v61, (base + it * STEP + KOFF(61)) / uint(NU), 61)
+#endif
+#if SLOTS > 62
+        ALL_ROWS(v62, (base + it * STEP + KOFF(62)) / uint(NU), 62)
+#endif
+#if SLOTS > 63
+        ALL_ROWS(v63, (base + it * STEP + KOFF(63)) / uint(NU), 63)
+#endif
+    }
+
+    y[gt * uint(ROWS)] = acc0;
+#if ROWS > 1
+    y[gt * uint(ROWS) + 1u] = acc1;
+#endif
+#if ROWS > 2
+    y[gt * uint(ROWS) + 2u] = acc2;
+    y[gt * uint(ROWS) + 3u] = acc3;
+#endif
+}
+
+

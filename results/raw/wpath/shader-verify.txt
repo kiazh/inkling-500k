@@ -1,0 +1,19 @@
+wpath_mlp.comp verification, 2026-12-03T09:18:23
+glslc: 2026.1
+
+144 cells (stream S{1,2,4,8} x B{32,64,128} x T{128,256,512} x R{1,2,4}; block S x T x R)
+all 144 spawned from the single template with -D; 0 failed.
+
+cell                                size_B  OpLoad  OpFAdd  fn_scratch  slots
+wpath_stream_S1_X32_T256_R1_G0          9580      14      32           0     2
+wpath_stream_S1_X64_T256_R1_G0         17172      24      64           0     4
+wpath_stream_S1_X128_T256_R1_G0        32356      44     128           0     8
+wpath_stream_S2_X64_T256_R1_G0         32436      44     128           0     8
+wpath_stream_S4_X64_T256_R1_G0         63076      84     256           0    16
+wpath_stream_S8_X128_T256_R1_G0       213348     260    1024           0    64
+wpath_stream_S8_X128_T512_R4_G0       604656     645    4096           0    64
+wpath_block_S4_X0_T256_R1_G0           78384     104     320           0    20
+wpath_block_S2_X0_T256_R4_G0          116556     115     640           0    10
+
+fadd == 16 * slots * ROWS in every row (2 madd8 x 8 madds per uvec4, 2 uvec4 per slot): the
+in-flight footprint is exactly slots*16 B, and no cell needed function-scope storage.
