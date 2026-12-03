@@ -7891,3 +7891,17 @@ and the U32 sketch basis; target 5.501% then QA >=9/10.
 V40 confound: the q4 baseline `q4-s1` is **6/10** because it ran with `--fused` (the known 6-8/10
 regression), not the two-pass 10/10. The V40 arm must be compared against the fused baseline or the
 two-pass rerun.
+## Overnight - V40 dense V: 16K tie (22/30 vs 22/30), +5-7 ms slower; the 500K f32 capture is the only remaining gate [M]
+
+- The bring-up found a real stride bug (the pre-replay head stride 16960 vs 41728): the buggy arm
+  1/10, the fixed 6/10. The patch is regenerated (920+/6-); the 4 `.v40` slots (6,312,128 B each)
+  are fitted from `v3-v3-16k-s*.f32`, proven to be q16d3's pre-quant V (cos 1.0).
+- 16K QA `--fused` both arms, 4 seeds: q4 **8/6/6/10 = 30/40**; V40 **6/7/9/6 = 28/40**. Protocol
+  3 seeds: **22/30 vs 22/30** - a tie; the gate is not met (the fused q4 misses it too). The 10/10
+  is reproduced by the two-pass protocol, not the fused.
+- Speed at 16K: V40 **+5-7 ms/token** (p50 128-135 vs 121-124); the 3-decoder x 12-sweep append is
+  ~5 ms. At 500K that cancels most of the 4.5-7.4 ms the 1.278 GB cut buys.
+- 500K not run: no f32 capture for srv30; the post-hoc q4->V40 is 10.2078/25.631/42.347, worse than
+  q4 8.139/21.374/42.990 -> rejected. The 500K container needs a fresh `--v3` capture (~110 min).
+- Next: cut the append (1 decoder x 6 sweeps, +0.25 mean; 8 warps/head; fold R into W_v); re-run
+  `--bench-visits` on a free card; build the 500K container and run the 500K 10Q (q4 6/10).

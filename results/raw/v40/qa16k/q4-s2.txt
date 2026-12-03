@@ -1,0 +1,169 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\v40\ckpt16k` tag `q16d3`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: temp 0.6 top_p 1 seed 0x2 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific question about the Leo Tolstoy War and Peace passage. I need to find who suggested to Prince Vasili thatAnatole should Princess<|end_message|><|message_model|><|content_text|>Prince Andrew BolAndrew bolkonski's wife, Anna Mikhaylovna Drubetskaya (the little old ladyPrincess Drubetskaya) Princess BolkonskBol konskBol Konbolskonnia princess, his only son.
+
+Anna MikMikDruDru dru betdru BetBet Druk dru betdruk beta drukbeta Drucker Franz DruckerFranzDrucka DrukBetaDruck Beta Betadruck
+Prince Vasili vasVasvasVasilVas vasVasaVasil vasovaso Vas ВаВа ваvasvassvasa vasovaisvaaVasevaseVassvasiVasilevase VasakVasa vaskva VaVa vaVaseVAvazovVazH:
+
+Anna MikMikDru Dru betdruk dru beta DruckerFranzDrucka DrukBetaDruck Beta Betadruck
+Prince Princess Bol KonbolKonBolkon kon KON bolkon konKON KON bolkonanVasvas vasVasil vasovaso Vas ВаВа ваvasVasa Vasilevase VasakVasa vaVaseVA vazovVasVa Va vasva.
+
+Anna MikMikDru Dru betdru dru beta DruckerFranzDrucka DrukBetaDruck Beta Betadruck
+Princess Princess Bol KonbolKonBolkon kon KON bolkonanVasvas vasVasil vasovaso Vas ВаВа ваvasVasa Vasilevase VasakVasa vaVaseVA vazovVasVa Va vasva.
+
+Anna MikMikDru Dru betdruk dru beta DruckerFranzDrucka DrukBetaDruck Beta Betadruck
+```
+
+- question 36 tokens, answer 320; TTFT 4302 ms
+- decode 42.80 s = 7.45 tok/s; p50 123 ms, p95 126 ms
+- cache: hits 135013, misses 1691, evictions 1067, cold 4245.32 MB (11.89 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.58 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user asks a specific factual question from the text: "Who fetched the Princess's workbag at Anna Pavlovna's soiree<|end_message|><|message_model|><|content_text|>In this passage, no one is described as literallyfetching the little Princess Bolkonskaya’s worked bag. Rather, after Prince HipHippolyhip hipHip Hip hiphippohipipippoti HiphippHippohipppippiHipippiHPIPHPPIpIpipipp ipipiIpipi
+
+The text says: "Prince Vasili's daughter... came to take her father to the ambassador's entertainment ... Princess Bolkonskaya, known as la femme la plus seduisante de Petersbourg, was also there. She had been married during the previous winter... Prince HipHipHipHippo hiphippohipipippoti HiphippHippohipppippiHipippiHPIPIpIpipipp ipipiIpipi
+
+The little Princess BolkonBolkonskaya princess, who is described as having a work bag with her work in it:
+[Prince Vasili's daughter) Prince "Vas Hip hiphippohipipippoti HiphippHippohipppippiHipippiHPIPIpIpipipp ipipiIpipi
+
+The text says the Princess BolkonBolkonBolk bolbol BolbolboltBoltbolsPrincess princess, who is described as having a work bag with her work in it:
+[Prince Vas hiphippohipipippoti HiphippHippohipppippiHipippiHPIPIpIpipipp ipipiIpipi
+
+The
+```
+
+- question 38 tokens, answer 320; TTFT 4490 ms
+- decode 43.02 s = 7.41 tok/s; p50 124 ms, p95 127 ms
+- cache: hits 135355, misses 2117, evictions 2117, cold 5397.91 MB (15.04 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.58 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+We need answer based on text. Need locate Count Bezukhov dying city. In CHAPTER IV/V? Text: "Bezukhov, a well-<|end_message|><|message_model|><|content_text|>Count Bezik BebeBe be be the 1822 edition of War and Peace by Leo Tolstoy said he was dying in Moscow, Prince Andrew Bolkonski's country estate being Moscow.
+The passage says Count Bezukhov is “dying in Moscow." So the answer is **Moscow
+
+Wait: Need verify exact wording from provided text CHAPTER IV/V? It doesn't include that text except mention 'Count BeBe be... dying in 1822 edition ... Prince Andrew Bolkonski's country estate being Moscow Prince Vasili, Count Bezukhov was a well-known grandee of Catherine's time who now lay dying in Moscow." So answer: Moscow.<|end_message|><|message_model|><|content_text|>Moscow. The text says Count Bezukhov is “laying dying in Moscow.”<|end_message|><|content_model_end_sampling|>
+```
+
+- question 27 tokens, answer 202; TTFT 3210 ms
+- decode 27.16 s = 7.40 tok/s; p50 124 ms, p95 128 ms
+- cache: hits 85870, misses 1682, evictions 1682, cold 4261.50 MB (18.53 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.58 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user asks: "In which city did Anna Pavlovna's opening soiree take place? Anna Pavlovna was a character, and the narrat<|end_message|><|message_model|><|content_text|>Anna Pavlovasno—the little Princess Bolkonskaya's mother-in-law Prince AndrewBolkonski's wife —appears in this scene. The drawing room reception described is set in Petersburg (St. Petersburg): Anna PavlovnaScherer Anna was at Prince Vasili Kuragin’s ball, and the guests arePeters Court society; the phrase "the ambassador's fete" and references to Russia/Europe indicate a St.
+
+The city ofAnna Pavlovas soiree is Petersburg (St. Petersburg) — i .e . Anna PavlovnaScherer' s drawing-room ball in Prince KuraginK VasVasili BolkonskBolkonski's house,Peters Court society: the ambassador’s fete and Moscow/CountBezukhof references make clear that this is St. Petersburg/Russia prince vas Vasili Kvasily BolkBolbolkinsky's drawing room in St. Petersburg (StPetersberg) PrinceVas VasKVasily bolkonskBolkonski' s palace Prince Andrew Bolkotchka AndrewAndrewbolboltsk bolbolton болBolt BOLBOLboBoltAndrew, who is a prince Kvasvas BolbolsBolBolshevikPrince vas Vasili KvasoBoltzmanns’ daughter Helene and Princess AnnaPavlovnaAnna pav PavPavpavPavob Pav
+```
+
+- question 33 tokens, answer 320; TTFT 3897 ms
+- decode 42.84 s = 7.45 tok/s; p50 124 ms, p95 126 ms
+- cache: hits 133855, misses 1697, evictions 1697, cold 4307.36 MB (12.17 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.58 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks: How much did Anatole cost Prince Vasili each year?
+
+Need answer from text. Need locate in given excerpt. In CHAPTER II,<|end_message|><|message_model|><|content_text|>Anatole cost Prince Vasili forty thousand rubles a year (as stated in the passage: “it is how much he costs my father every year... forty thousand rubles a year”).<|end_message|><|content_model_end_sampling|>
+```
+
+- question 29 tokens, answer 76; TTFT 3441 ms
+- decode 10.16 s = 7.38 tok/s; p50 125 ms, p95 128 ms
+- cache: hits 39066, misses 870, evictions 870, cold 2222.57 MB (20.97 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user asks: How old was Pierre when he returned to Moscow from abroad? Need answer based on War and Peace by Leo Tolstoy, likely Pierre Bezuk<|end_message|><|message_model|><|content_text|>In *War and Peace (1805–1812]) the text indicates that Prince Andrew's son HipHippolyte—Pierre BeBebe... I mean, the young man called **Prince Vas Andrew’s companion/Pierre be Pierre prince Vasili? Wait: The user asks specifically “How old was Pierre when he returned to Moscow from abroad?"
+
+I need answer based onWar and Peace. Need recall exact passage. In War War Tolstoy Prince PrinceVas vas vasvasvasVasili Kuragin's son HipHip Hippolyte (Prince Andrew Bolkonski’s ?): "Pierre at the age of ten was sent abroad with an abbe as tutor, and had remained away till he was twenty. When he returned to Moscow his father dismissed the abbe..."
+
+So Pierre returned from abroad at age 20/twenty? Let's verify wording: In chapter Prince Andrew VasVasvasVasili-prince HippolyHipHip hiphiphip Hip hip hihi, and Anna Pavlovna etc. The text says "Pierre at the age of ten was sent abroad with an abbe as tutor, and had remained away till he was twenty. When he returned to Moscow his father dismissed the abbe... Pierre had already been choosing a career for three months ... Prince VasVasvas vasvasVasili's son HipHip hiphiphipp hip
+```
+
+- question 29 tokens, answer 320; TTFT 3427 ms
+- decode 43.04 s = 7.41 tok/s; p50 124 ms, p95 127 ms
+- cache: hits 131906, misses 2110, evictions 2110, cold 5349.72 MB (15.28 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user is asking about the illegitimate son of Count Bezukhov in Leo Tolstoy's War and Peace. I need to find who this character<|end_message|><|message_model|><|content_text|>Based on the context of Anna Pavlovna’s drawing-room conversation Prince Vas Vasili Kuragin, he says that someone has been staying with him for a while (Anatole HipHip hippolyte?). But in the passage you quoted:
+
+Prince Hiphip polyHiphip was described as being "not yet entered either the military or civil service ... illegitimate son of Count Bezukhov." That is Prince Anatole's immediate context, but his father—the man who had been sent abroad to be educated and then came back to Moscow with him —Prince HippolyHiphip hip polyhip? Wait: "the little Princess Bolkonskaya’s husband / the vicVicomte de Mortemart?" No.
+
+Let's reread carefully from your provided text. Anna Pavlovna asks Prince Vasili about his son, and he says of him:
+- HippolyHip hiphip poly hip polypolyhip... no that is not in this passage; the illegitimate Count Bezukhov's son was introduced as "a light-colored knee breeches fashionable at time, a very high ruffled collar ... This young man had not yet entered either the military or civil service. Prince HipHip hip polyhip?"
+
+The user asks: Who was the illegitimate son of Count Bezukhov? In Anna
+```
+
+- question 30 tokens, answer 320; TTFT 3541 ms
+- decode 42.96 s = 7.43 tok/s; p50 124 ms, p95 126 ms
+- cache: hits 132147, misses 2253, evictions 2253, cold 5684.24 MB (16.19 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.59 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+We Princess Andrew Bolkonski's wife is HelLise Meinen, and I need to be careful about what exactly Prince Andrew Bolkonski was referring<|end_message|><|message_model|><|content_text|>Prince AndrewBolskBol bol—sorry, let me answer carefully. The question asks who Prince **Andrew Bolbol Bolkboltsky? No — the little Princess Little princess in the drawing room is Helene Helene? Let's check context.
+
+From Anna Pavlovna: "They say you are off to war, Andrew Bolkonski (Prince VasVasili son HipHiphippoly hip poly HipHipos. Their daughter Prince vas vasvas Vasvask bolBolbol Bolkboltsky had her husband in the drawing room; he was Prince Andrew BolBolbol Bolkbolton Princess Helene... Lise MeMeinen is "Princess little? Wait, Anna Pavlovna said: "That's what I think it will be for you to speak about." She mentioned 'little Princess Little little Bolboltsky she married.
+
+In the text: Prince AndrewBol bol Bol BolkbolBolt Bolkboltsky husband; his wife is Princess Helene VasiliVas vasvasvaso Vasvask bolsa princess? Let's read carefully Anna Pavlovna said "Princess Helene, daughter of your father, who was not in Petersburg.
+
+Wait the text: Prince Andrew Bol bolBolbolBolBolt Bolkbolsboltsky son HipHiphippoly hip polyHip Hipos... The little Princess Littlelittle PrinprincessLittle little Bolboltonski is a Lise Me
+```
+
+- question 28 tokens, answer 320; TTFT 3322 ms
+- decode 43.00 s = 7.42 tok/s; p50 124 ms, p95 126 ms
+- cache: hits 131945, misses 1687, evictions 1687, cold 4251.29 MB (12.18 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.59 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user asks: Who told the story of the Duc d'Enghien at Anna AnnaPavlovna's soiree? Need answer from text.
+
+<|end_message|><|message_model|><|content_text|>The vicomte de MortemVic VicomMortemart, who was present atAnna
+Pavlovna’s reception and explained that Bonaparte had known him duc personally, told the story of Duc d Enghien.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 39 tokens, answer 84; TTFT 4596 ms
+- decode 11.17 s = 7.43 tok/s; p50 124 ms, p95 127 ms
+- cache: hits 45926, misses 922, evictions 922, cold 2330.06 MB (18.79 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.59 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user wants me to summarize the conversation between Prince Andrew and Pierre in Prince Andrew's study.
+
+Let me look at CHAPTER VII carefully:
+
+Prince Hip<|end_message|><|message_model|><|content_text|>In his study, PierrePierre sits on a sofa with an oldCaesar's Commentaries; he is absent-minded, not knowing how to enter or leave the room gracefully. He talks about Buonaparte and war as if it were a choice of ideas rather than politics: the balance of power in Europe perpetual peace could be secured by a great Russia balancing against others, but this seemed chimerical; he warns that BonNapoleon is not to be taken for granted. Prince Andrew asks Pierre how he has decided on whether to guard or diplomatic service and why he wants war. Pierre says the life Petersburg offers him doesn't suit him and that if no one fought only from conviction there would be no wars, but such a state of affairs is impossible; then Prince Andrew tells Prince HipHippolyte/the vicomte story in Russian: the Moscow lady who demands two big footmen for her carriage—her vanity shows how little personal merit matters to those at court. The conversation ends with Pierre Pierre's absent-minded, awkward manner and his discomfort, while Prince Andrew AndrewAndrew is weary of the life Petersburg offers him.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 32 tokens, answer 283; TTFT 3774 ms
+- decode 37.95 s = 7.43 tok/s; p50 124 ms, p95 126 ms
+- cache: hits 119017, misses 1559, evictions 1559, cold 3911.22 MB (12.38 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.59 GB
+

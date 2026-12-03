@@ -724,3 +724,9 @@ Old srv30 at 500K with the 16K fixture: **6/10**, equal to the v2 c30's 6/10. Th
 advantage (the 4/20 was the 20Q fixture) and regresses 16K to 5/10. **The old prefill is the
 product.** The v2's only value is the 1.34x prefill speed via the q4d0s, gated on the s41 fix + the
 16K QA. The 500K gap: 6/10 (16K fixture) / 4/20 (20Q) vs 9/10 and 18/20; the K9/V40 are the levers.
+
+### Wake 7 - V40 measured: tie at 16K, slower, 500K pending (M)
+V40 vs q4 under --fused: 22/30 vs 22/30 (4-seed 28/40 vs 30/40); +5-7 ms/token (append ~5 ms); the
+1.278 GB cut is cancelled at 16K. The 500K needs a fresh --v3 f32 capture (~110 min); the post-hoc
+q4 route is rejected (10.21 vs 8.14). The append cut is the prerequisite; the 500K QA (q4 6/10) is
+the deciding gate. The K9 remains the K-side lever; its calibration is the open item.

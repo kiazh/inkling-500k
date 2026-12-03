@@ -1,0 +1,33 @@
+
+slot 11: results/raw/prefill-chain\v3-v3-16k-s11.f32 nk 16384 maxk 32768 anchor per-key LS
+  kv0 3bit  recon 16.457%  cond(A) 56.14
+  kv1 3bit  recon 15.375%  cond(A) 110.82
+  kv2 2bit  recon 27.900%  cond(A) 620.57
+  kv3 3bit  recon 16.696%  cond(A)  3.17
+  kv4 3bit  recon 10.243%  cond(A)  6.61
+  kv5 2bit  recon 30.148%  cond(A) 12.81
+  kv6 2bit  recon 25.407%  cond(A) 402.22
+  kv7 2bit  recon 30.568%  cond(A) 243.69
+  wrote results/raw/v40/ckpt16k\kv48-q16d3-s11.v40  6312128 B = 16384 rows x 320 B + 192 hdr + tables 1073152 B (6.31 MB)
+
+slot 17: results/raw/prefill-chain\v3-v3-16k-s17.f32 nk 16384 maxk 32768 anchor per-key LS
+  kv0 3bit  recon 15.661%  cond(A) 309.63
+  kv1 3bit  recon 15.407%  cond(A) 263.08
+  kv2 2bit  recon 27.153%  cond(A) 1233.10
+  kv3 3bit  recon 16.017%  cond(A)  5.93
+  kv4 3bit  recon 16.451%  cond(A)  6.23
+  kv5 2bit  recon 25.915%  cond(A) 83.81
+  kv6 2bit  recon 27.710%  cond(A) 28.11
+  kv7 2bit  recon 18.979%  cond(A) 16.33
+  wrote results/raw/v40/ckpt16k\kv48-q16d3-s17.v40  6312128 B = 16384 rows x 320 B + 192 hdr + tables 1073152 B (6.31 MB)
+
+slot 23: results/raw/prefill-chain\v3-v3-16k-s23.f32 nk 16384 maxk 32768 anchor per-key LS
+  kv0 3bit  recon 16.473%  cond(A)  1.52
+  kv1 3bit  recon 15.037%  cond(A)  1.98
+  kv2 2bit  recon 28.833%  cond(A)  2.06
+  kv3 3bit  recon 13.988%  cond(A)  1.79
+  kv4 3bit  recon 13.142%  cond(A)  2.90
+  kv5 2bit  recon 24.319%  cond(A)  2.41
+  kv6 2bit  recon 27.653%  cond(A)  2.14
+  kv7 2bit  recon 24.796%  cond(A)  2.99
+  wrote results/raw/v40/ckpt16k\kv48-q16d3-s23.v40  6312128 B = 16384 rows x 320 B + 192 hdr + tables 1073152 B (6.31 MB)

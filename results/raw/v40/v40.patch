@@ -1,3 +1,630 @@
+diff --git a/rust-engine/shaders/attn_fused4_v40.comp b/rust-engine/shaders/attn_fused4_v40.comp
+new file mode 100644
+index 0000000..78f6e4a
+--- /dev/null
++++ b/rust-engine/shaders/attn_fused4_v40.comp
+@@ -0,0 +1,285 @@
++#version 450
++#extension GL_KHR_shader_subgroup_basic : require
++#extension GL_EXT_control_flow_attributes : require
++#extension GL_KHR_shader_subgroup_arithmetic : require
++
++// Flash-decode attention (V40).  Identical to attn_fused4.comp except the V
++// phase, which decodes the dense bit-plane container of docs/v40-container.md:
++//
++//   per KV head: stride 12 u32 (3 bit) or 8 u32 (2 bit); plane k at +4k
++//   bit d of plane k = bit k of dim d's code; code -> per-channel f16 level
++//
++// Binding 7 is the per-layer V40 side buffer:
++//   words 0..15   voff[8], stride[8]                 (u32 index of row 0)
++//   16 + h*41728  R 8192 | lv 512 | b_final 64 | A_final 8192 | r1 8256 | r2 8256 | r3 8256
++//
++// The two dims of a lane (dim0 = 2*lane, dim0+1) are adjacent bits of the same
++// 32-bit word, so a row costs 3 loads (3 bit) / 2 loads (2 bit) per lane and no
++// code straddles a word.  The LUT for both channels is hoisted out of the key
++// loop; 16 registers per invocation.
++layout(local_size_x = 256) in;
++
++layout(binding = 0) readonly buffer Q { float q[]; };
++layout(binding = 1) readonly buffer K { uint k[]; };
++layout(binding = 2) readonly buffer V { uint v[]; };
++layout(binding = 3) readonly buffer R { float r[]; };
++layout(binding = 4) readonly buffer RB { float rb[]; };
++layout(binding = 5) writeonly buffer A { float acc[]; };
++layout(binding = 6) writeonly buffer C { float cst[]; };
++layout(binding = 7) readonly buffer S { uint sd[]; };
++
++layout(push_constant) uniform Pc {
++    uint n_keys;
++    uint max_keys;
++    uint n_kv_heads;
++    uint hd;
++    uint extent;
++    uint chunk_keys;
++    uint n_chunks;
++    float scale;
++    float tau;
++    uint query_pos;
++    uint mode; // 0 full, 1 skip V phase, 2 skip dot (bench only)
++} p;
++
++const uint BLK = 128u;   // keys per inner block, per KV head group
++const uint NQ = 64u;     // threads per KV head
++
++shared float qs[4u * 3u * 128u];
++shared float wsh[4u * BLK * 3u];
++shared float smax[4u * 3u * 4u]; // per KV group, per head, per subgroup
++shared float ssum[4u * 3u * 4u];
++
++float lv_a[8];
++float lv_b[8];
++
++float sel8_a(uint c) {
++    return (c == 7u) ? lv_a[7] : (c == 6u) ? lv_a[6] : (c == 5u) ? lv_a[5]
++         : (c == 4u) ? lv_a[4] : (c == 3u) ? lv_a[3] : (c == 2u) ? lv_a[2]
++         : (c == 1u) ? lv_a[1] : lv_a[0];
++}
++float sel8_b(uint c) {
++    return (c == 7u) ? lv_b[7] : (c == 6u) ? lv_b[6] : (c == 5u) ? lv_b[5]
++         : (c == 4u) ? lv_b[4] : (c == 3u) ? lv_b[3] : (c == 2u) ? lv_b[2]
++         : (c == 1u) ? lv_b[1] : lv_b[0];
++}
++
++void dot3(uint kv, uint gq, uint key, out float s0, out float s1, out float s2) {
++    uint qo = gq * 384u;
++    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
++    uint base = (kv * p.max_keys + key) * 20u;
++    for (uint b = 0u; b < 4u; ++b) {
++        uint o = base + b * 5u;
++        uint w0 = k[o], w1 = k[o + 1u], w2 = k[o + 2u], w3 = k[o + 3u], w4 = k[o + 4u];
++        float d = unpackHalf2x16(w0).x;
++        for (uint j = 0u; j < 16u; ++j) {
++            uint byte;
++            if (j < 2u) { byte = (w0 >> (16u + 8u * j)) & 0xFFu; }
++            else if (j < 6u) { byte = (w1 >> (8u * (j - 2u))) & 0xFFu; }
++            else if (j < 10u) { byte = (w2 >> (8u * (j - 6u))) & 0xFFu; }
++            else if (j < 14u) { byte = (w3 >> (8u * (j - 10u))) & 0xFFu; }
++            else { byte = (w4 >> (8u * (j - 14u))) & 0xFFu; }
++            float vlo = d * float(int(byte & 15u) - 8);
++            float vhi = d * float(int(byte >> 4u) - 8);
++            uint qi = b * 32u + j;
++            a0 += qs[qo + qi] * vlo + qs[qo + qi + 16u] * vhi;
++            a1 += qs[qo + 128u + qi] * vlo + qs[qo + 128u + qi + 16u] * vhi;
++            a2 += qs[qo + 256u + qi] * vlo + qs[qo + 256u + qi + 16u] * vhi;
++        }
++    }
++    uint dd = p.query_pos - key;
++    float b0 = 0.0, b1 = 0.0, b2 = 0.0;
++    if (dd < p.extent) {
++        uint ro = (kv * 3u) * 16u;
++        for (uint j = 0u; j < 16u; ++j) {
++            float bb = rb[16u * dd + j];
++            b0 += bb * r[ro + j];
++            b1 += bb * r[ro + 16u + j];
++            b2 += bb * r[ro + 32u + j];
++        }
++    }
++    s0 = (a0 * p.scale + b0) * p.tau;
++    s1 = (a1 * p.scale + b1) * p.tau;
++    s2 = (a2 * p.scale + b2) * p.tau;
++}
++
++/// Code of dim d (bit b0) and d+1 (bit b0+1) of one key in the bit-plane row.
++void codes2(uint voff, uint vs, uint key, uint wq, uint b0, uint bits,
++            out uint c0, out uint c1) {
++    uint va = voff + key * vs;
++    uint w0 = v[va + wq];
++    uint w1 = v[va + 4u + wq];
++    c0 = ((w0 >> b0) & 1u) | (((w1 >> b0) & 1u) << 1u);
++    c1 = ((w0 >> (b0 + 1u)) & 1u) | (((w1 >> (b0 + 1u)) & 1u) << 1u);
++    if (bits == 3u) {
++        uint w2 = v[va + 8u + wq];
++        c0 |= ((w2 >> b0) & 1u) << 2u;
++        c1 |= ((w2 >> (b0 + 1u)) & 1u) << 2u;
++    }
++}
++
++void main() {
++    uint tid = gl_LocalInvocationID.x;
++    uint gq = tid / NQ;
++    uint lane = tid % NQ;
++    uint wid = lane / gl_SubgroupSize;
++    uint kv = gl_WorkGroupID.x * 4u + gq;
++    uint chunk = gl_WorkGroupID.y;
++    uint start = chunk * p.chunk_keys;
++    uint end = min(start + p.chunk_keys, p.n_keys);
++    if (start >= end) { return; }
++
++    for (uint i = tid; i < 4u * 3u * 128u; i += 256u) {
++        uint gq_i = i / 384u;
++        uint j = (i / 128u) % 3u;
++        uint d = i % 128u;
++        uint kv_i = gl_WorkGroupID.x * 4u + gq_i;
++        qs[i] = q[(kv_i * 3u + j) * 128u + d];
++    }
++
++    // V40 row geometry and per-channel LUT (2 dims, hoisted out of the loop)
++    uint voff = sd[kv];
++    uint vs = sd[8u + kv];
++    uint bits = (vs == 12u) ? 3u : 2u;
++    uint d0 = lane * 2u;
++    uint wq = d0 >> 5u;
++    uint b0 = d0 & 31u;
++    const uint HEAD_U32 = 41728u;
++    uint lb = 16u + kv * HEAD_U32 + 8192u;
++    uint sa = bits == 3u ? 4u : 2u;
++    uint lo_a = lb + d0 * sa;
++    uint lo_b = lb + (d0 + 1u) * sa;
++    [[unroll]] for (uint k = 0u; k < 4u; ++k) {
++        uint wa = sd[lo_a + k];
++        uint wb = sd[lo_b + k];
++        lv_a[2u * k] = unpackHalf2x16(wa).x;
++        lv_a[2u * k + 1u] = unpackHalf2x16(wa).y;
++        lv_b[2u * k] = unpackHalf2x16(wb).x;
++        lv_b[2u * k + 1u] = unpackHalf2x16(wb).y;
++    }
++
++    uint wbase = gq * (BLK * 3u);
++    uint sbase = gq * 12u;
++
++    for (uint i = tid; i < 4u * 3u * 4u; i += 256u) {
++        smax[i] = -1.0e30;
++        ssum[i] = 0.0;
++    }
++
++    float m0 = -1.0e30, m1 = -1.0e30, m2 = -1.0e30;
++    float l0 = 0.0, l1 = 0.0, l2 = 0.0;
++    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
++    float a3 = 0.0, a4 = 0.0, a5 = 0.0;
++    barrier();
++
++    for (uint k0 = start; k0 < end; k0 += BLK) {
++        uint nblk = min(BLK, end - k0);
++        uint k1 = k0 + lane;
++        uint k2 = k1 + NQ;
++
++        float s00 = -1.0e30, s01 = -1.0e30, s02 = -1.0e30;
++        float s10 = -1.0e30, s11 = -1.0e30, s12 = -1.0e30;
++        if (p.mode != 2u) {
++            if (k1 < end) { dot3(kv, gq, k1, s00, s01, s02); }
++            if (k2 < end) { dot3(kv, gq, k2, s10, s11, s12); }
++        } else {
++            s00 = 0.0; s01 = 0.0; s02 = 0.0;
++            s10 = 0.1; s11 = 0.1; s12 = 0.1;
++        }
++
++        float rm0 = subgroupMax(max(s00, s10));
++        float rm1 = subgroupMax(max(s01, s11));
++        float rm2 = subgroupMax(max(s02, s12));
++        if (gl_SubgroupInvocationID == 0u) {
++            smax[sbase + wid] = rm0;
++            smax[sbase + 4u + wid] = rm1;
++            smax[sbase + 8u + wid] = rm2;
++        }
++        barrier();
++
++        float mb0 = max(max(smax[sbase], smax[sbase + 1u]), max(smax[sbase + 2u], smax[sbase + 3u]));
++        float mb1 = max(max(smax[sbase + 4u], smax[sbase + 5u]), max(smax[sbase + 6u], smax[sbase + 7u]));
++        float mb2 = max(max(smax[sbase + 8u], smax[sbase + 9u]), max(smax[sbase + 10u], smax[sbase + 11u]));
++        float nm0 = max(m0, mb0), nm1 = max(m1, mb1), nm2 = max(m2, mb2);
++        float rs0 = exp(m0 - nm0), rs1 = exp(m1 - nm1), rs2 = exp(m2 - nm2);
++        m0 = nm0; m1 = nm1; m2 = nm2;
++        a0 *= rs0; a1 *= rs1; a2 *= rs2;
++        a3 *= rs0; a4 *= rs1; a5 *= rs2;
++
++        float w00 = k1 < end ? exp(s00 - nm0) : 0.0;
++        float w01 = k1 < end ? exp(s01 - nm1) : 0.0;
++        float w02 = k1 < end ? exp(s02 - nm2) : 0.0;
++        float w10 = k2 < end ? exp(s10 - nm0) : 0.0;
++        float w11 = k2 < end ? exp(s11 - nm1) : 0.0;
++        float w12 = k2 < end ? exp(s12 - nm2) : 0.0;
++        wsh[wbase + lane * 3u] = w00;
++        wsh[wbase + lane * 3u + 1u] = w01;
++        wsh[wbase + lane * 3u + 2u] = w02;
++        wsh[wbase + (NQ + lane) * 3u] = w10;
++        wsh[wbase + (NQ + lane) * 3u + 1u] = w11;
++        wsh[wbase + (NQ + lane) * 3u + 2u] = w12;
++
++        float u0 = subgroupAdd(w00 + w10);
++        float u1 = subgroupAdd(w01 + w11);
++        float u2 = subgroupAdd(w02 + w12);
++        if (gl_SubgroupInvocationID == 0u) {
++            ssum[sbase + wid] = u0;
++            ssum[sbase + 4u + wid] = u1;
++            ssum[sbase + 8u + wid] = u2;
++        }
++        barrier();
++        l0 = l0 * rs0 + (ssum[sbase] + ssum[sbase + 1u] + ssum[sbase + 2u] + ssum[sbase + 3u]);
++        l1 = l1 * rs1 + (ssum[sbase + 4u] + ssum[sbase + 5u] + ssum[sbase + 6u] + ssum[sbase + 7u]);
++        l2 = l2 * rs2 + (ssum[sbase + 8u] + ssum[sbase + 9u] + ssum[sbase + 10u] + ssum[sbase + 11u]);
++
++        if (p.mode == 1u) { continue; }
++        uint u = 0u;
++        for (; u + 8u <= nblk; u += 8u) {
++            uint kk[8];
++            uint c0v[8], c1v[8];
++            [[unroll]] for (uint r = 0u; r < 8u; ++r) { kk[r] = k0 + u + r; }
++            [[unroll]] for (uint r = 0u; r < 8u; ++r) {
++                codes2(voff, vs, kk[r], wq, b0, bits, c0v[r], c1v[r]);
++            }
++            [[unroll]] for (uint r = 0u; r < 8u; ++r) {
++                float v0 = sel8_a(c0v[r]);
++                float v1 = sel8_b(c1v[r]);
++                float w0 = wsh[wbase + (u + r) * 3u];
++                float w1 = wsh[wbase + (u + r) * 3u + 1u];
++                float w2 = wsh[wbase + (u + r) * 3u + 2u];
++                a0 += w0 * v0;
++                a1 += w1 * v0;
++                a2 += w2 * v0;
++                a3 += w0 * v1;
++                a4 += w1 * v1;
++                a5 += w2 * v1;
++            }
++        }
++        for (; u < nblk; ++u) {
++            uint c0, c1;
++            codes2(voff, vs, k0 + u, wq, b0, bits, c0, c1);
++            float v0 = sel8_a(c0);
++            float v1 = sel8_b(c1);
++            float w0 = wsh[wbase + u * 3u];
++            float w1 = wsh[wbase + u * 3u + 1u];
++            float w2 = wsh[wbase + u * 3u + 2u];
++            a0 += w0 * v0; a3 += w0 * v1;
++            a1 += w1 * v0; a4 += w1 * v1;
++            a2 += w2 * v0; a5 += w2 * v1;
++        }
++    }
++
++    if (lane == 0u) {
++        uint cb = (kv * p.n_chunks + chunk) * 3u * 2u;
++        cst[cb] = m0; cst[cb + 1u] = l0;
++        cst[cb + 2u] = m1; cst[cb + 3u] = l1;
++        cst[cb + 4u] = m2; cst[cb + 5u] = l2;
++    }
++    uint pb = ((kv * p.n_chunks + chunk) * 3u) * 128u + d0;
++    acc[pb] = a0;
++    acc[pb + 1u] = a3;
++    acc[pb + 128u] = a1;
++    acc[pb + 129u] = a4;
++    acc[pb + 256u] = a2;
++    acc[pb + 257u] = a5;
++}
+diff --git a/rust-engine/shaders/attn_fused_reduce_v40.comp b/rust-engine/shaders/attn_fused_reduce_v40.comp
+new file mode 100644
+index 0000000..3577d63
+--- /dev/null
++++ b/rust-engine/shaders/attn_fused_reduce_v40.comp
+@@ -0,0 +1,76 @@
++#version 450
++
++// V40 reduce: the fused-attention epilogue for the dense 40 B V container.
++//
++// Identical to attn_fused_reduce.comp, plus the decoder that the container
++// folds out of the KV row:
++//
++//     o = b_h + A_h z,   z = sum_c part[c] * w_c / sum_c w_c
++//
++// where h = kv head of this (query head, dim).  A_h is 128x128 f16, b_h 128
++// f16, both per (layer, KV head), read from the same side buffer the attention
++// kernel uses (words 16 + h*41728 + 8704 for b, + 8768 for A).  A is linear, so
++// applying it after the chunk sum is exact; z lives in shared for the two heads
++// this workgroup covers (256 threads = 2 x 128).
++//
++// Cost: 8 heads x (32 KiB A + 256 B b) per layer per token = 18.6 MB/token at
++// 72 visits, no extra dispatch.
++layout(local_size_x = 256) in;
++
++layout(binding = 0) readonly buffer P { float part[]; };
++layout(binding = 1) readonly buffer C { float cst[]; };
++layout(binding = 2) readonly buffer K { float sink[]; };
++layout(binding = 3) writeonly buffer O { float outv[]; };
++layout(binding = 4) readonly buffer S { uint sd[]; };
++
++layout(push_constant) uniform Pc {
++    uint n_chunks;
++    uint n_kv_heads;
++    uint hd;
++} p;
++
++shared float zs[256];
++
++float lut4(uint a, uint b, uint c) {
++    // 4 f16 levels in two u32 words, natural order (c = 0..3)
++    uint w = (c < 2u) ? a : b;
++    vec2 h = unpackHalf2x16(w);
++    return ((c & 1u) == 0u) ? h.x : h.y;
++}
++
++void main() {
++    uint idx = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
++    if (idx >= p.n_kv_heads * 3u * p.hd) { return; }
++    uint h = idx / p.hd;
++    uint d = idx % p.hd;
++    uint kv = h / 3u;
++    uint j = h % 3u;
++    uint cb = (kv * p.n_chunks) * 6u + j * 2u; // stride over chunks is 6 floats
++    float m = sink[h];
++    for (uint c = 0u; c < p.n_chunks; ++c) {
++        m = max(m, cst[cb + c * 6u]);
++    }
++    float sum = exp(sink[h] - m);
++    float a = 0.0;
++    for (uint c = 0u; c < p.n_chunks; ++c) {
++        float w = exp(cst[cb + c * 6u] - m);
++        sum += cst[cb + c * 6u + 1u] * w;
++        a += part[((kv * p.n_chunks + c) * 3u + j) * p.hd + d] * w;
++    }
++    zs[gl_LocalInvocationID.x] = a / sum;
++    barrier();
++
++    // local head slot inside this workgroup (256 threads = 2 heads of 128)
++    uint slot = (gl_LocalInvocationID.x / p.hd) * p.hd;
++    const uint HEAD_U32 = 41728u;
++    uint hb = 16u + kv * HEAD_U32;
++    uint bw = hb + 8704u + (d >> 2u) * 2u;  // b: 4 f16 per 2 u32
++    float bv = lut4(sd[bw], sd[bw + 1u], d & 3u);
++    uint arow = hb + 8768u + d * 64u;       // A row d, 128 f16 = 64 u32
++    float y = 0.0;
++    for (uint c = 0u; c < 64u; ++c) {
++        vec2 av = unpackHalf2x16(sd[arow + c]);
++        y += av.x * zs[slot + 2u * c] + av.y * zs[slot + 2u * c + 1u];
++    }
++    outv[h * p.hd + d] = bv + y;
++}
+diff --git a/rust-engine/shaders/v40_append.comp b/rust-engine/shaders/v40_append.comp
+new file mode 100644
+index 0000000..34373dd
+--- /dev/null
++++ b/rust-engine/shaders/v40_append.comp
+@@ -0,0 +1,164 @@
++#version 450
++
++// V40 dense 40 B V cache: append one token's V row, per KV head, into the
++// bit-plane container (docs/v40-container.md).
++//
++//   In : x[tok][head][128] f32 (acts.dvr, after the V conv)
++//   Out: v[voff(head) + key*stride(head)] u32, stride 12 (3 bit) or 8 (2 bit)
++//        row = plane0[4] plane1[4] (plane2[4]); bit d of plane k is bit k of
++//        dim d's code
++//   In : side per-layer blob, head block at 16 + head*41728 u32:
++//          0     R 128x128 f16 (row d = eigenvector d of Cov(v))
++//          8192  lv 128 x 8 f16 levels (channel-major; 2-bit heads use the 2
++//                u32 per channel)
++//          8704  b_final 128 f16
++//          8768  A_final 128x128 f16 (row i = out dim, col d = channel)
++//          16960 replay decoder 1 (b 64 + A 8192)
++//          25216 replay decoder 2
++//          33472 replay decoder 3
++//         header words 0..7 voff, 8..15 stride
++//
++// The encoder is the offline fit replayed per row:  c = nearest, then one
++// 4-sweep coordinate descent per stored decoder (scripts/v40_pack.py asserts
++// that this reproduces the offline codes bit for bit).  So a key written at
++// serve time is encoded exactly like a key written by the prefill.
++//
++// The coordinate descent is vwriter_probe.encode_cd:
++//   g_d = sum_i (y_i - b_i - (A u)_i) A[i][d],  h_d = sum_i A[i][d]^2,
++//   dE_d(k) = -2 (L_dk - u_d) g_d + (L_dk - u_d)^2 h_d,  pick the min.
++layout(local_size_x = 128) in;
++
++layout(binding = 0) readonly buffer X { float x[]; };
++layout(binding = 1) writeonly buffer V { uint v[]; };
++layout(binding = 2) readonly buffer S { uint side[]; };
++
++layout(push_constant) uniform P {
++    uint n_heads;
++    uint max_keys;
++    uint key0;
++    uint n_tokens;
++    uint tok0;
++    uint ring;
++} p;
++
++const uint HEAD_U32 = 41728u;
++const uint ROUNDS = 3u;
++const uint SWEEPS = 4u;
++
++shared float su[128];
++shared float se[128];
++shared float sh[128];
++shared uint cbase[128];
++
++float lev(uint lb, uint nlev, uint d, uint k) {
++    uint w = side[lb + (d * nlev + k) / 2u];
++    vec2 h = unpackHalf2x16(w);
++    return ((k & 1u) == 0u) ? h.x : h.y;
++}
++
++float b4(uint db, uint d) {
++    // 4 f16 per 2 u32 words
++    uint w0 = side[db + (d >> 2u) * 2u];
++    uint w1 = side[db + (d >> 2u) * 2u + 1u];
++    uint w = ((d & 3u) < 2u) ? w0 : w1;
++    vec2 h = unpackHalf2x16(w);
++    return ((d & 1u) == 0u) ? h.x : h.y;
++}
++
++// M[i][d], row-major f16, i = out dim, d = channel.
++float mval(uint mb, uint i, uint d) {
++    uint w = side[mb + i * 64u + (d >> 1u)];
++    vec2 h = unpackHalf2x16(w);
++    return ((d & 1u) == 0u) ? h.x : h.y;
++}
++
++void main() {
++    uint t = gl_WorkGroupID.x;
++    uint head = gl_WorkGroupID.y;
++    uint d = gl_LocalInvocationID.x;
++
++    uint voff = side[head];
++    uint stride = side[8u + head];
++    uint bits = (stride == 12u) ? 3u : 2u;
++    uint nlev = 1u << bits;
++    uint hb = 16u + head * HEAD_U32;
++    uint lb = hb + 8192u;
++
++    // y[d] = sum_c x[c] * R[d][c]
++    uint xb = (p.tok0 + t) * p.n_heads * 128u + head * 128u;
++    float yd = 0.0;
++    uint ro = hb + d * 64u;
++    for (uint c = 0u; c < 64u; ++c) {
++        vec2 r = unpackHalf2x16(side[ro + c]);
++        yd += x[xb + 2u * c] * r.x + x[xb + 2u * c + 1u] * r.y;
++    }
++
++    // nearest per-channel level
++    float best = 1.0e30;
++    uint code = 0u;
++    for (uint k = 0u; k < 8u; ++k) {
++        if (k >= nlev) { break; }
++        float dd = abs(yd - lev(lb, nlev, d, k));
++        if (dd < best) { best = dd; code = k; }
++    }
++    cbase[d] = code;
++    barrier();
++
++    for (uint r = 0u; r < ROUNDS; ++r) {
++        uint db = hb + 16960u + r * 8256u;      // b at db, A at db+64
++        uint ab = db + 64u;
++        float bv = b4(db, d);
++        // h_d = sum_i A[i][d]^2, once per decoder
++        float hd = 0.0;
++        for (uint i = 0u; i < 128u; ++i) {
++            float m = mval(ab, i, d);
++            hd += m * m;
++        }
++        sh[d] = hd;
++        for (uint sw = 0u; sw < SWEEPS; ++sw) {
++            float u = lev(lb, nlev, d, cbase[d]);
++            su[d] = u;
++            barrier();
++            // e_i = y_i - b_i - (A u)_i, thread i
++            float e = yd - bv;
++            for (uint c = 0u; c < 64u; ++c) {
++                vec2 m = unpackHalf2x16(side[ab + d * 64u + c]);
++                e -= m.x * su[2u * c] + m.y * su[2u * c + 1u];
++            }
++            se[d] = e;
++            barrier();
++            // g_d = sum_i e_i A[i][d], coalesced in d
++            float g = 0.0;
++            for (uint i = 0u; i < 128u; ++i) {
++                g += se[i] * mval(ab, i, d);
++            }
++            float hh = sh[d];
++            float bu = u;
++            uint bc = cbase[d];
++            float bb = 1.0e30;
++            for (uint k = 0u; k < 8u; ++k) {
++                if (k >= nlev) { break; }
++                float lv = lev(lb, nlev, d, k);
++                float du = lv - u;
++                float de = -2.0 * du * g + du * du * hh;
++                if (de < bb) { bb = de; bu = lv; bc = k; }
++            }
++            cbase[d] = bc;
++            barrier();
++        }
++    }
++
++    // pack 32 codes per word; thread j < bits*4 builds word j
++    uint key = p.key0 + t;
++    if (p.ring != 0u) { key = key % p.max_keys; }
++    uint ob = voff + key * stride;
++    if (d < bits * 4u) {
++        uint plane = d >> 2u;
++        uint wi = d & 3u;
++        uint acc = 0u;
++        for (uint j = 0u; j < 32u; ++j) {
++            acc |= ((cbase[wi * 32u + j] >> plane) & 1u) << j;
++        }
++        v[ob + d] = acc;
++    }
++}
+diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
+index bfcd763..dd4ded0 100644
+--- a/rust-engine/src/bin/prefill-chain.rs
++++ b/rust-engine/src/bin/prefill-chain.rs
+@@ -123,6 +123,16 @@ const V3_WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy_v3.spv");
+ const V3_ROW: usize = 48;
+ const V3_SIDE_U32: usize = 70720; // 8 heads x 8840 u32
+ const V3_CAPTURE_SPV: &[u8] = include_bytes!("../../shaders/v3_capture.spv");
++// V40 dense 40 B V container (docs/v40-container.md).  Global layers only; the
++// SWA window keeps q4 V (1024 keys, 21 MB/token at 500K, 0.15 ms).
++const V40_APPEND_SPV: &[u8] = include_bytes!("../../shaders/v40_append.spv");
++const V40_FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4_v40.spv");
++const V40_FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce_v40.spv");
++static V40_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
++pub fn v40_serve() -> bool { V40_MODE.load(std::sync::atomic::Ordering::Relaxed) == 1 }
++pub fn v40_set_serve(on: bool) { V40_MODE.store(if on { 1 } else { 0 }, std::sync::atomic::Ordering::Relaxed); }
++#[path = "../v40_core.rs"]
++mod v40;
+ // 0 = off, 1 = prefill store (q4 attention + f32 V capture), 2 = serve read
+ static V3_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+ pub fn v3_serve() -> bool { V3_MODE.load(std::sync::atomic::Ordering::Relaxed) == 2 }
+@@ -1110,7 +1120,7 @@ fn grid64(total: usize) -> (u32, u32, u32) {
+ /// the q4 grid sends gl_WorkGroupID.x past the token range and reads dvr out of
+ /// bounds (observed as VK_ERROR_DEVICE_LOST on the first question token).
+ fn append_grid(v3: bool, n: usize) -> (u32, u32, u32) {
+-    if v3 { ((n as u32).max(1), NKV as u32, 1) } else { grid64(n * NKV * 4) }
++    if v3 || v40_serve() { ((n as u32).max(1), NKV as u32, 1) } else { grid64(n * NKV * 4) }
+ }
+ 
+ // 128-thread workgroups, one per head vector (head_norm_rot / sigmul_wht).
+@@ -1824,6 +1834,7 @@ struct LayerGpu {
+     kcache: Buf,
+     vcache: Buf,
+     v3data: Option<Buf>,
++    v40data: Option<Buf>,
+     v3cap: Option<Buf>,
+     p_capture: Option<Pipe>,
+     v3_keycap: u32,
+@@ -1911,9 +1922,15 @@ impl LayerGpu {
+         let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
+         let v3 = v3_serve();
+         let store = v3_store();
++        let v40 = v40_serve() && !spec.is_swa;
+         let vstride = if v3 { V3_ROW } else { 80 };
+-        let vcache = buf(gpu, (NKV * cache_keys * vstride) as u64)?;
++        let vcache = if v40 {
++            buf(gpu, v40::vcache_bytes(cache_keys) as u64)?
++        } else {
++            buf(gpu, (NKV * cache_keys * vstride) as u64)?
++        };
+         let v3data = if v3 { Some(buf(gpu, v3_blob_bytes(cache_keys) as u64)?) } else { None };
++        let v40data = if v40 { Some(buf(gpu, v40::side_bytes() as u64)?) } else { None };
+         // --v3 prefill: keep the q4 cache for the prefill attention exactly as
+         // it is today, and capture the same f32 V rows for the container fit.
+         let v3cap = if store { Some(buf(gpu, (NKV * cache_keys * 128 * 4) as u64)?) } else { None };
+@@ -1944,6 +1961,10 @@ impl LayerGpu {
+             let p = gpu.pipe(V3_APPEND_SPV, 3, 24)?;
+             gpu.bind(&p, &[&acts.dvr, &vcache, v3data.as_ref().unwrap()]);
+             p
++        } else if v40 {
++            let p = gpu.pipe(V40_APPEND_SPV, 3, 24)?;
++            gpu.bind(&p, &[&acts.dvr, &vcache, v40data.as_ref().unwrap()]);
++            p
+         } else {
+             let p = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
+             gpu.bind(&p, &[&acts.dvr, &vcache]);
+@@ -2136,7 +2157,7 @@ impl LayerGpu {
+             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
+             hist_ffn,
+             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
+-            v3data, v3cap, p_capture, v3_keycap, v3_noff, v3,
++            v3data, v40data, v3cap, p_capture, v3_keycap, v3_noff, v3,
+             mix_q, ffn_q,
+             cap_q, cap_r, eps, nq: spec.nq,
+         })
+@@ -2146,6 +2167,8 @@ impl LayerGpu {
+         gpu.bind(&self.p_append_k, &[&acts.dkc, kc]);
+         if self.v3 {
+             gpu.bind(&self.p_append_v, &[&acts.dvr, vc, self.v3data.as_ref().unwrap()]);
++        } else if let Some(side) = &self.v40data {
++            gpu.bind(&self.p_append_v, &[&acts.dvr, vc, side]);
+         } else {
+             gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
+         }
 diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
 index bcb80ce..2a23271 100644
 --- a/rust-engine/src/bin/serve-500k.rs
@@ -191,92 +818,9 @@ index bcb80ce..2a23271 100644
          if v3_serve() {
              eprintln!("V container: v3 48 B (32 base + 16 plane) + sparse key plane; q4 V is the default without --v3");
          }
-diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
-index f279064..d61e82d 100644
---- a/rust-engine/src/bin/prefill-chain.rs
-+++ b/rust-engine/src/bin/prefill-chain.rs
-@@ -123,6 +123,16 @@ const V3_WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy_v3.spv");
- const V3_ROW: usize = 48;
- const V3_SIDE_U32: usize = 70720; // 8 heads x 8840 u32
- const V3_CAPTURE_SPV: &[u8] = include_bytes!("../../shaders/v3_capture.spv");
-+// V40 dense 40 B V container (docs/v40-container.md).  Global layers only; the
-+// SWA window keeps q4 V (1024 keys, 21 MB/token at 500K, 0.15 ms).
-+const V40_APPEND_SPV: &[u8] = include_bytes!("../../shaders/v40_append.spv");
-+const V40_FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4_v40.spv");
-+const V40_FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce_v40.spv");
-+static V40_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-+pub fn v40_serve() -> bool { V40_MODE.load(std::sync::atomic::Ordering::Relaxed) == 1 }
-+pub fn v40_set_serve(on: bool) { V40_MODE.store(if on { 1 } else { 0 }, std::sync::atomic::Ordering::Relaxed); }
-+#[path = "../v40_core.rs"]
-+mod v40;
- // 0 = off, 1 = prefill store (q4 attention + f32 V capture), 2 = serve read
- static V3_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
- pub fn v3_serve() -> bool { V3_MODE.load(std::sync::atomic::Ordering::Relaxed) == 2 }
-@@ -1110,7 +1120,7 @@ fn grid64(total: usize) -> (u32, u32, u32) {
- /// the q4 grid sends gl_WorkGroupID.x past the token range and reads dvr out of
- /// bounds (observed as VK_ERROR_DEVICE_LOST on the first question token).
- fn append_grid(v3: bool, n: usize) -> (u32, u32, u32) {
--    if v3 { ((n as u32).max(1), NKV as u32, 1) } else { grid64(n * NKV * 4) }
-+    if v3 || v40_serve() { ((n as u32).max(1), NKV as u32, 1) } else { grid64(n * NKV * 4) }
- }
- 
- // 128-thread workgroups, one per head vector (head_norm_rot / sigmul_wht).
-@@ -1824,6 +1834,7 @@ struct LayerGpu {
-     kcache: Buf,
-     vcache: Buf,
-     v3data: Option<Buf>,
-+    v40data: Option<Buf>,
-     v3cap: Option<Buf>,
-     p_capture: Option<Pipe>,
-     v3_keycap: u32,
-@@ -1911,9 +1922,15 @@ impl LayerGpu {
-         let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
-         let v3 = v3_serve();
-         let store = v3_store();
-+        let v40 = v40_serve() && !spec.is_swa;
-         let vstride = if v3 { V3_ROW } else { 80 };
--        let vcache = buf(gpu, (NKV * cache_keys * vstride) as u64)?;
-+        let vcache = if v40 {
-+            buf(gpu, v40::vcache_bytes(cache_keys) as u64)?
-+        } else {
-+            buf(gpu, (NKV * cache_keys * vstride) as u64)?
-+        };
-         let v3data = if v3 { Some(buf(gpu, v3_blob_bytes(cache_keys) as u64)?) } else { None };
-+        let v40data = if v40 { Some(buf(gpu, v40::side_bytes() as u64)?) } else { None };
-         // --v3 prefill: keep the q4 cache for the prefill attention exactly as
-         // it is today, and capture the same f32 V rows for the container fit.
-         let v3cap = if store { Some(buf(gpu, (NKV * cache_keys * 128 * 4) as u64)?) } else { None };
-@@ -1944,6 +1961,10 @@ impl LayerGpu {
-             let p = gpu.pipe(V3_APPEND_SPV, 3, 24)?;
-             gpu.bind(&p, &[&acts.dvr, &vcache, v3data.as_ref().unwrap()]);
-             p
-+        } else if v40 {
-+            let p = gpu.pipe(V40_APPEND_SPV, 3, 24)?;
-+            gpu.bind(&p, &[&acts.dvr, &vcache, v40data.as_ref().unwrap()]);
-+            p
-         } else {
-             let p = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
-             gpu.bind(&p, &[&acts.dvr, &vcache]);
-@@ -2135,7 +2156,7 @@ impl LayerGpu {
-             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
-             hist_ffn,
-             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
--            v3data, v3cap, p_capture, v3_keycap, v3_noff, v3,
-+            v3data, v40data, v3cap, p_capture, v3_keycap, v3_noff, v3,
-             mix_q, ffn_q,
-             cap_q, cap_r, eps, nq: spec.nq,
-         })
-@@ -2145,6 +2166,8 @@ impl LayerGpu {
-         gpu.bind(&self.p_append_k, &[&acts.dkc, kc]);
-         if self.v3 {
-             gpu.bind(&self.p_append_v, &[&acts.dvr, vc, self.v3data.as_ref().unwrap()]);
-+        } else if let Some(side) = &self.v40data {
-+            gpu.bind(&self.p_append_v, &[&acts.dvr, vc, side]);
-         } else {
-             gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
-         }
 diff --git a/rust-engine/src/v40_core.rs b/rust-engine/src/v40_core.rs
 new file mode 100644
+index 0000000..ceaa983
 --- /dev/null
 +++ b/rust-engine/src/v40_core.rs
 @@ -0,0 +1,250 @@
@@ -529,542 +1073,4 @@ new file mode 100644
 +    }
 +    assert_eq!(out.len(), side_bytes());
 +    out
-+}
-diff --git a/rust-engine/shaders/v40_append.comp b/rust-engine/shaders/v40_append.comp
-new file mode 100644
---- /dev/null
-+++ b/rust-engine/shaders/v40_append.comp
-@@ -0,0 +1,164 @@
-+#version 450
-+
-+// V40 dense 40 B V cache: append one token's V row, per KV head, into the
-+// bit-plane container (docs/v40-container.md).
-+//
-+//   In : x[tok][head][128] f32 (acts.dvr, after the V conv)
-+//   Out: v[voff(head) + key*stride(head)] u32, stride 12 (3 bit) or 8 (2 bit)
-+//        row = plane0[4] plane1[4] (plane2[4]); bit d of plane k is bit k of
-+//        dim d's code
-+//   In : side per-layer blob, head block at 16 + head*41728 u32:
-+//          0     R 128x128 f16 (row d = eigenvector d of Cov(v))
-+//          8192  lv 128 x 8 f16 levels (channel-major; 2-bit heads use the 2
-+//                u32 per channel)
-+//          8704  b_final 128 f16
-+//          8768  A_final 128x128 f16 (row i = out dim, col d = channel)
-+//          16960 replay decoder 1 (b 64 + A 8192)
-+//          25216 replay decoder 2
-+//          33472 replay decoder 3
-+//         header words 0..7 voff, 8..15 stride
-+//
-+// The encoder is the offline fit replayed per row:  c = nearest, then one
-+// 4-sweep coordinate descent per stored decoder (scripts/v40_pack.py asserts
-+// that this reproduces the offline codes bit for bit).  So a key written at
-+// serve time is encoded exactly like a key written by the prefill.
-+//
-+// The coordinate descent is vwriter_probe.encode_cd:
-+//   g_d = sum_i (y_i - b_i - (A u)_i) A[i][d],  h_d = sum_i A[i][d]^2,
-+//   dE_d(k) = -2 (L_dk - u_d) g_d + (L_dk - u_d)^2 h_d,  pick the min.
-+layout(local_size_x = 128) in;
-+
-+layout(binding = 0) readonly buffer X { float x[]; };
-+layout(binding = 1) writeonly buffer V { uint v[]; };
-+layout(binding = 2) readonly buffer S { uint side[]; };
-+
-+layout(push_constant) uniform P {
-+    uint n_heads;
-+    uint max_keys;
-+    uint key0;
-+    uint n_tokens;
-+    uint tok0;
-+    uint ring;
-+} p;
-+
-+const uint HEAD_U32 = 41728u;
-+const uint ROUNDS = 3u;
-+const uint SWEEPS = 4u;
-+
-+shared float su[128];
-+shared float se[128];
-+shared float sh[128];
-+shared uint cbase[128];
-+
-+float lev(uint lb, uint nlev, uint d, uint k) {
-+    uint w = side[lb + (d * nlev + k) / 2u];
-+    vec2 h = unpackHalf2x16(w);
-+    return ((k & 1u) == 0u) ? h.x : h.y;
-+}
-+
-+float b4(uint db, uint d) {
-+    // 4 f16 per 2 u32 words
-+    uint w0 = side[db + (d >> 2u) * 2u];
-+    uint w1 = side[db + (d >> 2u) * 2u + 1u];
-+    uint w = ((d & 3u) < 2u) ? w0 : w1;
-+    vec2 h = unpackHalf2x16(w);
-+    return ((d & 1u) == 0u) ? h.x : h.y;
-+}
-+
-+// M[i][d], row-major f16, i = out dim, d = channel.
-+float mval(uint mb, uint i, uint d) {
-+    uint w = side[mb + i * 64u + (d >> 1u)];
-+    vec2 h = unpackHalf2x16(w);
-+    return ((d & 1u) == 0u) ? h.x : h.y;
-+}
-+
-+void main() {
-+    uint t = gl_WorkGroupID.x;
-+    uint head = gl_WorkGroupID.y;
-+    uint d = gl_LocalInvocationID.x;
-+
-+    uint voff = side[head];
-+    uint stride = side[8u + head];
-+    uint bits = (stride == 12u) ? 3u : 2u;
-+    uint nlev = 1u << bits;
-+    uint hb = 16u + head * HEAD_U32;
-+    uint lb = hb + 8192u;
-+
-+    // y[d] = sum_c x[c] * R[d][c]
-+    uint xb = (p.tok0 + t) * p.n_heads * 128u + head * 128u;
-+    float yd = 0.0;
-+    uint ro = hb + d * 64u;
-+    for (uint c = 0u; c < 64u; ++c) {
-+        vec2 r = unpackHalf2x16(side[ro + c]);
-+        yd += x[xb + 2u * c] * r.x + x[xb + 2u * c + 1u] * r.y;
-+    }
-+
-+    // nearest per-channel level
-+    float best = 1.0e30;
-+    uint code = 0u;
-+    for (uint k = 0u; k < 8u; ++k) {
-+        if (k >= nlev) { break; }
-+        float dd = abs(yd - lev(lb, nlev, d, k));
-+        if (dd < best) { best = dd; code = k; }
-+    }
-+    cbase[d] = code;
-+    barrier();
-+
-+    for (uint r = 0u; r < ROUNDS; ++r) {
-+        uint db = hb + 16960u + r * 8256u;      // b at db, A at db+64
-+        uint ab = db + 64u;
-+        float bv = b4(db, d);
-+        // h_d = sum_i A[i][d]^2, once per decoder
-+        float hd = 0.0;
-+        for (uint i = 0u; i < 128u; ++i) {
-+            float m = mval(ab, i, d);
-+            hd += m * m;
-+        }
-+        sh[d] = hd;
-+        for (uint sw = 0u; sw < SWEEPS; ++sw) {
-+            float u = lev(lb, nlev, d, cbase[d]);
-+            su[d] = u;
-+            barrier();
-+            // e_i = y_i - b_i - (A u)_i, thread i
-+            float e = yd - bv;
-+            for (uint c = 0u; c < 64u; ++c) {
-+                vec2 m = unpackHalf2x16(side[ab + d * 64u + c]);
-+                e -= m.x * su[2u * c] + m.y * su[2u * c + 1u];
-+            }
-+            se[d] = e;
-+            barrier();
-+            // g_d = sum_i e_i A[i][d], coalesced in d
-+            float g = 0.0;
-+            for (uint i = 0u; i < 128u; ++i) {
-+                g += se[i] * mval(ab, i, d);
-+            }
-+            float hh = sh[d];
-+            float bu = u;
-+            uint bc = cbase[d];
-+            float bb = 1.0e30;
-+            for (uint k = 0u; k < 8u; ++k) {
-+                if (k >= nlev) { break; }
-+                float lv = lev(lb, nlev, d, k);
-+                float du = lv - u;
-+                float de = -2.0 * du * g + du * du * hh;
-+                if (de < bb) { bb = de; bu = lv; bc = k; }
-+            }
-+            cbase[d] = bc;
-+            barrier();
-+        }
-+    }
-+
-+    // pack 32 codes per word; thread j < bits*4 builds word j
-+    uint key = p.key0 + t;
-+    if (p.ring != 0u) { key = key % p.max_keys; }
-+    uint ob = voff + key * stride;
-+    if (d < bits * 4u) {
-+        uint plane = d >> 2u;
-+        uint wi = d & 3u;
-+        uint acc = 0u;
-+        for (uint j = 0u; j < 32u; ++j) {
-+            acc |= ((cbase[wi * 32u + j] >> plane) & 1u) << j;
-+        }
-+        v[ob + d] = acc;
-+    }
-+}
-diff --git a/rust-engine/shaders/attn_fused4_v40.comp b/rust-engine/shaders/attn_fused4_v40.comp
-new file mode 100644
---- /dev/null
-+++ b/rust-engine/shaders/attn_fused4_v40.comp
-@@ -0,0 +1,284 @@
-+#version 450
-+#extension GL_KHR_shader_subgroup_basic : require
-+#extension GL_EXT_control_flow_attributes : require
-+#extension GL_KHR_shader_subgroup_arithmetic : require
-+
-+// Flash-decode attention (V40).  Identical to attn_fused4.comp except the V
-+// phase, which decodes the dense bit-plane container of docs/v40-container.md:
-+//
-+//   per KV head: stride 12 u32 (3 bit) or 8 u32 (2 bit); plane k at +4k
-+//   bit d of plane k = bit k of dim d's code; code -> per-channel f16 level
-+//
-+// Binding 7 is the per-layer V40 side buffer:
-+//   words 0..15   voff[8], stride[8]                 (u32 index of row 0)
-+//   16 + h*16960  R 8192 u32 | lv 512 u32 | b 64 u32 | A 8192 u32
-+//
-+// The two dims of a lane (dim0 = 2*lane, dim0+1) are adjacent bits of the same
-+// 32-bit word, so a row costs 3 loads (3 bit) / 2 loads (2 bit) per lane and no
-+// code straddles a word.  The LUT for both channels is hoisted out of the key
-+// loop; 16 registers per invocation.
-+layout(local_size_x = 256) in;
-+
-+layout(binding = 0) readonly buffer Q { float q[]; };
-+layout(binding = 1) readonly buffer K { uint k[]; };
-+layout(binding = 2) readonly buffer V { uint v[]; };
-+layout(binding = 3) readonly buffer R { float r[]; };
-+layout(binding = 4) readonly buffer RB { float rb[]; };
-+layout(binding = 5) writeonly buffer A { float acc[]; };
-+layout(binding = 6) writeonly buffer C { float cst[]; };
-+layout(binding = 7) readonly buffer S { uint sd[]; };
-+
-+layout(push_constant) uniform Pc {
-+    uint n_keys;
-+    uint max_keys;
-+    uint n_kv_heads;
-+    uint hd;
-+    uint extent;
-+    uint chunk_keys;
-+    uint n_chunks;
-+    float scale;
-+    float tau;
-+    uint query_pos;
-+    uint mode; // 0 full, 1 skip V phase, 2 skip dot (bench only)
-+} p;
-+
-+const uint BLK = 128u;   // keys per inner block, per KV head group
-+const uint NQ = 64u;     // threads per KV head
-+
-+shared float qs[4u * 3u * 128u];
-+shared float wsh[4u * BLK * 3u];
-+shared float smax[4u * 3u * 4u]; // per KV group, per head, per subgroup
-+shared float ssum[4u * 3u * 4u];
-+
-+float lv_a[8];
-+float lv_b[8];
-+
-+float sel8_a(uint c) {
-+    return (c == 7u) ? lv_a[7] : (c == 6u) ? lv_a[6] : (c == 5u) ? lv_a[5]
-+         : (c == 4u) ? lv_a[4] : (c == 3u) ? lv_a[3] : (c == 2u) ? lv_a[2]
-+         : (c == 1u) ? lv_a[1] : lv_a[0];
-+}
-+float sel8_b(uint c) {
-+    return (c == 7u) ? lv_b[7] : (c == 6u) ? lv_b[6] : (c == 5u) ? lv_b[5]
-+         : (c == 4u) ? lv_b[4] : (c == 3u) ? lv_b[3] : (c == 2u) ? lv_b[2]
-+         : (c == 1u) ? lv_b[1] : lv_b[0];
-+}
-+
-+void dot3(uint kv, uint gq, uint key, out float s0, out float s1, out float s2) {
-+    uint qo = gq * 384u;
-+    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
-+    uint base = (kv * p.max_keys + key) * 20u;
-+    for (uint b = 0u; b < 4u; ++b) {
-+        uint o = base + b * 5u;
-+        uint w0 = k[o], w1 = k[o + 1u], w2 = k[o + 2u], w3 = k[o + 3u], w4 = k[o + 4u];
-+        float d = unpackHalf2x16(w0).x;
-+        for (uint j = 0u; j < 16u; ++j) {
-+            uint byte;
-+            if (j < 2u) { byte = (w0 >> (16u + 8u * j)) & 0xFFu; }
-+            else if (j < 6u) { byte = (w1 >> (8u * (j - 2u))) & 0xFFu; }
-+            else if (j < 10u) { byte = (w2 >> (8u * (j - 6u))) & 0xFFu; }
-+            else if (j < 14u) { byte = (w3 >> (8u * (j - 10u))) & 0xFFu; }
-+            else { byte = (w4 >> (8u * (j - 14u))) & 0xFFu; }
-+            float vlo = d * float(int(byte & 15u) - 8);
-+            float vhi = d * float(int(byte >> 4u) - 8);
-+            uint qi = b * 32u + j;
-+            a0 += qs[qo + qi] * vlo + qs[qo + qi + 16u] * vhi;
-+            a1 += qs[qo + 128u + qi] * vlo + qs[qo + 128u + qi + 16u] * vhi;
-+            a2 += qs[qo + 256u + qi] * vlo + qs[qo + 256u + qi + 16u] * vhi;
-+        }
-+    }
-+    uint dd = p.query_pos - key;
-+    float b0 = 0.0, b1 = 0.0, b2 = 0.0;
-+    if (dd < p.extent) {
-+        uint ro = (kv * 3u) * 16u;
-+        for (uint j = 0u; j < 16u; ++j) {
-+            float bb = rb[16u * dd + j];
-+            b0 += bb * r[ro + j];
-+            b1 += bb * r[ro + 16u + j];
-+            b2 += bb * r[ro + 32u + j];
-+        }
-+    }
-+    s0 = (a0 * p.scale + b0) * p.tau;
-+    s1 = (a1 * p.scale + b1) * p.tau;
-+    s2 = (a2 * p.scale + b2) * p.tau;
-+}
-+
-+/// Code of dim d (bit b0) and d+1 (bit b0+1) of one key in the bit-plane row.
-+void codes2(uint voff, uint vs, uint key, uint wq, uint b0, uint bits,
-+            out uint c0, out uint c1) {
-+    uint va = voff + key * vs;
-+    uint w0 = v[va + wq];
-+    uint w1 = v[va + 4u + wq];
-+    c0 = ((w0 >> b0) & 1u) | (((w1 >> b0) & 1u) << 1u);
-+    c1 = ((w0 >> (b0 + 1u)) & 1u) | (((w1 >> (b0 + 1u)) & 1u) << 1u);
-+    if (bits == 3u) {
-+        uint w2 = v[va + 8u + wq];
-+        c0 |= ((w2 >> b0) & 1u) << 2u;
-+        c1 |= ((w2 >> (b0 + 1u)) & 1u) << 2u;
-+    }
-+}
-+
-+void main() {
-+    uint tid = gl_LocalInvocationID.x;
-+    uint gq = tid / NQ;
-+    uint lane = tid % NQ;
-+    uint wid = lane / gl_SubgroupSize;
-+    uint kv = gl_WorkGroupID.x * 4u + gq;
-+    uint chunk = gl_WorkGroupID.y;
-+    uint start = chunk * p.chunk_keys;
-+    uint end = min(start + p.chunk_keys, p.n_keys);
-+    if (start >= end) { return; }
-+
-+    for (uint i = tid; i < 4u * 3u * 128u; i += 256u) {
-+        uint gq_i = i / 384u;
-+        uint j = (i / 128u) % 3u;
-+        uint d = i % 128u;
-+        uint kv_i = gl_WorkGroupID.x * 4u + gq_i;
-+        qs[i] = q[(kv_i * 3u + j) * 128u + d];
-+    }
-+
-+    // V40 row geometry and per-channel LUT (2 dims, hoisted out of the loop)
-+    uint voff = sd[kv];
-+    uint vs = sd[8u + kv];
-+    uint bits = (vs == 12u) ? 3u : 2u;
-+    uint d0 = lane * 2u;
-+    uint wq = d0 >> 5u;
-+    uint b0 = d0 & 31u;
-+    uint lb = 16u + kv * 16960u + 8192u;
-+    uint sa = bits == 3u ? 4u : 2u;
-+    uint lo_a = lb + d0 * sa;
-+    uint lo_b = lb + (d0 + 1u) * sa;
-+    [[unroll]] for (uint k = 0u; k < 4u; ++k) {
-+        uint wa = sd[lo_a + k];
-+        uint wb = sd[lo_b + k];
-+        lv_a[2u * k] = unpackHalf2x16(wa).x;
-+        lv_a[2u * k + 1u] = unpackHalf2x16(wa).y;
-+        lv_b[2u * k] = unpackHalf2x16(wb).x;
-+        lv_b[2u * k + 1u] = unpackHalf2x16(wb).y;
-+    }
-+
-+    uint wbase = gq * (BLK * 3u);
-+    uint sbase = gq * 12u;
-+
-+    for (uint i = tid; i < 4u * 3u * 4u; i += 256u) {
-+        smax[i] = -1.0e30;
-+        ssum[i] = 0.0;
-+    }
-+
-+    float m0 = -1.0e30, m1 = -1.0e30, m2 = -1.0e30;
-+    float l0 = 0.0, l1 = 0.0, l2 = 0.0;
-+    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
-+    float a3 = 0.0, a4 = 0.0, a5 = 0.0;
-+    barrier();
-+
-+    for (uint k0 = start; k0 < end; k0 += BLK) {
-+        uint nblk = min(BLK, end - k0);
-+        uint k1 = k0 + lane;
-+        uint k2 = k1 + NQ;
-+
-+        float s00 = -1.0e30, s01 = -1.0e30, s02 = -1.0e30;
-+        float s10 = -1.0e30, s11 = -1.0e30, s12 = -1.0e30;
-+        if (p.mode != 2u) {
-+            if (k1 < end) { dot3(kv, gq, k1, s00, s01, s02); }
-+            if (k2 < end) { dot3(kv, gq, k2, s10, s11, s12); }
-+        } else {
-+            s00 = 0.0; s01 = 0.0; s02 = 0.0;
-+            s10 = 0.1; s11 = 0.1; s12 = 0.1;
-+        }
-+
-+        float rm0 = subgroupMax(max(s00, s10));
-+        float rm1 = subgroupMax(max(s01, s11));
-+        float rm2 = subgroupMax(max(s02, s12));
-+        if (gl_SubgroupInvocationID == 0u) {
-+            smax[sbase + wid] = rm0;
-+            smax[sbase + 4u + wid] = rm1;
-+            smax[sbase + 8u + wid] = rm2;
-+        }
-+        barrier();
-+
-+        float mb0 = max(max(smax[sbase], smax[sbase + 1u]), max(smax[sbase + 2u], smax[sbase + 3u]));
-+        float mb1 = max(max(smax[sbase + 4u], smax[sbase + 5u]), max(smax[sbase + 6u], smax[sbase + 7u]));
-+        float mb2 = max(max(smax[sbase + 8u], smax[sbase + 9u]), max(smax[sbase + 10u], smax[sbase + 11u]));
-+        float nm0 = max(m0, mb0), nm1 = max(m1, mb1), nm2 = max(m2, mb2);
-+        float rs0 = exp(m0 - nm0), rs1 = exp(m1 - nm1), rs2 = exp(m2 - nm2);
-+        m0 = nm0; m1 = nm1; m2 = nm2;
-+        a0 *= rs0; a1 *= rs1; a2 *= rs2;
-+        a3 *= rs0; a4 *= rs1; a5 *= rs2;
-+
-+        float w00 = k1 < end ? exp(s00 - nm0) : 0.0;
-+        float w01 = k1 < end ? exp(s01 - nm1) : 0.0;
-+        float w02 = k1 < end ? exp(s02 - nm2) : 0.0;
-+        float w10 = k2 < end ? exp(s10 - nm0) : 0.0;
-+        float w11 = k2 < end ? exp(s11 - nm1) : 0.0;
-+        float w12 = k2 < end ? exp(s12 - nm2) : 0.0;
-+        wsh[wbase + lane * 3u] = w00;
-+        wsh[wbase + lane * 3u + 1u] = w01;
-+        wsh[wbase + lane * 3u + 2u] = w02;
-+        wsh[wbase + (NQ + lane) * 3u] = w10;
-+        wsh[wbase + (NQ + lane) * 3u + 1u] = w11;
-+        wsh[wbase + (NQ + lane) * 3u + 2u] = w12;
-+
-+        float u0 = subgroupAdd(w00 + w10);
-+        float u1 = subgroupAdd(w01 + w11);
-+        float u2 = subgroupAdd(w02 + w12);
-+        if (gl_SubgroupInvocationID == 0u) {
-+            ssum[sbase + wid] = u0;
-+            ssum[sbase + 4u + wid] = u1;
-+            ssum[sbase + 8u + wid] = u2;
-+        }
-+        barrier();
-+        l0 = l0 * rs0 + (ssum[sbase] + ssum[sbase + 1u] + ssum[sbase + 2u] + ssum[sbase + 3u]);
-+        l1 = l1 * rs1 + (ssum[sbase + 4u] + ssum[sbase + 5u] + ssum[sbase + 6u] + ssum[sbase + 7u]);
-+        l2 = l2 * rs2 + (ssum[sbase + 8u] + ssum[sbase + 9u] + ssum[sbase + 10u] + ssum[sbase + 11u]);
-+
-+        if (p.mode == 1u) { continue; }
-+        uint u = 0u;
-+        for (; u + 8u <= nblk; u += 8u) {
-+            uint kk[8];
-+            uint c0v[8], c1v[8];
-+            [[unroll]] for (uint r = 0u; r < 8u; ++r) { kk[r] = k0 + u + r; }
-+            [[unroll]] for (uint r = 0u; r < 8u; ++r) {
-+                codes2(voff, vs, kk[r], wq, b0, bits, c0v[r], c1v[r]);
-+            }
-+            [[unroll]] for (uint r = 0u; r < 8u; ++r) {
-+                float v0 = sel8_a(c0v[r]);
-+                float v1 = sel8_b(c1v[r]);
-+                float w0 = wsh[wbase + (u + r) * 3u];
-+                float w1 = wsh[wbase + (u + r) * 3u + 1u];
-+                float w2 = wsh[wbase + (u + r) * 3u + 2u];
-+                a0 += w0 * v0;
-+                a1 += w1 * v0;
-+                a2 += w2 * v0;
-+                a3 += w0 * v1;
-+                a4 += w1 * v1;
-+                a5 += w2 * v1;
-+            }
-+        }
-+        for (; u < nblk; ++u) {
-+            uint c0, c1;
-+            codes2(voff, vs, k0 + u, wq, b0, bits, c0, c1);
-+            float v0 = sel8_a(c0);
-+            float v1 = sel8_b(c1);
-+            float w0 = wsh[wbase + u * 3u];
-+            float w1 = wsh[wbase + u * 3u + 1u];
-+            float w2 = wsh[wbase + u * 3u + 2u];
-+            a0 += w0 * v0; a3 += w0 * v1;
-+            a1 += w1 * v0; a4 += w1 * v1;
-+            a2 += w2 * v0; a5 += w2 * v1;
-+        }
-+    }
-+
-+    if (lane == 0u) {
-+        uint cb = (kv * p.n_chunks + chunk) * 3u * 2u;
-+        cst[cb] = m0; cst[cb + 1u] = l0;
-+        cst[cb + 2u] = m1; cst[cb + 3u] = l1;
-+        cst[cb + 4u] = m2; cst[cb + 5u] = l2;
-+    }
-+    uint pb = ((kv * p.n_chunks + chunk) * 3u) * 128u + d0;
-+    acc[pb] = a0;
-+    acc[pb + 1u] = a3;
-+    acc[pb + 128u] = a1;
-+    acc[pb + 129u] = a4;
-+    acc[pb + 256u] = a2;
-+    acc[pb + 257u] = a5;
-+}
-diff --git a/rust-engine/shaders/attn_fused_reduce_v40.comp b/rust-engine/shaders/attn_fused_reduce_v40.comp
-new file mode 100644
---- /dev/null
-+++ b/rust-engine/shaders/attn_fused_reduce_v40.comp
-@@ -0,0 +1,75 @@
-+#version 450
-+
-+// V40 reduce: the fused-attention epilogue for the dense 40 B V container.
-+//
-+// Identical to attn_fused_reduce.comp, plus the decoder that the container
-+// folds out of the KV row:
-+//
-+//     o = b_h + A_h z,   z = sum_c part[c] * w_c / sum_c w_c
-+//
-+// where h = kv head of this (query head, dim).  A_h is 128x128 f16, b_h 128
-+// f16, both per (layer, KV head), read from the same side buffer the attention
-+// kernel uses (words 16 + h*16960 + 8704 for b, + 8768 for A).  A is linear, so
-+// applying it after the chunk sum is exact; z lives in shared for the two heads
-+// this workgroup covers (256 threads = 2 x 128).
-+//
-+// Cost: 8 heads x (32 KiB A + 256 B b) per layer per token = 18.6 MB/token at
-+// 72 visits, no extra dispatch.
-+layout(local_size_x = 256) in;
-+
-+layout(binding = 0) readonly buffer P { float part[]; };
-+layout(binding = 1) readonly buffer C { float cst[]; };
-+layout(binding = 2) readonly buffer K { float sink[]; };
-+layout(binding = 3) writeonly buffer O { float outv[]; };
-+layout(binding = 4) readonly buffer S { uint sd[]; };
-+
-+layout(push_constant) uniform Pc {
-+    uint n_chunks;
-+    uint n_kv_heads;
-+    uint hd;
-+} p;
-+
-+shared float zs[256];
-+
-+float lut4(uint a, uint b, uint c) {
-+    // 4 f16 levels in two u32 words, natural order (c = 0..3)
-+    uint w = (c < 2u) ? a : b;
-+    vec2 h = unpackHalf2x16(w);
-+    return ((c & 1u) == 0u) ? h.x : h.y;
-+}
-+
-+void main() {
-+    uint idx = gl_WorkGroupID.x * 256u + gl_LocalInvocationID.x;
-+    if (idx >= p.n_kv_heads * 3u * p.hd) { return; }
-+    uint h = idx / p.hd;
-+    uint d = idx % p.hd;
-+    uint kv = h / 3u;
-+    uint j = h % 3u;
-+    uint cb = (kv * p.n_chunks) * 6u + j * 2u; // stride over chunks is 6 floats
-+    float m = sink[h];
-+    for (uint c = 0u; c < p.n_chunks; ++c) {
-+        m = max(m, cst[cb + c * 6u]);
-+    }
-+    float sum = exp(sink[h] - m);
-+    float a = 0.0;
-+    for (uint c = 0u; c < p.n_chunks; ++c) {
-+        float w = exp(cst[cb + c * 6u] - m);
-+        sum += cst[cb + c * 6u + 1u] * w;
-+        a += part[((kv * p.n_chunks + c) * 3u + j) * p.hd + d] * w;
-+    }
-+    zs[gl_LocalInvocationID.x] = a / sum;
-+    barrier();
-+
-+    // local head slot inside this workgroup (256 threads = 2 heads of 128)
-+    uint slot = (gl_LocalInvocationID.x / p.hd) * p.hd;
-+    uint hb = 16u + kv * 16960u;
-+    uint bw = hb + 8704u + (d >> 2u) * 2u;  // b: 4 f16 per 2 u32
-+    float bv = lut4(sd[bw], sd[bw + 1u], d & 3u);
-+    uint arow = hb + 8768u + d * 64u;       // A row d, 128 f16 = 64 u32
-+    float y = 0.0;
-+    for (uint c = 0u; c < 64u; ++c) {
-+        vec2 av = unpackHalf2x16(sd[arow + c]);
-+        y += av.x * zs[slot + 2u * c] + av.y * zs[slot + 2u * c + 1u];
-+    }
-+    outv[h * p.hd + d] = bv + y;
 +}
