@@ -6635,3 +6635,43 @@ IQ2/500K domain shift is unmeasured.
 Docs: docs/dflash2-port.md. Raw: results/raw/dflash2-port/. Scripts: scripts/dflash2_*.py.
 Next gate: fix the k=4 verify pass (duplicate-token k=4 vs m=1, 0 mismatches / 256 positions)
 before any draft number can be read.
+
+## 02:05 (Dec 3) - route C wired into serve-500k: IQ3 dense + IQ3 head [M/A]
+
+Worktree `C:\Users\kiash\inkling-500k-wt\iq3`, branch `iq3-routec`. CPU-only (the PPL
+job owns the card): built at opt-level 2 / jobs 1, **not executed on Vulkan**.
+
+The file is not uniform IQ3_XXS. llama-quantize's IQ3_XXS recipe left `attn_q/k` at IQ2_S
+(type 22), `attn_output` at IQ3_S (21), `attn_v/gate` at 18, head 18 - so wiring "type 18
+for q/k/v/o" alone would have failed at `blk.0.attn_q` and `blk.0.attn_output`. All three
+are now wired.
+
+New `iq3_rows14.comp` -> `iq3xxs_rows14.spv` / `iq3s_rows14.spv`: one thread per
+256-value block for two rows, 2*(64/n_blocks) rows per 64-thread workgroup (14 at K=2304,
+10 at K=3072), input row staged in shared. This is the missing multi-row IQ3 kernel the
+log asked for; the shipped one-row GEMV ran 9/64 lanes at K=2304. The head uses the same
+kernel (14,359 groups for 201,024 rows; a 1-row-per-WG head would need 201,024 groups in
+x, over the 65,535 floor `grid64` already respects). `n_unpadded=200058` still gates
+softcap/argmax.
+
+Found on the way: `MatGpu` uploads KSIGNS as **one u32 per entry** (prefill-GEMM layout),
+but the one-row IQ3 GEMV read it byte-packed, so the existing dense IQ3 binding could not
+have been numerically right. The rows14 kernel uses the u32 table; the SPIR-V families
+stay separate.
+
+Loader: `type_layout` already had 18 (98 B), added 21 (110 B); `load_quant_mat` repacks
+IQ3_S to 112 B; `MatGpu` builds grid/signs for 18/21/22 and a new `prefill_gemm_iq3s`
+for m>1. Route C's 144 loop-control tensors are **F16** (the splice used
+`--f16-set ctrl`), so `read_f16_as_f32` upcasts on the host: control stays the untouched
+F32 path and the runtime term is 2.020 GB/token, not 1.850.
+
+CPU validation, bit-exact against transcriptions of llama.cpp's dequantizers:
+IQ3_S 4 rows / IQ3_XXS 3 tensors -> `max_abs 0.000e+00`, dots identical; rows14 mapping
+covers 1024/2304/3072/201024 rows exactly once. Scripts `verify_iq3s_layout.py`,
+`verify_iq3xxs_rows14.py`, `verify_routec_engine.py`, `gen_iq3s_table.py`.
+
+Gates: 500K `srv30` 64 greedy tokens (p50 + transcript, text expected to differ) and
+16K QA 10/10 via `scripts/bisect-qa.ps1`. Caveat: `srv30`/`q16d1` KV was built from the
+baseline IQ2 model, so both are checkpoint-relative, not clean route-C evaluations; and
+route C's 4K PPL is already +5.3% (9.647 vs 9.161), outside the <=+2% gate. Docs:
+docs/route-c-engine.md.

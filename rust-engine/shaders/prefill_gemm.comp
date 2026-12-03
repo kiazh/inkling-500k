@@ -24,7 +24,7 @@ layout(local_size_x = 256) in;
 layout(binding = 0) readonly buffer W { uint w[]; };
 layout(binding = 1) readonly buffer X { float x[]; };
 layout(binding = 2) writeonly buffer Y { float y[]; };
-#if defined(TYPE_IQ3XXS)
+#if defined(TYPE_IQ3XXS) || defined(TYPE_IQ3S)
 layout(binding = 3) readonly buffer G { uint g[]; };
 layout(binding = 4) readonly buffer SG { uint sg[]; };
 #elif defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
@@ -97,7 +97,7 @@ void main() {
 #if defined(TYPE_Q2_0) || defined(TYPE_NVFP4)
     const uint GPB = 2u;  // 32-value groups per 64-value block
     uint wb_count = p.n_groups >> 1u;
-#elif defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS) || defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
+#elif defined(TYPE_Q6K) || defined(TYPE_IQ1S) || defined(TYPE_Q4K) || defined(TYPE_Q5K) || defined(TYPE_IQ3XXS) || defined(TYPE_IQ3S) || defined(TYPE_IQ2XXS) || defined(TYPE_IQ2XS) || defined(TYPE_IQ2S)
     const uint GPB = 8u;  // 32-value groups per 256-value weight block
     uint wb_count = p.n_groups >> 3u;
 #else
@@ -195,6 +195,26 @@ void main() {
                 uint gv = g[qs];
                 uint v = (gv >> (8u * (jj & 3u))) & 0xFFu;
                 float s = ((sg[(aux >> (7u * l)) & 127u] >> jj) & 1u) != 0u ? -1.0 : 1.0;
+                ws[dst + i] = db * float(v) * s;
+            }
+#elif defined(TYPE_IQ3S)
+            // Packed block = 112 B = 28 u32:
+            // [d:4][qs:64][qh:8][signs:32][scales:4]
+            uint base = p.w_base + (row * wb_count + wb) * 28u;
+            float d = unpackHalf2x16(w[base]).x;
+            uint qh = byte_at(base, 68u + gg);
+            uint sc = (w[base + 27u] >> (8u * (gg >> 1u) + 4u * (gg & 1u))) & 0xFu;
+            float db = d * (1.0 + 2.0 * float(sc));
+            for (uint i = 0u; i < 16u; ++i) {
+                uint p = dh * 16u + i;
+                uint l = p >> 3u;
+                uint jj = p & 7u;
+                uint m = 2u * l + (jj >> 2u);
+                uint idx = byte_at(base, 4u + 8u * gg + m) | (((qh >> m) & 1u) << 8u);
+                uint signs = byte_at(base, 76u + 4u * gg + l);
+                uint gv = g[idx];
+                uint v = (gv >> (8u * (jj & 3u))) & 0xFFu;
+                float s = ((signs >> jj) & 1u) != 0u ? -1.0 : 1.0;
                 ws[dst + i] = db * float(v) * s;
             }
 #elif defined(TYPE_F32)

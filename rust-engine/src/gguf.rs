@@ -251,6 +251,7 @@ pub fn type_layout(ggml_type: u32) -> Option<(u64, u64)> {
         17 => (256, 74),  // IQ2_XS
         18 => (256, 98),  // IQ3_XXS
         19 => (256, 50),  // IQ1_S
+        21 => (256, 110), // IQ3_S (route B / route C attn_output)
         22 => (256, 82),  // IQ2_S
         23 => (256, 136), // IQ4_XS
         30 => (1, 2),     // BF16

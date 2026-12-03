@@ -31,6 +31,8 @@ mod gpu;
 mod chat;
 #[path = "iq3_table.rs"]
 mod iq3_table;
+#[path = "iq3s_table.rs"]
+mod iq3s_table;
 #[path = "iq2_tables.rs"]
 mod iq2_tables;
 #[path = "iq1s_table.rs"]
@@ -114,6 +116,7 @@ const GEMM_Q6K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q6k.spv")
 const GEMM_Q5K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q5k.spv");
 const GEMM_Q4K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q4k.spv");
 const GEMM_IQ3_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_iq3xxs.spv");
+const GEMM_IQ3S_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_iq3s.spv");
 const GEMM_F32_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_f32.spv");
 const GEMM_IQ1S_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_iq1s.spv");
 const GEMM_Q2_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q2_0.spv");
@@ -139,6 +142,9 @@ const PAIR_INV_SPV: &[u8] = include_bytes!("../../shaders/pair_inv_rows.spv");
 const ADD_ROWS_SPV: &[u8] = include_bytes!("../../shaders/add_rows.spv");
 const CONTROL_INV_SPV: &[u8] = include_bytes!("../../shaders/control_apply_inv.spv");
 const HEAD_IQ4_SPV: &[u8] = include_bytes!("../../shaders/iq4xs_gemv_warp.spv");
+const IQ3_ROWS_SPV: &[u8] = include_bytes!("../../shaders/iq3xxs_rows14.spv");
+const IQ3S_ROWS_SPV: &[u8] = include_bytes!("../../shaders/iq3s_rows14.spv");
+const IQ2S_ROWS_SPV: &[u8] = include_bytes!("../../shaders/iq2s_gemv.spv");
 const SOFTCAP_SPV: &[u8] = include_bytes!("../../shaders/softcap.spv");
 const ARGMAX_SPV: &[u8] = include_bytes!("../../shaders/argmax.spv");
 
@@ -161,6 +167,7 @@ const TYPE_Q4K: u32 = 12;
 const TYPE_Q5K: u32 = 13;
 const TYPE_Q6K: u32 = 14;
 const TYPE_IQ3: u32 = 18;
+const TYPE_IQ3S: u32 = 21;
 const TYPE_IQ1S: u32 = 19;
 const TYPE_IQ2XXS: u32 = 16;
 const TYPE_IQ2XS: u32 = 17;
@@ -638,6 +645,26 @@ fn repack_iq3(raw: &[u8]) -> Vec<u8> {
     out
 }
 
+/// IQ3_S (ggml type 21), 110 B raw block
+/// `[d:2][qs:64][qh:8][signs:32][scales:4]` -> 112 B word-aligned
+/// `[d:4][qs:64][qh:8][signs:32][scales:4]`.
+/// Checked bit-exact against llama.cpp dequantize_row_iq3_s on real rows
+/// (scripts/verify_iq3s_layout.py).
+fn repack_iq3s(raw: &[u8]) -> Vec<u8> {
+    let blocks = raw.len() / 110;
+    let mut out = vec![0u8; blocks * 112];
+    for b in 0..blocks {
+        let s = &raw[b * 110..(b + 1) * 110];
+        let d = &mut out[b * 112..(b + 1) * 112];
+        d[0..2].copy_from_slice(&s[0..2]);
+        d[4..68].copy_from_slice(&s[2..66]);
+        d[68..76].copy_from_slice(&s[66..74]);
+        d[76..108].copy_from_slice(&s[74..106]);
+        d[108..112].copy_from_slice(&s[106..110]);
+    }
+    out
+}
+
 struct Mat {
     ty: u32,
     n_rows: usize,
@@ -895,6 +922,22 @@ fn read_f32(g: &Gguf, name: &str) -> Result<Vec<f32>> {
     Ok(bytes_to_f32(&g.read_tensor(t)?))
 }
 
+/// Read an F16 tensor and upcast it to F32 on the host. Route C stores the 144
+/// loop-control tensors as F16 (`--f16-set ctrl`); the control GEMVs stay the
+/// untouched F32 path, so the GPU cost is the F32 control term (2.020 GB/token),
+/// not the F16 one (1.850). No new kernel.
+fn read_f16_as_f32(g: &Gguf, name: &str) -> Result<Vec<f32>> {
+    let t = g.tensor_required(name)?;
+    if t.ggml_type != 1 { bail!("{name}: expected F16, got type {}", t.ggml_type); }
+    let raw = g.read_tensor(t)?;
+    if raw.len() % 2 != 0 { bail!("{name}: odd F16 byte length {}", raw.len()); }
+    let mut f = Vec::with_capacity(raw.len() / 2);
+    for i in 0..raw.len() / 2 {
+        f.push(half_to_f32(u16::from_le_bytes([raw[2 * i], raw[2 * i + 1]])));
+    }
+    Ok(f)
+}
+
 fn repack_bytes(raw: &[u8], ty: u32) -> Vec<u8> {
     match ty {
         19 => repack_iq1s(raw),
@@ -953,6 +996,7 @@ fn load_quant_mat(g: &Gguf, name: &str) -> Result<Mat> {
         TYPE_Q5K => (k / 256 * 176, raw.clone()),
         TYPE_Q4K => (k / 256 * 144, raw.clone()),
         TYPE_IQ3 => (k / 256 * 98, repack_iq3(&raw)),
+        TYPE_IQ3S => (k / 256 * 110, repack_iq3s(&raw)),
         TYPE_IQ1S => (k / 256 * 50, repack_iq1s(&raw)),
         TYPE_IQ2XXS => (k / 256 * 66, repack_iq2(&raw, 66, 17)),
         TYPE_IQ2XS => (k / 256 * 74, repack_iq2(&raw, 74, 19)),
@@ -1015,14 +1059,34 @@ impl MatGpu {
             TYPE_Q5K => GEMM_Q5K_SPV,
             TYPE_Q4K => GEMM_Q4K_SPV,
             TYPE_IQ3 => GEMM_IQ3_SPV,
+            TYPE_IQ3S => GEMM_IQ3S_SPV,
+            TYPE_IQ2S => GEMM_IQ2S_SPV,
             TYPE_F32 => GEMM_F32_SPV,
             _ => unreachable!(),
         };
         let mut grid_buf = None;
         let mut sign_buf = None;
-        let gemm = if mat.ty == TYPE_IQ3 {
-            let gb = buf(gpu, (iq3_table::IQ3XXS_GRID.len() * 4) as u64)?;
-            gpu.upload(&gb, bytemuck::cast_slice(&iq3_table::IQ3XXS_GRID))?;
+        let gemm = if matches!(mat.ty, TYPE_IQ3 | TYPE_IQ3S | TYPE_IQ2S) {
+            let gb = match mat.ty {
+                TYPE_IQ3 => {
+                    let gb = buf(gpu, (iq3_table::IQ3XXS_GRID.len() * 4) as u64)?;
+                    gpu.upload(&gb, bytemuck::cast_slice(&iq3_table::IQ3XXS_GRID))?;
+                    gb
+                }
+                TYPE_IQ3S => {
+                    let gb = buf(gpu, (iq3s_table::IQ3S_GRID.len() * 4) as u64)?;
+                    gpu.upload(&gb, bytemuck::cast_slice(&iq3s_table::IQ3S_GRID))?;
+                    gb
+                }
+                _ => {
+                    let gb = buf(gpu, (iq2_tables::IQ2S_GRID.len() * 8) as u64)?;
+                    gpu.upload(&gb, bytemuck::cast_slice(&iq2_tables::IQ2S_GRID))?;
+                    gb
+                }
+            };
+            // The prefill GEMM indexes this table as one u32 per entry; the
+            // dense IQ3 rows14 GEMV does the same (the old one-row GEMV read
+            // it byte-packed, which is why the two must not share SPIR-Vs).
             let mut signs = [0u32; 128];
             for i in 0..128 { signs[i] = iq2_tables::KSIGNS_IQ2XS[i] as u32; }
             let sb = buf(gpu, (signs.len() * 4) as u64)?;
@@ -1200,9 +1264,17 @@ fn load_loop(g: &Gguf, il: usize) -> Result<Option<LoopSpec>> {
     let msg_query = f32_mat(&mq, 4, 2304);
     let mut ctrl = Vec::new();
     for c in ["q", "k", "v", "ffn"] {
-        let wd = read_f32(g, &format!("{p}loop_{c}_ctrl_down.weight"))?;
-        let wg = read_f32(g, &format!("{p}loop_{c}_ctrl_gain.weight"))?;
-        let wf = read_f32(g, &format!("{p}loop_{c}_ctrl_forget.weight"))?;
+        // Route C casts these three to F16; base and route A leave them F32.
+        let rd = |suffix: &str| -> Result<Vec<f32>> {
+            let name = format!("{p}loop_{c}_{suffix}.weight");
+            match g.tensor(&name).map(|t| t.ggml_type) {
+                Some(1) => read_f16_as_f32(g, &name),
+                _ => read_f32(g, &name),
+            }
+        };
+        let wd = rd("ctrl_down")?;
+        let wg = rd("ctrl_gain")?;
+        let wf = rd("ctrl_forget")?;
         let mut cur = Vec::with_capacity(64 * 2304);
         let mut msg = Vec::with_capacity(64 * 2304);
         for r in 0..64 {
@@ -1545,16 +1617,19 @@ struct HeadGpu {
     n_vocab: u32,
     n_unpadded: u32,
     softcap: f32,
+    /// 8 for the IQ4_XS warp kernel, 14 for the IQ3 rows14 GEMV at K=2304.
+    head_rows: u32,
+    /// 136 for IQ4_XS, 100 for IQ3_XXS; only the head bench prints a bandwidth.
+    head_block_bytes: u64,
+    head_ty: u32,
+    /// IQ3_XXS only: grid and sign tables referenced by the descriptor set.
+    _head_grid: Option<Buf>,
+    _head_signs: Option<Buf>,
 }
 
 impl HeadGpu {
     fn new(gpu: &Gpu, g: &Gguf, acts: &Acts) -> Result<Self> {
         let t = g.tensor_required("output.weight")?;
-        if t.ggml_type != 23 { bail!("output.weight type {}", t.ggml_type); }
-        let raw = g.read_tensor(t)?;
-        let head_w = buf(gpu, raw.len() as u64)?;
-        gpu.upload(&head_w, &raw)?;
-        drop(raw);
         let norm_v = read_f32(g, "output_norm.weight")?;
         let resq_v = read_f32(g, "output_res_query.weight")?;
         let norm_b = buf(gpu, (2304 * 4) as u64)?;
@@ -1569,18 +1644,62 @@ impl HeadGpu {
         let logits = buf(gpu, (n_vocab * 4) as u64)?;
         let capped = buf(gpu, (n_vocab * 4) as u64)?;
         let idx = buf(gpu, 4)?;
+        if t.ne(0) != 2304 || t.ne(1) as usize != n_vocab {
+            bail!("output.weight is [{}, {}], engine expects [2304, {}]",
+                t.ne(0), t.ne(1), n_vocab);
+        }
+        // Two head layouts today: IQ4_XS (warp kernel, 8 rows/WG, raw 136 B
+        // blocks) and IQ3_XXS (route C, rows14 GEMV, repacked 100 B blocks).
+        let (head_w, p_head, head_rows, head_block_bytes, head_grid, head_signs) = match t.ggml_type {
+            23 => {
+                let raw = g.read_tensor(t)?;
+                let w = buf(gpu, raw.len() as u64)?;
+                gpu.upload(&w, &raw)?;
+                drop(raw);
+                let p = gpu.pipe(HEAD_IQ4_SPV, 3, 8)?;
+                gpu.bind(&p, &[&w, &finaln, &logits]);
+                (w, p, 8u32, 136u64, None, None)
+            }
+            18 => {
+                let raw = g.read_tensor(t)?;
+                let packed = repack_iq3(&raw);
+                drop(raw);
+                let w = buf(gpu, packed.len() as u64)?;
+                gpu.upload(&w, &packed)?;
+                drop(packed);
+                let gb = buf(gpu, (iq3_table::IQ3XXS_GRID.len() * 4) as u64)?;
+                gpu.upload(&gb, bytemuck::cast_slice(&iq3_table::IQ3XXS_GRID))?;
+                let mut signs = [0u32; 128];
+                for i in 0..128 { signs[i] = iq2_tables::KSIGNS_IQ2XS[i] as u32; }
+                let sb = buf(gpu, (signs.len() * 4) as u64)?;
+                gpu.upload(&sb, bytemuck::cast_slice(&signs))?;
+                let p = gpu.pipe(IQ3_ROWS_SPV, 5, 8)?;
+                gpu.bind(&p, &[&w, &gb, &sb, &finaln, &logits]);
+                (w, p, 14u32, 100u64, Some(gb), Some(sb))
+            }
+            other => bail!("output.weight type {other} (expected 23 IQ4_XS or 18 IQ3_XXS)"),
+        };
         let p_mix = gpu.pipe(MIX_ROWS_SPV, 7, 24)?;
         gpu.bind(&p_mix, &[&acts.x0, &acts.blocks[0], &acts.blocks[1], &acts.blocks[2], &acts.prev, &resq_b, &outmix]);
         let p_norm = gpu.pipe(RMS_W_SPV, 3, 12)?;
         gpu.bind(&p_norm, &[&outmix, &norm_b, &finaln]);
-        let p_head = gpu.pipe(HEAD_IQ4_SPV, 3, 8)?;
-        gpu.bind(&p_head, &[&head_w, &finaln, &logits]);
         let p_soft = gpu.pipe(SOFTCAP_SPV, 2, 8)?;
         gpu.bind(&p_soft, &[&logits, &capped]);
         let p_arg = gpu.pipe(ARGMAX_SPV, 2, 4)?;
         gpu.bind(&p_arg, &[&capped, &idx]);
         Ok(Self { resq: resq_b, outmix, finaln, head_w, logits, capped, idx, p_mix, p_norm, p_head, p_soft, p_arg,
-            n_vocab: n_vocab as u32, n_unpadded: n_unpadded as u32, softcap })
+            n_vocab: n_vocab as u32, n_unpadded: n_unpadded as u32, softcap,
+            head_rows, head_block_bytes, head_ty: t.ggml_type, _head_grid: head_grid, _head_signs: head_signs })
+    }
+
+    /// Rows per head workgroup, so every dispatcher (decode, probe, bench) uses
+    /// the kernel's own tiling instead of the old hardcoded 8.
+    fn head_grid(&self) -> u32 {
+        (self.n_vocab + self.head_rows - 1) / self.head_rows
+    }
+
+    fn head_label(&self) -> &'static str {
+        if self.head_ty == TYPE_IQ3 { "head_iq3xxs" } else { "head_iq4xs" }
     }
 
     fn step(&self, gpu: &Gpu, eps: f32) -> Result<u32> {
@@ -1590,7 +1709,7 @@ impl HeadGpu {
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
             gpu.barrier(cmd);
-            gpu.dispatch(cmd, &self.p_head, bytemuck::bytes_of(&HeadPush2 { n_rows: self.n_vocab, n_blocks: 9 }), ((self.n_vocab + 7) / 8, 1, 1));
+            gpu.dispatch(cmd, &self.p_head, bytemuck::bytes_of(&HeadPush2 { n_rows: self.n_vocab, n_blocks: 9 }), (self.head_grid(), 1, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_soft, bytemuck::bytes_of(&SoftPush { n: self.n_unpadded, cap: self.softcap }), ((self.n_unpadded + 255) / 256, 1, 1));
             gpu.barrier(cmd);
@@ -1629,7 +1748,7 @@ impl HeadGpu {
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
             gpu.barrier(cmd);
-            gpu.dispatch(cmd, &self.p_head, bytemuck::bytes_of(&HeadPush2 { n_rows: self.n_vocab, n_blocks: 9 }), ((self.n_vocab + 7) / 8, 1, 1));
+            gpu.dispatch(cmd, &self.p_head, bytemuck::bytes_of(&HeadPush2 { n_rows: self.n_vocab, n_blocks: 9 }), (self.head_grid(), 1, 1));
             gpu.barrier(cmd);
             gpu.dispatch(cmd, &self.p_soft, bytemuck::bytes_of(&SoftPush { n: self.n_unpadded, cap: self.softcap }), ((self.n_unpadded + 255) / 256, 1, 1));
             gpu.barrier(cmd);

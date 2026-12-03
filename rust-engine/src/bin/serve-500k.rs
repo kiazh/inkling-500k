@@ -55,7 +55,6 @@ mod engine {
     const Q6K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q6_k_gemv_fast21.spv");
     const Q5K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q5k_gemv_fast21.spv");
     const Q4K_FAST21_SPV: &[u8] = include_bytes!("../../shaders/q4k_gemv_fast21.spv");
-    const IQ3_GEMV_SPV: &[u8] = include_bytes!("../../shaders/iq3xxs_gemv.spv");
     const IQ1S_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq1s_gemv_dyn_fast.spv");
     const IQ2XXS_DYN_SPV: &[u8] = include_bytes!("../../shaders/iq2xxs_gemv_dyn_fast.spv");
     // Same kernel, 28 rows per workgroup (84 WGs instead of 21): bit-exact,
@@ -1938,6 +1937,15 @@ fn tail_slots() -> usize {
     /// ~16 GB/s (312-404 us); these do the same dot at 140-220 GB/s. The weight
     /// type is detected from the row stride so Q8_0/Q6_K/Q5_K/Q4_K/F32 all map
     /// to the kernel that matches the same packed layout the GEMM path uses.
+    /// Rows covered by one IQ3 rows14 workgroup: 64 threads, one thread per
+    /// 256-value block, 2 rows per thread-pair.
+    /// K=2304 (9 blocks) -> 14 rows; K=3072 (12 blocks) -> 10 rows.
+    fn iq3_rows_per_wg(k: u32) -> u32 {
+        let nb = k / 256;
+        if nb == 0 || nb > 12 { return 1; }
+        2 * (64 / nb)
+    }
+
     fn dense_mat(gpu: &Gpu, m: &MatGpu, x: &Buf, y: &Buf, n_rows: u32, k: u32,
         what: &'static str) -> Result<DMat> {
         let w = &m._w;
@@ -1947,13 +1955,33 @@ fn tail_slots() -> usize {
         // 16K QA loss (k01, k02, k10) on the q16d1 checkpoint. Default is
         // the old one-WG-per-row kernel that produced 10/10.
         let dense_fast = std::env::var("INKLING_DENSE_FAST").map(|v| v != "0").unwrap_or(false);
-        let (spv, second, rows_per_wg) = if !dense_fast {
+        // IQ3_XXS / IQ3_S / IQ2_S always use their multi-row kernel: the old
+        // iq3xxs_gemv activates n_blocks of 64 lanes (9 at K=2304) and is the
+        // one known-slow dense mat. IQ2_S has no one-row kernel at all.
+        let iq3 = row == (k as u64 / 256) * 100
+            || row == (k as u64 / 256) * 112
+            || row == (k as u64 / 256) * 84;
+        let (spv, second, rows_per_wg) = if iq3 {
+            let nb = k / 256;
+            if nb == 0 || nb > 12 {
+                anyhow::bail!("{what}: IQ3 k {k} has {nb} blocks, rows14 covers at most 12");
+            }
+            if row == (k as u64 / 256) * 100 {
+                (IQ3_ROWS_SPV, nb, iq3_rows_per_wg(k))
+            } else if row == (k as u64 / 256) * 112 {
+                (IQ3S_ROWS_SPV, nb, iq3_rows_per_wg(k))
+            } else if k == 2304 {
+                // iq2s_gemv hardcodes 14 rows/WG (7 pairs), valid at 9 blocks.
+                (IQ2S_ROWS_SPV, nb, 14)
+            } else {
+                anyhow::bail!("{what}: IQ2_S k {k}, the 14-row kernel needs K=2304");
+            }
+        } else if !dense_fast {
             // Pre-012cacd selection, preserved verbatim.
             if row == (k as u64 / 32) * 36 { (Q8_GEMV_SPV, k / 32, 1) }
             else if row == (k as u64 / 256) * 212 { (Q6K_GEMV_SPV, k / 256, 1) }
             else if row == (k as u64 / 256) * 176 { (Q5K_GEMV_SPV, k / 256, 1) }
             else if row == (k as u64 / 256) * 144 { (Q4K_GEMV_SPV, k / 256, 1) }
-            else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
             else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
             else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") }
         } else if row == (k as u64 / 32) * 36 {
@@ -1964,10 +1992,9 @@ fn tail_slots() -> usize {
             if k == 3072 { (Q5K_FAST21_SPV, k / 256, 21) } else { (Q5K_FAST_SPV, k / 256, 28) }
         } else if row == (k as u64 / 256) * 144 {
             if k == 3072 { (Q4K_FAST21_SPV, k / 256, 21) } else { (Q4K_FAST_SPV, k / 256, 28) }
-        } else if row == (k as u64 / 256) * 100 { (IQ3_GEMV_SPV, k / 256, 1) }
-        else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
+        } else if row == k as u64 * 4 { (F32_GEMV_SPV, k, 1) }
         else { anyhow::bail!("{what}: no gemv for row {row} n_rows {n_rows} k {k}") };
-        let p = if row == (k as u64 / 256) * 100 {
+        let p = if iq3 {
             let g = m._grid.as_ref().ok_or_else(|| anyhow::anyhow!("{what}: iq3 grid"))?;
             let sc = m._signs.as_ref().ok_or_else(|| anyhow::anyhow!("{what}: iq3 signs"))?;
             let p = gpu.pipe(spv, 5, 8).with_context(|| format!("pipe {what} iq3"))?;
@@ -3052,9 +3079,9 @@ fn tail_slots() -> usize {
         gpu.barrier(cmd);
         gpu.dispatch(cmd, &h.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
         gpu.barrier(cmd);
-        m1_note(M1_KIND_GEMV, "head_iq4xs", ((h.n_vocab + 7) / 8, 1, 1), 1);
+        m1_note(M1_KIND_GEMV, h.head_label(), (h.head_grid(), 1, 1), 1);
         gpu.dispatch(cmd, &h.p_head,
-            bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }), ((h.n_vocab + 7) / 8, 1, 1));
+            bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }), (h.head_grid(), 1, 1));
         gpu.barrier(cmd);
         gpu.dispatch(cmd, &h.p_soft,
             bytemuck::bytes_of(&SoftPush { n: h.n_unpadded, cap: h.softcap }), ((h.n_unpadded + 255) / 256, 1, 1));
@@ -3760,13 +3787,20 @@ fn tail_slots() -> usize {
     /// bitwise difference of the 201,024 logits and hot/cold ms for each.
     fn bench_head2(gpu: &Gpu, chain: &Chain, n: u32) -> Result<()> {
         let h = chain.head.as_ref().unwrap();
+        // HEAD2/HEAD3 are IQ4_XS decoders; on an IQ3_XXS head they would read
+        // the wrong block layout, so this A/B is only defined for type 23.
+        if h.head_ty != 23 {
+            eprintln!("head2: skipped (output.weight type {}, not IQ4_XS)",
+                h.head_ty);
+            return Ok(());
+        }
         let hv = HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 };
-        let grid = ((h.n_vocab + 7) / 8, 1, 1);
+        let grid = (h.head_grid(), 1, 1);
         let p2 = gpu.pipe(HEAD2_SPV, 3, 8)?;
         gpu.bind(&p2, &[&h.head_w, &h.finaln, &h.logits]);
         let p3 = gpu.pipe(HEAD3_SPV, 3, 8)?;
         gpu.bind(&p3, &[&h.head_w, &h.finaln, &h.logits]);
-        let bytes = (h.n_vocab as u64) * 9 * 136;
+        let bytes = (h.n_vocab as u64) * 9 * h.head_block_bytes;
         let flush = gpu.create_buffer(128 << 20, vk::BufferUsageFlags::TRANSFER_DST, true)?;
 
         // same input for both: one deterministic finaln
@@ -3830,7 +3864,7 @@ fn tail_slots() -> usize {
     fn bench_head(gpu: &Gpu, chain: &Chain, n: u32) -> Result<()> {
         let h = chain.head.as_ref().unwrap();
         let eps = chain.layers[0].eps;
-        let head_bytes = (h.n_vocab as u64) * 9 * 136;
+        let head_bytes = (h.n_vocab as u64) * 9 * h.head_block_bytes;
         // Host-visible: the 9.39 GB graph has no device-local headroom left
         // (a 128 MiB device-local alloc fails). Writes still pass through L2 and
         // evict the 80 MB Infinity Cache, which is all this needs to do.
@@ -3840,7 +3874,7 @@ fn tail_slots() -> usize {
             gpu.run(|cmd| {
                 gpu.dispatch(cmd, &h.p_head,
                     bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }),
-                    ((h.n_vocab + 7) / 8, 1, 1));
+                    (h.head_grid(), 1, 1));
             })?;
             let t = Instant::now();
             gpu.run(|cmd| {
@@ -3850,7 +3884,7 @@ fn tail_slots() -> usize {
                     }
                     gpu.dispatch(cmd, &h.p_head,
                         bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }),
-                        ((h.n_vocab + 7) / 8, 1, 1));
+                        (h.head_grid(), 1, 1));
                 }
             })?;
             let ms = t.elapsed().as_secs_f64() * 1e3;
@@ -4310,7 +4344,7 @@ fn tail_slots() -> usize {
         run("head_gemv_200k", &|cmd| {
             gpu.dispatch(cmd, &h.p_head,
                 bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }),
-                ((h.n_vocab + 7) / 8, 1, 1));
+                (h.head_grid(), 1, 1));
         })?;
 
         // Dense-kernel A/B on the real operands. serve binds the 64-thread,
@@ -4739,7 +4773,7 @@ fn tail_slots() -> usize {
                     gpu.dispatch(cmd, &h.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
                     gpu.barrier(cmd);
                     gpu.dispatch(cmd, &h.p_head,
-                        bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }), ((h.n_vocab + 7) / 8, 1, 1));
+                        bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }), (h.head_grid(), 1, 1));
                     gpu.barrier(cmd);
                     gpu.dispatch(cmd, &h.p_soft,
                         bytemuck::bytes_of(&SoftPush { n: h.n_unpadded, cap: h.softcap }), ((h.n_unpadded + 255) / 256, 1, 1));

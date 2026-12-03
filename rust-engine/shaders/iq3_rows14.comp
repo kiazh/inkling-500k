@@ -1,0 +1,157 @@
+#version 450
+
+// Multi-row IQ3 decode GEMV. One workgroup covers up to 14 rows at K=2304
+// (9 blocks of 256), 2 rows per thread-pair, one thread per 256-value block.
+//
+// The shipped iq3xxs_gemv.comp dispatches one 64-thread workgroup per row and
+// only `n_blocks` threads survive the `for (b = tid; b < n_blocks; b += 64)`
+// loop: at K=2304 nine of sixty-four lanes are active (~14%).
+//
+// This kernel keeps the same block decode, but a thread handles one block for
+// two rows, so a 64-thread workgroup covers 2 * (64 / n_blocks) rows:
+//   n_blocks  9 -> 14 rows (q/k/v/gate/head, K=2304)
+//   n_blocks 12 -> 10 rows (attn_output, K=3072)
+// The input row is staged once into shared (12 KiB, covers K<=3072) instead of
+// being re-read from global by every block.
+//
+// Binding 2 is the sign table as one u32 per entry (KSIGNS[128], as uploaded
+// by MatGpu for the prefill GEMM). The one-row kernel read it byte-packed, so
+// the two SPIR-Vs do not share a buffer layout.
+//
+// Compile:
+//   glslc -DTYPE_IQ3XXS=1 iq3_rows14.comp -o iq3xxs_rows14.spv
+//   glslc -DTYPE_IQ3S=1   iq3_rows14.comp -o iq3s_rows14.spv
+//
+// IQ3_XXS packed block = 100 B = 25 u32: [d:4][qs:64][scale+signidx:32]
+// IQ3_S   packed block = 112 B = 28 u32: [d:4][qs:64][qh:8][signs:32][scales:4]
+
+layout(local_size_x = 64) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uint g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { float x[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint n_blocks;
+} p;
+
+#if defined(TYPE_IQ3S)
+const uint BLOCK_U32 = 28u;
+#else
+const uint BLOCK_U32 = 25u;
+#endif
+const uint MAX_X = 3072u;
+
+shared float xs[MAX_X];
+shared float red0[64];
+shared float red1[64];
+
+uint byte_at(uint base, uint off) {
+    return (w[base + (off >> 2u)] >> (8u * (off & 3u))) & 0xFFu;
+}
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x + gl_WorkGroupID.y * gl_NumWorkGroups.x;
+    uint nx = p.n_blocks * 256u;
+    for (uint i = tid; i < nx; i += 64u) {
+        xs[i] = x[i];
+    }
+    barrier();
+
+    uint rows_per_wg = 2u * (64u / p.n_blocks);
+    uint pair = tid / p.n_blocks;
+    uint b = tid % p.n_blocks;
+    uint row0 = wg * rows_per_wg + pair * 2u;
+    bool valid = (pair * 2u < rows_per_wg) && (row0 < p.n_rows);
+    uint row1 = min(row0 + 1u, p.n_rows - 1u);
+    bool valid1 = valid && (row0 + 1u < p.n_rows);
+
+    float acc0 = 0.0;
+    float acc1 = 0.0;
+    if (valid) {
+        uint base0 = (row0 * p.n_blocks + b) * BLOCK_U32;
+        uint base1 = (row1 * p.n_blocks + b) * BLOCK_U32;
+        float d0 = unpackHalf2x16(w[base0]).x;
+        float d1 = unpackHalf2x16(w[base1]).x;
+        for (uint ib = 0u; ib < 8u; ++ib) {
+            float db0;
+            float db1;
+#if defined(TYPE_IQ3S)
+            uint qh0 = byte_at(base0, 68u + ib);
+            uint qh1 = byte_at(base1, 68u + ib);
+            uint sc0 = (w[base0 + 27u] >> (8u * (ib >> 1u) + 4u * (ib & 1u))) & 0xFu;
+            uint sc1 = (w[base1 + 27u] >> (8u * (ib >> 1u) + 4u * (ib & 1u))) & 0xFu;
+            db0 = d0 * (1.0 + 2.0 * float(sc0));
+            db1 = d1 * (1.0 + 2.0 * float(sc1));
+#else
+            uint aux0 = w[base0 + 17u + ib];
+            uint aux1 = w[base1 + 17u + ib];
+            db0 = d0 * (0.5 + float(aux0 >> 28u)) * 0.5;
+            db1 = d1 * (0.5 + float(aux1 >> 28u)) * 0.5;
+#endif
+            for (uint l = 0u; l < 4u; ++l) {
+                uint xb = b * 256u + ib * 32u + l * 8u;
+                uint qs = 4u + ib * 8u + 2u * l;
+#if defined(TYPE_IQ3S)
+                uint i0 = byte_at(base0, qs) | (((qh0 >> (2u * l)) & 1u) << 8u);
+                uint i1 = byte_at(base0, qs + 1u) | (((qh0 >> (2u * l + 1u)) & 1u) << 8u);
+                uint i2 = byte_at(base1, qs) | (((qh1 >> (2u * l)) & 1u) << 8u);
+                uint i3 = byte_at(base1, qs + 1u) | (((qh1 >> (2u * l + 1u)) & 1u) << 8u);
+                uint sg0 = byte_at(base0, 76u + 4u * ib + l);
+                uint sg1 = byte_at(base1, 76u + 4u * ib + l);
+#else
+                uint i0 = byte_at(base0, qs);
+                uint i1 = byte_at(base0, qs + 1u);
+                uint i2 = byte_at(base1, qs);
+                uint i3 = byte_at(base1, qs + 1u);
+                uint sg0 = s[(aux0 >> (7u * l)) & 127u];
+                uint sg1 = s[(aux1 >> (7u * l)) & 127u];
+#endif
+                uint g0 = g[i0];
+                uint g1 = g[i1];
+                uint g2 = g[i2];
+                uint g3 = g[i3];
+                float a0 = 0.0;
+                float a1 = 0.0;
+                for (uint j = 0u; j < 4u; ++j) {
+                    float xv0 = xs[xb + j];
+                    float xv1 = xs[xb + 4u + j];
+                    float v0 = float((g0 >> (8u * j)) & 0xFFu);
+                    float v1 = float((g1 >> (8u * j)) & 0xFFu);
+                    float v2 = float((g2 >> (8u * j)) & 0xFFu);
+                    float v3 = float((g3 >> (8u * j)) & 0xFFu);
+                    float s0 = ((sg0 >> j) & 1u) != 0u ? -1.0 : 1.0;
+                    float s1 = ((sg0 >> (j + 4u)) & 1u) != 0u ? -1.0 : 1.0;
+                    float s2 = ((sg1 >> j) & 1u) != 0u ? -1.0 : 1.0;
+                    float s3 = ((sg1 >> (j + 4u)) & 1u) != 0u ? -1.0 : 1.0;
+                    a0 += v0 * s0 * xv0 + v1 * s1 * xv1;
+                    a1 += v2 * s2 * xv0 + v3 * s3 * xv1;
+                }
+                acc0 += db0 * a0;
+                acc1 += db1 * a1;
+            }
+        }
+    }
+
+    red0[tid] = acc0;
+    red1[tid] = acc1;
+    barrier();
+
+    if (valid && b == 0u) {
+        float s0 = 0.0;
+        float s1 = 0.0;
+        uint rb = pair * p.n_blocks;
+        for (uint i = 0u; i < p.n_blocks; ++i) {
+            s0 += red0[rb + i];
+            s1 += red1[rb + i];
+        }
+        y[row0] = s0;
+        if (valid1) {
+            y[row1] = s1;
+        }
+    }
+}
