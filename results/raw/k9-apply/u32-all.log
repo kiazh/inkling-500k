@@ -1,0 +1,29 @@
+u32 repack 2026-12-03T16:52:31.0165045-05:00
+slot 05: 32768 keys
+  wrote ..\results\raw\k9-ckpt-u32-all\k9-q16d3-k9-s05
+  diag t0 h0: U sketch
+  verify: Kbase mean 0.1605 max 4.2086 | Keff mean 0.1486 max 3.3660 | V mean 0.0854 max 7.4640
+  bits [0, 133, 353, 202, 53, 283]  max at h2 d101 t0  per-head mean [0.1692, 0.1804, 0.1897, 0.1594, 0.1389, 0.1291, 0.1751, 0.1421]
+  verify: K 57.101 B/key/head, V 40.000 B/key/head, total 97.101
+  qcheck: K dot mean 1.8745 max 5.8907 | V mean 0.0825 max 1.2422
+slot 11: 32768 keys
+  wrote ..\results\raw\k9-ckpt-u32-all\k9-q16d3-k9-s11
+  diag t0 h0: U sketch
+  verify: Kbase mean 0.1419 max 3.7960 | Keff mean 0.1277 max 3.4822 | V mean 0.0978 max 8.9507
+  bits [0, 57, 421, 245, 67, 234]  max at h2 d67 t1853  per-head mean [0.1611, 0.141, 0.1511, 0.144, 0.1244, 0.1243, 0.1714, 0.1176]
+  verify: K 57.094 B/key/head, V 40.000 B/key/head, total 97.094
+  qcheck: K dot mean 1.6341 max 4.4895 | V mean 0.0925 max 2.6520
+slot 17: 32768 keys
+  wrote ..\results\raw\k9-ckpt-u32-all\k9-q16d3-k9-s17
+  diag t0 h0: U sketch
+  verify: Kbase mean 0.1552 max 3.2363 | Keff mean 0.1398 max 2.9094 | V mean 0.0898 max 6.8732
+  bits [0, 61, 419, 246, 55, 243]  max at h6 d42 t6903  per-head mean [0.1408, 0.1319, 0.1342, 0.1547, 0.184, 0.1548, 0.1963, 0.1447]
+  verify: K 57.095 B/key/head, V 40.000 B/key/head, total 97.095
+  qcheck: K dot mean 1.6995 max 5.8425 | V mean 0.0881 max 1.0065
+slot 23: 32768 keys
+  wrote ..\results\raw\k9-ckpt-u32-all\k9-q16d3-k9-s23
+  diag t0 h0: U sketch
+  verify: Kbase mean 0.1348 max 4.1127 | Keff mean 0.1207 max 3.0734 | V mean 0.0982 max 9.5560
+  bits [0, 61, 409, 261, 55, 238]  max at h6 d109 t11012  per-head mean [0.1312, 0.1437, 0.1267, 0.1238, 0.1165, 0.1181, 0.1941, 0.1242]
+  verify: K 57.094 B/key/head, V 40.000 B/key/head, total 97.094
+  qcheck: K dot mean 1.3207 max 3.4638 | V mean 0.0975 max 2.8576

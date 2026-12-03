@@ -1,0 +1,8 @@
+slot 05: 32768 keys
+  wrote ..\results\raw\k9-ckpt-metric\k9-q16d3-metric-s05
+  diag t0 h0: |z| 1.292 |delta| 1.114 cos 0.916 nd 1.288
+  verify: Kbase mean 0.1605 max 4.2086 | Keff mean 0.1457 max 3.9229 | V mean 0.0854 max 7.4640
+  bits [0, 133, 353, 202, 53, 283]  max at h2 d101 t0  per-head mean [0.1692, 0.1804, 0.1897, 0.1594, 0.1389, 0.1291, 0.1751, 0.1421]
+  verify: K 57.101 B/key/head, V 40.000 B/key/head, total 97.101
+  self-check: 1024 rows, max|append - converter| 0.00000 K units, max level step 10.0312, norm mismatches 0
+  qcheck: K dot mean 1.8139 max 7.8324 | V mean 0.0825 max 1.2422

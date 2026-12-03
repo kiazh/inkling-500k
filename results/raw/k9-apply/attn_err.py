@@ -1,6 +1,6 @@
 import struct, math, numpy as np, sys
 
-K9 = r"C:\Users\kiash\inkling-500k-wt\k9\results\raw\k9-ckpt-q16d3\k9-q16d3-k9-s05.k9"
+K9 = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\kiash\inkling-500k-wt\k9\results\raw\k9-ckpt-q16d3\k9-q16d3-k9-s05.k9"
 Q4 = r"C:\Users\kiash\inkling-500k\results\raw\prefill-chain\kv48-q16d3-s05.bin"
 QD = r"C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-16k-q16d1.bin"
 NKV, HD = 8, 128
@@ -12,6 +12,8 @@ def f16(x):
     return np.frombuffer(np.uint16(x).tobytes(), dtype=np.float16).astype(np.float32)
 
 b = open(K9,'rb').read()
+if b[:4] != b"K9C2":
+    raise SystemExit("attn_err expects K9C2 (U sketch); got " + repr(b[:4]))
 n = struct.unpack_from('<I', b, 8)[0]
 off = 20
 geom = np.frombuffer(b, dtype=np.uint32, count=NKV*HD, offset=off).copy(); off += NKV*HD*4
@@ -25,10 +27,10 @@ codes = np.frombuffer(b,dtype=np.uint8,count=n*384,offset=off).copy(); off+=n*38
 signs = np.frombuffer(b,dtype=np.uint8,count=n*64,offset=off).copy(); off+=n*64
 norms = np.frombuffer(b,dtype=np.uint8,count=n*8,offset=off).copy(); off+=n*8
 nscale = np.frombuffer(b,dtype=np.float32,count=NKV,offset=off).copy(); off+=NKV*4
-top=[]; S=[]; SQ=[]
+U=[]; S=[]; SQ=[]
 for h in range(NKV):
-    ln = struct.unpack_from('<I',b,off)[0]; off+=4
-    top.append(np.frombuffer(b,dtype=np.uint32,count=ln,offset=off).astype(np.int64)); off+=ln*4
+    nt = struct.unpack_from('<I',b,off)[0]; off+=4
+    U.append(np.frombuffer(b,dtype=np.float16,count=HD*nt,offset=off).astype(np.float32).reshape(HD,nt)); off+=HD*nt*2
     S.append(np.frombuffer(b,dtype=np.float16,count=1024,offset=off).astype(np.float32).reshape(32,32)); off+=1024*2
     SQ.append(np.frombuffer(b,dtype=np.float16,count=128,offset=off).astype(np.float32).reshape(32,4)); off+=128*2
 vlev=[]; vdec=[]; vbias=[]
@@ -80,8 +82,8 @@ for h in range(NKV):
     for k in range(32):
         y2[:,k]=SQ[h][k][(sb[:,k//4]>>(2*(k%4)))&3]
     nd=norms.reshape(n,8)[:16384,h].astype(np.float32)/255.0*nscale[h]
-    yv=(y2 @ S[h].T) * nd[:,None]   # [t,k] = sum_c S[k,c] y2[c] * nd
-    for k in range(32): kh[:,top[h][k]] += yv[:,k]
+    yv=(y2 @ S[h]) * nd[:,None]   # [t,k] = sum_c S[c,k] y2[c] * nd
+    kh += yv @ U[h].T             # delta[d] = sum_k yv[k] U[d,k]
     # back to original basis: k = P^T y (P rows are PCA channels)
     K9d.append(kh @ P[h])  # (t,c) @ P[c,d]
     # V codes

@@ -7918,3 +7918,16 @@ two-pass rerun.
 - 50 implication: the R4/shared-weight route is dead. The union's value is the 1,056-dispatch and
   1.76 GB cut, not the weight sharing; the verify pass's 52 ms must come from the dispatch/persistent
   kernel and the m=4 attention. The x-staging (R1 ~190) is the next weight-path lever.
+## Overnight - K9 query-weighted calibration: K is better than q4 (63.5 vs 64.7), the joint V is worse (40.5 vs 32.7) [M]
+
+- K9C2 ported: P=eig(C+alpha*M) per KV head (the exact layer-5 M from the dump; the qdump proxy for
+  11/17/23), the gain allocation, U32=top-32 eig(M), U=P*U32 (128x32 f16 in the K9C2 file); the
+  qproj/append use it. O2 0 errors; four q16d3 slots at 97.09 B; commits 41f0730/00ec14f.
+- K-only layer-5: q4 **64.700%**, K9C1 63.870%, **K9C2 63.500%** -> the K map is 1.20 points better.
+- Joint V layer-5: q4 **32.722%**, K9C1 40.921%, **K9C2 40.549%** -> 7.83 worse; the V decoder/weight
+  interaction, not the K base.
+- The 5.501/12.46/20.36/27.34 probe cell is at 97.257 B; the engine q4 source is 32.722/64.700, so
+  5.501 is not reached and not claimed.
+- 16K QA: last engine K9 5/10 (temp 0.6), greedy 4/10; q4 fast1 7/10, q4 mode-2 10/10. The U32 QA
+  not measured (card on the v2/V40); the absolute >=9/10 needs the mode-2 K9, not --fast1 alone.
+- Next: the V decoder (the probe's `--stage dec`, CG/ridge; the V40 per-head) and the mode-2 K9.
