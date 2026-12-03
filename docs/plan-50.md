@@ -480,14 +480,15 @@ fall, and the only mechanisms are:
    verify pass (implemented, `spec-verify` `d945c69`) is the active track.
 4. **A trained linear/hybrid attention model** - not trainable on this box.
 
-Speculative batching is now measured, and it is a **1.39x multiplier**: the
-k=4 pass is **73 ms [P]** (attention amortizes to 23-28, but control 12,
-experts 13-16 and dense 11.9 do not), and the measured acceptance is **1.46
-tokens/pass** (8,791 QA tokens; cheating oracle 1.728). 73 / 1.46 = 50 ms =
-20 tok/s. 50 tok/s needs 2.65 tokens/pass at 73 ms, beyond the oracle. The
-prefill graph cannot run the pass (7.2 GB expert reload + 2.6 GB checkpoint per
-chunk); it needs a new split-K verify kernel. `docs/spec-verify.md` has the
-design, the launch traps and the exact rollback (free).
+Speculative batching was projected at 1.39x (73 ms pass [P], 1.46 tokens/pass).
+The **implementation measured 442.8 ms/pass - 6.7x a plain token - and 206
+argmax mismatches vs m=1**. The 73 ms was the design with a shared expert
+union that is not implemented; the rows4 path reads 4x the expert bytes (2.07
+GB) and launches 384 GEMVs. **The 20 tok/s projection is withdrawn.** The path
+requires, in order: (1) exactness (the split-K four-query attention or the
+history repair, not the rows4 GEMVs), (2) the expert-union kernel, (3)
+attention efficiency at m=4. The DFlash 2 drafter (2.59x on mlx) only matters
+after (1) and (2); it cannot fix an incorrect or 6.7x pass.
 
 This is not a kernel wall: it is the arithmetic of 2.81 GB of weights at the
 card's measured dependent-read rate. The engine work that remains is real but
