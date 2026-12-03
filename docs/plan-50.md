@@ -69,20 +69,30 @@ maxp 1.407×, top10 1.402×. The exact opposite of WHT's −3.2%. Its real pertu
 
 | Item | Bytes now | Target | How | Status |
 |---|---:|---:|---|---|
-| KV read | 5.12 GB | 2.4 GB | Attention Matching per-key bias, 5% union | analysed, not built |
-| KV selection | (in the 5.12) | — | pq88w at 11.34% + tail vector = 4.41% err | measured |
+| KV read | 4.66 GB | 0.58 GB | per-query pq88w+tail at 11.34% union (4.41% err) | **sweep running**; AM closed |
+| KV selection | (in the 4.66) | - | pq88w at 11.34% + tail vector = 4.41% err | measured |
 | Score plane round-trip | 0.77 GB | **0** | fused one-pass K+V, 4 KV heads/workgroup | **landed**: -4.6 ms attention term; 0.77 GB = **3.35 ms** at 227-230 GB/s |
 | Expert weights | ~0.92 GB | 0.92 | at machine rate, no cut available | measured |
 | Dense/loop weights | ~1.5 GB | 1.5 | at machine rate | measured |
 | Head | 0.25 GB | 0.25 | 32K candidate list saves 0.2 | not built |
 
-The two that matter: **score round-trip** and **AM at 5% union**. The score
+The two that matter: **score round-trip** and **per-query selection**. The score
 round trip is 0.77 GB = **3.35 ms** at the attention-local 227-230 GB/s, not 5 ms:
 5 ms is the same bytes at the token-average 128-139 GB/s. The fused one-pass V
 pass is cos-gated, not bit-exact (online softmax); the measured attention delta
 is -0.58 ms/visit = **-4.6 ms/token** (2.54 vs 3.12 ms per global visit).
 
-## Lever 2 — efficiency: 40% -> 67%
+**Update 2026-12-04, measured.** The AM row above is superseded: `docs/attn-matching.md`
+is a closed negative (AM 3-8x worse than pq88w at equal union; do not re-run). Cross-pass
+KV sharing halves the KV (4.66 -> 2.35 GB) but costs +6.26% PPL against a +3% gate, and
+q8/q5 precision recovers <5% of that gap because the later passes read the wrong content
+(`docs/kv-precision.md`). The open KV lever is per-query selection at a *larger* union:
+pq88w+tail is 4.41% output error at 11.34% union, the KV read is 0.581 GB, and the 5.5%
+point's 16K QA (20/30 vs dense 24/30) was never swept. `scripts/sel-qa-sweep.ps1` runs
+dense vs `--sel-frac` 0.08/0.11/0.15/0.22 at the fixed seed; the passing frac sets the
+new KV row.
+
+## Lever 2 - efficiency: 40% -> 67%
 
 | Overhead | ms | Fix |
 |---|---:|---|
