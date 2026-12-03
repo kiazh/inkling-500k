@@ -1,0 +1,3 @@
+checkpoint q16d4: 20 required pass slots present, 29.5 MB
+checkpoint q16d3: 20 required pass slots present, 29.5 MB
+--- negative: s24 removed from a copy ---
