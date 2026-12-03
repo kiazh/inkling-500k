@@ -6671,7 +6671,7 @@ covers 1024/2304/3072/201024 rows exactly once. Scripts `verify_iq3s_layout.py`,
 `verify_iq3xxs_rows14.py`, `verify_routec_engine.py`, `gen_iq3s_table.py`.
 
 Gates: 500K `srv30` 64 greedy tokens (p50 + transcript, text expected to differ) and
-16K QA 10/10 via `scripts/bisect-qa.ps1`. Caveat: `srv30`/`q16d1` KV was built from the
-baseline IQ2 model, so both are checkpoint-relative, not clean route-C evaluations; and
-route C's 4K PPL is already +5.3% (9.647 vs 9.161), outside the <=+2% gate. Docs:
-docs/route-c-engine.md.
+16K QA 10/10 run directly (scripts/bisect-qa.ps1 hardcodes the baseline model). Caveat:
+`srv30`/`q16d1` KV was built from the baseline IQ2 model, so both are checkpoint-relative,
+not clean route-C evaluations; and route C's 4K PPL is already +5.3% (9.647 vs 9.161),
+outside the <=+2% gate. Docs: docs/route-c-engine.md.

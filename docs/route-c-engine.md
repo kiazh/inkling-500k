@@ -97,13 +97,25 @@ C:\Users\kiash\inkling-500k-wt\iq3\rust-engine\target-iq3\release\serve-500k.exe
   --out ..\results\raw\serve-500k\g3-routec.txt
 ```
 
-16K QA 10/10 (the quality gate):
+16K QA 10/10 (the quality gate). `scripts/bisect-qa.ps1` hardcodes the
+baseline IQ2 model, so run the route-C arm directly and score it:
 
 ```powershell
-$env:CARGO_PROFILE_RELEASE_OPT_LEVEL='2'; $env:CARGO_BUILD_JOBS='1'
-pwsh -NoProfile -File C:\Users\kiash\inkling-500k\scripts\bisect-qa.ps1 `
-  -Worktree C:\Users\kiash\inkling-500k-wt\iq3 -Tag iq3-routec-qa
+Set-Location C:\Users\kiash\inkling-500k\rust-engine
+C:\Users\kiash\inkling-500k-wt\iq3\rust-engine\target-iq3\release\serve-500k.exe `
+  C:\Users\kiash\inkling-500k\models\inkling-ptqC.gguf `
+  --ckpt-dir C:\Users\kiash\inkling-500k\results\raw\prefill-chain --ckpt-tag q16d1 --ctx 16384 `
+  --no-wht --plan C:\Users\kiash\inkling-500k\fixtures\serve-500k-expert-plan.txt `
+  --questions C:\Users\kiash\inkling-500k\fixtures\qa-gt16k-serve.tsv `
+  --decode 320 --think-budget 32 --temp 0.6 --top-p 1.0 --effort high `
+  --seed 11400714819323198485 --skip-fast-check `
+  --out C:\Users\kiash\inkling-500k\results\raw\iq3-routec\qa-16k-routec.txt
+python C:\Users\kiash\inkling-500k\scripts\qa-groundtruth.py `
+  --fixture C:\Users\kiash\inkling-500k\fixtures\qa-gt16k.json `
+  --transcript C:\Users\kiash\inkling-500k\results\raw\iq3-routec\qa-16k-routec.txt --gate 10
 ```
+
+Expect exit 0 and `score: 10/10`. A drop names the failing `k01..k10`.
 
 Expected tolerance: **not bit-identical**. The 500K transcript is expected to
 differ from `token-bank51-verify.txt`; IQ3 attention + IQ3 head change logits,
