@@ -6553,6 +6553,32 @@ The pass is 448.6 ms; cold 61.1 MB/pass in this run vs 177.3 in the earlier one
 at the same position - the 26-slot tail hit rate varies run to run, so the cold
 figure needs the pair-count/evictions to interpret.
 
+## 03:05 (Dec 3) - the union is ~24 ms, not 370; the pass is not expert-bound [M/A]
+
+A's full-coverage union (`ad88cb3`, 24/24 layers after adding the IQ2_XS /
+IQ1_S / IQ2_S gate_up pair bodies) changes the projection decisively:
+
+| | 4-row pass |
+|---|---:|
+| expert reads | 2.07 -> 0.86 GB |
+| expert time at the in-graph rate | 41.4 -> 17.2 ms |
+| **removed from 442.8 ms** | **~24 ms (5.4%) -> ~419 ms** |
+
+The 73 ms design assumed the pass reads the weights once and is otherwise ~1x.
+The implementation is **6.7x** because the four-row dense, attention, control
+and 3,544 dispatches scale with the rows. So the union is necessary but cannot
+approach 52 ms alone; the `--spec-breakdown` ladder must name the ~419 ms
+before any further projection. The earlier 370-ms composition is withdrawn from
+the plan.
+
+Also: the earlier stage/breakdown attempts failed on the **worktree cwd**
+(`..\models`/`..\results` resolved inside `inkling-500k-wt\spec`), not on
+memory. Rule: run worktree binaries with the main `rust-engine` as cwd.
+
+The Ora 2.4bpw file finished downloading: **7.23 GiB (7.76 GB)**. Its 4K PPL is
+queued behind the PTQ PPL against the 9.1612 baseline; the engine 16K QA and a
+fresh 500K prefill (~2 h) follow if PPL holds.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
