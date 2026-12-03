@@ -1,0 +1,100 @@
+#version 450
+
+// Add the sparse key-plane contribution to the V partials (V3, two-pass path).
+// One workgroup per (KV head, chunk); thread d owns one output dim.  For every
+// selected key in the chunk it decodes the 2-bit plane code at coord d, looks
+// up the key LUT and adds w_j * level to part[kv][chunk][j][d], with
+// w_j = exp(score_j - stats_max_j) exactly the dense pass weight.
+//
+// This runs after attn_vsum_v3 (which no longer adds the sparse plane) and
+// before attn_vsum_reduce_v3.
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer S { float scores[]; };
+layout(binding = 1) readonly buffer D { uint sd[]; };
+layout(binding = 2) buffer P { float part[]; };
+layout(binding = 3) readonly buffer T { float stats[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint max_keys;
+    uint n_kv_heads;
+    uint hd;
+    uint chunk_keys;
+    uint n_chunks;
+    uint key_base_abs;
+    uint v3_keycap;
+    uint v3_noff;
+    uint window;
+} p;
+
+const uint SIDE_U32 = 70720u;
+const uint KOFF = SIDE_U32;
+const uint SUB = 2048u;
+
+float lut4(uint a, uint b, uint c) {
+    uint w = (c < 2u) ? a : b;
+    vec2 h = unpackHalf2x16(w);
+    return ((c & 1u) == 0u) ? h.x : h.y;
+}
+
+void main() {
+    uint kv = gl_WorkGroupID.x;
+    uint chunk = gl_WorkGroupID.y;
+    uint d = gl_LocalInvocationID.x;
+    uint start = chunk * p.chunk_keys;
+    uint end = min(start + p.chunk_keys, p.n_keys);
+    if (start >= end) { return; }
+    uint hbase = kv * 8840u;
+    uint offbase = sd[hbase + 8839u];
+    uint keybase = sd[hbase + 8838u];
+    uint nsel = sd[hbase + 8837u];
+    uint lo, hi;
+    uint abs0 = p.key_base_abs + start;
+    uint abs1 = p.key_base_abs + end;
+    if (p.window == 0u) {
+        uint oo = SIDE_U32 + 8u * p.v3_keycap + offbase;
+        lo = sd[oo + abs0 / SUB];
+        hi = sd[oo + (abs1 - 1u) / SUB + 1u];
+    } else {
+        lo = 0u;
+        hi = nsel;
+    }
+    hi = min(hi, nsel);
+    lo = min(lo, hi);
+    uint plo = SIDE_U32 + 8u * p.v3_keycap + 8u * p.v3_noff;
+    uint kl = hbase + 8580u + d * 2u;
+    uint lut0 = sd[kl];
+    uint lut1 = sd[kl + 1u];
+    uint dbyte = d / 4u;
+    uint dword = dbyte / 4u;
+    uint dsh = 8u * (dbyte & 3u);
+    uint csh = 2u * (d & 3u);
+    uint slot0 = p.key_base_abs % p.max_keys;
+    float m0 = stats[(kv * 3u + 0u) * 2u];
+    float m1 = stats[(kv * 3u + 1u) * 2u];
+    float m2 = stats[(kv * 3u + 2u) * 2u];
+    float a0 = 0.0, a1 = 0.0, a2 = 0.0;
+    for (uint i = lo; i < hi; ++i) {
+        uint ka = sd[KOFF + keybase + i];
+        uint local;
+        if (p.window == 0u) {
+            if (ka < abs0 || ka >= abs1) { continue; }
+            local = ka - p.key_base_abs;
+        } else {
+            local = (ka + p.max_keys - slot0) % p.max_keys;
+            if (local < start || local >= end) { continue; }
+        }
+        if (local >= p.n_keys) { continue; }
+        uint prow = plo + (keybase + i) * 8u;
+        uint byte = (sd[prow + dword] >> dsh) & 0xFFu;
+        float lv = lut4(lut0, lut1, (byte >> csh) & 3u);
+        a0 += exp(scores[(kv * 3u + 0u) * p.max_keys + local] - m0) * lv;
+        a1 += exp(scores[(kv * 3u + 1u) * p.max_keys + local] - m1) * lv;
+        a2 += exp(scores[(kv * 3u + 2u) * p.max_keys + local] - m2) * lv;
+    }
+    uint pb = ((kv * p.n_chunks + chunk) * 3u) * 128u + d;
+    part[pb] += a0;
+    part[pb + 128u] += a1;
+    part[pb + 256u] += a2;
+}
