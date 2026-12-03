@@ -7028,3 +7028,20 @@ it changes the accumulation order and the model is route-chaotic. The bit-exact 
 GEMV is 312/312 exact and 10/10 but 71-72 ms vs 67 - its dependent FADD chain is slower than
 the waste it removes. The open fix is therefore a 32-lane GEMV that mirrors prefill_gemm's
 per-row partial-sum order exactly, not any GEMV. Raw: results/raw/m1-residue/report.md.
+
+## Overnight (Dec 3-4) - pass-2 skip fails QA 4/10; the third core pass is load-bearing [M]
+
+Added INKLING_SKIP_PASS2=1 (skip visits with pass==2 in record_token's visit loop) and ran the
+16K q16d1 QA at the fixed seed. Result **4/10** (k01,k02,k04,k05,k09,k10), vs dense 10/10 on the
+same seed/bin. The loop's third core pass is not redundant; full pass elimination is closed.
+Raw: results/raw/pass2-skip/s1.log (score in s1.score? see log). The 25%-visit/25%-global-KV
+saving is not available by deletion.
+
+## Overnight (Dec 3-4) - the two big speed wins were single-seed rejections; 3-seed retest launched [M/P]
+
+The fused one-pass attention (-4.6 ms) was rejected at 16K QA 7/10 and the fast FFN-control
+path (-8 ms) at 8/10, each on one seed. Those are not statistical verdicts. The dense 3-seed
+baseline is 24/30 (10,7,7), so the correct test is the same 3-seed aggregate. Launched
+scripts/ffnctrl-qa3.ps1 (fast ctrl, 3 seeds) and then --fused (3 seeds). If either is
+within 2 of dense, it is a quality-green landing worth 8.0/4.6 ms - the largest no-prefill
+speed wins available.
