@@ -680,3 +680,8 @@ context: q4 KV (5.26%/visit), the v2 prefill at >16K, or the model's retrieval r
 prefill + the 16K fixture is the discriminator. The R4 bench failed its validity gate, so the
 probe's 250 GB/s is inadmissible and the bank R4 is unmeasured. union2 (2,504 dispatches, 2.288
 GB/pass) and K9 append (verified, 97.10 B, 16K QA staged) are built; their GPU gates are queued.
+
+### Wake 5 addendum - the context curve (M)
+128K v2 prefill + the 16K fixture: **8/10** with name corruption. Curve: 16K 10/10, 128K 8/10,
+500K 0/10. The old prefill at 128K (srv128o) is running to separate the v2 prefill from the
+context/q4 KV. Gate stays >=9/10.
