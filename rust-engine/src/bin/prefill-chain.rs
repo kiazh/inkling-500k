@@ -2071,8 +2071,9 @@ impl LayerGpu {
             })
         } else { None };
         // The m==1 branch below keeps attn_prefill_1; this is the m>1 global
-        // kernel. INKLING_ATTN_V2=0 restores the old kernel for an A/B.
-        let attn_v2 = std::env::var("INKLING_ATTN_V2").map_or(true, |v| v != "0");
+        // kernel. The default is the old kernel: the v2 regresses the 16K QA to 5/10 (q16d2 vs
+        // q16d3); INKLING_ATTN_V2=1 enables the v2 (the 500K c30 checkpoint was built with it).
+        let attn_v2 = std::env::var("INKLING_ATTN_V2").map_or(false, |v| v == "1");
         let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
