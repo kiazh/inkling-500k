@@ -6695,3 +6695,34 @@ IQ2/500K domain shift is unmeasured.
 Docs: docs/dflash2-port.md. Raw: results/raw/dflash2-port/. Scripts: scripts/dflash2_*.py.
 Next gate: fix the k=4 verify pass (duplicate-token k=4 vs m=1, 0 mismatches / 256 positions)
 before any draft number can be read.
+
+## 2026-12-03 Ora 2.4/2.6bpw: they changed only the experts, and it buys 3% of the token
+
+Range-fetched 32 MiB per file from oracomputing/Inkling-2-Mini-Ora-GGUF (one request each,
+no full download) and parsed header + all tensor infos. The inspector reproduces 2.811 GB on
+our own IQ2_XXS file first, so the visit model is validated rather than assumed.
+
+Measured: attention (212 tensors), control, dense, head and embed are **type-identical to
+Unsloth across all 24 layers** in both files. Only the 48 expert weight tensors move, plus 39
+UD .scale tensors dropped. 2.4bpw is *flatter* than Unsloth (IQ2_XXS gate_up x18, Q2_0 down
+x23); 2.6bpw restores our exact down map (Q2_0 x17 + NVFP4 x7) and spends +653 MiB on 15
+tensors, two thirds of it on NVFP4 down_proj for {5,8,11,17,18,19}.
+
+Active bytes/token: ours 2.8107, Ora 2.4 2.7245, Ora 2.6 2.8111. Their 0.72 GB of disk saving
+buys 3.1% of the token because only 8/128 experts are read; 67% of the token is in tensors
+they never touched. Applying our attention plan to their allocation gives 1.995 GB/token
+(measured by re-running the census with changed formats, not projected).
+
+Format coverage: 2.4bpw is a drop-in (13 types, all in 	ype_layout and all with a shader).
+2.6bpw needs IQ1_M on blk.0-2 gate_up - no kernel, and the gate_up dispatch has a _ =>
+catch-all to IQ2_S, so those tensors would be silently misread rather than rejected.
+
+Parent is banded: experts 0-19 NVFP4 4.50 bpw, 20-23 MXFP8 8.25, everything else BF16/F32.
+ggml type 40 (36 B / 64 weights, fp8_e4m3 scales) is bit-compatible with ModelOpt NVFP4
+block-16, so those tensors can be copied with zero quantization error; the extra per-expert
+.scale Ora ships only on its NVFP4 tensors carries the parent's global amax factor.
+
+Docs: docs/ora-allocation.md. Raw: results/raw/ora/. Scripts: scripts/ora-gguf-inspect.py,
+scripts/ora-compare.py. Next gate: the falsifiable one - measure per-layer down_proj KL at
+Q2_0 and check the ranking reproduces their NVFP4 set with layer 9 first. Needs GPU (PPL job
+running), so queued.
