@@ -7519,3 +7519,26 @@ next; sparse is not the 50 lever until it actually skips the dense score read.
 
 Raw: results/raw/sel-500k/f022.* (exit 0 in 51.4 s; 2932 dispatch / 1671 barrier per token,
 vs dense 2912 / 1675).
+## Overnight - verify-pass exactness root-caused: SWA kernel reassociation, 97 not 206 [M]
+
+The exactness agent replayed the logs. First divergence is **visit 0, layer 0 (SWA)**: every input
+buffer is bit-identical (`dnorm/dq/dk/dv/dkc/dvr/dqc/drc/dsink = 0.00e0`) and the only non-zero
+is `dattn 6.2e-6..1.05e-5`. The m=1 reference runs the two-pass `Attn2` window kernel; the m=4
+pass runs `attn_window` (online softmax, 16-lane dot). Pure fp reassociation, same 1024-key set.
+The q4 KV quantiser then turns 1e-7 into one nibble step, and the top-8 router is the second
+discrete step: 10.38 max_abs / cos 0.9486 at pass 1, first argmax flip pass 2 row 3 at pos 500022.
+
+Corrections: the pass is **97 mismatches, not 206** (206 was pre-Tp4; only 1 precedes the first
+emit mismatch); the `A/B row0 max_abs 0` in 201a20f is a **self-comparison** (li==0 dispatches
+the global Attn2, which is None for SWA, so it compares the buffer to itself).
+
+Patch **B (unify)** is the recommendation: make the m=1 SWA decode also use `attn_window` -
+exact by chunk-boundary invariance, **0 ms on the pass, -120 dispatches on the token**, but it
+re-freezes the m=1 baseline (needs 64-id + 3-seed QA). Patch A (four row-aligned planes) is
+bit-exact too but **+120 dispatches, +3..10 ms**, the wrong direction. The pass is
+dispatch-bound at **84.1 us/dispatch**; 52 ms at 3,560 dispatches needs 14.6 us. The exact global
+two-pass is **143.5 ms faster** than the exact arm (299.3 -> ~155.8), so the "+9-12 ms
+exactness premium" in spec-kernel/report.md is contradicted.
+
+Gate: `--spec-exact 256` -> 0/256 rows, plus the fixed A/B at layer 0 and 5 -> 0.000e0.
+Raw: docs/spec-exactness.md, results/raw/spec-exactness/.
