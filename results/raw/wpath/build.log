@@ -1,0 +1,23 @@
+# final build proof: CARGO_TARGET_DIR=target-sub-c cargo build --release --bin wpath-probe
+# 2026-12-03T09:21:51, rustc rustc 1.99.1 (58cf8f9c3 2026-10-13)
+   Compiling inkling-gguf v0.1.0 (C:\Users\kiash\inkling-500k\rust-engine)
+warning: variable `have_budget` is assigned to, but never used
+   --> src\bin\..\gpu.rs:148:13
+    |
+148 |         let mut have_budget = false;
+    |             ^^^^^^^^^^^^^^^
+    |
+    = note: consider using `_have_budget` instead
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `have_budget` is never read
+   --> src\bin\..\gpu.rs:152:89
+    |
+152 |             if n == "VK_EXT_memory_budget" { want_exts.push(e.extension_name.as_ptr()); have_budget = true; }
+    |                                                                                         ^^^^^^^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `inkling-gguf` (bin "wpath-probe") generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 1.74s
