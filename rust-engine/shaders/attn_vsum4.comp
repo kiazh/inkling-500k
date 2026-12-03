@@ -1,0 +1,126 @@
+#version 450
+
+// 4-query variant of attn_vsum.comp: the same per-(row, query head) weighted
+// V accumulation order as the shipped m=1 kernel (lane pair, 8-key unroll,
+// ascending), four query rows per V decode. Scores and stats are indexed by
+// the row-expanded head (t * n_heads + h).
+layout(local_size_x = 128) in;
+
+layout(binding = 0) readonly buffer S { float scores[]; };
+layout(binding = 1) readonly buffer V { uint v[]; };
+layout(binding = 2) readonly buffer T { float stats[]; };
+layout(binding = 3) writeonly buffer O { float part[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_keys;
+    uint max_keys;
+    uint n_kv_heads;
+    uint hd;
+    uint chunk_keys;
+    uint n_chunks;
+    uint n_heads;
+    uint n_q;
+} p;
+
+const uint QN = 4u;
+shared float wsh[2u * QN * 3u * 512u];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint kvi = tid / 64u;
+    uint lane = tid % 64u;
+    uint kv = gl_WorkGroupID.x * 2u + kvi;
+    uint chunk = gl_WorkGroupID.y;
+    uint start = chunk * p.chunk_keys;
+    uint end = min(start + p.chunk_keys, p.n_keys);
+    uint dim0 = lane * 2u;
+    uint g = dim0 / 32u;
+    uint j0 = dim0 % 32u;
+    uint jb = j0 % 16u;
+    bool high = j0 >= 16u;
+    uint wid = jb < 2u ? 0u : 1u + (jb - 2u) / 4u;
+    uint boff = jb < 2u ? (jb == 0u ? 16u : 24u) : 8u * ((jb - 2u) & 3u);
+    float a[QN * 3u * 2u];
+    for (uint i = 0u; i < QN * 3u * 2u; ++i) { a[i] = 0.0; }
+    uint vbase = (kv * p.max_keys) * 20u + g * 5u;
+
+    for (uint k0 = start; k0 < end; k0 += 512u) {
+        for (uint r = 0u; r < 8u; ++r) {
+            uint t = lane + r * 64u;
+            uint k = k0 + t;
+            for (uint q = 0u; q < QN; ++q) {
+                for (uint r3 = 0u; r3 < 3u; ++r3) {
+                    uint h = q * p.n_heads + kv * 3u + r3;
+                    uint wi = ((kvi * QN + q) * 3u + r3) * 512u + t;
+                    if (k < end) {
+                        wsh[wi] = exp(scores[h * p.max_keys + k] - stats[h * 2u]);
+                    } else {
+                        wsh[wi] = 0.0;
+                    }
+                }
+            }
+        }
+        barrier();
+        uint nfull = min(512u, end - k0);
+        uint u = 0u;
+        for (; u + 8u <= nfull; u += 8u) {
+            uint addr[8];
+            #pragma unroll
+            for (uint r = 0u; r < 8u; ++r) {
+                addr[r] = vbase + (k0 + u + r) * 20u;
+            }
+            #pragma unroll
+            for (uint r = 0u; r < 8u; ++r) {
+                uint base = addr[r];
+                uint scw = v[base];
+                float d = unpackHalf2x16(scw).x;
+                uint word = v[base + wid];
+                uint byte0 = (word >> boff) & 0xFFu;
+                uint byte1 = (word >> (boff + 8u)) & 0xFFu;
+                int q0 = high ? int(byte0 >> 4u) - 8 : int(byte0 & 15u) - 8;
+                int q1 = high ? int(byte1 >> 4u) - 8 : int(byte1 & 15u) - 8;
+                float v0 = d * float(q0), v1 = d * float(q1);
+                uint uu = u + r;
+                for (uint q = 0u; q < QN; ++q) {
+                    for (uint r3 = 0u; r3 < 3u; ++r3) {
+                        float w = wsh[((kvi * QN + q) * 3u + r3) * 512u + uu];
+                        uint ai = (q * 3u + r3) * 2u;
+                        a[ai + 0u] += w * v0;
+                        a[ai + 1u] += w * v1;
+                    }
+                }
+            }
+        }
+        for (; u < 512u; ++u) {
+            uint kk = k0 + u;
+            uint kc = min(kk, end - 1u);
+            uint base = vbase + kc * 20u;
+            uint scw = v[base];
+            float d = unpackHalf2x16(scw).x;
+            uint word = v[base + wid];
+            uint byte0 = (word >> boff) & 0xFFu;
+            uint byte1 = (word >> (boff + 8u)) & 0xFFu;
+            int q0 = high ? int(byte0 >> 4u) - 8 : int(byte0 & 15u) - 8;
+            int q1 = high ? int(byte1 >> 4u) - 8 : int(byte1 & 15u) - 8;
+            float v0 = d * float(q0), v1 = d * float(q1);
+            for (uint q = 0u; q < QN; ++q) {
+                for (uint r3 = 0u; r3 < 3u; ++r3) {
+                    float w = (kk < end) ? wsh[((kvi * QN + q) * 3u + r3) * 512u + u] : 0.0;
+                    uint ai = (q * 3u + r3) * 2u;
+                    a[ai + 0u] += w * v0;
+                    a[ai + 1u] += w * v1;
+                }
+            }
+        }
+        barrier();
+    }
+    for (uint q = 0u; q < QN; ++q) {
+        for (uint r3 = 0u; r3 < 3u; ++r3) {
+            uint h = q * p.n_heads + kv * 3u + r3;
+            uint pb = (h * p.n_chunks + chunk) * 128u;
+            uint ai = (q * 3u + r3) * 2u;
+            part[pb + dim0 + 0u] = a[ai + 0u];
+            part[pb + dim0 + 1u] = a[ai + 1u];
+        }
+    }
+}

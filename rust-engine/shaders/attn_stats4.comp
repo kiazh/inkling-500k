@@ -1,0 +1,48 @@
+#version 450
+
+// 4-query variant of attn_stats_reduce.comp: the same block-partial max/sumexp
+// reduction and sink addition as the m=1 reducer. The sink is per query row
+// (acts.dsink is m * NH), so row-expanded head h reads sink[h].
+layout(local_size_x = 256) in;
+
+layout(binding = 0) readonly buffer P { float part[]; };
+layout(binding = 1) readonly buffer K { float sink[]; };
+layout(binding = 2) writeonly buffer T { float stats[]; };
+
+layout(push_constant) uniform Pc {
+    uint n_blocks;
+    uint n_heads;
+} p;
+
+shared float red[256];
+
+void main() {
+    uint h = gl_WorkGroupID.x;
+    uint tid = gl_LocalInvocationID.x;
+    float m = -1.0e30;
+    for (uint i = tid; i < p.n_blocks; i += 256u) {
+        m = max(m, part[(h * p.n_blocks + i) * 2u]);
+    }
+    red[tid] = m;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) { red[tid] = max(red[tid], red[tid + st]); }
+        barrier();
+    }
+    m = max(red[0], sink[h]);
+    float sum = 0.0;
+    for (uint i = tid; i < p.n_blocks; i += 256u) {
+        uint b = (h * p.n_blocks + i) * 2u;
+        sum += part[b + 1u] * exp(part[b] - m);
+    }
+    red[tid] = sum;
+    barrier();
+    for (uint st = 128u; st > 0u; st >>= 1u) {
+        if (tid < st) { red[tid] += red[tid + st]; }
+        barrier();
+    }
+    if (tid == 0u) {
+        stats[h * 2u] = m;
+        stats[h * 2u + 1u] = red[0] + exp(sink[h] - m);
+    }
+}
