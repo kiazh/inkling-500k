@@ -494,8 +494,14 @@ are:
    1.887-1.890 GB/token, and F32->F16 control alone is a free 0.201 GB. The
    engine needs IQ3 (or a supported 4-bit) attention GEMV and an F16 control
    GEMV; the PPL gate is running.
-2. **A model with fewer active weight bytes** - the 8.35 GB Unbound v3 is the
-   same size; no smaller 500K model is on this box.
+2. **A model with fewer active weight bytes** - surveyed (`docs/model-candidates-2026.md`):
+   Qwen3.8-27B (27.8B dense, 48 GDN + 16 full attn) is the only 500K-capable
+   GGUF that ties Inkling (20.1) but reads **~1.3 tok/s** with 8.2 GB paged KV;
+   Qwen3.6-35B-A3B (35B/3.5B, 30 GDN + 10 full) is ~15 tok/s but **-1.9
+   quality**. The 2.4T-A95B / V4-Pro giants need H200s. No swap wins at equal
+   quality. The hybrid's 500K fit is architectural (only 10-16 full-attention
+   layers; the GDN layers keep a constant state) and cannot be trained here;
+   the verify pass is our exact equivalent.
 3. **Speculative batching** - one weight read for m tokens. Prompt-lookup
    failed at 1.06x, but a **trained draft for this exact model now exists**:
    Inco AI's DFlash 2 head (`incoai/Inkling-2-Mini-DFlash2`), reported at
