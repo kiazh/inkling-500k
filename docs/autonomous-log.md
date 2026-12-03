@@ -7718,3 +7718,22 @@ Packing spec docs/kwriter.md 11.4: K 48 B base (per-head 407/399/376/387/417/339
 153 GB/s -> **~21.7 tok/s [P]** on the measured token. The wall is the perpendicular residual
 (5.33 of 19.72 at the failing key, 27%, outside the 32-dim sketch); 57 B (3.56 bits/dim) is what
 the gate needs. swalloc worse (24.06/21.96 p99); KVQuant dense-and-sparse unattractive.
+## Overnight - K9 97.26 B container CPU pack is bit-exact; engine patch exists (design-only) [M]
+
+Exact bytes: 48.000 codes + 0.194 f16 levels + 8.000 RaBitQ signs + 1.000 u8 norm = **57.194 K**
+plus V 40.063 = **97.257 B = 97.26**. Per-head widths 407/399/376/387/417/339/392/355 over a
+3072-bit stream; 32x2-bit sketch; 776 B/key record, 8-byte aligned; 82 KiB/layer sidecar.
+CPU round-trip: `max|Kb_packed-Kb_arm| 0.0`, `max|Keff-Keff| 0.0`; joint **5.501 / 12.46 /
+20.36 / 27.34** - mean, p99, worst and bytes all pass.
+
+500K: 5.12 -> **3.458 GB** (-1.662) under the 144 B probe convention, or **3.112 GB (-2.008)**
+against the engine's 160 B q4 row; **10.9 ms / 6.6 ms** at 153 / 250 GB/s. The read adds
++32 MACs/score (one sketch MAC per lane; qproj once per query head); base decode is 4
+bit-extractions + 4 level lookups per lane per key.
+
+docs/k97-container.md has the layout, append path and read refs (attn_fast.comp:81,84-87;
+serve-500k.rs:3036,6767; prefill-chain.rs:1911,1941). Patch results/raw/k97/k9-engine.diff:
+3 new shaders + src/k9.rs + small hunks; **not applied or compiled**. The V half is the
+33233222 40.063 B recipe; docs/v40-container.md is still pending (V40 agent).
+Next: apply in a worktree, compile O2, build k9-convert, pack q16d1 -> 16K K9 QA (gate >=9/10),
+then the srv30/srv31 500K A/B.
