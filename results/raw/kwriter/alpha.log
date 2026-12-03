@@ -1,0 +1,36 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [1.0s]
+
+== D. learned writer map: eigenbasis of (C_k + a M) ==
+  q2 eig(C+0.03M)                     15.848%  p90  33.62  p99  80.69  worst 132.40  32.06 B
+  alloc32 eig(C+0.03M)                9.229%  cos 0.992547  p90  20.65  p99  43.58  worst  65.47  32.00+0.11 B  alloc 34.0/36.2/23.2/7.1/10.2
+  q2 eig(C+0.1M)                     17.599%  p90  37.90  p99  85.27  worst 123.47  32.06 B
+  alloc32 eig(C+0.1M)                8.200%  cos 0.994043  p90  17.49  p99  38.47  worst  87.64  32.00+0.10 B  alloc 30.4/34.4/26.8/8.4/8.6
+  q2 eig(C+0.2M)                     17.876%  p90  36.30  p99  92.36  worst 145.92  32.06 B
+  alloc32 eig(C+0.2M)                8.333%  cos 0.993723  p90  17.61  p99  40.28  worst  78.86  32.00+0.11 B  alloc 28.2/32.8/25.5/9.9/9.2
+  q2 eig(C+0.3M)                     17.512%  p90  34.60  p99  95.24  worst 130.41  32.06 B
+  alloc32 eig(C+0.3M)                8.187%  cos 0.994025  p90  17.07  p99  37.23  worst  86.71  32.00+0.11 B  alloc 26.2/31.1/25.2/9.5/10.8
+  q2 eig(C+0.5M)                     17.957%  p90  35.27  p99 106.44  worst 148.85  32.06 B
+  alloc32 eig(C+0.5M)                8.445%  cos 0.993189  p90  16.77  p99  47.39  worst  92.85  32.00+0.11 B  alloc 24.6/30.2/24.1/10.2/11.5
+  q2 eig(C+1M)                     17.608%  p90  36.30  p99  91.50  worst 147.87  32.06 B
+  alloc32 eig(C+1M)                8.516%  cos 0.992392  p90  18.03  p99  49.68  worst 120.16  32.00+0.12 B  alloc 23.6/27.8/21.9/11.2/13.2
+  q2 eig(C+3M)                     17.197%  p90  35.78  p99  82.01  worst 113.36  32.06 B
+  alloc32 eig(C+3M)                8.355%  cos 0.992821  p90  17.13  p99  49.08  worst  96.74  32.00+0.12 B  alloc 21.4/24.8/22.1/11.9/14.2
+
+  best: alpha=0.3 mean 8.187%  table 0.111 B  alloc [25.1 26.2 31.1 25.2  9.5 10.8]
+
+== E. even/odd CV of the learned map (M fitted on even tokens) ==
+  alloc32 eig(C+0.1M) even-fit: even  8.074%  odd  8.697%  all  8.385%  odd p99  40.93  odd worst  54.48
+  alloc32 eig(C+0.3M) even-fit: even  7.909%  odd  8.673%  all  8.291%  odd p99  38.49  odd worst  67.13
+  alloc32 eig(C+1M) even-fit: even  8.225%  odd  9.244%  all  8.735%  odd p99  46.09  odd worst 114.65
+
+== F. per-head, best arm (alloc32) ==
+  kv0: mean   5.332  p90  11.30  p99  19.50  worst  27.26
+  kv1: mean   6.377  p90  16.00  p99  54.23  worst  86.72
+  kv2: mean   5.706  p90  11.13  p99  18.02  worst  25.01
+  kv3: mean  16.511  p90  30.50  p99  63.50  worst  78.94
+  kv4: mean  11.084  p90  20.67  p99  32.60  worst  36.67
+  kv5: mean   5.766  p90   9.88  p99  17.20  worst  24.14
+  kv6: mean   9.439  p90  16.28  p99  32.61  worst  44.32
+  kv7: mean   5.280  p90  10.41  p99  20.13  worst  34.59
+
+wrote alpha.csv  [252s]
