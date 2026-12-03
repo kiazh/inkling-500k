@@ -7086,3 +7086,14 @@ the dense/loop plateau (20.42 -> 11.5 ms). Raw: results/raw/attn-ports/kv2.log, 
   not noise.
 The 500K token with the fast control is the next measurement (expected ~69 ms if the 8 ms
 holds). Raw: results/raw/speed-qa3/.
+## Overnight (Dec 3-4) - first same-window speed win: fast FFN-control 57 ms vs 66 ms, +16% tok/s [M]
+
+500K srv30, 5.10 bank, 64 tokens, temp 0, back-to-back:
+- dense control: 64-66 ms p50 = 14.5-14.9 tok/s
+- INKLING_FAST_FFNCTRL=1: 56-59 ms p50 = 16.2-16.7 tok/s
+- delta -9 ms (+16% tok/s), matching the audit's 8.5 ms; the earlier 76-78 ms dense row was
+  a different machine window (drift), which is why the same-window pair is the claim.
+QA at 3 seeds: 22/30 vs dense 24/30 (-2), below the per-run 10/10 gate, so the fast path
+stays opt-in (`INKLING_FAST_FFNCTRL=1`), not the default. The fused attention is confirmed
+dead at 20/30. This is the first measured tok/s increase of the project (13.0 -> 16.5 at
+the same bank). Raw: results/raw/speed-500k/, results/raw/speed-qa3/.
