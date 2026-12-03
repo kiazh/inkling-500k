@@ -713,3 +713,8 @@ regression. The K9 over the clean prefill scores **1/10** in the engine despite 
 converter and the 5.501 dump-gate; the read/attention or --fast1 path is broken. The v2's 500K c30
 6/10 still beats the old 4/20; the 500K checkpoint stays v2, the default prefill reverts. Next: K9
 engine debug + the v2 16K bug + the V40.
+### Wake 6 addendum - v2 prefill default is now OFF (M)
+`rust-engine/src/bin/prefill-chain.rs`: `attn_v2` now defaults to false; `INKLING_ATTN_V2=1` enables
+the v2 (the 500K `c30` checkpoint was built with it). The old kernel restores the 16K QA 10/10. The
+v2's 500K advantage (c30 6/10 vs srv30 4/20) is kept by the existing checkpoint; future 500K
+prefills must pass `INKLING_ATTN_V2=1` explicitly until the v2 16K bug is fixed.
