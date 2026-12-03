@@ -28,7 +28,7 @@ measurements.
 | Effective rate | 147–153 GB/s = **46–48% of 320** | [A] |
 | 16K token | 43 ms / 18.4 tok/s (fused); 57 ms p50 on the two-pass QA runs | [M]/[P] |
 | 16K QA | **10/10** two-pass, default bank, fixed seed; fused 7–8/10; plan reference 9/10 | [M] |
-| 500K QA | **4/10** dense on the four-day-old `srv30` (looping text) | [M] |
+| 500K QA | srv30 (old prefill) **4/10 10Q, 4/20 20Q**; srv31 (fresh v2) **0/10 10Q, 1/20 20Q** — coherent but non-retrieving | [M] |
 | External frontier | 16.9 tok/s at 499K on a 16 GB 4090 laptop (q8 KV, 15 layers in RAM); 333 tok/s at 512K on 2×3090 with spec (48 GB, model fits) | [L] |
 
 ## 2. What worked (measured)
@@ -45,7 +45,7 @@ measurements.
 | V per-head 2.5-bit 40 B (`33233222`) | V-only **3.285–3.304%**; joint **6.831/20.80/41.30** or **6.179/21.20/41.74** (two fits) — all pass the q4 gate | `results/raw/vwriter/`, `results/raw/kwriter/` |
 | **K9 97.26 B cell** (K 57.194 + V 40.063) | joint **5.501 / 12.46 / 20.36 / 27.34** vs gate 8.139/21.37/42.99; **3.46 GB at 500K (−1.66 GB)**, ~21.7 tok/s [P] | `docs/k97-container.md`, `scripts/k9_pack.py` |
 | Dense V 40 B pack (`33233222`) | V-only **3.2515%**; joint with K q4 **6.1532 / 12.999 / 20.3437 / 41.7514**; **40.0031 B** (vs 40.063 in-memory, +0.0002 mean); patch passes `git apply --check`, shaders compile, both bins type-check | `docs/v40-container.md`, `results/raw/v40/` |
-| K9 engine patch (build only) | read path + converter build at O2, **0 errors**; 4 global 16K slots packed at **97.10 B**; CPU verify Keff mean 0.11; **append path missing** — answer tokens still append q4 rows the K9 attention ignores, so the QA is invalid until it lands | `docs/k9-apply.md`, `results/raw/k9-apply/` |
+| K9 engine patch (build only) | read path + converter build at O2, **0 errors**; 4 global 16K slots packed at **97.10 B**; CPU verify Keff mean 0.11; **append implemented and verified** (`max |append − converter| = 0.0`, 0 norm mismatches); 16K QA staged, not run | `docs/k9-apply.md`, `results/raw/k9-apply/` |
 | V3 48 B container (sparse 819 keys/head) | joint **7.0435 / 21.370 / 45.578** vs q4 8.1395; engine loads finite (`nan=0`) | `results/raw/v3-build/` |
 | F16 control GEMV | **0.170 GB**, +0.05% PPL, dot error 8.6e-8, opt-in | `docs/f16-control.md` |
 | Q/K cap, bias, tau | **correct** (Q/K cap 22.627, 0 rows over; bias index min(d,1024); tau verified at 9,216) | `docs/qk-cap-audit.md` |
@@ -75,8 +75,8 @@ measurements.
 | P3 seq GEMV | 1-row / 4-row | bit-exact 312/312 but **71/72 ms vs 67** | stream limit; slower |
 | Head candidate list | 0.25 → 0.2 GB | rejected on the exactness bound | Cauchy–Schwarz cannot exclude rows |
 | k=4 verify pass | 299.3 ms (exact) / 442.8 ms (rows4) | **84.1 µs/dispatch**; 97 argmax mismatches (206 pre-Tp4); 52 ms needs 14.6 µs | dispatch-bound; SWA kernel reassociation; expert rows read 4× |
-| 500K dense quality | `srv30`, 10Q | **4/10, looping** (“DoDolokhov”, “bolbolbol”) | unknown: checkpoint state vs q4 KV vs the 500K path; the fresh `srv31` prefill is the discriminator |
-| Probe’s 250 GB/s block rate | 80 B padded layout | **not admissible**: read_req/windows = 80.0 B (68 useful), cold 249.9 > hot 103 is physically impossible | padding/clock artifact; the real 68 B bench is built but not run |
+| 500K dense quality | `srv30` old prefill; `srv31` fresh v2 | srv30 **4/10 10Q, 4/20 20Q** (some looping); srv31 **0/10 10Q, 1/20 20Q** (coherent, non-retrieving) | 16K is 10/10 and the v2 16K K is byte-identical to q16d1; the failure is at long context: q4 KV, the v2 prefill above 16K, or the model’s retrieval range. A 128K test is running |
+| Probe’s 250 GB/s block rate | 80 B padded layout; real bench run | **not admissible**: read_req/windows = 80.0 B (68 useful); the real-layout bench **failed its own validity gate** (cold faster than hot everywhere): R4 L68 23.1–23.2, R1 L68 82.7, L80 R4 23.3 | padding/clock artifact; the bank R4 rate is unmeasured, not proven |
 
 ## 4. The measured token ladder (plan-50, 10:35–11:30)
 
@@ -113,14 +113,18 @@ selector) exists; vendor 2.59 tok/pass on mlx-dspark; not ported. The stub has A
 
 - 16K gate: **10/10** on the exact checkpoint, two-pass, default bank, fixed seed (`q16d1`).
   The plan’s reference is 9/10; the fused arm is 7–8/10 and is off.
-- 500K gate: **4/10** on `srv30` (built Nov 29, before the current engine generation). The
-  answers loop and corrupt names. The 16K gate does not predict 500K.
+- 500K gate: `srv30` (old prefill) **4/10 10Q, 4/20 20Q** with some looping; the fresh v2
+  `srv31` **0/10 10Q, 1/20 20Q**, now coherent but **non-retrieving** — it says the fact is
+  absent. 16K is 10/10 and the v2 16K K is byte-identical to q16d1, so the failure is at long
+  context: q4 KV, the v2 prefill above 16K, or the model's retrieval range. A 128K prefill with
+  the 16K fixture is running as the discriminator.
 - Closed causes: Q/K clip (present, 0 rows over 22.627), relative bias (index min(d,1024), 0 for
   d≥1024 is algebraically identical to the reference’s −sink), tau (present; 16K→500K change is
   18.1% by design).
-- Open causes: (1) checkpoint state — a fresh `srv31` prefill is running; (2) q4 KV — 5.26%
-  error/visit, 552/2304 top-1 flips at 16K, projected 14.6 flips/head at 500K. The external
-  4090 run at 499K uses **q8_0** KV, which this 10 GB box cannot fit with the model.
+- Open causes: (1) checkpoint state is now measured and **closed as a fix** — the fresh v2 prefill
+  is worse; (2) q4 KV — 5.26% error/visit, 552/2304 top-1 flips at 16K, 14.6 flips/head at 500K;
+  (3) the v2 prefill above 16K. The external 4090 run at 499K uses **q8_0** KV, which this 10 GB
+  box cannot fit with the model.
 
 ## 7. What I would ask a reviewer
 
