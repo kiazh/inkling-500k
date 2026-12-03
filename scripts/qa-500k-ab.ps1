@@ -51,7 +51,7 @@ $Model = Join-Path $Root 'models\Inkling-2-Mini-UD-IQ2_XXS.gguf'
 $Ckpt = Join-Path $Root 'results\raw\prefill-chain'
 $Plan = Join-Path $Root 'fixtures\serve-500k-expert-plan.txt'
 $Qs = $QuestionsFile
-$Exe = Join-Path $Root 'rust-engine\target-sel\release\serve-500k.exe'
+$Exe = Join-Path $Root 'rust-engine\target\release\serve-500k.exe'
 $Wd = Join-Path $Root 'rust-engine'
 if (-not (Test-Path $Qs)) { throw "missing $Qs - run scripts/mk-qa-500k-serve.py" }
 if (-not (Test-Path $Qdump)) { throw "missing $Qdump - run scripts/dump-fit-500k.ps1" }
