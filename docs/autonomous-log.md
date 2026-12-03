@@ -7248,3 +7248,18 @@ deterministic; the harness reproduces the Rust cells exactly):
   (72 + 48 = 120 B, -0.85 GB) is **not measured**. That is the next gate: joint mean/p90/p99/
   worst vs the q4 joint (8.139 / p99 21.37 / worst 42.99). V is key-localised (top-1 key 73%
   of the 2-bit error energy), so a per-key precision plane, not a rotation, is the shape.
+## Overnight (Dec 3-4) - QAT verdict: uniform 2-bit closed as PTQ; V-only writer and hot/cold split are the credible paths [M/A/P]
+
+`results/raw/kv-qat/report.md` (CPU-only):
+1. Uniform 2-bit scalar is at the rate-distortion frontier (oracle K 11.67%, V 10.60%,
+   joint 15.8-17.0% at 64-104 B vs q4 8.14% at 144); the QA tolerance is ~1%, so no
+   rotation/clip/allocation/vector codebook closes it. Closed as PTQ.
+2. Smallest credible QAT: **V-only**, K q4 exact, a per-head learned V-writer map folded into
+   W_v + straight-through 2-bit. 104-112 B/key (-1.5..-1.8 GB), P 0.25-0.35, 2-4 CPU-days.
+3. Cheapest high-upside: **hot/cold split**, exact q4 for the top 2-10% of keys by attention
+   mass, 2-bit tail. 66-72 B/key (-2.8..-2.9 GB), P 0.20, 1-2 CPU-days. Error concentration:
+   top key 52.6%, top 8 70.1% of the q2 output error energy.
+4. Fallback: 3-bit K+V writer QAT, P 0.25, 3-5 engineer-days + 1 GPU-day. Uniform 2-bit K+V is
+   1-2 months, P 0.10-0.15 - do not start.
+Non-claims: no cache has passed QA; P are judgements; 500K quality not measured; even the best
+2.9 GB cut is 6-12 ms (~22 tok/s), not 50. The 50 still needs the weight/barrier terms.
