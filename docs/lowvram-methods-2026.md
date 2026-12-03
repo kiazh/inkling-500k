@@ -145,10 +145,12 @@ on a CPU-computed expert.
 **Measured.** DeepSeek-V3/R1 Q4_K_M on one 4090D 24 GB + dual Xeon Gold 6454S (32
 cores/socket, 1 TB DDR5-4800, 382 GB minimum DRAM): **13.69 tok/s decode** (6-expert
 selection), **286.55 tok/s prefill**; 8-expert decode is 11.26; llama.cpp same box is
-4.51 tok/s, so 3.03x decode [L, KTransformers docs]. Isolated MoE-only decode on the
-same shape: AMX INT4 **12.4 tok/s**, AMX INT8 6.0, AMX BF16 3.2, AVX2 BF16 2.9 — the
-INT4 kernel is 3.9x BF16 [L, Thaki 2026 reproduction]. The SOSP paper's own baseline
-is 4.68 tok/s with <30% GPU utilization [L].
+4.51 tok/s, so 3.03x decode [L, KTransformers docs]. The 13.69 row is a **6-expert
+selection**, a model change the authors quality-gate; the exact 8-expert row is 11.26
+tok/s. Isolated MoE-only decode on the same shape: AMX INT4 **12.4 tok/s**, AMX INT8
+6.0, AMX BF16 3.2, AVX2 BF16 2.9 — the INT4 kernel is 3.9x BF16 [L, Thaki 2026
+reproduction]. The SOSP paper's own baseline is 4.68 tok/s with <30% GPU utilization
+[L].
 
 **Bottleneck.** CPU compute and CPU DRAM bandwidth; PCIe utilization is low because the
 experts are computed on the CPU, not streamed. The paper's contribution is making the
@@ -185,7 +187,7 @@ cost [M, `weight-bytes-2026.md` 3.1]. PowerInfer's win does not port to our form
 
 **Projection.** 0 ms. **Gate:** closed by the block-granularity measurement; no new run.
 
-### 2.3 MoE-Infinity (EuroSys 2024)
+### 2.3 MoE-Infinity (2024)
 
 **Mechanism.** A request-level expert activation matrix (EAM) traced over the request;
 the trace predicts the next layer's experts and prefetches them into an LRU GPU cache;
@@ -233,11 +235,12 @@ live. The useful abstraction is the **crossover rule**, not the CPU path.
 
 Two different systems share the name.
 
-- **2024** (arXiv 2410.17954): a T5-style routing-path predictor predicts all layers'
-  expert choices in one pass, a token scheduler groups tokens by predicted expert, and
-  a predictive expert cache prefetches. **Up to 10x throughput** and **93.72% peak
-  memory reduction** vs strong offloading baselines across Switch, Mixtral, Qwen1.5 and
-  DeepSeek-MoE [L].
+- **2024** (arXiv 2410.17954, DAC 2026): a T5-style routing-path predictor predicts all
+  layers' expert choices in one pass, a token scheduler groups tokens by predicted expert,
+  and a predictive expert cache prefetches. On a single **A40 48 GB + Xeon Gold 6338**:
+  **up to 10x throughput** and **93.72% peak memory reduction** vs strong offloading
+  baselines across Switch, Mixtral, Qwen1.5 and DeepSeek-MoE; the token scheduler alone
+  is 1.03-1.17x, and the predictor is 7.21 MB at ~95% accuracy [L].
 - **2025** (arXiv 2510.26730): adaptive prefetch horizon from runtime transfer
   bandwidth/parameter size/feedback, hybrid pre-gate + intermediate-state prediction,
   two-tier LRU. **98.5% reduction in waiting/cache-miss latency**, **99.9% of stall
