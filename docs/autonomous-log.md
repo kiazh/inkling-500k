@@ -7635,3 +7635,19 @@ tweak. The 50 arithmetic survives either way; the measured branch sets the bytes
 
 Queue: srv31 prefill -> 20Q dense QA -> ffn-r4 real bench -> merged verify-pass build ->
 G1 exactness/G2 A-B/G3 64-id/G4 3-seed QA. All serialized; no GPU job overlaps.
+## Overnight - K 2-bit at 32 B is closed by the strongest learned map: 7.663% vs q4 4.338% [M]
+
+Best of 15 variants (eigenbasis of C_k + alpha*M, per-channel 0-5 bit allocation, 2048 bits across 8
+KV heads): **7.663% mean / p99 33.87 / worst 81.03 at 32.90 B**, vs K q4 **4.338 / 20.00 / 44.93
+at 72 B** - 1.77x worse at 0.46x bytes. Even/odd CV 7.91/8.67, so out-of-sample ~8.3-8.7.
+Identity 11.70, WHT 12.00, K-PCA 13.87, whitening 13.67, OSCAR 19.03, M-eig 16.94, GOR 12.79,
+covariance decoder 10.98 - every one worse. The V-writer decoder trick does not transfer.
+
+Joint with V 2-bit: **10.332 / 44.56 / 79.02** vs the q4 gate **8.139 / 21.37 / 42.99** - fails.
+V 2-bit alone already breaks p99/worst (40.86 / 56.48). The failure is top-key ranking on
+concentrated rows (1/sum w^2 <= 18 -> 15-18% vs 5-8% diffuse); GOR lowers its own surrogate
+2.2-5.8x and measures worse; tail-aware IRLS 7.73 -> 8.10.
+
+The useful curve: variable-rate K **40 B 6.09%, 48 B 5.08%, 56 B 4.55%, 60 B matches q4 at 72 B**.
+Next cut: K 56 B + the V-writer's 2.5-bit 40 B arm = 96 B/key (vs 144) = **-1.7 GB at 500K**,
+joint dump gate first, then 16K QA. Raw: results/raw/kwriter/report.md, run.log, *.csv.

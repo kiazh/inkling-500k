@@ -1,0 +1,30 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [1.0s]
+
+== A. controls (V exact) ==
+  K q4 blk32 (engine)                        4.338%  cos 0.998257  p90   9.31  p99  20.00  worst  44.93  72.00 B  [2s]
+  K q2 blk32 (engine)                       16.959%  cos 0.978128  p90  33.52  p99  68.01  worst 108.30  40.00 B  [3s]
+  K per-channel q2 native                   11.703%  cos 0.988388  p90  24.37  p99  53.95  worst  94.49  32.00 B  [6s]
+  K per-channel q3 native                    6.895%  cos 0.995225  p90  14.43  p99  34.62  worst  76.57  48.00 B  [11s]
+  K per-channel q4 native                    4.872%  cos 0.997046  p90  10.99  p99  31.23  worst  73.93  64.00 B  [17s]
+
+== B. 2-bit maps (uniform 2 bit/channel, 32.06 B) ==
+  GOR Gaussian gain per head f0/f1: 2.40 2.57 5.20 2.29 2.21 5.84 2.74 4.17
+  K q2 identity                             11.703%  cos 0.988388  p90  24.37  p99  53.95  worst  94.49  32.06 B  [74s]
+  K q2 WHT                                  12.000%  cos 0.987659  p90  25.70  p99  53.12  worst  98.06  32.06 B  [78s]
+  K q2 K-PCA                                13.866%  cos 0.982205  p90  27.41  p99  71.74  worst 103.49  32.06 B  [81s]
+  K q2 whitening                            13.666%  cos 0.984485  p90  28.99  p99  60.81  worst 108.52  32.06 B  [84s]
+  K q2 whitening+WHT                        14.891%  cos 0.980746  p90  32.02  p99  69.17  worst 121.94  32.06 B  [87s]
+  K q2 OSCAR                                19.030%  cos 0.966630  p90  40.45  p99  95.95  worst 138.84  32.06 B  [91s]
+  K q2 M-eig (learned)                      16.938%  cos 0.974022  p90  36.46  p99  72.82  worst 102.98  32.06 B  [94s]
+  K q2 GOR (learned rot)                    12.793%  cos 0.985523  p90  27.48  p99  59.40  worst 101.76  32.06 B  [97s]
+  K q3 WHT (48 B reference)                  6.344%  cos 0.996179  p90  13.78  p99  29.30  worst  80.14  48.06 B  [102s]
+
+== C. per-channel bit allocation (same 128x128 map, variable bits) ==
+  K alloc 28B M-eig (learned)               10.754%  cos 0.989634  p90  21.09  p99  54.80  worst  91.84  28.30 B  [123s]
+  K alloc 32B M-eig (learned)                9.589%  cos 0.991166  p90  19.04  p99  54.72  worst  92.17  32.30 B  [145s]
+  K alloc 36B M-eig (learned)                8.677%  cos 0.992234  p90  17.87  p99  51.92  worst  92.29  36.30 B  [166s]
+  K alloc 28B GOR (learned rot)             14.713%  cos 0.982994  p90  29.62  p99  62.31  worst  94.76  28.30 B  [188s]
+  K alloc 32B GOR (learned rot)             12.403%  cos 0.987340  p90  25.01  p99  58.16  worst  93.80  32.30 B  [209s]
+  K alloc 36B GOR (learned rot)             10.474%  cos 0.990288  p90  21.13  p99  54.06  worst  94.84  36.30 B  [231s]
+
+wrote results/raw/kwriter\kwriter.csv  [231s]

@@ -1,99 +1,905 @@
-"""K-writer probe: can a learned basis make 2-bit K match q4 K?
+#!/usr/bin/env python
+"""Per-KV-head K writer map P for a 2-bit K cache at ~32 B/key (CPU, numpy only).
 
-K' = K R^T, q' = q R^T (R orthogonal) leaves q.k exact, then K' is quantized
-block-32. Centering K is free: q.(k-mu) differs from q.k by a per-query
-constant, which softmax cancels. Metric is the V-probe's output relative error
-with V exact, so it isolates the K term.
+Instrument: results/raw/kv16-16k/dump (layer 5, 96 query tokens, 16160 keys,
+8 KV heads x 3 query heads x 128 dims, f16 K/V, kq_scale 0.0883883461).
+
+Contract under test (writer map):
+    K' = P K,      q' = P^-T q      =>  q' . K' = q . K  exactly,
+so the dense scores survive any invertible P; only the 2-bit code on K' is lossy.
+At read time P^-T (and the decoder A^T) fold into W_q, so they cost no bytes.
+The metric is oscar_probe's: per (token, query head) rel_err = ||out-dense|| /
+||dense||, mean/p90/p99/worst, plus cos.
+
+Arms
+  controls       K q4 blk32 (72 B, 4.338%), K q2 blk32 (40 B), per-channel q2/q3/q4
+  maps (2 bit)   identity, WHT, K-PCA, whitening (S_k^-1/2), whitening+WHT,
+                 OSCAR (q-covariance rotation, the existing probe), metric
+                 (eigenbasis of the softmax-sensitivity query covariance -- the
+                 "learned" writer map the brief asks for), GOR (Jacobi-optimal
+                 rotation for sum_d (P S_k P^T)_dd (P M P^-1)_dd)
+  allocation     metric/GOR basis with per-channel bits by greedy reverse
+                 water-filling on the measured per-channel Lloyd MSE x metric
+  decoder        per-KV-head 128x128 covariance decoder (aggregate softmax
+                 metric, closed form) and the exact attention-output decoder
+                 (CG on the 288 query rows, ridge-anchored to the per-key fit)
+
+Byte convention (per key per head): codes = sum(bits)/8, plus the per-channel
+codebook amortised over the cache.  K q4 blk32 = 18 B x 4 blocks = 72 B.
+
+Usage:
+  python scripts/kwriter_probe.py --stage arms
+  python scripts/kwriter_probe.py --stage varm
+  python scripts/kwriter_probe.py --stage joint
+  python scripts/kwriter_probe.py --stage dec
 """
-from __future__ import annotations
-
+import argparse
+import gc
 import json
+import os
 import sys
-from pathlib import Path
+import time
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from oscar_probe import (load_dump, attn_pass, weights, q_blk32, wht_R,  # noqa: E402
-                         pca_R, oscar_R, metrics, summarize, NKV, NQ)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from oscar_probe import (load_dump, attn_pass, q_blk32, wht_R, pca_R,
+                         NQ, NH, NKV, oscar_R, sqrtm_psd)  # noqa: E402
 
-DUMP = ROOT / "results" / "raw" / "kv16-16k" / "dump"
-OUT = ROOT / "results" / "raw" / "kwriter"
+DUMP = "results/raw/kv16-16k/dump"
+OUT = "results/raw/kwriter"
 
 
-def qarm(d, R, bits, center):
-    """Quantize K in basis R, run attention with q in the same basis, V exact."""
-    K = d["K"]
-    Q = d["Q"]
-    Khat = np.empty_like(K)
+# ------------------------------------------------------------------ lean utils
+def fit_lev(X, nlev, iters=8, sub=4, batch=256):
+    """Per-channel Lloyd-Max, float32, small batches (16 GB box, other jobs)."""
+    Xs = X[::sub]
+    qs = (np.arange(nlev) + 0.5) / nlev
+    L = np.quantile(Xs, qs, axis=0).T.astype(np.float32).copy()
+    for _ in range(iters):
+        k = np.empty(Xs.shape, np.int16)
+        for i in range(0, Xs.shape[0], batch):
+            d = np.abs(Xs[i:i + batch, :, None] - L[None, :, :])
+            k[i:i + batch] = d.argmin(2)
+        for c in range(nlev):
+            m = k == c
+            cnt = m.sum(0)
+            s = (Xs * m).sum(0)
+            L[:, c] = np.where(cnt > 0, s / np.maximum(cnt, 1), L[:, c])
+    L.sort(1)
+    return L
+
+
+def code_of(X, L, batch=512):
+    out = np.empty(X.shape, np.int16)
+    for i in range(0, X.shape[0], batch):
+        out[i:i + batch] = np.abs(X[i:i + batch, :, None] - L[None, :, :]).argmin(2)
+    return out
+
+
+def u_of(c, L):
+    return L[np.arange(L.shape[0])[None, :], c]
+
+
+def pct(e):
+    s = np.sort(np.asarray(e).ravel())
+    n = len(s)
+    return dict(mean=100.0 * float(s.mean()),
+                p90=100.0 * float(s[int(np.round((n - 1) * 0.90))]),
+                p99=100.0 * float(s[int(np.round((n - 1) * 0.99))]),
+                worst=100.0 * float(s[-1]))
+
+
+# ----------------------------------------------------------------------- engine
+class Probe:
+    def __init__(self, dump):
+        d = load_dump(dump)
+        self.K = [d["K"][h].astype(np.float32) for h in range(NKV)]
+        self.V = [d["V"][h].astype(np.float32) for h in range(NKV)]
+        self.Q = d["Q"].astype(np.float32)
+        self.BIAS = d["BIAS"].astype(np.float32)
+        self.MASK = d["MASK"]
+        self.IDX = d["IDX"]
+        self.scale = np.float32(d["scale"])
+        self.nt, self.nmax = self.Q.shape[0], self.K[0].shape[0]
+        self.neg = np.where(self.MASK, 0.0, -np.inf).astype(np.float32)
+        self.dense = self.attn(self.K, self.V)
+        self.dnrm = np.linalg.norm(self.dense, axis=2)
+
+    def attn(self, Kl, Vl):
+        out = np.empty((self.nt, NH, NQ), np.float32)
+        for kv in range(NKV):
+            for j3 in range(3):
+                h = kv * 3 + j3
+                s = self.scale * (self.Q[:, h, :] @ Kl[kv].T)
+                s += np.take_along_axis(self.BIAS[:, h, :], self.IDX, axis=1) + self.neg
+                s -= s.max(1, keepdims=True)
+                w = np.exp(s)
+                w /= w.sum(1, keepdims=True)
+                out[:, h, :] = w @ Vl[kv]
+        return out
+
+    def err(self, Kl, Vl=None):
+        o = self.attn(Kl, self.V if Vl is None else Vl)
+        diff = o - self.dense
+        err = np.sqrt((diff * diff).sum(-1) / np.maximum((self.dense ** 2).sum(-1), 1e-300))
+        cos = (o * self.dense).sum(-1) / np.maximum(
+            np.linalg.norm(o, axis=-1) * self.dnrm, 1e-300)
+        return err, cos
+
+    def weights_h(self, kv):
+        W = np.empty((self.nt, 3, self.nmax), np.float32)
+        for j3 in range(3):
+            h = kv * 3 + j3
+            s = self.scale * (self.Q[:, h, :] @ self.K[kv].T)
+            s += np.take_along_axis(self.BIAS[:, h, :], self.IDX, axis=1) + self.neg
+            s -= s.max(1, keepdims=True)
+            w = np.exp(s)
+            w /= w.sum(1, keepdims=True)
+            W[:, j3, :] = w
+        return W
+
+    def metric(self, kv, W, tok=None):
+        """M = sum_r alpha_r q_r q_r^T, alpha_r = sum_j (w_rj ||V_j-o_r||/||o_r||)^2:
+        the first-order variance of the attention output caused by score errors."""
+        M = np.zeros((NQ, NQ))
+        Vh = self.V[kv].astype(np.float64)
+        Vj2 = (Vh ** 2).sum(1)
+        sel = np.ones(self.nt, bool) if tok is None else tok
+        for j3 in range(3):
+            h = kv * 3 + j3
+            w = W[sel, j3, :].astype(np.float64)
+            q = self.Q[sel, h, :].astype(np.float64)
+            o = self.dense[sel, h, :].astype(np.float64)
+            nrm2 = (o * o).sum(1)
+            d2 = Vj2[:, None] - 2 * (Vh @ o.T) + nrm2[None, :]
+            alpha = ((w * w) * d2.T / nrm2[:, None]).sum(1)
+            M += (q * alpha[:, None]).T @ q
+        return M / np.trace(M)
+
+    def gauss_rot(self, A, B, sweeps=2, nang=24):
+        """min over orthogonal R of sum_d (R A R^T)_dd (R B R^T)_dd.
+        Jacobi plane-rotation coordinate search; returns R, f."""
+        n = A.shape[0]
+        A = A.copy()
+        B = B.copy()
+        R = np.eye(n)
+        th = np.linspace(-np.pi / 4, np.pi / 4, nang)
+        C_, S_ = np.cos(th), np.sin(th)
+        for _ in range(sweeps):
+            gain = 0.0
+            for i in range(n - 1):
+                for j in range(i + 1, n):
+                    aii, ajj, aij = A[i, i], A[j, j], A[i, j]
+                    bii, bjj, bij = B[i, i], B[j, j], B[i, j]
+                    ni = C_ * C_ * aii + 2 * C_ * S_ * aij + S_ * S_ * ajj
+                    nj = S_ * S_ * aii - 2 * C_ * S_ * aij + C_ * C_ * ajj
+                    mi = C_ * C_ * bii + 2 * C_ * S_ * bij + S_ * S_ * bjj
+                    mj = S_ * S_ * bii - 2 * C_ * S_ * bij + C_ * C_ * bjj
+                    f = ni * mi + nj * mj
+                    k = int(np.argmin(f))
+                    if f[k] < aii * bii + ajj * bjj - 1e-15:
+                        c, s = C_[k], S_[k]
+                        G = np.eye(n)
+                        G[i, i] = c
+                        G[j, j] = c
+                        G[i, j] = s
+                        G[j, i] = -s
+                        A = G @ A @ G.T
+                        B = G @ B @ G.T
+                        R = G @ R
+                        gain += aii * bii + ajj * bjj - f[k]
+            if gain < 1e-12:
+                break
+        return R, float(np.sum(np.diag(A) * np.diag(B)))
+
+
+# ------------------------------------------------------------------------ arms
+def q_arm(P, Kl, nbits=2, table_b=8.0, nmax=16160):
+    """Per-channel uniform-bits arm.  P: (128,128) map; stored tensor Y = P K,
+    reconstructed as Yhat P^-1 (equal to folding P^-T into q)."""
+    out = []
     for h in range(NKV):
-        Kh = K[h] - K[h].mean(0) if center else K[h]
-        Kr = Kh @ R.T
-        Khat[h] = q_blk32(Kr, bits)
-    Qr = Q @ R.T
-    return attn_pass(d, Khat, d["V"], Qr)
+        Y = Kl[h] @ P[h].T
+        L = fit_lev(Y, 1 << nbits)
+        out.append((u_of(code_of(Y, L), L) @ np.linalg.inv(P[h]).T).astype(np.float32))
+        del Y, L
+    return out
 
 
-def qwpca_R(Kh, s):
-    """PCA of K weighted by per-key importance s (attention mass)."""
-    mu = Kh.mean(0)
-    Kc = (Kh - mu) * np.sqrt(np.maximum(s, 0.0))[:, None]
-    C = Kc.T @ Kc / max(Kc.shape[0], 1)
-    lam, U = np.linalg.eigh(0.5 * (C + C.T))
-    return U.T, lam
-
-
-def main() -> None:
-    d = load_dump(str(DUMP))
-    dense = attn_pass(d, d["K"], d["V"], d["Q"])
-    W = weights(d)
-    imp = W.sum(axis=(0, 1))  # per key, summed over tokens and query heads
-    imp = imp / max(imp.mean(), 1e-9)
-    rows = []
-
-    def run(name, R, bits, center):
-        out = qarm(d, R, bits, center)
-        s = summarize(metrics(out, dense))
-        rows.append(dict(arm=name, bits=bits, **s))
-        print(f"{name:22s} bits={bits} mean {s['mean']*100:6.3f}%  "
-              f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}")
-
-    I = np.eye(NQ)
-    run("K q4 native", I, 4, False)
-    run("K q4 WHT", wht_R(1), 4, True)
-    run("K 2bit native", I, 2, False)
-    for seed in (1, 2, 3):
-        run(f"K 2bit WHT s{seed}", wht_R(seed), 2, True)
-    for h in (0,):
-        pass
-    # PCA / OSCAR / weighted PCA are per KV head; build per-head rotations.
-    for name, bits in (("K 2bit PCA", 2), ("K 2bit OSCAR", 2),
-                       ("K 2bit qwPCA", 2), ("K 3bit qwPCA", 3)):
-        Khat = np.empty_like(d["K"])
-        Qr = np.empty_like(d["Q"])
-        for h in range(NKV):
-            Kh = d["K"][h]
-            Qh = d["Q"][:, h * 3:h * 3 + 3, :].reshape(-1, NQ)
-            if name.endswith("PCA"):
-                R, _ = pca_R(Kh)
-            elif name.endswith("OSCAR"):
-                R, _ = oscar_R(Qh, Kh, center_k=True)
+def alloc_arm(pr, maps, Ms, Btot, h_bits_out=None, tbytes_out=None):
+    """Per-channel bits by greedy reverse water-filling on measured MSE x metric."""
+    out = []
+    for h in range(NKV):
+        P = maps[h]
+        Pi = np.linalg.inv(P).T
+        Y = pr.K[h] @ P.T
+        mse, UU = {}, {}
+        for b in range(0, 6):
+            if b == 0:
+                mse[0] = Y.var(0).astype(np.float64)
+                UU[0] = np.broadcast_to(Y.mean(0), Y.shape).copy()
             else:
-                R, _ = qwpca_R(Kh, imp)
-            Kr = (Kh - Kh.mean(0)) @ R.T
-            Khat[h] = q_blk32(Kr, bits)
-            Qr[:, h * 3:h * 3 + 3, :] = Qh.reshape(-1, 3, NQ) @ R.T
-        out = attn_pass(d, Khat, d["V"], Qr)
-        s = summarize(metrics(out, dense))
-        rows.append(dict(arm=name, bits=bits, **s))
-        print(f"{name:22s} bits={bits} mean {s['mean']*100:6.3f}%  "
-              f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}")
+                L = fit_lev(Y, 1 << b, iters=6 if b > 3 else 8)
+                UU[b] = u_of(code_of(Y, L), L)
+                mse[b] = ((Y - UU[b]) ** 2).mean(0).astype(np.float64)
+                del L
+        lam = np.diag(P.astype(np.float64) @ Ms[h] @ P.astype(np.float64).T)
+        bd = np.zeros(NQ, int)
+        cur = mse[0].copy()
+        while bd.sum() < Btot:
+            gain = np.array([(cur[d] - mse[min(bd[d] + 1, 5)][d]) * lam[d]
+                             for d in range(NQ)])
+            d = int(np.argmax(gain))
+            if gain[d] <= 1e-15:
+                break
+            cur[d] = mse[bd[d] + 1][d]
+            bd[d] += 1
+        Uc = np.empty_like(Y)
+        for b in np.unique(bd):
+            Uc[:, bd == b] = UU[b][:, bd == b]
+        out.append((Uc @ Pi).astype(np.float32))
+        if h_bits_out is not None:
+            h_bits_out.append(np.bincount(bd, minlength=6))
+        if tbytes_out is not None:
+            tbytes_out.append(float((2.0 * (1 << bd)).sum() / pr.nmax))
+        del Y, mse, UU, Uc
+    return out
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "kwriter_basis.json").write_text(json.dumps(rows, indent=1))
-    print(f"\nwrote {OUT / 'kwriter_basis.json'}")
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dump", default=DUMP)
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--stage", default="arms")
+    args = ap.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    t0 = time.time()
+
+    pr = Probe(args.dump)
+    print(f"dump il=5 nt={pr.nt} keys={pr.nmax} scale={float(pr.scale):.10f} "
+          f"rms|out| {np.sqrt((pr.dense ** 2).mean()):.4f}  [{time.time()-t0:.1f}s]",
+          flush=True)
+
+    if args.stage == "diag":
+        # per-head softmax concentration + where the K error lives
+        print("\n== diag ==")
+        for kv in range(NKV):
+            M = pr.metric(kv, pr.weights_h(kv))
+            lam = np.sort(np.linalg.eigvalsh(M))[::-1]
+            print(f"  kv{kv}: metric share top1 {lam[0]:.3f} top8 {lam[:8].sum():.3f} "
+                  f"top32 {lam[:32].sum():.3f} top64 {lam[:64].sum():.3f}")
+        neff = np.empty((pr.nt, NH), np.float32)
+        wtop = np.empty((pr.nt, NH, 4), np.float32)
+        for kv in range(NKV):
+            W = pr.weights_h(kv)
+            for j3 in range(3):
+                h = kv * 3 + j3
+                w = W[:, j3, :]
+                neff[:, h] = 1.0 / (w * w).sum(1)
+                ws = np.sort(w, axis=1)[:, ::-1]
+                wtop[:, h, 0] = ws[:, 0]
+                wtop[:, h, 1] = ws[:, :4].sum(1)
+                wtop[:, h, 2] = ws[:, :16].sum(1)
+                wtop[:, h, 3] = ws[:, :64].sum(1)
+        print("  neff pct 5/25/50/75/95:", np.percentile(neff, [5, 25, 50, 75, 95]).round(1))
+        print("  w top1/top4/top16/top64 mean:", wtop.mean((0, 1)).round(3))
+        Kq4 = [q_blk32(pr.K[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        Kq2 = [q_blk32(pr.K[h].astype(np.float64), 2).astype(np.float32) for h in range(NKV)]
+        Knat = []
+        for h in range(NKV):
+            L = fit_lev(pr.K[h], 4)
+            Knat.append(u_of(code_of(pr.K[h], L), L))
+        e4 = pr.err(Kq4)[0]
+        e2 = pr.err(Kq2)[0]
+        en = pr.err(Knat)[0]
+        print("  per-head q4:", " ".join(f"{pct(e4[:, 3*h:3*h+3])['mean']:5.2f}" for h in range(NKV)))
+        print("  per-head q2blk:", " ".join(f"{pct(e2[:, 3*h:3*h+3])['mean']:5.2f}" for h in range(NKV)))
+        print("  per-head q2chan:", " ".join(f"{pct(en[:, 3*h:3*h+3])['mean']:5.2f}" for h in range(NKV)))
+        x = neff.ravel()
+        qs = np.percentile(x, [0, 20, 40, 60, 80, 100])
+        for nm, y in (("q4", e4.ravel()), ("q2blk", e2.ravel()), ("q2chan", en.ravel())):
+            by = [100 * y[(x >= lo) & (x < hi)].mean() for lo, hi in zip(qs[:-1], qs[1:])]
+            print(f"  {nm:6} err by neff quintile: " + " ".join(f"{v:6.2f}" for v in by)
+                  + f"   corr {np.corrcoef(x, y)[0,1]:.3f}")
+        idx = np.dstack(np.unravel_index(np.argsort(-en.ravel())[:8], en.shape))[0]
+        print("  worst rows q2chan (t,h,err%,q4%,neff):",
+              [(int(t), int(h), round(100 * float(en[t, h]), 1),
+                round(100 * float(e4[t, h]), 1), round(float(neff[t, h]), 1)) for t, h in idx])
+        return 0
+
+    if args.stage == "arms":
+        rows = []
+        def rec(label, family, kb, out, note=""):
+            e, c = out
+            s = pct(e)
+            r = dict(label=label, family=family, k_bytes=kb, mean=s["mean"],
+                     cos=float(np.mean(c)), p90=s["p90"], p99=s["p99"],
+                     worst=s["worst"],
+                     head_mean=json.dumps([round(pct(e[:, 3*h:3*h+3])["mean"], 2)
+                                           for h in range(NKV)]), note=note)
+            rows.append(r)
+            print(f"  {label:<40} {s['mean']:7.3f}%  cos {r['cos']:.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"{kb:5.2f} B  [{time.time()-t0:.0f}s]", flush=True)
+            return r
+
+        print("\n== A. controls (V exact) ==")
+        Kq4 = [q_blk32(pr.K[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        Kq2 = [q_blk32(pr.K[h].astype(np.float64), 2).astype(np.float32) for h in range(NKV)]
+        rec("K q4 blk32 (engine)", "control", 72.0, pr.err(Kq4), "must reproduce 4.338")
+        rec("K q2 blk32 (engine)", "control", 40.0, pr.err(Kq2), "must reproduce 16.960")
+        del Kq2
+        for b in (2, 3, 4):
+            Kl = []
+            for h in range(NKV):
+                L = fit_lev(pr.K[h], 1 << b)
+                Kl.append(u_of(code_of(pr.K[h], L), L))
+                del L
+            rec(f"K per-channel q{b} native", "control", NQ * b / 8.0,
+                pr.err(Kl), "Lloyd per channel, no rotation")
+            if b == 2:
+                np.savez(os.path.join(args.out, "k_native_q2.npz"),
+                         K=np.stack(Kl).astype(np.float16))
+            del Kl
+
+        # bases
+        print("\n== B. 2-bit maps (uniform 2 bit/channel, 32.06 B) ==")
+        maps = {}
+        maps["identity"] = [np.eye(NQ, dtype=np.float32)] * NKV
+        maps["WHT"] = [wht_R(h + 1).astype(np.float32) for h in range(NKV)]
+        maps["K-PCA"] = [pca_R(pr.K[h])[0].astype(np.float32) for h in range(NKV)]
+        # whitening (symmetric inverse sqrt of the centred covariance)
+        Wm = []
+        for h in range(NKV):
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            w, U = np.linalg.eigh(0.5 * (C + C.T))
+            w = np.clip(w, w.max() * 1e-6, None)
+            Wm.append(((U * (1 / np.sqrt(w))) @ U.T).astype(np.float32))
+        maps["whitening"] = Wm
+        maps["whitening+WHT"] = [Wm[h] @ maps["WHT"][h] for h in range(NKV)]
+        del Wm
+        maps["OSCAR"] = [oscar_R(pr.Q[:, 3 * h:3 * h + 3, :].reshape(-1, NQ).astype(np.float64),
+                                 pr.K[h].astype(np.float64))[0].astype(np.float32)
+                         for h in range(NKV)]
+        # learned: eigenbasis of the softmax-sensitivity metric
+        Ms, Rmet, Rgor, fg = {}, {}, {}, []
+        for h in range(NKV):
+            Wh = pr.weights_h(h)
+            M = pr.metric(h, Wh)
+            Ms[h] = M
+            lam, U = np.linalg.eigh(0.5 * (M + M.T))
+            Rmet[h] = U.T.astype(np.float32)
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            A0 = Rmet[h].astype(np.float64) @ C @ Rmet[h].astype(np.float64).T
+            B0 = Rmet[h].astype(np.float64) @ M @ Rmet[h].astype(np.float64).T
+            f0 = float(np.sum(np.diag(A0) * np.diag(B0)))
+            R1, f1 = pr.gauss_rot(A0, B0, 2)
+            Rgor[h] = (R1 @ Rmet[h].astype(np.float64)).astype(np.float32)
+            fg.append((f0, f1))
+            del Wh, X, C
+        maps["M-eig (learned)"] = Rmet
+        maps["GOR (learned rot)"] = Rgor
+        print("  GOR Gaussian gain per head f0/f1:",
+              " ".join(f"{a/b:.2f}" for a, b in fg), flush=True)
+
+        arms = {}
+        for name, Pm in maps.items():
+            Kl = q_arm(Pm, pr.K)
+            rec(f"K q2 {name}", "map", NQ * 2 / 8.0 + 0.06, pr.err(Kl))
+            if name in ("identity", "WHT", "M-eig (learned)", "GOR (learned rot)"):
+                np.savez(os.path.join(args.out, f"k_{name.replace(' ', '_').replace('(', '').replace(')', '')}_q2.npz"),
+                         K=np.stack(Kl).astype(np.float16))
+            del Kl
+            gc.collect()
+
+        # distribution of the learned map can be worse with uniform bits; show bytes 40 B too
+        Kl = q_arm(maps["WHT"], pr.K, nbits=3)
+        rec("K q3 WHT (48 B reference)", "map", 48.06, pr.err(Kl))
+        del Kl
+
+        print("\n== C. per-channel bit allocation (same 128x128 map, variable bits) ==")
+        for nm in ("M-eig (learned)", "GOR (learned rot)"):
+            for Btot in (224, 256, 288):
+                bits = []
+                Kl = alloc_arm(pr, maps[nm], Ms, Btot, bits)
+                b = np.mean(bits, 0)
+                rec(f"K alloc {Btot//8}B {nm}", "alloc", Btot / 8.0 + 0.3,
+                    pr.err(Kl), "avg alloc " + "/".join(f"{x:.1f}" for x in b[1:]))
+                if nm == "M-eig (learned)" and Btot == 256:
+                    np.savez(os.path.join(args.out, "k_meig_alloc256.npz"),
+                             K=np.stack(Kl).astype(np.float16))
+                del Kl
+                del b
+
+        csv = os.path.join(args.out, "kwriter.csv")
+        with open(csv, "w") as fh:
+            fh.write("label,family,k_bytes,mean,cos,p90,p99,worst,head_mean,note\n")
+            for r in rows:
+                fh.write("{},{},{:.3f},{:.5f},{:.7f},{:.5f},{:.5f},{:.5f},{},{}\n".format(
+                    r["label"], r["family"], r["k_bytes"], r["mean"], r["cos"],
+                    r["p90"], r["p99"], r["worst"],
+                    r["head_mean"].replace(",", ";"), r["note"].replace(",", ";")))
+        print(f"\nwrote {csv}  [{time.time()-t0:.0f}s]")
+        return 0
+
+    if args.stage == "varm":
+        # V 2-bit writer arm: WHT, per-channel Lloyd, w1 per-key weighted
+        # output-anchored decoder + lattice encoder (the 32.06 B arm of vwriter).
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from vwriter_probe import (pack, rows_of, key_weights, fit_dec_key,
+                                   fit_dec_anchor, vhat_of, encode_cd, norm_levels,
+                                   err_vhat)
+        even = (np.arange(pr.nt) % 2) == 0
+        rm_even = rows_of(even)
+
+        def fit_dec_mix(U, V, Wq, O, nrm, lam):
+            """min_A ||V - [1,U]A||^2 + lam ||(O - Wq [1,U]A)/nrm||^2  (dec-mix)."""
+            X = np.concatenate([np.ones((U.shape[0], 1)), U], 1)
+            H = Wq @ X
+            Hw = H / nrm[:, None]
+            LHS = X.T @ X + lam * (Hw.T @ Hw)
+            RHS = X.T @ V + lam * (Hw.T @ (O / nrm[:, None]))
+            return np.linalg.solve(LHS, RHS)
+
+        for mode, lam in (("anchor", 0.0),):
+            Vs = []
+            for h in range(NKV):
+                V = pr.V[h].astype(np.float64)
+                Wq = pr.weights_h(h).transpose(1, 0, 2).reshape(3 * pr.nt, pr.nmax)
+                O = Wq @ V
+                nrm = np.linalg.norm(O, axis=1)
+                R = wht_R(h + 1)
+                Y = V @ R.T
+                L = fit_lev(Y.astype(np.float32), 4, iters=10)
+                Ln = L / np.maximum(np.abs(L).max(1, keepdims=True), 1e-30)
+                c = code_of(Y.astype(np.float32), L)
+                s = key_weights(dict(Wq=Wq, nrm=nrm, V=V), rm_even, "w1")
+                for _ in range(2):
+                    U = u_of(c, Ln)
+                    if mode == "anchor":
+                        tk = fit_dec_key(U, V, s)
+                        th = fit_dec_anchor(U, V, Wq[rm_even], O[rm_even],
+                                            nrm[rm_even], 0.1, tk)
+                    else:
+                        th = fit_dec_mix(U, V, Wq, O, nrm, lam)
+                    c = encode_cd(V, th, c, Ln, 3)
+                U = u_of(c, Ln)
+                if mode == "anchor":
+                    tk = fit_dec_key(U, V, s)
+                    th = fit_dec_anchor(U, V, Wq[rm_even], O[rm_even],
+                                        nrm[rm_even], 0.1, tk)
+                else:
+                    th = fit_dec_mix(U, V, Wq, O, nrm, lam)
+                Vhat = vhat_of(th, U)      # th maps rotated codes to unrotated V
+                e = err_vhat(Vhat, dict(Wq=Wq, O=O, nrm=nrm))
+                Vs.append(Vhat.astype(np.float32))
+                print(f"  V kv{h} {mode} 2bit err {100*e.mean():.3f}%", flush=True)
+                del V, Wq, O, nrm, Y, L, Ln, c, U, th
+                gc.collect()
+            Kl = [pr.K[h].astype(np.float32) for h in range(NKV)]
+            e, cc = pr.err(Kl, Vs)
+            s = pct(e)
+            print(f"V 2-bit {mode} arm (K exact): {s['mean']:.3f}%  p99 {s['p99']:.2f}  "
+                  f"worst {s['worst']:.2f}  cos {np.mean(cc):.6f}")
+            np.savez(os.path.join(args.out,
+                                  "v2bit.npz" if mode == "anchor" else "v2bit_mix.npz"),
+                     V=np.stack(Vs).astype(np.float16))
+            del Vs
+            gc.collect()
+        print(f"saved v2bit(_mix).npz [{time.time()-t0:.0f}s]")
+        return 0
+
+    if args.stage == "joint":
+        v = np.load(os.path.join(args.out, "v2bit.npz"))["V"].astype(np.float32)
+        Vhat = [v[h] for h in range(NKV)]
+        gate = dict(mean=8.139, p99=21.37, worst=42.99)
+        feats = {
+            "K q4 blk32": [q_blk32(pr.K[h].astype(np.float64), 4).astype(np.float32)
+                           for h in range(NKV)],
+            "K q2 blk32": [q_blk32(pr.K[h].astype(np.float64), 2).astype(np.float32)
+                           for h in range(NKV)],
+            "K native q2": np.load(os.path.join(args.out, "k_native_q2.npz"))["K"].astype(np.float32),
+            "K M-eig alloc256": np.load(os.path.join(args.out, "k_meig_alloc256.npz"))["K"].astype(np.float32),
+            "K learned alloc32": np.load(os.path.join(args.out, "k_global32.npz"))["K"].astype(np.float32),
+        }
+        print("\n== joint with V 2-bit (exact attention pass) ==")
+        rows = []
+        for name, Kl in feats.items():
+            if isinstance(Kl, np.ndarray):
+                Kl = [Kl[h].astype(np.float32) for h in range(NKV)]
+            e, c = pr.err(Kl, Vhat)
+            s = pct(e)
+            print(f"  {name:<20} joint {s['mean']:7.3f}%  cos {np.mean(c):.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}   "
+                  f"gate {gate['mean']}/{gate['p99']}/{gate['worst']}", flush=True)
+            rows.append(dict(k=name, mean=s["mean"], cos=float(np.mean(c)),
+                             p90=s["p90"], p99=s["p99"], worst=s["worst"]))
+        # K q4 + V q4 control
+        Kq4 = feats["K q4 blk32"]
+        Vq4 = [q_blk32(pr.V[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        e, c = pr.err(Kq4, Vq4)
+        s = pct(e)
+        print(f"  K q4 + V q4 control  joint {s['mean']:7.3f}%  cos {np.mean(c):.6f}  "
+              f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+              f"(gate 8.139/21.37/42.99)")
+        rows.append(dict(k="K q4 + V q4", mean=s["mean"], cos=float(np.mean(c)),
+                         p90=s["p90"], p99=s["p99"], worst=s["worst"]))
+        with open(os.path.join(args.out, "joint.csv"), "w") as fh:
+            fh.write("arm,mean,cos,p90,p99,worst\n")
+            for r in rows:
+                fh.write("{},{:.5f},{:.7f},{:.5f},{:.5f},{:.5f}\n".format(
+                    r["k"], r["mean"], r["cos"], r["p90"], r["p99"], r["worst"]))
+        print(f"wrote joint.csv [{time.time()-t0:.0f}s]")
+        return 0
+
+    if args.stage == "alpha":
+        # ---- joint diagonalisation family: eigenbasis of (C + a M)
+        Ms, Cs = {}, {}
+        for h in range(NKV):
+            Wh = pr.weights_h(h)
+            Ms[h] = pr.metric(h, Wh)
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            Cs[h] = C / np.trace(C)
+            del Wh, X, Xc
+        print("\n== D. learned writer map: eigenbasis of (C_k + a M) ==")
+        rows = []
+        best = (1e9, None)
+        for a in (0.03, 0.1, 0.2, 0.3, 0.5, 1.0, 3.0):
+            Pm = []
+            for h in range(NKV):
+                S = Cs[h] + a * Ms[h]
+                lam, U = np.linalg.eigh(0.5 * (S + S.T))
+                Pm.append(U.T.astype(np.float32))
+            Kl = q_arm(Pm, pr.K)
+            s = pct(pr.err(Kl)[0])
+            print(f"  q2 eig(C+{a:g}M)                    {s['mean']:7.3f}%  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"32.06 B", flush=True)
+            rows.append(("q2 eig(C+%gM)" % a, s, 32.06))
+            del Kl
+            bits, tb = [], []
+            Kl = alloc_arm(pr, Pm, Ms, 256, bits, tb)
+            e, c = pr.err(Kl)
+            s = pct(e)
+            print(f"  alloc32 eig(C+{a:g}M)              {s['mean']:7.3f}%  cos {np.mean(c):.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"32.00+{np.mean(tb):.2f} B  alloc "
+                  + "/".join(f"{x:.1f}" for x in np.mean(bits, 0)[1:]), flush=True)
+            rows.append(("alloc32 eig(C+%gM)" % a, s, 32.0 + float(np.mean(tb))))
+            if s["mean"] < best[0]:
+                best = (s["mean"], np.stack(Kl).astype(np.float16), a, np.mean(bits, 0), np.mean(tb))
+            del Kl, Pm, bits, tb
+            gc.collect()
+        mean_, Kbest, a, alloc, tb = best
+        print(f"\n  best: alpha={a:g} mean {mean_:.3f}%  table {tb:.3f} B  "
+              f"alloc {np.round(alloc,1)}", flush=True)
+        np.savez(os.path.join(args.out, "k_best_alloc32.npz"), K=Kbest)
+        np.savez(os.path.join(args.out, "k_best_meta.npz"), alpha=a)
+
+        # ---- even/odd CV: fit M on even tokens, allocate, test on odd
+        print("\n== E. even/odd CV of the learned map (M fitted on even tokens) ==")
+        even = (np.arange(pr.nt) % 2) == 0
+        odd = ~even
+        for a in (0.1, 0.3, 1.0):
+            Pm = []
+            for h in range(NKV):
+                Wh = pr.weights_h(h)
+                M = pr.metric(h, Wh, tok=even)
+                S = Cs[h] + a * M
+                lam, U = np.linalg.eigh(0.5 * (S + S.T))
+                Pm.append(U.T.astype(np.float32))
+                del Wh, M
+            Kl = alloc_arm(pr, Pm, Ms, 256)
+            e, _ = pr.err(Kl)
+            se = pct(e[even].ravel())
+            so = pct(e[odd].ravel())
+            print(f"  alloc32 eig(C+{a:g}M) even-fit: even {se['mean']:6.3f}%  "
+                  f"odd {so['mean']:6.3f}%  all {pct(e.ravel())['mean']:6.3f}%  "
+                  f"odd p99 {so['p99']:6.2f}  odd worst {so['worst']:6.2f}", flush=True)
+            del Kl, Pm
+            gc.collect()
+
+        # ---- per-head table of the best arm
+        print("\n== F. per-head, best arm (alloc32) ==")
+        Kl = [Kbest[h].astype(np.float32) for h in range(NKV)]
+        e, c = pr.err(Kl)
+        for h in range(NKV):
+            s = pct(e[:, 3 * h:3 * h + 3])
+            print(f"  kv{h}: mean {s['mean']:7.3f}  p90 {s['p90']:6.2f}  "
+                  f"p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}")
+        with open(os.path.join(args.out, "alpha.csv"), "w") as fh:
+            fh.write("arm,mean,p90,p99,worst,bytes\n")
+            for nm, s, b in rows:
+                fh.write("{},{:.5f},{:.5f},{:.5f},{:.5f},{:.3f}\n".format(
+                    nm, s["mean"], s["p90"], s["p99"], s["worst"], b))
+        print(f"\nwrote alpha.csv  [{time.time()-t0:.0f}s]")
+        return 0
+
+    if args.stage == "best":
+        # ---- per-head alpha + global (cross-head) bit allocation at 2048 bits
+        Ms, Cs = {}, {}
+        for h in range(NKV):
+            Wh = pr.weights_h(h)
+            Ms[h] = pr.metric(h, Wh)
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            Cs[h] = C / np.trace(C)
+            del Wh, X, Xc
+
+        def tables(a, h):
+            S = Cs[h] + a * Ms[h]
+            lam, U = np.linalg.eigh(0.5 * (S + S.T))
+            P = U.T.astype(np.float32)
+            Y = pr.K[h] @ P.T
+            mse, UU = {}, {}
+            for b in range(0, 6):
+                if b == 0:
+                    mse[0] = Y.var(0).astype(np.float64)
+                    UU[0] = np.broadcast_to(Y.mean(0), Y.shape).copy()
+                else:
+                    L = fit_lev(Y, 1 << b, iters=6 if b > 3 else 8)
+                    UU[b] = u_of(code_of(Y, L), L)
+                    mse[b] = ((Y - UU[b]) ** 2).mean(0).astype(np.float64)
+            lamv = np.diag(P.astype(np.float64) @ Ms[h] @ P.astype(np.float64).T)
+            return P, lamv, mse, UU
+
+        # per-head alpha by measured mean error (in-sample fit)
+        print("\n== G. per-head alpha (alloc32 each) ==")
+        alphas = (0.1, 0.2, 0.3, 0.5, 1.0)
+        perh = np.zeros((len(alphas), NKV))
+        for ai, a in enumerate(alphas):
+            Pm = []
+            for h in range(NKV):
+                S = Cs[h] + a * Ms[h]
+                lam, U = np.linalg.eigh(0.5 * (S + S.T))
+                Pm.append(U.T.astype(np.float32))
+            Kl = alloc_arm(pr, Pm, Ms, 256)
+            e, _ = pr.err(Kl)
+            perh[ai] = [pct(e[:, 3 * h:3 * h + 3])["mean"] for h in range(NKV)]
+            print(f"  alpha {a:<5}: " + " ".join(f"{x:6.2f}" for x in perh[ai]), flush=True)
+            del Kl, Pm
+            gc.collect()
+        best_a = np.array(alphas)[np.argmin(perh, 0)]
+        print("  best alpha per head:", " ".join(f"{x:g}" for x in best_a))
+
+        # global allocation: one greedy over 8x128 channels, 2048 bits total
+        lam_all, mse_all = [], []
+        for h in range(NKV):
+            P, lamv, mse, UU = tables(float(best_a[h]), h)
+            lam_all.append(lamv)
+            mse_all.append(mse)
+            del P, UU
+            gc.collect()
+        lam = np.concatenate(lam_all)
+        mse_arr = np.stack([np.concatenate([mse_all[h][b] for h in range(NKV)])
+                            for b in range(6)])
+        bd = np.zeros(NKV * NQ, int)
+        cur = mse_arr[0].copy()
+        idx = np.arange(NKV * NQ)
+        while bd.sum() < 2048:
+            nxt = np.minimum(bd + 1, 5)
+            gain = (cur - mse_arr[nxt, idx]) * lam
+            d = int(np.argmax(gain))
+            if gain[d] <= 1e-15:
+                break
+            cur[d] = mse_arr[bd[d] + 1, d]
+            bd[d] += 1
+        print("  global alloc hist", np.bincount(bd, minlength=6),
+              " per-head bits", [int(bd[128 * h:128 * (h + 1)].sum()) for h in range(NKV)], flush=True)
+        Kl = []
+        for h in range(NKV):
+            P, lamv, mse, UU = tables(float(best_a[h]), h)
+            b = bd[128 * h:128 * (h + 1)]
+            Uc = np.empty_like(pr.K[h])
+            for bb in np.unique(b):
+                if bb == 0:
+                    Uc[:, b == 0] = UU[0][:, b == 0]
+                else:
+                    Uc[:, b == bb] = UU[bb][:, b == bb]
+            Kl.append((Uc @ np.linalg.inv(P).T).astype(np.float32))
+            del P, UU, Uc
+            gc.collect()
+        e, c = pr.err(Kl)
+        s = pct(e)
+        tb = float((2.0 * (1 << bd)).sum() / pr.nmax)
+        print(f"  K global-alloc 32B: {s['mean']:7.3f}%  cos {np.mean(c):.6f}  p90 {s['p90']:6.2f}  "
+              f"p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  32.00+{tb:.2f} B", flush=True)
+        print("  per-head:", " ".join(f"{pct(e[:,3*h:3*h+3])['mean']:6.2f}" for h in range(NKV)))
+        np.savez(os.path.join(args.out, "k_global32.npz"), K=np.stack(Kl).astype(np.float16))
+        return 0
+
+    if args.stage == "dec":
+        # ---- 128x128 decoder arms on top of a 2-bit per-channel code
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from vwriter_probe import fit_dec_key, encode_cd
+        Ms, Rm = {}, {}
+        for h in range(NKV):
+            Wh = pr.weights_h(h)
+            Ms[h] = pr.metric(h, Wh)
+            lam, U = np.linalg.eigh(0.5 * (Ms[h] + Ms[h].T))
+            Rm[h] = U.T.astype(np.float32)
+            del Wh
+
+        def gweights(h):
+            g = np.zeros(pr.nmax, np.float64)
+            Wh = pr.weights_h(h)
+            Vh = pr.V[h].astype(np.float64)
+            Vj2 = (Vh ** 2).sum(1)
+            for j3 in range(3):
+                hh = h * 3 + j3
+                w = Wh[:, j3, :].astype(np.float64)
+                o = pr.dense[:, hh, :].astype(np.float64)
+                nrm2 = (o * o).sum(1)
+                d2 = Vj2[:, None] - 2 * (Vh @ o.T) + nrm2[None, :]
+                g += ((w * w) * d2.T / nrm2[:, None]).sum(0)
+            del Wh
+            return g / g.mean()
+
+        def fit_dec_metric(U, X, S):
+            Xs = X @ S.T
+            Xa = np.concatenate([np.ones((U.shape[0], 1)), U], 1)
+            th = np.linalg.lstsq(Xa, Xs, rcond=None)[0]
+            return th, Xs
+
+        def run(name, basis, dec, cd=0, gkey=False):
+            Kl = []
+            for h in range(NKV):
+                P = np.eye(NQ, dtype=np.float32) if basis == "I" else Rm[h]
+                Pi = np.linalg.inv(P).T
+                Y = pr.K[h] @ P.T
+                L = fit_lev(Y, 4)
+                Ln = L / np.maximum(np.abs(L).max(1, keepdims=True), 1e-30)
+                c = code_of(Y, L)
+                U = u_of(c, Ln)
+                if dec == "metric":
+                    M = Ms[h].astype(np.float64)
+                    w, Ue = np.linalg.eigh(0.5 * (M + M.T))
+                    S = (Ue * np.sqrt(np.clip(w, 1e-12 * w.max(), None))) @ Ue.T
+                    for _ in range(cd + 1):
+                        th, Xs = fit_dec_metric(U.astype(np.float64), Y.astype(np.float64), S)
+                        if cd:
+                            c = encode_cd(Xs, th, c, Ln, 2)
+                            U = u_of(c, Ln)
+                    th, Xs = fit_dec_metric(U.astype(np.float64), Y.astype(np.float64), S)
+                    Xh = (U @ th[1:] + th[0]) @ np.linalg.inv(S)
+                elif dec == "g":
+                    g = gweights(h)
+                    th = fit_dec_key(U.astype(np.float64), Y.astype(np.float64), g)
+                    Xh = th[0] + U @ th[1:]
+                else:
+                    Xh = u_of(c, L)
+                Kl.append((Xh @ Pi).astype(np.float32))
+                del Y, L, Ln, c, U
+                gc.collect()
+            e, cc = pr.err(Kl)
+            s = pct(e)
+            print(f"  {name:<42} {s['mean']:7.3f}%  cos {np.mean(cc):.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}", flush=True)
+            return Kl
+
+        print("\n== H. 128x128 decoder arms (2 bit/channel, 32.06 B) ==")
+        np.savez(os.path.join(args.out, "k_dec_native.npz"),
+                 K=np.stack(run("identity code, identity decoder", "I", None)).astype(np.float16))
+        run("identity code, aggregate-metric decoder", "I", "metric")
+        np.savez(os.path.join(args.out, "k_dec_meig.npz"),
+                 K=np.stack(run("M-eig code, identity decoder", "M", None)).astype(np.float16))
+        run("M-eig code, aggregate-metric decoder", "M", "metric")
+        run("M-eig code, per-key softmax2 decoder", "M", "g")
+        run("M-eig code, metric decoder + 1 CD round", "M", "metric", cd=1)
+        run("identity code, metric decoder + 1 CD round", "I", "metric", cd=1)
+        return 0
+
+    if args.stage == "tail":
+        # ---- IRLS tail weighting of the metric: upweight the rows with the
+        # largest current error, rebuild C+aM, re-allocate globally, re-measure.
+        ALPHA = [1.0, 0.3, 0.3, 0.1, 0.1, 0.1, 1.0, 0.2]
+        Cs = {}
+        for h in range(NKV):
+            X = pr.K[h].astype(np.float64)
+            Xc = X - X.mean(0)
+            C = (Xc.T @ Xc) / X.shape[0]
+            Cs[h] = C / np.trace(C)
+            del X, Xc
+
+        def maps_and_tables(roww, alpha):
+            Pm, lamv, mse = {}, {}, {}
+            for h in range(NKV):
+                M = np.zeros((NQ, NQ))
+                Vh = pr.V[h].astype(np.float64)
+                Vj2 = (Vh ** 2).sum(1)
+                for j3 in range(3):
+                    hh = h * 3 + j3
+                    w = pr.weights_h(h)[:, j3, :].astype(np.float64)
+                    q = pr.Q[:, hh, :].astype(np.float64)
+                    o = pr.dense[:, hh, :].astype(np.float64)
+                    nrm2 = (o * o).sum(1)
+                    d2 = Vj2[:, None] - 2 * (Vh @ o.T) + nrm2[None, :]
+                    a = ((w * w) * d2.T / nrm2[:, None]).sum(1) * roww[:, j3]
+                    M += (q * a[:, None]).T @ q
+                M /= np.trace(M)
+                S = Cs[h] + alpha[h] * M
+                wv, U = np.linalg.eigh(0.5 * (S + S.T))
+                P = U.T.astype(np.float32)
+                Y = pr.K[h] @ P.T
+                mse[h] = {}
+                for b in range(6):
+                    if b == 0:
+                        mse[h][0] = Y.var(0).astype(np.float64)
+                    else:
+                        L = fit_lev(Y, 1 << b, iters=6)
+                        mse[h][b] = ((Y - u_of(code_of(Y, L), L)) ** 2).mean(0).astype(np.float64)
+                        del L
+                lamv[h] = np.diag(P.astype(np.float64) @ M @ P.astype(np.float64).T)
+                Pm[h] = P
+                del M, Y
+            return Pm, lamv, mse
+
+        def build(Pm, mse, Btot=2048):
+            lam = np.concatenate([lamv[h] for h in range(NKV)])
+            mseA = np.stack([np.concatenate([mse[h][b] for h in range(NKV)])
+                             for b in range(6)])
+            idx = np.arange(NKV * NQ)
+            bd = np.zeros(NKV * NQ, int)
+            cur = mseA[0].copy()
+            while bd.sum() < Btot:
+                nxt = np.minimum(bd + 1, 5)
+                gain = (cur - mseA[nxt, idx]) * lam
+                d = int(np.argmax(gain))
+                if gain[d] <= 1e-15:
+                    break
+                cur[d] = mseA[bd[d] + 1, d]
+                bd[d] += 1
+            Kl = []
+            for h in range(NKV):
+                P = Pm[h]
+                Y = pr.K[h] @ P.T
+                b = bd[128 * h:128 * (h + 1)]
+                Uc = np.empty_like(Y)
+                for bb in np.unique(b):
+                    if bb == 0:
+                        Uc[:, b == 0] = np.broadcast_to(Y.mean(0)[b == 0][None, :],
+                                                        (Y.shape[0], int((b == 0).sum())))
+                    else:
+                        L = fit_lev(Y, 1 << bb, iters=6)
+                        Uc[:, b == bb] = u_of(code_of(Y, L), L)[:, b == bb]
+                        del L
+                Kl.append((Uc @ np.linalg.inv(P).T).astype(np.float32))
+                del Y, Uc
+            return Kl, bd
+
+        roww = np.ones((pr.nt, 3))
+        for it in range(3):
+            Pm, lamv, mse = maps_and_tables(roww, ALPHA)
+            Kl, bd = build(Pm, mse)
+            e, c = pr.err(Kl)
+            s = pct(e)
+            print(f"  tail IRLS {it}: mean {s['mean']:7.3f}%  cos {np.mean(c):.6f}  "
+                  f"p90 {s['p90']:6.2f}  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"perhead " + " ".join(f"{pct(e[:,3*h:3*h+3])['mean']:5.2f}"
+                                         for h in range(NKV)), flush=True)
+            if it == 2:
+                np.savez(os.path.join(args.out, "k_tail32.npz"),
+                         K=np.stack(Kl).astype(np.float16))
+            # reweight: rows above the median get (e/median)^2
+            med = np.median(e)
+            roww = np.clip((e / max(med, 1e-9)) ** 2, 1.0, 25.0)
+            del Pm, lamv, mse, Kl
+            gc.collect()
+        return 0
+
+    raise SystemExit(f"unknown stage {args.stage}")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
