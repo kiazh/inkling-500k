@@ -1,0 +1,44 @@
+# v3-build test log (generated from the raw logs; no hand-written numbers)
+
+## build
+cargo build --release --bin serve-500k (target-serve, O2): Finished in 18.8 s
+cargo build --release --bin prefill-chain --bin v3-test --bin v3-convert: Finished
+
+## v3-test (results/raw/v3-build/v3-test.log)
+dense reference: rms|out| 0.6487  [8.3s]
+q4 joint: mean 8.1395%  cos 0.9966217  p90 13.291  p99 21.374  worst 42.991 (t62,h11)
+  V only : mean 4.821%  p99 16.754  worst 18.796 (t68,h13)
+  JOINT  : mean 7.0420%  cos 0.9964599  p90 13.736  p99 21.363  worst 45.619 (t62,h11)
+  (t62,h11): V-only 9.238%  joint 45.619%
+  V only : mean 8.321%  p99 19.785  worst 23.976 (t68,h13)
+  JOINT  : mean 9.9564%  cos 0.9949126  p90 16.912  p99 23.035  worst 43.964 (t62,h11)
+  (t62,h11): V-only 13.661%  joint 43.964%
+  V only : mean 4.946%  p99 16.545  worst 18.980 (t68,h13)
+  JOINT  : mean 7.1993%  cos 0.9964009  p90 13.811  p99 21.109  worst 46.034 (t62,h11)
+  (t62,h11): V-only 7.574%  joint 46.034%
+exact-fit / f16 tables (engine)
+  V only : mean 4.822%  p99 16.753  worst 18.776 (t68,h13)
+  JOINT  : mean 7.0435%  cos 0.9964591  p90 13.748  p99 21.370  worst 45.578 (t62,h11)
+
+## fresh 16K file vs f32 capture (check-v3-16k.log)
+V3 vs f32 capture: relative Frobenius 0.15506 (n=16384)
+## same file built from q4 (check-q4src-5.log)
+V3 vs f32 capture: relative Frobenius 0.18842 (n=16384)
+
+## prefill (prefill-v3-16k.log)
+  48-slot checkpoint: 44 slots, 226.99 MB in 4125.8 ms
+  ring boundary blk.0 8 queries @ 16376: max_abs=2.050e-5 cos=1.000000000  PASS
+  48-slot checkpoint reloaded in 374.4 ms
+== 1 chunks, 16384 tokens: wall 74470.2 ms = 220.0 tok/s (GPU sum 53490.2 ms) ==
+
+## converter (convert-v3-16k.log)
+  head 7: 819 selected, 4.0 s
+  wrote kv48-v3-16k-s23.v3 6.89 MB  [4.0 s]
+total 31.6 s
+
+## engine smoke (serve-smoke-v3c.log.err)
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.20 GB; host-visible 0.27 GB
+  residency: h2d total 5868.06 MB in 1344 calls; device-local 6.30 GB; host-visible 2.97 GB; d2h 0.00 MB
+  allocated 9.26 GB total; host store 2.70 GB; device-local ~6.56 GB
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=11
+  question prefill 36 tok: TTFT 15852 ms, first answer tok 13

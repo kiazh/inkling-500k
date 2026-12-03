@@ -1,0 +1,24 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 (0.3s)
+dense reference rms|out| 0.6487  |V_j| 11.310..11.317  (2.9s)
+
+== A. controls (K exact, V-only); q4 6.153% / 12.1% recon ==
+  V q4 blk32 (engine)                          err   6.153%  p90  10.56  p99  12.68  worst  15.82  | odd  6.166  top5  11.991  72.00 B  [4s]
+  V q2 blk32 (engine)                          err  29.132%  p90  43.81  p99  48.37  worst  61.47  | odd 29.134  top5  45.052  40.00 B  [5s]
+   codebook native 2-bit fitted [3s]
+   codebook WHT 2-bit fitted [3s]
+   codebook WHT 3-bit fitted [5s]
+   codebook V-PCA 2-bit fitted [3s]
+  V q2 scalar native                           err  11.553%  p90  24.14  p99  34.67  worst  59.56  | odd 11.726  top5  30.974  32.06 B  [19s]
+  V q2 scalar WHT                              err  10.594%  p90  22.69  p99  32.25  worst  39.35  | odd 10.671  top5  29.352  32.06 B  [21s]
+  V q2 scalar V-PCA                            err  10.493%  p90  22.55  p99  32.21  worst  42.87  | odd 10.616  top5  29.534  32.06 B  [22s]
+  V q3 scalar WHT                              err   5.289%  p90  12.18  p99  18.28  worst  25.00  | odd  5.344  top5  16.177  48.06 B  [24s]
+
+== B. decoder CV inside the even tokens: profile x mu (2-bit rounding) ==
+   skipped (--cfg): WHT w1 mu=0.1  native w1 mu=0.1
+
+== C. 2-bit attention-weighted decoder + lattice encoder (odd test) ==
+  V q2 weighted w1 mu=0.1 + cd native          err   5.977%  p90  12.50  p99  36.91  worst  46.45  | odd  8.236  top5  27.027  32.06 B  [35s]
+  V q2 weighted w1 mu=0.1 + cd WHT             err   5.173%  p90  10.15  p99  33.31  worst  40.96  | odd  7.111  top5  24.125  32.06 B  [46s]
+
+== D. rate scan (WHT, same weighted profile/mu) ==
+  V q2 weighted lattice WHT                    err   5.173%  p90  10.15  p99  33.31  worst  40.96  | odd  7.111  top5  24.125  32.06 B  [61s]

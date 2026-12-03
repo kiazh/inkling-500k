@@ -1,0 +1,5 @@
+dense 427.7 s | score: 10/10  gate: 10  PASS
+f008 309 s | score: 8/10  gate: 10  FAIL
+f011 384.3 s | score: 7/10  gate: 10  FAIL
+f015 324.9 s | score: 8/10  gate: 10  FAIL
+f022 247.5 s | score: 9/10  gate: 10  FAIL

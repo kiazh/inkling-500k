@@ -1,0 +1,3 @@
+wpath-probe: 144 cells, ws 192 MiB, flush 160 MiB, rounds 3, reps 8, gate 170 GB/s cold
+compile-only: glslc = glslc
+compiled 144 cells, 17.9 MB of SPIR-V, 0.0 s -> ..\results\raw\wpath\spv

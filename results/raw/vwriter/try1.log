@@ -1,0 +1,22 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 (0.2s)
+dense reference rms|out| 0.6487  V norm per key 11.310..11.317  (5.8s)
+
+== A. controls (K exact, V-only); q4 target 6.153%, 72 B ==
+  V q4 blk32 (engine)                        err   6.153%  p90  10.56  p99  12.68  worst  15.82  | odd  6.166  72.00 B  [34s]
+  V q2 blk32 (engine)                        err  29.132%  p90  43.81  p99  48.37  worst  61.47  | odd 29.134  40.00 B  [34s]
+   codebook native 2-bit fitted [4s]
+   codebook WHT 2-bit fitted [5s]
+   codebook V-PCA 2-bit fitted [5s]
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 380, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 260, in main
+    scalar_arm("native", 2)
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 254, in scalar_arm
+    c = code_of(X, L)
+        ^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 111, in code_of
+    return np.abs(X[:, :, None] - L[None, :, :]).argmin(2).astype(np.int8)
+                  ~^^^^^^^^^^^^
+IndexError: too many indices for array: array is 1-dimensional, but 2 were indexed

@@ -124,3 +124,10 @@ path = "src/bin/pq-sim.rs"
 name = "ffn-lut-bench"
 path = "src/bin/ffn-lut-bench.rs"
 
+# serve-500k is one 300 KB translation unit; LLVM at opt-level=3 needs more
+# than this box's free RAM ("rustc-LLVM ERROR: out of memory").  O2 builds it in
+# 46 s and the attention kernels are unchanged; override with
+# CARGO_PROFILE_RELEASE_OPT_LEVEL=3 on a bigger machine.
+[profile.release]
+opt-level = 2
+

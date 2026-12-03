@@ -1,0 +1,32 @@
+q4 joint: mean 8.1395%  p90 13.291  p99 21.374  worst 42.990 (t62,h11)
+K q4 + V exact (V-side floor): mean 4.3383%  p99 19.997  worst 44.930 at (t62,h11)
+
+fixed m=64  V 48.00 B  joint 120.00 B
+  V only: mean  5.734%  p99 18.873  worst 30.973
+  JOINT : mean  7.7529%  cos 0.9956843  p90 14.834  p99 25.590  worst 52.052 (t62,h11)
+  gate: mean PASS (7.7529 vs 8.1395)  p99 FAIL (25.5898 vs 21.3741)  worst FAIL (52.0525 vs 42.9900)
+  (t62,h11): V-only 23.991%  joint 52.052%  cos(eK,eV) +0.586
+
+Lloyd m=64  V 48.03 B  joint 120.03 B
+  V only: mean  5.429%  p99 18.466  worst 28.236
+  JOINT : mean  7.4810%  cos 0.9959341  p90 14.494  p99 24.499  worst 51.679 (t62,h11)
+  gate: mean PASS (7.4810 vs 8.1395)  p99 FAIL (24.4989 vs 21.3741)  worst FAIL (51.6788 vs 42.9900)
+  (t62,h11): V-only 24.332%  joint 51.679%  cos(eK,eV) +0.553
+
+Lloyd m=64 + key p5  V 49.80 B  joint 121.80 B
+  V only: mean  4.821%  p99 16.754  worst 18.796
+  JOINT : mean  7.0420%  cos 0.9964599  p90 13.736  p99 21.363  worst 45.619 (t62,h11)
+  gate: mean PASS (7.0420 vs 8.1395)  p99 PASS (21.3635 vs 21.3741)  worst FAIL (45.6185 vs 42.9900)
+  (t62,h11): V-only 9.238%  joint 45.619%  cos(eK,eV) +0.149
+
+held-out split (odd/even query tokens):
+  odd  q4                     mean  8.1181%  p99 20.025  worst 40.489 (t61,h11)
+  odd  Konly                  mean  4.2976%  p99 18.093  worst 41.892 (t61,h11)
+  odd  fixed m=64             mean  7.7900%  p99 23.791  worst 46.852 (t61,h11)
+  odd  Lloyd m=64             mean  7.5014%  p99 22.985  worst 46.096 (t61,h11)
+  odd  Lloyd m=64 + key p5    mean  7.0657%  p99 20.204  worst 41.916 (t61,h11)
+  even q4                     mean  8.1608%  p99 22.197  worst 42.990 (t62,h11)
+  even Konly                  mean  4.3791%  p99 20.415  worst 44.930 (t62,h11)
+  even fixed m=64             mean  7.7157%  p99 26.403  worst 52.052 (t62,h11)
+  even Lloyd m=64             mean  7.4606%  p99 26.992  worst 51.679 (t62,h11)
+  even Lloyd m=64 + key p5    mean  7.0183%  p99 23.008  worst 45.619 (t62,h11)

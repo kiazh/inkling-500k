@@ -1,0 +1,55 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 (0.3s)
+dense reference rms|out| 0.6487  V norm per key 11.310..11.317  (9.3s)
+
+== A. controls (K exact, V-only); q4 target 6.153%, 72 B ==
+  V q4 blk32 (engine)                        err   6.153%  p90  10.56  p99  12.68  worst  15.82  | odd  6.166  72.00 B  [41s]
+  V q2 blk32 (engine)                        err  29.132%  p90  43.81  p99  48.37  worst  61.47  | odd 29.134  40.00 B  [41s]
+   codebook native 2-bit fitted [8s]
+   codebook WHT 2-bit fitted [8s]
+   codebook V-PCA 2-bit fitted [5s]
+  V q2 scalar native                         err  11.553%  p90  24.14  p99  34.67  worst  59.56  | odd 11.726  32.06 B  [64s]
+  V q2 scalar WHT                            err  10.594%  p90  22.69  p99  32.25  worst  39.35  | odd 10.671  32.06 B  [67s]
+  V q2 scalar V-PCA                          err  10.493%  p90  22.55  p99  32.21  worst  42.87  | odd 10.616  32.06 B  [69s]
+
+== B. fitted decoder A (128x128) on the 16160 keys + lattice encoder ==
+   decoder 'key' = least squares over keys (no query overfit);
+   encoder 'round' = per-channel nearest, 'cd' = lattice coordinate descent
+  V q2 dec-key + cd native                   err   9.540%  p90  21.22  p99  31.71  worst  54.81  | odd  9.675  32.06 B  [84s]
+  V q2 dec-key_w + cd native                 err  11.568%  p90  18.63  p99  50.31  worst  64.13  | odd 11.523  32.06 B  [102s]
+  V q2 dec-key + cd WHT                      err  10.607%  p90  23.60  p99  34.70  worst  39.31  | odd 10.737  32.06 B  [119s]
+  V q2 dec-key_w + cd WHT                    err  10.753%  p90  16.28  p99  47.84  worst  59.58  | odd 10.737  32.06 B  [130s]
+  V q2 dec-key + cd V-PCA                    err  32.200%  p90  58.98  p99  75.07  worst  84.05  | odd 32.376  32.06 B  [141s]
+  V q2 dec-key_w + cd V-PCA                  err  21.508%  p90  38.20  p99  53.70  worst  62.25  | odd 21.372  32.06 B  [151s]
+
+== C. decoder fitted on the 288 even-token output rows (overfit arm) ==
+  V q2 dec-out r=1e-06 WHT                   err  39.241%  p90 126.90  p99 332.24  worst 742.31  | odd 75.253  32.06 B  [165s]
+  V q2 dec-out r=0.001 WHT                   err   9.683%  p90  26.42  p99  79.43  worst  94.59  | odd 17.102  32.06 B  [189s]
+  V q2 dec-out r=0.1 WHT                     err  18.600%  p90  36.15  p99  71.74  worst  83.95  | odd 23.772  32.06 B  [213s]
+  V q2 dec-out r=1 WHT                       err  33.385%  p90  58.31  p99  79.70  worst  92.49  | odd 36.250  32.06 B  [232s]
+  V q2 dec-out r=1e-06 V-PCA                 err  39.672%  p90 132.65  p99 342.09  worst 609.95  | odd 76.694  32.06 B  [249s]
+  V q2 dec-out r=0.001 V-PCA                 err  16.795%  p90  47.00  p99 117.11  worst 147.08  | odd 28.565  32.06 B  [265s]
+  V q2 dec-out r=0.1 V-PCA                   err  25.223%  p90  45.98  p99  89.18  worst 100.50  | odd 30.753  32.06 B  [281s]
+  V q2 dec-out r=1 V-PCA                     err  37.428%  p90  65.57  p99  89.62  worst 106.54  | odd 40.098  32.06 B  [297s]
+
+== D. rate scan: same machinery at 2/3/4 bits (WHT, dec-key + cd) ==
+  V q2 lattice WHT (32..64B)                 err  10.607%  p90  23.60  p99  34.70  worst  39.31  | odd 10.737  32.06 B  [307s]
+
+== E. per-head V-only error, 2-bit lattice WHT ==
+  kv0: mean  10.553  p99  27.23  worst  32.27
+  kv1: mean  21.536  p99  38.60  worst  38.89
+  kv2: mean   7.031  p99  22.03  worst  26.51
+  kv3: mean  14.087  p99  29.50  worst  32.27
+  kv4: mean   8.378  p99  24.26  worst  28.65
+  kv5: mean   7.281  p99  15.76  worst  20.78
+  kv6: mean   9.856  p99  24.96  worst  34.28
+  kv7: mean   6.135  p99  31.84  worst  39.31
+
+== F. joint with K q4 (exact attention pass, all 96 tokens) ==
+  K q4 + V q4 (control)           joint   8.139%  p99  21.37  worst  42.99   gate 8.139 / 21.37 / 42.99
+  K q4 + V 2-bit lattice          joint  11.948%  p99  36.41  worst  49.29   gate 8.139 / 21.37 / 42.99
+
+== G. diagnostics ==
+  kv0: |A| cond 9.4  |A diag| share 0.008  recon norm 8.93..12.22 (V 128)  per-key relerr 0.0249
+  kv1: |A| cond 11.7  |A diag| share 0.008  recon norm 8.87..12.09 (V 128)  per-key relerr 0.0275
+
+wrote results/raw/vwriter\vwriter.csv   total 315.4s

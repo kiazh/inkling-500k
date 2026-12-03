@@ -1,0 +1,34 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.6 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 3 s
+  bank: 8 / 24 layers, host store 1.14 GB, 5 s
+  bank: 12 / 24 layers, host store 1.85 GB, 7 s
+  bank: 16 / 24 layers, host store 2.39 GB, 9 s
+  bank: 20 / 24 layers, host store 3.21 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 13 s
+  bank ready: 4.00 GB host store written, 13 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 15.5 s, allocated 13.12 GB
+  residency: h2d total 4569.32 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+== attention A/B on the real 16K c0 checkpoint (token 120383) ==
+  checkpoint c0: source stride 1024, target stride 500306, n_keys 16384
+
+thread 'main' (9844) panicked at src\bin\serve-500k.rs:401:35:
+range end index 1966080 out of range for slice of length 1390592
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

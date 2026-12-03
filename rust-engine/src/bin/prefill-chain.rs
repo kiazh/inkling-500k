@@ -109,12 +109,41 @@ static WHT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 fn wht_on() -> bool { WHT_ON.load(std::sync::atomic::Ordering::Relaxed) }
 fn set_wht(on: bool) { WHT_ON.store(on, std::sync::atomic::Ordering::Relaxed); }
 
+// ---- v3 48 B V container (serve only; the q4 path stays the default) ----
+// A serve process calls v3_set_serve(true) before Chain::new.  Prefill-chain's
+// own binary never sets it, so a v3 build still prefills with q4 V and the K,
+// score, softmax and bias arithmetic is untouched.
+const V3_APPEND_SPV: &[u8] = include_bytes!("../../shaders/v3_append.spv");
+const V3_VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_v3.spv");
+const V3_VSUM_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum_reduce_v3.spv");
+const V3_PLANE_SPV: &[u8] = include_bytes!("../../shaders/v3_plane.spv");
+const V3_FUSED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused4_v3.spv");
+const V3_FUSED_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_fused_reduce_v3.spv");
+const V3_WCOPY_SPV: &[u8] = include_bytes!("../../shaders/window_copy_v3.spv");
+const V3_ROW: usize = 48;
+const V3_SIDE_U32: usize = 70720; // 8 heads x 8840 u32
+const V3_CAPTURE_SPV: &[u8] = include_bytes!("../../shaders/v3_capture.spv");
+// 0 = off, 1 = prefill store (q4 attention + f32 V capture), 2 = serve read
+static V3_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub fn v3_serve() -> bool { V3_MODE.load(std::sync::atomic::Ordering::Relaxed) == 2 }
+pub fn v3_store() -> bool { V3_MODE.load(std::sync::atomic::Ordering::Relaxed) == 1 }
+pub fn v3_set_serve(on: bool) { V3_MODE.store(if on { 2 } else { 0 }, std::sync::atomic::Ordering::Relaxed); }
+pub fn v3_set_store(on: bool) { V3_MODE.store(if on { 1 } else { 0 }, std::sync::atomic::Ordering::Relaxed); }
+fn v3_keycap(keys: usize) -> usize { keys / 16 + 64 }
+fn v3_noff(keys: usize) -> usize { (keys + 2047) / 2048 + 2 }
+/// side + key list + chunk offsets + sparse plane codes, one buffer per layer.
+fn v3_blob_bytes(keys: usize) -> usize {
+    (V3_SIDE_U32 + 8 * v3_keycap(keys) + 8 * v3_noff(keys) + 64 * v3_keycap(keys)) * 4
+}
+
+
 const GEMM_Q8_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q8.spv");
 const GEMM_Q6K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q6k.spv");
 const GEMM_Q5K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q5k.spv");
 const GEMM_Q4K_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q4k.spv");
 const GEMM_IQ3_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_iq3xxs.spv");
 const GEMM_F32_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_f32.spv");
+const GEMM_F16_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_f16.spv");
 const GEMM_IQ1S_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_iq1s.spv");
 const GEMM_Q2_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_q2_0.spv");
 const GEMM_IQ2XXS_SPV: &[u8] = include_bytes!("../../shaders/prefill_gemm_iq2xxs.spv");
@@ -156,6 +185,7 @@ const BQ: usize = 64;
 const SWA: u32 = 1024;
 
 const TYPE_F32: u32 = 0;
+const TYPE_F16: u32 = 1;
 const TYPE_Q8: u32 = 8;
 const TYPE_Q4K: u32 = 12;
 const TYPE_Q5K: u32 = 13;
@@ -884,6 +914,14 @@ impl Mat {
                 }
                 acc
             }
+            TYPE_F16 => {
+                let mut acc = 0.0f64;
+                for j in 0..self.k {
+                    let h = u16::from_le_bytes([raw[2*j], raw[2*j+1]]);
+                    acc += half_to_f32(h) as f64 * x[j] as f64;
+                }
+                acc
+            }
             _ => unreachable!(),
         }
     }
@@ -949,6 +987,7 @@ fn load_quant_mat(g: &Gguf, name: &str) -> Result<Mat> {
     let raw = g.read_tensor(t)?;
     let (raw_row_bytes, packed) = match ty {
         TYPE_Q8 => (k / 32 * 34, repack_q8_0(&raw)),
+        TYPE_F16 => (k * 2, raw.clone()),
         TYPE_Q6K => (k / 256 * 210, repack_q6k(&raw)),
         TYPE_Q5K => (k / 256 * 176, raw.clone()),
         TYPE_Q4K => (k / 256 * 144, raw.clone()),
@@ -1016,6 +1055,7 @@ impl MatGpu {
             TYPE_Q4K => GEMM_Q4K_SPV,
             TYPE_IQ3 => GEMM_IQ3_SPV,
             TYPE_F32 => GEMM_F32_SPV,
+            TYPE_F16 => GEMM_F16_SPV,
             _ => unreachable!(),
         };
         let mut grid_buf = None;
@@ -1063,6 +1103,14 @@ fn conv_grid(total: usize) -> (u32, u32, u32) {
 fn grid64(total: usize) -> (u32, u32, u32) {
     let wg = ((total + 63) / 64) as u32;
     (wg.min(65535).max(1), ((wg + 65534) / 65535).max(1), 1)
+}
+
+/// v3_append is one 128-thread workgroup per (token, head); the q4 append is a
+/// flat 64-thread grid over (token, head, block). Dispatching the v3 kernel with
+/// the q4 grid sends gl_WorkGroupID.x past the token range and reads dvr out of
+/// bounds (observed as VK_ERROR_DEVICE_LOST on the first question token).
+fn append_grid(v3: bool, n: usize) -> (u32, u32, u32) {
+    if v3 { ((n as u32).max(1), NKV as u32, 1) } else { grid64(n * NKV * 4) }
 }
 
 // 128-thread workgroups, one per head vector (head_norm_rot / sigmul_wht).
@@ -1191,6 +1239,46 @@ fn f32_mat(v: &[f32], n_rows: usize, k: usize) -> Mat {
     Mat { ty: TYPE_F32, n_rows, k, raw: bytes.clone(), raw_row_bytes: k * 4, packed: bytes }
 }
 
+fn f16_mat(raw: &[u8], n_rows: usize, k: usize) -> Mat {
+    Mat { ty: TYPE_F16, n_rows, k, raw: raw.to_vec(), raw_row_bytes: k * 2, packed: raw.to_vec() }
+}
+
+/// Load a loop-control tensor as F32 or F16 and take columns [col_off, col_off+n_cols).
+///
+/// `loop_*_ctrl_down` is one 64x4608 tensor that holds `down_cur` and `down_msg`
+/// side by side, so splitting it is a column slice; `gain`/`forget` are used
+/// whole. Accepting both types here is what makes the F16-control build opt-in:
+/// the shipped model is all-F32 and takes the identical path it took before,
+/// while `scripts/gguf_splice.py splice --f16-set ctrl` gives the 0.170 GB arm.
+fn load_ctrl_mat(g: &Gguf, name: &str, col_off: usize, n_cols: usize) -> Result<Mat> {
+    let t = g.tensor_required(name)?;
+    let k = t.ne(0) as usize;
+    let n_rows = t.ne(1) as usize;
+    if col_off + n_cols > k {
+        bail!("{name}: columns {col_off}..{} exceed K {k}", col_off + n_cols);
+    }
+    let raw = g.read_tensor(t)?;
+    match t.ggml_type {
+        TYPE_F32 => {
+            let v = bytes_to_f32(&raw);
+            let mut out = Vec::with_capacity(n_rows * n_cols);
+            for r in 0..n_rows {
+                out.extend_from_slice(&v[r * k + col_off..r * k + col_off + n_cols]);
+            }
+            Ok(f32_mat(&out, n_rows, n_cols))
+        }
+        TYPE_F16 => {
+            let mut out = Vec::with_capacity(n_rows * n_cols * 2);
+            for r in 0..n_rows {
+                let b = r * k * 2 + col_off * 2;
+                out.extend_from_slice(&raw[b..b + n_cols * 2]);
+            }
+            Ok(f16_mat(&out, n_rows, n_cols))
+        }
+        ty => bail!("{name}: expected F32 or F16 control, got type {ty}"),
+    }
+}
+
 fn load_loop(g: &Gguf, il: usize) -> Result<Option<LoopSpec>> {
     let p = format!("blk.{il}.");
     if g.tensor(&format!("{p}loop_msg_query.weight")).is_none() {
@@ -1200,20 +1288,12 @@ fn load_loop(g: &Gguf, il: usize) -> Result<Option<LoopSpec>> {
     let msg_query = f32_mat(&mq, 4, 2304);
     let mut ctrl = Vec::new();
     for c in ["q", "k", "v", "ffn"] {
-        let wd = read_f32(g, &format!("{p}loop_{c}_ctrl_down.weight"))?;
-        let wg = read_f32(g, &format!("{p}loop_{c}_ctrl_gain.weight"))?;
-        let wf = read_f32(g, &format!("{p}loop_{c}_ctrl_forget.weight"))?;
-        let mut cur = Vec::with_capacity(64 * 2304);
-        let mut msg = Vec::with_capacity(64 * 2304);
-        for r in 0..64 {
-            cur.extend_from_slice(&wd[r * 4608..r * 4608 + 2304]);
-            msg.extend_from_slice(&wd[r * 4608 + 2304..(r + 1) * 4608]);
-        }
+        let wd = &format!("{p}loop_{c}_ctrl_down.weight");
         ctrl.push(CtrlSpec {
-            down_cur: f32_mat(&cur, 64, 2304),
-            down_msg: f32_mat(&msg, 64, 2304),
-            gain: f32_mat(&wg, 2304, 64),
-            forget: f32_mat(&wf, 2304, 64),
+            down_cur: load_ctrl_mat(g, wd, 0, 2304)?,
+            down_msg: load_ctrl_mat(g, wd, 2304, 2304)?,
+            gain: load_ctrl_mat(g, &format!("{p}loop_{c}_ctrl_gain.weight"), 0, 64)?,
+            forget: load_ctrl_mat(g, &format!("{p}loop_{c}_ctrl_forget.weight"), 0, 64)?,
         });
     }
     let ctrl: [CtrlSpec; 4] = ctrl.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?;
@@ -1480,7 +1560,7 @@ impl Acts {
             ddynv: buf(gpu, (m * 4 * NKV * 4) as u64)?,
             blocks: [buf(gpu, n)?, buf(gpu, n)?, buf(gpu, n)?],
             wck: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * 80) as u64)?,
-            wcv: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * 80) as u64)?,
+            wcv: buf(gpu, ((m + BQ - 1) / BQ * NKV * WINDOW_CAP * if v3_serve() { V3_ROW } else { 80 }) as u64)?,
             wnk: buf(gpu, ((m + BQ - 1) / BQ * 4) as u64)?,
             wkb: buf(gpu, ((m + BQ - 1) / BQ * 4) as u64)?,
             wblocks: ((m + BQ - 1) / BQ) as u32,
@@ -1524,6 +1604,9 @@ struct CtrlGpu {
     apply: [Pipe; 4],
     msg_p1: [Pipe; 4],
     msg_p2: [Pipe; 4],
+    /// The per-j message-query rows. Kept so a caller can rebuild the msg pipe
+    /// against different `dpost` buffers (the per-j scratch path).
+    msg_q: [Buf; 4],
 }
 
 struct HeadGpu {
@@ -1740,6 +1823,12 @@ struct LayerGpu {
     hist_ffn: Buf,
     kcache: Buf,
     vcache: Buf,
+    v3data: Option<Buf>,
+    v3cap: Option<Buf>,
+    p_capture: Option<Pipe>,
+    v3_keycap: u32,
+    v3_noff: u32,
+    v3: bool,
     hist_k: Buf,
     hist_v: Buf,
     hist_post: Buf,
@@ -1820,7 +1909,20 @@ impl LayerGpu {
         gpu.bind(&p_head_v, &[&acts.dvr, &ones, &acts.dvr]);
 
         let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
-        let vcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
+        let v3 = v3_serve();
+        let store = v3_store();
+        let vstride = if v3 { V3_ROW } else { 80 };
+        let vcache = buf(gpu, (NKV * cache_keys * vstride) as u64)?;
+        let v3data = if v3 { Some(buf(gpu, v3_blob_bytes(cache_keys) as u64)?) } else { None };
+        // --v3 prefill: keep the q4 cache for the prefill attention exactly as
+        // it is today, and capture the same f32 V rows for the container fit.
+        let v3cap = if store { Some(buf(gpu, (NKV * cache_keys * 128 * 4) as u64)?) } else { None };
+        let p_capture = if store {
+            let p = gpu.pipe(V3_CAPTURE_SPV, 2, 24)?;
+            gpu.bind(&p, &[&acts.dvr, v3cap.as_ref().unwrap()]);
+            Some(p)
+        } else { None };
+        let (v3_keycap, v3_noff) = (v3_keycap(cache_keys) as u32, v3_noff(cache_keys) as u32);
         let hist_k = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
         let hist_v = buf(gpu, (3 * NKV_ROWS * 4) as u64)?;
         let hist_post = buf(gpu, (3 * 2304 * 4) as u64)?;
@@ -1838,8 +1940,15 @@ impl LayerGpu {
 
         let p_append_k = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
         gpu.bind(&p_append_k, &[&acts.dkc, &kcache]);
-        let p_append_v = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
-        gpu.bind(&p_append_v, &[&acts.dvr, &vcache]);
+        let p_append_v = if v3 {
+            let p = gpu.pipe(V3_APPEND_SPV, 3, 24)?;
+            gpu.bind(&p, &[&acts.dvr, &vcache, v3data.as_ref().unwrap()]);
+            p
+        } else {
+            let p = gpu.pipe(Q4_ROWS_SPV, 2, 24)?;
+            gpu.bind(&p, &[&acts.dvr, &vcache]);
+            p
+        };
 
         let hist_ffn = buf(gpu, (3 * 2304 * 4) as u64)?;
         gpu.upload(&hist_ffn, &vec![0u8; 3 * 2304 * 4])?;
@@ -1958,6 +2067,7 @@ impl LayerGpu {
                 apply: apply.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
                 msg_p1: msg_p1.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
                 msg_p2: msg_p2.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
+                msg_q: msg_rows.try_into().map_err(|_| anyhow::anyhow!("ctrl"))?,
             })
         } else { None };
         // The m==1 branch below keeps attn_prefill_1; this is the m>1 global
@@ -1966,7 +2076,7 @@ impl LayerGpu {
         let (p_attn, p_attn1, p_wcopy) = if spec.is_swa {
             let pw = gpu.pipe(ATTN_WINDOW_SPV, 9, 64)?;
             gpu.bind(&pw, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
-            let pc = gpu.pipe(WCOPY_SPV, 6, 32)?;
+            let pc = gpu.pipe(if v3 { V3_WCOPY_SPV } else { WCOPY_SPV }, 6, 32)?;
             gpu.bind(&pc, &[&kcache, &vcache, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
             (pw, None, Some(pc))
         } else {
@@ -2025,6 +2135,7 @@ impl LayerGpu {
             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
             hist_ffn,
             kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
+            v3data, v3cap, p_capture, v3_keycap, v3_noff, v3,
             mix_q, ffn_q,
             cap_q, cap_r, eps, nq: spec.nq,
         })
@@ -2032,7 +2143,11 @@ impl LayerGpu {
 
     fn rebind_kv(&self, gpu: &Gpu, acts: &Acts, kc: &Buf, vc: &Buf) {
         gpu.bind(&self.p_append_k, &[&acts.dkc, kc]);
-        gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
+        if self.v3 {
+            gpu.bind(&self.p_append_v, &[&acts.dvr, vc, self.v3data.as_ref().unwrap()]);
+        } else {
+            gpu.bind(&self.p_append_v, &[&acts.dvr, vc]);
+        }
         if let Some(pc) = &self.p_wcopy {
             gpu.bind(pc, &[kc, vc, &acts.wck, &acts.wcv, &acts.wnk, &acts.wkb]);
             gpu.bind(&self.p_attn, &[&acts.dqc, &acts.wck, &acts.wcv, &acts.drc, &self.rel_bias, &acts.dsink, &acts.dattn, &acts.wnk, &acts.wkb]);
@@ -2173,7 +2288,10 @@ impl LayerGpu {
                     ring: 1,
                 };
                 gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
-                gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), grid64(nb * NKV * 4));
+                gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), append_grid(self.v3, nb));
+                if let Some(pc) = &self.p_capture {
+                    gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (nb as u32, NKV as u32, 1));
+                }
                 gpu.barrier(cmd);
                 if let Some(pc) = &self.p_wcopy {
                     let wp = WCopyPush {
@@ -2195,7 +2313,10 @@ impl LayerGpu {
             ring: 0,
         };
         gpu.dispatch(cmd, &self.p_append_k, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
-        gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), grid64(m * NKV * 4));
+        gpu.dispatch(cmd, &self.p_append_v, bytemuck::bytes_of(&ap), append_grid(self.v3, m));
+        if let Some(pc) = &self.p_capture {
+            gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (m as u32, NKV as u32, 1));
+        }
         gpu.barrier(cmd);
         if let Some(pc) = &self.p_wcopy {
             let wp = WCopyPush { n_q: m as u32, n_kv_heads: NKV as u32, window_cap: WINDOW_CAP as u32, max_keys: max_keys as u32, q0: q0 as u32, ring: 0, b0: 0 };
@@ -4083,6 +4204,10 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--wht") { set_wht(true); }
     if args.iter().any(|a| a == "--no-wht") { set_wht(false); }
+    if args.iter().any(|a| a == "--v3") {
+        v3_set_store(true);
+        println!("V capture: --v3 writes the f32 pre-quant V rows for the 48 B container; q4 attention is unchanged");
+    }
     println!("KV basis: {} ({})", wht_on() as u32, if wht_on() { "WHT-128, opt-in" } else { "none, default q4" });
     let path = args.get(1).cloned().unwrap_or_else(|| r"..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf".to_string());
     let n_layers: usize = args.iter().position(|a| a == "--layers")
@@ -4741,6 +4866,24 @@ fn main() -> Result<()> {
             } else {
                 ck_bytes += save_parts(&gpu, dir48, &name,
                     &[&l.kcache, &l.vcache, &l.hist_k, &l.hist_v, &l.hist_post, &l.hist_ffn])?;
+            }
+            if let Some(cap) = &l.v3cap {
+                let maxk = (l.kcache.size / (NKV as u64 * 80)) as usize;
+                let nk = if l.is_swa { maxk } else { chunk.min(maxk) };
+                let raw = gpu.download(cap, cap.size)?;
+                let mut out = Vec::with_capacity(40 + NKV * nk * 128 * 4);
+                out.extend_from_slice(b"V3F32001");
+                for x in [1u32, NKV as u32, nk as u32, maxk as u32, 0, 0, 0, 0] {
+                    out.extend_from_slice(&x.to_le_bytes());
+                }
+                for h in 0..NKV {
+                    let o = h * maxk * 128 * 4;
+                    out.extend_from_slice(&raw[o..o + nk * 128 * 4]);
+                }
+                let cap_name = format!("v3-{tag}-s{slot:02}.f32");
+                std::fs::write(dir48.join(&cap_name), &out)?;
+                println!("  {cap_name}: {} keys x {NKV} heads, {:.1} MB",
+                    nk, out.len() as f64 / 1e6);
             }
             ck_slots += 1;
         }

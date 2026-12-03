@@ -1,0 +1,8 @@
+s11400714819323198485-ffnctrl 206.6 s | score 8/10
+s11400714819323198485-fused 234.1 s | score 7/10
+s2611923443488327891-ffnctrl 181.4 s | score 8/10
+s2611923443488327891-fused 241.9 s | score 7/10
+s13249961062380153450-ffnctrl 225.8 s | score 6/10
+s13249961062380153450-fused 219.6 s | score 6/10
+TOTAL ffnctrl 22/30 (dense baseline 24/30)
+TOTAL fused 20/30 (dense baseline 24/30)

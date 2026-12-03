@@ -1,0 +1,12 @@
+file: models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+gguf version 3, 744 tensors, 26.07B params, 8.474 GB, 2.60 bpw
+token-active params: 4.915B (4.57 bpw over the active set)
+
+term        params B  store GB    bpw  GB/token   share
+attn            0.65     0.587   7.26     1.244   44.3%
+loop            0.03     0.114  32.00     0.341   12.1%
+ffn             0.01     0.030  32.00     0.059    2.1%
+experts        24.46     7.251   2.37     0.920   32.7%
+head            0.93     0.492   4.25     0.246    8.8%
+other           0.00     0.000  32.00     0.000    0.0%
+TOTAL          26.07     8.474   2.60     2.811  100.0%

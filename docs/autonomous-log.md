@@ -5939,6 +5939,745 @@ available mechanism is now measured. The next representation must change the
 2.81 GB: a trained draft 2.5-3x better than the oracle, a smaller model, or
 relaxing the quantisation constraint. None exists on this box today.
 
+## 11:58 - fused rejected on quality: 7/10 vs 10/10 [M]
+
+Seed `11400714819323198485` at 16K, full 5.10 GB bank, same binary:
+
+| arm | QA | p50 |
+|---|---:|---:|
+| two-pass | **10/10** | 60 ms |
+| fused | **7/10** (k02, k07, k10) | 58 ms |
+
+The 7 ms at 500K (71 vs 78) is not admissible. The greedy divergence at word 9
+of the 500K answer was the first symptom, not a rounding footnote. The QA was
+stopped after seed 1 - a 3-point loss cannot be recovered by two more seeds and
+the remaining runs would have cost 14 minutes. Fused stays **off**.
+
+## 12:05 - the barrier target was a saving, not a count: 480-528 [M]
+
+The plan's "per-j control scratch (-336)" was the *saving* of the full cut, not
+the number of barriers, and its "7 x 48" factorisation was wrong. The control
+path runs on **24** pass-1/2 visits (not 48) and costs **21-22 barriers per
+visit**:
+
+| path | barriers/visit | visits | total |
+|---|---:|---:|---:|
+| 3 x `record_ctrl_v` (j=0,1,2) | 15 | 24 | 360 |
+| default j=3 `record_ctrl` | 6 | 24 | 144 |
+| outer consumer | 1 | 24 | 24 |
+| **default total** | **22** | | **528** |
+
+Each of the 5 per-j barriers is a true RAW hazard (msg->pair/down, pair->add,
+add->gain/forget, gain/forget->apply, apply->next). Per-j scratch removes only
+the **cross-j WAR** serialisation: stage-grouping j=0..2 gives 5 barriers per
+visit instead of 15, **-240 barriers = 0.89 ms**. The remaining 96 of the 336
+is a fused j=3 FFN-control kernel, which is the QA-blocked fast path. A
+single-producer/single-consumer per visit would be -432 but the five RAW stages
+make it impossible without fusion.
+
+The design and the `INKLING_CTRL_SCRATCH=0` A/B gate are in `docs/bar-cut.md`
+(worktree `bar-cut`, `fc6c8b0`); no code was changed, so there is no build or
+measurement. The 0.89 ms is available and bit-exact if wanted.
+
+## 12:10 - SWA Gate 0 passes; c0 is a 1,024-key prefix checkpoint [M]
+
+The first two Gate 0 attempts panicked at `serve-500k.rs:401` ("range end
+1966080 out of range for slice of length 1390592"). Root cause: the 16K
+attention pre-check loads checkpoint `c0`, which is a **1,024-key prefix**
+(`kv48-c0-s05.bin`, 1,390,624 B = 32 header + 2 x 655,360 K/V + 79,872
+history), but `load_ckpt` was called with `n_keys=16384`, so `row=1,310,720`
+and the V read at `old_kv + row = 1,966,080` ran past the payload. The loader
+was written for a longer source (500K -> 16K), not a shorter prefix.
+
+Fix (`swa-ring`, `a09b5a2`, build 22.3 s at opt-level 2): `--check-swa` skips
+the c0 A/B, and `load_slot_resized` now bails with a diagnostic when
+`n_keys > old_max` instead of reading past the plane. The 500K path
+(500,507 > 499,995) and q16d1 (32,768 > 16,384) are unchanged. Ring, Attn2 and
+both shaders untouched.
+
+Gate 0 on q16d1 at 16K:
+
+```
+check-swa L0 max_abs 1.574e-5 cos 1.000000000
+check-swa ring-vs-copy max_abs 0.000e0 cos 1.000000000
+```
+
+The ring is numerically identical on a real ring. Gate 1 (64-step 16K A/B via
+`--dump-steps 64` + `swa-ring-compare.py`, max_abs 0 every step) is running;
+Gate 2 (16K QA 10/10) follows.
+
+**Gate 1 passes too** (`results/raw/swa-gate1/compare.log`): all 64 steps
+`max_abs 0.000e+00`, `worst cos 1.000000000`, PASS. The SWA ring is bit-exact
+end-to-end on a 64-token 16K run, not only on one visit. 16K p50 was 65 ms
+(copy) vs 66 ms (ring) - noise; the 0.93 ms claim is a 500K figure and needs
+its own paired run. Gate 2 (16K QA) is running; bit-exactness predicts 10/10.
+
+**Gate 2 passes: 10/10**, 320 tokens per question, p50 60-62 ms at 16K. The
+ring is bit-exact at one visit, bit-exact over 64 steps, and QA-clean. The
+500K paired copy-vs-ring is the only remaining number for the 0.93 ms claim.
+
+**500K pair: copy 79 ms, ring 79 ms, text identical.** The 0.93 ms [A]
+projection is **not measurable** at the token level. The ring does remove the
+work - 111 MB/token of window copies plus 40 dispatch+barrier pairs - but at
+237 GB/s and 40 x 5.75 us those are <=0.93 ms against a p50 whose resolution is
++/-1 ms, and they overlap with attention. Verdict: bit-exact, QA 10/10, **no
+measured speed win**. It stays on branch `swa-ring` (`a09b5a2`), not merged;
+the main tree also holds another track's uncommitted Sigma_mix edits in the
+same file, so a merge would be a conflict, not a landing.
+
+This is the last quality-neutral time lever measured at 500K. Every remaining
+time change is either below p50 resolution (SWA, the 0.89 ms barrier scratch)
+or quality-blocked (fused 7/10, sparse 20/30, fast kernels 9/10). The only
+>1 ms lever left is the m=4 verify build, whose arithmetic is 1.39x.
+
+## 12:25 - two worktree traps, now closed in the harness [M]
+
+The barrier scratch built clean (`bar-scratch`, `4b20d50`) with the counted
+delta **528 -> 288 control barriers (-240)** and a hazard review of all five
+stage groups. Its first G1 did not reach the diff, for two harness reasons that
+will bite every future worktree run:
+
+1. **Worktrees have no `fixtures/`** (gitignored), and the engine reads
+   `../fixtures/prompt-500k.ids` relative to cwd. Run worktree binaries with
+   the main `rust-engine` as cwd, or copy that file into the worktree.
+2. **`c0` is a 1,024-key prefix, not a 16K checkpoint** (1,390,624 B). The
+   `--ctrl-diff` path hardcoded `load_ckpt("c0", 16384)` and overflowed the V
+   plane at the same offsets C fixed for SWA. The fix is to use the tag-driven
+   checkpoint (q16d1/16384) and, generally, never load c0 as 16K.
+
+Neither is a kernel result. The barrier G1 is queued after A rebuilds; the
+SWA branch already carries the guard and passed its own gates.
+
+## 12:40 - barrier scratch is bit-exact and wins 1 ms at 500K [M]
+
+After A's ctrl-diff fix (`bar-scratch`, `5275747`, opt-level 2 build):
+
+| gate | result |
+|---|---|
+| G1 control diff | 24 visits x 3 planes, **0 differ, worst 0.000e0 -> PASS** |
+| G2 16K transcript | eligible: on == off, 10 questions x 64 tokens |
+| G3 500K paired | **scratch 77 ms vs off 78 ms**, transcripts identical |
+
+The stage-grouped control path is bit-identical (G1) and removes the counted
+**240 barriers** (528 -> 288 in the control path, 1,915 -> 1,675 overall). At
+500K it is **1 ms**, inside the 0.89 ms [A] projection and the first accepted
+speed change since the 5.10 GB bank: 78 -> 77 ms, 12.84 -> 12.99 tok/s.
+
+This is small but it is real and exact, unlike every attention/selector change
+measured today. The formal 16K QA on the barscratch binary then scored
+**10/10**, and the branch merged cleanly into master (`41c5928`, 4 files,
++408/-11, no conflicts). The 77 vs 78 pair was measured on the opt-level 2
+worktree binary with `INKLING_CTRL_SCRATCH` on/off in the same binary, so the
+delta is controlled, but the merged product binary still needs its own paired
+confirmation.
+
+## 00:35 (Dec 3) - rustc -O3 at 10 GB took the session down; builds are -O2 -j1 [M]
+
+The product rebuild with the default `-O3` peaked at **10,063 MB of rustc** on
+a 16 GB box and killed the harness ("Insufficient system resources", os error
+1450), not the GPU. Every worktree build today used
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_BUILD_JOBS=1` and none crashed. New
+rule: **never build this crate at the default -O3 while the agent or a
+co-tenant runs**; use -O2 -j1. The merged barrier is being rebuilt that way.
+
+The measurement consequence is small: all barrier gates (G1 bit-exact, G2/G3
+identical transcripts, QA 10/10, 77 vs 78 ms) were taken on -O2 binaries, so
+the product binary must be -O2 for the numbers to transfer. The earlier 78 ms
+sustained baseline came from an -O3 binary; the 1 ms delta is within the
+same-binary pair, which is the controlled comparison.
+
+## 00:50 (Dec 3) - the "few times faster Inkling" is software, and one piece is the missing drafter [L]
+
+The operator asked about a new Inkling that is several times faster. It is not
+a new model: it is **Inkling 2 Mini (26.4B MoE, 5.4B active) with faster
+inference software**, three independent releases:
+
+| release | claim | mechanism |
+|---|---|---|
+| Unsloth v0.1.923-beta | "up to **1.9x faster on all GPUs** for decoding" | kernel/quant path |
+| oMLX 0.8.4 | "**LoopCD decoding**", prefill +51-124%, faster decode | loop-aware decode for the 3-pass core |
+| Inco AI **DFlash 2** head | **2.59x** stock mlx-vlm, **1.90x** plain decoding | trained speculative draft for this exact model |
+
+The third is the one that changes our arithmetic. We rejected speculative
+decoding because our prompt-lookup draft accepted 1.46 tokens/pass and no
+trained draft existed. A trained head for this exact model is public
+(`incoai/Inkling-2-Mini-DFlash2`). At a 60-73 ms k=4 pass and 2.5-3 tokens/pass,
+that is **24-41 tok/s** - the first measured-adjacent route past the 2.81 GB
+weight floor.
+
+The engine half is already implemented: `spec-verify` `d945c69` adds the m=4
+pass (rows4 GEMVs, split-K 4-query attention, head rows4, the greedy accept
+loop, and a 7-row history stack for 184 repair targets). It compiles; G1
+(exactness) has not run. The missing kernel is the shared expert union: without
+it the four rows read 4x the expert bytes (2.07 GB vs 0.86) and G2 (<=60 ms
+pass) cannot pass.
+
+We are not "better than everyone else" in absolute tok/s: those numbers are
+16-192 GB GPUs at much shorter context. We are at 500K on a 10 GB card at 2.06
+bits; what we lacked was a trained drafter, and it now exists.
+
+## 00:35 (Dec 3) - barrier merged binary: 66 vs 66 cool, exact but no reliable tok/s [M]
+
+The three-day idle reset the thermals: the merged product binary reads **66 ms**
+(14.64 tok/s), not the 77-78 sustained from before the crash. The same-binary
+barrier pair in that cool window is **66 on / 66 off, texts identical**. The
+warm 77 vs 78 did not reproduce. Verdict: the barrier scratch is bit-exact
+(72 control outputs), QA 10/10, removes 240 barriers, and is **not reliably
+above the p50 floor** - it stays merged on exactness grounds, with no tok/s
+claim. Same category as the SWA ring.
+
+This confirms the machine-state rule at a second scale: the same binary has now
+read 66-67 (cool, after idle) and 77-78 (sustained, after hours of load). All
+decisions must be same-window pairs; the plan's headline should quote both.
+
+## 00:40 (Dec 3) - spec m=4 fails both gates: 206 mismatches, 443 ms/pass [M]
+
+The implementation (`spec-verify` `d945c69`) at 500K `srv30`, one question,
+`--spec-check 64`:
+
+- **206 argmax mismatches** between the m=4 pass and the m=1 reference. First
+  at pos 500082: row 1 m=4 `145869` vs m=1 `198274`; row 2 `145869` vs
+  `199869`; row 3 `1` vs `220`. The four-row path is not exact.
+- **pass GPU submit->idle p50 442.8 ms**, p95 446.4, record 1.9 ms, wall 62 s
+  for 64 tokens. That is **6.7x a plain 66 ms token**, not the design's 73 ms.
+- With the stub drafter (A=0) it emits 1.03 tok/s e2e; the "63 tok/pass" line
+  is the 63 passes for 64 tokens, not acceptance.
+
+Two independent fatal defects. The design's 73 ms assumed the **shared expert
+union** (one weight read per distinct expert); the rows4 path reads 4x the
+expert bytes (2.07 GB) and launches 384 GEMVs. And the m=4 arithmetic differs
+from m=1 - most likely the split-K four-query attention (per-query causal
+bound/tau/rel-bias) or the history repair, not the rows4 GEMVs that were
+designed bit-identical.
+
+The DFlash 2 drafter (2.59x on mlx) cannot help until the pass is exact and at
+most ~1.5x. Today it is neither. **The 20 tok/s spec projection is withdrawn.**
+The path requires: (1) exactness, (2) the expert-union kernel, (3) attention
+efficiency at m=4. That is a kernel project, not a drafter port.
+
+## 00:41 (Dec 3) - constraint change: precision reopened; verify amortization is the 50 path [A]
+
+The operator: "do whatever it takes". **Precision is back on the table**,
+subject to the same QA 10/10. But precision alone cannot reach 50, because at
+500K the **KV is 4.66 GB/token - larger than the 2.81 GB of weights**. The
+exact amortization is a k=4 verify pass reading KV and weights once for four
+tokens:
+
+| term | m=1 | k=4 per token |
+|---|---:|---:|
+| KV q4 at 500K | 4.66 GB | 1.17 GB |
+| weights | 2.81 GB | 0.70 GB |
+
+~1.87 GB/token = **13.4 ms at 140 GB/s** before overhead. With a drafter at
+2.59 tokens/pass (DFlash 2 vendor number), **20 ms/token needs a pass <=52
+ms**. Today's pass is 442.8 ms and wrong, so the critical path is exactness
+(B) + the shared expert union (A, in flight) + attention efficiency, then the
+DFlash 2 head for acceptance.
+
+Quantization is now a secondary lever: it lowers the 2.81 GB, but the KV
+amortization is what makes 20 ms arithmetically reachable. Any PTQ proposal
+must still pass the 16K QA 10/10; the earlier 2-bit/3-bit KV failures do not
+speak to weight PTQ.
+
+## 00:43 (Dec 3) - the speedup mechanisms, sourced: DFlash 2 is the only tokens/pass lever [L]
+
+Read the actual code/notes, not the marketing:
+
+**LoopCD (oMLX 0.8.4) is not a speedup.** `enable_loopcd` appends the 6 coda
+layers with `loop_pass=0`; `__call__` runs the normal 48 visits, then rewinds
+`h` to the state entering loop pass 1 (the prelude output) and replays the coda
++ head on it, reusing the KV rows. It is contrastive decoding
+(`w = 0.5*(1-top2margin)`, `guided = final + w*(final - reference)`), adds ~6
+visits (~0.19 GB dense + 0.64 GB KV + a head read at 500K = ~7.6 ms, +11%) and
+changes the distribution by construction. Cross-token pipeline remains illegal.
+Quality only; never speed.
+
+**Unsloth 0.1.923-beta's 1.9x is graph/schedule, not quant.** The pin commits
+name: dense attention for 2-8 token ubatches, loop-graph dedupe/fold,
+quantised-KV banded attention + shared mask, short-conv fusion with in-place
+state, one MoE cache entry per expert weight, DSpark depth 2. No IQ2 dequant
+change, no new GEMV shape; their expert cache is already our per-layer bank.
+Worth **0 ms** on our 1.70 GB dense read. The useful signal is diagnostic: our
+k=4 attention should use the dense 4-query ubatch path, not a prefill split-K.
+
+**DFlash 2 is the only lever that raises tokens/pass.** 494.98M params, BF16
+990 MB, Apache-2.0 weights / MIT code: `fc` 9216->2304 (21.2M), five Qwen3
+layers x 74.05M, a 103.5M selector (two 201024x256 codebooks), block 8,
+SWA-2048, 2-tap group conv. Inputs: target hidden at loop visits **5, 23, 41,
+48**, concatenated 9216, plus the embedding of `[anchor, mask x 7]` (mask id
+200056); it borrows the target embedding and head. Published acceptance 4.96
+GSM8K / 4.97 MATH / 4.80 HumanEval / 4.88 MBPP at <=4096 tokens on H200 BF16.
+**Nothing at 500K, nothing at 2.06 bpw.** At k=4 the published 5-layer hazard
+table gives `1+0.854+0.686+0.545+0.426 = 3.51`, ~3.8 with the selector, ~4.0
+scaled to Inkling - labelled [P]. Cost ~0.45 GB/pass (127 MB draft + 27 MB
+codebooks + 246 MB head + 51 MB rings) = 4-7 ms.
+
+At a 52 ms verify + 6 ms draft: **2.59 tokens/pass -> 44.6 tok/s; 3.5 ->
+60.3**. The 50 path is now concrete: exact m=4, then union + dense-ubatch
+attention <=52 ms, then the DFlash 2 head. The risk is the IQ2/500K domain
+shift on acceptance, not drafter capacity.
+
+## 00:43 (Dec 3) - wake: the verifier is the 50 path; DFlash 2 port started [A]
+
+Box clean: no processes, 24.7 GB commit, 11.0 GB physical, 0.47 GB VRAM,
+89.2 GB disk. No GPU run since the 442.8 ms / 206-mismatch failure.
+
+Equation for the wake: at m=1 the token is 8.35 GB, of which **KV 4.66 GB is the
+largest term** (55.8%), weights 2.81 GB. At 126-140 GB/s that is 66-78 ms. The
+k=4 verify amortizes both: 1.17 + 0.70 = 1.87 GB/token = 13.4 ms at 140 GB/s,
+so a 52 ms pass at 2.59 tokens/pass is 20 ms/token. That is the only arithmetic
+that reaches 50 with this model.
+
+In flight: B (first differing stage of the 206 mismatches + the 443 ms stage
+breakdown), A (shared expert-union kernel, spec-union worktree), DFlash 2 port
+(download/map/CPU reference, new), and the low-VRAM methodology harvest.
+
+Recorded also: the team's log timestamps were running ~1 h ahead of the machine
+clock; the Dec 3 entries are corrected to the actual 00:35-00:43 window. Same
+class of error as the 67-vs-78 drift: always read the machine, not the felt
+time.
+
+## 00:55 (Dec 3) - the tensor census: the bytes are attention 7.26 bpw and F32 control [M]
+
+`docs/ptq-2026.md` (commit `5d08c48`) censuses all 744 tensors byte-exactly.
+The file is **not uniform 2-bit**:
+
+| term | bpw | GB/token | share |
+|---|---:|---:|---:|
+| attention | **7.26** | 1.244 | 44.3% |
+| loop control | **32.00 (F32)** | 0.341 | 12.1% |
+| dense FFN | **32.00 (F32)** | 0.059 | 2.1% |
+| experts | 2.37 | 0.920 | 32.7% |
+| head | 4.25 | 0.246 | 8.8% |
+| **weights** | 2.60 | **2.811** | |
+
+This overturns the "2-bit weights" mental model and the earlier conclusion that
+only experts were deletable. Deleting the experts entirely gives 1.891 GB, so
+the 1.9 GB target is exactly "experts cost nothing" - the 0.92 GB must come out
+of the attention/control/dense term, where the bits are.
+
+Enablers already on disk: `Inkling-2-Mini-Unbound-v3-Q8_0.gguf` is 704/704
+tensors dimension-identical to the IQ2 file (it adds only 40 expert scales),
+and `imatrix-Inkling-2-Mini.gguf` exists. So attention/loop/head can be
+re-quantized once from 8.5 bits, no calibration, no double quantization.
+
+Routes [A]: B = attention IQ3_S + head IQ3_XXS + F16 control -> **1.887 GB**;
+C = attention IQ3_XXS + F16 control -> **1.890 GB**; D = attention 4.25 + F16 +
+top-6 -> 1.864 GB. The free step - loop+dense F32->F16 - alone is 2.811 ->
+**2.610 GB**, no calibration and no kernel change beyond an F16 GEMV, with
+~1e-4 error on a multiplier.
+
+Research verdicts: IQ2_XXS is at the academic frontier (Bielik 11B 72.07 vs
+QuIP# 71.92 at smaller size); the 2-bit MoE frontier is SAGE/CurveTQ at
+2.25-2.29 bpw (95.3-95.7% of BF16) but needs a trellis decoder we lack; NVIDIA
+shipped 4-bit NVFP4 Qwen variants, not 2-bit; "huge model" is Kimi K3 (2.8T
+total, 16 of 896 experts, ~1.1% active) and its mechanism touches **KV**
+(MLA/DeltaNet/IndexShare), not the weight term.
+
+The PPL gate is running: build routes B/C from the Q8_0 with llama-quantize,
+then llama-perplexity at 4K/32K against the IQ2 baseline (gate <= +2%). The
+engine port needs an IQ3 (or supported 4-bit) attention GEMV and an F16
+control GEMV; no engine tok/s is claimed from PPL.
+
+## 01:25 (Dec 3) - the mismatch is a row-collapse; history order fixed; diagnostics added [M]
+
+B's analysis (`spec-verify` `762a557`, `b8da89d`) names the defect precisely:
+**every pass's rows 1-3 return that pass's row-0 argmax.** At pos 500078 the
+m=1 rows are `152912 / 196980 / 54 / 145869`; the m=4 rows are
+`152912 / 152912 / 152912 / 13`. It is a row-collapse, present in the first
+pass.
+
+The new attention SPIR-V was disassembled: `attn_fast_rows4` uses
+`t*n_heads*hd` (+3072 per query), per-query rel-bias rows, per-query tau push
+members, and `pbase + 4k + 128*t` partial writes; `attn_window` is per-query
+too. The collapse is therefore not the new kernel's indexing - it is in the
+attention *inputs* at visit 0 (the first visit is SWA) or a state buffer that is
+not actually four rows wide.
+
+One definite bug fixed: `SpecHist::snapshot` copied the three history slots
+forward (`[t-1,t-2,t-3]`) while the repair indexes `[t-3,t-2,t-1]`, so
+`target[lag] = stack[3+A-lag]` read the wrong row on every repaired history.
+The snapshot now writes slot 2->row 0, 1->row 1, 0->row 2.
+
+Instrumentation added: `--spec-stage` dumps `dnorm/dq/dk/dv/dattn/do/dpost/dmoe/prev`
+for the m=4 pass and each m=1 reference at every visit, prints
+`stage visit 0 collapse (rows 1..3 vs row 0)` and `FIRST DIVERGENCE: visit V
+(layer L pass P) BUFFER row R`; `--spec-breakdown` prints per-arm p50; the pass
+prints history-repair p50, dispatch/barrier/copy counts and `cold MB/pass`.
+
+The 442.8 ms [A] breakdown: the leading candidate is the **per-row expert
+schedule + bank tail thrash (~250 ms)** - 384 GEMVs and four sequential slot
+lookups per visit against a 26-slot tail, at the m=1 cold rate (42 MB/token ->
+~168 MB/pass). Then rows4 dense (12-45), split-K attention (25-40), control
+(12-20), head (2-4). The new `cold MB/pass` counter decides. The stage run is
+queued behind the PTQ quantizer (RAM).
+
+## 01:35 (Dec 3) - the union gate corrupted its own reference; v05 still open [M]
+
+A's `6e5e109`: `record_experts4`, the per-row reference, copied `dfn` row r
+onto **row 0** for r=1..3 and never restored it. The gate ran the reference
+first, so the union then read row 0 = row 3's data for pairs 0..7. That is a
+2304-element difference at every unioned visit, which the log does not show
+(v07+ are 0), so it is not the v05 cause - but the gate was invalid and is now
+union-first with snapshot/restore. The first-use buffers (`pt`, `ids32`,
+`slots32`, `miss32`) are `cmd_fill`-zeroed with a barrier on every unioned
+visit.
+
+The v05 total failure (9216 = all four rows, max_abs inf) is **not** explained
+by either. v05 is the only unioned *prelude* visit (L5, last prelude layer
+before the loop block); the two remaining classes are now separable: the new
+`nonfinite ref X union Y` counters print 0/9216 if the union kernel is wrong,
+and 9216/9216 if v05's FFN input is itself non-finite (a prelude issue, with
+the two kernels propagating different NaN payloads). Hypothesis: the second.
+
+The union diff and the spec stage are queued behind the PTQ PPL with a RAM
+guard (phys >= 8 GB, no llama process); running either concurrently put the box
+at 0.5 GB physical, which is how the last two server crashes happened.
+
+## 01:45 (Dec 3) - the first divergence is the INPUT rows, not attention; the union is 17/17 [M]
+
+The queued diagnostics ran. The stage output is decisive:
+
+```
+stage visit 0 collapse (rows 1..3 vs row 0): dnorm/1 0.0e0 dnorm/2 0.0e0
+  dnorm/3 0.0e0 dattn/1 4.7e0 dattn/2 5.1e0 dattn/3 5.1e0 prev/1 5.6e0 ...
+FIRST DIVERGENCE: visit 0 (layer 0 pass 0) dnorm row 1 max_abs 1.257e1 vs m=1
+pass p50 457.5 ms; history repair p50 1.20 ms
+expert cache/pass: cold 177.3 MB (177.3 MB/pass)
+```
+
+Two facts: the four m=4 rows are **identical to each other** (`dnorm/1..3 vs
+row 0 = 0`) but all wrong vs m=1 (12.57), so the spec-mode input staging for
+the four rows is wrong for all rows, not row-specific (embedding row index,
+norm row base, or the mask/anchor path). The attention is not collapsed
+(`dattn/1..3` differ by 4.7-5.1). The first divergence is *before* attention.
+
+The pass cost is confirmed: **cold 177.3 MB/pass** - the per-row expert
+schedule thrashes the 26-slot tail, exactly B's hypothesis; the history repair
+is only 1.20 ms and is not the 443 ms.
+
+The union, after A's gate fix, is **17/17 visits differ** (bits 9216, max_abs
+3.25-5.07; v42 nonfinite union 9040). The earlier "16/17 exact" was the
+corrupted reference. Caveat: the union gate compares union vs per-row on the
+same (currently wrong) input rows, so the 3-5 max_abs may be inherited; A is
+distinguishing gate contamination from a real mapping error by dumping both
+schedules offline.
+
+Both bugs are independent: the input staging (B) and the union mapping (A).
+Neither is attention.
+
+## 01:55 (Dec 3) - DFlash 2 is fully mapped and CPU-validated [M]
+
+`docs/dflash2-port.md` (commit `cdefb3c`): 81 tensors, **494,983,424 params,
+989,966,848 B** BF16, exact. Config: 5 Qwen3 layers, hidden 2304, SwiGLU 6912,
+GQA 32 q / 8 kv, head_dim 128, **symmetric non-causal SWA 2048**, 2-tap
+group-16 conv (two per layer), `fc` 9216->2304 + RMSNorm over taps at loop
+visits **5, 23, 41, 48**, selector rank 256 / top-16 / two 201024x256
+codebooks, softcap 30, block 8, mask id 200056, valid vocab 200058.
+
+The CPU reference (`scripts/dflash2_ref.py`, numpy fp32) matches the
+**unmodified z-lab model.py** to 5.57e-4 abs at ctx 1 and 9.43e-4 at ctx 32;
+selector ids identical; logits 8.6e-6. Two constraints the reference pins:
+Inkling's `token_embd_norm` (`embed_norm`) is mandatory (the generic HF draft
+omits it), and the valid vocab is 200058, not 201024.
+
+Measured port constraint: the draft has no inter-sublayer norm and its
+residual reaches **|x| = 1.04e5**; **fp16 is unsafe for the draft residual
+stream - fp32 required** (weights may be quantised). Cost at 140 GB/s: 415 MB /
+2.97 ms standalone, or **143 MB / 1.02 ms** if the draft's 7 head rows ride the
+verifier's 8-row head; ~185 MB resident.
+
+The Rust/Vulkan port starts in a new worktree; it is independent of the m=4
+exactness and integrates at the four taps once the pass is exact. The biggest
+unknown remains the IQ2/500K acceptance domain shift: nothing public measures
+DFlash 2 on a quantised target or past 4096 tokens, so no acceptance number is
+claimed.
+
+## 02:05 (Dec 3) - the union bug: the Q2_0 dn body was bound to NVFP4 layers [M]
+
+A's `d0c1778` names it: `build_spec_union` bound `spec_dn_pair` (the **Q2_0**
+body: 5 u32 per 64-value block) to every unioned layer, but `build_bank` picks
+Q2_0 only when `down.ty == 42` and **NVFP4** otherwise (9 u32 per block, 4 fp4
+sub-blocks, 14 rows/WG, grid 165). Both types exist in this model. On NVFP4
+layers the union read the down weights with the wrong block layout, so every
+element was wrong: finite 3-5 where the misread stayed in range, ~9,000
+non-finite where an fp4 exponent byte decoded large. The reference was always
+finite because it uses the type-correct kernel.
+
+This also explains the earlier "16/17 exact": the old gate read the
+reference's own output back where the union had not written `dmoe`, so an
+unwritten stage looked like a match. The gate now fills `dmoe` with
+`0x7FC00000` and reports `sentinel ref/union`; a skipped stage cannot pass.
+
+Fix: `spec_dn_pair_nvfp4.comp` (the `nvfp4_gemv_dyn_fast2` body verbatim,
+pair-indexed, same 18-partial ascending sum), type selection by `down_ty`
+exactly as `build_bank`, a coverage line (`N/24 layers covered`), and the
+sentinel.
+
+The corrected union gate and B's harness-fixed stage (01ab4d5) are queued
+behind the PPL, with the spec build included. The union diff is now
+interpretable: `sentinel union > 0` = missing dispatch, `sentinel 0` with
+`bits_diff 9216` = real arithmetic, and the `first` index localises the row.
+
+## 02:15 (Dec 3) - PTQ builds: C is 1.850 GB/token on kernels the engine already has [M/A]
+
+The files are built (`scripts/gguf_splice.py`, byte-verified: experts of every
+stored type, embedding and norm sha256-identical; only attention/head/loop
+differ):
+
+| file | payload | bpw | GB/token | vs 2.811 | engine |
+|---|---:|---:|---:|---:|---|
+| baseline IQ2 | 8.474 GB | 2.60 | 2.811 | - | - |
+| B (IQ3_S attn) | 8.056 GB | 2.47 | **1.921** | -31.7% | needs IQ3_S kernel |
+| C (IQ3_XXS attn) | 8.021 GB | 2.46 | **1.850** | **-34.2%** | **existing** `iq3xxs_gemv` + `prefill_gemm_iq3xxs` |
+| A (fallback) | 8.120 GB | 2.49 | 2.047 | -27.2% | existing |
+| F16 | 8.418 GB | 2.58 | 2.641 | -6.0% | needs F16 control GEMV |
+
+Build facts: this llama.cpp cannot do per-tensor overrides (`COPY` ignores them,
+F32->F16 is refused, NVFP4 has no output type), hence the splicer. Loop-control
+F16 runs (PPL 2.3620 at c=256); dense-FFN F16 aborts on an unsupported
+mixed-type binary op in ggml. Route C's F16 control still needs an engine F16
+GEMV; without it (control stays F32) route C is 2.020 GB/token, still -28%.
+
+The 4K PPL sequence (base -> B -> C -> F16, ~15 min each at -t 2) is the gate.
+Route C is the target because it needs no new attention kernel; the engine's
+IQ3_XXS GEMV and prefill GEMM already exist.
+
+## 01:35 (Dec 3) - DFlash 2 Rust port validated: ids exact, 1.02 ms incremental [M]
+
+`dflash2-bench` (`dflash2`, `df20f94`) builds at -O2 -j1 and matches the numpy
+reference on both cases:
+
+| stage | A max_abs | B max_abs |
+|---|---:|---:|
+| fc+hidden_norm | 1.67e-6 | 3.10e-6 |
+| embed (token_embd_norm) | 9.54e-7 | 4.77e-7 |
+| layers 0-4 (rel) | 3.5e-6..6.6e-6 | 4.2e-6..2.7e-5 |
+| final hidden | 3.01e-4 | 8.05e-4 |
+| logits (softcap 30) | 3.15e-4 | 5.29e-4 |
+| draft ids / top-16 sets | exact | exact |
+
+The torch-vs-numpy spread on the same stages is 5.6e-4/9.4e-4, so what remains
+is numpy's f32 BLAS error, not the port. Activations are fp32 with f64 dots
+(case B max|x| = 1.04e5), confirming the earlier fp16 warning.
+
+Cost: **185.31 MB resident, 142.90 MB / 1.02 ms** incremental with the 7 head
+rows fused into the verifier's head, or 414.27 MB / 2.96 ms standalone, at 140
+GB/s. Kernels: fc GEMV+RMS, conv-proj GEMV + 2-tap g16 conv x2/layer, q/k/v/o
+GEMV, q/k RMS+RoPE, symmetric SWA-2048 GQA, SwiGLU, persistent selector walk.
+
+The hardest remaining kernel is the **symmetric non-causal SWA-2048 at m=8 over
+[ctx ring | block]** - per-query window edges, ring wrap at 2048, GQA x4 and
+accept-rollback all interact, and `dispatch_fused` is causal-decode shaped. The
+206 m=4 mismatches traced to a per-query causal bound are the same failure
+class, so that attention unit test is the shared blocker for both.
+
+Route C's engine wiring (IQ3_XXS dense/head) starts in worktree `iq3`.
+
+## 02:20 (Dec 3) - NVIDIA's "lossless" Qwen is 4-bit NVFP4 + distillation [L]
+
+The operator asked why we don't use the "crazy compression without loss" NVIDIA
+did to Qwen. Looked it up: `nvidia/Qwen3.8-27B-NVFP4-QAD` (Oct 26 2026) is
+**4-bit NVFP4 weights and activations plus QAD (quantisation-aware
+distillation)** from the BF16 teacher. It is ~**2.8x smaller than BF16** with
+near-BF16 quality (GPQA -0.25 per the release posts; the HF card says only the
+linear operators inside transformer blocks are quantised). It is **lossy**: the
+"no loss" is a *quality delta*, not bit-exactness. One user report says it runs
+*slower* than the plain NVFP4 build despite being smaller.
+
+Perspective on our file: 2.8x vs BF16 is **4.25 bits/weight**; our IQ2_XXS is
+**2.06 bits = 8x vs BF16**, and a 2.06-bit 26.4B model already packs more
+parameters per GB than NVIDIA's 4-bit 27.8B. The 27B at NVFP4 is ~14-19 GB, not
+8.5. QAD needs the BF16 teacher and a distillation pass; our source is the
+2.06-bit GGUF, and going below 2 bits needs QAT. The genuinely bit-exact codecs
+(DFloat11/ZipNN) give 1.3-2x on BF16/F32 and ~0-3% on 2-bit codes; on our file
+the only real target is the F32 control (~1.2 ms).
+
+## 02:25 (Dec 3) - PPL: B +3.39%, C +5.30% fail; F16 control +0.05% is free [M]
+
+The 4K PPL gate is decisive before the byte target: route B is +3.39%, route C
++5.30%, both over the <=+2% gate. **The 1.9 GB target is not reachable through
+3-bit attention on this model.** The F16 loop-control step is +0.05%, i.e.
+genuinely free (0.17 GB, ~1.2 ms). Route A (attention 4.43 effective) is
+running; if it passes, the best passing build is **2.047 GB/token (-27%)**, and
+the last 0.147 GB to 1.9 would need top-6 experts (prior 0.35) or the blocked
+dense-F16 graph path.
+
+## 02:35 (Dec 3) - PPL: H (+1.63%) is the first passing route; C fails [M]
+
+The 4K table against the baseline 9.1612:
+
+| build | PPL | delta | gate |
+|---|---:|---:|---|
+| F16 control | 9.1656 | **+0.05%** | pass, free |
+| **H (head 4.25)** | **9.3109** | **+1.63%** | **pass** |
+| A (attention 4.43) | 9.3972 | +2.58% | fail |
+| Cn | 9.4884 | +3.57% | fail |
+| C (attention 3.06) | 9.6470 | +5.30% | fail |
+
+So the best *passing* build is the H variant near **2.05 GB/token (-27%)**, not
+1.85. The F16 control is free. The 1.9 GB target would need top-6 experts or the
+blocked dense-F16 path.
+
+The Ora swap is now a quality-first move, not a speed one: their 2.4bpw file
+changes only the 48 expert tensors, so its active read is **2.724 GB/token
+(-3.1%)**, while quality is 96.3% vs our 95.2 and 2.6bpw is 97.9% at identical
+bytes. The 2.6bpw needs an IQ1_M requant on three gate_up tensors (no kernel;
+the current dispatch would silently misread them). Their scale-fitting trick
+(per-block LS + per-expert gain, zero bytes) is being fitted on our file now.
+
+## 02:45 (Dec 3) - union covers 7/24; the stage's first real divergence is visit 1 row 0 [M]
+
+Two findings from the retried gates:
+
+**Union coverage is 7/24, not 24.** `spec union: 7/24 layers covered (dn ty 42:
+17, nvfp4: 7)`. The union's gate_up body is IQ2_XXS (type 16) only; the other 17
+layers' gate_up are IQ2_XS/S (types 17/19). The projected 1.37 GB expert saving
+therefore applies to ~7 layers (~0.19 GB), not 24. A is extending the pair
+bodies to types 17/19; the full 2.07 -> 0.86 GB needs all 24.
+
+**The union gate OOMs on its own footprint**: `allocate 8 MiB on type 0 (in use
+13.56 GB)` with the full 5.10 GB bank - the spec-union binary's total is at the
+heap edge, not a co-tenant. The diff will rerun with `INKLING_BANK_GB=4.4`; the
+union's bit-exactness does not depend on the bank size.
+
+**The stage harness fix worked**: visit 0 is clean (`dnorm/1..3 = 0` vs row 0;
+the rows are internally consistent), and the **first real divergence is visit 1
+(layer 1 pass 0) dnorm row 0, max_abs 1.925** - row 0, after the first SWA
+attention + FFN. That is the attention-family difference B predicted: the m=1
+reference uses Attn2's two-pass, the spec uses attn_window + split-K. B is
+measuring the visit-0 `dattn` row 0 against the m=1 reference to decide whether
+any exactness fix exists short of making the two attention paths bit-identical.
+
+The pass is 448.6 ms; cold 61.1 MB/pass in this run vs 177.3 in the earlier one
+at the same position - the 26-slot tail hit rate varies run to run, so the cold
+figure needs the pair-count/evictions to interpret.
+
+## 03:05 (Dec 3) - the union is ~24 ms, not 370; the pass is not expert-bound [M/A]
+
+A's full-coverage union (`ad88cb3`, 24/24 layers after adding the IQ2_XS /
+IQ1_S / IQ2_S gate_up pair bodies) changes the projection decisively:
+
+| | 4-row pass |
+|---|---:|
+| expert reads | 2.07 -> 0.86 GB |
+| expert time at the in-graph rate | 41.4 -> 17.2 ms |
+| **removed from 442.8 ms** | **~24 ms (5.4%) -> ~419 ms** |
+
+The 73 ms design assumed the pass reads the weights once and is otherwise ~1x.
+The implementation is **6.7x** because the four-row dense, attention, control
+and 3,544 dispatches scale with the rows. So the union is necessary but cannot
+approach 52 ms alone; the `--spec-breakdown` ladder must name the ~419 ms
+before any further projection. The earlier 370-ms composition is withdrawn from
+the plan.
+
+Also: the earlier stage/breakdown attempts failed on the **worktree cwd**
+(`..\models`/`..\results` resolved inside `inkling-500k-wt\spec`), not on
+memory. Rule: run worktree binaries with the main `rust-engine` as cwd.
+
+The Ora 2.4bpw file finished downloading: **7.23 GiB (7.76 GB)**. Its 4K PPL is
+queued behind the PTQ PPL against the 9.1612 baseline; the engine 16K QA and a
+fresh 500K prefill (~2 h) follow if PPL holds.
+
+## 03:20 (Dec 3) - the union's full coverage writes sentinels; 48/48 differ [M]
+
+The 24/24 extension (`ad88cb3`) at the 5.0 bank: **48 unioned visits, 48
+differ**. The sentinel is the tell: `sentinel ref 0 union 7696` (and 3440 at
+v47) - the union's `dmoe` still holds the `0x7FC00000` fill where the wsum never
+wrote, so `bits_diff 9216` is a missing write, not an arithmetic difference.
+The new gate_up bodies dispatch, but the combine does not cover the four rows.
+
+So the union's 24 ms is **not banked**; the earlier 17-visit diff was also
+failing for the type reason. A is out of monthly usage, so the wsum/coverage fix
+is queued in `docs/spec-verify-impl.md` for the next session. The union path is
+not usable until every line reads `sentinel union 0`.
+
+The Ora 2.4 PPL was killed by the cleanup that raced its waiter (the log shows
+tokenization complete, then nothing); it reruns directly. Two agents died on
+the OpenCode Go monthly limit (the PTQ PPL driver and the per-expert gain fit),
+so those tracks are paused with their state in the docs.
+
+## 03:35 (Dec 3) - Ora 2.4 fails our PPL (+5.06%); our own H route wins both axes [M]
+
+The Ora 2.4bpw file's 4K PPL is **9.6252 = +5.06%** against our 9.1612
+baseline, outside the <=+2% gate:
+
+| build | active GB/token | 4K PPL | delta | gate |
+|---|---:|---:|---:|---|
+| our IQ2 baseline | 2.811 | 9.1612 | - | - |
+| **Ora 2.4bpw** | **2.724 (-3.1%)** | 9.6252 | **+5.06%** | **fail** |
+| our H route | **2.047 (-27%)** | 9.3109 | **+1.63%** | **pass** |
+| our C route | 1.850 | 9.6470 | +5.30% | fail |
+
+**The swap is rejected on this evidence.** Ora's file is worse than our current
+IQ2 on our text metric *and* worse than our own H route on both axes (bigger
+active bytes, higher PPL). Their 96.3% six-benchmark retention does not
+reproduce as PPL on the 4K War-and-Peace harness - the metrics diverge. The
+2.6bpw (97.9%) is byte-neutral at 2.811 active and needs an IQ1_M requant on
+three gate_up tensors; it is a quality-only experiment with no speed case.
+
+What survives from Ora: the **per-expert gain / scale-fitting** recipe (zero
+bytes, fitted to the parent; the implementation agent died on the monthly
+limit) and the allocation lesson - the bytes live in scopes their file never
+moved.
+
+## 03:45 (Dec 3) - An (IQ4_XS attention + F16) is the best passing route: +0.85% [M]
+
+The 4K PPL frontier against the 9.1612 baseline:
+
+| build | attention | PPL | delta | gate |
+|---|---|---:|---:|---|
+| **An** | **IQ4_XS (4.43 effective)** | **9.2392** | **+0.85%** | **pass** |
+| H | head 4.25 | 9.3109 | +1.63% | pass |
+| Bn+top6 | IQ3_S + top-6 | 9.4270 | +2.90% | fail |
+| Ora 2.4 | their allocation | 9.6252 | +5.06% | fail |
+| C | IQ3_XXS | 9.6470 | +5.30% | fail |
+
+**An is the best passing route at ~2.1 GB/token** (IQ4_XS attention 4.25, F16
+loop, head/experts unchanged). It needs an IQ4_XS dense attention GEMV; the
+engine already has the IQ4_XS head kernel, so the claim is "no new quantisation
+*format*", not "no kernel work" - the rows14 IQ4_XS variant still has to exist.
+An+top6 is the last PPL in flight; the Bn+top6 (+2.90%) suggests the top-6
+addition costs ~1.3 points, so An+top6 lands near +2.1 and is borderline.
+
+The 8K base PPL failed (exit -1) because that shell was the orphaned run killed
+to free RAM; 4K is the gate.
+
+At ~2.1 GB weights the m=1 token is ~6.8 GB = 48 ms before overhead at 140
+GB/s (14.6 -> ~19-20 tok/s cool), and the k=4 verify's weight share becomes
+0.53 GB/token against KV 1.17 - 1.70 GB/token, still inside the 52 ms pass
+budget if the pass itself can be fixed.
+
+## 04:00 (Dec 3) - breakdown: the pass is 4x per-token; the rows4 kernels tile output rows, not tokens [M]
+
+`--spec-run 1 --spec-breakdown` at the 5.0 bank:
+
+| arm | p50 |
+|---|---:|
+| full | **458.4 ms** |
+| no-attention | 188.8 -> **attention 269.6 ms (59%)** |
+| no-experts | 428.2 -> experts 30.2 ms |
+| head-only | 7.5 ms |
+| no-control/pre | 426.4 -> prelude 32 ms |
+| no-router / no-copies | 461 / 463 (noise) |
+
+The m=4 pass is **3.6-4x the m=1 work everywhere**: non-attention 188.8 vs
+~53, head 7.5 vs 2.0, attention 269.6 vs 24.5 (11x). The cause is a tiling
+mistake: the "rows4" GEMV kernels tile **output rows of W**, not **tokens**.
+The spec path calls them once per token, so every weight is read four times;
+the bytes never amortized. The attention split-K at m=4 is 11x, not 4x.
+
+The fix is a **token-batched** kernel family - one weight read, four x rows,
+four accumulators:
+- dense/loop GEMV ~12 ms (from 151), control ~2.4 (from 12), head ~2 (from 7.5)
+- 4-query two-pass attention: K/V once, score plane 4x -> ~35-40 ms (from 270)
+- experts union -> 6-17 ms (from 30)
+
+Projected pass **67-83 ms**; at 3.5-3.9 tokens/pass that is **17-24 ms/token =
+42-58 tok/s**. 50 sits at the top of the band, contingent on the union and the
+attention. This is a kernel-family rewrite, not a tuning exercise, and it is
+the only thing between the measured state and 50.
+
 ## 10:40 - regime mixture: measured, corrected, and one blocked gate
 
 The mixture metric was built (`Sigma_mix = alpha*Sigma_q(doc) + (1-alpha)*Sigma_q(answer)`,
@@ -6053,3 +6792,791 @@ output error still changes 4 of 30 answers vs dense at 16K. `--sel-gpu` stays of
 
 Raw: results/raw/sel-fit/mixture/qa3/ (six complete runs + score files),
 qa3-driver.log. Docs: docs/kv-sparse-engine.md section 11.4.
+
+## 2026-12-03 - PTQ 2026: the dense term is at 7.26 bpw, and 33% is reachable without touching the 2-bit experts
+
+CPU-only research + tensor census. No GPU job, no quantizer run, no model change.
+
+The file is not uniform 2-bit. Census of the 744-tensor table: attention 0.587 GB at
+**7.26 bpw**, loop control 0.114 GB at **F32 (32 bpw)**, dense FFN 0.030 GB at F32, experts
+7.251 GB at 2.37 bpw (already six-way mixed: IQ1_S/Q2_0/IQ2_XXS/IQ2_XS/IQ2_S/NVFP4), head
+0.492 GB at IQ4_XS. Per token: attn 1.244 + loop 0.341 + ffn 0.059 + experts 0.920 + head
+0.246 = 2.811 GB. Deleting the experts entirely leaves 1.891 GB, so no expert-only scheme
+can hit 1.9; the 0.9 GB has to come out of the 1.70 GB dense/loop term.
+
+The enabler is models/Inkling-2-Mini-Unbound-v3-Q8_0.gguf: 26.03B params at 8.5 bpw,
+704/704 tensor names and dims identical to the IQ2 file (the IQ2 file adds only 40
+per-expert .scale tensors). So attention/loop/head can be re-quantized once from 8.5 bits,
+not stacked on 4.25. models/imatrix-Inkling-2-Mini.gguf already exists, so no new
+calibration.
+
+Three runnable routes, all <=1.9 GB/token:
+- A: attn IQ4_XS 4.25 + head 32K list = 1.888 (head list is closed by head-candidates.md; do not use)
+- B: attn Q3_K 3.44 + head IQ3_XXS 3.06 + loop/ffn F16 = **1.887 GB, 74.2 tok/s**
+- C: attn IQ3_XXS 3.06 + loop/ffn F16 = **1.890 GB, 74.1 tok/s**
+- D: attn 4.25 + F16 + top-6 = 1.864 GB (inherits K=6 P(+2%) = 0.35)
+Combining C with top-6 gives 1.660 GB / 84.3 tok/s. All are weight-term only; KV still
+dominates the real token at 500K.
+
+The free step: loop control + dense FFN F32 -> F16, 2.811 -> 2.610 GB, no calibration, no
+new kernel, ~1e-4 relative error on a multiplier.
+
+Research conclusions that matter:
+- IQ2_XXS is at the academic 2-bit frontier, not behind it: Bielik 11B, IQ2_XXS 72.07 vs
+  QuIP# 71.92 at a smaller size. Re-quantizing experts with QTIP buys nothing.
+- The 2-bit MoE frontier is SAGE/CurveTQ at 2.25-2.29 bpw, 95.3-95.7% of BF16 on 30-35B
+  MoE. Uniform 2.25 is 1.382 GB/token (101.3 tok/s) but needs a trellis/VQ decoder.
+- Data-free 2-bit is dead: ApexQuant 71.80 ppl vs QTIP 5.86 on L2-7B.
+- Expert pruning is not top-k: REAP at 24% costs -12.4 points on Qwen3-30B (SLBF table);
+  top-6 is a different, weaker intervention.
+- NVIDIA shipped 4-bit, not 2-bit (Qwen3.6-35B-A3B-NVFP4 2026-05-28; Qwen3.8-Flash-Next
+  NVFP4 2026-08-31, 125B/6B, -63%), with experts at FP4 and attention at BF16/MXFP8.
+- The "huge model" is Kimi K3: 2.8T total, 16 of 896 experts, ~1.1% active. The mechanism
+  touches KV (MLA/DeltaNet/IndexShare), not the weight term.
+- Dec 2026: llama.cpp v1.1.0 (11-26) ships Inkling 2 Mini, --target-size per-tensor
+  quantization (needs imatrix), and an Inkling 2 DSpark drafter; b12818 adds per-expert
+  quant scales.
+
+Next gate: run B and C as two llama-quantize builds from the Q8_0 source, then 4K/32K PPL
+(<= +2%) and the fixed-seed 16K QA (>= 9/10, 10/10 preferred; WHT's 6/10 is the fail bar).
+Docs: docs/ptq-2026.md. Raw: results/raw/ptq-2026/. Scripts: scripts/ptq_census.py,
+scripts/ptq_tensor_diff.py, scripts/ptq_budget.py.
+## 2026-12-03 - DFlash 2 drafter: acquired, mapped, CPU reference matches the official code, port costed
+
+Artifact incoai/Inkling-2-Mini-DFlash2 @ 4f9088e downloaded whole (989,975,616 B) to
+models/dflash2/. Tensor map: **81 tensors, 494,983,424 params, 989,966,848 B**, all BF16,
+5 x 74,046,208 per layer + fc 21,233,664 + two 51,462,144 codebooks + 589,824 selector proj
++ norms. Config: hidden 2304, 5 Qwen3 layers, 32 q / 8 kv heads, head_dim 128, symmetric
+non-causal SWA 2048, 2-tap group-16 convs (attn + mlp), selector rank 256 / top-16,
+block 8, mask 200056, valid vocab 200058. Taps at loop visits 5, 23, 41 (post-residual) and
+48 (post-final-norm) of the 48-visit schedule.
+
+CPU reference scripts/dflash2_ref.py (numpy, fp32, streams one layer) runs both cases.
+It is **not just plausible, it is the same function**: against the unmodified z-lab
+dflash/model.py on CPU torch 2.15 it gives max abs 5.57e-4 / rel 1.11e-5 (ctx=1) and
+9.43e-4 / 2.50e-5 (ctx=32), identical selector ids, logits to 8.6e-6. IQ4_XS dequant of the
+borrowed embed/head cross-checked against the independent Q8_0 GGUF: cosine 0.9969 / 0.996.
+Two gates the reference pins: the Inkling mbed_norm is mandatory, and the valid vocab is
+200058, not the padded 201024.
+
+Measured port constraint: the draft has no normalisation between sublayers and its residual
+stream reaches max|x| 1.04e5 on synthetic taps (both implementations agree), so fp16 is not
+safe for the draft residual stream; fp32 it is.
+
+Costed at 140 GB/s: 415 MB / 2.97 ms standalone; 143 MB / 1.02 ms if the draft's 7 head rows
+ride the verifier's 8-row head GEMV. Resident ~185 MB. No acceptance number claimed - the
+IQ2/500K domain shift is unmeasured.
+
+Docs: docs/dflash2-port.md. Raw: results/raw/dflash2-port/. Scripts: scripts/dflash2_*.py.
+Next gate: fix the k=4 verify pass (duplicate-token k=4 vs m=1, 0 mismatches / 256 positions)
+before any draft number can be read.
+
+## 2026-12-03 Ora 2.4/2.6bpw: they changed only the experts, and it buys 3% of the token
+
+Range-fetched 32 MiB per file from oracomputing/Inkling-2-Mini-Ora-GGUF (one request each,
+no full download) and parsed header + all tensor infos. The inspector reproduces 2.811 GB on
+our own IQ2_XXS file first, so the visit model is validated rather than assumed.
+
+Measured: attention (212 tensors), control, dense, head and embed are **type-identical to
+Unsloth across all 24 layers** in both files. Only the 48 expert weight tensors move, plus 39
+UD .scale tensors dropped. 2.4bpw is *flatter* than Unsloth (IQ2_XXS gate_up x18, Q2_0 down
+x23); 2.6bpw restores our exact down map (Q2_0 x17 + NVFP4 x7) and spends +653 MiB on 15
+tensors, two thirds of it on NVFP4 down_proj for {5,8,11,17,18,19}.
+
+Active bytes/token: ours 2.8107, Ora 2.4 2.7245, Ora 2.6 2.8111. Their 0.72 GB of disk saving
+buys 3.1% of the token because only 8/128 experts are read; 67% of the token is in tensors
+they never touched. Applying our attention plan to their allocation gives 1.995 GB/token
+(measured by re-running the census with changed formats, not projected).
+
+Format coverage: 2.4bpw is a drop-in (13 types, all in 	ype_layout and all with a shader).
+2.6bpw needs IQ1_M on blk.0-2 gate_up - no kernel, and the gate_up dispatch has a _ =>
+catch-all to IQ2_S, so those tensors would be silently misread rather than rejected.
+
+Parent is banded: experts 0-19 NVFP4 4.50 bpw, 20-23 MXFP8 8.25, everything else BF16/F32.
+ggml type 40 (36 B / 64 weights, fp8_e4m3 scales) is bit-compatible with ModelOpt NVFP4
+block-16, so those tensors can be copied with zero quantization error; the extra per-expert
+.scale Ora ships only on its NVFP4 tensors carries the parent's global amax factor.
+
+Docs: docs/ora-allocation.md. Raw: results/raw/ora/. Scripts: scripts/ora-gguf-inspect.py,
+scripts/ora-compare.py. Next gate: the falsifiable one - measure per-layer down_proj KL at
+Q2_0 and check the ranking reproduces their NVFP4 set with layer 9 first. Needs GPU (PPL job
+running), so queued.
+
+## 2026-12-03 - PTQ build: B +3.39%, C +5.30% fail; Bn 1.989 +1.78% and An 2.116 +0.85% pass; no sub-1.9 build passes
+
+CPU only, llama.cpp 1.1.0-dev b12810 (build/b12810-cpu-quant). No GPU binary, no cargo build.
+
+Built by tensor-level splice, not one llama-quantize call: this build cannot COPY per tensor
+(COPY is a base type, base COPY ignores overrides), matches --tensor-type by substring,
+refuses F32->F16, and has no NVFP4 output type. scripts/gguf_splice.py extracts the 120
+attention matmuls + output.weight into a 0.82 GB subset, quantizes that with the existing
+imatrix (74 s), and splices it back with the 144 loop-control tensors cast F32->F16 in the
+writer; experts are copied bit-identically (sha256-verified on Q2_0, NVFP4, IQ2_S, IQ2_XS,
+token_embd and a norm: 7/7 identical).
+
+4K PPL, fixtures/prompt-32k.txt, -c 4096 --chunks 1 -t 2 (one 4096-token window; the 4K
+fixture is only 3828 tokens and perplexity refuses it). Baseline 9.1612.
+
+  route                 GB/token   4K PPL   delta    gate
+  F16 loop only           2.641    9.1656   +0.05%   PASS
+  An  attn IQ4_XS         2.116    9.2392   +0.85%   PASS
+  Bn  attn IQ3_S          1.989    9.3245   +1.78%   PASS
+  A   attn IQ4_XS+head    2.047    9.3972   +2.58%   fail
+  B   attn IQ3_S+head     1.921    9.4716   +3.39%   fail
+  Cn  attn IQ3_XXS        1.919    9.4884   +3.57%   fail
+  C   attn IQ3_XXS+head   1.850    9.6470   +5.30%   fail
+  Bn + top-6              1.759    9.4270   +2.90%   fail
+  An + top-6              1.886    9.4245   +2.87%   fail
+
+Decomposition: head 4.25->3.06 costs +1.64% alone (H, 2.572 GB); attention 7.26->3.21 costs
++3.57% alone (Cn); both +5.30%, so the two are additive. The head is the worst buy in the
+budget: 0.069 GB for 1.64%. top-6 is not additive and runs the wrong way: +1.10% at IQ3_S
+attention, +2.01% at IQ4_XS attention. Every sub-1.9 build fails; the passing frontier is
+Bn 1.989 (89 MB over) and the cheap passing build is An 2.116.
+
+Engine: IQ4_XS and IQ3_XXS GEMV are already present (iq3xxs_gemv.spv, prefill_gemm_iq3xxs);
+IQ3_S (GGUF type 21) is not and would be needed for Bn's extra 0.127 GB. Loop-control F16
+needs a loader + F16 GEMV (read_f32 requires F32). Dense-FFN F16 is blocked in llama.cpp by
+binary_op f32/f16 and is left F32.
+
+32K PPL is not measurable here: llama-perplexity allocates n_ctx x 201,024 x 4 B for logits =
+26.3 GB at 32K (+8.47 GB weights +0.9 GB KV = ~36 GB). It aborts 7 s in with 0xC0000409.
+8K was attempted (6.6 GB logits) and also died at 521 s with a co-tenant holding 6 GB. The
+smallest stock context that works on 16 GB is 4K. A 32K PPL needs a per-token NLL loop.
+
+Docs: docs/ptq-build.md. Raw: results/raw/ptq-build/ (ppl.tsv, ppl-*-*.log, census-*.json,
+splice-verify.txt). Models: models/inkling-ptq{B,C,Bn,Cn,An,A,H,F16}.gguf (gitignored).
+
+## Overnight (Dec 3-4) - spec exactness: the 4-row two-pass is bit-exact; the check harness was reversing the conv history; 97/256 remains from a 1e-5 residual [M]
+
+Pass 458.4 -> 299.3 ms after replacing the fused split-K rows4 attention with an exact
+4-query two-pass family (`attn_scores4`/`attn_stats4`/`attn_vsum4`/`attn_vsum4_reduce`):
+same per-row dot order, four rows per K/V decode, per-row causal sentinel at q0+t,
+per-row rel bias and tau, per-row sink.
+
+A/B on the same layer-0 buffers (`INKLING_SPEC_ATTN_AB`): the 4-row kernel's row 0 vs
+the m=1 two-pass, **max_abs 0.000e0, cos 1.000000000**. The kernel is bit-identical; the
+visit-0 stage diff shows dnorm, dq, dk, dv, dkc, dvr, dqc, drc, dsink all 0.00e0.
+
+The residual dattn 6.2e-6..1.05e-5 was traced to the QA harness, not the engine:
+`SpecHist::snapshot` stores the 3 conv-history slots reversed (slot 2 -> row 0 ...
+slot 0 -> row 2) while `restore` copied the stack forward, so the m=1 reference rows
+0..2 ran with a reversed 3-tap conv history (dkc/0 3.65, dvr/0 1.94; row 3, which does
+not read the history, was 0.00e0). `restore` is now the inverse of `snapshot`; dkc/dvr
+are 0.00e0 and dattn is 1e-5.
+
+The 1e-5 still flips MoE routes downstream: the 64-pass gate is **97/256 argmax
+mismatches** and logits max_abs ~10. Next test: the cached q4 K/V block at q0..q0+3
+(the one input not compared) or the batch append. Pass p50 **299.3 ms**; at 4
+tokens/pass that is 13.4 tok/s, below the m=1 14.6 - spec is not the 50 path until the
+pass is ~78 ms.
+
+Raw: results/raw/spec-verify/exact4.log, exact4b.log, ab2.log, stage6.log..stage9.log.
+
+## Overnight (Dec 3-4) - 50 path: AM is closed; the open KV lever is the union sweep [M/P]
+
+`docs/attn-matching.md` is a closed negative (AM 3-8x worse than pq88w at equal union;
+do not re-run). Cross-pass KV sharing halves the KV (4.66 -> 2.35 GB) but costs +6.26%
+PPL (gate +3%), and q8/q5 precision recovers <5% of the gap: the later passes read the
+wrong content, so bits cannot fix it.
+
+The still-open lever is per-query selection at a larger union. pq88w+tail measures
+4.41% output error at 11.34% union (3.07% for the per-query arm), and the KV read at
+11.34% is 0.581 GB vs 4.66 GB dense. The 5.5% point failed the 16K QA (20/30 vs dense
+24/30); the union was never swept. Launched `scripts/sel-qa-sweep.ps1`: same-seed 16K
+QA at dense, sel-frac 0.08/0.11/0.15/0.22 (q16d1, budget 32, seed 0x9e3779b97f4a7c15).
+
+Corrections from `results/raw/am-overnight/report.md` (source/arithmetic only):
+- The engine's dense global KV read is **5.12 GB** (160 B/key container: 80 K + 80 V
+  planes), not the 4.66 GB llama.cpp 144 B/key figure. The 4.66 in the older docs is
+  the other container.
+- "2.4 GB at 5% union" is wrong by 9.4x; 5% of 5.12 GB is 0.256 GB. The measured
+  anchors are 0.581 GB at 11.34% and **1.067 GB at 20.84% union** (pq88w+tail,
+  2.580% mean error, `docs/refinekv-port.md:190`) - the latter was never QA'd and is
+  the sanctioned retry (closure permits <=30% union).
+- The q4 block wastes 8 B/key on padding that no reader touches; a packed 72 B cell
+  is **-0.517 GB/token, bit-exact by construction**, but needs the append + five
+  readers changed in one commit (`docs/attn-bytes-audit.md:367-376,454-462`).
+- Slots 11/17 are already shared across passes in the Rust engine
+  (`prefill-chain.rs:2493`); that halves footprint, not read.
+
+
+## Overnight (Dec 3-4) - barrier audit: 1,915 m=1 / 2,995 m=4, but only 0.25 ms/token of provable deletions [M/A]
+
+Source enumeration reproduces the measured counts exactly (m=1 1,960 attempted - 45 elided =
+1,915; m=4 3,040 - 45 = 2,995) and the measured dispatch/copy counts. Largest m=4 group is
+experts x4 rows = 1,536 (50.5%); attention is only 72 because SWA uses the one-barrier
+attn_window. Provable, no-new-memory deletions: 44 hist-copy_post (m=1), 24 ctrl pair-down,
+144 experts moe_tmp rows 0-2 (m=4); redundant only under a rename: 1,008-1,152 expert
+barriers. At 3.7 us/barrier that is 0.25 ms/token (m=1) and 0.62 ms/pass (m=4); the
+0.89 ms/240 ctrl claim is an [A] projection, later measured at ~1 ms (78->77, +/-1).
+The spec pass's binding term is the four sequential expert reads, not barriers, so the
+expert union is sequenced before any barrier patch, and none of it is cashable until G1.
+Raw: results/raw/bar-overnight/report.md.
+
+## Overnight (Dec 3-4) - m=1 token decomposed to 68.22 ms; the 104 row-tiled GEMMs are 8.56 ms (12.7%) at 6.6 GB/s [M]
+
+The additive same-window table now sums to the measured token (67-68 ms): attention 24.76,
+dense/loop 20.42, **FFN control j=3 (96 of the 104) 8.56**, experts 6.84, router/lookup/gather
+5.12, head 2.02, copies 0.27, fills 0.23. The 104 read 58.98 MB/token (0.7% of bytes) but at
+6.6 GB/s instead of 140: the excess is ~8.2 ms. 96 are the four j=3 ctrl matrices
+(ctrl_down_cur/down_msg/gain/forget) and 8 are dynk/dynv; all use prefill_gemm's 128-row x
+64-token tile, so at m=1 only one 32-thread token group is active and most of the grid is zero.
+
+The fast removal (INKLING_FAST_FFNCTRL=1, f32_gemv) saves the 8 ms but scores 8/10 vs 10/10:
+it changes the accumulation order and the model is route-chaotic. The bit-exact P3 sequential
+GEMV is 312/312 exact and 10/10 but 71-72 ms vs 67 - its dependent FADD chain is slower than
+the waste it removes. The open fix is therefore a 32-lane GEMV that mirrors prefill_gemm's
+per-row partial-sum order exactly, not any GEMV. Raw: results/raw/m1-residue/report.md.
+
+## Overnight (Dec 3-4) - pass-2 skip fails QA 4/10; the third core pass is load-bearing [M]
+
+Added INKLING_SKIP_PASS2=1 (skip visits with pass==2 in record_token's visit loop) and ran the
+16K q16d1 QA at the fixed seed. Result **4/10** (k01,k02,k04,k05,k09,k10), vs dense 10/10 on the
+same seed/bin. The loop's third core pass is not redundant; full pass elimination is closed.
+Raw: results/raw/pass2-skip/s1.log (score in s1.score? see log). The 25%-visit/25%-global-KV
+saving is not available by deletion.
+
+## Overnight (Dec 3-4) - the two big speed wins were single-seed rejections; 3-seed retest launched [M/P]
+
+The fused one-pass attention (-4.6 ms) was rejected at 16K QA 7/10 and the fast FFN-control
+path (-8 ms) at 8/10, each on one seed. Those are not statistical verdicts. The dense 3-seed
+baseline is 24/30 (10,7,7), so the correct test is the same 3-seed aggregate. Launched
+scripts/ffnctrl-qa3.ps1 (fast ctrl, 3 seeds) and then --fused (3 seeds). If either is
+within 2 of dense, it is a quality-green landing worth 8.0/4.6 ms - the largest no-prefill
+speed wins available.
+## Overnight (Dec 3-4) - research sweep: Zyte/Scrapy Cloud wired; 200 metadata + 13 full texts; KVQuant pre-RoPE per-channel is the missing KV method [M/A]
+
+Zyte MCP added via `opencode mcp add zyte --global --url https://mcp.zyte.com/v1/mcp`; auth
+works, org 1066898 (useZapi false, useScrapycloud true). The free unit is Scrapy Cloud
+project 887203 "Maki", empty; the MCP can run spiders but not deploy. Built `scraper/`
+(Scrapy 2.20): `papers` (arXiv/S2/HF/GitHub, score-ranked) and `fulltext` (arXiv HTML/abs).
+Tested locally: 5 items from arXiv, 2 full texts (KVQuant, ExpertFlow), 13 full texts total.
+
+The methodology sweep (`docs/methodology-sweep.md`) finds the KV failure mode: our 3-bit RTN
+quantizes the post-RoPE key block with one scale per 32 values, and KVQuant (2401.18079) shows
+per-channel magnitude structure is destroyed by RoPE - it quantizes Keys per-channel *before*
+RoPE and Values per-token. KIVI (2402.02750) is the same structure at 2-bit. That is the
+missing method behind our 12.2% 3-bit error, not the bit width. Ranked next: (1) offline
+per-channel pre-RoPE 3-bit error on the 16K dump (CPU), (2) DuoAttention head classification
+(CPU), (3) Quest page-level top-k QA, (4) visit-aware expert pinning, (5) the running 3-seed
+fast-control/fused retest. Raw: results/raw/research/.
+## Overnight (Dec 3-4) - CORRECTION: the KV literature is measured and closed on our cache [M]
+
+Ran the already-ported analyzer (`attn-ports.rs`) on the real 16K layer-5 dump:
+- KIVI/KVQuant per-channel Keys: q3 joint 15.9% vs q4 8.1% (only 3-6% relative gain); q2
+  outliers+asym K-only 7.72% at 51 B, but the joint with V q4 is 11.0% at 117 B (vs 8.1% at
+  144) - a 19% byte cut for a 35% relative error increase, worse than the selector's 4.4%
+  that already failed QA 20/30. Per-channel KV is closed.
+- Quest page min/max top-k: 40.8% at 25% pages (page 16/32/64, f16) - the 128-dim bound is
+  too loose. Closed.
+- DuoAttention/Razor head split: 21/24 heads carry >=52% remote mass (docs/razor-prescreen).
+  Closed.
+The model's q4 cache is the quality floor; the only exact KV cut left is the 72 B cell
+(-0.517 GB, bit-exact). The 50 path is now weights (An -0.69 GB), the 72 B cell, the
+single-seed QA retests (fast ctrl 8.0 ms, fused 4.6 ms), visit-aware expert pinning, and
+the dense/loop plateau (20.42 -> 11.5 ms). Raw: results/raw/attn-ports/kv2.log, quest.log.
+## Overnight (Dec 3-4) - 3-seed retest: fused attention confirmed negative; fast control at the -2 boundary [M]
+
+`scripts/speed-qa3.ps1`, q16d1, fixed seeds, dense baseline 24/30 (10,7,7):
+- fast FFN-control (`INKLING_FAST_FFNCTRL=1`): 8/10, 8/10, 6/10 = **22/30**, -2 vs dense.
+  At the repo's "within 2" tolerance but below the per-run 10/10 gate; stays opt-in.
+- fused one-pass attention (`--fused`): 7/10, 7/10, (third running) = <=22/30; the two
+  measured seeds reproduce the single-seed drop, so the fused path is confirmed negative,
+  not noise.
+The 500K token with the fast control is the next measurement (expected ~69 ms if the 8 ms
+holds). Raw: results/raw/speed-qa3/.
+## Overnight (Dec 3-4) - first same-window speed win: fast FFN-control 57 ms vs 66 ms, +16% tok/s [M]
+
+500K srv30, 5.10 bank, 64 tokens, temp 0, back-to-back:
+- dense control: 64-66 ms p50 = 14.5-14.9 tok/s
+- INKLING_FAST_FFNCTRL=1: 56-59 ms p50 = 16.2-16.7 tok/s
+- delta -9 ms (+16% tok/s), matching the audit's 8.5 ms; the earlier 76-78 ms dense row was
+  a different machine window (drift), which is why the same-window pair is the claim.
+QA at 3 seeds: 22/30 vs dense 24/30 (-2), below the per-run 10/10 gate, so the fast path
+stays opt-in (`INKLING_FAST_FFNCTRL=1`), not the default. The fused attention is confirmed
+dead at 20/30. This is the first measured tok/s increase of the project (13.0 -> 16.5 at
+the same bank). Raw: results/raw/speed-500k/, results/raw/speed-qa3/.
+## Overnight (Dec 3-4) - V-only top-union measured: the mean passes, the exact arm tail does not [M]
+
+`attn-refine` PHASE=eval, 128K dump, FGRID 0.30..0.63:
+- exact top-f, f=0.30: union 51.40%, out_err **0.930%**, cos 0.99988, p99 **13.31**, worst 52.91.
+  Mean passes the 1.5% gate; p99/worst fail the tail gate by 2.7x/6.6x. Exact top-f alone is
+  not a candidate.
+- pq88w + chunk-100 V, f=0.30: union 50.76%, out_err **0.709%**, cos 0.99996, p99 2.876,
+  worst 4.549 - passes the tail gate. Bytes (72 + 72*0.508) B/key = 3.48 GB with the 72 B cell.
+  K stays full, so the score path is bit-exact; only V is selected.
+The open question is speed, not quality: the 50% density gather measures ~105 GB/s vs the
+dense 241 GB/s, so reading half the V bytes at half the rate may be a wash. The subagent
+reports and the 50%-density gather benchmark decide it. Raw: results/raw/refine/exact-high.*.
+## Overnight (Dec 3-4) - llm.asm read: the GPU engine does not port; SiLU fusion is the exact win [M/A]
+
+Subagent read the kernels (not the README), HEAD cb3d23c. The GPU engine is SM86 SASS with
+Ampere-specific tricks (I2FP magic-float, HMMA/SMEM swizzle, cbid/QMD) and does not port to
+RDNA2/Vulkan. Transferable, ranked:
+1. K-split GEMV with a documented 5-shuffle/4-way reduction tree (kernels_q4k_sm86.asm:527-611;
+   1.59x on 4096x12288, loses 6.4% on 12288x4096). It targets our FFN-control 8.56 ms at
+   6.6 GB/s. Our fast path already measures ~0.62 ms/token but changes the accumulation order
+   (3-seed QA 22/30 vs 24/30); whether the reference serial chain can be reproduced by a tree
+   is the open question, not the speed.
+2. SiLU fused into the gate/up GEMV epilogue (k_matvec_swiglu_q4_k, 807 vs 741 GB/s). We run
+   situ_rows.comp as a separate dispatch: 320 removable barriers, -0.3..-1.2 ms, bit-exactable.
+3. Bucket-by-expert grouped prefill: prefill only, 0 ms on decode.
+4. Affine block format: low confidence, evidence only.
+Caveat: all repo performance numbers are short-context (<=512 prefill) and several are
+self-comparisons. Raw: results/raw/llm-asm/report.md.
+## Overnight (Dec 3-4) - 50%-density gather measured: 223.5 GB/s, the V-union is a real win [M]
+
+`attn-sparse gather --keys 500000` sweep (interleaved 160 B rows, sorted order):
+u=1.00 2.14 ms 299.7 GB/s; u=0.50 **1.43 ms 223.5 GB/s**; u=0.25 0.83 ms 193.6; u=0.11
+0.42 ms 173.5 (L2-resident, 72 MB < 96 MB IC); u=0.05 0.12 ms 265.8 (cache artifact).
+The 50% row (320 MB per visit, above the Infinity Cache) is a real DRAM rate. For the V-only
+union (K full 320 MB at ~299 + V half 160 MB at ~223): 1.07 + 0.72 = 1.79 ms/visit vs 2.14
+dense, -0.35 ms/visit x 8 = **-2.8 ms/token**. This supersedes the "50% may be a wash"
+assumption in docs/methodology-sweep-2.md. Raw: results/raw/v-union/gather-sweep.log.
+## Overnight (Dec 3-4) - correction: V-union exact arm is p99 6.93/worst 10.29; net speed 0.8-2.2 ms [M/P]
+
+The CSV is the authority (results/raw/refine/exact-high.csv): `exact,none,f=0.300` is
+out_err **0.956%**, cos 0.999873, p90 2.610, p99 **6.928**, worst **10.291** at union 50.71%.
+The 13.31/52.91 in the compact log was the `exact+sink` row, not the candidate. The tail gate
+(p99<=5, worst<=8) still fails, so exact top-u is out; the quality candidate remains
+pq88w+chunk-100 V at 50.76% (0.709 / 2.876 / 4.549, passes).
+Net speed per the V-union report (`results/raw/v-union/report.md`): **0.8-2.2 ms/token** with
+the f16 score plane (0.8 with f32), -0.9 if the cold 50% rate is 145 GB/s; it is 7 ms slower
+than the existing 11% sparse path (which fails QA). The 50 path is not the V-union; it is the
+2-bit attention-aware rotation (OSCAR prototype running).
+## Overnight (Dec 3-4) - spec pass is occupancy-bound: Q6/Q5/Q4 rows4 run 9/64 lanes (14%) [M/A]
+
+Subagent split the 299.3 ms pass: attention 110.5, experts 30.2, head 7.5, pre <=32, control
+12 [P], and 107.1 ms unattributed (o/post/router/mix/copies/1,878 copies/2,995 barriers). The
+consumer-removal arms do not close (no-post/no-ffnpost are slower than full).
+The pass is not bytes/ALU-bound: 13.64 GB and 238 GFLOP in 299.3 ms = 45.6 GB/s (14% of peak)
+and 0.80 TFLOP/s (7%); it is 3,560 dispatches at 84 us vs 2,912 at 26 us at m=1. The rows4
+Q6/Q5/Q4 GEMVs use `for (b = tid; b < 9; b += 64)` - 9 of 64 lanes - so 4 rows cost 4x time
+for 1x bytes. Q8 is the only dense kernel with full lanes. Exactness is not the cost: the
+two-pass is 8.19 GB vs fused 5.33 GB, only +9-12 ms; the rest of the 110.5 ms is kernel shape
+(75.6 vs 240 GB/s at m=1).
+Floor: exact **85-100 ms**, realistic 90-100; 80 is below the measured-rate floors. At 100 ms,
+A=0.46 gives 14.6 tok/s (break-even with m=1); 40-50 tok/s needs A=2.2-3.0 and <=70-80 ms.
+First experiment: switch Attn4::dispatch to the fused split-K behind an env flag, add an
+A_ATTNS mask, run --spec-run 8 full/no-attn/no-SWA. Raw: results/raw/spec-kernel/report.md.
+## Overnight (Dec 3-4) - CPU cold-expert offload: capped at +0.5-1.1 ms; the measured marginal pin (-1.4 ms) is the real win [M/A]
+
+Subagent arithmetic: the decode is a strict serial recurrence, so cold experts cannot overlap
+with attention/dense; the only window is inside one FFN (107-164 us/visit), and the prize is
+the PCIe gather (2.4-3.9 ms). A CPU/PCIe split gives 65.5 -> 62.5-63.5 ms (15.75-16.0 tok/s,
++3.1-4.8%); pure offload is a regression below 12.6 GB/s; the router on CPU is +1.4 ms and all
+experts on CPU +70 ms. int8 requant is exact for every format (own block scale); the risk is
+summation order (the repo already measured a pure order change at 22/30 vs 24/30).
+The important finding: the **measured marginal pin cuts cold from 27.3 to 9.95 MB/token
+(-1.4 ms, identical answer ids) and has not landed**. After it the CPU track is worth only
+0.5-1.1 ms. The handoff must be a vkCmdWaitEvents in one submission (a naive per-visit
+submit+wait costs 1.4 ms plus a 3.9 ms/visit drain). Raw: results/raw/cpu-offload/report.md.
+## Overnight (Dec 3-4) - V-union is a tie at the cold 50.8% rate; the pin is the real (small) win [M]
+
+V-union correction (results/raw/v-union/report.md, gather-508.log): the cold 50.8% read is
+**1.98 ms / 325.1 MB = 164.5 GB/s** (one index per visit, 8 different sets, 3.4x the 96 MB IC).
+The 1.43 ms / 223.5 GB/s row is the repeated-index warm case and is not the token loop.
+At 164.5 GB/s the scheme is a **tie**: 20.30 vs 20.32 ms with the f16 score plane; +1.4 ms with
+f32; K-dense + V-11 is 14.86 ms (-5.4), and the existing pq-sparse 11% path is ~9-11 ms (but
+fails QA). Bytes with the f16 score plane are **3.87 GB**, not 3.49 (the selector is omitted).
+Exact+tail (the quality candidate) is still unmeasured; projection p99 ~2.5 / worst ~3.9 [P].
+The V-union is a quality option, not the 50 path.
+
+Pin (same window, 500K srv30, 64 tok, temp 0): sampled plan **64/64 ms, 15.0 tok/s, cold
+11.12 MB/tok**; old plan **64/66 ms, 14.6-14.9, cold 26.60 MB/tok**. -1 to -1.4 ms, matching
+docs/expert-pin.md 4 (-1.75 raw, ~-1.4 clean, zero-KL ids). The sampled plan is the better
+--plan for the 500K serve path; the 16K QA with it is running to confirm the placement is
+quality-neutral.
+## Overnight (Dec 3-4) - pin landed: QA 10/10, default fixture is the sampled plan; best token 57 ms / 16.7 tok/s [M]
+
+The sampled marginal pin is now the default `fixtures/serve-500k-expert-plan.txt` (the old plan
+is kept as `serve-500k-expert-plan-old.txt` for A/B). 16K q16d1 QA at the fixed seed with the
+sampled plan: **10/10**, identical to dense - the pin is placement-only and quality-neutral.
+Same-window 500K, 64 tok, temp 0:
+- dense + sampled pin: 64/64 ms = 15.0 tok/s, cold 11.12 MB/tok
+- dense + old pin:     64/66 ms = 14.6-14.9, cold 26.60 MB/tok
+- fast control + sampled pin: **57 ms = 16.7 tok/s**, cold 13.32 MB/tok
+  (fast + old was 56-59; the pin's ~1 ms is inside the fast-path noise)
+Best measured token is now 57 ms / 16.7 tok/s at the default 5.10 bank. Raw:
+results/raw/pin-500k/. The 50 path is still the 2-bit KV probe (running).
+## Overnight (Dec 3-4) - 2-bit KV measured at its scalar bound: closed; OSCAR basis is worse than plain [M]
+
+`results/raw/oscar/` (360 s, CPU) reproduces the Rust numbers exactly: q4 8.139% / cos
+0.996622, q2 blk32 35.065% / 0.937909; the rotation fold and round-trip are exact to 2.6e-14.
+The OSCAR basis **increases** per-coordinate kurtosis (K 6.55 vs plain 5.84, WHT 2.88): it
+diagonalizes the query-weighted key covariance but does not whiten it (lambda max/min 1.8e4,
+top-1 share 0.485), so the 2-bit scalar quantizer sees a worse marginal distribution. Results:
+- K q2 coord+OSCAR 16.83% vs plain 12.43% vs WHT 12.04%; k_score_diag 0.623 vs 0.474.
+- V q2 coord+WHT 11.56%, V-PCA 11.91%, OSCAR not for V.
+- Joint best: q2 coord+WHT both 19.39% at 64 B; mixed K m=64/V m=96 17.00% at 104 B;
+  q4 8.139% at 144 B.
+- Oracle scalar bound: K LUT 11.67%, V LUT+WHT 10.60%; joint >=15-17%.
+The quality budget is ~0.7-1% (the pq selector at 4.4% failed QA 20/30), so 2-bit scalar KV is
+closed on this model. A vector codebook is the only remaining 2-bit shape (the WHT already
+decorrelates, so the gain is small); the real path past the q4 floor is **KV-QAT** (train the
+cache tolerance into the model) or an architecture with linear-attention prefix layers.
+## Overnight (Dec 3-4) - An loader: bytes win, not a speed win (0..-5 ms, central -1.4) [M/A]
+
+Tensor map from both GGUF headers: An differs in 120 IQ4_XS attention mats
+(`blk.*.attn_{q,k,v,output,gate}`, store 0.560 -> 0.331 GB, **1.1868 -> 0.6618 GB/token**)
+and 144 F16 loop-control mats (`blk.6..17.loop_*_ctrl_{down,gain,forget}`,
+**0.3397 -> 0.1699 GB/token**). IQ4_XS needs **no repack** (136 B = 34 u32; the head already
+uploads the GGUF bytes verbatim). `attn_output` is k=3072, so it needs its own GEMV variant
+(the head kernel hardcodes xs[2304]; `iq4xs_gemv.comp` is silently wrong for 12 blocks).
+Control is barrier-bound, so F16 buys ~0.5 ms, not 1.2.
+Honest delta: bytes -0.695 GB/token (2.811 -> 2.116) measured; **token time 0 to -5 ms,
+central -1.4**, because the IQ4_XS kernel measures 111 GB/s on the head vs ~211 GB/s for the
+Q8/Q6 GEMVs it replaces. The durable wins are the passing quality/byte point and 0.23 GB less
+VRAM. A 500K re-prefill is mandatory (~150 min); a 16K An prefill is 75 s and must not be
+graded on q16d1/srv30 (stale KV). Smallest patch ~150 LOC + 2 shaders. Raw:
+results/raw/an-loader/report.md.
+## Overnight (Dec 3-4) - CORRECTION: OSCAR final numbers after the probe fixes; V mixed 3-bit is the one green cell [M]
+
+Commit `ea1a003` captured the probe's pre-fix run (double un-rotation; a clip that made the
+2-bit code partly exact). Final numbers (results/raw/oscar/report.md, oscar.csv, 256 s,
+deterministic; the harness reproduces the Rust cells exactly):
+- q4 blk32 8.139% / 144 B; 2-bit blk32 35.065% / 80 B; +WHT 26.789%; +OSCAR 33.287%.
+- 2-bit per-channel fit: 18.225% at 64 B; +WHT **17.473%** (best 2-bit).
+- OSCAR K + V-PCA 25.365%; OSCAR is +24.3% rel vs WHT at equal bytes. The basis concentrates
+  (K kurtosis 6.55 vs WHT 2.88; lambda top-1 48.5%); at uniform bits the eigenbasis aligns
+  q-energy with k-energy and is the worst orthogonal basis. Verdict unchanged: no engine change.
+- Best mixed (2+2 planes) 11.622% at 104 B; q4's 8.139% at 144 B is still the best point.
+- **One green cell: V mixed 2+2 planes on top-64 coords = 48.06 B, 5.770% / cos 0.997506,
+  p90 12.22, p99 19.01, worst 31.03, vs V q4 6.153% / 72 B, p99 12.68, worst 15.82.** The
+  mean is 0.38 points better at 2/3 the bytes, but the tail is worse; the joint with K q4
+  (72 + 48 = 120 B, -0.85 GB) is **not measured**. That is the next gate: joint mean/p90/p99/
+  worst vs the q4 joint (8.139 / p99 21.37 / worst 42.99). V is key-localised (top-1 key 73%
+  of the 2-bit error energy), so a per-key precision plane, not a rotation, is the shape.
+## Overnight (Dec 3-4) - QAT verdict: uniform 2-bit closed as PTQ; V-only writer and hot/cold split are the credible paths [M/A/P]
+
+`results/raw/kv-qat/report.md` (CPU-only):
+1. Uniform 2-bit scalar is at the rate-distortion frontier (oracle K 11.67%, V 10.60%,
+   joint 15.8-17.0% at 64-104 B vs q4 8.14% at 144); the QA tolerance is ~1%, so no
+   rotation/clip/allocation/vector codebook closes it. Closed as PTQ.
+2. Smallest credible QAT: **V-only**, K q4 exact, a per-head learned V-writer map folded into
+   W_v + straight-through 2-bit. 104-112 B/key (-1.5..-1.8 GB), P 0.25-0.35, 2-4 CPU-days.
+3. Cheapest high-upside: **hot/cold split**, exact q4 for the top 2-10% of keys by attention
+   mass, 2-bit tail. 66-72 B/key (-2.8..-2.9 GB), P 0.20, 1-2 CPU-days. Error concentration:
+   top key 52.6%, top 8 70.1% of the q2 output error energy.
+4. Fallback: 3-bit K+V writer QAT, P 0.25, 3-5 engineer-days + 1 GPU-day. Uniform 2-bit K+V is
+   1-2 months, P 0.10-0.15 - do not start.
+Non-claims: no cache has passed QA; P are judgements; 500K quality not measured; even the best
+2.9 GB cut is 6-12 ms (~22 tok/s), not 50. The 50 still needs the weight/barrier terms.
+## Overnight (Dec 3-4) - dense/loop 20.4 ms is 49% byte floor, not occupancy; exact pool 1.8-2.5 ms [M/A]
+
+`results/raw/dense-loop/report.md`: 20.42 = weight bytes 10.07 (1.416 GB at 140.6 GB/s) +
+non-weight kernels 2.18 + barriers 3.30 (892 x 3.7 us) + launch/exposed latency 4.87 [P].
+The earlier 1.64 GB / 80 GB/s basis double-counted loop control (3 passes vs 24 visits) and
+included j=3 (owned by the 8.56 row) plus the router; the true rate is 69.4 GB/s and the floor
+is 10.07 ms. The GEMVs measure 136 GB/s (q) and 142 (whole read) against the 140.6 cold stream,
+so the 9-of-64-lane Q6_K defect and the 4.3-wave Q8 launch cost slots, not bandwidth - the
+isolated 2.4x collapses to 2.9% in-token. Occupancy is a dead end here. Barrier merges are
+exhausted (0.25 ms; 68 of 1,675 deletable). Every remaining lever is a fusion, and dispatch
+merges have never caused a QA loss (the control scratch was 0 differ / QA 10/10): exact fusions
+1.83-2.51 ms (fused post chain 0.20-2.3, append fold 0.38, small folds 0.94, ctrl add 0.15,
+hist barrier 0.16); the 3.0 ms dense remap is order-changing and QA-blocked.
+This removes the "9 ms dense/loop plateau" from the 50 path: the quality-green exact pool is
+~2 ms, not 9.
+## Overnight (Dec 3-4) - KV gates all fail on the tail: V-mixed joint, hot/cold, V q2 scalar [M]
+
+Three measured gates (q4 joint reference 8.139% / p99 21.37 / worst 42.99):
+- **V 3-bit joint** (results/raw/v3-joint): K q4 + V mixed 2+2 planes m=32/48/64 =
+  8.770/8.162/**7.753%** at 112/116/120 B with p99 27.86/26.07/**25.59** and worst
+  54.24/53.81/**52.05**. The mean beats q4 at 120 B (7.753 vs 8.139) but p99/worst fail by
+  1.2x. Key-plane variants (coord m=32, p=1/2%) are 8.58/8.53 mean, p99 25.1, worst 48.9 -
+  same tail failure.
+- **Hot/cold split** (results/raw/hotcold): cold-only 17.40 / p99 53.59; static h=2/5/10% =
+  13.37/12.14/10.93 mean, p99 47.1/47.1/41.7, worst ~105 (all) - nowhere near q4 parity. The
+  error concentration does not translate into a buildable hot set.
+- **V-writer** (results/raw/vwriter, in progress): the scalar V q2 baselines are 11.55 native,
+  10.59 WHT, 10.49 V-PCA at 32 B; the linear-map fit crashed on a KeyError and is being fixed.
+  A map must beat V q4 6.153% to matter; the gap is large.
+Conclusion: no PTQ/selection KV cut below 144 B passes the q4 tail gate on this dump. The 50
+path is now QAT-only (V-writer map, or the 2-4 day full writer QAT) or a model change.
+## Overnight (Dec 3-4) - V 3-bit joint: the worst is a K artifact; a 49.8 B V is mean/p99-neutral [M]
+
+`results/raw/v3-joint/report.md`: K q4 + V mixed m=64 (120 B) is mean **7.753%** (pass, -0.387
+vs q4), p99 25.590 (fail +4.2), worst 52.052 (fail +9.1). The decisive diagnostic: K q4 +
+**V exact** gives **44.930 at the same (62,11)**, already above the q4 joint's 42.990 - q4 V
+passes only because its 11.2% error *cancels* K's 44.9% there (cos -0.174). A more accurate V
+makes the joint worse (positive correlation +0.243), so no V improvement can meet that worst.
+The held-out odd/even both fail, so it is not query noise.
+The measured follow-up: a matched Lloyd-Max residual codebook + sparse per-key plane at
+**49.8 B** (K q4 + V 49.8 = 121.8 B) gives mean **7.042**, p99 **21.363** (neutral, +0.011),
+worst 45.619 (only 0.69 above the V-exact floor). The dump worst gate is unattainable with
+K q4; the 16K QA is the real gate. Bytes 144 -> 121.8 = **-0.71 GB/token**; the score path
+stays bit-exact (K, attn_scores, softmax, bias untouched); the V container changes (separate
+~50 B stride, new append + vsum/fused/window readers, one o_rot @ R per output row).
+Next: build the V-49.8 B container and run the 16K QA 3 seeds.
+## Overnight (Dec 3-4) - hot/cold: the oracle passes, every static shape fails; the error is query-localized [M]
+
+`results/raw/hotcold/report.md` (held-out odd tokens; q4 control 8.118 / p99 20.02 / worst 40.49):
+- **oracle q4-hot h=2%**: 65.7 B, 7.608 / p99 21.24 / worst 40.93 - passes the q4 constants.
+- **oracle h=5%**: 68.1 B, 7.487 / 19.52 / 40.98 - robust pass.
+- static-werr h=5/20/50/70%: 11.734/9.308/8.415/8.232 mean, p99 42.98/36.32/27.26/25.88,
+  worst 105.3/51.4/50.7/43.9 - all fail; only h=90% (136 B) passes, i.e. q4 with an 8 B
+  discount.
+Why: the error is query-localized. Static h=5 covers p50 83.5% but **p10 1.4%** of the
+per-(query,head) cold-V error; the oracle covers p10 97.9%. Exact f16 hot rows at h=20 still
+give p99 35.99/worst 51.93 - the tail is the keys the static list misses. Concentration is
+stronger than the brief: top-1 72.8%, top-8 86.1%, top-32 92.0% of the error energy. A
+per-query hot set would need q4+q2 for all keys = 208 B, worse than q4, so the oracle is an
+upper bound, not a byte plan.
+**Correction to `1c54295`**: the "hot/cold best 9.57/36.3/104.8" row was the all-96-queries
+selection/eval; the held-out odd value is 10.932/41.74/104.76. The new 58-row CSV supersedes.
+Next: the V-writer map with an attention-weighted loss (top-32 keys 92% of the error); the
+oracle says the quality is reachable at ~68 B if the relevance can be captured without a
+per-query index.
+## Overnight (Dec 3-4) - V 2-bit decoder beats V q4 on the mean at 32 B; joint tail is the K artifact [M]
+
+`results/raw/vwriter/` (1546 s, CPU; q4/q2 controls reproduce 6.153/29.132):
+- **V q2 dec-mix + cd WHT: 5.973% at 32.06 B** vs the engine's V q4 **6.153% at 72 B**.
+  Native 5.790 but unstable (odd 8.22 / even 3.36); WHT is stable (odd 7.07 / even 4.88).
+  This is a **-40 B/key V cut**, -1.5 GB/token at 500K, with a *better* V mean.
+- Joint K q4 + V 2-bit WHT: mean **7.973%** (pass vs 8.139), p99 **29.51** (fail vs 21.37),
+  worst **45.18** (fail vs 42.99). The V-exact joint floor is 44.93, so the worst is the K
+  artifact: q4 V's 11.2% error cancels K at (62,11); a better V exposes it. Native joint:
+  7.882 / 38.47 / 48.91.
+- Per-head V error is uneven (kv1 12.6, kv3 11.6 vs kv5 3.0, kv7 2.1) - a per-head bit
+  allocation could shave the tail.
+Next: the attention-weighted fit (running) and the 16K QA of the V-2-bit/49.8 B candidates.
+The bytes: K 72 + V 32 = 104 B/key -> the KV read 5.12 -> 3.58 GB (-1.54 GB).
+## Overnight (Dec 3-4) - V-49.8 B container builds and reproduces the probe; post-hoc q4 conversion is a regression [M]
+
+The build subagent's engine work (serve-500k.rs +303, prefill-chain.rs +55, six attn_*_v3 shaders,
+v3-test/v3-convert bins) compiles clean (`cargo build --release`, 24 s). `v3-test` now reproduces
+the probe after the harness fix: q4 control restored; exact-fit/f16 V container **JOINT mean
+7.0435% / cos 0.9964591 / p90 13.748 / p99 21.370 / worst 45.578 (62,11)** vs the probe
+7.042 / 21.363 / 45.619; V-only 4.822%; fold gate cos 1.0, max|d| 2.28e-4.
+Caveat (from v3-convert.rs): a **post-hoc** conversion of the existing q4 checkpoint measures
+9.9564 / p99 23.035 / worst 43.964 - a regression. The 7.042 arm needs the pre-quantisation f32
+V written by the v3 append kernel at prefill time. So the 16K QA must run on a fresh v3 prefill,
+not the q16d1 q4 conversion (9.956). The worst gate still fails at the V-exact floor (K artifact);
+the QA is the real gate.
+## Overnight (Dec 3-4) - combined best 56-57 ms / 17.0 tok/s; V 2.5-bit alloc 40 B PASSES the q4 dump gate [M]
+
+Combined build (fast control + sampled pin, default 5.10 bank): **56-57 ms p50 = 16.94-17.07
+tok/s**, cold 13.32 MB/tok (results/raw/best/combined.*). This supersedes the 16.7 row.
+V-writer final (results/raw/vwriter/, CPU; the server restart killed the agent after try6):
+- **V alloc 33233222 = 2.5 bit/head, 40.06 B**: V-only 3.304% (vs V q4 6.153 at 72 B);
+  joint K q4 + V alloc (held-out odd) **6.831 / p90 14.41 / p99 20.80 / worst 41.30**
+  vs the q4 gate **8.139 / 21.37 / 42.99** - **PASSES**. Bytes K 72 + V 40 = 112 B/key,
+  **-1.02 GB/token**.
+- V 3-bit weighted, 48 B: joint (odd) 6.261 / 19.39? / p99 20.32 / worst 41.30 - also passes,
+  -0.77 GB.
+- V 2-bit 32 B (dec-mix+cd): V-only 5.973 (better than q4 V) but joint p99 29.5/worst 45.2
+  fails; the 2-bit arms are not gate-passing.
+This is the first KV cut that passes the full dump gate on the held-out split. The engine
+container for the 2.5-bit alloc is the next build; the v3 48 B container is built and
+reproduces 7.0435 but its QA prefill wiring died with the server restart and must be redone.
+External research (HF Unsloth Inkling-2-Mini discussion, 2026-11-21): a 16 GB RTX 4090 Laptop
+writes **34 -> 16.9 tok/s at 499K** (IQ3_XXS, 15 layers in RAM, no draft); a 2x3090 vLLM
+recipe does **333 tok/s at 512K** with DSpark k=7 (13.7 ms/step, 4.8 tok/step); the 10 GB
+RTX 3080 Project Maya does 28.5 tok/s output (short context). Our 17.0 at 500K is at the
+4090-laptop frontier; 50 at 500K is not published on consumer hardware and needs the spec
+pass (~4 tok/step at <=96 ms), not the m=1 bytes.
+## Dec 3 - bug test found 2 real artifact bugs; 214-source sweep; v3 16K prefill done [M]
+
+**Bug 1 (timing artifact):** an early-EOS answer broke before `dec_wall` was set, so the
+row reported `decode_s 0.000, tok_s inf`. Any latency average over QA files with early
+stops was therefore wrong (scores were unaffected). Fixed in serve-500k: set `dec_wall`
+on the EOS path and emit `tok_s 0` when there is no decode. Verified on the stored
+q16d1/seed 0x9e37... run: k03 is now `43 tok, 2.87 s, 14.66 tok/s`, and all 10 JSONL
+rows parse (`results/raw/bugfix/`, `results/raw/serve-500k/run.jsonl`).
+**Bug 2 (same line):** `"tok_s":inf` is invalid JSON; the scorer crashed on the
+engine's own `.jsonl`. Stored scores came from `.md`, so 24/30 still stands; re-scoring
+that seed's `.md` reproduces 7/10 exactly.
+
+**Side result:** the same seed, default bank, **two-pass** scores **10/10**; the
+stored `-fused` arm scores 7/10. The fused-attention quality regression is real.
+**Build:** a full serve-500k codegen hit `rustc-LLVM ERROR: out of memory`
+(STATUS_STACK_BUFFER_OVERRUN) under memory pressure; rebuild after the v3 prefill
+finished took 18 s. Same pressure family as the OpenCode restart; `opencode service
+status` itself stack-overflows (0xC00000FD) and must be avoided.
+
+**v3 16K prefill:** completed 74.5 s, 24 capture slots + 44-slot checkpoint,
+ring-boundary cos=1.000000000 (`results/raw/v3-build/prefill-v3-16k.log`). The f32
+capture is on disk; the 16K v3 QA is the next engine step.
+
+**Sweep 3:** 214 new distinct arXiv sources (25 queries, deduped against 272), raw in
+`results/raw/research/sweep3.jsonl`, ranked in `docs/methodology-sweep-3.md`. Port
+order: PAT pack-forward-merge (fixes the 299 ms/45.6 GB/s k=4 pass), CommVQ
+RoPE-commutative VQ (K map algebra), HARP learned butterfly rotation (2-bit basis),
+SpecMoEOff (expert-batch shape), E8-QAT (K writer fallback). Six queries hit 429.
+
+**50 arithmetic (unchanged, now explicit):** current 8.70 GB/token / 57 ms = 153 GB/s
+= 47.7%. 50 tok/s = 20 ms: needs 5.45 GB at 85%. K32+V32 = 6.14 GB = 22.6 ms at 85%
+(44 tok/s), 40 ms at today's 47.7% (25 tok/s). The m=1 dense loop alone is 20.4 ms, so
+**m=1 cannot reach 50**; 50 requires the 4-token pass at <=80 ms with ~3.0 accepted
+(measured 299 ms, A=0.46) or 48 B/key total at 85%.
+
+**iGPU:** the 7.82 GB heap is the same 16 GB DDR4 exposed through the UHD 630, at
+~45 GB/s, not free capacity. Only credible use is draft-on-iGPU (Dovetail/APEX
+overlap), not KV storage.
+## Dec 3 - K 2-bit basis probe: closed at the bound; sparse QA sweep is the only 50 lever [M]
+
+CPU probe on the 16K dump (V exact, so this isolates K), block-32 RTN:
+K q4 native 4.338% mean / p99 20.00 / worst 44.93; K q4 WHT 2.840 / 13.44 / 25.65;
+K 2-bit native 16.959 / 68.01 / 108.30; K 2-bit WHT best 12.441 / 55.84 / 130.54;
+K 2-bit PCA 14.839; K 2-bit OSCAR 20.269 (worse); K 3-bit qwPCA 6.870 / 28.58 / 56.67.
+The 2-bit scalar oracle was 11.67%, so WHT 12.44% is at the bound: no linear/orthogonal
+basis closes K 2-bit. K stays 72 B; only writer-QAT could move it. V-only shrink
+(72 -> 40 B) is -1.14 GB, ~21 tok/s at today's rate.
+
+Therefore the 50 path is sparse selection: 5.12 GB KV read -> 5.12*frac. At frac 0.22
+that is 1.13 GB; with dense 1.5 + experts 0.92 + head 0.25 the token is ~3.8 GB, which is
+40 tok/s at today's 153 GB/s and ~50 at 60%. The 3-seed 16K QA at 8/11/15/22% is running
+now (results/raw/sel-qa-sweep/); the docs say the QA gate was never swept.
+Raw: results/raw/kwriter/kwriter_basis.json, scripts/kwriter_probe.py.
+## Overnight Dec 3-4 - the equation, the card, and the three open terms [M]
+
+`tok/s = 320 GB/s * efficiency / bytes`. Last same-window measured token: **56-57 ms /
+17.0 tok/s at 8.70 GB/token** = 152.6 GB/s = 47.7% (results/raw/best/combined.*). The plan's
+sustained row is 78 ms / 12.8 and its cool row 67 / 14.45 at 8.35 GB; the spread is machine
+state, not code (plan-50 "Rules this night forced" 6). At 57 ms the largest term is **KV
+5.12 GB (attention ~24.5 ms)**, then **weights 2.811 GB (20.8 ms at the 135 GB/s cold
+ceiling)**, FFN control ~12, experts ~10.4, barriers ~7.1, dense ~11.9. 50 tok/s = 20 ms =
+**3.8 GB at 60%**, or the verify route: 1.9 GB/token at 140 GB/s = 13.4 ms before overhead,
+needs a <=52 ms k=4 pass at 2.59 tok/pass.
+
+Card: no `.gpu-owner-*` markers; one live job, the 16K sel sweep (f008 at the check), with the
+500K f022 speed run queued behind it. The 20-question 500K product QA at the 0.055 frac
+(0.581 GB read) is queued behind that - it is the real sparse gate, because the 16K failures
+were a forced-window regime mismatch (plan-50 "The sparse quality gate is
+context-dependent").
+
+Three CPU-only subagents launched on the plan's open largest terms: verify-pass exactness
+(206 argmax mismatches), PTQ routes B/C (2.811 -> 1.887 GB), and the cold weight-path MLP
+probe (135 -> >=170 GB/s). Closed items not re-run: score plane (fused QA 7-8/10), m=1
+residue, AM (negative), WHT (6/10), head list (exactness bound), P3 GEMV (slower).
+## Overnight (cont.) - v3 16K container is engine-valid and committed [M]
+
+The V-container agent returned. `v3-16k` is a 24-slot sparse-V container (819 keys/head,
+48 B rows, 40.4 MB total) built from the f32 pre-quant capture, not from q4.
+- V exact-fit on the dump: **7.0435 / p99 21.370 / worst 45.578** vs q4 **8.1395 / 21.374 /
+  42.991**; written V vs f32 capture **0.15506** (exact-fit 0.1543; post-hoc q4 encode
+  0.18842, the 9.956 arm). Prefill 74.47 s warm, 44-slot checkpoint, SWA ring PASS.
+- Engine `--v3` loads 197.54 MB in 0.7 s and runs finite: logits nan=0/200058, argmax=11.
+  Three GPU bugs fixed: append dispatched with the q4 flat grid (device lost), SWA key list
+  treated as absolute instead of ring-slot, in-kernel sparse plane produced NaNs (now a
+  separate v3_plane.comp after vsum). `--fused` is redirected to two-pass for v3.
+- Committed 2f2fc58 (source + report + test log + 24 .v3 slots; not the 230 MB f32 captures).
+- 3-seed 16K QA is queued after the 500K chain (scripts/qa-v3-16k.ps1, gate >=9/10 per seed).
+
+Size honesty: at the 5% union the container stores only 819 keys/head, so the 48 B row saves
+~0.23 GB at 500K (~1.5 ms at 153 GB/s), not the dense 5.12 GB row cut. The decisive gate
+remains the 500K selector QA at 0.055; a 500K v3 prefill (~150 min) is not queued until that
+passes and the union needs to grow.
+## Overnight (cont.) - PTQ routes B/C measured: both fail the +3% PPL gate; next is F16 control + An [M]
+
+Route bytes rebuilt from the donor GGUFs and matched to the census 32/32 fields to the byte:
+B = **1.921 GB** (claimed 1.887), C = **1.919 GB** (claimed 1.890). The +30 MB is 27.4 MB of
+attention norms/clips/convs/rel/sink vectors at 9.06 bpw that `ptq-2026` priced at ~3.4/3.0.
+
+Gates: 4K PPL **B +3.39%, C +5.30% (+3.57% head-untouched)** against +3% - both fail. 32K is
+unmeasurable here (26.3 GB logits buffer); 16K QA never reached. Engine load: B **0/120**
+attention matmuls (IQ3_S absent from type_layout/load_quant_mat/dense_mat/shaders), C **48/120**
+(q/k IQ2_S is expert-path only, output IQ3_S); both need a new head kernel.
+
+Smallest patch that is worth it: **F16 control GEMV** - one `f16_gemv.comp` (template
+`bf16_gemv.comp`), arms in `dense_mat` (serve-500k.rs:2203/2214), `load_quant_mat` and
+`MatGpu::new` (prefill-chain.rs:990/1039), `TYPE_F16` in prefill_gemm.comp. **0.170 GB,
++0.05% PPL [M]**.
+
+The only measured sub-1.9 GB arm inside +3% is **An+top-6: 1.886 GB, +2.87%** (An alone
+IQ4_XS 2.116 GB, +0.85%, ~1 day of wiring). Kill B (same bytes, new format, new head kernel,
+fails harder). Full byte table and kernel map: docs/ptq-routes-bc.md, scripts/ptq_routes.py,
+results/raw/ptq-routes/.
+## Overnight - sparse 22% union passes the fixed-seed 16K gate: 9/10 [M]
+
+Full 5-arm sweep at the fixed seed (results/raw/sel-qa-sweep/): dense **10/10**, f008 **8/10**,
+f011 **7/10**, f015 **8/10**, **f022 9/10** (only k10 summary fails; k01-k09 all pass).
+The script's `--gate 10` labels 9/10 FAIL; the plan's gate is **>=9/10**, so f022 passes. This
+is the **first QA-green sparse arm**: union 22% -> KV read 5.12 -> ~1.13 GB, and the 16K p50
+is 65 ms (selector overhead at small KV; dense 58), so the win is 500K-only.
+
+The plan's "sparse quality CLOSED" was the 0.11 3-seed run (20/30); the 0.22 arm was never
+swept. This supersedes it for 0.22 only.
+
+Running now: 500K f022 speed on srv30 with fast control (the first 500K token on a QA-green
+sparse arm). Queued behind it: the disjoint fit dump and the 500K product QA at 0.055
+(0.581 GB read). If 0.055 fails at 500K, the fallback is the 0.22 product QA, which the 16K
+gate now supports.
+## Overnight - sparse 22% at 500K is speed-negative: 82 ms / 11.8 tok/s vs 57 dense [M]
+
+srv30, fast control, default bank, 3 questions x 64: **p50 82 ms, p95 84, 11.80 tok/s**;
+sel setup 2.4 s (4 fit-cache hits), frac 0.22. The 16K QA of the same arm is 9/10, but the
+arm does not pay for itself: the clean dense token is 56-57 ms, so the selector adds ~25 ms.
+
+This corrects the plan's 07:35 ledger: that "-15 ms" sparse row was against a contended
+99 ms dense; the clean comparison reverses it. The plan's stage-1 kernel measured 0.78 ms/visit
+read + 4.4 ms scan = 11.1 ms attention; the engine path is 3-4x that, so the gap is the
+wiring/kernel, not the bytes. Note the log still prints the full dense score plane
+(`scores 48.0 MB, blocks 1954, chunks 62`) with the selector on, which is consistent with the
+selector running on top of a full dense score pass - zero read saving. Inspecting that path
+next; sparse is not the 50 lever until it actually skips the dense score read.
+
+Raw: results/raw/sel-500k/f022.* (exit 0 in 51.4 s; 2932 dispatch / 1671 barrier per token,
+vs dense 2912 / 1675).
+## Overnight - verify-pass exactness root-caused: SWA kernel reassociation, 97 not 206 [M]
+
+The exactness agent replayed the logs. First divergence is **visit 0, layer 0 (SWA)**: every input
+buffer is bit-identical (`dnorm/dq/dk/dv/dkc/dvr/dqc/drc/dsink = 0.00e0`) and the only non-zero
+is `dattn 6.2e-6..1.05e-5`. The m=1 reference runs the two-pass `Attn2` window kernel; the m=4
+pass runs `attn_window` (online softmax, 16-lane dot). Pure fp reassociation, same 1024-key set.
+The q4 KV quantiser then turns 1e-7 into one nibble step, and the top-8 router is the second
+discrete step: 10.38 max_abs / cos 0.9486 at pass 1, first argmax flip pass 2 row 3 at pos 500022.
+
+Corrections: the pass is **97 mismatches, not 206** (206 was pre-Tp4; only 1 precedes the first
+emit mismatch); the `A/B row0 max_abs 0` in 201a20f is a **self-comparison** (li==0 dispatches
+the global Attn2, which is None for SWA, so it compares the buffer to itself).
+
+Patch **B (unify)** is the recommendation: make the m=1 SWA decode also use `attn_window` -
+exact by chunk-boundary invariance, **0 ms on the pass, -120 dispatches on the token**, but it
+re-freezes the m=1 baseline (needs 64-id + 3-seed QA). Patch A (four row-aligned planes) is
+bit-exact too but **+120 dispatches, +3..10 ms**, the wrong direction. The pass is
+dispatch-bound at **84.1 us/dispatch**; 52 ms at 3,560 dispatches needs 14.6 us. The exact global
+two-pass is **143.5 ms faster** than the exact arm (299.3 -> ~155.8), so the "+9-12 ms
+exactness premium" in spec-kernel/report.md is contradicted.
+
+Gate: `--spec-exact 256` -> 0/256 rows, plus the fixed A/B at layer 0 and 5 -> 0.000e0.
+Raw: docs/spec-exactness.md, results/raw/spec-exactness/.
+## Overnight - weight-path cold ceiling broken: 308 GB/s cold, R4 1198 row-GB/s, real 68 B block 250 [M]
+
+The 144-cell cold matrix ran (results/raw/wpath/matrix.csv, run.log, control.log, depgather.log).
+**Best cold rate 308.4 GB/s** (S2_B64_T512_R1, +81.4% vs the 170 gate); **best R4 row service
+1198.3 row-GB/s** (S1_B32_T128_R4, cold 299.6); **real 68 B block layout with the codebook gather:
+S1_BLK_T128_R4 = 249.9 GB/s cold, 999.7 row-GB/s**. 116/144 cells pass 170. The contiguous
+control reads 304.6 GB/s cold.
+
+The recorded 135-141.4 GB/s "cold ceiling" was a **kernel-shape artifact**, not the card:
+S1/B32/T128 with 4 shared rows reaches 250-300. Implication for the equation: the 2.811 GB
+weight read is **11.2 ms at 250**, not 20.8; at R=4 it is ~0.70 GB/token, ~2.8 ms/token. The
+verify pass's weight term stops being the wall; the KV (1.17 GB/token at R=4) and dispatches
+remain. m=1 also gains: 2.811 GB at 250 = 11.2 ms, token 57 -> ~47 ms (~21 tok/s) before any
+KV change.
+
+Next: C is building a real-layout R4 FFN bench (actual 68 B expert bytes + gather, gate
+R4 >=200 GB/s, outputs equal R=1), then engine integration. In parallel the card is running
+the fresh 500K prefill `srv31` (the 4/10 dense quality gate needs a current-generation
+checkpoint before any speed claim).
+## Overnight - two hard facts: the verify pass is worktree-only, and 500K dense QA is 4/10 [M]
+
+1. **Main cannot run the verify pass.** `rust-engine/src/bin/serve-500k.rs` on main has no
+`SpecScratch`, `--spec-check`, `--spec-exact`, or `record_visit_spec`; the entire k=4 path lives
+in the `C:\Users\kiash\inkling-500k-wt\spec` worktree (spec-verify d945c69) plus A's patch B
+(built there at O2, target-sub-a2, 17.5 s). The plan's "verify pass implemented" is a worktree
+property, not a main property. I applied A's H1 SWA-unify hunk to main and reverted it: without
+the spec path it only changes the m=1 baseline, unvalidated. A merge/rebase onto main (v3 window
+ef6829d, F16 2aebba7, bug fix 8a7ed31) is assigned; the gates must run on the merged binary.
+
+2. **500K dense QA is 4/10** (srv30, 10Q gate, fixed seed): n01-03 pass, p01-03/num01/r01/s01
+fail; the answers loop and corrupt names ("DoDolokhov", "bolbolbol"). The 16K gate is 10/10, so
+the 16K gate is not a 500K proxy. Per the pre-stated rule the arm is invalid, not a quality
+datum; the sel arm was stopped. A fresh 500K prefill `srv31` is running now (current engine,
+v2 prefill, ~110-150 min) to separate a stale/pre-fix checkpoint from a model/KV limit. The
+500K 20-question dense QA on srv31 is the next gate.
+
+The probe breakthrough stands: the weight path is 250-308 GB/s cold at the right shape, not
+135; that is the 50 speed path once quality is settled.

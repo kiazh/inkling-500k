@@ -1,0 +1,65 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500125, decode 64 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.7 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 3 s
+  bank: 8 / 24 layers, host store 0.81 GB, 5 s
+  bank: 12 / 24 layers, host store 1.51 GB, 7 s
+  bank: 16 / 24 layers, host store 2.07 GB, 9 s
+  bank: 20 / 24 layers, host store 3.16 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 13 s
+  bank ready: 4.00 GB host store written, 13 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 16.0 s, allocated 13.11 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500125, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 7.3 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  sel L5: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L11: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L17: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L23: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel setup 2.4 s (4 fit cache hits), frac 0.22 lambda 1.4
+  allocated 13.27 GB total; host store 4.00 GB; device-local ~9.27 GB
+
+== q1/3 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: ALARM 8 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 23 tok: TTFT 2038 ms, first answer tok 371
+  decode 10/64: 80.6 ms, rec 1.6 ms, 11.67 tok/s mean, cold 38.5 MB/tok
+  decode 42/64: 82.5 ms, rec 1.5 ms, 11.73 tok/s mean, cold 22.3 MB/tok
+  decode 63/64: 82.0 ms, rec 1.6 ms, 11.73 tok/s mean, cold 17.2 MB/tok
+  answer 64 tok (63 decode after the first) in 5.37 s = 11.73 tok/s; p50 82 ms p95 84 ms
+  commands/token: dispatch 2932 barrier 1671 (skipped empty 45) copy 89
+  cache: hits 32813 misses 595 evictions 46 cold 1495.23 MB (16.99 MB/tok)
+  cache (answer path, 65 forwards): hits 24792 misses 168 evictions 46 cold 422.68 MB (6.50 MB/tok, hit 99.33%)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 34 tok: TTFT 2900 ms, first answer tok 371
+  decode 31/64: 81.4 ms, rec 1.5 ms, 11.86 tok/s mean, cold 13.2 MB/tok
+  decode 63/64: 83.6 ms, rec 1.5 ms, 11.84 tok/s mean, cold 10.2 MB/tok
+  answer 64 tok (63 decode after the first) in 5.32 s = 11.84 tok/s; p50 82 ms p95 83 ms
+  commands/token: dispatch 2932 barrier 1671 (skipped empty 45) copy 89
+  cache: hits 37240 misses 392 evictions 325 cold 997.65 MB (10.08 MB/tok)
+  cache (answer path, 65 forwards): hits 24814 misses 146 evictions 138 cold 363.29 MB (5.59 MB/tok, hit 99.42%)
+
+== q3/3 q_summary: Summarize the central events of the novel. (26 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 26 tok: TTFT 2237 ms, first answer tok 371
+  decode 7/64: 83.5 ms, rec 1.5 ms, 11.84 tok/s mean, cold 22.0 MB/tok
+  decode 39/64: 81.9 ms, rec 1.6 ms, 11.80 tok/s mean, cold 17.6 MB/tok
+  decode 63/64: 81.4 ms, rec 1.5 ms, 11.81 tok/s mean, cold 15.4 MB/tok
+  answer 64 tok (63 decode after the first) in 5.34 s = 11.80 tok/s; p50 82 ms p95 84 ms
+  commands/token: dispatch 2932 barrier 1671 (skipped empty 45) copy 89
+  cache: hits 34015 misses 545 evictions 537 cold 1397.52 MB (15.36 MB/tok)
+  cache (answer path, 65 forwards): hits 24648 misses 312 evictions 307 cold 793.77 MB (12.21 MB/tok, hit 98.75%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\sel-500k\f022.md

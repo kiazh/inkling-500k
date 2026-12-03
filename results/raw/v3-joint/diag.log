@@ -1,0 +1,24 @@
+q4 joint tail = top 23 of 2304 (t,h) pairs
+K q4 + V exact: mean 4.3383%  tail mean 28.910%  worst 44.930% (t62,h11)
+
+arm                       joint     tail-mean  cos(eK,eV_only): all / tail / rest   white(all)  tail-err-share
+  V q4 (72 B)              8.1395%    29.664%  +0.061 / -0.024 / +0.062        223.1x  0.015
+  V mixed m=64 (48 B)      7.7529%    32.151%  +0.128 / +0.243 / +0.127        164.7x  0.026
+  V m=64 + key p5 (49.8 B)  7.5041%    30.725%  +0.121 / +0.171 / +0.121        159.2x  0.017
+
+per-key concentration at the q4 tail (top 1%): share of the point's V error energy
+  V q4 (72 B)             top-1 key share: median 0.821  p90 0.954  max 0.990
+  V mixed m=64 (48 B)     top-1 key share: median 0.913  p90 0.968  max 0.988
+  V m=64 + key p5 (49.8 B) top-1 key share: median 0.867  p90 0.968  max 0.988
+
+keys carrying the most V error energy at the 10 worst q4 points (V mixed m=64):
+  (t62,h11) q4  42.99%  key     0  w 0.2109  share 0.965  res-norm rank    11 (0.07%)
+  (t61,h11) q4  40.49%  key     0  w 0.1297  share 0.888  res-norm rank    11 (0.07%)
+  (t31,h11) q4  39.50%  key     0  w 0.0829  share 0.550  res-norm rank    11 (0.07%)
+  (t29,h 9) q4  36.96%  key     0  w 0.1109  share 0.968  res-norm rank    11 (0.07%)
+  (t52,h 9) q4  36.01%  key     0  w 0.1932  share 0.831  res-norm rank    11 (0.07%)
+  (t22,h 5) q4  35.26%  key 14504  w 0.2908  share 0.431  res-norm rank 15046 (93.11%)
+  (t43,h 5) q4  34.60%  key 16107  w 0.6526  share 0.913  res-norm rank  3972 (24.58%)
+  (t58,h13) q4  32.28%  key  9979  w 0.3803  share 0.869  res-norm rank  2741 (16.96%)
+  (t38,h11) q4  30.45%  key     0  w 0.1489  share 0.931  res-norm rank    11 (0.07%)
+  (t 9,h13) q4  29.09%  key  4907  w 0.3619  share 0.957  res-norm rank   806 (4.99%)

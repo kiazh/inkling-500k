@@ -11,6 +11,7 @@
 # sel <=25/30 -> off; between -> undecided.
 param(
     [string[]]$Seeds = @('11400714819323198485', '2611923443488327891', '13249961062380153450'),
+    [string]$SelFrac = '',
     [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
@@ -65,6 +66,7 @@ $fitPresent = @(Get-ChildItem $Cache -Filter 'q16d1-16384-L5*.bin' -ErrorAction 
 
 function Run-Arm([string]$seed, [string]$name, [string[]]$extra, [hashtable]$envs) {
     $tag = "s$seed-$name"
+    if ($SelFrac) { $tag = "f$($SelFrac -replace '\.','')-" + $tag }
     $out = Join-Path $Raw "$tag.txt"
     $err = Join-Path $Raw "$tag.err"
     $stdout = Join-Path $Raw "$tag.out"
@@ -113,6 +115,7 @@ $rows = @()
 foreach ($s in $Seeds) {
     $rows += Run-Arm $s 'dense' @() @{}
     $selExtra = @('--sel-gpu', '--sel-fit-cache', $Cache)
+    if ($SelFrac) { $selExtra += @('--sel-frac', $SelFrac) }
     if (-not $fitPresent) { $selExtra += '--sel-refit'; $fitPresent = $true }
     $rows += Run-Arm $s 'sel-ans' $selExtra @{ INKLING_SEL_QDUMP = $Qdump; INKLING_SEL_QDUMP_SKIP = $PrefillSkip }
 }

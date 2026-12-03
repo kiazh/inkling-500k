@@ -1,0 +1,4 @@
+label,mean,cos,p90,p99,worst,worst_t,worst_h,k_bytes,v_bytes,tot,note
+K q4 + V mixed m=32,0.08770,0.9944900,17.19159,27.86115,54.23574,62,11,72.000,40.000,112.000,V base 2b + plane m=32 in V-PCA basis; codes 40.0 B; side/key@500K 0.068 B
+K q4 + V mixed m=48,0.08162,0.9952055,15.81139,26.06908,53.80779,62,11,72.000,44.000,116.000,V base 2b + plane m=48 in V-PCA basis; codes 44.0 B; side/key@500K 0.068 B
+K q4 + V mixed m=64,0.07753,0.9956843,14.83412,25.58978,52.05246,62,11,72.000,48.000,120.000,V base 2b + plane m=64 in V-PCA basis; codes 48.0 B; side/key@500K 0.068 B

@@ -1,0 +1,46 @@
+A models\Inkling-2-Mini-UD-IQ2_XXS.gguf: 744 tensors
+B models\Inkling-2-Mini-Unbound-v3-Q8_0.gguf: 704 tensors
+shared: 704  identical dims: 704  differing: 0
+only in A: 40
+  blk.0.ffn_down_exps.scale
+  blk.0.ffn_gate_up_exps.scale
+  blk.1.ffn_down_exps.scale
+  blk.1.ffn_gate_up_exps.scale
+  blk.10.ffn_down_exps.scale
+  blk.10.ffn_gate_up_exps.scale
+  blk.11.ffn_down_exps.scale
+  blk.11.ffn_gate_up_exps.scale
+  blk.12.ffn_down_exps.scale
+  blk.12.ffn_gate_up_exps.scale
+  blk.13.ffn_down_exps.scale
+  blk.13.ffn_gate_up_exps.scale
+  blk.14.ffn_down_exps.scale
+  blk.14.ffn_gate_up_exps.scale
+  blk.15.ffn_down_exps.scale
+  blk.15.ffn_gate_up_exps.scale
+  blk.16.ffn_down_exps.scale
+  blk.16.ffn_gate_up_exps.scale
+  blk.17.ffn_down_exps.scale
+  blk.17.ffn_gate_up_exps.scale
+  blk.18.ffn_down_exps.scale
+  blk.18.ffn_gate_up_exps.scale
+  blk.19.ffn_down_exps.scale
+  blk.19.ffn_gate_up_exps.scale
+  blk.2.ffn_down_exps.scale
+  blk.2.ffn_gate_up_exps.scale
+  blk.3.ffn_down_exps.scale
+  blk.3.ffn_gate_up_exps.scale
+  blk.4.ffn_down_exps.scale
+  blk.4.ffn_gate_up_exps.scale
+  blk.5.ffn_down_exps.scale
+  blk.5.ffn_gate_up_exps.scale
+  blk.6.ffn_down_exps.scale
+  blk.6.ffn_gate_up_exps.scale
+  blk.7.ffn_down_exps.scale
+  blk.7.ffn_gate_up_exps.scale
+  blk.8.ffn_down_exps.scale
+  blk.8.ffn_gate_up_exps.scale
+  blk.9.ffn_down_exps.scale
+  blk.9.ffn_gate_up_exps.scale
+only in B: 0
+VERDICT: B is a valid higher-precision source for every tensor in A (A adds only the listed extra tensors).

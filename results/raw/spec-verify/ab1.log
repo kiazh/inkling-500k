@@ -1,0 +1,58 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500069, decode 8 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 2.8 s, allocated 4.34 GB
+  bank plan: pin 2.86 GB, tail 26 slots/layer 1.54 GB, host store 4.70 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.68 GB, 2 s
+  bank: 8 / 24 layers, host store 1.37 GB, 4 s
+  bank: 12 / 24 layers, host store 2.21 GB, 6 s
+  bank: 16 / 24 layers, host store 2.86 GB, 8 s
+  bank: 20 / 24 layers, host store 3.79 GB, 10 s
+  bank: 24 / 24 layers, host store 4.70 GB, 12 s
+  bank ready: 4.70 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 14.8 s, allocated 13.50 GB
+  residency: h2d total 3868.44 MB in 1344 calls; device-local 8.53 GB; host-visible 4.97 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500069, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  spec attention: split-K rows4 partials 48.9 MB (245 chunks)
+  spec two-pass4: scores 192.0 MB, spart 1.5 MB, vpart 3.0 MB
+  spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
+  spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 0.1 s
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+  spec: question prefill 23 tok in 1.76 s, start pos 500018, x0 371
+  pass 0 pos 500018 x0 371 check
+  spec attn AB pass 0 layer0 row0: max_abs 0.000e0 cos 0.000000000
+  spec logits pass 1 row 0: vs m=1 max_abs 1.061e1 cos 0.945753400; vs row0 max_abs 0.000e0
+  spec logits pass 1 row 1: vs m=1 max_abs 7.856e0 cos 0.956315904; vs row0 max_abs 1.560e1
+  spec logits pass 1 row 2: vs m=1 max_abs 1.312e1 cos 0.858921447; vs row0 max_abs 2.146e1
+  spec logits pass 1 row 3: vs m=1 max_abs 1.183e1 cos 0.920680406; vs row0 max_abs 2.552e1
+  pass 1 pos 500019 x0 150409 check
+  spec attn AB pass 1 layer0 row0: max_abs 0.000e0 cos 0.000000000
+  SPEC MISMATCH pass 2 row 3: m=4 argmax 171960 vs m=1 150409 (pos 500022)
+  spec logits pass 2 row 0: vs m=1 max_abs 1.021e1 cos 0.960527168; vs row0 max_abs 0.000e0
+  spec logits pass 2 row 1: vs m=1 max_abs 1.063e1 cos 0.922923295; vs row0 max_abs 2.187e1
+  spec logits pass 2 row 2: vs m=1 max_abs 1.282e1 cos 0.921534743; vs row0 max_abs 2.326e1
+  spec logits pass 2 row 3: vs m=1 max_abs 1.458e1 cos 0.944194675; vs row0 max_abs 2.816e1
+== spec check: 2 passes, 2 emitted tokens, 2.00 tok/pass, 1.08 tok/s e2e ==
+  pass GPU submit->idle p50 309.9 ms p95 309.9 ms; record p50 4.1 ms; wall 1.85 s
+  history repair p50 1.06 ms (3 copies/site x 184 sites)
+  last pass commands: dispatch 3560 barrier 2997 copy 1881
+  expert cache/pass: hits 1490 misses 46 evictions 46 cold 205.0 MB (102.5 MB/pass)
+  tokens: [150409, 171960]
+Error: spec-check: 1 mismatch(es) between the m=4 pass and the m=1 reference
