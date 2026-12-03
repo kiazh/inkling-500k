@@ -4026,6 +4026,10 @@ fn tail_slots() -> usize {
         eprintln!("  history repair p50 {:.2} ms (3 copies/site x {} sites)",
             pct(&repair_ms, 0.5), hist.sites.len());
         let np = pass_ms.len().max(1) as f64;
+        eprintln!("  last pass commands: dispatch {} barrier {} copy {}",
+            TOK_DIS.load(std::sync::atomic::Ordering::Relaxed),
+            TOK_BAR.load(std::sync::atomic::Ordering::Relaxed),
+            TOK_COPY.load(std::sync::atomic::Ordering::Relaxed));
         eprintln!("  expert cache/pass: hits {:.0} misses {:.0} evictions {:.0} cold {:.1} MB ({:.1} MB/pass)",
             ctot[0] as f64 / np, ctot[1] as f64 / np, ctot[2] as f64 / np,
             ctot[3] as f64 * 4.0 / 1e6, ctot[3] as f64 * 4.0 / 1e6 / np);
