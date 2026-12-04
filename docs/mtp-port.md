@@ -448,3 +448,104 @@ multiplier, not the pass bandwidth, is the binding term at this state.
    separate; the greedy numbers here are not product numbers.
 4. **0/256** is unchanged RED (36 at 16K, 76 at 500K); no e2e claim.
 
+
+## 11. Exact rejection at T=0.6 on the 554-position fixture: A(8) 1.974, gate RED
+
+Fixture: the 10-question / 552-position 16K fixture, temp 0.6, decode 128,
+`--skip-forced` (the 9 forced end-of-thinking steps excluded), stride 2.  The
+target's T=0.6 distribution `p_i` is the softmax of the dumped per-step logits
+(`results/raw/dflash2-t06-logits`, 1.17 GB); the drafter's `q_i` is the
+teacher-forced MTP chain on the same target prefix (`qNN.qlogits`, 7 rows x
+200058 f32, 2.89 GB, manifest with sha256 in `dflash2-t06-qlog`).  The dump
+reproduced all 10 `qNN.ids` bit-for-bit against `dflash2-taps-t06` (sha256),
+so it is the same trajectory.
+
+Rule: accept draft `x` with `min(1, p(x)/q(x))`; on reject sample the residual
+`max(0, p-q)` and stop the block.  The output law is exactly `p`; the expected
+accepted drafts at slot `i` are `a_i = 1 - TV(p_i, q_i)` and
+`A(k) = 1 + sum_{i<k-1} prod_{j<i} a_j`.  This is the measured estimate [M];
+the residual/conditional terms are exact only under the usual per-slot
+independence, which the prefix conditioning makes an approximation.
+
+| k | A(k) rejection | 95% CI | greedy-draft control (same p) |
+|---:|---:|---|---:|
+| 2 | 1.5082 | [1.4761, 1.5403] | 1.3339 |
+| 3 | 1.7569 | [1.7024, 1.8113] | 1.4856 |
+| 4 | **1.8713** | [1.8024, 1.9402] | 1.5578 |
+| 6 | 1.9563 | [1.8716, 2.0410] | 1.6119 |
+| 8 | **1.9742** | [1.8846, 2.0638] | 1.6282 |
+
+Per-slot acceptance / hazard (1-a) / median a:
+
+| slot | a_i | hazard | median |
+|---:|---:|---:|---:|
+| 0 | 0.5082 | 0.4918 | 0.5205 |
+| 1 | 0.3908 | 0.6092 | 0.2582 |
+| 2 | 0.2972 | 0.7028 | 0.1009 |
+| 3 | 0.2727 | 0.7273 | 0.0705 |
+| 4 | 0.2407 | 0.7593 | 0.0365 |
+| 5 | 0.2386 | 0.7614 | 0.0272 |
+| 6 | 0.2274 | 0.7726 | 0.0334 |
+
+Per-question A(8): 1.903, 1.760, 1.953, 2.148, 1.785, 1.820, 2.294, 1.779,
+2.619, 1.728 (q00-q09); the spread is the same loop-heavy pattern as §10.
+
+**TV check: GREEN.** The exact-rule output pmf vs `p` over the first 100
+distributions is max **5.55e-17**, mean 5.70e-19, and a 100-token empirical
+rejection sample at q00/pos0 has TV **0.0021** (binomial noise ~0.05).
+
+**Gate: RED.** A(8) 1.974 [1.885, 2.064] is far below 3.6.  Slot 0 is the
+best slot (0.508) and slots 2-6 collapse to 0.23-0.30; a perfect slot 0 caps
+A(8) at **2.55**, a perfect tail caps it at **4.56** - both slots 0 and 1-2
+must improve, not one.  Note the shipping graph currently has 3 `ARGMAX` in
+the propose, i.e. greedy drafts; 1.974 is the value **with a T=0.6-sampled
+draft**.  The greedy-draft control is 1.628, so implementing the sampled
+draft is worth +0.35 A by itself.
+
+At the new 9.14 ms draft (§12) the clean pass is `2.44 / 33.9 = 72.0 ms`, so
+50 tok/s needs A=3.60 exactly and A=1.974 gives **27.4 tok/s**.  The cost cut
+did not move the 50 wall: acceptance is now the only binding term.
+
+## 12. Draft cost: Q4_K_M 9.14 ms, 213 dispatches, head-bound
+
+Paired clean screens (same config, greedy, n_max=3, 4.6K):
+
+| draft | file | dur/call | decode | p95 |
+|---|---:|---:|---:|---:|
+| Q8_0 + BF16 fold | 0.47 GB | 20.83 ms | 30.54 tok/s | 81 ms |
+| Q4_K_M | 0.21 GB | **9.14 ms** | **33.90 tok/s** | 72.1 ms |
+
+**Gate `propose <= 10 ms`: GREEN** (9.14), by the Q4 pack, not by a fused
+kernel.  Acceptance was unchanged on the 128-token screen: 75/155, 2.44,
+per-pos (0.712, 0.442, 0.288) vs Q8 (0.692, 0.442, 0.308).
+
+The 11.7 ms gap is **not** the fold bytes (Q8 fold 307 MB -> Q4 86 MB would be
+~1.7 ms at 133 GB/s; the byte floors are 5.63 vs 3.46 ms including the shared
+246 MB head).  Under `GGML_VK_PERF_LOGGER` both drafts run at ~24 ms/call and
+the difference vanishes, so the clean gap is a **VRAM-fit cliff** (7.90 GB
+target + 0.47 GB draft + KV/compute vs 10.2 GB free).  Q4 fits; Q8 streams.
+
+Perf-logger attribution of one steady Q4 propose - **213 dispatches**, 16.57 ms
+serialized (clean wall 9.14), top 3: **shared target head 6.95 ms (42%)**,
+**3 MTP layers 4.12 ms (25%)**, **ARGMAX x3 1.96 ms (12%)**; then attention
+1.75 (11%) and the Markov fold 0.68 (4%).  The fold is only 3 matvecs at
+n_max=3, so the "per-slot fold reads" hypothesis is wrong at this block size;
+the shared 246 MB `iq4_xs` head is the dominant term.  Dispatch overhead is
+only 1.23 us x 213 = 0.26 ms, so a megakernel alone cannot reach 7 ms.
+
+**Path to 7 ms [P]:** two-stage ARGMAX + T=0.6 sampling fused into the fold
+epilogue (1.2 -> 0.2, also implements the sampled draft) + persistent fold
+rows in LDS across the 3 Markov steps (0.7 -> 0.3) + denser layer GEMV
+(-0.5-0.8) = 6.8-7.3 ms.  Head batching with the verify graph (-2, one 7-row
+read) is the stretch to ~5.  The Q8_0 layer kernel is faster than q4_K here
+(1.71 vs 2.43 ms FFN), so a mixed Q8-layer/Q4-fold pack is the next test.
+
+## 13. Next
+
+1. Re-measure §11 with the **Q4_K_M** weights (q4_K dequant of w1/w2 in the
+   probe): the 1.974 is BF16/Q8-fold; the shipping fold is 4.65 bpw.
+2. Fuse the sampling tail and replace the 3 ARGMAX with T=0.6 sampling - it
+   is both the rule implementation and a ~1 ms cut.
+3. Persistent-fold + layer-fusion kernel to 7 ms; then head batching.
+4. Train/distill the Markov head at T=0.6 on the 554 positions; the measured
+   0.49/0.61 first-two-slot hazard is the binding term for 50 tok/s.

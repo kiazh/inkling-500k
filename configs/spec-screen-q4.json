@@ -1,0 +1,18 @@
+{
+  "schema": "inkling-500k/spec-screen/v1",
+  "note": "DSpark draft Q4_K_M cost cut vs the Q8_0 arm. 4K, greedy, n_max=3.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 0,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "spec-dspark3-q4", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q4_K_M.gguf", "--spec-draft-n-max", "3", "-ngld", "99"] }
+  ]
+}

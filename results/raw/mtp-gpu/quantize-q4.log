@@ -1,0 +1,118 @@
+load_backend: loaded RPC backend from C:\Users\kiash\inkling-500k\build\b12810-vulkan\ggml-rpc.dll
+ggml_vulkan: Found 2 Vulkan devices:
+ggml_vulkan: 0 = AMD Radeon RX 6700 (AMD proprietary driver) | uma: 0 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 32768 | int dot: 1 | matrix cores: none
+ggml_vulkan: 1 = Intel(R) UHD Graphics 630 (Intel Corporation) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 32768 | int dot: 0 | matrix cores: none
+load_backend: loaded Vulkan backend from C:\Users\kiash\inkling-500k\build\b12810-vulkan\ggml-vulkan.dll
+load_backend: loaded CPU backend from C:\Users\kiash\inkling-500k\build\b12810-vulkan\ggml-cpu-haswell.dll
+version: 1.1.0-dev (build 12810, commit ca123ba76)
+built with Clang 22.1.8 for Windows x86_64
+llama_quantize: quantizing 'C:\Users\kiash\inkling-500k\models\atomic\dspark-Inkling-2-Mini-Q8_0.gguf' to 'C:\Users\kiash\inkling-500k\models\atomic\dspark-Inkling-2-Mini-Q4_K_M.gguf' as Q4_K_M
+llama_model_loader: loaded meta data with 39 key-value pairs and 58 tensors from C:\Users\kiash\inkling-500k\models\atomic\dspark-Inkling-2-Mini-Q8_0.gguf (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = dflash
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                      general.sampling.temp f32              = 1.000000
+llama_model_loader: - kv   3:                               general.name str              = Hf Source
+llama_model_loader: - kv   4:                         general.size_label str              = 368M
+llama_model_loader: - kv   5:                         dflash.block_count u32              = 3
+llama_model_loader: - kv   6:                      dflash.context_length u32              = 1048576
+llama_model_loader: - kv   7:                    dflash.embedding_length u32              = 2304
+llama_model_loader: - kv   8:                 dflash.feed_forward_length u32              = 9216
+llama_model_loader: - kv   9:                dflash.attention.head_count u32              = 24
+llama_model_loader: - kv  10:             dflash.attention.head_count_kv u32              = 8
+llama_model_loader: - kv  11:                dflash.attention.key_length u32              = 128
+llama_model_loader: - kv  12:              dflash.attention.value_length u32              = 128
+llama_model_loader: - kv  13:                dflash.rope.dimension_count u32              = 128
+llama_model_loader: - kv  14:                      dflash.rope.freq_base f32              = 1000000.000000
+llama_model_loader: - kv  15:    dflash.attention.layer_norm_rms_epsilon f32              = 0.000001
+llama_model_loader: - kv  16:            dflash.attention.sliding_window u32              = 1025
+llama_model_loader: - kv  17:    dflash.attention.sliding_window_pattern arr[bool,3]      = [true, false, true]
+llama_model_loader: - kv  18:             dflash.final_logit_softcapping f32              = 30.000000
+llama_model_loader: - kv  19:                          dflash.block_size u32              = 8
+llama_model_loader: - kv  20:                       dflash.target_layers arr[i32,4]       = [5, 23, 41, 48]
+llama_model_loader: - kv  21:                  dflash.sample_from_anchor bool             = false
+llama_model_loader: - kv  22:                 dflash.has_confidence_head bool             = false
+llama_model_loader: - kv  23:                  dflash.has_markov_context bool             = true
+llama_model_loader: - kv  24:                       tokenizer.ggml.model str              = gpt2
+llama_model_loader: - kv  25:                         tokenizer.ggml.pre str              = inkling2
+llama_model_loader: - kv  26:                      tokenizer.ggml.tokens arr[str,200058]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+llama_model_loader: - kv  27:                  tokenizer.ggml.token_type arr[i32,200058]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+llama_model_loader: - kv  28:                      tokenizer.ggml.merges arr[str,424413]  = ["i n", "e r", "t h", "a n", "o n", "...
+llama_model_loader: - kv  29:                tokenizer.ggml.eos_token_id u32              = 200006
+llama_model_loader: - kv  30:            tokenizer.ggml.padding_token_id u32              = 199999
+llama_model_loader: - kv  31:                tokenizer.ggml.eot_token_id u32              = 200006
+llama_model_loader: - kv  32:               tokenizer.ggml.add_bos_token bool             = false
+llama_model_loader: - kv  33:               tokenizer.ggml.add_eos_token bool             = false
+llama_model_loader: - kv  34:                    tokenizer.chat_template str              = {%- set effort_map = {"none": 0.0, "m...
+llama_model_loader: - kv  35:                tokenizer.ggml.clean_spaces bool             = false
+llama_model_loader: - kv  36:               tokenizer.ggml.mask_token_id u32              = 0
+llama_model_loader: - kv  37:               general.quantization_version u32              = 2
+llama_model_loader: - kv  38:                          general.file_type u32              = 7
+llama_model_loader: - type  f32:   27 tensors
+llama_model_loader: - type q8_0:   27 tensors
+llama_model_loader: - type bf16:    4 tensors
+load_arch_hparams: DFlash extract_layers = [5, 23, 41, 48]
+
+[   1/  58] joint_proj.bias                      - [   768,      1,      1,      1], type =    f32, size = 0.00 MiB
+[   2/  58] joint_proj.weight                    - [  5120,    768,      1,      1], type =   bf16, converting to    q4_K size = 7.50 MiB -> 2.11 MiB
+[   3/  58] markov_ctx_mix.weight                - [     4,      1,      1,      1], type =    f32, size = 0.00 MiB
+[   4/  58] markov_ctx_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[   5/  58] markov_w1.weight                     - [   256, 200058,      1,      1], type =   bf16, converting to    q4_K size = 97.68 MiB -> 27.47 MiB
+[   6/  58] markov_w2.bias                       - [200058,      1,      1,      1], type =    f32, size = 0.76 MiB
+[   7/  58] markov_w2.weight                     - [   256, 200058,      1,      1], type =   bf16, converting to    q4_K size = 97.68 MiB -> 27.47 MiB
+[   8/  58] mask_embd.weight                     - [  2304,      7,      1,      1], type =   bf16, converting to    q4_K size = 0.03 MiB -> 0.01 MiB
+[   9/  58] output_norm.weight                   - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  10/  58] token_embd_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  11/  58] blk.0.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  12/  58] blk.0.attn_k_ctx.weight              - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  13/  58] blk.0.attn_k_ctx_norm.weight         - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  14/  58] blk.0.attn_k_norm.weight             - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  15/  58] blk.0.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  16/  58] blk.0.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, converting to    q4_K size = 7.17 MiB -> 3.80 MiB
+[  17/  58] blk.0.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, converting to    q4_K size = 7.17 MiB -> 3.80 MiB
+[  18/  58] blk.0.attn_q_norm.weight             - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  19/  58] blk.0.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  20/  58] blk.0.attn_v_ctx.weight              - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  21/  58] blk.0.ctx_mix.weight                 - [     4,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  22/  58] blk.0.ctx_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  23/  58] blk.0.ffn_down.weight                - [  9216,   2304,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  24/  58] blk.0.ffn_gate.weight                - [  2304,   9216,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  25/  58] blk.0.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  26/  58] blk.0.ffn_up.weight                  - [  2304,   9216,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  27/  58] blk.1.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  28/  58] blk.1.attn_k_ctx.weight              - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  29/  58] blk.1.attn_k_ctx_norm.weight         - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  30/  58] blk.1.attn_k_norm.weight             - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  31/  58] blk.1.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  32/  58] blk.1.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, converting to    q4_K size = 7.17 MiB -> 3.80 MiB
+[  33/  58] blk.1.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, converting to    q4_K size = 7.17 MiB -> 3.80 MiB
+[  34/  58] blk.1.attn_q_norm.weight             - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  35/  58] blk.1.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  36/  58] blk.1.attn_v_ctx.weight              - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  37/  58] blk.1.ctx_mix.weight                 - [     4,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  38/  58] blk.1.ctx_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  39/  58] blk.1.ffn_down.weight                - [  9216,   2304,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  40/  58] blk.1.ffn_gate.weight                - [  2304,   9216,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  41/  58] blk.1.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  42/  58] blk.1.ffn_up.weight                  - [  2304,   9216,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  43/  58] blk.2.attn_k.weight                  - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  44/  58] blk.2.attn_k_ctx.weight              - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  45/  58] blk.2.attn_k_ctx_norm.weight         - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  46/  58] blk.2.attn_k_norm.weight             - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  47/  58] blk.2.attn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  48/  58] blk.2.attn_output.weight             - [  3072,   2304,      1,      1], type =   q8_0, converting to    q4_K size = 7.17 MiB -> 3.80 MiB
+[  49/  58] blk.2.attn_q.weight                  - [  2304,   3072,      1,      1], type =   q8_0, converting to    q4_K size = 7.17 MiB -> 3.80 MiB
+[  50/  58] blk.2.attn_q_norm.weight             - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  51/  58] blk.2.attn_v.weight                  - [  2304,   1024,      1,      1], type =   q8_0, converting to    q6_K size = 2.39 MiB -> 1.85 MiB
+[  52/  58] blk.2.attn_v_ctx.weight              - [  2304,   1024,      1,      1], type =   q8_0, converting to    q4_K size = 2.39 MiB -> 1.27 MiB
+[  53/  58] blk.2.ctx_mix.weight                 - [     4,      1,      1,      1], type =    f32, size = 0.00 MiB
+[  54/  58] blk.2.ctx_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  55/  58] blk.2.ffn_down.weight                - [  9216,   2304,      1,      1], type =   q8_0, converting to    q6_K size = 21.52 MiB -> 16.61 MiB
+[  56/  58] blk.2.ffn_gate.weight                - [  2304,   9216,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+[  57/  58] blk.2.ffn_norm.weight                - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[  58/  58] blk.2.ffn_up.weight                  - [  2304,   9216,      1,      1], type =   q8_0, converting to    q4_K size = 21.52 MiB -> 11.39 MiB
+llama_model_quantize_impl: model size  =   469.14 MiB (10.6798 BPW)
+llama_model_quantize_impl: quant size  =   204.23 MiB ( 4.6492 BPW)
+
+llama_quantize: quantize time =  6198.89 ms
+llama_quantize:    total time =  6198.89 ms
