@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -2290,6 +2290,127 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    // ---- load-width ladder (docs/ffn-r4.md 25): 1 GiB, 4/8/16 B per lane.
+    if has(&args, "--ladder") {
+        println!();
+        println!("== load-width ladder: 1 GiB contiguous, 256 thr/WG, 4096 WGs");
+        let gb1: u64 = (av(&args, "--ladder-mb", 1024) as u64) << 20;
+        let buf = gpu.create_buffer(gb1, usage, false)?;
+        let nf = (gb1 / 4) as u32;
+        let fpush: u32 = nf;
+        let fgrid = ((nf + 63) / 64, 1, 1);
+        gpu.bind(&p_fill, &[&buf]);
+        let t0 = Instant::now();
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_fill, bytemuck::bytes_of(&fpush), fgrid))?;
+        println!(
+            "filled {:.2} GiB in {:.1} s ({:.0} GB/s stores)",
+            gb1 as f64 / (1u64 << 30) as f64,
+            t0.elapsed().as_secs_f64(),
+            gb1 as f64 / t0.elapsed().as_secs_f64() / 1e9
+        );
+        let out = gpu.create_buffer(4096 * 4 * 8, usage, false)?;
+        let wgs: u32 = 4096;
+        let threads: u32 = 256;
+        let lanes = wgs * threads;
+        println!("{:>6} {:>5} {:>10} {:>10} {:>10} {:>9}", "width", "pair", "median ms", "GB/s", "p10", "p90");
+        let mut res: Vec<(u32, u32, f64)> = Vec::new();
+        for (width, pair, ns) in [(4u32, 1u32, 300u32), (8, 1, 300), (16, 1, 1000), (16, 2, 300)] {
+            let spv = spv_dir.join(format!("ladder_w{width}_p{pair}.spv"));
+            compile_defs(
+                &glslc,
+                &PathBuf::from(r"shaders\ladder.comp"),
+                &spv,
+                &[
+                    "-DWG_THREADS=256".to_string(),
+                    format!("-DWIDTH={width}"),
+                    format!("-DPAIR={pair}"),
+                ],
+                false,
+            )?;
+            let code = std::fs::read(&spv)?;
+            let p = gpu.pipe(&code, 2, 16)?;
+            gpu.bind(&p, &[&buf, &out]);
+            let n = (gb1 / width as u64) as u32;
+            let push = R4Push { n_rows: n, rows_per_expert: lanes * pair, r_stride: 0, n_exp: 0 };
+            let pb = bytemuck::bytes_of(&push);
+            let grid = (wgs, 1, 1);
+            gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, grid))?;
+            gpu.run(|cmd| {
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                for i in 0..ns {
+                    gpu.dispatch(cmd, &p, pb, grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, i + 1);
+                }
+            })?;
+            let ts = gpu.ts_read(ns + 1)?;
+            let mut v: Vec<f64> = (0..ns as usize)
+                .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
+                .collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = v[v.len() / 2];
+            let gb = gb1 as f64 / (med * 1e6);
+            println!(
+                "{:>5}B {:>5} {:>10.3} {:>10.1} {:>10.1} {:>9.1}",
+                width,
+                pair,
+                med,
+                gb,
+                gb1 as f64 / (v[v.len() / 10] * 1e6),
+                gb1 as f64 / (v[v.len() * 9 / 10] * 1e6)
+            );
+            res.push((width, pair, gb));
+        }
+        let w4 = res.iter().find(|r| r.0 == 4).map(|r| r.2).unwrap_or(0.0);
+        let w16 = res.iter().find(|r| r.0 == 16 && r.1 == 1).map(|r| r.2).unwrap_or(0.0);
+        let w16p = res.iter().find(|r| r.0 == 16 && r.1 == 2).map(|r| r.2).unwrap_or(0.0);
+        println!(
+            "  ladder: 4B {w4:.1} -> 16B {w16:.1} ({:.2}x); 16B+pair {w16p:.1}",
+            w16 / w4
+        );
+        println!(
+            "  gate: 16B >= 250 -> {}; else the box is the limit",
+            if w16 >= 250.0 { "load-width-bound" } else { "box-bound" }
+        );
+        return Ok(());
+    }
+
+    // ---- coalesced weight stage on the real bank (docs/ffn-r4.md 25.4)
+    if has(&args, "--gstage") {
+        println!();
+        println!("== staged weight read: iq2xxs_gemv_dyn_smem on the real 68 B bank");
+        let spv = std::fs::read(r"shaders\iq2xxs_gemv_dyn_smem.spv")?;
+        let p = gpu.pipe(&spv, 6, 16)?;
+        gpu.bind(&p, &[&w68, &grid, &signs, &x, &y_r4, &ids_b]);
+        let push = RefPush { n_rows: N_ROWS, n_blocks: N_BLK, rows_per_expert: N_ROWS };
+        let pb = bytemuck::bytes_of(&push);
+        let grid = ((N_ROWS + 55) / 56, n_exp, 1);
+        gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, grid))?;
+        let n_series = av(&args, "--series", 300).min(1023);
+        gpu.run(|cmd| {
+            gpu.ts_reset(cmd);
+            gpu.ts_write(cmd, 0);
+            for i in 0..n_series {
+                gpu.dispatch(cmd, &p, pb, grid);
+                gpu.barrier(cmd);
+                gpu.ts_write(cmd, i + 1);
+            }
+        })?;
+        let ts = gpu.ts_read(n_series + 1)?;
+        let mut v: Vec<f64> = (0..n_series as usize)
+            .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
+            .collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let med = v[v.len() / 2];
+        println!(
+            "  smem GEMV (56 rows/WG, coalesced uvec4 stage): median {med:.3} ms = {:.1} GB/s [p10 {:.1}, p90 {:.1}]",
+            bytes68 as f64 / (med * 1e6),
+            bytes68 as f64 / (v[v.len() / 10] * 1e6),
+            bytes68 as f64 / (v[v.len() * 9 / 10] * 1e6)
+        );
+        return Ok(());
+    }
     let ic_fits = bytes68 < (96u64 << 20);
     let mut out: Vec<Row> = Vec::new();
     println!(

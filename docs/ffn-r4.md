@@ -1097,3 +1097,89 @@ So the m=1 saving from a 250 GB/s pattern would have been **-8.6 ms**, and it is
 **withdrawn**: the weight path is 19.8 ms at this session's ceiling, and the FFN
 term 6.67 ms against 7.51 in the token, i.e. **-0.84 ms** [A]. The bytes are the
 term (2.811 GB), not their order.
+
+---
+
+## 25. The load-shape ladder: the box does 317 GB/s, the GEMV's lane stride is the wall
+
+One job (lock `wall`, 13:19 and 13:22). Raw: `results/raw/ffn-r4/ladder.log`,
+`ladder180.log`, `gstage.log`.
+
+### 25.1 The ladder [M]
+
+1 GiB contiguous buffer, 256 threads/WG, 4096 WGs, grid-stride loop, 1000
+dispatches (300 for the narrow rungs), per-dispatch timestamps:
+
+| width/lane | median ms | GB/s | p10-p90 |
+|---|---:|---:|---:|
+| 4 B | 3.593 | **298.8** | 299.3-298.2 |
+| 8 B | 3.393 | **316.5** | 316.8-316.0 |
+| 16 B | 3.389 | **316.9** | 317.1-316.5 |
+| 16 B x 2 in flight | 3.389 | 316.9 | 317.0-316.4 |
+
+The same ladder on the **180 MB** buffer: 310.8 / 314.3 / 315.4 / 315.4 GB/s.
+Session controls: flush 263-265 GB/s sustained, contiguous stream 181 cold / 277
+hot.
+
+So the box reads **315-317 GB/s = 98-99% of the 320 GB/s peak**, at every load
+width, on 180 MB and on 1 GiB.
+
+### 25.2 The wall is the lane stride, not the width and not the DRAM
+
+| kernel on the same 180.49 MB | GB/s | lane pattern |
+|---|---:|---|
+| contiguous 16 B/lane (ladder) | **315.4** | 32 lanes x 16 B = 512 B contiguous |
+| contiguous 4 B/lane (ladder) | 310.8 | 32 lanes x 4 B = 128 B contiguous |
+| shipped GEMV `shape28`, 2 blocks/thread | **195.9** cold / 185.8 hot | 32 lanes x 136 B, 4.3 KB span |
+| `ffn_r4`/`bank_gather`, 68 B per thread | **141.5** | 32 lanes x 68 B = 2176 B, 17 sectors per load |
+| `ffn_r4s` (x in shared) | 139.3 | same weight read |
+| `iq2xxs_gemv_dyn_smem` (coalesced stage) | **118.4** | uvec4 stage, scalar LDS dequant |
+
+A warp issuing 4 B loads at a 68 B lane stride touches 17 sectors to deliver
+128 B; at a 4 B lane stride it touches one. That single ratio -- 17:1 vs 1:1 --
+is the whole 141 vs 315 gap, and it is also why the width ladder is flat: what
+matters is that **consecutive lanes read consecutive addresses**, not the width
+of each load.
+
+This supersedes 22.4 and 23.1: **141.7 was a thread-mapping ceiling, not the
+session's or the card's.** The earlier "cold<hot inversions" and the 266 GB/s of
+21.3 were all measured with the same 68 B-per-thread mapping.
+
+### 25.3 Thermal is excluded
+
+The cool-down was tested before the ladder: after 10 min of complete GPU idle
+(the card free from 01:46, 179.2 MB read at 02:10) the identical kernel read
+**140.7 GB/s**, unchanged from the pre-idle 141.5 [M, `coolA.log`]; the 64 MB
+point in the same run read 721.6 GB/s (IC-resident). Fourteen hours later, in a
+busy session, the ladder kernel reads 315-317. The 141 was never thermal or
+power: it is the kernel, and it is reproducible at any hour.
+
+### 25.4 The staged GEMV does not pay as written
+
+`iq2xxs_gemv_dyn_smem` (56 rows/WG) stages the block slab with coalesced `uvec4`
+but then dequantises from LDS with 17 scalar loads per thread: **118.4 GB/s**
+[M, `gstage.log`], slower than the direct 68 B read (141.5) and far below the
+shipped kernel (195.9). The stage fixes the global side and moves the cost to the
+LDS/ALU side. A coalesced stage only pays if the dequant also consumes `uvec4`
+from LDS (or if four lanes share a block through shuffles), which is not what
+that kernel does.
+
+### 25.5 What it is worth, and the gate for the fix
+
+| weight path | rate | 2.811 GB | FFN 0.945 GB |
+|---|---:|---:|---:|
+| today (68 B/thread) | 141 | 19.8 ms | 6.67 ms |
+| shipped GEMV shape | 186-196 | 14.4-15.1 | 4.8-5.1 |
+| ladder ceiling | 315 | **8.9 ms** | **3.0 ms** |
+| first target | 250 | 11.2 ms | 3.78 ms |
+
+At 250 the m=1 saving is **-8.6 ms/token** (19.8 -> 11.2 ms); at the full 315 it
+is **-10.9 ms**. [A]
+
+**Gate for the fix:** a GEMV whose weight read is lane-contiguous -- four lanes
+per 68 B block, or a `uvec4`-lane slab stage whose dequant also reads `uvec4`
+from LDS -- must reach **>= 250 GB/s sustained on the real 180.49 MB bank** with
+`diffbits 0` against the shipped kernel. The shipped kernel already gets 195.9
+with two blocks per thread, so the first rung is to keep that mapping and make
+the *block* the lane-contiguous unit (32 lanes covering 8 blocks instead of 32
+scattered blocks).
