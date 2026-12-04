@@ -358,3 +358,93 @@ the exactness gate is still 36 mismatches. The 50 tok/s path is the verify-pass
 kernel + exactness work, not the drafter.
 
 
+
+---
+
+## 10. Full A(k) on the 552 positions (Dec 4, CPU, no card)
+
+Same 10-question / 552-position / stride-2 / skip-forced greedy set as the
+2.5435 k=4 number.  The probe now uses the **vendor pre-folded** `markov_w2`
+from `models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf` (BF16 [200058,256] +
+F32 bias), the HF layers as BF16, and the target head as IQ4_XS; A(4)
+reproduces 2.5435 to **-0.011**, so the fold swap is neutral.  Raw:
+`results/raw/dflash2-taps-think/mtp-k7-q*.log`, `mtp-agg.txt`.
+
+| k | A(k) | 95% CI | cap |
+|---|---:|---|---:|
+| 4 | **2.5326** | [2.4285, 2.6367] | 3 drafts |
+| 6 | **2.9221** | [2.7706, 3.0736] | 5 drafts |
+| 8 | **3.2138** | [3.0168, 3.4107] | 7 drafts |
+
+Prefix histogram (accepted drafts): `[166, 121, 70, 79, 17, 14, 9, 76]`
+(n=552).  The 76 positions that accepted all 7 are the loop answers
+(q04 A8 5.37, q09 6.51); the non-loop questions are 1.82-2.91.
+
+Conditional per-slot hazard `p_j = P(slot j | slots < j matched)`:
+
+| slot j | reach_j | reach_j/n | p_j |
+|---:|---:|---:|---:|
+| 0 | 552 | 1.0000 | **0.6993** |
+| 1 | 386 | 0.6993 | 0.6865 |
+| 2 | 265 | 0.4801 | 0.7358 |
+| 3 | 195 | 0.3533 | 0.5949 |
+| 4 | 116 | 0.2101 | 0.8534 |
+| 5 | 99 | 0.1793 | 0.8586 |
+| 6 | 85 | 0.1540 | 0.8941 |
+
+The k=4 A uses slots 0-2, k=6 slots 0-4, k=8 slots 0-6.  The unconditional
+slot match `q_j` (the earlier "0.70/0.52/0.40") is the prefix reach, not the
+hazard: q0 0.6993, q1 0.4801, q2 0.3533, q3 0.2101, q4 0.1793, q5 0.1540,
+q6 0.1540.  Stub A(4) = **1.4348** (the q04/q09 loops inflate it).
+
+### 10.1 Slot-0 arms
+
+**(a) temp-0.6 sampling / exact rejection.**  The MTP's slot-0 probability of
+the target's greedy token at T=0.6 is **q0 = 0.6848** [M] (mean over 552),
+below the argmax hazard p0 = 0.6993.  With the measured later hazards the
+exact-rejection slot-0 arm gives A(8) **3.168** [P] — a small loss, not a gain.
+A longer first-slot candidate list: recall@1 0.6993, @8 0.8587, @32 0.9167,
+@64 0.9402, @128 0.9565, @256 **0.9692** [M].  The optimistic upper bound
+(tree verify, same later hazards) is A(8) **4.068** at top-256, 4.028 at
+top-128, and **4.166 with a perfect slot-0** — **below the 4.2 gate**.  The
+slot-0 fix alone cannot reach 4.2 because the later hazards cap the tail.
+
+**(b) DFlash 2 slot 0 + MTP slots 1+.**  On q00's first 30 stride-2 positions
+(the same positions), the DFlash 2 slot-0 is 24/30 = 0.80, the MTP hybrid
+gives **A(4) 2.600, A(6) 2.767, A(8) 2.800** [M] [2.266, 3.334], while the
+DFlash 2 alone on those positions is **2.567 / 2.999** and the MTP alone on
+q00 is **3.158 / 3.439**.  The hybrid is **worse than either**: replacing the
+MTP's slot-0 token breaks its Markov state chain (the hybrid p1/p2 fall to
+0.625/0.60 from the MTP's 0.851/0.900).  It is not a viable cheap fix.
+
+**(c) Neither moves the gate.**  A(6)=2.922 and A(8)=3.214; the 95% upper
+bounds 3.074 and 3.411 are below 4.2.  The binding terms are the overall
+drafter (later slots on non-loop text) and the loop-heavy per-question spread,
+not slot 0 alone.  The DFlash 2 control's 2.90/3.40 is q00's **consecutive**
+30 positions; on q00's stride-2 30 the DFlash 2 is 2.567/2.999 [M], so the
+2.90/3.40 is not a like-for-like stride-2 control.
+
+### 10.2 Gate and the 50 arithmetic
+
+Gate stated before the numbers: **A(6) or A(8) >= 4.2** with the target's
+greedy tokens accepted.  **RED**: A(8)=3.214 [3.017, 3.411]; A(6)=2.922
+[2.771, 3.074].  Even a perfect slot-0 candidate list is capped at 4.166.
+
+At the measured A(8)=3.214, the task's 12.8 GB pass at 133 GB/s (96 ms) gives
+**33.5 tok/s**, not 50.  50 tok/s at that pass would need A=4.8 (the vendor
+[L] number), or a 64 ms pass (200 GB/s) at A=3.21.  The acceptance
+multiplier, not the pass bandwidth, is the binding term at this state.
+
+### 10.3 Next
+
+1. **A like-for-like DFlash 2 A(k) on the 552 stride-2 positions.**  The
+   2.90/3.40 control was consecutive q00; the q00 stride-2 sample is
+   2.567/2.999.  This decides whether the MTP is actually behind the 5-layer
+   drafter on the same positions.
+2. **A trained later-slot head (slot 3 especially, p3 0.595; and the non-loop
+   questions 1.8-2.9).**  The slot-0 head is not the only lever; a tree/verify
+   candidate list at slot 0 alone cannot reach 4.2.
+3. **The product-path accept rule** (T=0.6 distribution-preserving) remains
+   separate; the greedy numbers here are not product numbers.
+4. **0/256** is unchanged RED (36 at 16K, 76 at 500K); no e2e claim.
+
