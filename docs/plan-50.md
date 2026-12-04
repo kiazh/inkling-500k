@@ -1066,3 +1066,21 @@ One implementation attempt is funded on the recorded binding (fix the row-1 buff
 0/64 at 500K). If it fails, exactness closes as a documented defect and the verify route stays
 blocked; the product remains the m=1 composed build (500K 60 ms / 15.8 tok/s, 128K 45 ms / 21.0).
 
+
+## Composed 500K: 52.2 ms / 18.3 tok/s, but QA 1/10 (2026-12-04 01:05)
+
+The composed build (integrate @ 847592e, exe B76E8575...66DFB) ran the 10Q at 500K: **52.2 ms mean
+p50 / 18.3 tok/s / TTFT 1.8 s** - the fastest 500K token measured - and scored **1/10** (only k03),
+versus the stale 6/10 on default flags. Every other answer is the 500K phrase loop.
+
+The run used INKLING_TP4W=1 INKLING_SPEC_SCORES_R=1 INKLING_SPEC_VSUM=r1
+INKLING_FAST_FFNCTRL=1 --fused - verify-path flags on an m=1 run, never validated at 500K. So the
+18.3 is real as a *speed* cell and **not shippable**: no byte or precision win ships on top of a
+1/10. A five-cell attribution (pure default / fused / fast control / TP4W / SCORES_R+VSUM) is
+running, decode 128, scored with the corrected adjudication; the shipping config must be the
+highest-scoring cell.
+
+Ops: the box hit 0.06 GB free / 98.8% commit during these runs and the watchdog killed two
+serve-500k-histfix processes (union2's). The gpu-lock now requires **5.5 GB free** to start
+(eb2318), because the 500K host store needs ~5 GB; 2.5 was too low.
+
