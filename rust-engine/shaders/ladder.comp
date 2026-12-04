@@ -1,0 +1,92 @@
+#version 450
+//
+// ladder.comp -- the load-width ladder: the same 1 GiB contiguous buffer read
+// with 4 B, 8 B or 16 B per lane, and 16 B with two loads in flight. Pure read,
+// reduced so nothing is optimised out.
+//
+// WIDTH is the bytes per lane per load; PAIR=2 issues two independent loads per
+// iteration. The declared buffer type follows WIDTH so the compiler emits one
+// instruction of that width rather than four scalars.
+//
+// Bindings: 0 data, 1 out (one float per workgroup). Push: n (elements of the
+// declared type), stride_elems (total lanes * PAIR).
+
+#ifndef WG_THREADS
+#define WG_THREADS 256
+#endif
+#ifndef WIDTH
+#define WIDTH 16
+#endif
+#ifndef PAIR
+#define PAIR 1
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+#if WIDTH == 16
+layout(binding = 0) readonly buffer D { uvec4 d[]; };
+#elif WIDTH == 8
+layout(binding = 0) readonly buffer D { uvec2 d[]; };
+#else
+layout(binding = 0) readonly buffer D { uint d[]; };
+#endif
+layout(binding = 1) writeonly buffer O { float o[]; };
+
+layout(push_constant) uniform P {
+    uint n;     // elements in the buffer
+    uint step;  // total lanes * PAIR
+    uint pad0;
+    uint pad1;
+} p;
+
+shared float red[WG_THREADS];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint gt = gl_WorkGroupID.x * uint(WG_THREADS) + tid;
+    uint acc = 0u;
+#if WIDTH == 16
+    for (uint i = gt; i < p.n; i += p.step) {
+        uvec4 a = d[i];
+        acc += a.x ^ a.y ^ a.z ^ a.w;
+#if PAIR > 1
+        uint j = i + p.step / 2u;
+        if (j < p.n) {
+            uvec4 b = d[j];
+            acc += b.x ^ b.y ^ b.z ^ b.w;
+        }
+#endif
+    }
+#elif WIDTH == 8
+    for (uint i = gt; i < p.n; i += p.step) {
+        uvec2 a = d[i];
+        acc += a.x ^ a.y;
+#if PAIR > 1
+        uint j = i + p.step / 2u;
+        if (j < p.n) {
+            uvec2 b = d[j];
+            acc += b.x ^ b.y;
+        }
+#endif
+    }
+#else
+    for (uint i = gt; i < p.n; i += p.step) {
+        acc += d[i];
+#if PAIR > 1
+        uint j = i + p.step / 2u;
+        if (j < p.n) {
+            acc += d[j];
+        }
+#endif
+    }
+#endif
+    red[tid] = float(acc) * 1e-9;
+    barrier();
+    if (tid == 0u) {
+        float s = 0.0;
+        for (uint k = 0u; k < uint(WG_THREADS); ++k) {
+            s += red[k];
+        }
+        o[gl_WorkGroupID.x] = s;
+    }
+}

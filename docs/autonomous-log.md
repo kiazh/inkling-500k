@@ -8831,3 +8831,27 @@ One job (lock `wall`). The sustained series instrument, 1000 dispatches per case
 9. Cause #5: submission/batching/small dispatch. [M] 1000 dispatches in one submit, p10/p90 141.6/141.3 -> 0-5%; test `--size` and `--dma`.
 10. Not the cause: WDDM bandwidth cap, ReBAR, 160-bit bus, Infinity Cache, ECC, gather, dequant, occupancy. [M] 315.5 on Windows; [L] memtest_vulkan 247-253 read on 6700 XT.
 11. Most likely: the Windows driver never sees a 3D/present load, so it leaves MCLK at state 1; force state 3, log mem_clk + the 1.5 s flush rate (135=state1, 257-315=state3), re-run plan-50 at 300+; if forced 1000 still reads 141.7, run `--heat`, memtest_vulkan, full power cycle.
+
+## The 141.7 wall was the lane stride: the box reads 317 GB/s [M]
+
+One job (lock `wall`, 13:19-13:23). Ladder, 1 GiB contiguous, 256 thr/WG, 4096 WGs, 1000 dispatches.
+
+- **Ladder [M, ladder.log]:** 4 B/lane **298.8**, 8 B **316.5**, 16 B **316.9**, 16 B x2 **316.9** GB/s
+  (p10-p90 +-0.2%). Same ladder on 180 MB: 310.8 / 314.3 / 315.4 / 315.4. Session controls: flush 265,
+  stream 181 cold / 277 hot. **315-317 = 98-99% of the 320 peak.**
+- **Same 180.49 MB, different mappings:** contiguous 16 B/lane 315.4; shipped GEMV (2 blocks/thread) 195.9
+  cold / 185.8 hot; ffn_r4/bank_gather (68 B per thread) 141.5; ffn_r4s (x in shared) 139.3; the coalesced-stage
+  `iq2xxs_gemv_dyn_smem` 118.4.
+- **Verdict:** the wall is the **warp-level lane stride** -- 4 B loads at 68 B lane stride touch 17 sectors to
+  deliver 128 B, at a 4 B lane stride they touch one. Width is irrelevant (4 B/lane contiguous is 299-311).
+  This supersedes 22.4/23.1: 141.7 was a thread-mapping ceiling, not the session's.
+- **Thermal excluded:** after 10 min of complete GPU idle the same kernel read 140.7 (unchanged); 14 h later in
+  a busy session the ladder reads 315-317.
+- **The staged GEMV as written does not pay:** 118.4 GB/s -- it stages with uvec4 but dequantises from LDS with
+  17 scalar loads, moving the cost to LDS/ALU.
+- **Worth [A]:** 2.811 GB at 315 = 8.9 ms (vs 19.8 today); FFN 0.945 GB = 3.0 ms. First target 250 = 11.2 ms,
+  i.e. **-8.6 ms/token**; full 315 = -10.9 ms.
+- **Gate for the fix:** a GEMV whose weight read is lane-contiguous (4 lanes per 68 B block, or a uvec4-lane
+  slab whose dequant also reads uvec4 from LDS) >= **250 GB/s sustained on the real bank, diffbits 0**.
+- **OpenCL deprioritised:** G0a ("Vulkan >= 200") is answered by the ladder itself (317), so the runtime is not
+  the limit; `docs/runtimes.md` records that and keeps G2a as a fallback only.

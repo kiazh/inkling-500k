@@ -585,3 +585,21 @@ External:
 - xllama technical report, DirectML int4 non-fused / no KV reuse: https://github.com/gianlucamazza/xllama/blob/v1.7.0.0/docs/technical-report.md
 - Khronos, VK_KHR_external_memory_win32: https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_external_memory_win32.html
 - GPUOpen VMA, VK_KHR_external_memory_win32 support: https://gpuopen-librariesandsdks.github.io/VulkanMemoryAllocator/html/vk_khr_external_memory_win32.html
+
+## G0a answered without clpeak: our own Vulkan ladder reads 317 GB/s
+
+The G0a gate was "Vulkan >= 200 GB/s on a working set > 80 MB". Measured with the
+project's own instrument (`ffn-r4-bench --ladder`, 1 GiB and 180 MB contiguous,
+16 B/lane, 1000 dispatches, per-dispatch timestamps): **316.9 GB/s on 1 GiB,
+315.4 on 180 MB, 298.8 at 4 B/lane** [M, `results/raw/ffn-r4/ladder.log`,
+`ladder180.log`]. Session controls: 263-265 GB/s sustained flush, 181/277 stream.
+
+That is 98-99% of the 320 GB/s peak, so **the Vulkan runtime is not the limit**
+and the gfx1030 comparables (407 Vulkan / 324 HIP -> ~255 / ~202 scaled) do not
+imply headroom we lack; if anything our ladder is above the scaled Vulkan number.
+The 141.7 that motivated G2a was the GEMV's 68 B-per-lane access pattern, not the
+runtime (see `docs/ffn-r4.md` 25).
+
+Consequence: **G2a (register the staged OpenCL ICD) is deprioritised** -- it
+answers "is Vulkan slow", which is now answered no. It stays the next independent
+runtime check only if a coalesced GEMV still fails to reach 250 under Vulkan.

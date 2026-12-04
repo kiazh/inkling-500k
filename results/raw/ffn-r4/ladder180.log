@@ -1,0 +1,25 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 2384 x 160 MiB flush in 1.51 s (266 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 180.2 GB/s  hot 274.8 GB/s  cold/hot 0.66
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 188.6 GB/s (0.957 ms)  cold 179.3 GB/s (1.007 ms)  c/h 1.05  ts 1.115 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== load-width ladder: 1 GiB contiguous, 256 thr/WG, 4096 WGs
+filled 0.18 GiB in 0.0 s (224 GB/s stores)
+ width  pair  median ms       GB/s        p10       p90
+    4B     1      0.607      310.8      311.2     310.2
+    8B     1      0.601      314.3      314.6     313.3
+   16B     1      0.598      315.4      315.8     315.0
+   16B     2      0.598      315.4      315.7     312.8
+  ladder: 4B 310.8 -> 16B 315.4 (1.01x); 16B+pair 315.4
+  gate: 16B >= 250 -> load-width-bound; else the box is the limit
