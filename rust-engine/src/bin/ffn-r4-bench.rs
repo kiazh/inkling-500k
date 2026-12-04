@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -1896,6 +1896,130 @@ fn main() -> Result<()> {
             if best.1 >= 190.0 { "PASS" } else { "FAIL" }
         );
         let _ = nrow_tot;
+        return Ok(());
+    }
+
+    // ---- pattern probe (docs/ffn-r4.md 23): the same 180.49 MB read three ways.
+    if has(&args, "--pattern") {
+        println!();
+        println!("== pattern probe: 180.49 MB, 1000 dispatches each, per-dispatch timestamps");
+        let n_series = av(&args, "--series", 1000).min(1023);
+        let bytes = bytes68 as f64;
+        let bpe: u32 = 20736; // 2304 rows * 9 blocks
+        let n_tasks = bpe * n_exp;
+        let stride_blocks: u32 = 450_000; // 30.6 MB per slot; 128 slots = 3.92 GB, under the 4 GB maxStorageBufferRange
+        let bank_bytes = (n_exp as u64) * (stride_blocks as u64) * 68;
+        println!(
+            "bank {:.2} GB ({} slots x {:.1} MB), {} blocks of 68 B per expert",
+            bank_bytes as f64 / 1e9,
+            n_exp,
+            (stride_blocks as f64 * 68.0) / 1e6,
+            bpe
+        );
+
+        // slot tables and orders
+        let mut st = 0x9E37_79B9u32;
+        let mut perm: Vec<u32> = (0..n_exp).collect();
+        for i in (1..perm.len()).rev() {
+            st ^= st << 13;
+            st ^= st >> 17;
+            st ^= st << 5;
+            let j = (st as usize) % (i + 1);
+            perm.swap(i, j);
+        }
+        // routing order: 16 tokens x 8 experts, each token's eight scattered
+        let mut route: Vec<u32> = Vec::with_capacity(n_exp as usize);
+        for tok in 0..(n_exp / 8) as usize {
+            for j in 0..8usize {
+                route.push(perm[tok * 8 + j]);
+            }
+        }
+        let identity: Vec<u32> = (0..n_exp).collect();
+        let slot_dense: Vec<u32> = (0..n_exp).map(|e| e * bpe).collect();
+        let slot_bank: Vec<u32> = (0..n_exp).map(|e| perm[e as usize] * stride_blocks).collect();
+
+        let bank = match gpu.create_buffer(bank_bytes, usage, false) {
+            Ok(b) => b,
+            Err(e) => {
+                println!("bank allocation failed: {e}");
+                return Ok(());
+            }
+        };
+        let t0 = Instant::now();
+        let per = (bpe as usize) * 68;
+        for e in 0..n_exp as usize {
+            let off = (perm[e] as u64) * (stride_blocks as u64) * 68;
+            gpu.upload_range(&bank, off, &gu68[e * per..(e + 1) * per])?;
+        }
+        println!("bank populated: {:.0} MB in {:.1} s", (n_exp as f64) * 1.41, t0.elapsed().as_secs_f64());
+
+        let ord_b = gpu.create_buffer(512 * 4, usage, false)?;
+        let slot_b = gpu.create_buffer(512 * 4, usage, false)?;
+        let yb = gpu.create_buffer(4096 * 4 * 8, usage, false)?;
+        let spv_path = spv_dir.join("bank_gather.spv");
+        compile_defs(
+            &glslc,
+            &PathBuf::from(r"shaders\bank_gather.comp"),
+            &spv_path,
+            &["-DWG_THREADS=128".to_string()],
+            false,
+        )?;
+        let code = std::fs::read(&spv_path)?;
+        let p = gpu.pipe(&code, 4, 16)?;
+        let push = R4Push { n_rows: n_tasks, rows_per_expert: bpe, r_stride: 0, n_exp };
+        let pb = bytemuck::bytes_of(&push);
+        let grid = ((n_tasks + 127) / 128, 1, 1);
+
+        let run_one = |label: &str, buf: &gpu::Buf, ord: &[u32], slot: &[u32]| -> Result<f64> {
+            gpu.upload(&ord_b, bytemuck::cast_slice(ord))?;
+            gpu.upload(&slot_b, bytemuck::cast_slice(slot))?;
+            let p2 = gpu.pipe(&code, 4, 16)?;
+            gpu.bind(&p2, &[buf, &ord_b, &slot_b, &yb]);
+            gpu.run(|cmd| gpu.dispatch(cmd, &p2, pb, grid))?;
+            gpu.run(|cmd| {
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                for i in 0..n_series {
+                    gpu.dispatch(cmd, &p2, pb, grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, i + 1);
+                }
+            })?;
+            let ts = gpu.ts_read(n_series + 1)?;
+            let mut v: Vec<f64> = (0..n_series as usize)
+                .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
+                .collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = v[v.len() / 2];
+            println!(
+                "  {label:<18} median {med:.3} ms = {:6.1} GB/s  [p10 {:.1}, p90 {:.1}]",
+                bytes / (med * 1e6),
+                bytes / (v[v.len() / 10] * 1e6),
+                bytes / (v[v.len() * 9 / 10] * 1e6)
+            );
+            // integrity: the same 180.49 MB read in a different order must sum to
+            // the same value. A case that reads nothing sums to ~0.
+            let yv = bytes_to_f32(&gpu.download(&yb, (n_tasks / 128) as u64 * 4)?);
+            let tot: f64 = yv.iter().map(|v| *v as f64).sum();
+            println!("    integrity sum {tot:.6e}");
+            let _ = p;
+            Ok(bytes / (med * 1e6))
+        };
+
+        let a_contig = run_one("contiguous", &w68, &identity, &slot_dense)?;
+        let c_sorted = run_one("bank sorted", &bank, &identity, &slot_bank)?;
+        let a_routed = run_one("bank routed", &bank, &route, &slot_bank)?;
+        println!(
+            "  ratios: sorted/contig {:.2}x, routed/contig {:.2}x, routed/sorted {:.2}x",
+            c_sorted / a_contig,
+            a_routed / a_contig,
+            a_routed / c_sorted
+        );
+        let best = a_contig.max(c_sorted).max(a_routed);
+        println!(
+            "  pattern gate: best {best:.1} GB/s -> {} (>= 250 means gather locality)",
+            if best >= 250.0 { "PATTERN-BOUND" } else { "NOT the pattern" }
+        );
         return Ok(());
     }
 

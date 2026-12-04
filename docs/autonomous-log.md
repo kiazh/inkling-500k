@@ -8771,3 +8771,24 @@ One GPU job (lock `wall`, four runs). The per-dispatch series replaces the avera
   weight path 2.811 GB = 20.2 ms, reproducing the plan's 20.1 at 140.6.
 - **Next:** fewer bytes (Psumbook and the residual family are closed; the frontier is PTQ/IQ3 on the 1.244 GB
   attention term and the 0.341 GB F32 control) or a faster session. No kernel change moves a bytes-bound term.
+
+## Pattern test: contiguous, bank-scattered and routing-ordered are the same 141.7 GB/s [M]
+
+One job (lock `wall`). The sustained series instrument, 1000 dispatches per case, same 180.49 MB.
+
+- **Setup:** one thread per 68 B block, 17 scalar u32, no decode; addresses from a slot table. Bank = 128 slots
+  x 30.6 MB (3.92 GB) at permuted offsets; route order = 16 tokens x 8 experts; contiguous = dense 180.49 MB.
+- **Result [M, pattern2.log]:** contiguous **141.5 GB/s**, bank sorted **141.6**, bank routed **141.7** --
+  ratios 1.00x, and the per-workgroup integrity sums are identical to seven digits (5.698405e6), so the same
+  bytes were read in all three. **The gather is not the term.**
+- **Session ceiling:** 141.7 GB/s = 44% of the 320 peak, and every kernel measured this session sits in 137-142
+  (GEMV 139.3, shipped 137.0, decode-free 139.3, pure read 141.7). The flush sustains 137, the stream reads 130 hot.
+- **Rejected first attempt [pattern.log]:** a 5.14 GB bank reported 1.27 TB/s. Cause: `range = WHOLE_SIZE` on a
+  buffer over `maxStorageBufferRange` (4 GB) left the binding unusable, so reads returned nothing (0.142 ms,
+  launch-bound). Fixed with a 3.92 GB bank plus a byte-sum integrity check. Any pattern probe here must bind
+  under 4 GB or pass an explicit range, and must print a sum.
+- **Withdrawn:** the 250 GB/s pattern gain and its -9 ms/-8.6 ms m=1 saving. Weight path 2.811 GB at 141.7 =
+  **19.8 ms**; experts 0.945 GB = 6.67 ms vs 7.51 in the token -> **-0.84 ms** [A], not -9.
+- **Next:** the bytes are the term. The open byte levers are the 1.244 GB attention weights (7.26 bpw) and the
+  0.341 GB F32 control; the pattern/layout/order family is closed. The KV path's 255 GB/s should be re-measured
+  with the series instrument in one session before it is used as a ceiling for anything.
