@@ -8115,3 +8115,10 @@ stage `vblock`/`sparsev` in `scripts/kwriter_probe.py`, logs
   decoder track (the only fit that is allowed to be lossy is one fitted on the output, not on V).
 - No GPU used. Script + logs committed.
 
+
+
+## 2026-12-04 — methodology sweep 5: state transactions, sampled draft correctness, output-fitted KV
+
+CPU/web-only literature sweep; no GPU work. Added 29 records in `results/raw/research/sweep5.jsonl`, deduped against all 729 records of sweep4 by normalized arXiv id or URL/repository. Main mechanisms: path-indexed conv/recurrent/KV snapshots with accepted-prefix commit; exact speculative sampling using min(1,p/q) plus positive-residual resampling (uncertainty may tune horizon, not relax correctness); post-W_O output loss and variance-normalized calibration; per-key residual as a falsifiable V codec direction. Source-reported performance is [L], not local [M].
+
+Pre-registered gates: G1 serial parity over 256 positions, 0 mismatches, then <=52 ms and <=800 dispatches; G2 >=2.59 accepted prefix at k=4, proposal <=7 ms and sample TV <=0.01; G3 held-out post-W_O output error <=1% mean / <=5% worst head and margin loss <=2%; G4 q4+residual at <=10% byte premium with same output/margin gates. Commands: see `docs/methodology-sweep-5.md`.
