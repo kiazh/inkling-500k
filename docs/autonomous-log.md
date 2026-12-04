@@ -8792,3 +8792,17 @@ One job (lock `wall`). The sustained series instrument, 1000 dispatches per case
 - **Next:** the bytes are the term. The open byte levers are the 1.244 GB attention weights (7.26 bpw) and the
   0.341 GB F32 control; the pattern/layout/order family is closed. The KV path's 255 GB/s should be re-measured
   with the series instrument in one session before it is used as a ceiling for anything.
+
+## Breach 500K research: the 50 cell is 9.58 GB at 167 GB/s; loop-sparse KV is the new lever [L/M/A]
+- The only honest equation is tok/s = A/(B_pass/R_pass + t_draft); measured today 3.2138/(12.8/58 + 0.0208) = 13.3, while m=1 is 17-18 and 128K is 21.0 [M/A].
+- The 50 cell is 3.2138/(9.58/167 + 0.007) = 49.9: 9.58 GB = 1.50 dense + 3.78 experts + 1.90 KV + 2.40 control; 1.90 = K9/V40 3.46 GB x 0.55 (four later loop visits read 10% of keys) [A].
+- Untried 1, loop-sparse attention (FlashLoop): reuse the pass-r-1 output, update only the top-k key columns, preserve the global mass; 4 later visits 10% -> KV 2.82 (q4) or 1.90 (K9/V40); 38.4 with the current 20.8 ms draft, 49.9 with K9/V40 + 7 ms at 167 GB/s [L/A].
+- Untried 2, cross-loop low-rank KV codec (LLA): per-head SVD over the 3-pass K/V trajectory; 21.3x vs BF16, near-lossless 32x; against q4, <=50% bytes -> 10.24 GB pass, 47.0 tok/s [L/A].
+- Untried 3, output-aware 2-bit transform (NOVA-KV/OptR/OSCAR): K transform folded into q, V into W_O, 2-bit VQ; 2.05 GB KV, 9.73 GB pass, 49.2 tok/s; WHT's reconstruction-MSE win is the negative to avoid [L/A].
+- Untried 4, 7 ms MTP propose graph: current 20.83 ms is 3.5x the 6.0 ms floor; fusing the 3 draft layers + Markov head moves 41 -> 50 tok/s at 9.58 GB/167 [M].
+- Untried 5, lane weight aliasing: --lanes is built but unmeasured; 2 lanes at 16K fit 8.4 GB, 128K needs dense/head aliasing (9.2 GB); aggregate 1.5-1.8x, not single-stream [M/A].
+- Most promising: loop-sparse attention, because it is the only new method that cuts the read traffic of the 6 loop-pass global visits without spending quality on the later passes, and its gate is a free CPU run on the existing 500K qdump [L/M/A].
+- Cheapest experiment tonight: --lanes 2 at 16K, one command on the built binary, 16 steps, --lane-check --lane-interleave; gate aggregate >=1.6x and logits bit-identical to solo [M].
+- Free pre-screen for the top idea: fix the one-line broadcast in scripts/kv-perloop-probe.py:291 and run the 500K qdump reconstruction at 5/10/20/30% columns; gate 1% mean / 5% worst head / 2% margin at <=20% columns [A].
+- The m=4 pass rate remains the largest term (58 -> 167 GB/s) and the exactness bug is the blocker; K9/V40 is measured at 97.1 B/key but its append path is missing [M].
+- We found no 2026 system at 500K/10 GB/50: Strata is 17.8 tok/s on our card (short context), Basalt 82.9 short-chat at 524K max on 16 GB and 52-54 at 103K depth; our 15.8-18.3 is the frontier. Doc: docs/breach-500k.md [L/M].
