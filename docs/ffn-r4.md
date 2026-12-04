@@ -3,7 +3,8 @@
 Written 2026-12-03. Engine `serve-500k`, model `Inkling-2-Mini-UD-IQ2_XXS.gguf`,
 layer 7, RX 6700 10 GB.
 
-Status: **run, defect found and fixed, gate FAILED on rate.** The 11:41 run's
+Status: **run; flush defect found and fixed; R4 gate FAILED on rate; Psumbook
+(CodeGEMM per-block x-sum) measured and rejected on correctness (18).** The 11:41 run's
 "cold" was not cold: the inherited 160 MiB *read* flush does not evict (11.4,
 15). A writing flush (`--flush fill`) does, and with it the bank measures
 **R1 90.8, R2 46.5, R4 23.4 GB/s** cold at 180.49 MB, `diffbits 0`, `row-GB/s`
@@ -633,3 +634,118 @@ padded bank is not the win**; no `build_bank` change is justified by this.
 - The card was busy with a `serve-500k`/`prefill-chain` loop for most of the
   session; every run above started from a `Get-Process` check with no co-tenant,
   and each log's first lines are the device/heap print from that moment.
+
+---
+
+## 18. Psumbook (CodeGEMM per-block x-sum): measured and rejected
+
+`rust-engine/shaders/gemv_psum.comp`, `ffn-r4-bench --psum`. The method folds x
+into one sum per 256-value block and multiplies the precomputed per-block weight
+sums:
+
+```
+y[row] = sum_b ( sum_j w[row][b][j] ) * ( sum_j x[b][j] )
+```
+
+The table is 9 floats per row (36 B) instead of 612 B of IQ2_XXS blocks, i.e.
+**17.0x fewer bytes**, and the dispatch does 9 multiply-adds per row with no
+per-element dequant and no dependent x chain. 128 experts = 294,912 rows =
+10.62 MB of table, built from the real 68 B blocks in 2.2 s (CPU, setup only).
+
+Kernel shape: one row per thread, 128 rows per workgroup, grid.y = expert; the 9
+block sums of x are staged in shared memory once per workgroup (14 threads per
+block, two barriers), so the per-row work is 9 table loads and 9 madds.
+
+### 18.1 Gate, stated before the run
+
+cold L68 R1 >= 140 GB/s; `cos >= 0.99999` vs the shipped GEMV; every row exact
+(or a stated tolerance); cold/hot admissible.
+
+### 18.2 Measured [M, `results/raw/ffn-r4/psum.log`, `psum-cpu-check.log`]
+
+| quantity | value |
+|---|---|
+| psum cold | **58.2 GB/s** (0.182 ms per 128-expert dispatch) |
+| psum hot | 54.8 GB/s (0.194 ms) |
+| cold/hot | 0.94 (from the two times; the log's `0.00` is the flush-subtract column going to noise on a 0.18 ms kernel, now routed to the timestamp) |
+| cos vs shipped, **sine x** | 0.99995, amplitude x256.0 |
+| cos vs shipped, **random x** | **0.05535**, amplitude x16.4 |
+| rows bit-exact | **0 / 294,912** |
+| CPU replica, sine x (8 experts x 256 rows) | 0.99994 |
+| CPU replica, random x | 0.09898 (analytic 1/sqrt(256) = 0.0625 [A]) |
+| session controls | stream 87.5 GB/s cold (173.6 at 17:29); shipped GEMV 108.9 cold (190.2 then) |
+
+**Gate: FAIL on all three.** 58.2 < 140, cos 0.055 << 0.99999, 0/294,912 exact.
+
+### 18.3 Why it fails, and why the first measurement flattered it
+
+`sum_j w_j x_j != (sum_j w_j)(sum_j x_j)` unless w or x is constant inside the
+block. Psumbook is a **rank-1-per-block approximation of W**: it keeps one number
+per 256 weights. For independent w and x the correlation is `1/sqrt(256) = 0.0625`
+and the approximation's amplitude is `sqrt(256) = 16x` too large; both are what
+the random-x column measures (0.055, x16.4).
+
+The **sine x trap**: the bench's original x is `sin(i*0.00037)*0.5+1`, which
+varies by less than 0.09 rad across a 256-value block, so it is very nearly
+constant inside every block. Any within-block-constant method scores ~1 on it.
+The arm now measures both distributions and the gate uses the random one. This
+is a methodological warning for every approximation tested on this bench: a
+smooth synthetic x can turn a rank-1 method into a 0.99995.
+
+### 18.4 What it would have bought, and what it actually costs
+
+If it were exact, 55.6 MB/token at 58.2 GB/s = **0.95 ms/token** for the expert
+weights vs 8.7 ms at the shipped GEMV's 108.9 in the same session [A], and vs
+7.51 ms in the token today. That is the -11 ms the task projected, and it is
+withdrawn: the kernel computes a different function.
+
+Even the speed has a caveat: 58.2 GB/s is **below** both the stream (87.5) and the
+shipped GEMV (108.9) in the same run. The dispatch is only 10.62 MB, and each of
+the 2,304 workgroups re-stages 9 KB of x (21 MB of x reads, twice the table), so
+the "17x fewer bytes" method is launch- and staging-bound, not bandwidth-bound.
+Per token the FFN term would fall only because the bytes fall, not because the
+rate rises.
+
+### 18.5 The scout's own phrasing is a different, already-measured mechanism
+
+`docs/methodology-sweep-4.md` describes Psumbook as "removes the per-element
+dequant and folds x into a per-block build" and sizes it as "**256x32 f16 =
+16 KiB LDS per 32-lane block**". A 16 KiB per-block LDS table is a *codebook LUT
+staged in shared memory*, not a rank-1 fold: it keeps the per-element dot and
+removes only the dequant multiply. That mechanism already exists in this project
+and has been measured cold:
+
+| variant (180 MB, real bank) | cold GB/s | vs shipped |
+|---|---:|---:|
+| `gu-s28` shipped | 136.0-136.2 | - |
+| `gu-lds28` (grid + sign in LDS) | 121.7-127.3 | **-5%** |
+| `gu-ldsp28` (both tables in LDS) | 121.2-121.8 | **-9%** |
+
+[M, `weight-path.md` 4.3b]. So the LDS-LUT reading of Psumbook is already closed
+as a 5-9% loss, and it does not reach 140 either. Both readings are now shut: the
+rank-1 fold fails correctness here, and the LDS codebook loses rate there. What
+remains is the x *address* pattern, which both readings leave untouched.
+
+### 18.6 The term it names
+
+The binding term is **not** the weight bytes. At the real bank the shipped GEMV
+already reads 108.9 GB/s (this session) and 190.2 GB/s (the fast 17:29 session) —
+both at or above the 140 GB/s target. Psumbook attacks bytes with a rank-1
+approximation and loses the answer; the x-collapse control (172.1 vs 21.9 GB/s at
+R4) says the same thing from the other side: what costs is the x address pattern,
+not the block bytes. **The next method is shared-x staging in `ffn_r4`, not a new
+numerical representation.**
+
+---
+
+## 19. Next
+
+1. `ffn_r4.comp` with x staged in shared per workgroup, as the shipped kernel
+   does (R1 9 KB, R2 18 KB, R4 36 KB or two queries at a time). The shipped
+   kernel's 190.2 GB/s in the fast session is the shape of the target.
+2. Re-run the L68 matrix with `--flush fill` and the stream control; the open
+   question is whether R4 keeps the rate once x is no longer the term.
+3. Psumbook is recorded as a rejected *numerical* method. Do not re-run it; if a
+   per-block sum is ever revisited it needs an exact decomposition (bucket sums
+   per sign/magnitude would need per-row bucket assignment, so they do not
+   precompute either).

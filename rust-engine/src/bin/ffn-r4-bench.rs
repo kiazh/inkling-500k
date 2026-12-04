@@ -273,6 +273,49 @@ fn compile_cell(
     Ok(out)
 }
 
+fn compile_defs(glslc: &str, shader: &Path, out: &Path, defs: &[String], verbose: bool) -> Result<()> {
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut cmd = Command::new(glslc);
+    cmd.arg("--target-env=vulkan1.3").arg("-O");
+    for d in defs {
+        cmd.arg(d);
+    }
+    cmd.arg("-o").arg(out).arg(shader);
+    if verbose {
+        println!("  glslc --target-env=vulkan1.3 -O {} -o {} {}", defs.join(" "), out.display(), shader.display());
+    }
+    let o = cmd.output().with_context(|| format!("spawn {glslc}"))?;
+    if !o.status.success() {
+        bail!("glslc failed for {}:\n{}", out.display(), String::from_utf8_lossy(&o.stderr));
+    }
+    Ok(())
+}
+
+/// Sum of the 256 dequantised values of one 68 B block: the Psumbook entry.
+fn block_wsum(w: &[u32], base: usize) -> f32 {
+    let d = f16_to_f32((w[base] & 0xFFFF) as u16);
+    let mut s = 0.0f32;
+    for ib in 0..8usize {
+        let q0 = w[base + 1 + 2 * ib];
+        let q1 = w[base + 2 + 2 * ib];
+        let db = d * (0.5 + ((q1 >> 28) as f32)) * 0.25;
+        let mut a = 0.0f32;
+        for l in 0..4usize {
+            let i0 = ((q0 >> (8 * l)) & 0xFF) as usize;
+            let sg = iq2_tables::KSIGNS_IQ2XS[((q1 >> (7 * l)) & 127) as usize];
+            let g = iq2_tables::IQ2XXS_GRID[i0];
+            for j in 0..8usize {
+                let mag = ((g >> (8 * j)) & 0xFF) as f32;
+                a += if (sg >> j) & 1 == 1 { -mag } else { mag };
+            }
+        }
+        s += db * a;
+    }
+    s
+}
+
 fn median(v: &mut [f64]) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v[v.len() / 2]
@@ -378,6 +421,18 @@ fn cpu_check(gu68: &[u8], n_exp: u32, rows: u32) -> Result<()> {
                 .collect()
         })
         .collect();
+    // A high-frequency x with the same mean as the sine one. The sine is almost
+    // constant inside a 256-value block, which flatters any method that assumes
+    // within-block constancy; this one does not.
+    let mut st = 0x1234_5678u32;
+    let xq_rand: Vec<f32> = (0..N_ROWS as usize)
+        .map(|_| {
+            st ^= st << 13;
+            st ^= st >> 17;
+            st ^= st << 5;
+            (st as f32 / u32::MAX as f32) * 2.0 - 1.0
+        })
+        .collect();
     let (mut diffs, mut checked, mut worst) = (0usize, 0usize, 0f32);
     for e in 0..n_exp {
         for r in 0..rows {
@@ -407,6 +462,75 @@ fn cpu_check(gu68: &[u8], n_exp: u32, rows: u32) -> Result<()> {
         }
     }
     println!("cpu-check query separation: {same} of {pairs} pairs indistinguishable");
+
+    // Psumbook on the same rows: y = sum_b (sum_j w) * (sum_j x). This is the
+    // correctness the GPU arm will be judged on, computed without a device.
+    let mut xs = [0f32; N_BLK as usize];
+    for b in 0..N_BLK as usize {
+        let mut s = 0f32;
+        for i in 0..256 {
+            s += xq[0][b * 256 + i];
+        }
+        xs[b] = s;
+    }
+    let (mut dot, mut na, mut nb) = (0f64, 0f64, 0f64);
+    let mut exact = 0usize;
+    for e in 0..n_exp {
+        for r in 0..rows {
+            let mut yp = 0f32;
+            for b in 0..N_BLK as usize {
+                let blk = (e * N_ROWS + r) * N_BLK + b as u32;
+                yp += block_wsum(&w, blk as usize * BLOCK_U32) * xs[b];
+            }
+            let yt = ref_dot(&w, e, r, &xq[0]);
+            dot += yp as f64 * yt as f64;
+            na += (yp as f64) * (yp as f64);
+            nb += (yt as f64) * (yt as f64);
+            if yp.to_bits() == yt.to_bits() {
+                exact += 1;
+            }
+        }
+    }
+    let cos = dot / (na.sqrt() * nb.sqrt());
+    println!(
+        "cpu-check Psumbook vs shipped, sine x: cos {cos:.5}  amplitude x{:.1}  exact {}/{checked}",
+        (na / nb).sqrt(),
+        exact
+    );
+    {
+        let mut xs2 = [0f32; N_BLK as usize];
+        for b in 0..N_BLK as usize {
+            let mut s = 0f32;
+            for i in 0..256 {
+                s += xq_rand[b * 256 + i];
+            }
+            xs2[b] = s;
+        }
+        let (mut d2, mut a2, mut b2) = (0f64, 0f64, 0f64);
+        let mut ex2 = 0usize;
+        for e in 0..n_exp {
+            for r in 0..rows {
+                let mut yp = 0f32;
+                for b in 0..N_BLK as usize {
+                    let blk = (e * N_ROWS + r) * N_BLK + b as u32;
+                    yp += block_wsum(&w, blk as usize * BLOCK_U32) * xs2[b];
+                }
+                let yt = ref_dot(&w, e, r, &xq_rand);
+                d2 += yp as f64 * yt as f64;
+                a2 += (yp as f64) * (yp as f64);
+                b2 += (yt as f64) * (yt as f64);
+                if yp.to_bits() == yt.to_bits() {
+                    ex2 += 1;
+                }
+            }
+        }
+        println!(
+            "cpu-check Psumbook vs shipped, random x: cos {:.5}  amplitude x{:.1}  exact {ex2}/{checked}  (independent w,x predicts cos {:.4} [A])",
+            d2 / (a2.sqrt() * b2.sqrt()),
+            (a2 / b2).sqrt(),
+            1.0 / (256.0f64).sqrt()
+        );
+    }
     Ok(())
 }
 
@@ -432,6 +556,8 @@ fn main() -> Result<()> {
              --spv-dir DIR     default ..\\results\\raw\\ffn-r4\\spv\n\
              --csv PATH        write the raw rows\n\
              --nox             add two x-collapsed timing controls (wrong output)\n\
+             --psum            run only the Psumbook arm (rank-1 per block) and exit\n\
+             --psum-shader P   default shaders/gemv_psum.comp\n\
              --cpu-check       run the CPU transcription of both kernels and exit (no GPU)\n\
              --compile-only    compile every cell's SPIR-V and exit (no GPU)"
         );
@@ -537,7 +663,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    {
+    if !has(&args, "--psum") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -766,6 +892,189 @@ fn main() -> Result<()> {
     }
     let ref_f = bytes_to_f32(&gpu.download(&y_ref, n_exp as u64 * N_ROWS as u64 * 4)?);
     let ref_absmax = ref_f.iter().fold(0f32, |a, b| a.max(b.abs())).max(1e-30);
+
+    // ---- Psumbook arm (docs/ffn-r4.md 18). y[row] = sum_b Wsum[row][b] * Xsum[b].
+    // The table replaces 612 B of block per row with 36 B, so it reads 17x fewer
+    // bytes; whether it computes the GEMV is what cos answers.
+    if has(&args, "--psum") {
+        println!();
+        println!("== psum (Psumbook: rank-1 per block, NOT the GEMV)");
+        let w: Vec<u32> = gu68
+            .chunks_exact(4)
+            .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+            .collect();
+        let nrow_tot = n_exp as usize * N_ROWS as usize;
+        let mut table = vec![0f32; nrow_tot * N_BLK as usize];
+        let t0 = Instant::now();
+        for e in 0..n_exp as usize {
+            for row in 0..N_ROWS as usize {
+                for b in 0..N_BLK as usize {
+                    let blk = (e * N_ROWS as usize + row) * N_BLK as usize + b;
+                    table[(e * N_ROWS as usize + row) * N_BLK as usize + b] =
+                        block_wsum(&w, blk * BLOCK_U32);
+                }
+            }
+        }
+        let tbytes = (table.len() * 4) as u64;
+        println!(
+            "table: {nrow_tot} rows x {N_BLK} blocks = {:.2} MB, built in {:.1} s from the real 68 B blocks",
+            tbytes as f64 / 1e6,
+            t0.elapsed().as_secs_f64()
+        );
+
+        let tbl = gpu.create_buffer(tbytes + 64, usage, false)?;
+        gpu.upload(&tbl, bytemuck::cast_slice(&table))?;
+        let y_psum = gpu.create_buffer(nrow_tot as u64 * 4, usage, false)?;
+        let spv_path = spv_dir.join("gemv_psum.spv");
+        compile_defs(
+            &glslc,
+            &PathBuf::from(sval(&args, "--psum-shader").unwrap_or_else(|| r"shaders\gemv_psum.comp".to_string())),
+            &spv_path,
+            &["-DWG_THREADS=128".to_string()],
+            true,
+        )?;
+        let code = std::fs::read(&spv_path)?;
+        let p_psum = gpu.pipe(&code, 3, 16)?;
+        gpu.bind(&p_psum, &[&tbl, &x, &y_psum]);
+        let push = R4Push { n_rows: N_ROWS, rows_per_expert: N_ROWS, r_stride: 1, n_exp };
+        let pb = bytemuck::bytes_of(&push);
+        let pgrid = (((N_ROWS + 127) / 128), n_exp, 1);
+
+        // cos against the shipped GEMV, for both x distributions. The sine x is
+        // almost constant inside a 256-value block, so a rank-1-per-block method
+        // looks near-exact on it; the random x does not have that property.
+        let cos_pair = |gpu: &Gpu, p: &gpu::Pipe, pb: &[u8], grid: (u32, u32, u32), n: usize, refs: &[f32]| -> Result<(f32, f32, usize, f32)> {
+            gpu.run(|cmd| gpu.dispatch(cmd, p, pb, grid))?;
+            let got = bytes_to_f32(&gpu.download(&y_psum, n as u64 * 4)?);
+            let (mut dot, mut na, mut nb, mut exact, mut max_abs) = (0f64, 0f64, 0f64, 0usize, 0f32);
+            for i in 0..got.len() {
+                let a = got[i] as f64;
+                let b = refs[i] as f64;
+                dot += a * b;
+                na += a * a;
+                nb += b * b;
+                max_abs = max_abs.max((got[i] - refs[i]).abs());
+                if got[i].to_bits() == ref_f[i].to_bits() {
+                    exact += 1;
+                }
+            }
+            Ok(((dot / (na.sqrt() * nb.sqrt())) as f32, (na / nb).sqrt() as f32, exact, max_abs))
+        };
+        let (cos_sine, amp_sine, exact_sine, max_sine) =
+            cos_pair(&gpu, &p_psum, pb, pgrid, nrow_tot, &ref_f)?;
+        // reload x with a high-frequency vector and re-measure
+        let mut st2 = 0x1234_5678u32;
+        let xr: Vec<f32> = (0..N_ROWS as usize)
+            .map(|_| {
+                st2 ^= st2 << 13;
+                st2 ^= st2 >> 17;
+                st2 ^= st2 << 5;
+                (st2 as f32 / u32::MAX as f32) * 2.0 - 1.0
+            })
+            .collect();
+        gpu.upload(&x, &f32_bytes(&xr))?;
+        // the reference must see the same x, or the cos is against the wrong vector
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_ref, bytemuck::bytes_of(&ref_push), ref_grid))?;
+        let ref_rand = bytes_to_f32(&gpu.download(&y_ref, nrow_tot as u64 * 4)?);
+        let (cos, amp, exact, max_abs) = cos_pair(&gpu, &p_psum, pb, pgrid, nrow_tot, &ref_rand)?;
+
+        let m = iters;
+        let hot_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    gpu.dispatch(cmd, &p_psum, pb, pgrid);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let f_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let c_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                    gpu.dispatch(cmd, &p_psum, pb, pgrid);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let hot_ms = hot_total / m as f64;
+        let flush_ms = f_total / m as f64;
+        let cold_ms = ((c_total - f_total) / m as f64).max(1e-4);
+        let mut v = Vec::new();
+        for _ in 0..rounds {
+            gpu.run(|cmd| {
+                flush_once(cmd);
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                gpu.dispatch(cmd, &p_psum, pb, pgrid);
+                gpu.barrier(cmd);
+                gpu.ts_write(cmd, 1);
+            })?;
+            let ts = gpu.ts_read(2)?;
+            let ms = gpu.ts_ms(ts[1].saturating_sub(ts[0]));
+            if ms > 0.0 {
+                v.push(ms);
+            }
+        }
+        let cold_ts = if v.is_empty() { f64::NAN } else { median(&mut v) };
+        let cold_use = if cold_ms < 0.35 * flush_ms && cold_ts.is_finite() { cold_ts } else { cold_ms };
+        let cold = tbytes as f64 / (cold_use * 1e6);
+        let hot = tbytes as f64 / (hot_ms * 1e6);
+        let row_gbps = cold;
+        let ratio = cold_use / hot_ms;
+
+        // implied FFN bytes/token if the table replaced the weights
+        let real_visit = (N_ROWS as u64) * (N_BLK as u64) * 68;
+        let psum_visit = (N_ROWS as u64) * (N_BLK as u64) * 4;
+        let ffn_token = 0.945e9f64; // plan-50: 0.945 GB/token of expert weights
+        let psum_token = ffn_token * (psum_visit as f64 / real_visit as f64);
+        let ms_token = psum_token / (cold * 1e6);
+
+        println!(
+            "psum: cold {cold:.1} GB/s ({cold_use:.3} ms)  hot {hot:.1}  c/h {ratio:.2}  flush {:.0} GB/s  ts {cold_ts:.3} ms",
+            (cold_mb << 20) as f64 / (flush_ms * 1e6)
+        );
+        println!(
+            "correction vs shipped GEMV, sine x  : cos {cos_sine:.5}  amplitude x{amp_sine:.1}  exact {exact_sine}/{nrow_tot}  max_abs {max_sine:.3e}"
+        );
+        println!(
+            "correction vs shipped GEMV, random x: cos {cos:.5}  amplitude x{amp:.1}  exact {exact}/{nrow_tot}  max_abs {max_abs:.3e}"
+        );
+        println!(
+            "bytes: {psum_visit} B/visit vs {real_visit} B/visit ({:.1}x fewer) -> {:.1} MB/token, {ms_token:.2} ms/token at the measured cold rate [A]",
+            real_visit as f64 / psum_visit as f64,
+            psum_token / 1e6
+        );
+        println!(
+            "gate: cold >= 140 -> {}; cos >= 0.99999 -> {}; all rows exact -> {}",
+            if cold >= 140.0 { "PASS" } else { "FAIL" },
+            if cos >= 0.99999 { "PASS" } else { "FAIL" },
+            if exact == nrow_tot { "PASS" } else { "FAIL" }
+        );
+        println!(
+            "VERDICT: {}",
+            if cold >= 140.0 && cos >= 0.99999 && exact == nrow_tot {
+                "PASS"
+            } else if cos < 0.99999 {
+                "FAIL on correctness -- rank-1 per block is not the GEMV; the rate is not usable"
+            } else {
+                "FAIL"
+            }
+        );
+        return Ok(());
+    }
 
     // ---- the matrix
     let ic_fits = bytes68 < (96u64 << 20);

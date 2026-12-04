@@ -1,0 +1,25 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 1216 x 160 MiB flush in 1.51 s (135 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 87.5 GB/s  hot 130.0 GB/s  cold/hot 0.67
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 134.8 GB/s (1.338 ms)  cold 108.9 GB/s (1.658 ms)  c/h 1.24  ts 2.077 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== psum (Psumbook: rank-1 per block, NOT the GEMV)
+table: 294912 rows x 9 blocks = 10.62 MB, built in 2.2 s from the real 68 B blocks
+  glslc --target-env=vulkan1.3 -O -DWG_THREADS=128 -o ..\results\raw\ffn-r4\spv\gemv_psum.spv shaders\gemv_psum.comp
+psum: cold 58.2 GB/s (0.182 ms)  hot 54.8  c/h 0.00  flush 125 GB/s  ts 0.182 ms
+correction vs shipped GEMV, sine x  : cos 0.99995  amplitude x256.0  exact 0/294912  max_abs 3.461e7
+correction vs shipped GEMV, random x: cos 0.05535  amplitude x16.4  exact 0/294912  max_abs 1.028e6
+bytes: 82944 B/visit vs 1410048 B/visit (17.0x fewer) -> 55.6 MB/token, 0.95 ms/token at the measured cold rate [A]
+gate: cold >= 140 -> FAIL; cos >= 0.99999 -> FAIL; all rows exact -> FAIL
+VERDICT: FAIL on correctness -- rank-1 per block is not the GEMV; the rate is not usable
