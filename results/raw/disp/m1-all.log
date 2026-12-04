@@ -1,0 +1,902 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 131072, max_keys 131128, decode 1 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.80 GB; host-visible 0.27 GB
+  chain ready 2.2 s, allocated 2.07 GB
+  bank plan: pin 2.53 GB, tail 8 slots/layer 0.47 GB, host store 5.04 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.56 GB, 2 s
+  bank: 8 / 24 layers, host store 1.16 GB, 4 s
+  bank: 12 / 24 layers, host store 2.00 GB, 6 s
+  bank: 16 / 24 layers, host store 2.70 GB, 8 s
+  bank: 20 / 24 layers, host store 3.99 GB, 10 s
+  bank: 24 / 24 layers, host store 5.04 GB, 11 s
+  bank ready: 5.04 GB host store written, 11 s
+  two-pass attention: scores 12.6 MB, blocks 513, chunks 17, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 13.4 s, allocated 10.12 GB
+  residency: h2d total 3531.93 MB in 1344 calls; device-local 4.81 GB; host-visible 5.30 GB; d2h 0.00 MB
+== loading c7 (131072 tokens) ==
+  checkpoint c7: source stride 131072, target stride 131128, n_keys 131072
+  checkpoint c7: 730.31 MB in 1.8 s
+  checkpoint h2d +730.60 MB in 384 calls
+  allocated 10.12 GB total; host store 5.04 GB; device-local ~5.08 GB
+
+== q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 131072) ==
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemm dynk               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm dynv               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemm dynk               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm dynv               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemm dynk               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm dynv               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_cur      grid (64,1,1) m 1
+m1-audit gemv ctrl_down_msg      grid (64,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv ctrl_gain          grid (2304,1,1) m 1
+m1-audit gemv ctrl_forget        grid (2304,1,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemm ctrl_down_cur      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_down_msg      grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_gain          grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm ctrl_forget        grid (18,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (83,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (165,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv q                  grid (3072,1,1) m 1
+m1-audit gemv k                  grid (1024,1,1) m 1
+m1-audit gemv v                  grid (1024,1,1) m 1
+m1-audit gemv rel                grid (384,1,1) m 1
+m1-audit gemv sink               grid (24,1,1) m 1
+m1-audit gemv gate               grid (3072,1,1) m 1
+m1-audit gemm dynk               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemm dynv               grid (1,1,1) m 1  <-- ROW-TILED GEMM AT m<8
+m1-audit gemv o                  grid (2304,1,1) m 1
+m1-audit gemv router             grid (128,1,1) m 1
+m1-audit gemv expert_gu          grid (21,8,1) m 1
+m1-audit gemv expert_dn          grid (42,8,1) m 1
+m1-audit gemv head_iq4xs         grid (25128,1,1) m 1
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+count-commands/token (mode 2): dispatch 2912 barrier 1675 skipped-empty 45 copy 89
