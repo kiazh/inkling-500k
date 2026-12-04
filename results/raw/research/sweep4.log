@@ -1,0 +1,106 @@
+dedup base against 499 ids
+  5 new  all:"persistent kernel" AND all:inference
+  3 new  all:"cooperative groups" AND all:kernel
+ 11 new  all:"kernel fusion" AND all:"large language model"
+ 18 new  all:"CUDA graph" AND all:inference
+ 20 new  all:"megakernel"
+ 12 new  all:"single kernel" AND all:LLM
+ 15 new  all:"launch overhead" AND all:GPU
+  0 new  all:"device-side" AND all:"dynamic parallelism"
+  8 new  all:"multi-query" AND all:attention AND all:kernel
+ 20 new  all:"speculative decoding" AND all:attention
+ 18 new  all:"tree attention"
+ 16 new  all:"verification" AND all:"speculative" AND all:kernel
+ 14 new  all:"decode attention" AND all:GPU
+  2 new  all:"flash decoding"
+  2 new  all:"split-K" AND all:attention
+  1 new  all:"batched GEMV"
+  4 new  all:"skinny" AND all:GEMM
+  1 new  all:"grouped GEMM" AND all:inference
+ 15 new  all:"draft model" AND all:"acceptance rate"
+ 14 new  all:EAGLE AND all:speculative
+ 18 new  all:Medusa AND all:decoding
+  1 new  all:"speculative sampling" AND all:"long context"
+ 19 new  all:"self-speculative"
+ 12 new  all:"lookahead decoding"
+  5 new  all:"block verification" AND all:decoding
+  3 new  all:"draft head" AND all:"hidden state"
+  8 new  all:"speculative decoding" AND all:"mixture of experts"
+ 14 new  all:"adaptive" AND all:"draft length"
+ 14 new  all:"KV cache" AND all:calibration
+ 20 new  all:RaBitQ
+ 15 new  all:"quantization error" AND all:"KV cache"
+ 14 new  all:"rotation" AND all:"KV cache"
+  4 new  all:"2-bit" AND all:"KV cache"
+ 17 new  all:"vector quantization" AND all:"KV cache"
+ 16 new  all:"codebook" AND all:attention
+ 11 new  all:"outlier" AND all:"KV cache"
+ 12 new  all:"per-channel" AND all:quantization AND all:attention
+ 18 new  all:"query-aware" AND all:"KV cache"
+ 17 new  all:"needle in a haystack" AND all:attention
+ 14 new  all:"attention sink" AND all:"long context"
+ 18 new  all:"retrieval head" AND all:"long context"
+ 18 new  all:"context length" AND all:extrapolation AND all:attention
+ 16 new  all:"entropy" AND all:attention AND all:long
+ 19 new  all:"massive activations"
+  2 new  all:"memory-level parallelism" AND all:GPU
+  2 new  all:"shared memory" AND all:GEMV
+ 14 new  all:"weight-only quantization" AND all:kernel
+ 17 new  all:"bit-plane" AND all:quantization
+  9 new  all:"LUT" AND all:"quantized" AND all:kernel
+  2 new  all:"mixed-precision" AND all:GEMV
+ 13 new  all:"dequantization" AND all:kernel AND all:GPU
+ 16 new  all:"memory bandwidth" AND all:"inference" AND all:"GPU"
+ 17 new  all:"sparse attention" AND all:"long context"
+ 15 new  all:"quantized attention"
+ 15 new  all:"weight-only quantization"
+ 16 new  all:"CPU-GPU" AND all:inference
+ 13 new  all:"KV cache" AND all:eviction
+ 10 new  all:batch AND all:decode AND all:GPU
+  8 new  all:"KV cache" AND all:compression
+  7 new  all:"speculative decoding"
+  9 new  all:"long context" AND all:inference
+  7 new  all:"mixture of experts" AND all:offloading
+
+wrote 714 new records to C:\Users\kiash\inkling-500k\results\raw\research\sweep4.jsonl
+top 40:
+ 28  2603.26110v1   2026-03-27  TurboESM: Ultra-Efficient 3-Bit KV Cache Quantization for Protein Language Models with O
+ 25  2608.04074v1   2026-08-04  Spend Bits Where Queries Look: KV Cache Vector Quantization with Attention-Preserving Tr
+ 24  2611.09825v1   2026-11-06  BitDecoding-FP4: Native FP4 KV Cache Decoding via Algorithm-System Co-Design
+ 23  2607.07144v2   2026-07-08  Fractal KV-Cache Archives: Lossless Symbolic Storage with In-Place Retrieval for Long-Co
+ 23  2611.39543v1   2026-11-29  SplitVerify: CPU-GPU Speculative Verification for Exact Long-Context Decoding
+ 22  2609.24875v1   2026-09-21  SPHQuant: Efficient extreme low bit weight quantization for Vision-Language Models
+ 22  2611.22086v1   2026-11-17  HyCoInfer: Cloud-Edge Collaborative Inference for Large Language Models on Heterogeneous
+ 22  2611.29092v1   2026-11-21  One Million Tokens in 20GB: Calibration-Free 2-Bit SRFT KV-Cache Compression for Looped 
+ 22  2612.02036v1   2026-12-01  SealKV: Accurate Low-Bit KV Compression for Faster LLM Inference
+ 21  2503.18773v3   2025-03-24  BitDecoding: Unlocking Tensor Cores for Long-Context LLMs with Low-Bit KV Cache
+ 21  2609.24847v1   2026-09-21  SPECTRA: Adaptive Execution of Speculative Decoding on a Runtime-Reconfigurable Tiled Ar
+ 21  2610.09827v1   2026-10-07  Dual-QK: Sharp Queries and Flat Keys for Prunable 2-bit KV Caches
+ 21  2610.15384v1   2026-10-11  E8 Lattice Key Quantization for Low-Bit KV-Cache Compression
+ 20  2605.04084v1   2026-04-22  FASQ: Flexible Accelerated Subspace Quantization for Calibration-Free LLM Compression
+ 20  2607.06523v1   2026-07-07  DepthWeave-KV: Token-Adaptive Cross-Layer Residual Factorization for Long-Context KV Cac
+ 20  2607.21535v2   2026-07-23  Windowed-MTP: Removing the Full-Context Draft-KV Tax at Million-Token Context
+ 20  2610.03027v1   2026-10-02  Tailoring the Quantization Space for 1-Bit KV Cache Compression
+ 20  2610.20686v1   2026-10-14  RoLaQ: Joint Rotation and Range Calibration for 2-Bit KV Caches in Multi-Head Latent Att
+ 19  2512.17970v1   2025-12-19  CodeGEMM: A Codebook-Centric Approach to Efficient GEMM in Quantized LLMs
+ 19  2609.02652v1   2026-09-02  Unfolding the Leech Lattice: Fused Multi-Shell Decoding and VRAM Layouts for 2-Bit LLM W
+ 19  2609.35188v1   2026-09-28  Beneath the Tokens: A Performance Engineering Study of Multi-Token Prediction in GPU-Acc
+ 19  2610.38981v1   2026-10-28  Why Speculative Decoding Works Better Than Predicted on Sparse MoE Models
+ 19  2611.08363v1   2026-11-05  StrataFlux: Memory-Hierarchy-Native Low-Bit LLM Inference
+ 19  2611.26857v1   2026-11-19  CarrierKV: An Edge LLM Accelerator with Positional Carrier Decomposition for Low-Bit KV 
+ 18  2502.17421v4   2025-02-24  LongSpec: Long-Context Lossless Speculative Decoding with Efficient Drafting and Verific
+ 18  2603.01399v1   2026-03-02  Quasar: Quantized Self-Speculative Acceleration for Rapid Inference via Memory-Efficient
+ 18  2605.14844v1   2026-05-14  XFP: Quality-Targeted Adaptive Codebook Quantization with Sparse Outlier Separation for 
+ 18  2609.05764v1   2026-09-04  Interface-Aware KV Cache Quantization for Dense On-Chip NVM in Long-Context LLM Decoding
+ 18  2610.13202v2   2026-10-09  S$^3$R: Fast and Faithful RL Rollouts via Self-Sparse Speculative Decoding
+ 18  2610.19605v1   2026-10-14  PN-Mix: Pair-Norm Guided Mixed-Precision Key Cache Quantization for Efficient Long-Outpu
+ 18  2610.30480v1   2026-10-21  FIGFLEX: A Mixed-Precision FP-INT GEMM Accelerator Co-Designed with Low-Bit LLM Quantiza
+ 18  2611.04055v1   2026-11-02  HybridSpec: Throughput-Aware Speculative Decoding for Hybrid GDN-MoE Models
+ 18  2611.05642v1   2026-11-03  Runway Characters: Serving a 57B Video Diffusion Transformer for Real-Time Conversation
+ 18  2611.27701v2   2026-11-20  FOREST: Coordinating Tree-based HBF, RRAM, and HBM for Efficient Speculative LLM Inferen
+ 18  2611.37751v1   2026-11-27  RTAQ: Reasoning Termination Aware Quantization for Mixture of Experts Architectures
+ 17  2604.18137v1   2026-04-20  AQPIM: Breaking the PIM Capacity Wall for LLMs with In-Memory Activation Quantization
+ 17  2605.11478v1   2026-05-12  FibQuant: Universal Vector Quantization for Random-Access KV-Cache Compression
+ 17  2607.16673v1   2026-07-18  SpecLA: Efficient Speculative Decoding for Linear-Attention Models
+ 17  2609.04244v1   2026-08-19  MonoMoE: An Efficient Fused Mega-kernel for Quantized MoE Decoding
+ 17  2609.37532v1   2026-09-29  DScale: Scaling Block-Diffusion Speculative Decoding with Adaptive Verification
