@@ -8806,3 +8806,16 @@ One job (lock `wall`). The sustained series instrument, 1000 dispatches per case
 - Free pre-screen for the top idea: fix the one-line broadcast in scripts/kv-perloop-probe.py:291 and run the 500K qdump reconstruction at 5/10/20/30% columns; gate 1% mean / 5% worst head / 2% margin at <=20% columns [A].
 - The m=4 pass rate remains the largest term (58 -> 167 GB/s) and the exactness bug is the blocker; K9/V40 is measured at 97.1 B/key but its append path is missing [M].
 - We found no 2026 system at 500K/10 GB/50: Strata is 17.8 tok/s on our card (short context), Basalt 82.9 short-chat at 524K max on 16 GB and 52-54 at 103K depth; our 15.8-18.3 is the frontier. Doc: docs/breach-500k.md [L/M].
+
+## Alternative runtimes: 141.7 GB/s is the kernel, not the card; HIP is the one test worth an hour [L/M/A]
+- Wrote `docs/runtimes.md`: 10-row ranked table + pre-registered gates; no GPU used. The card is **gfx1031** (Navi 22), not gfx1030: RX 6700 = gfx1031, 320 GB/s, 80 MB Infinity Cache. gfx1030 is Navi 21; `HSA_OVERRIDE_GFX_VERSION=10.3.0` is only for gfx1030-built binaries.
+- 141.7 is not the card: gfx1030 Vulkan does **407 GB/s** on Llama-7B Q4 (106.5 tok/s x 3.82 GB) and **407** on Qwen3.8-27B IQ4_XS (28.4 x 14.35 GB); HIP does **324 GB/s** on Bonsai 27B PQ2_0 Windows (44.94 x 7.21 GB). Bandwidth-scaled to 320 GB/s: **~255** / **~202** [A].
+- Same-format A/B on gfx1030: **Vulkan beats HIP at decode** (gpt-oss-20b 145.9 vs 121.2; Qwen3.8-27B 28.4 vs 26.1; Llama-7B 106.5 vs 93.6); HIP wins prefill 7-11%. A runtime switch trades decode for prefill.
+- Top 3 to test, in order: (1) **HIP/TheRock gfx1031**; (2) **OpenCL** (the driver has `amdocl64.dll` 10.0.3652.0 staged but no ICD registered); (3) **D3D12 compute**. Run the Vulkan control first: clpeak 3.1.0 `--bandwidth`.
+- HIP test: `pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ "rocm[libraries,devel,device-gfx1031]"`; `rocm-sdk test`; `clpeak --devices rocm:0 --bandwidth`. Pass **>=200 GB/s**, kill <=160. ~45 min.
+- OpenCL test: register the DriverStore `amdocl64.dll` under `HKLM\SOFTWARE\Khronos\OpenCL\Vendors`; `clpeak --devices opencl:0 --bandwidth`. Pass **>=200 GB/s**, kill <=160. ~15 min.
+- D3D12 test: 1 GiB HLSL `uint4` stream, 20 reps, GPU timestamps. Pass **>=200 GB/s**. Only if the first two fail; 2-3 h.
+- **Most likely to exceed 141.7: HIP**, ~202 GB/s scaled from the 324 GB/s Windows gfx1030 measurement; but the Vulkan control may already pass, which kills the port.
+- If clpeak Vulkan >=200: no runtime port; fix the 1 GiB stream kernel (one dispatch, no per-rep barrier), then do int4-dot. If all backends <=160: check clocks/power/desktop before any port.
+- Not worth testing: DirectML (non-fused int4, no KV reuse), ZLUDA (CUDA rewrite, unfunded), Triton (RDNA2 dropped in 3.9), wgpu (2 GiB binding cap), vkBasalt (post-processing only).
+- Gates are pre-registered: **200 GB/s pass / 160 GB/s kill**, fixed before the first run; full commands, per-runtime detail and sources are in `docs/runtimes.md` sections 2-3 and 8.
