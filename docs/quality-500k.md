@@ -551,3 +551,33 @@ are not reproducible on this binary/machine (a 2x base-term difference, flat p95
 104-108, so not contention inside a cell). The 128K row in the README is not
 updated to 45 ms; the current measurement is 106 ms and should replace 59 ms only
 with that caveat.
+
+## 2026-12-03 23:10 - SealKV sink: 6% of the q4 error, head-selective; 16K sink 6/10; 500K blocked [M]
+
+CPU-first sink probe. 16K layer-5 f16 truth (16,160 keys, 48 queries) and the
+two surviving 500K Q dumps (c30, srv30) x the matching q4 K. Full tables:
+`results/raw/quality-sink/sink-report.md`, `sink_perhead.{json,txt}`,
+`sink_error_share.{json,txt}`.
+
+- Mass: 16K first 16 keys 1.96% (uniform 0.099%), first 128 2.83% (0.792%),
+  last 1024 29.02% (6.34%), top-1 in first 128 14.6%. 500K layer 5: first 16
+  5.4-6.3% (uniform 0.0032%), first 128 9.1-9.8% (0.026%), top-1 in first 128
+  41-45%; layer 23 1.8-1.9% / 3.5-3.7% / 23-27% [M].
+- Error: replacing the first 16/128 keys with f16 removes 5.99%/6.16% of the
+  q4 output error; the last 1024 removes 6.71% (proportional to its 6.34%
+  cache share). SealKV's 1.5% -> 38% is not this model: ours is 0.79% -> 6.16%
+  (7.8x, not 25x). Per head h12 64.4%, h22 22.8%, h13 23.6%, h14 18.6%,
+  h11 9.1%; 12 of 24 heads ~0 [M].
+- 16K gate: the opt-in layer-5 f16 sidecar (cos 0.994 vs the checkpoint,
+  rel 10.95% = q4 error) scores **6/10** (k02/k05/k08/k10), no +1 over the
+  binary's 6-8/10 reference. 500K arms failed at device allocation (11.9-12.8
+  GB in use by other jobs; 500K needs 13.12 GB), so the 500K gate is not
+  measured [M].
+- Implementation: `INKLING_SINK` branch in `attn_scores.comp`/`attn_vsum.comp`,
+  f32 sidecar, default off; layer 5 only because the current prefill's
+  layer-11/17/23 K does not match the old checkpoints (cos 0.16) [M/A].
+- Decision: the sink is real but a 6% effect, not the 500K lever; the recent
+  window is proportional, not an error outlier. The 500K mass concentration
+  (9.8% on 0.026% of keys, 41% top-1) is the one reason to run the 500K arm in
+  a quiet window. Next: 500K layer-5 sink on a matched checkpoint, then the
+  prefill state/head, not the sink.

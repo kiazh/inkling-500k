@@ -1,0 +1,12 @@
+KV basis: 0 (none, default q4)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16775, decode 320 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.21 GB; host-visible 0.27 GB
+  chain ready 3.3 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 4 s
+  bank: 8 / 24 layers, host store 0.81 GB, 6 s
+Error: allocate 149713920 B (142 MiB) on type 0 (in use 7.76 GB, 1473 live) failed: A device memory allocation has failed

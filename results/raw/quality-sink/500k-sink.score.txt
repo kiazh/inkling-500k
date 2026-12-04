@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\scripts\qa-groundtruth.py", line 867, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\qa-groundtruth.py", line 837, in main
+    answers = read_answers(args.answers)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\qa-groundtruth.py", line 311, in read_answers
+    raw = path.read_text(encoding="utf-8")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\kiash\\inkling-500k\\results\\raw\\quality-sink\\500k-sink.md'

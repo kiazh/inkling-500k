@@ -1,0 +1,22 @@
+{
+  "pref": "results/raw/quality-sink/sink128",
+  "p": 128,
+  "slots": {
+    "5": {
+      "path": "results/raw/quality-sink/sink-l5-p128.bin",
+      "bytes": 1048600,
+      "k_norm_mean": 22.56901741027832,
+      "v_norm_mean": 11.313700675964355
+    }
+  },
+  "q16d3_l5_cos": {
+    "mean": 0.9938359260559082,
+    "min": 0.9840528964996338,
+    "rel_pct": 10.951508522033691
+  },
+  "srv30_l5_cos": {
+    "mean": 0.9938359260559082,
+    "min": 0.9840528964996338,
+    "rel_pct": 10.951508522033691
+  }
+}
