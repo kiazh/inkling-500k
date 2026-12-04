@@ -1178,3 +1178,23 @@ Closed with numbers in the same doc: LUT/coalescing variants of the expert GEMV 
 iGPU+dGPU split (A770 25.33 / 2070 15.02 / both 18.57 - below the faster card), fused 8-layer KV
 sweeps (no byte sharing), batch-1 low-bit KV codecs (SealKV 0.68x, TurboQuant 0.24x).
 
+
+## Sustained rate is 139 GB/s; the wall is bytes at 43%, not decode (2026-12-04 02:35)
+
+Per-dispatch series in one submit, 1000 dispatches [M, wall.log]: median **1.305 ms = 138.3 GB/s**,
+last 10 at 138-139, first dispatch 4.2 ms; repeats 138.5/139.3/139.3. The 80.5 "hot" was the first two
+dispatches of an eight-dispatch window; the flush-subtract cold swings 77-122 for the same kernel, so
+**the 266 GB/s is withdrawn** as an instrument artifact.
+
+Dequant isolation [M]: full GEMV 141.1 / raw-words 139.3 / decode-free 140.2 GB/s -> **0.99x, not
+instruction-bound**. Occupancy T64/128/256/512 = 129.2/139.0/135.1/121.9 -> not occupancy-bound.
+Three kernels 1.02x apart, one with no arithmetic -> **bytes-bound at ~139 GB/s = 43% of 320**.
+
+The engine's KV read gets **255 GB/s** (sequential) while the expert GEMV gets 139 at the same session,
+so the suspect is the **gather pattern**: 68 B blocks scattered over a 4.9 GB expert bank. Test running:
+same 180.49 MB sequential vs gather vs top-8-contiguous. If sequential/contiguous >=250, the fix is an
+expert layout/reorder and the weight term goes 20.2 -> 11.2 ms (m=1 -9 ms).
+
+This also withdraws the "R=4 divides an instruction budget" premise: if the box is bytes-bound at 139,
+R=4 row sharing still helps (fewer bytes per output) but the ISA ceiling framing does not apply.
+
