@@ -4,35 +4,42 @@ A from-scratch Rust + Vulkan inference engine for Thinking Machines' **Inkling 2
 (26B MoE, 128 experts, 24 blocks in a 3-pass loop), built to answer questions about a
 half-million-token document on a single consumer GPU.
 
-**Status 2026-12-03.** The 500K run works. Decode is **56-57 ms = 17.0 tok/s** at 500K
-(pre-patch-B measurement), and **45 ms = 21.0 tok/s at 128K with 9/10 QA** - the best
-measured quality/speed point, with `INKLING_SWA_LEGACY=1 INKLING_FAST_FFNCTRL=1 --fused`.
-50 tok/s is not reached, but it now has a measured plan instead of a hope (below).
+**Status 2026-12-04.** The 500K run works, and the engine is ~2x faster than the last
+release after a one-commit regression was found and reverted. Quality is the open problem:
+128K scores 9/10, 500K scores 2/10 (the answer degenerates into a phrase loop). 50 tok/s is
+not reached; the measured gap is named below.
 
 | | Measured |
 |---|---|
-| **500K decode** | **56-57 ms p50 = 17.0 tok/s**, 8.70 GB/token, 152 GB/s (pre-patch-B) |
-| **128K decode** | **45 ms = 21.0 tok/s**, TTFT 1.8 s, **QA 9/10** (legacy SWA + fast ctrl + fused; the `attn_window` default is 112 ms) |
-| 32K / 64K decode | 102 / 103 ms on the slow `attn_window` path; the same legacy flag applies (projected 46 / 48 ms [P]) |
+| **128K decode** | **45 ms p50 = 21.0 tok/s**, TTFT 1.8 s, **QA 9/10** - the best cell (legacy SWA + fast ctrl + fused) |
+| **500K decode, default** | **60 ms = 15.8 tok/s**, 8.70 GB/token, ~145 GB/s |
+| **500K decode, verify-flag set** | **52.2 ms = 18.3 tok/s** (fastest ever) - but **2/10**, not shippable |
+| 32K / 64K decode | 102 / 103 ms on the slow `attn_window` path (the legacy flag applies) |
 | **500K prefill** | **9,103 s = 151.7 min, 54.9 tok/s**, 8.63 GB device |
-| KV footprint / read per token | 2.62 GB (48 slots, pass-0 sharing) / **5.12 GB read** (8 global visits, 160 B/key) |
-| 16K QA (current binaries) | 6-8/10 (the historical 10/10 was a binary that no longer builds) |
-| 500K QA | 6/10; audit: 22/24 losses are model-wrong, 2 scorer, **0 truncation** (pre-V40 binary) |
-| **Verify pass** | **221.5 ms p50**, 2,504 dispatches, 12.8 GB/pass (3.2 GB/token, already 2.7x shared) |
-| **Draft acceptance** | **2.5435 tokens/pass**, k=4, 552 positions / 10 questions |
+| KV footprint / read per token | 2.62 GB (48 slots, pass-0 sharing) / **5.12 GB read** (8 global visits, 136 B/key) |
+| **500K QA** | **2/10 default, 2/10 `--fused`, 1/10 all flags** (phrase loop); the old 6/10 was a different binary/protocol |
+| 16K QA (current binaries) | 7-8/10; the historical 10/10 was a binary that no longer builds |
+| **Verify pass** | **221.5 ms p50**, 2,504 dispatches, 12.8 GB/pass (3.2 GB/token, 2.7x shared) |
+| Verify exactness | **0/256 never reached** (17-76 mismatches); sequential 4-row replay is exact at 536 ms/pass |
+| **Draft acceptance** | A(4)=2.53, A(6)=2.92, **A(8)=3.21** (gate 4.2; a perfect slot 0 caps at 4.17) |
 | Drafter cost | 20.83 ms/propose on GPU (the 0.95 ms byte-floor projection was 22x off) |
 | Forward pass vs llama.cpp | 7 / 7 reference lengths match |
 
-**The 50 equation.** `tok/s = A / (pass_ms + draft_ms)` and `pass_ms = pass_bytes / rate`.
-Today the verify path is `2.5435 / (221.5 + 20.8) = 10.5 tok/s`. For 50 at 500K:
+**Why the token is not at the card's read rate.** The token is not one wall, it is three
+[measured, 500K m=1]: attention **206 GB/s** (already good), dense/loop **137 GB/s**,
+experts **126 GB/s**, and 9-12 ms of latency-bound FFN control. The verify pass is worse:
+attention runs at **58 GB/s** because each 32-lane cluster walks one key per iteration through
+a serial online-softmax chain (12 serial dots per thread, 1 workgroup/SM).
 
-- **Config A (spends no quality):** q4 bytes **12.8 GB at the 152 GB/s the card already gives
-  m=1** = 84 ms, acceptance **4.8**, draft 7 ms -> **52.7 tok/s [A]**.
-- **Config B (measured cells):** K9 57 B K + V40 112 B V = **9.5 GB** at 150 GB/s = 63 ms,
-  acceptance **4.0**, draft 7 ms -> **57.1 tok/s [A]**.
+**Where 50 stands.** `tok/s = A / (pass_ms + draft_ms)`, `pass_ms = pass_bytes / rate`.
+At A=3.21 and a 7 ms draft, a 12.8 GB pass needs **224 GB/s** for 50; with the measured
+V40/K9 bytes (9.5 GB) it needs **166 GB/s**. Measured sustained is 152 (m=1), the pure-read
+bench is 200 hot / 266 cold, and the pass is 58. So 50 at 500K is a kernel-efficiency problem
+(plus the exactness bug), not a representation problem. Plain m=1 decode cannot reach it:
+8.70 GB at 100% of DRAM is 27 ms = 36.8 tok/s.
 
-Four conditions, each with a measured anchor: bytes <=9.5 GB (B only), **rate 58 -> 150 GB/s**,
-**acceptance 2.54 -> 4.2**, **draft 20.8 -> 7 ms**. None is claimed until end-to-end.
+**The 2x regression.** `21cc538` made the m=4 `attn_window` kernel the default for m=1 SWA
+decode (114 ms vs 44 ms at 128K). Reverted; the two-pass path is the default again.
 
 The engine is complete enough to be wrong in interesting ways, and the numbers below are
 separated into what was run, what was projected, and what failed.
