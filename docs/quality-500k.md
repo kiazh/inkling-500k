@@ -21,7 +21,9 @@ in §8.
 > - **All 30 answers are present verbatim** in `prompt-500k.txt`; no loss is
 >   an absent answer.
 > - The machine counts are **6/10 (`c30`), 6/10 (`srv30`), 4/20**; a
->   quote-verified adjudication gives **6/10, 5/10, 4/20**. The 6/6 k-set tie
+>   quote-verified adjudication gives **6/10, 5/10, 4/20**. The 20Q exists only
+>   for `srv30`; there is no `c30` 20Q run, so "identical on the 20Q" is
+>   unmeasured. The 6/6 k-set tie
 >   is three scoring errors cancelling (`k02` false fail and `k08` false pass
 >   in `c30`; `k03` false pass in `srv30`), not an answer-level tie. The 20Q
 >   keeps its count by swapping `n01` (false pass: it asserts Nesvitski) for
