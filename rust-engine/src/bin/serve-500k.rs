@@ -406,20 +406,56 @@ fn tail_slots() -> usize {
         Ok(all.split_off(32))
     }
 
+    /// The slot/ctx contract in one place. A checkpoint slot holds `old_max`
+    /// document keys; the engine may serve fewer (32K/64K from a 128K
+    /// checkpoint) but never more, and the target cache must be at least as
+    /// long as the load. Bails with the file name instead of slicing.
+    fn check_slot_span(name: &str, old_max: usize, new_max: usize, n_keys: usize) -> Result<()> {
+        if n_keys > old_max {
+            bail!("{name}: ctx {n_keys} > checkpoint stride {old_max} (the slot holds {old_max} document keys); use --ctx <= {old_max}");
+        }
+        if n_keys > new_max {
+            bail!("{name}: ctx {n_keys} > target stride {new_max} (chain max_keys too small)");
+        }
+        Ok(())
+    }
+
+    /// Document keys a stored global slot holds, from the s05 probe file.
+    /// `old_max` used to be derived inline in three places; one helper keeps the
+    /// stride and the slot/ctx check on the same number.
+    fn ckpt_keys(dir: &Path, tag: &str) -> Result<usize> {
+        let probe = dir.join(format!("kv48-{tag}-s05.bin"));
+        let len = fs::metadata(&probe).with_context(|| format!("probe {}", probe.display()))?.len() as usize;
+        if len < 32 + 79872 { bail!("{}: {} B is shorter than a slot header", probe.display(), len); }
+        let n = (len - 32 - 79872) / (2 * NKV * 80);
+        if n == 0 { bail!("{}: zero keys", probe.display()); }
+        Ok(n)
+    }
+
     fn load_slot_resized(gpu: &Gpu, dir: &Path, name: &str, kc: &Buf, vc: &Buf,
         hist: Option<[&Buf; 4]>, old_max: usize, n_keys: usize) -> Result<usize> {
         let p = read_ckpt(&dir.join(name))?;
         let old_kv = NKV * old_max * 80;
         let new_max = (kc.size / (NKV as u64 * 80)) as usize;
+        check_slot_span(name, old_max, new_max, n_keys)?;
         if p.len() < 2 * old_kv { bail!("{name}: payload {} < {}", p.len(), 2 * old_kv); }
         let row = n_keys * 80;
         let mut tmp = vec![0u8; row];
+        // Zero the rows the checkpoint does not cover [n_keys, new_max). They
+        // are only reachable if a ring append lands at pos >= ctx; uninitialised
+        // VRAM there would be read as keys. Cost is (new_max - n_keys) rows.
+        let pad = (new_max - n_keys) * 80;
+        let zrow = vec![0u8; pad.max(1)];
         for kvh in 0..NKV {
             let src = kvh * old_max * 80;
             tmp.copy_from_slice(&p[src..src + row]);
             gpu.upload_range(kc, (kvh * new_max * 80) as u64, &tmp)?;
             tmp.copy_from_slice(&p[old_kv + src..old_kv + src + row]);
             gpu.upload_range(vc, (kvh * new_max * 80) as u64, &tmp)?;
+            if pad > 0 {
+                gpu.upload_range(kc, (kvh * new_max * 80 + row) as u64, &zrow[..pad])?;
+                gpu.upload_range(vc, (kvh * new_max * 80 + row) as u64, &zrow[..pad])?;
+            }
         }
         if let Some(h) = hist {
             let mut o = 2 * old_kv;
@@ -521,6 +557,7 @@ fn tail_slots() -> usize {
         let p = read_ckpt(&dir.join(name))?;
         let old_kv = NKV * old_max * 80;
         let new_max = (l.kcache.size / (NKV as u64 * 80)) as usize;
+        check_slot_span(name, old_max, new_max, n_keys)?;
         if p.len() < 2 * old_kv { bail!("{name}: payload {} < {}", p.len(), 2 * old_kv); }
         let row = n_keys * 80;
         let mut tmp = vec![0u8; row];
@@ -538,10 +575,16 @@ fn tail_slots() -> usize {
         let vrow = nv * V3_ROW;
         let mut vtmp = vec![0u8; vrow];
         let vnew_max = (l.vcache.size / (NKV as u64 * V3_ROW as u64)) as usize;
+        if n_keys > vnew_max { bail!("{vname}: ctx {n_keys} > target V stride {vnew_max}"); }
+        let vpad = (vnew_max - n_keys) * V3_ROW;
+        let zv = vec![0u8; vpad.max(1)];
         for kvh in 0..NKV {
             let src = kvh * vf.n_keys * V3_ROW;
             vtmp.copy_from_slice(&vf.v[src..src + vrow]);
             gpu.upload_range(&l.vcache, (kvh * vnew_max * V3_ROW) as u64, &vtmp)?;
+            if vpad > 0 {
+                gpu.upload_range(&l.vcache, (kvh * vnew_max * V3_ROW + vrow) as u64, &zv[..vpad])?;
+            }
         }
         let side = l.v3data.as_ref().expect("v3 side buffer");
         let blob = v3_reblob(&vf, l.v3_keycap as usize, l.v3_noff as usize)?;
@@ -563,9 +606,8 @@ fn tail_slots() -> usize {
         let t0 = Instant::now();
         let mut bytes = 0usize;
         // Global slots carry the old stride in the header; the probe slot is 05.
-        let probe = dir.join(format!("kv48-{tag}-s05.bin"));
-        let probe_len = fs::metadata(&probe)?.len() as usize;
-        let old_max = (probe_len - 32 - 79872) / (2 * NKV * 80);
+        let old_max = ckpt_keys(dir, tag)?;
+        check_slot_span(&format!("checkpoint {tag}"), old_max, chain.max_keys, n_keys)?;
         eprintln!("  v3 checkpoint {tag}: source stride {old_max}, target stride {}, n_keys {n_keys}",
             chain.max_keys);
         for slot in 0..24usize {
@@ -606,9 +648,8 @@ fn tail_slots() -> usize {
     fn load_ckpt(gpu: &Gpu, chain: &Chain, dir: &Path, tag: &str, n_keys: usize) -> Result<usize> {
         let t0 = Instant::now();
         let mut bytes = 0usize;
-        let probe = dir.join(format!("kv48-{tag}-s05.bin"));
-        let probe_len = fs::metadata(&probe)?.len() as usize;
-        let old_max = (probe_len - 32 - 79872) / (2 * NKV * 80);
+        let old_max = ckpt_keys(dir, tag)?;
+        check_slot_span(&format!("checkpoint {tag}"), old_max, chain.max_keys, n_keys)?;
         eprintln!("  checkpoint {tag}: source stride {old_max}, target stride {}, n_keys {n_keys}",
             chain.max_keys);
         for slot in 0..24usize {
@@ -6797,7 +6838,14 @@ fn tail_slots() -> usize {
                 hb as f64 / 1e6, hc, dl as f64 / 1e9, hv as f64 / 1e9,
                 gpu::d2h() as f64 / 1e6);
         }
-        if load_only { eprintln!("--load-only: done"); return Ok(()); }
+        if load_only {
+            // A load-only probe must exercise the loader, not just the bank:
+            // this is the diagnostic the slot/ctx contract is checked with.
+            eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
+            load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
+            eprintln!("--load-only: done");
+            return Ok(());
+        }
 
         let doc_ids: Vec<u32> = {
             let b = std::fs::read("../fixtures/prompt-500k.ids")?;
@@ -6847,7 +6895,11 @@ fn tail_slots() -> usize {
             eprintln!("--ctrl-diff: done");
             return Ok(());
         }
-        if attn_mode > 0 && !skip_check && attn_mode != 4 && !v3_serve() {
+        // c0 on disk is a 1,024-key prefix, not a 16K checkpoint. The old A/B
+        // sliced past its payload (range end 1,966,080); a slot/ctx check now
+        // bails, so probe the real stride and skip instead of aborting a run.
+        let c0_keys = ckpt_keys(&ckpt_dir, "c0").unwrap_or(0);
+        if attn_mode > 0 && !skip_check && attn_mode != 4 && !v3_serve() && c0_keys >= 16384 {
             let check_token = doc_ids[16384];
             eprintln!("== attention A/B on the real 16K c0 checkpoint (token {check_token}) ==");
             let logitsh = gpu.create_buffer((chain.head.as_ref().unwrap().n_unpadded * 4) as u64,
@@ -6996,6 +7048,8 @@ fn tail_slots() -> usize {
                 }
             }
             fast_report = format!("checked at 16K: slow-repeat cos {c12:.9}, fast1-vs-slow max_abs {m1:.3e} cos {c1:.9}, fast2-vs-fast1 max_abs {m2:.3e} cos {c2:.9}, fused-vs-scoreplane max_abs {m3:.3e} cos {c3:.9}");
+        } else if attn_mode > 0 && !skip_check && !v3_serve() && c0_keys < 16384 {
+            eprintln!("  fast attention A/B skipped: c0 holds {c0_keys} keys (< 16384); pass --skip-fast-check");
         }
         if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
         eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
