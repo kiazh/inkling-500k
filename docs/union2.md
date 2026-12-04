@@ -640,3 +640,26 @@ m=1 replay by **8.069e-1 (m=2)** and **7.612e-1 (m=4)** while
 `do_[1*2304*4]` and `dattn[1]` are bit-equal. The row-1 buffer offsets are
 correct (`t*2304*4`), so the remaining non-per-row binding is `hist_post`
 (class d). No more rounds on this.
+
+---
+
+## 15. Per-row bypass of the layer-11 visit: the conv bypass already exists and is falsified (2026-12-04 00:55)
+
+The proposed bypass is "recompute the divergent visit per row with the m=1
+kernels and overwrite the rows". For the one divergent buffer (`dpost`) that
+is exactly `INKLING_CONV_ROW=1`: the m=1 `n_tokens=1` conv on `do_` row t,
+written to `dpost` row t. It is implemented and measured; it does **not** move
+the gate (9 row mismatches at 64; first pass 1 rows 2/3). A full post-block
+replay (sigmul + o + conv per row) would run the same conv on the same
+`do_[1*2304*4]` input that is already bit-equal, so it cannot change `dpost`.
+
+The only genuinely different per-row replay is the **m=1 layer visit**, and
+that requires the m=1 per-row state (`dmix`, `hist_*`, the single-row acts),
+which the m=4 pass does not maintain. Running it is the sequential fallback,
+already measured: 4 x m=1 forwards per pass, **536 ms p50 [P]**, 4.7 tok/s at
+2.5435 acceptance [A]. That is the realised bypass list: `[visit 11, all rows]`
+= the sequential verify.
+
+**Stop:** 0/64 is not reached; no bypass run is claimed. The per-row set
+{layer 11} was tested in its one implementable form (conv-row) and is
+falsified. The defect line stands at `dpost` row 1-3 with `do_` bit-equal.
