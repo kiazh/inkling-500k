@@ -962,3 +962,21 @@ code-only (persist: the chunking; union2: the oracle diff; decv: merge-ready; ta
 Standing terms unchanged: pass 221.5 ms / 12.8 GB / 58 GB/s, SWA term 49.3 ms (33% of the 145 ms
 gate), scores+vsum 65% of the bytes; 11.5 tok/s at 221.5, 17.5 at the 145 gate, 48.9 at 52.
 
+
+## Host-store memory type fixed; pass is runnable (2026-12-04 00:10)
+
+persist 1b2b4ab: gpu.rs now **refuses the DEVICE_LOCAL|HOST_VISIBLE fallback for host=true** and
+fails with the buffer size, so the 4.95 GB expert store can only land in system RAM (heap budget
+7.82 GB). Compile OK 18.7 s. Bank shape: STORE_GROUP=1, INKLING_SLOT_CAP_MB=640, largest device
+block **0.28 GB**, largest store block ~0.3 GB. The 16-expert chunking is designed in
+docs/spec-kernel/report.md 11.11 but staged, not landed (it rewrites the packing loop and both
+gather shaders and could not be exercised this round).
+
+This is a real residency bug, not just a pass issue: any "host" buffer in this engine was silently
+eligible for VRAM. The m=1 fit estimate (9.10 GB of 9.4) assumed the store was in host; re-check it
+on the composed build.
+
+Expected pass p50 [P] once the card is free: 16K 55-65 ms default; 500K 221.5 default, 180-200 with
+legacy SWA, 150-170 with the row split, 120-150 with both. The 145 ms gate (17.5 tok/s at 2.5435)
+sits inside that band; 52 ms (48.9 tok/s) does not.
+
