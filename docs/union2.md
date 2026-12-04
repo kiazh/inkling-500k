@@ -471,3 +471,40 @@ already proven exact at visit 0. Attention is no longer on the list.
 
 Raw: `g1-stage-pass1-tp4w2.log`, `g1-tp4w3.stdout.txt`, `g1-final2.stdout.txt`,
 `build-tp4w3.log`, `build-final2.log`, `g1-spec-exact-256.log` (TP4W off).
+
+---
+
+## 10. The dmix-row suspect is not the layer-11 defect (2026-12-03 22:30)
+
+Checked against the engine, not guessed:
+
+1. **Layer 11 is global, not SWA.** `prefill-chain.rs:1307` sets
+   `is_swa = il % 6 != 5`; `11 % 6 == 5`. The dump's `L11` is that layer.
+2. **The m=1 path uses the same dmix row convention.** `record_ctrl_v`
+   (`serve-500k.rs:2385`) has `let row = if l.is_swa { 0 } else { j };` and
+   copies `dmix[row*m ..]` into `dfin`, identical to `record_ctrl_v4` and
+   `record_ctrl_grp`. The comment is explicit: "SWA mixes one plane and every
+   control starts from it; the global layers mix one plane per control
+   (llama inkling2.cpp:326)". So `row = 0` for SWA is the reference behaviour,
+   not a batch bug, and for layer 11 (global) the m=4 path already uses
+   `row = j`.
+3. **The first differing buffer at visit 11 is `dpost`, and its conv input is
+   `do_`, not dmix/dfin.** The widened dump's first block is
+   `dpost` rows 1-3 = 0.761/0.649/0.714; `dattn`, `do_`, `dnorm/dq/dk/dv`
+   are all <=1e-5 and row 0 is exact [M, `histfix-stage2.log`]. `dmix`/`dfin`
+   feed the FFN control *after* dpost, so they cannot explain this divergence.
+4. **The residual is the post conv rows 1-3.** `p_conv_post` maps
+   `do_ -> dpost` with `hist_post`; row 0 (which uses all three history taps)
+   is exact, the input rows are exact, and only rows 1-3 differ. That is the
+   same intra-batch conv signature as the layer-6 K/V conv, one stage later.
+
+**Next method:** per-row staging for the post conv only: copy `do_` row t to a
+2304-float temp, run the m=1 conv (`n_tokens=1`) on it with `hist_post`, copy
+the result to `dpost` row t, and shift `hist_post` by one row between t. That
+is the m=1 instruction stream per row and is exact by construction; it costs
++3 dispatches and ~8 copies per visit. The m=1 path is untouched.
+
+Measured state after the histfix fixes [M, `histfix-exact256-tp4w-r1.log`]:
+**17 row mismatches in 44 passes before the harness crash** (mismatches at
+passes 4, 5, 6, 7, 11, 15, 20, 23, 24, 27, 29, 37, 38 plus the pass-1 pair),
+row 0 exact throughout; the default (no TP4W) remains 76 at 329.9 ms / 2,504.
