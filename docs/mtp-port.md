@@ -177,7 +177,7 @@ Greedy target, q16d3 16K document, `--think-budget 32 --temp 0` taps. k=4 =
 | MTP (3 layers + Markov) | **552 (10 q)** | **2.5435** | see note | **0.7029** | **776 ms** (k=3) |
 | DFlash 2, temp 0.6 product path | 554 (10 q) | 1.6805 | 1.8267 | 0.3881 | 1,036 ms |
 
-k=8: the 10-question k=7 probe reached q03/10 (q00 57, q01 57, q02 39, q03 57
+k=8: the 10-question k=7 probe reached q04/10 (q00 57, q01 57, q02 39, q03 57, q04 57
 positions; the k=4 metric is identical to the k=3 run) before the session
 window closed; the aggregate is not claimed. The **official llama.cpp DSpark
 drafter on this box** (`results/raw/decode-screen/spec-dspark*.json`, 4.6K
@@ -332,4 +332,5 @@ The 52 ms pass would need a **4.3x** cut at 16K; the MTP's ~1 ms changes
 nothing. The pass is dispatch-bound (3,560 dispatches at 84 us/dispatch), and
 the exactness gate is still 36 mismatches. The 50 tok/s path is the verify-pass
 kernel + exactness work, not the drafter.
+
 
