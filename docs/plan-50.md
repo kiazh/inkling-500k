@@ -1150,3 +1150,31 @@ not failed** - it needs a quiet box.
 State: 0/256 never reached; sequential 4-row verify is the exact baseline (536 ms/pass, 4.7 tok/s).
 The layer-11 dpost row-1 write remains the open item.
 
+
+## Memory wall = ISA wall on IQ2 decode, not bandwidth (2026-12-04 02:25)
+
+docs/memory-wall.md (506 lines, commits a911867/fb6e4ae). The decisive number: the shipped IQ2_XXS
+decode costs **0.94 wave-instructions per byte of weight**; at the card's 166-176 G wave-instr/s that
+caps the format at **176-187 GB/s = 55-59% of 320**, and the measured hot rate is **174-187** [M].
+So the weight GEMV is at **100% of its ISA budget**, not at 47% of DRAM. The KV is fine: **255-267
+GB/s (80-83%)** because each KV byte serves 8 heads.
+
+**Ranked levers [M/L]:**
+1. **R=4 query sharing in the pass** - madd8 decodes per output row, so R rows divide the 0.94 by
+   R. R=4 makes the weight term DRAM-bound: pass **58 -> 150 GB/s** (255 if the split reduction is
+   also split), **221 -> 85 ms**, **30-33 tok/s**. fn_r4.comp exists; the missing half is the
+   split reduction.
+2. **One x stage behind the six dense pre-projections**: 107 -> **176 GB/s**, **-4.3 ms**, bit-exact.
+3. **K9+V40 bytes**: 8.70 -> **7.04 GB**, -6.5 ms at the KV rate; composed m=1 **41.6 ms = 24.4
+   tok/s**.
+4. **2-bit int4-dot format** (_dot8_i32_i4, unrestricted on gfx1030) at ~0.03 wave-instr/byte:
+   floor **33.3 ms = 30.5 tok/s**, untested; gate >=250 GB/s cold at 2.0-2.1 bpw.
+
+**50 at 500K, now with mechanisms:** 9.5 GB / 176 GB/s = 54 ms + 7 ms draft = 61 ms ->
+**3.21/0.061 = 52.6 tok/s [A]**. Before this, the chain had three unknowns; now every term is a
+measured number or a named kernel.
+
+Closed with numbers in the same doc: LUT/coalescing variants of the expert GEMV (-5 to -32%), the
+iGPU+dGPU split (A770 25.33 / 2070 15.02 / both 18.57 - below the faster card), fused 8-layer KV
+sweeps (no byte sharing), batch-1 low-bit KV codecs (SealKV 0.68x, TurboQuant 0.24x).
+
