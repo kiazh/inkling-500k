@@ -1002,3 +1002,31 @@ at k=2 is ~2.2.
 
 Composed build (4/5 merges): 500K default **p50 60 ms / 15.8 tok/s**, TTFT 2.4 s [M]. Matrix next.
 
+
+## Acceptance measured: A(8)=3.21, gate 4.2 RED -> Config A is dead (2026-12-04 00:35)
+
+Full 10Q, same 552 greedy positions [M]: **A(4)=2.5326, A(6)=2.9221, A(8)=3.2138**
+(95% CI [2.43,2.64] / [2.77,3.07] / [3.02,3.41]); A(4) reproduces the 2.5435 reference to -0.011.
+Conditional hazards: p0 0.699, p1 0.687, p2 0.736, p3 **0.595**, p4 0.853, p5 0.859, p6 0.894.
+
+- The spread is the story: non-loop questions are **1.82-2.91**; the mean is carried by q04/q09 loop
+  answers (5.37/6.51 at k=8). Coding-shaped acceptance is ~2, not 3.2.
+- Slot-0 arms: temp-0.6 exact rejection **loses** (0.685 vs 0.699); DFlash2 slot-0 + MTP later
+  **loses** (2.60 vs 3.16 - it breaks the Markov chain, p1/p2 0.63/0.60 vs 0.85/0.90).
+- **A perfect slot 0 gives A(8)=4.166, still below the 4.2 gate** [A]. The vendor 4.8 is not
+  reproduced. The later slots (p3 0.595) and the non-loop text are the binding terms.
+
+**Consequence for 500K@50.** At A=3.21: 50 tok/s needs pass + draft <= 64.2 ms. With a 7 ms draft
+that is a **57 ms pass at 9.5 GB = 167 GB/s** - above the 152 GB/s m=1 achieves. At an 80-96 ms pass
+the composed number is **33-38 tok/s** [A]. So:
+
+- **Config A (A=4.8, 52.7 tok/s) is dead** - the acceptance does not exist on this model.
+- **Config B is the only route**: K9/V40 9.5 GB, pass at the m=1 rate (150 GB/s) -> 64 ms -> 50.2
+  with a 7 ms draft. The pass has never run above 58 GB/s; projections are 85-107.
+- The realistic composed target is therefore **33-38 tok/s at 500K** (2.1-2.4x the current 15.8),
+  and 50 at 500K is contingent on the pass reaching ~160 GB/s, which nothing has yet shown.
+
+**50 at 128K remains reachable**: 1.34 GB KV, so the same pass bytes collapse and the 45 ms m=1
+token already implies ~21 tok/s on m=1; a 3.21-acceptance verify at ~3-4x fewer bytes is the
+plausible 50 cell.
+
