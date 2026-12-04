@@ -1,4 +1,4 @@
-# gate g1  2026-12-03T19:03:52.6099087-05:00
+# gate g1  2026-12-03T20:40:50.1101922-05:00
 # gpu: 
 # procs: 
 KV basis: 0 (none, default q4)
@@ -14,24 +14,24 @@ GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
   FFN weights: 7.56 GB, streamed per layer mode
   chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
-  chain ready 2.6 s, allocated 4.35 GB
+  chain ready 3.1 s, allocated 4.35 GB
   bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
   bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
-  bank: 4 / 24 layers, host store 0.55 GB, 2 s
-  bank: 8 / 24 layers, host store 1.13 GB, 4 s
-  bank: 12 / 24 layers, host store 1.96 GB, 6 s
-  bank: 16 / 24 layers, host store 2.65 GB, 8 s
-  bank: 20 / 24 layers, host store 3.92 GB, 10 s
-  bank: 24 / 24 layers, host store 4.95 GB, 12 s
-  bank ready: 4.95 GB host store written, 12 s
+  bank: 4 / 24 layers, host store 0.55 GB, 4 s
+  bank: 8 / 24 layers, host store 1.13 GB, 6 s
+  bank: 12 / 24 layers, host store 1.96 GB, 8 s
+  bank: 16 / 24 layers, host store 2.65 GB, 10 s
+  bank: 20 / 24 layers, host store 3.92 GB, 12 s
+  bank: 24 / 24 layers, host store 4.95 GB, 14 s
+  bank ready: 4.95 GB host store written, 14 s
   two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
   two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
   dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
-  total setup 14.5 s, allocated 13.86 GB
+  total setup 17.6 s, allocated 13.86 GB
   residency: h2d total 3614.47 MB in 1344 calls; device-local 8.64 GB; host-visible 5.22 GB; d2h 0.00 MB
 == loading srv30 (499995 tokens) ==
   checkpoint srv30: source stride 500507, target stride 500321, n_keys 499995
-  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint srv30: 2621.82 MB in 7.0 s
   checkpoint h2d +2619.19 MB in 320 calls
   spec union: 24/24 layers covered (dn ty 42: 17, nvfp4: 7); gu ty [19, 19, 19, 19, 19, 16, 19, 16, 16, 17, 17, 17, 16, 16, 16, 17, 22, 17, 16, 22, 22, 22, 17, 22]
   spec attention: split-K rows4 partials 48.9 MB (245 chunks)
@@ -39,7 +39,7 @@ GPU: AMD Radeon RX 6700
   spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
   spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 0.1 s
 m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
-  spec: question prefill 23 tok in 3.23 s, start pos 500018, x0 371
+  spec: question prefill 23 tok in 4.00 s, start pos 500018, x0 371
   pass 0 pos 500018 x0 371 check
   SPEC MISMATCH pass 1 row 3: m=4 argmax 153006 vs m=1 152578 (pos 500021)
   spec logits pass 1 row 0: vs m=1 max_abs 9.623e0 cos 0.950178373; vs row0 max_abs 0.000e0
@@ -321,9 +321,9 @@ m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKL
   pass 74 pos 500262 x0 149928 check
   pass 75 pos 500266 x0 54 check
   pass 76 pos 500270 x0 68014 check
-== spec check: 77 passes, 256 emitted tokens, 77.00 tok/pass, 2.40 tok/s e2e ==
-  pass GPU submit->idle p50 298.4 ms p95 299.8 ms; record p50 1.3 ms; wall 106.45 s
-  history repair p50 0.49 ms (3 copies/site x 184 sites)
+== spec check: 77 passes, 256 emitted tokens, 77.00 tok/pass, 1.93 tok/s e2e ==
+  pass GPU submit->idle p50 329.9 ms p95 333.7 ms; record p50 1.5 ms; wall 132.41 s
+  history repair p50 0.52 ms (3 copies/site x 184 sites)
   last pass commands: dispatch 2504 barrier 1747 copy 966
   expert cache/pass: hits 944 misses 5 evictions 5 cold 958.1 MB (12.4 MB/pass)
   tokens: [150409, 171960, 150180, 153006, 152578, 152578, 149880, 188541, 13, 149917, 150409, 151089, 149878, 150317, 150816, 149890, 149884, 152578, 149880, 188541, 149910, 186501, 220, 60831, 13, 170289, 150893, 150180, 153006, 149921, 13, 170289, 149895, 162944, 25, 149917, 150816, 152912, 196980, 54, 145869, 198274, 199869, 1, 30, 220, 127752, 150409, 150311, 25, 196980, 54, 145869, 198274, 199869, 1, 30, 151217, 6, 82, 159942, 13, 149917, 150409, 6, 82, 151090, 152203, 149878, 150317, 150816, 149880, 150126, 171960, 196980, 32053, 153006, 152578, 149880, 188541, 30, 1, 149917, 150816, 152727, 149884, 152578, 149880, 220, 72892, 17, 30, 220, 127752, 149876, 151089, 150311, 149884, 196980, 54, 145869, 198274, 199869, 1, 30, 151217, 6, 82, 150546, 164966, 13, 68014, 371, 150409, 6, 82, 151090, 25, 196980, 54, 145869, 198274, 199869, 1, 30, 150129, 152912, 25, 68014, 54, 145869, 198274, 199869, 68014, 1808, 186501, 220, 60831, 14, 37257, 112852, 68014, 127752, 149876, 150311, 149881, 157282, 25, 196980, 54, 145869, 198274, 199869, 1, 30, 151217, 6, 82, 167694, 25, 150129, 152912, 25, 68014, 54, 145869, 198274, 199869, 68014, 1808, 186501, 220, 72892, 17, 68014, 33622, 149876, 157282, 151600, 25, 68014, 54, 145869, 198274, 199869, 68014, 1808, 186501, 220, 72892, 17, 68014, 982, 11, 150592, 6, 82, 149919, 12, 1055, 152703, 149920, 150409, 25, 68014, 1, 54, 145869, 198274, 199869, 68014, 1808, 186501, 220, 72892, 17, 1, 68014, 44150, 149876, 150409, 6, 82, 151090, 149881, 157282, 25, 68014, 54, 145869, 198274, 199869, 68014, 1808, 186501, 220, 72892, 17, 68014, 127752, 149876, 157282, 149881, 149928, 162956, 25, 68014, 54, 145869, 198274, 199869, 68014, 1808, 186501, 220, 72892]
