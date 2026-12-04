@@ -760,3 +760,43 @@ mode-2 K9 7/10 vs fast1 K9 8/10 vs q4 mode-2 10/10. The K9 K map is better in is
 score-plane/qproj integration costs more; the residual is the K9 K score plane (the V is exact q4).
 The 500K K9 is not run; the K9 97 B is a byte cut, not a quality cut. The q4 mode-2 (10/10 at 16K,
 6/10 at 500K) remains the reference; the V/decoder and the flat 500K softmax are the levers.
+
+### Wake 10 - the 50 bill of materials, and the honest ceiling (2026-12-03 21:50)
+
+Measured today, all with raw logs:
+
+- **m=1 token 17.0 tok/s** (56-57 ms, 8.70 GB/token, 47.7% of the achilles). Unchanged.
+- **Drafter acceptance 2.5435 tokens/pass** (native MTP, 552 positions/10Q; k=4; 0.046 short of
+  the 2.59 gate; CPU 776 ms, GPU projection ~0.95 ms [P]). Carried by two loop-heavy answers
+  (3.09/3.63); the other eight are 1.80-1.95. Coding-shaped acceptance is ~2.0, not 2.54.
+- **Exactness 76 -> 3 mismatches.** Missing barrier before the conv (rows 1-3), then the real
+  defect: SpecHist::new pushed layer sites on every pass, so pass-1/2 captures overwrote the
+  pass-0 rows and the m=1 reference left hist_* at the pass-2 state - the comparison was
+  asymmetric. Patch (worktree 52360d4): capture only at pass 0 + forced per-(pass,layer) history
+  for the spec reference. First divergence now layer 11 post-attention. 0/256 still not green.
+- **Pass 221.5 ms p50 = 4 x the m=1 token at 16K too**, where the KV is negligible. So the 4x is
+  NOT KV bytes. Two scheduling causes, both in the code comments: (a) the experts run the four
+  rows **sequentially** on the same scratch (4 x 0.86 GB instead of the 2.07 GB union), and (b)
+  ttn_fast_rows4 advances **one key per loop iteration** through a serial online-softmax chain
+  (mm/ll/a0..a3, xp in the dependency path) - latency-bound, not bandwidth-bound.
+- **Quality is 6/10 for real.** The harness audit (no truncation, fixtures 30/30 verbatim, 22 of
+  24 loss events model-wrong, 2 scorer errors, 0 truncation) confirms it. The 16K 10/10 was a
+  gone binary; the shippable baseline on current binaries is 6-8/10. docs/qa-500k-audit.md.
+- **V decoder is a quality win at zero bytes:** output-fitted V40 (denseW.1) + q4 K at the same
+  112 B gives joint 4.97 vs q4's 6.55 (V-only 3.95 vs 5.75). p99/worst still to be held.
+- **Loader fixed** (commit 95f01f9): ctx <= ckpt stride, zero tail, named bail -> 32K/128K serving.
+
+The 50 bill of materials (slot arithmetic at 2.5435 tokens/pass):
+
+| term | now | for 51 ms pass | for <=80 ms |
+|---|---:|---:|---:|
+| attention | 110.5 | ~10 | ~35 |
+| experts (union) | ~76 in residual | ~10 | ~20 |
+| dense | <=32 | ~15 (x-staging) | ~20 |
+| control | 12 | 12 | 12 |
+
+At 500K the KV read alone is 34.8 ms at the achilles, so a perfect pass floors near 99 ms
+(**~26 tok/s**); ~31 tok/s if attention hits 34.8 and the union lands. **50 tok/s at 500K is not
+reachable without a KV byte cut we have not found** (SRFT/TCQ 70 B, block-mean V, sparse V and
+BMS all failed with numbers). 50 is reachable at 16K-64K, where the KV term is 0.7-4 ms.
+
