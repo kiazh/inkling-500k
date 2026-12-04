@@ -8034,3 +8034,9 @@ two-pass rerun.
 - No GPU used; serve-500k still holds the card. Next round: the SRFT arm on the layer-5 dump
   (K-only then V/joint), the MTP tensor download + acceptance harness, and 14 targeted queries
   (NoPE, Lloyd-Max, SRFT, trellis, per-loop, MTP draft head, verify length, codebook GEMV).
+
+## 2026-12-03 21:15 - SRFT 70 B arm: dump gate fails (K 13.711, joint 22.701)
+- Added `--arm srft` to `scripts/kwriter_probe.py`: seeded signed/permuted Hadamard, fixed unit-variance Gaussian Lloyd (2/3 bit), per-key RMS norms; K 34 B codes + 2 B norm, V 32 B + 2 B norm = 70 B.
+- K-only 36 B odd **13.711/55.59/92.76** (cos 0.983766); q4 K control 4.298/18.09/41.89. Joint 70 B **22.701/57.84/93.64**; K+V40 76.06 B **14.771/55.92/93.20**; K+q4V 108 B 16.014/55.81/92.86. The K q4+V40 112.06 B control reproduces **6.179/21.20/41.74** exactly.
+- Gates K-only 4.338/12.46/42.99 and joint 6.179/21.20/41.74 both **FAIL**; cos 0.9838 vs 0.99999. No engine shader (dump gate failed). Next: trellis state (TCQ) + per-channel even-fit adaptation; the measured K requirement for this metric remains 57 B (3.56 bits/dim), docs/kwriter.md §11.4.
+- Raw log `results/raw/k9-apply/srft.log`; docs/kwriter.md §2 updated; no GPU used (card on another job).

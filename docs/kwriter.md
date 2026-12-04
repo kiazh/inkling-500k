@@ -59,9 +59,35 @@ All values `[M]`; p90 is the odd p90.
 | K 48 B + V 33233222 | 48.194 | 40.063 | 88.258 | 7.224 | 0.996066 | 14.98 | 29.16 | 42.40 | FAIL p99 |
 | K 56 B + V 33233222 | 56.249 | 40.063 | 96.312 | 6.749 | 0.996359 | 14.21 | 28.50 | 55.24 | FAIL p99,worst |
 | K 60 B + V 33233222 | 60.279 | 40.063 | 100.343 | 6.534 | 0.996592 | 13.98 | 27.34 | 51.67 | FAIL p99,worst |
+| SRFT 2.125 K only (fixed Gaussian) | 36.000 | 0.000 | 36.000 | 13.711 | 0.983766 | — | 55.59 | 92.76 | FAIL |
+| SRFT 2.125 K + SRFT 2.0 V | 36.000 | 34.000 | 70.000 | 22.701 | 0.973551 | — | 57.84 | 93.64 | FAIL |
+| SRFT K + V 33233222 (76 B) | 36.000 | 40.063 | 76.063 | 14.771 | 0.982506 | — | 55.92 | 93.20 | FAIL |
 
 Reference all-96 means for the same arms: 8.139 / 5.957 / 6.733 / 6.279 / 6.082 `[M]`
 (the odd test is the conservative number).
+
+### SRFT 70 B arm (P1 scout, fixed Gaussian) `[M]`
+
+`scripts/kwriter_probe.py --arm srft`: seeded signed/permuted Hadamard (real SRFT),
+fixed unit-variance Gaussian Lloyd levels (2 and 3 bit), per-key RMS norm (f16).
+K 34 B codes + 2 B norm; V 32 B codes + 2 B norm; **70 B**. This is the
+calibration-free scalar reading of `2611.29092`; the paper's trellis state is not in
+this arm.
+
+- K-only 36 B: **13.711 / 55.59 / 92.76** odd (even 13.102, cos 0.983766); q4 K
+  control 4.298 / 18.09 / 41.89.
+- Joint 70 B: **22.701 / 57.84 / 93.64**; K + V 33233222 (76.06 B): **14.771 /
+  55.92 / 93.20**; K + q4 V (108 B): 16.014 / 55.81 / 92.86.
+- The K q4 + V 33233222 control (112.06 B) reproduces **6.179 / 21.20 / 41.74**
+  exactly, so the harness is aligned.
+- Gates: K-only mean <= 4.338, p99 <= 12.46, worst <= 42.99 -> **FAIL**;
+  joint <= 6.179 / 21.20 / 41.74 -> **FAIL**. No engine shader; the cos gate
+  0.99999 is also missed (0.9838).
+- Term: the 2.125-bit K scalar after SRFT is **3.2x** the q4 mean; the 2-bit V adds.
+  Next per the paper: the **trellis state** (TCQ) and **per-channel even-fit
+  adaptation**; the 256-entry half4 LUT / block-8 lazy exp2 is a kernel detail, not
+  the error. The measured K requirement remains **57 B** for this metric (3.56
+  bits/dim), docs/kwriter.md §11.4.
 
 ## 3. V-exact floor (V replaced by exact) and the V contribution
 
