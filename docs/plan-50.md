@@ -1296,3 +1296,23 @@ The pass's attention is therefore the dominant term: 142 of 221 ms at 58 GB/s, w
 255. If it reaches the KV rate, 9.92 GB / 255 = 39 ms + 7 = 46 -> **70 tok/s**; at 167 -> 48.4. The
 row-split kernels are written and exact and are being timed now behind the fixed host store.
 
+
+## Pass trace: SWA is 110 ms for 1 MB; scores fine; row split hurts scores (2026-12-04)
+
+Full per-term trace at 500K [M, 	race-500k-{def,row,swalegacy}.csv]: **SWA 110.3 ms** (40 visits x
+2.76 ms, 1 MB window, 24 WGs serial -> **0.4 GB/s**), **vsum 96.1 ms** (4.19 GB at 44 GB/s), **scores
+39.5 ms** (4.10 GB at 104 GB/s, already fine), experts+others ~93. Pass p50 in this window **338.9 ms**
+(the 221.5 baseline was a faster window: 338.9 - 110 = 229).
+
+Row split: scores 39.5 -> **54.6** (four WGs each stream the same 320 MB layer K block; +10.2 GB/pass,
+beyond the 96 MB IC) - it hurts scores and helps only vsum (96.1 -> 86.1). INKLING_SWA_LEGACY=1 is
+102.8, so SWA's problem is the launch shape, not the kernel.
+
+Two shape fixes are being implemented: SWA as **96 parallel WGs** (grid y = head*4+row, n_q=1,
+qrow0=row) with a 20 ms gate, and **vsum split-K on chunk_keys** (4x chunks, same bytes) with a 50 ms
+gate. If both hold, the pass goes 338.9 -> ~150 in this window; with loop-sparse bytes (0.65x on
+scores+vsum) the projection is ~120-130 -> 21-25 tok/s at 2.5435.
+
+The remaining fixed terms (experts 41 + others 52) are the floor that 50 still has to cross: pass
+<=64 ms total for 50 at A=3.21.
+
