@@ -11,6 +11,12 @@ from those logs). Code is cited from the spec worktree
 
 Tags: **[M]** measured (raw log or code count), **[P]** projected, **[A]** arithmetic.
 
+> **Update 2026-12-03 21:30.** After `Tp4w` (§4) the SWA substitution is gone:
+> the visit-0 table is all `0.00e0` and the first residual moves to visit 6,
+> layer 6 pass 0. §10 identifies it as the pass-2 short-conv history in the
+> m=1 reference and in `SpecHist`, not a copy length. The §0-§9 analysis below
+> is the pre-Tp4w record and is kept unchanged.
+
 ---
 
 ## 0. Verdict
@@ -526,3 +532,125 @@ whether A/B is one kernel or two, before any kernel is written.
     (§8.1) showing `0.000e0` at layer 0 and layer 5. The pass is dispatch-bound
     (84.1 µs/dispatch), so the exactness fix must be dispatch-neutral to keep 52 ms
     reachable — which is the argument for B.
+
+---
+
+## 10. Post-Tp4w residual: the layer-6 pass-2 short-conv history
+
+Status: CPU static analysis + a CPU replica of the history stack, 2026-12-03.
+Worktree `C:\Users\kiash\inkling-500k-wt\union2`, commit `52360d4`. No main source
+was edited; no GPU run by this analysis (the card was on the 16K bench/QA jobs
+while it was written). Tags **[M]** measured, **[P]** projected, **[A]** arithmetic.
+
+### 10.1 The measured fingerprint
+
+The widened dump (`cf578a5`) prints every divergence. At pass 1, with `Tp4w`
+on, the first 40 lines are (`g1-dumpall-tp4w.log`):
+
+| visit | layer/pass | buffer | row 0 | row 1 | row 2 | row 3 |
+|---|---|---|---:|---:|---:|---:|
+| 6 | L6 p0 | dattn | 0 | **1.141** | **2.021** | **1.119** |
+| 6 | L6 p0 | dkc | 0 | **7.604** | **4.769** | **6.097** |
+| 6 | L6 p0 | dvr | 0 | **3.047** | **4.159** | **3.373** |
+| 8 | L7 p0 | dnorm | 0 | 1.288 | 1.686 | 2.052 |
+[M, `results/raw/union2/g1-dumpall-tp4w.log`]
+
+`dnorm/dq/dk/dv` at visit 6 are exact for all four rows (<1e-5; they are
+earlier in the visit-major scan than `dattn`, so they are not in the list).
+So the raw K/V going into the conv is bit-identical, and the conv output
+(`dkc`, `dvr`) is the first thing that differs. **Row 0 is exact and rows
+1..3 are not.** That is the signature of a batch-history defect, not a
+kernel or a copy-length defect.
+
+### 10.2 Why row 0 is exact and rows 1..3 are not
+
+`conv_rows.comp` gives row `t` of a four-token block:
+
+```
+row 0: hist0, hist1, hist2
+row 1: x0,    hist0, hist1
+row 2: x1,    x0,    hist0
+row 3: x2,    x1,    x0
+```
+
+Row 0 never reads a batch row; rows 1..3 read an increasing number of them.
+Row 0 is exact, so `hist0..2` are correct. The difference must be the `x`
+rows, i.e. which pass's raw K/V the batch uses for its own earlier rows.
+
+The m=4 batch's `x0..2` are the pass-0 `acts.dk` rows of the same block.
+The m=1 reference's `hist` for rows 1..3 is `LayerGpu::hist_*`. The three
+loop passes share that scratch: pass 1/2 do `copy_pre` from their slot into
+`l.hist_*`, `hist_step`, then `copy_post` back, so at the end of a token
+`l.hist_*` holds the **pass-2** state. With `INKLING_PASS0_HIST` off (the
+serve default; also what every gate used), the next reference token's pass-0
+conv therefore reads pass-2 taps. This is the known behavior recorded in
+`autonomous-log.md:3803-3808`: *the three loop passes share `LayerGpu::hist_*`,
+so at a chunk/token boundary the layer's own buffers hold pass 2's short-conv
+history and pass 0 continues from it.*
+
+The reference has four rows at four positions, i.e. four tokens, so:
+
+| row | m=4 batch taps | m=1 reference taps (PASS0_HIST off) |
+|---|---|---|
+| 0 | hist0, hist1, hist2 | hist0, hist1, hist2 |
+| 1 | **P0(r0)**, hist0, hist1 | **P2(r0)**, hist0, hist1 |
+| 2 | **P0(r1), P0(r0)**, hist0 | **P2(r1), P2(r0)**, hist0 |
+| 3 | **P0(r2), P0(r1), P0(r0)** | **P2(r2), P2(r1), P2(r0)** |
+
+Rows 1, 2, 3 differ in exactly 1, 2, 3 taps. The measured `dkc` differences
+(7.604, 4.769, 6.097) are of the order of the pass-0 vs pass-2 layer-6 input
+difference, which is O(1), times the conv weights. The bucket is exactly the
+observed row set. **[A, code + `conv_rows.comp`]**
+
+The second, independent defect is in `SpecHist::new`. It pushed the layer
+sites on **every** pass:
+
+```rust
+caps[vi].push(layer_site[li][2]);          // post
+caps[vi].push(layer_site[li][3]);          // ffn
+if !v.shared {
+    caps[vi].push(layer_site[li][0]);      // k
+    caps[vi].push(layer_site[li][1]);      // v
+}
+```
+
+so the pass-1/2 captures overwrote the pass-0 rows in the 7-row stack, and
+`repair(A=3)` wrote `stack[6,5,4]` (the pass-2 rows) into `l.hist_*`. The
+layer-6 site after one full pass is `[204,203,202]`, i.e. pass 2 tokens
+4,3,2; with the pass-0 gate it is `[4,3,2]` **[M, `hist-index-check.log`
+C3]**. This is not a length or offset error.
+
+### 10.3 The copy lengths are correct
+
+CPU replica of the Rust indices (`hist-index-check.py`, same folder; 184
+sites, 8.57 MB arena) **[M/A]**:
+
+| site | rows | row bytes | capture (4 rows) | repair (3 rows) |
+|---|---:|---:|---:|---:|
+| L6.k / L6.v | 1024 | 4096 | src 0 -> stack+12288, 16384 B | stack row 6/5/4 -> slot 0/1/2, 4096 B each |
+| L6.post / L6.ffn | 2304 | 9216 | src 0 -> stack+27648, 36864 B | 9216 B each |
+
+`snapshot` (slot 2,1,0 -> stack 0,1,2), `restore` (inverse) and `repair`
+(`3+A-lag -> slot lag`) are index-correct. The 1024/2304 split, the 7-row
+stack and the offsets all check out. The defect is **which pass's rows the
+layer site captures**, and the reference's own per-token history.
+
+### 10.4 Patch (worktree `52360d4`)
+
+1. `SpecHist::new`: capture the layer sites only when `v.pass == 0`. Passes
+   1/2 are already captured through their slot sites; the shared layers keep
+   their pass-0 K/V and pass-2 post/FFN captures.
+2. `--spec-*` forces the per-(pass, layer) history for the reference arm
+   (`INKLING_PASS0_HIST` semantics, set before `Chain::new`). Plain serve
+   keeps its documented default. This makes the reference's pass-0 taps
+   `P0(r0..2)` and agrees with the batch; the repair writes the pass-0 rows.
+3. `INKLING_HIST_TRACE=1` logs the layer-6 site table (rows, stack, capture
+   dst and length, repair offsets), the caps of visits 6/18/30, and the
+   repair row mapping. This is the instrumentation the brief asked for.
+
+Prediction, stated before the GPU run: visit 6 is all `0.00e0`; the first
+remaining divergence, if any, is the SWA `attn_window` n_q=1 vs n_q=4
+reassociation at layer 0/1..5 (2.86e-6 scale) under `Tp4w` off, and nothing
+above 1e-5 under `Tp4w` on. Gate: `--spec-exact 256` (Tp4w on) -> 0/256 x3,
+then the 64 ids, then the 16K QA.
+

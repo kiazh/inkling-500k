@@ -1,0 +1,46 @@
+sites 184 arena 8572928 B (8.57 MB), 7 rows/site
+visits 48, visit 6 = layer 6 pass 0 slot 6
+
+C1 layer 6 site table (stack base, row bytes, 4-row capture):
+  L6.k   rows 1024 row_bytes  4096 stack 1118208 capture src 0 dst 1130496 len 16384   repair dst 0/ 4096/ 8192 len 4096
+  L6.v   rows 1024 row_bytes  4096 stack 1146880 capture src 0 dst 1159168 len 16384   repair dst 0/ 4096/ 8192 len 4096
+  L6.p   rows 2304 row_bytes  9216 stack 1175552 capture src 0 dst 1203200 len 36864   repair dst 0/ 9216/ 18432 len 9216
+  L6.f   rows 2304 row_bytes  9216 stack 1240064 capture src 0 dst 1267712 len 36864   repair dst 0/ 9216/ 18432 len 9216
+
+C2 repair offsets for A=3: stack 6,5,4 -> slot 0,1,2
+  lag 0: stack row 6 @ 1142784 -> slot 0 @ 0; len 4096 (k/v)
+  lag 1: stack row 5 @ 1138688 -> slot 1 @ 4096; len 4096 (k/v)
+  lag 2: stack row 4 @ 1134592 -> slot 2 @ 8192; len 4096 (k/v)
+  post/ffn: len 2304*4 = 9216 B/row; capture 36864 B; repair 9216 B
+
+C3 caps pass0_only=False: L6.hist_k slots after repair(3) = [204, 203, 202]  (expected 100*pass+token)
+    L6.k stack rows 3..6 = [201, 202, 203, 204]
+
+C3 caps pass0_only=True: L6.hist_k slots after repair(3) = [4, 3, 2]  (expected 100*pass+token)
+    L6.k stack rows 3..6 = [1, 2, 3, 4]
+
+C4 m=4 batch conv taps at visit 6 (row: h0,h1,h2):
+  row 0: hist[0], hist[1], hist[2]
+  row 1: x[0], hist[0], hist[1]
+  row 2: x[1], x[0], hist[0]
+  row 3: x[2], x[1], x[0]
+
+C5 m=1 reference history taps, INKLING_PASS0_HIST=off:
+  row 0: P(prev3), P(prev2), P(prev1)
+  row 1: P2(r0), P(prev3), P(prev2)
+  row 2: P2(r1), P2(r0), P(prev3)
+  row 3: P2(r2), P2(r1), P2(r0)
+
+C5 m=1 reference history taps, INKLING_PASS0_HIST=on:
+  row 0: P(prev3), P(prev2), P(prev1)
+  row 1: P0(r0), P(prev3), P(prev2)
+  row 2: P0(r1), P0(r0), P(prev3)
+  row 3: P0(r2), P0(r1), P0(r0)
+
+C6 tap that differs between the arms, per row:
+  row 0: none -- exact
+  row 1: taps [0]
+  row 2: taps [0, 1]
+  row 3: taps [0, 1, 2]
+
+Verdict: the capture/repair lengths are right (4096/9216 B per row; 4-row capture 16384/36864 B); the defect is WHICH PASS's rows the layer sites capture: caps[vi] pushes the layer sites on every pass, so the pass-1/2 captures overwrite the pass-0 rows and repair(3) hands pass 0 the pass-2 history.  With the m=1 reference default (PASS0_HIST off) the reference itself uses the pass-2 tap for rows 1..3 while the m=4 batch uses the pass-0 rows -> row 0 exact, rows 1..3 differ.
