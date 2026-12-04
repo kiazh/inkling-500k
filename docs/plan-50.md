@@ -880,3 +880,33 @@ errors) + gpu-lock (sweeps orphans, refuses <2.5 GB free) + long runs detached. 
 sources were orphaned 5 GB serve processes, session-DB pressure under many sessions, and provider
 rejections (usage cap / region). Watcher automation paused; scout every 3 h.
 
+
+## Handoff - operator away ~5 h (2026-12-03 23:33)
+
+**What is running.** utonomous-50-500k-driver (every 30 min, this session) advances exactly one
+gate per round; the scout runs every 3 h; scripts/watchdog.ps1 (detached, 15 s) kills duplicate
+model processes, guards free RAM <1.5 GB and commit >90/96%, clears stale locks, and tails new
+harness errors. One GPU job at a time, via scripts/gpu-lock.ps1 (sweeps orphans, refuses <2.5 GB).
+
+**The deliverable being built.** integrate = one binary with every measured win behind its flag,
+default path unchanged. Landed: 14e73be (union2). Remaining: persist (row-split + tail slices),
+decv-engine (V40 cell), specfast (m=4 V), k9 (opt-in). After each merge: build, same-window A/B
+(500K + 128K, both exe hashes), >2% default regression reverts the merge. Then the combination
+matrix, then a real 500K end-to-end run with QA on the composed exe.
+
+**What the numbers should look like if the wins compose [P]:** m=1 57 -> ~53 ms (18.9 tok/s,
+V40 + gguf); pass 221.5 -> 58-72 ms (rate 58 -> 120-150 GB/s, V40 -22% bytes, specfast -17%);
+composed verify 2.54/(0.058-0.072 + 0.021) = **27-33 tok/s**; with A=4.2 and a 7 ms draft,
+**50-65 tok/s [P]**. If the rate stalls at 90 GB/s the composed number is ~23.
+
+**Open blockers, in order.** (1) the 2x base regression (101 ms now vs 57 ms historical): the
+spill theory is dead for m=1 (bank fits 9.10 GB of 9.4), so it is the build/flags/machine - the
+binary-vs-binary A/B decides; (2) the 1.33 GB 32-slot tail buffer (blocks the pass timing);
+(3) A(k=6/8), which decides Config A (no quality spent) vs Config B (K9/V40 bytes); (4) the
+500K V40 capture (deferred until the composed run is done).
+
+**Do not redo without new data.** 2-bit KV (SRFT 70 B, TCQ, BMS), block-mean V, sparse V,
+per-loop cells, sink as a quality lever, the persistent mega-kernel, the lookup drafter,
+per-row conv as a kernel bug (it was a harness bug). Each is closed with a number in
+docs/autonomous-log.md.
+
