@@ -12,6 +12,36 @@ top of the previous revision with the 16K kernel A/B. The earlier `srv31`
 chunk-0 finding and the q4-at-500K measurement still stand; they are summarised
 in §8.
 
+> **Audit correction, 2026-12-03 evening [M].** The QA harness was audited
+> against the raw transcripts. The short version, full table in
+> `docs/qa-500k-audit.md`:
+> - **No truncation** in `c30`/`srv30`: `max_keys` is `ctx + longest question
+>   + decode + 32` = 500,386/500,390; 0/70 `end_pos` exceed it; the checkpoints
+>   hold 499,995 valid keys. The context is the whole document.
+> - **All 30 answers are present verbatim** in `prompt-500k.txt`; no loss is
+>   an absent answer.
+> - The machine counts are **6/10 (`c30`), 6/10 (`srv30`), 4/20**; a
+>   quote-verified adjudication gives **6/10, 5/10, 4/20**. The 6/6 k-set tie
+>   is three scoring errors cancelling (`k02` false fail and `k08` false pass
+>   in `c30`; `k03` false pass in `srv30`), not an answer-level tie. The 20Q
+>   keeps its count by swapping `n01` (false pass: it asserts Nesvitski) for
+>   `r01` (false fail: "VerVera was the elder").
+> - **The 16K 10/10 is not reproducible on current binaries.** Same `q16d3`
+>   checkpoint, same seed: 10/10 on the 13:17 K9 binary, 6/10 on
+>   v2fix/main/K9-16:52, 8/10 with `--effort high`; q16d5 is 7/6/7 across
+>   seeds. The transcripts do not record the binary hash, so the 16K→500K
+>   comparison is not same-binary and the 500K k-set (all needles in the first
+>   3.2% of the context) is a primacy-zone test, not a 500K-wide test.
+> - "q4 does not grow with N" is **[P]**: the 5.34% is the 16K-measured
+>   σ=0.2723 projected onto the real 500K geometry, not a measured 500K
+>   q4-vs-f32 error. The flat softmax itself is **[M]** (top-1 p 3.5%,
+>   top-10 mass 10.4%, 42% top-1 flips).
+>
+> The §1 5/10-vs-10/10 A/B below is a historical-binary measurement. The
+> current 16K reference is 6-8/10 on current binaries, so the 500K 6/10 is not below
+> it. The product decision (old prefill) is unchanged, but its 16K margin is
+> 4 points, not 5, and the absolute gate is not currently met by either arm.
+
 ## Verdict
 
 1. **The v2 prefill is a reproducible 16K QA regression: 5/10 vs 10/10.** Same
@@ -206,12 +236,20 @@ re-amplified at every visit. The 16K QA is the first test that runs the whole
 | srv30 | old | 500K | 10Q n01..s01 | 4/10 |
 | srv30 | old | 500K | 20Q n01..s03 | 4/20 |
 | srv31 | v2 | 500K chunk-0 | 10Q / 20Q | 0/10 / 1/20 (void) |
-| **srv30** | **old** | **500K** | **k01-k10** | **never run** |
+| **srv30** | **old** | **500K** | **k01-k10** | **6/10** (measured 2026-12-03 14:56) |
 
-The missing row is the whole debate. On the same questions (k01-k10):
-old 10/10 at 16K, 9/10 at 128K; v2 5/10 at 16K, 6/10 at 500K. There is no old
-500K k-set number, so "v2 6/10 vs old 4/20" compares different questions and
-different lengths. It is not evidence that the v2 is better at 500K.
+The missing row is now measured: on the same questions (k01-k10) at 500K,
+old `srv30` is 6/10 and v2 `c30` is 6/10. Under the audit's quote-verified
+adjudication it is 6/10 vs 5/10, and the one-cell difference is `k03` (srv30
+says "Anatole Kuragin's house near Moscow" without asserting Moscow as the
+place of Bezukhov's death). The 6/6 machine tie is three scoring errors
+cancelling — `c30` `k02` false fail + `k08` false pass, `srv30` `k03` false
+pass — not an answer-level tie. Neither number is evidence that the v2 is
+better at 500K; the two arms fail different questions (`c30`: k01,k06,k10;
+`srv30`: k01,k02,k08,k10) and the k-set is all in the first 3.2% of the
+context. The 16K "10/10" reference is also not reproducible on current
+binaries (same `q16d3` = 6/10; 8/10 with effort high), so there is no clean
+length delta in this table at all. See `docs/qa-500k-audit.md`.
 
 The v2's 500K KV is not close to the old one: the same-query replay at layer 23
 is 25% rel (cos 0.965, min 0.583) and s23's K is 28% rel from srv30 [M]. So the
@@ -283,9 +321,14 @@ only after gates 1-3.
   (96.72% zeros); `srv128` = 16,384 of 131,072. Their 0/10, 1/20 and 8/10 are
   void; the complete checkpoints were `c30` and `c7` [M, `kv_diff.json`,
   `ckpt_guard.txt`]. The old-prefill 500K `srv30` is complete [M].
-- **q4 does not grow with N.** The same 500K layer-23 geometry with the measured
-  q4 score noise gives 5.34% per-visit output error (7.43% MC) vs 5.26% at 16K
-  [M first-order / P noise model].
+- **The projected q4 error does not grow with N [P]; the 500K softmax itself is
+  flat [M].** The same 500K layer-23 geometry with the *16K-measured* q4 score
+  noise gives 5.34% per-visit output error (7.43% MC) vs 5.26% measured at 16K.
+  σ=0.2723 is imported from `qk-cap/kv_error.txt` (`quality_500k_q4noise.py:38`);
+  this is a first-order projection over the real 500K p_i/V_i, not a measured
+  500K q4-vs-f32 error. The geometry is [M]: top-1 p 3.5%, top-10 mass 10.4%,
+  top-1 margin 0.410, and the top-1 key flips 42% under that σ. Calling this
+  "q4 does not grow" without the 500K reference overstates it.
 - **Tag collisions cost a checkpoint.** The 128K v2 `c7` (12:15) was overwritten
   by the old-kernel 128K run at 12:37; the 500K `c7` was overwritten by the v2
   128K run at 12:15 [M]. The checkpoint-contract patch (write the valid-key count
@@ -335,11 +378,29 @@ Raw: `kernel_ab_16k.{json,txt}`, `attn_replay_16k.{json,txt}`,
 8. Fix: `DEQ=0` + `BIAS_SERIAL=1` -> `attn_prefill2_q4d0s.spv` (compiles,
    28,912 B), host `INKLING_ATTN_V2=2`, patch applies cleanly; expected
    1.26-1.33x over old with the old numbers [M/P].
-9. "c30 6/10 vs srv30 4/20" is not comparable (k-set vs n-set); the missing cell
-   is old srv30 on k01-k10 at 500K. The 16K regression alone keeps the product
-   on the old prefill; oldest known-good is q16d1 == q16d3.
-10. **Next experiment: score the complete old 500K `srv30` at `ctx 499,995` with
-    the 16K fixture k01-k10 (guard passes; 2.62 GB read, ~500 s) - the missing
-    cell that makes the 500K comparison valid. If it is >=6/10, the v2 has no
-    500K advantage at all; if it is <=4/10, the v2's +2 is real but still gated
-    by its 16K 5/10.**
+9. "c30 6/10 vs srv30 4/20" was not comparable (k-set vs n-set). The missing
+   cell is now measured: old `srv30` on k01-k10 at 500K is **6/10**, equal to
+   `c30` by machine and 5/10 vs 6/10 under adjudication (one borderline `k03`).
+   The 6/6 tie is not an answer-level tie; the k-set is all in the first 3.2%
+   of the context. The 16K reference is 6-8/10 on current binaries, not 10/10,
+   so the product case is the 16K 4-point gap (6 vs 10), not a 500K delta.
+10. **Next experiment: freeze one binary and stamp its hash/build/effort into
+    every transcript; run q16d3, q16d5, c30, srv30 on that binary with 3 seeds
+    x 30Q; add a 60Q position-stratified fixture (0-10/40-60/90-100%); build an
+    f32 layer-23 500K reference so σ_q4(500K) is measured, not imported; and
+    make the scorer assertion-aware (the two false passes, k08 and n01, hide
+    model errors). The old "score srv30" cell is done; it did not make the
+    500K comparison valid because the binary was not held fixed.**
+
+## 11. Harness audit (2026-12-03 evening)
+
+`docs/qa-500k-audit.md` is the adversarial re-read of the same raw outputs:
+per-question presence and position, the truncation arithmetic, the 16K
+reproducibility table, and the quote-verified corrected scores. Scripts:
+`scripts/qa_audit_500k.py` (table + truncation) and
+`scripts/qa_stutter_experiment.py` (the rejected blanket stutter fold); JSON:
+`results/raw/quality-500k/qa-audit.json`. CPU/read-only; no engine change, no
+Vulkan run. The audited claims: 6/10 vs 6/10 by machine, 6/10 vs 5/10
+adjudicated; 4/20 by machine and by adjudication with n01/r01 swapped; no
+truncation; (a)=0, (b)=2, (c)=22, (d)=0 across 24 machine loss-events; the
+16K 10/10 is a historical binary, and today's same-binary 16K is 6-8/10 [M].
