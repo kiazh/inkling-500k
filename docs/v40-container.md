@@ -484,3 +484,65 @@ current Python fitter, or a GPU encoder pass), and the card was taken by co-tena
    gate that can actually resolve this cell.
 3. Add the per-layer query dumps for slots 11/17/23 so the unanchored decoders can be
    replaced by the measured recipe; the 16K QA cannot see the difference, the 500K one may.
+
+## 13. The clean attention-output decoder (2026-12-03, CPU only) — the container's V fit, corrected
+
+**What changed.** The container is unchanged (40.000 B codes + 0.0951 B `lv`; §3). Only the
+per-head `A`/`b` fit changes: it is the ridge-anchored output decoder of §4 fitted on the
+**clean 144 even-token query rows** (48 even tokens x 3 query heads) and, in the best arm,
+through the **read-time q4-K weights** with a final decoder-only refit on the CD codes.
+Raw: `results/raw/decv/decv_run.log`, `decv.csv`, `extra/decv.csv`, `decv_pack.log`,
+`v40clean-16k-l5.npz`; harness `scripts/kwriter_probe.py --stage dec --arm v`,
+`scripts/decv_pack.py`. All `[M]`.
+
+### 13.1 The V40 published cell is 0.65 optimistic (row-mask axis bug)
+
+`--stage cell` builds `rm_even = rows_of(even)` (token-major) and applies it to
+`Wq = weights_h(h).transpose(1,0,2)` (j3-major). The 96 selected rows mix odd tokens
+(token 1 of each j3 group is selected). Refitting the identical recipe on the clean 144
+even-token rows gives **6.831 / 20.80 / 41.31** instead of **6.179 / 21.20 / 41.74**: the
+mean loses 0.65, the p99/worst win 0.40/0.43. V-only all-96 is 3.305 vs 3.285, so the
+codes/levels are the same; the difference is entirely the anchor rows. **6.179 is an
+in-sample number.** The shipped `.v40` container is unaffected (fitted on real queries, no
+split at serve time); the correction applies to the probe cell as a held-out estimate.
+
+### 13.2 The cell on the corrected key map, 8 KV heads, odd test
+
+The engine q4 rows are key-shifted +14 against the dump (file row t = dump row t+14, NN
+agreement 100%). On the corrected map the q4 control is **8.143/27.22/41.81** (72 B K +
+q4 V, 144 B) and **8.687/30.75/45.78** with the engine's 80 B K rows (152 B) — not the
+32.722 of `docs/k9-apply.md`, which was the shifted source.
+
+| V decoder (40.095 B V, K = q4 72 B) | V-only | joint | p90 | p99 | worst | total B |
+|---|---|---|---|---|---|---|
+| per-key LSQ (the K9 converter math) | 6.396 | 8.291 | 15.57 | 24.96 | 42.13 | 112.06 |
+| denseW.1 (V40 anchor, no CD) | 5.537 | 7.619 | 15.70 | 23.50 | 41.76 | 112.06 |
+| q72W.1 (read-time K weights, no CD) | 6.612 | 7.227 | 15.69 | 22.84 | 38.27 | 112.06 |
+| denseW.1cd (V40 2x3, clean rows) | 4.432 | 6.831 | 14.36 | 20.80 | 41.31 | 112.06 |
+| **cd_q72W.1** (CD on dense W + final A through q72) | 5.667 | **6.402** | 14.13 | **21.02** | **39.86** | 112.06 |
+
+Gate stated before the numbers (mean/p99/worst <= 6.179/21.20/41.74 and <= the q4 cell):
+`cd_q72W.1` = mean **6.402 FAIL +0.22**, p99 **21.02 PASS**, worst **39.86 PASS**; against
+the q4 cell it wins all three by 1.74/6.20/1.95 at 112.06 B vs 144 B. The read-time-matched
+fit (`q72W.1`) beats the dense fit on all three joint terms at identical bytes (7.227 vs
+7.619, 22.84 vs 23.50, 38.27 vs 41.76) — the decoder is absorbing the K quantisation bias.
+
+### 13.3 Byte round trip and the read fold
+
+`scripts/decv_pack.py` packs the best arm and decodes **from the bytes**:
+5.667 V-only / **6.402 / 14.13 / 21.02 / 39.86** joint, identical to the in-memory arm.
+The read is exactly §7.1's `attn_fused_reduce_v40.comp` `b + A z`: `z = sum_key w_key u_key`,
+`u_key` the normalised levels, `A[i][d]` out dim x code channel. `A` 128x128 f16 + `b` 128
+f32 = 33,280 B/head **replace** the container's existing `A`/`b`; no new bytes, no shader
+change, no dispatch. The A/b are layer weights read once per token (18.6 MB/token over 72
+layers, §7.1).
+
+### 13.4 Engine status at write time
+
+The V40 worktree (`...-wt\v40`) and `target-sub-v40\serve-500k.exe` no longer exist; the
+16K QA of §12.2 stands as the measured QA for the container (**30/40 vs 28/40**, tie inside
+the noise) and it used the §12 (leaky) `A`/`b`, not 13.2. Re-testing 13.2 needs a fresh
+16K prefill with `--v3` f32 capture and a repack (the dump is 16,160 keys, the slot is
+16,384, and no `v3-*s05*.f32` survives on disk), i.e. the §12.4 route; the 500K arm remains
+blocked for the same reason (`srv30` stores q4 V only; the post-hoc q4->container route was
+measured 10.208 joint vs 8.139, §12.4). No new GPU QA is claimed in this section.

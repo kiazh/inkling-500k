@@ -1,0 +1,38 @@
+
+== exact attention-output V decoder (decv) ==
+  ckpt maxk 32768, dump key shift 14 (NN agreement 100%)
+  aligned kv0 [5s]
+  aligned kv1 [9s]
+  aligned kv2 [11s]
+  aligned kv3 [13s]
+  aligned kv4 [16s]
+  aligned kv5 [18s]
+  aligned kv6 [20s]
+  aligned kv7 [23s]
+  rows built [26s]
+
+  -- baselines --
+  K q4(72B) + V q4 blk32, aligned            odd   8.082%  cos 0.995571  p90  14.07  p99  27.24  worst  41.85  | all  8.130
+  K q4(72B) only, aligned (V exact)          odd   4.304%  cos 0.998317  p90   9.12  p99  18.09  worst  41.89  | all  4.343
+  K f16 + V q4 blk32 (V-only)                odd   6.129%  cos 0.997231  p90  11.97  p99  22.09  worst  34.99  | all  6.116
+  K f16 + K9C2 V9a (V-only)                  odd  20.840%  cos 0.976118  p90  29.91  p99  33.85  worst  43.38  | all 20.867
+  K9C2 K + V9a (joint, aligned)              odd  22.484%  cos 0.972289  p90  31.46  p99  39.84  worst  60.61  | all 22.253
+  K9C2 K only (V exact, aligned)             odd   6.596%  cos 0.996173  p90  13.65  p99  29.37  worst  57.98  | all  6.141
+
+  -- 5 arms x 1 heads --
+    sanity kv0: |W_dense V - dense| rel 2.13e-03   q4-K-only obj 0.37%
+    kv0 [41s]
+
+  -- results (odd test, 1152 rows) --
+  perkey/f16 V-only                          odd   0.547%  cos 0.999821  p90   1.33  p99   9.00  worst  14.64  | all  0.547
+  perkey/f16 + K q4(72B)                     odd   4.664%  cos 0.998136  p90   9.60  p99  18.09  worst  41.89  | all  4.707
+  denseW mu0.1/f16 V-only                    odd   0.494%  cos 0.999860  p90   1.39  p99   8.04  worst  12.68  | all  0.448
+  denseW mu0.1/f16 + K q4(72B)               odd   4.610%  cos 0.998177  p90   9.51  p99  18.09  worst  41.89  | all  4.615
+  q4W mu0.03/f16 V-only                      odd   0.541%  cos 0.999840  p90   1.89  p99   8.25  worst  13.51  | all  0.480
+  q4W mu0.03/f16 + K q4(72B)                 odd   4.633%  cos 0.998167  p90   9.53  p99  18.09  worst  41.89  | all  4.614
+  q4W mu0.1/f16 V-only                       odd   0.530%  cos 0.999846  p90   1.69  p99   8.08  worst  12.98  | all  0.488
+  q4W mu0.1/f16 + K q4(72B)                  odd   4.631%  cos 0.998169  p90   9.53  p99  18.09  worst  41.89  | all  4.633
+  q4W mu0.3/f16 V-only                       odd   0.530%  cos 0.999843  p90   1.59  p99   8.48  worst  12.75  | all  0.504
+  q4W mu0.3/f16 + K q4(72B)                  odd   4.637%  cos 0.998163  p90   9.53  p99  18.09  worst  41.89  | all  4.655
+
+  wrote results\raw\decv/decv.csv  [61s]

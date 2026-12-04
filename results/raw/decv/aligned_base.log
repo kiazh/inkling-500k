@@ -1,0 +1,12 @@
+rows built [42s]
+
+== unaligned (reproduce probe_eval) ==
+  Kq4 only (file rows 0..16159)      odd  64.700%  p90 124.44 p99 179.20 worst 211.51  cos 0.735496 | all 64.357
+  Kq4 + Vq4                          odd  32.722%  p90  95.28 p99 143.16 worst 178.40  cos 0.909237 | all 32.369
+
+== aligned by nearest neighbour (file t = dump t+14) ==
+  Kq4 only                           odd   5.222%  p90  10.97 p99  26.20 worst  43.45  cos 0.997532 | all  5.117
+  Kq4 + Vq4                          odd   8.686%  p90  15.36 p99  30.75 worst  45.78  cos 0.994745 | all  8.563
+  Kq4 + V f16 exact                  odd   5.222%  p90  10.97 p99  26.20 worst  43.45  cos 0.997532 | all  5.117
+  K f16 + Vq4                        odd   6.173%  p90  11.97 p99  22.06 worst  34.96  cos 0.997243 | all  6.154
+saved [60s]

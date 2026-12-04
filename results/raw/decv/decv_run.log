@@ -1,0 +1,48 @@
+
+== exact attention-output V decoder (decv) ==
+  ckpt maxk 32768, dump key shift 14 (NN agreement 100%)  10 arms, heads 0..7
+    kv0 done [19s]
+    kv1 done [36s]
+    kv2 done [45s]
+    kv3 done [58s]
+    kv4 done [71s]
+    kv5 done [83s]
+    kv6 done [95s]
+    kv7 done [105s]
+
+  -- results (odd test, 48 tokens x 24 heads = 1152 rows) --
+  BASE q4 V only (K exact)                     odd   6.177%  p90  11.97  p99  22.06  worst  34.96  | all  6.156   72.00 B
+  BASE q4 V + K q4 72B                         odd   8.143%  p90  14.12  p99  27.22  worst  41.81  | all  8.186  144.00 B
+  BASE q4 V + K q4 80B engine                  odd   8.687%  p90  15.36  p99  30.75  worst  45.78  | all  8.563  152.00 B
+  perkey/f16 V-only                            odd   6.396%  p90  13.57  p99  19.21  worst  37.03  | all  6.350   40.06 B
+  perkey/f16 + K q4 72B                        odd   8.291%  p90  15.57  p99  24.96  worst  42.13  | all  8.279  112.06 B
+  perkey/f16 + K q4 80B engine                 odd   8.815%  p90  16.31  p99  29.63  worst  44.94  | all  8.694   97.26 B
+  denseW.1/f16 V-only                          odd   5.537%  p90  13.67  p99  19.17  worst  27.98  | all  4.639   40.06 B
+  denseW.1/f16 + K q4 72B                      odd   7.619%  p90  15.70  p99  23.50  worst  41.76  | all  6.902  112.06 B
+  denseW.1/f16 + K q4 80B engine               odd   8.260%  p90  16.76  p99  27.48  worst  43.36  | all  7.443   97.26 B
+  q72W.1/f16 V-only                            odd   6.612%  p90  14.63  p99  21.13  worst  31.76  | all  5.821   40.06 B
+  q72W.1/f16 + K q4 72B                        odd   7.227%  p90  15.69  p99  22.84  worst  38.27  | all  6.221  112.06 B
+  q72W.1/f16 + K q4 80B engine                 odd   8.230%  p90  16.59  p99  26.41  worst  39.79  | all  7.315   97.26 B
+  q72W.3/f16 V-only                            odd   6.401%  p90  13.79  p99  19.08  worst  30.57  | all  5.877   40.06 B
+  q72W.3/f16 + K q4 72B                        odd   7.300%  p90  15.19  p99  22.40  worst  38.34  | all  6.682  112.06 B
+  q72W.3/f16 + K q4 80B engine                 odd   8.185%  p90  15.94  p99  27.26  worst  39.41  | all  7.564   97.26 B
+  q80W.1/f16 V-only                            odd   6.948%  p90  14.65  p99  21.04  worst  35.70  | all  6.153   40.06 B
+  q80W.1/f16 + K q4 72B                        odd   7.785%  p90  15.81  p99  22.79  worst  37.92  | all  6.956  112.06 B
+  q80W.1/f16 + K q4 80B engine                 odd   7.757%  p90  16.40  p99  24.54  worst  40.07  | all  6.627   97.26 B
+  denseW.1cd/f16 V-only                        odd   4.432%  p90  11.30  p99  17.63  worst  21.63  | all  3.305   40.06 B
+  denseW.1cd/f16 + K q4 72B                    odd   6.831%  p90  14.36  p99  20.80  worst  41.31  | all  5.983  112.06 B
+  denseW.1cd/f16 + K q4 80B engine             odd   7.555%  p90  15.55  p99  26.59  worst  43.04  | all  6.602   97.26 B
+  q72W.1cd/f16 V-only                          odd   9.960%  p90  29.83  p99  67.74  worst  90.77  | all  8.328   40.06 B
+  q72W.1cd/f16 + K q4 72B                      odd  10.743%  p90  30.04  p99  67.97  worst  90.19  | all  8.960  112.06 B
+  q72W.1cd/f16 + K q4 80B engine               odd  11.758%  p90  29.73  p99  68.48  worst  91.22  | all 10.049   97.26 B
+  perkey/q4 V-only                             odd   9.087%  p90  17.67  p99  27.95  worst  42.33  | all  9.054   40.06 B
+  perkey/q4 + K q4 72B                         odd  10.627%  p90  19.19  p99  29.93  worst  42.31  | all 10.629  112.06 B
+  perkey/q4 + K q4 80B engine                  odd  10.954%  p90  19.65  p99  33.89  worst  49.87  | all 10.836   97.26 B
+  denseW.1cd/q4 V-only                         odd   6.942%  p90  15.31  p99  22.23  worst  30.73  | all  5.681   40.06 B
+  denseW.1cd/q4 + K q4 72B                     odd   8.807%  p90  17.71  p99  26.55  worst  42.35  | all  7.783  112.06 B
+  denseW.1cd/q4 + K q4 80B engine              odd   9.414%  p90  19.02  p99  30.26  worst  43.40  | all  8.282   97.26 B
+  q80W.1cd/q4 V-only                           odd  11.454%  p90  23.21  p99  50.43  worst  65.29  | all  9.688   40.06 B
+  q80W.1cd/q4 + K q4 72B                       odd  12.472%  p90  24.44  p99  50.96  worst  64.79  | all 10.784  112.06 B
+  q80W.1cd/q4 + K q4 80B engine                odd  12.558%  p90  25.04  p99  50.92  worst  65.61  | all 10.571   97.26 B
+
+  wrote results\raw\decv/decv.csv  [105s]

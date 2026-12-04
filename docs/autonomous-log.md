@@ -8387,3 +8387,46 @@ One GPU job (22:18 window, `--flush fill`, 128 experts). CPU work while the card
   each dispatch inside one sustained submit and report the series, instead of averaging eight.
 - **Arithmetic if the cold rate holds [A]:** FFN 0.945 GB/token at 266 GB/s = 3.55 ms vs 7.51 -> -3.96 ms/token;
   whole weight path 2.811 GB 30.9 -> 23.4 ms. Session-normalised (x1/1.48) the 266 is ~180 GB/s in plateau units.
+
+## 2026-12-03 (late) — the V40 V decoder is clean at 6.402/21.02/39.86; the 32.722 and 40.549 were a 14-key shift + a transposed V read
+
+**Labels** [M] measured, [P] projected, [A] design. CPU only for the probe; no new GPU run.
+Artifacts: `results/raw/decv/` (`decv_run.log`, `decv.csv`, `extra/decv.csv`, `decv_pack.log`,
+`v40clean-16k-l5.npz`, `decv_partial*.npz`), harness `scripts/decv_probe.py`,
+`scripts/decv_pack.py`; docs `kwriter.md` §12, `v40-container.md` §13.
+
+- **Two corrections to `k9-apply` §4/§5 [M].** (1) `kv48-q16d3-s05.bin` is key-shifted +14
+  against the 16K dump (file row t = dump row t+14, NN agreement 100%/64 rows; the engine
+  prompt drops 14 tokens after position 0). The 32.722 q4 joint is the shifted source; on the
+  map it is **8.143/27.22/41.81** (72 B K + q4 V) and **8.687/30.75/45.78** with the engine's
+  80 B rows. (2) `probe_eval.py`/`attn_err.py` read the K9 V as `u @ vdec.T`; `k9-convert`
+  writes and verifies `vdec[c*HD+d]`. Corrected: K9C2 V-only **10.278** (was 20.84), joint
+  **12.735** (was 40.549 on the shifted source), K9 K-only **6.596** vs q4 **4.304**/5.222 —
+  the K9 K is worse, not better. The "K map validated, residual is V" sentence is withdrawn.
+- **The exact attention-output V decoder [M].** Same 40.000 B codes + 0.095 B table
+  (`33233222`); fit `A,b` (128x128 + 128, 129x129 ridge normal equations per KV head,
+  anchor = per-key w1) through the softmax of the **read-time q4 K**, target dense. Without
+  CD it beats the dense-W fit on all three joint terms at equal bytes: **7.227/22.84/38.27**
+  vs 7.619/23.50/41.76 (K q4 72 B, odd 1152 rows). With the V40 2x3 CD loop on the dense W and
+  a final decoder-only q72 refit: **6.402/21.02/39.86** at 112.06 B, from the packed bytes to
+  the same 3 decimals. Gate: p99/worst PASS (21.02/39.86 vs 21.20/41.74); mean FAIL +0.22 vs
+  the 6.179 — which is itself **0.65 optimistic** because `--stage cell` applies the
+  token-major `rows_of(even)` to a j3-major `Wq`, so the V25 anchor saw odd tokens [M].
+  Clean-row refit of the same recipe: 6.831/20.80/41.31. Versus the q4 cell (144 B) the new
+  cell wins all three by 1.74/6.20/1.95 at 112.06 B.
+- **The fold [M].** `A`/`b` replace the container's existing pair inside
+  `attn_fused_reduce_v40.comp`'s `b + A z`; zero added KV bytes, no new dispatch. `A`+`b` =
+  33,280 B/head of layer weights, 18.6 MB/token over 72 layers (the §7.1 accounting).
+- **Engine status [M].** The `-wt\v40` worktree and its `serve-500k.exe` are gone; no
+  `v3-*s05*.f32` capture survives, and the dump is 16,160 keys vs the slot's 16,384. Re-testing
+  the 13.2 `A`/`b` needs a fresh 16K prefill with `--v3` capture + repack (the §12.4 route,
+  ~110 min); the 500K arm stays blocked (`srv30` has q4 V only; post-hoc q4->container was
+  measured 10.208 joint vs 8.139). The measured QA for the container remains §12.2: **30/40
+  vs 28/40**, a tie inside the noise, on the leaky `A`/`b`.
+- **Next, in order.** (1) Fresh 16K prefill with `--v3` capture, repack slot 5 with the 13.2
+  decoder, 3-seed QA vs q4 (the current-binary 16K reference is 6-8/10). (2) 500K f32 capture
+  (110 min) then the 500K fixture (q4 6/10) — the only fixture that can resolve a 1-of-4-slot
+  change. (3) Port the read-time-matched fit to slots 11/17/23 (no query dump today; per-key
+  only) via the q16d1 qdump proxy. (4) If the mean must clear 6.179, the missing term is the
+  kv1/kv3/kv6 heads (10.8/10.1/8.2 vs 3.0-5.4): per-head bit reallocation from the three
+  cheap heads to the three expensive ones at the same 40.000 B.

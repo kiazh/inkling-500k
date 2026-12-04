@@ -1,0 +1,14 @@
+dump nt=96 keys=16160; ckpt shift 14 (100%)
+  kv0 fit: in-sample joint  4.001%
+  kv1 fit: in-sample joint 10.842%
+  kv2 fit: in-sample joint  4.947%
+  kv3 fit: in-sample joint 10.065%
+  kv4 fit: in-sample joint  5.364%
+  kv5 fit: in-sample joint  4.805%
+  kv6 fit: in-sample joint  8.187%
+  kv7 fit: in-sample joint  3.003%
+  packed results\raw\decv\v40clean-16k-l5.npz  [30s]
+  FROM BYTES V-only (K f16)       odd   5.667%  p90  12.38  p99  19.03  worst  31.90  | all  4.721
+  FROM BYTES joint + K q4 72B     odd   6.402%  p90  14.13  p99  21.02  worst  39.86  | all  5.229
+  bytes: codes 40.000 + lv 0.0950 = 40.0950 B/key/head at 16160 keys; A+b 2.0594 B/key/head here, 0.0013 at 500K (layer weights, not KV)
+  done [32s]
