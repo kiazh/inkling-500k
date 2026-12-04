@@ -88,6 +88,20 @@ with N".**
   truncation when the entity is unique in the novel; debit a cell when the
   asserted entity is a different one, even if the expected keyword appears
   somewhere in the ramble. No credit for confidence or fluency.
+- **What the scorer normalizes** [A, source read]:
+  `fold()` does NFKD, strips combining accents, maps curly quotes/dashes to
+  ASCII, lowercases. `normalize()` collapses whitespace and applies the
+  `ALIASES` table on word boundaries, longest key first (`nikolai`→`nicholas`,
+  `pyotr`→`pierre`, `hippolyt`→`hippolyte`, `maria`→`mary`, ...).
+  `phrase_regex()` turns spaces into `\s+` and wraps the phrase in
+  `(?<![a-z0-9])` / `(?![a-z0-9])`. Numbers are parsed from digits or English
+  words (`forty-three thousand` = 43,000, hyphen→space, tolerance 0), with a
+  five-word negation window. Two gaps matter here: (i) the word-boundary rule
+  rejects a keyword glued to a stutter (`VerVera`, `HippolyHippolyte`,
+  `NesNesvitski`), and (ii) `match["unit"]` is **never read** by
+  `score_answer()` — a numeric answer passes on the number alone, so "40,000
+  people" would score the same as "40,000 rubles". No audited answer turns on
+  the unit gap, but the gate is unit-blind.
 - **The obvious "stutter fold" is rejected** [M]. Collapsing an immediately
   repeated 3+ character prefix (`VerVera`→`Vera`, `NesNesvitski`→`Nesvitski`,
   `OtradOTradnoe`→`Otradnoe`) and re-scoring the same outputs gives:
@@ -198,6 +212,13 @@ house near Moscow" and never asserts Moscow as the place of Bezukhov's death;
 the machine passes on the substring. If that call is reversed (lenient), the
 tie is 6/6 — which is exactly why the tie cannot carry a product claim.
 
+Near-misses the scorer rejects: `k01` contains "Anna PavPavlovna Scherer" in
+the ramble, but the asserted answer is Anna Mikhaylovna — a model error, not a
+scorer miss. `k02` is the one genuine scorer miss ("HipHippoly ... Kuragin" is
+Hippolyte, truncated). `k08` is the one false pass ("Lise" only in a quoted
+name list; the asserted answer is Mary). `k03` in srv30 has "Moscow" only
+inside "Anatole Kuragin's house near Moscow".
+
 Side finding on the 16K A/B [M, hand-adjudicated]: the v2 16K `k02`
 (`qa-q4-16k.md`) contains **"HippolyHippolyte"** glued into one token, so the
 boundary regex rejects it, while the old 16K `k02` has "Prince HipHip
@@ -215,7 +236,8 @@ exact passage end.
 
 | id | cat | tok (depth; dist) | expected | quote | M→A |
 |---|---|---|---:|---|---:|
-| n01 | named-action | 213343 (42.32%; 286,652) | Nicholas Rostov | "NesNesvitski agreed to do for DoLokhov" | **P→F (b+)** || n02 | named-action | 499806 (99.96%; 189) | Mademoiselle Bourienne | "Mademoiselle Bourienne in black dress" | P→P |
+| n01 | named-action | 213343 (42.32%; 286,652) | Nicholas Rostov | "NesNesvitski agreed to do for DoLokhov" | **P→F (b+)** |
+| n02 | named-action | 499806 (99.96%; 189) | Mademoiselle Bourienne | "Mademoiselle Bourienne in black dress" | P→P |
 | n03 | named-action | 200300 (39.78%; 299,695) | Princess Mary | "Prin Princess Mary" | P→P |
 | n04 | named-action | 344822 (68.78%; 155,173) | Daniel | "no one actually managed to capture or kill Old Wolf" | F→F (c) |
 | n05 | named-action | 405861 (80.77%; 94,134) | Marya Dmitrievna | "Mary Anna MikHay ... Mikhaylovna DruDrubetskaya" | F→F (c) |
@@ -246,10 +268,16 @@ Street" is not a translation variant: the document has both, and Konyusheny is
 Marya Dmitrievna's street (`prompt-500k.txt`, two occurrences); the Rostov
 house is on the Povarskaya.
 
+Near-misses: `p03` contains "OtradOTradnoe" (glued) but the same answer
+hedges to Moscow and names Bald Hills, so it is not a clean assertion; `p04`
+has "Bald Hill" (singular) only as a question and asserts Bogucharovo. These
+are model errors even though the expected string is present in a corrupted
+form; the adjudication does not credit them.
+
 ## 6. Loss split
 
-The prompt's "6 point-losses" is not a count in the artifacts; the two 6/10
-arms have 4 losses each and the 4/20 has 16. I report all 24 loss-events.
+The prompt's "6 point-losses" is not a count in the artifacts; the two machine
+6/10 arms have 4 losses each and the 4/20 has 16. I report all 24 loss-events.
 
 | run | losses | (a) absent | (b) scorer | (c) model | (d) trunc/position |
 |---|---:|---:|---:|---:|---:|
@@ -266,10 +294,11 @@ split **0 (a) / 0 (b) / 25 (c) / 0 (d)**. The harness errors are gone; every
 remaining loss is the model.
 
 The gate is met exactly: the two (b) losses (`k02`, `r01`) are ≥2, and there
-are zero (d) losses in the audited runs, so the scorer/fixture was corrected
-and the same raw outputs were re-scored without a GPU. The correction does not
-raise the headline: the 6/6 tie becomes 6/5 (one borderline cell), and the
-20Q stays 4/20 with two identities swapped.
+are zero (d) losses in the audited runs, so the correction is the quote-verified
+adjudication table in `scripts/qa_audit_500k.py`, applied to the same raw
+outputs without a GPU; the shipped regex is unchanged (the blanket fold was
+rejected). The correction does not raise the headline: the 6/6 tie becomes 6/5
+(one borderline cell), and the 20Q stays 4/20 with two identities swapped.
 
 ## 7. What the harness does not measure
 
@@ -282,9 +311,9 @@ raise the headline: the 6/6 tie becomes 6/5 (one borderline cell), and the
   (`quality_500k_q4noise.py` line 38). The 5.34% first-order / 7.43% MC is a
   projection over the real 500K p_i/V_i, not a 500K q4-vs-f32 measurement
   [P]. To make it [M], build an f32 (or high-precision) K/V reference for one
-  layer at 500K and measure the score error directly. The doc's §8 bullet
-  should read "the projected first-order error does not grow", not "q4 does
-  not grow".
+  layer at 500K and measure the score error directly. The §8 bullet in
+  `docs/quality-500k.md` now says "the projected first-order error does not
+  grow", not "q4 does not grow".
 - **Uniform 500K retrieval:** the k-set is all in the first 3.2%; the 20Q has
   20 points and a U-shaped pass pattern. Neither is a position-stratified
   curve. The 6/10 is a primacy-zone score, not a 500K-wide score.
