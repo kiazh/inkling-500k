@@ -800,3 +800,23 @@ At 500K the KV read alone is 34.8 ms at the achilles, so a perfect pass floors n
 reachable without a KV byte cut we have not found** (SRFT/TCQ 70 B, block-mean V, sparse V and
 BMS all failed with numbers). 50 is reachable at 16K-64K, where the KV term is 0.7-4 ms.
 
+
+### Wake 10 - the coding context: one 128K artifact at 32K/64K/128K (M)
+The c7 `.bin` contract is `header + 2*NKV*stride*80 + 79,872 B`; c7 holds 131,072 document
+keys (q16d3 32,768, c30 499,995, c0 **1,024**). A serve may resize down, never up. Three
+failures shared one missing check: `load_slot_resized` sliced past a short slot (panic at
+range end 1,966,080 on the 1,024-key c0), the target rows [ctx, max_keys) were never
+written, and `--load-only` returned before `load_any`. Fixed in `95f01f9`:
+`ckpt_keys()` + `check_slot_span()` in all four loaders, named bails, zero tail, a real
+`--load-only`, and the stale 16K c0 A/B now probes c0's real stride and skips.
+Measured: c7 loads at 32,768 (16 s), 65,536 (6 s), 131,072 (9.3 s), 730.31 MB, source
+stride 131072, target 33,092/65,860/131,396; no panic, no os error. `c0` at 16,384 exits 1
+with `ctx 16384 > checkpoint stride 1024 ... --ctx <= 1024`.
+Quality: c7 at 128K is **9/10** (re-scored k-fixture; within 1 of the 16K 10/10); the
+current binary's 16K is 7/10 at temp 0/decode 128. The 32K/64K 10Q cells are open: every
+full-bank run is killed by a peer's 10.7 GB serve or an agent-server restart. Partial 32K:
+p50 **112 ms / 8.45 tok/s** (p95 121, cold 16.7 MB/tok), TTFT 4.4 s, k02 fails; 64K 105 ms
+at token 29. The fresh p50 is 2x the given 55-59 even with flat p95 -> machine state, not
+the loader; the 32K->64K delta is -7 ms, so the context term is still ~0. Next: finish the
+resumable per-question QA (`scripts/m1_one_qa.ps1`) on an idle card; make the fast control
+path the default; then 32K-128K is one artifact.

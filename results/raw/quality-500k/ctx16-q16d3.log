@@ -1,0 +1,186 @@
+KV basis: 0 (none, default q4)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16583, decode 128 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.21 GB; host-visible 0.27 GB
+  chain ready 9.4 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 9 s
+  bank: 8 / 24 layers, host store 0.81 GB, 13 s
+  bank: 12 / 24 layers, host store 1.51 GB, 18 s
+  bank: 16 / 24 layers, host store 2.07 GB, 22 s
+  bank: 20 / 24 layers, host store 3.16 GB, 27 s
+  bank: 24 / 24 layers, host store 4.00 GB, 30 s
+  bank ready: 4.00 GB host store written, 30 s
+  two-pass attention: scores 1.6 MB, blocks 65, chunks 3, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 42.2 s, allocated 10.58 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.31 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading q16d3 (16384 tokens) ==
+  checkpoint q16d3: source stride 32768, target stride 16583, n_keys 16384
+  checkpoint q16d3: 226.99 MB in 1.4 s
+  checkpoint h2d +144.12 MB in 384 calls
+  allocated 10.58 GB total; host store 4.00 GB; device-local ~6.58 GB
+
+== q1/10 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 36 tok: TTFT 5010 ms, first answer tok 371
+  decode 29/128: 148.4 ms, rec 2.9 ms, 6.73 tok/s mean, cold 29.8 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 61/128: 115.3 ms, rec 2.5 ms, 6.92 tok/s mean, cold 23.9 MB/tok
+  decode 93/128: 114.7 ms, rec 3.2 ms, 7.32 tok/s mean, cold 18.7 MB/tok
+  decode 125/128: 113.7 ms, rec 3.7 ms, 7.57 tok/s mean, cold 15.7 MB/tok
+  decode 127/128: 113.8 ms, rec 2.6 ms, 7.58 tok/s mean, cold 15.5 MB/tok
+  answer 128 tok (127 decode after the first) in 16.75 s = 7.58 tok/s; p50 116 ms p95 149 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 61962 misses 1014 evictions 395 cold 2550.36 MB (15.46 MB/tok)
+  cache (answer path, 129 forwards): hits 49107 misses 429 evictions 346 cold 1079.52 MB (8.37 MB/tok, hit 99.13%)
+
+== q2/10 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 38 tok: TTFT 4556 ms, first answer tok 371
+  decode 27/128: 114.1 ms, rec 1.7 ms, 4.55 tok/s mean, cold 21.7 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 59/128: 113.8 ms, rec 3.6 ms, 6.06 tok/s mean, cold 18.0 MB/tok
+  decode 91/128: 115.3 ms, rec 2.7 ms, 6.54 tok/s mean, cold 14.0 MB/tok
+  decode 123/128: 113.5 ms, rec 2.8 ms, 6.95 tok/s mean, cold 11.7 MB/tok
+  decode 127/128: 113.2 ms, rec 2.3 ms, 6.99 tok/s mean, cold 11.5 MB/tok
+  answer 128 tok (127 decode after the first) in 18.16 s = 6.99 tok/s; p50 114 ms p95 130 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 62987 misses 757 evictions 752 cold 1915.09 MB (11.47 MB/tok)
+  cache (answer path, 129 forwards): hits 49147 misses 389 evictions 389 cold 975.84 MB (7.56 MB/tok, hit 99.21%)
+
+== q3/10 k03: In which city was Count Bezukhov dying? (27 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 27 tok: TTFT 3307 ms, first answer tok 371
+  decode 6/128: 117.1 ms, rec 2.6 ms, 8.28 tok/s mean, cold 29.3 MB/tok
+The user is asking a specific factual question about the text. I need to find who suggested to Prince Vasili that Anatole should marry Princess Bol<|end_message|><|message_model|><|content_text|>Anna Pavlovna Scherer Princess Bolkonskaya Princess Bolkonskaya Princess Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon BolThe user is asking a specific factual question about the text. I need to find who fetched the little Princess Bolkon Bolkonskaya's work<|end_message|><|message_model|><|content_text|>The little Princess Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon Bolkon BolThe user is asking a specific factual question about the Leo Tolstoy War and Peace passage. I need to find the answer in the text.
+
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 38/128: 117.7 ms, rec 2.7 ms, 8.20 tok/s mean, cold 22.7 MB/tok
+  decode 70/128: 1595.0 ms, rec 3.1 ms, 4.89 tok/s mean, cold 20.8 MB/tok
+  answer 93 tok (92 decode after the first) in 18.11 s = 5.08 tok/s; p50 115 ms p95 146 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 44762 misses 934 evictions 934 cold 2372.70 MB (19.61 MB/tok)
+  cache (answer path, 93 forwards): hits 35102 misses 610 evictions 610 cold 1542.59 MB (16.59 MB/tok, hit 98.29%)
+
+== q4/10 k04: In which city did Anna Pavlovna's opening soiree take place? (33 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 33 tok: TTFT 4042 ms, first answer tok 371
+Looking at<|end_message|><|message_model|><|content_text|>The Count Bezukhov was dying in Moscow. In the passage, the narrator says: "This stout young man was an illegitimate son of Count Bezukhov, a well-known grandee of Catherine's time who now lay dying in Moscow."<|end_message|><|content_model_end_sampling|>The user asks: In which city did Anna Pavlovna's opening soiree take place?
+
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 32/128: 119.5 ms, rec 2.8 ms, 8.23 tok/s mean, cold 20.0 MB/tok
+  decode 64/128: 129.5 ms, rec 2.7 ms, 7.47 tok/s mean, cold 19.0 MB/tok
+  decode 96/128: 132.6 ms, rec 34.7 ms, 7.40 tok/s mean, cold 16.0 MB/tok
+  decode 127/128: 112.9 ms, rec 2.9 ms, 7.43 tok/s mean, cold 14.3 MB/tok
+  decode 127/128: 113.0 ms, rec 3.1 ms, 7.38 tok/s mean, cold 14.3 MB/tok
+  answer 128 tok (127 decode after the first) in 17.10 s = 7.43 tok/s; p50 126 ms p95 153 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 60921 misses 903 evictions 903 cold 2299.79 MB (14.20 MB/tok)
+  cache (answer path, 129 forwards): hits 48971 misses 565 evictions 565 cold 1429.87 MB (11.08 MB/tok, hit 98.86%)
+
+== q5/10 k05: How much did Anatole cost Prince Vasili each year? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 29 tok: TTFT 4137 ms, first answer tok 371
+  decode 4/128: 118.5 ms, rec 2.6 ms, 7.18 tok/s mean, cold 30.2 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/128: 126.8 ms, rec 2.1 ms, 7.95 tok/s mean, cold 22.5 MB/tok
+We need answer based on the provided text. Need inspect<|end_message|><|message_model|><|content_text|>The opening soiree took place in Petersburg. Anna Pavlovna's reception was Anna Pavlovna Scherer's drawing-room reception in St. Petersburg, Prince Vasili's daughter's ball, and the Prince Vasili's daughter's ball. Anna Pavlovna's aunt and the Princess Bolkonskaya's husband Prince Andrew Bol Andrew Bolkonski's wife Lise Bolkonskaya, andThe user is asking a specific factual question from the text. I need to find theAnatole Anatole Anatole Anatole Anatole Anatole Anatole <|end_message|><|message_model|><|content_text|>Anatole cost Prince Vasili forty thousand rubles a year.
+
+  decode 68/128: 136.4 ms, rec 2.5 ms, 7.55 tok/s mean, cold 19.0 MB/tok
+  decode 100/128: 139.6 ms, rec 20.3 ms, 7.44 tok/s mean, cold 14.5 MB/tok
+  decode 127/128: 128.5 ms, rec 2.5 ms, 7.47 tok/s mean, cold 12.1 MB/tok
+  answer 128 tok (127 decode after the first) in 17.01 s = 7.47 tok/s; p50 122 ms p95 150 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 59546 misses 742 evictions 742 cold 1895.93 MB (12.00 MB/tok)
+  cache (answer path, 129 forwards): hits 49146 misses 390 evictions 390 cold 986.70 MB (7.65 MB/tok, hit 99.21%)
+
+== q6/10 k06: How old was Pierre when he returned to Moscow from abroad? (29 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 29 tok: TTFT 3992 ms, first answer tok 371
+  decode 4/128: 114.9 ms, rec 2.1 ms, 8.25 tok/s mean, cold 23.7 MB/tok
+The Prince Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas Vas VasThe user is asking a specific factual question about the Leo Tolstoy War and Peace passage. I need to find the answer in the text.
+
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/128: 130.3 ms, rec 2.7 ms, 7.12 tok/s mean, cold 20.4 MB/tok
+  decode 68/128: 157.1 ms, rec 1.7 ms, 6.95 tok/s mean, cold 19.2 MB/tok
+  decode 100/128: 156.8 ms, rec 2.9 ms, 6.92 tok/s mean, cold 17.0 MB/tok
+  decode 127/128: 163.3 ms, rec 2.4 ms, 6.87 tok/s mean, cold 15.4 MB/tok
+  answer 128 tok (127 decode after the first) in 18.50 s = 6.87 tok/s; p50 137 ms p95 158 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 59325 misses 963 evictions 963 cold 2437.31 MB (15.43 MB/tok)
+  cache (answer path, 129 forwards): hits 48857 misses 679 evictions 679 cold 1707.40 MB (13.24 MB/tok, hit 98.63%)
+
+== q7/10 k07: Who was the illegitimate son of Count Bezukhov? (30 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=13
+  question prefill 30 tok: TTFT 5040 ms, first answer tok 371
+  decode 3/128: 186.0 ms, rec 2.2 ms, 5.65 tok/s mean, cold 27.9 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 35/128: 128.4 ms, rec 2.4 ms, 6.81 tok/s mean, cold 23.6 MB/tok
+  decode 67/128: 154.8 ms, rec 2.4 ms, 6.89 tok/s mean, cold 19.6 MB/tok
+Looking at<|end_message|><|message_model|><|content_text|>Pierre was twenty years old when he returned to Moscow from abroad. The text says: "Pierre at the age of ten had been sent abroad with an abbe as tutor, and had remained away till he was twenty. When he returned to Moscow... Prince Andrew asked him about his plans. Prince Andrew's question was about Prince Andrew's own plans, and Pierre Pierre's answer was that he had been choosing a career for three months and had not decidedThe user is asking a factual question about the Leo Tolstoy War and Peace passage. Need answer who Count Bezukhov's illegitimate son was<|end_message|><|message_model|><|content_text|>The illegitimate son of Count Bezukhov is Monsieur Pierre Pierre Bezukhov. In the passage, he is described as a illegitimate son of Count Bezukhov, a well-known grandee of Catherine's time who now lay dying in Moscow.
+
+  decode 99/128: 130.9 ms, rec 3.1 ms, 6.96 tok/s mean, cold 17.7 MB/tok
+  decode 127/128: 138.2 ms, rec 9.8 ms, 6.93 tok/s mean, cold 15.3 MB/tok
+  answer 128 tok (127 decode after the first) in 18.33 s = 6.93 tok/s; p50 136 ms p95 156 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 59721 misses 951 evictions 951 cold 2424.04 MB (15.25 MB/tok)
+  cache (answer path, 129 forwards): hits 48929 misses 607 evictions 607 cold 1549.48 MB (12.01 MB/tok, hit 98.77%)
+
+== q8/10 k08: Who was Prince Andrew Bolkonski's wife? (28 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 28 tok: TTFT 4089 ms, first answer tok 371
+  decode 5/128: 126.7 ms, rec 2.9 ms, 7.40 tok/s mean, cold 28.4 MB/tok
+Pierre BeBezukhov is the young Pierre Pierre Bezukhov Pierre Bezukhov Pierre Bezukhov Pierre Bezukhov Pierre Bezukhov Pierre Bezukhov Pierre BezukhovThe Princess Bolkon Bolkonskaya? Let's recall the text.
+
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 37/128: 129.3 ms, rec 3.2 ms, 6.79 tok/s mean, cold 20.4 MB/tok
+  decode 69/128: 141.0 ms, rec 3.2 ms, 6.84 tok/s mean, cold 14.5 MB/tok
+  decode 101/128: 132.1 ms, rec 4.5 ms, 6.86 tok/s mean, cold 11.1 MB/tok
+  decode 127/128: 145.0 ms, rec 2.3 ms, 6.85 tok/s mean, cold 9.4 MB/tok
+  answer 128 tok (127 decode after the first) in 18.54 s = 6.85 tok/s; p50 135 ms p95 151 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 59329 misses 575 evictions 575 cold 1466.86 MB (9.34 MB/tok)
+  cache (answer path, 129 forwards): hits 49311 misses 225 evictions 225 cold 571.07 MB (4.43 MB/tok, hit 99.55%)
+
+== q9/10 k09: Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree? (39 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 39 tok: TTFT 5818 ms, first answer tok 371
+  decode 26/128: 140.9 ms, rec 2.2 ms, 6.23 tok/s mean, cold 20.0 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 58/128: 133.2 ms, rec 2.4 ms, 6.79 tok/s mean, cold 18.9 MB/tok
+  decode 90/128: 125.1 ms, rec 2.5 ms, 7.05 tok/s mean, cold 17.3 MB/tok
+  decode 122/128: 126.0 ms, rec 2.2 ms, 7.14 tok/s mean, cold 14.9 MB/tok
+  decode 127/128: 133.1 ms, rec 2.0 ms, 7.16 tok/s mean, cold 14.8 MB/tok
+  answer 128 tok (127 decode after the first) in 17.73 s = 7.16 tok/s; p50 128 ms p95 162 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 63158 misses 970 evictions 970 cold 2475.21 MB (14.73 MB/tok)
+  cache (answer path, 129 forwards): hits 48921 misses 615 evictions 615 cold 1572.37 MB (12.19 MB/tok, hit 98.76%)
+
+== q10/10 k10: Summarize the conversation between Prince Andrew and Pierre in Andrew's study. (32 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 32 tok: TTFT 4309 ms, first answer tok 371
+  decode 1/128: 126.2 ms, rec 2.2 ms, 7.76 tok/s mean, cold 27.3 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 33/128: 130.6 ms, rec 1.3 ms, 7.52 tok/s mean, cold 21.8 MB/tok
+  decode 65/128: 125.2 ms, rec 2.2 ms, 7.66 tok/s mean, cold 15.9 MB/tok
+  decode 97/128: 125.5 ms, rec 2.1 ms, 7.72 tok/s mean, cold 12.1 MB/tok
+  decode 127/128: 125.2 ms, rec 1.7 ms, 5.83 tok/s mean, cold 9.9 MB/tok
+  answer 128 tok (127 decode after the first) in 21.79 s = 5.83 tok/s; p50 125 ms p95 136 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 60817 misses 623 evictions 623 cold 1579.34 MB (9.81 MB/tok)
+  cache (answer path, 129 forwards): hits 49272 misses 264 evictions 264 cold 670.35 MB (5.20 MB/tok, hit 99.47%)
+transcript: ..\results\raw\quality-500k\ctx16-q16d3.md
+In the text, Prince Andrew Bol Bol Bol Andrew Bol Andrew Bol Andrew Bol<|end_message|><|message_model|><|content_text|>Prince Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew Bol Andrew BolThe user is asking a specific factual question about the text. I need to find who told the story of theDuc d'Enghien at Anna Pavlov<|end_message|><|message_model|><|content_text|>The vicomte (the Vicomte de Mortemart, the vicomte who had been introduced to Anna Pavlovna's drawing room that evening) told the story of the Duc d'EngEnghien at Anna Pavlovna's soiree. Anna Pavlovna had Anna Pavlovna's maid Anna Pavlovna's maid Anna Pavlovna's maid Anna Pavlovna's maidThe user asks to summarize the conversation between Prince Andrew and Pierre in Andrew's study. Need answer based on provided text. Need be careful: Prince Andrew Andrew<|end_message|><|message_model|><|content_text|>Prince Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew Andrew
