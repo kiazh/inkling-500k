@@ -8819,3 +8819,15 @@ One job (lock `wall`). The sustained series instrument, 1000 dispatches per case
 - If clpeak Vulkan >=200: no runtime port; fix the 1 GiB stream kernel (one dispatch, no per-rep barrier), then do int4-dot. If all backends <=160: check clocks/power/desktop before any port.
 - Not worth testing: DirectML (non-fused int4, no KV reuse), ZLUDA (CUDA rewrite, unfunded), Triton (RDNA2 dropped in 3.9), wgpu (2 GiB binding cap), vkBasalt (post-processing only).
 - Gates are pre-registered: **200 GB/s pass / 160 GB/s kill**, fixed before the first run; full commands, per-runtime detail and sources are in `docs/runtimes.md` sections 2-3 and 8.
+## Rate limit: MCLK state 1 (456 MHz), not WDDM (2026-12-04)
+1. Cause #1: MCLK DPM state 1 (456 MHz). 141.7 = 97.1% of the 145.9 GB/s at 456 MHz; 315.5 = 98.6% of 1000 MHz. [M] rate ladder + [L] Navi 22 pp_dpm_mclk 96/456/673/1000.
+2. Test #1: `python tools/adl-clock.py 600 0.2` beside `ffn-r4-bench --wall --series 1000`; mem_clk 456 confirms. Fixed: 300-315 GB/s.
+3. Cause #2: driver DPM policy does not escalate for compute-only Vulkan (no present/3D; GPU Workload=Graphics; FreeSync/VRR 144 Hz). [L] koboldcpp #978, Ubuntu #2169747, hashcat #11053.
+4. Test #2: toggle 144->60->144 Hz / disable FreeSync; then GPU Workload=Compute; rerun. Fixed: 200-315 GB/s.
+5. Cause #3: thermal/power throttle holds state 1 (idle edge 52 C; three 0xD1 bugchecks in 5 h). [M]+[A].
+6. Test #3: `ffn-r4-bench --heat 300` with GPU-Z hotspot/memory junction; cool/repaste/fan. Fixed: 200-315 GB/s.
+7. Cause #4: wrong heap / WDDM paging for engine buffers (heap0 8.51 GB system, heap1 10.72 GB VRAM, ReBAR on). [M]+[L llama.cpp #30888].
+8. Test #4: VK_EXT_memory_budget + DXGI LOCAL/NON_LOCAL + `\GPU Process Memory(*)\Shared Usage`; stream already DEVICE_LOCAL, so 0 here; paged buffer ~1.35x.
+9. Cause #5: submission/batching/small dispatch. [M] 1000 dispatches in one submit, p10/p90 141.6/141.3 -> 0-5%; test `--size` and `--dma`.
+10. Not the cause: WDDM bandwidth cap, ReBAR, 160-bit bus, Infinity Cache, ECC, gather, dequant, occupancy. [M] 315.5 on Windows; [L] memtest_vulkan 247-253 read on 6700 XT.
+11. Most likely: the Windows driver never sees a 3D/present load, so it leaves MCLK at state 1; force state 3, log mem_clk + the 1.5 s flush rate (135=state1, 257-315=state3), re-run plan-50 at 300+; if forced 1000 still reads 141.7, run `--heat`, memtest_vulkan, full power cycle.
