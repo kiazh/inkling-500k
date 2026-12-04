@@ -1258,3 +1258,21 @@ no format, no new bytes. FFN 0.945 GB = 3.0 ms vs 7.51.
 Also from R1: the machine's "crashes" are **three 0xD1 bugchecks in five hours** (event log), i.e. the
 AMD driver, not the harness.
 
+
+## Lane-contiguous GEMV falsified; the decode is the floor (2026-12-04)
+
+fn_lane (lane-contiguous stage, same 17-word/madd8 arithmetic) is **bit-exact** (diffbits 0,
+294,912/294,912 rows) and **slower**: sustained T128 **73.5**, T256 **95.4** GB/s, vs the shipped
+kernel's 133.8 hot in the same session [M, lane.log]. The stage costs a barrier + 17 LDS reads per
+block and buys nothing.
+
+The pattern across all arms: every kernel that **decodes IQ2_XXS** lands at **95-196 GB/s whatever the
+address pattern** (shipped 133.8-195.9, fn_r4s 139.3, fn_lane 95.4, LDS-staged 118.4), while a
+one-xor-per-load ladder does **315.4** [M]. Both earlier results hold: the 68 B-stride mapping caps at
+141, and outside it the decode caps at ~140-196. **The decode is the floor and we are at it.**
+
+Withdrawn: the lane fix and its -11 ms; m=1 stays 0.945 GB experts at 139-141 = 6.7 ms, weights
+19.8 ms. Remaining weight levers: fewer bytes (attention weights 1.244 GB at 7.26 bpw, F32 control
+0.341 GB) or a format the GPU can dot natively (int4-dot; R2 estimates 0.03 wave-instr/byte, floor
+33.3 ms = 30.5 tok/s). The int4-dot arm is running.
+

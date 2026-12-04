@@ -150,7 +150,7 @@ product worked. `B` = verify-pass bytes, `R` = pass rate, `A` = tokens/pass, `t_
 | # | method | measured claim + hardware | mechanism | what it changes in our equation | effort | gate + command | label |
 |---:|---|---|---|---|---|---|---|
 | 1 | **m=4 verify at 150-176 GB/s** (R=4 query sharing + split-K) | 12.8 GB/pass at **58 GB/s**, 221.5 ms, 2,504 dispatch on RX 6700 [M]; `ffn_r4.comp` bit-exact at R=1 [M]; the component rates (KV 255, weights 141.7) imply **~172 GB/s** if the pass reads each byte once and the kernel is not the limit [A]; the latest session is bytes-bound, so the gate is measured rate, not an ISA theory [M] | share the dense weight decode across 4 query rows; split each 12 x 128-term dot over key/head/row tiles; fixed-tree combine; the expert-union already removes 1.37 GB and 288 GEMV, and the residual expert term is 3.78 GB because the 4 rows' unions are only partially shared | `R 58 -> 150/176`; pass `221 -> 85/73 ms`; with `t_d=20.8`, `A=3.21`: **30-34 tok/s**; with `t_d=7`: **35-40** at 150-176, **45** at 200; at `B=9.58`: **50-52** | high: exactness bug (layer 11 `dpost` row 1) is the blocker | `0/256` exact; pass `<=85 ms` at 500K; 16K QA >=9/10. `serve-500k --spec-exact 256`, then `--spec-check 64` | [M]+[A] |
-| 2 | **Loop-sparse attention** (FlashLoop) | 10 % of key columns reconstructs **>90 %** of the exact attention-output change in loop 3/4 of Ouro-1.4B; 1.64x e2e, **6x KV**, lossless on 5 looped models [L] | reuse pass-r-1 output; recompute only top-k key columns with the current pass's q/K/V; preserve the selected columns' global softmax mass; no mass is dropped | 4 later loop visits read 10 % of keys: q4 KV `5.12 -> 2.82 GB`; with K9/V40 `3.46 -> 1.90`; `B 12.8 -> 10.5/9.58`; at 167 GB/s: **38.4** with the current 20.8 ms draft, **49.9** with K9/V40 + 7 ms | medium: selection buffer + one new attention kernel | 500K reconstruction post-W_0 `<=1 %` mean, `<=5 %` worst head, margin `<=2 %` at `<=20 %` columns; 16K QA >=9/10. Fix `scripts/kv-perloop-probe.py:291`, add `--stage flashloop`, run on `qdump-500k-fit.bin` + `kv48-srv30-s11/s17.bin` | [L]+[M]+[A] |
+| 2 | **Loop-sparse attention** (FlashLoop) | 10 % of key columns reconstructs **>90 %** of the exact attention-output change in loop 3/4 of Ouro-1.4B; 1.64x e2e, **6x KV**, lossless on 5 looped models [L] | reuse pass-r-1 output; recompute only top-k key columns with the current pass's q/K/V; preserve the selected columns' global softmax mass; no mass is dropped | 4 later loop visits read 10 % of keys: q4 KV `5.12 -> 2.82 GB`; with K9/V40 `3.46 -> 1.90`; `B 12.8 -> 10.5/9.58`; at 167 GB/s: **38.4** with the current 20.8 ms draft, **49.9** with K9/V40 + 7 ms | medium: selection buffer + one new attention kernel | 500K reconstruction post-W_0 `<=1 %` mean, `<=5 %` worst head, margin `<=2 %` at `<=20 %` columns; 16K QA >=9/10. Fix `scripts/kv-perloop-probe.py:291`, add `--stage flashloop`, run on `qdump-500k-fit.bin` + `kv48-srv30-s11/s17.bin` | [L]+[M]+[A]; **measured 2026-12-04: 10 % = 3.63 % mean (+3.63), 30 % = 1.20 %** |
 | 3 | **K9 + V40, 97.1 B/key** | K9 57.10 B + V40 40.00 B; joint **5.501/20.36/27.34** passes the joint gate; read **3.461 GB**, **-1.667 GB**, 10.9 ms at 153 GB/s [M] | per-head V40 (2.5-bit, output-fitted) + K9 (2.125-bit) container; append path still missing [M] | KV `5.12 -> 3.46`; `B 12.8 -> 11.14`; at 167+7: **43.6 tok/s**; composes with row 2 to 9.58 GB | medium: append path + 500K fit | 16K QA >=9/10, 500K QA unchanged; token `<=51 ms`. `scripts/kv4-dump-run.ps1`, `k9-convert`, `serve-500k --fast1` | [M] |
 | 4 | **Cross-loop low-rank KV codec** (LLA) | 21.3x compression at 4K, near-lossless to 32x on Huginn; beats head-axis MLA, cross-layer sharing, KV quantisation and final-loop reuse; 36 MiB for 1M tokens with eviction on H200 [L] | per-head SVD basis of the 3-pass K/V trajectory; store rank-r latents per token/head and reconstruct each pass on read | if 50 % of q4 bytes: KV `5.12 -> 2.56`; `B 12.8 -> 10.24`; at 167+7: **47.0 tok/s**; if 40 %: 9.73 GB -> **49.2** | high: fit + codec kernel | joint 3-visit codec post-W_0 `<=1 %` at `<=50 %` of q4 bytes; margin `<=2 %`; 16K QA. New `scripts/kv-loop-codec.py --rank 8,16,24,32 --split even-odd --metric post-wo` | [L]+[A] |
 | 5 | **Output-aware 2-bit transform** (NOVA-KV / OptR / OSCAR) | OSCAR: **2.28 bits**, 8x KV, up to 3x decode at 100K, 3.78 / 1.42 points from BF16 on Qwen3-4B/8B [L]; NOVA-KV: 2 bits recovers most retrieval [L]; OptR improves OSCAR at 2.32 BPE, especially long context [L] | K transform from query covariance folded into q; V transform from score-weighted V covariance folded into W_O; 2-bit affine VQ in the transform domain; sink+recent BF16 | K+V `97 -> 64 B/key`; KV `5.12 -> 2.05`; `B 12.8 -> 9.73`; at 167+7: **49.2 tok/s** | medium-high: calibration + kernel | post-W_0 `<=1 %` at `<=64 B/key`, p99 `<=q4`, margin `<=2 %`; 16K QA. New `scripts/kv-output-transform.py --bits 2 --group 32 --split even-odd` | [L]+[A] |
@@ -231,6 +231,73 @@ python scripts\kv-perloop-probe.py --stage flashloop `
 **Kill criterion:** if the 20 % budget cannot reach 1 % mean / 5 % worst head at 500K, close
 the loop-sparse class and do not spend a GPU slot on the kernel. The top-64 proxy already
 predicts a possible fail; the 10 % budget is the honest test.
+
+#### U1 result (measured, 2026-12-04, CPU only) [M]
+
+Probe: `scripts/kv-loopsparse-probe.py` (new; the `kv-perloop-probe.py:291` broadcast is
+fixed). 500K: `qdump-500k-fit.bin` (1,617 tokens, 8 visits), `kv48-srv30-s11/s17.bin`,
+499,995 document keys, 8 tokens L11 / 16 tokens L17. 16K screen: `qdump-16k-q16d1` +
+`kv48-q16d3 s11/s17`, 64 tokens. Reference is the **full pass-r output with the same q4 K/V**
+(what the engine computes today). Reconstruction, per (token, KV head), with
+`S` = top-k of the summed `|dw|` over the 3 query heads:
+
+```
+o_r ~= o_{r-1} + sum_{j in S} (w_r[j] - w_{r-1}[j]) V[j]
+```
+
+and the unselected part of `o_{r-1}` rescaled so the total mass is 1 ("mass", the FlashLoop
+preserve-mass rule). Error is relative L2 per (token, query head), **pre-W_O** (the q4 V cell
+6.15 % is the same pre-W_O metric from the layer-5 probe; the doc's post-W_0 gate is the next
+measurement, not claimed here).
+
+| k | L11 p1 | L11 p2 | L17 p1 | L17 p2 | pooled | max p99 | max head |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 % | 6.35 | 5.07 | 5.32 | 5.18 | **5.48** | 22.71 | 15.95 |
+| 10 % | 4.15 | 3.35 | 3.57 | 3.44 | **3.63** | 15.52 | 11.41 |
+| 20 % | 2.24 | 1.84 | 1.99 | 1.90 | **1.99** | 9.37 | 7.08 |
+| 30 % | 1.33 | 1.10 | 1.21 | 1.16 | **1.20** | 5.88 | 4.50 |
+
+Variant comparison at k=10 % (mean %, 500K):
+
+| visit | mass | freeze | prev-topk | topk_w | mass capture | dropped signed mass |
+|---|---:|---:|---:|---:|---:|---:|
+| L11 p1 | **4.15** | 8.31 | 12.72 | 10.56 | 0.834 | +0.299 |
+| L11 p2 | **3.35** | 6.38 | 10.11 | 10.92 | 0.845 | -0.160 |
+| L17 p1 | **3.57** | 6.52 | 9.66 | 15.40 | 0.786 | +0.101 |
+| L17 p2 | **3.44** | 5.94 | 9.38 | 15.65 | 0.775 | -0.255 |
+
+Pass arithmetic (m=4 pass 12.8 GB today, R=167 GB/s, A=3.2138, 7 ms draft):
+
+| k | KV q4 | KV K9/V40 | pass q4 | pass K9/V40 | tok/s q4 | tok/s K9/V40 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 5 % | 2.692 | 1.817 | 10.36 | 9.49 | 46.5 | **50.4** |
+| 10 % | 2.820 | 1.904 | 10.49 | 9.58 | 46.0 | **49.9** |
+| 20 % | 3.077 | 2.077 | 10.75 | 9.75 | 45.0 | **49.2** |
+| 30 % | 3.333 | 2.250 | 11.01 | 9.92 | 44.1 | **48.4** |
+
+**Verdict.** The mechanism is real, but the gate as stated fails at 10 %. The sparse update
+adds **+3.63 points** over the exact same-visit pass (the gate asks <=1.5) while remaining
+inside the q4 V cell's 6.15 %. It clears the 1.5-point delta only at **30 %** (+1.20), where
+the pass is 11.01 GB q4 / 9.92 GB K9/V40 at 44.1 / **48.4 tok/s** - 1.6 short of 50. The
+doc's stricter U1 gate also fails: at 20 % the mean is 1.99 % (>1), p99 9.37 % (>3), worst
+head 7.08 % (>5). The 10 % budget is the 50 cell only if a +3.6-point pre-W_O addition on top
+of the q4 cell is accepted at QA.
+
+**The term is the diffuse `dw` tail.** The top-10 % columns capture 77.5-84.5 % of the
+absolute change; the remaining 15.5-22.5 % is spread over the whole sweep and carries the
+3.4-4.2 % output error. That is why the mass-preserving rescale is essential: the literal
+"previous output + update" formula (`freeze`) is 5.9-8.3 % (2.2x worse) because the dropped
+signed mass (0.10-0.30 per head) leaves a mean-V bias, and standard top-k (renormalise the
+selected columns) is 10.6-15.7 % - the near-cancellation again. Pass 1 of L11 is the worst
+visit (4.15 %); pass 2 is better and L17 is slightly better than L11, so the error is not
+concentrated in one visit. The 16K screen (per-visit 3.1-4.3 % at 10 %, 0.94-1.10 % at 30 %)
+predicts the 500K curve; the 500K flat softmax does not make the change sparser.
+
+**Next.** (1) The only gate that can accept 10 % is the 16K QA at 3.63 % pre-W_O; run it
+before any kernel. (2) The oracle selection needs `w_r`; a real selector must predict the
+changed columns without the full K scan - the `prev-topk` arm (no current scan) is 9.4-12.7 %
+at 10 %, so the selector is the second term. (3) Re-measure post-W_O on the same dump; a
+fixed linear map can move 3.63 % either way.
 
 ---
 
