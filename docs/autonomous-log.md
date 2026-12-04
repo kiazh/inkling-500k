@@ -8957,3 +8957,34 @@ One job (lock `dot`). Goal: replace the hand decode with `v_dot8_i32_i4`/`v_dot4
 - **Best k at 500K [M/P]:** A(k+1) T=0.6, pass = 74.3 + 88.23k ms (74.3 single-row p50, 339 four-row pass; endpoints M, interpolation P): k=1 **8.85 tok/s** (A 1.5082, 162.5 ms), k=2 6.78, k=3 5.38, k=4 4.41. k=1 wins by +65% over k=3; through-origin model also k=1 (8.50/6.69/5.38/4.45); 4.6K also k=1 (29.2/26.5/23.1/20.1). Low T=0.6 acceptance, not context, kills the later drafts.
 - **Next:** rebuild the fast Nov 27 shared-lib config with d2t, then one clean baseline-vs-hot64 screen (propose ms/accept/p95); measure 500K pass at 2/3/5 rows; widen the hot-list corpus before shipping. [A]
 - **Raw:** `results/raw/vocab-cover/README.md`, `coverage.json`, `hot-eval.txt`, `hot_*.ids`, `freq.tsv`, `results/raw/mtp-gpu/spec-vocab/` (invalid A/B, kept), configs `spec-vocab.json`, scripts `vocab-cover.py`, `hot-eval.py`, `build-pruned-draft.py`.
+
+## 2026-12-04 - dual-request decode: 2 lanes = 0.98x aggregate, not bit-identical; the token is dispatch-bound, not bandwidth-bound [M]
+
+- Built --lanes N in serve-500k: N independent sequences, one command buffer per lockstep
+  pass, one shared expert bank, per-lane Chain (KV/conv/acts), per-lane visit pipes, attention
+  and head scratch. m=1 kernels untouched. --lane-interleave records visit v of every lane
+  back to back so the weight page is cache-hot for lane 1. Driver scripts/dual-run.ps1.
+- Same window, c7 131072, temp 0, BANK 3.0 / TAIL 8, 32 steps: solo **139.51 ms p50 / 7.17 tok/s**;
+  2 lanes interleaved **284.03 ms / 7.04 tok/s aggregate / 142.02 ms per lane = 0.98x**.
+  Lane-sequential (TAIL 16) 295.30 vs 139.78 solo = 0.95x. Dispatch stays 2,792/token/lane.
+- The entire cache amortization is **2.51 ms = 1.8%** of the second lane's token. Aggregate
+  bandwidth does not rise: solo 25.0 GB/s, 2 lanes 24.6 GB/s, marginal lane 24.1 GB/s. The token
+  is 2,792 dispatches + ~1,675 barriers at 50 us/dispatch; two lanes serialize behind them.
+  The "2 streams = 203 tok/s at 128K" bandwidth-only ceiling is 29x above the measured 7.04.
+- Correctness RED: lane 0's logits differ at step 0 and its first token diverges at step 6
+  (220 vs 152468); lane 1 diverges on token 0 (220 vs 150354). Solo is invariant to the bank tail
+  (TAIL 8 and 16 give hash 1741ce4ac8a8592d), so the static weights are exact; the suspect is the
+  shared LayerBank dynamic slot state (map/age/se) plus the per-lane clock in slot_lookup.
+  Fix: per-lane slot bookkeeping + per-lane tail slots, +0.47 GB device/lane.
+- Byte crossover [P]: KV (5.25 KB/key/seq) equals the 2.811 GB of weights at ctx ~535K, so every
+  coding context is weight-dominated (94% at 16K, 79% at 128K) and still does not amortize -
+  the binding term is dispatch/barrier latency, not bytes. There is no context length where
+  cache-level sharing reaches 1.5x.
+- 4 lanes not run: 2 lanes already need 6.64 GB device + 5.31 GB host = 11.95 GB residency and
+  3 of 6 setup attempts died on a WDDM allocation at 8.8-9.5 GB; 4 lanes is ~10.3 GB device at 128K.
+- Next: rows-2 GEMV *groups* per visit (the *_gemv_rows4 kernels are already bit-identical per
+  row; ~1,440 of 2,792 dispatches are dense/control GEMVs) + per-row KV base/query_pos in
+  ttn_fast_rows4, with per-lane bank bookkeeping first. That merges dispatches; cache sharing
+  alone cannot.
+- Raw: esults/raw/dual/{lane-summary.json,s32.err,d32i.err,i128.err}; docs/dual-request.md; code in
+  ust-engine/src/bin/serve-500k.rs (Lane/ecord_token_lanes/lane_bench).
