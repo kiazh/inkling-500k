@@ -1,0 +1,19 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 2416 x 160 MiB flush in 1.51 s (269 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 192.3 GB/s  hot 275.5 GB/s  cold/hot 0.70
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 185.0 GB/s (0.976 ms)  cold 195.5 GB/s (0.923 ms)  c/h 0.95  ts 1.074 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== tr8: 8-lane thread-major repack, 5 uvec4 per lane
+repacked 2654208 blocks -> 331776 groups, 212.34 MB (80 B per 68 B block) in 0.05 s
+  T128 R1: median 1.024 ms = 176.2 GB/s useful (207.3 requested) [p10 210.4, p90 174.3]  diffbits 0

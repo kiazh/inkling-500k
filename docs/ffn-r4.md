@@ -1308,3 +1308,67 @@ cannot be made on this toolchain.
    the same route the runtime survey already ranked second.
 
 **Gate: not evaluable** -- no kernel could be built. No rate is claimed.
+
+---
+
+## 28. Thread-major 8-lane repack: 176.2 GB/s, bit-exact, killed by its own gate
+
+One job (lock `tr8`, 13:52). Raw: `results/raw/ffn-r4/tr8.log`.
+
+### 28.1 The layout
+
+Every block becomes an 8-lane group of five 16 B slabs, stored slab-major:
+
+```
+address(group, slab, lane) = ((group*5 + slab)*8 + lane) * 16 B
+```
+
+so the eight lanes of a group read 128 B contiguous per slab, and a warp reads
+four such groups (4 x 128 B, each 128 B aligned). Five `uvec4` per lane cover the
+17 words; slab 4 carries word 16 and three quarters of padding, i.e. **80 B stored
+per 68 B block** (+17.6%). Built from the real bank on the host in 0.05 s;
+2,654,208 blocks -> 331,776 groups, 212.34 MB.
+
+Kernel `ffn_tr8.comp` is `ffn_r4s` with only the weight load changed: five
+`uvec4` from the transposed addresses instead of 17 scalar loads from a 68 B
+stride. Same 17 words, same `madd8`, same `db`, same ascending-b reduction.
+
+### 28.2 Measured [M]
+
+| quantity | value |
+|---|---|
+| rate, useful (180.49 MB) | **176.2 GB/s** |
+| rate, requested (212.34 MB) | 207.3 GB/s |
+| per-dispatch median | 1.024 ms (p10 210.4 GB/s, p90 174.3) |
+| **diffbits** | **0 / 294,912** |
+| same-session shipped `shape28` | 185.0 hot / 195.5 cold |
+| same-session controls | flush 269, stream 192 cold / 276 hot |
+
+The per-dispatch spread is wide (p10 210, p90 174), which is the clock wandering
+across 300 dispatches; the median is the number to use.
+
+### 28.3 Gate: FAIL, and below the kill threshold
+
+- **>= 250 GB/s: FAIL** (176.2).
+- **< 180: kill** -- 176.2 is below it.
+- It is also **5% below the shipped kernel in the same session** (185.0 hot), and
+  that is before the shipped shape's own 2-blocks-per-thread amortisation.
+
+So the repack is real but not enough, and it costs 17.6% more bytes to get it.
+The read did improve exactly as predicted -- 139 -> 207 GB/s requested, i.e. the
+sector amplification is gone -- but the kernel's floor is the decode, and that did
+not move. 176 < 180 < 250: **killed**, no engine arm, no token delta.
+
+### 28.4 What the three layout arms together prove
+
+| arm | useful GB/s | bytes/block | note |
+|---|---:|---:|---|
+| 68 B direct (`ffn_r4s`) | 139.3 | 68 | 17 sectors per warp load |
+| LDS stage (`ffn_lane`) | 95.4 | 68 | coalesced stage, scalar LDS dequant |
+| **tr8 repack** | **176.2** | 80 | coalesced direct read, same decode |
+| shipped `shape28` | 185.0-195.9 | 68 | 2 blocks/thread, same decode |
+
+All four decode IQ2_XXS and land in 95-196; the ladder with no decode does 315.
+The layout is worth 1.27x at most and does not reach the decode-free rate. The
+remaining term is the decode instruction count, and the cheaper-decode candidates
+are already measured cold and lose (`weight-path.md` 4.2, 4.3b).

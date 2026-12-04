@@ -9000,3 +9000,18 @@ One job (lock `dot`). Goal: replace the hand decode with `v_dot8_i32_i4`/`v_dot4
 - **Cheapest experiment (1 d, bit-exact):** repack 180.49 MB into the 8-lane layout; `ffn-r4-bench --layouts 68` as control, same line with a `tr8` arm; gate **>=250 GB/s, diffbits 0** on 294,912 rows, kill <180.
 - **Cheapest zero-GPU:** LoopCD-Hidden offline on the existing 500K qdump (`o_r` per visit already stored); gate greedy QA >=6/10 with A(8) unchanged.
 - Doc `docs/above-ceiling.md` (424 lines, 10 ranked rows, 6 never-tried, 26 sources). Commit 447ad6c.
+
+## tr8 thread-major repack: 176.2 GB/s useful, bit-exact, below the 180 kill gate [M]
+
+One job (lock `tr8`, 13:52). 8-lane thread-major layout: five 16 B slabs per lane, slab-major so the eight lanes
+of a group read 128 B contiguous; 80 B stored per 68 B block (212.34 MB for the 180.49 MB bank).
+
+- **Result [M, tr8.log]:** median 1.024 ms = **176.2 GB/s useful (207.3 requested)**, p10 210.4 / p90 174.3,
+  **diffbits 0 / 294,912**. Same-session shipped `shape28` 185.0 hot / 195.5 cold; flush 269, stream 192/276.
+- **Gate >= 250: FAIL; < 180 kill: it is below it.** The read improved exactly as predicted (139 -> 207 requested,
+  the 2.1x sector amplification gone) but the +17.6% bytes and the unchanged decode floor leave it 5% *below*
+  the shipped kernel.
+- **Three layout arms now agree:** 68 B direct 139.3, LDS stage 95.4, tr8 176.2, shipped 185-196 -- all decode
+  IQ2_XXS, all in 95-196, while the decode-free ladder does 315. The layout is worth 1.27x at most.
+- **Killed:** no engine arm, no token delta. The decode instruction count is the term; the cheaper-decode
+  candidates are already measured cold and lose (weight-path 4.2, 4.3b).
