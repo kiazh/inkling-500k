@@ -508,3 +508,43 @@ Measured state after the histfix fixes [M, `histfix-exact256-tp4w-r1.log`]:
 **17 row mismatches in 44 passes before the harness crash** (mismatches at
 passes 4, 5, 6, 7, 11, 15, 20, 23, 24, 27, 29, 37, 38 plus the pass-1 pair),
 row 0 exact throughout; the default (no TP4W) remains 76 at 329.9 ms / 2,504.
+
+---
+
+## 11. Per-row post conv staging: implemented, measured, not the cause (2026-12-03 23:45)
+
+The staging is in `record_post_v4` (`INKLING_CONV_ROW`, default on): for each
+row t it copies `do_` row t to a 2304-float temp (`l.crow_in`), runs the same
+`conv_rows` kernel with `n_tokens=1` on a per-layer pipe bound to that temp
+(`l.p_conv_post_row`), copies the result to `dpost` row t, then shifts
+`hist_post` (row1->row2, saved row0->row1, temp->row0) with barriers between
+the read and write of each row. The m=1 `record_post` is untouched.
+
+Measured [M, `convrow4-256-tp4w.log`]:
+
+| | TP4W on, conv_row on |
+|---|---|
+| passes / tokens | 72 / 256 |
+| mismatches | **20 row + 17 emit = 37** |
+| first | pass 1 row 2 (25 vs 150180), row 3 (153006 vs 152578) |
+| pass p50 | **522.8 ms** p95 524.6 |
+| dispatch / barrier / copy | **2,888 / 2,943 / 2,030** |
+
+The first mismatch and the token cascade are unchanged from before the
+staging; only the later counts move (r1 had 17 row counts in 44 passes, this
+run 20 in 72). So the post conv was **not** the cause of the pass-1 flip. The
+visit-11 `dpost` reading is therefore either downstream or a dump-capture
+artefact; the real first flip is pass 1 **row 2**, which needs the row-2 state
+at the first pass, not the post conv.
+
+The TP4W-off arm was launched (detached, 20 tries) but had 7 allocation
+failures from co-tenant 500K jobs and produced no summary; the last complete
+default measurement remains **76 mismatches, 329.9 ms / 2,504 dispatch** (no
+staging in the default path of that run).
+
+**Next method:** re-run `--spec-exact 2 --spec-stage` with `INKLING_CONV_ROW=1`
+and check whether the visit-11 `dpost` divergence moves. If it does not, the
+dump row 1-3 reading is a capture artefact and the pass-1 row-2 flip is the
+within-pass history for row 2 (the `hist.capture` rows 3..6 / repair path), to
+be compared at row 2 with the `kvk/kvv` capture enabled for layer 11 rather
+than only layer 0.
