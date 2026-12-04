@@ -207,3 +207,24 @@ The 500K arm was not run because 16K is below 9/10.
 - Mode-2 shader: `...\rust-engine\shaders\attn_scores_k9.comp` + `.spv`
 - Converter: `...\rust-engine\src\bin\k9-convert.rs`; shaders `attn_fast_k9.comp`,
   `k9_qproj.comp`, `k9_append.comp`, `k9_vdec.comp` (+ `.spv`)
+
+## 8. SRFT 70 B arm (scout P1, fixed Gaussian) `[M]`
+
+`scripts/kwriter_probe.py --arm srft` on `results/raw/kv16-16k/dump`: seeded signed/permuted
+Hadamard (real SRFT), fixed unit-variance Gaussian Lloyd levels (2/3 bit), per-key RMS norm
+(f16). K 34 B codes + 2 B norm; V 32 B codes + 2 B norm; **70 B**. Calibration-free scalar
+reading; the paper's trellis state is not in this arm.
+
+- K-only 36 B: **13.711 / 55.59 / 92.76** odd (even 13.102, cos 0.983766); q4 K control
+  4.298 / 18.09 / 41.89.
+- Joint 70 B: **22.701 / 57.84 / 93.64**; K + V 33233222 (76.06 B): **14.771 / 55.92 /
+  93.20**; K + q4 V (108 B): 16.014 / 55.81 / 92.86.
+- K q4 + V 33233222 control (112.06 B) reproduces **6.179 / 21.20 / 41.74** exactly.
+- Gates: K-only mean <=4.338/p99 <=12.46/worst <=42.99 **FAIL**; joint
+  <=6.179/21.20/41.74 **FAIL**; cos 0.99999 **FAIL** (0.9838). No `attn_fast_srft.comp`
+  and no engine QA; the dump gate did not authorize them.
+- Term: 2.125-bit K scalar after SRFT is **3.2x** the q4 mean; the 2-bit V adds. Next per
+  the paper: the **trellis state** (TCQ) and **per-channel even-fit adaptation**; the
+  256-entry LUT/block-8 lazy exp2 is a kernel detail, not the error. The measured K
+  requirement remains 57 B (3.56 bits/dim) for this metric.
+
