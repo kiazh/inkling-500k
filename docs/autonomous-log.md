@@ -8695,3 +8695,12 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
 - 64-token gate still 9 row mismatches, first pass 1 rows 2/3 (25 vs 150180; 153006 vs 152578).
 - Exact expression/values written to docs/union2.md: dpost[1]=conv_post(do_[1*2304*4], hist_post)
   differs by 8.069e-1 (m=2) / 7.612e-1 (m=4) with do_ and dattn bit-equal. Stop, no more rounds.
+## union2 per-row bypass: the implementable form is conv-row, already falsified; sequential fallback is the realised bypass [M]
+
+- The requested per-row recompute of the layer-11 visit reduces, for the one divergent buffer (dpost),
+  to INKLING_CONV_ROW=1 (m=1 n_tokens=1 conv on do_ row t -> dpost row t). Implemented, measured: 9 row
+  mismatches at 64, first pass 1 rows 2/3 - no move.
+- A full sigmul+o+conv replay uses the same conv on the same bit-equal do_ row, so it cannot change
+  dpost. The genuinely different replay is the m=1 layer visit, which needs the m=1 per-row state; that
+  is the sequential fallback (536 ms/pass [P], 4.7 tok/s at 2.5435 [A]).
+- Stop: no 0/64, no bypass claim. Defect line unchanged in docs/union2.md.
