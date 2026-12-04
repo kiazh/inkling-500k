@@ -1,0 +1,5 @@
+# DSpark GPU propose split (llama.cpp b12810 Vulkan, RX 6700, Q8_0 draft + BF16 markov, target IQ2, 4.6K ctx, greedy, n_max=3)
+# raw source: results/raw/decode-screen/spec-dspark3-allgpu/stderr.log (2026-11-27)
+
+0.38.829.036 I slot print_timing: id  0 | task 0 | draft acceptance = 0.48387 (   75 accepted /   155 generated), mean len =  2.44
+0.38.829.078 I spec common_specu: statistics     draft-dspark: #calls(b,g,a) =    1     52     52, #gen drafts =     52, #acc drafts =    36, #gen tokens =    155, #acc tokens =    75, #mean acc len = 2.44, #acc rate/pos = (0.692, 0.442, 0.308), dur(b,g,a) = 0.000, 1083.292, 0.026 ms

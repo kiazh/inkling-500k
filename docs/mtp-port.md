@@ -20,12 +20,15 @@ The checkpoint ships a **3-layer, 24-head/8-KV, block-8 DSpark drafter** over a
 4x4 `fuse_weight`, runs a context-KV projection plus an 8-row block
 (anchor embedding + 7 `mask_embed` rows), and then a recurrent rank-256 Markov
 head that folds the target LM head into a `[vocab, 256]` projection. On the real
-16K taps the ported CPU probe gives **2.15 tokens/pass at k=4 on q00's first 40
-greedy positions** (pos-0 hazard 65%, pos-1 35%, pos-2 20%) at **~0.6 s per
-proposal (k=3)**. The DFlash 2 control on the same taps is **2.90 at k=4 /
-3.40 at k=8** at **1.241 s** for the 7-row proposal. So the native MTP is
-**~2.1x cheaper per k=4 proposal** but **0.75 tokens/pass weaker**; it does not
-meet the 2.59 gate. The 10-question table is in section 5.
+16K taps the ported CPU probe gives **2.5435 tokens/pass at k=4** over
+**552 positions / 10 questions** (hazard 0.7029/0.5181/0.4040) at **776 ms**
+per CPU proposal. The measured GPU draft (official llama.cpp DSpark, same
+54-tensor head, 4-row schedule, greedy) is **2.44 tokens/pass** and
+**20.83 ms per proposal** [M]; the pass is 79.97 ms, so the composed e2e is
+**30.54 tok/s at 4.6K**. The Q8_0/BF16 byte floor is 6.0 ms [P]; the current
+graph is 3.5x that and 22x the 2.06-bpw floor. The DFlash 2 control is
+**2.90 at k=4 / 3.40 at k=8**. The MTP is 0.046 short of 2.59 and the GPU
+propose is 3x the 7 ms gate; the 0.95 ms projection is withdrawn.
 
 ---
 
@@ -229,20 +232,32 @@ fold (`[vocab,256]` per step), not by the 3-layer backbone.
 9.68 tok/s, p95 140 ms. The k=4 (3-draft) schedule is 3.2x faster e2e than
 k=8 on this box. Both are [M] on this machine; they are not 50 tok/s.
 
-GPU projection `[P]` (2.06 bpw, 140 GB/s stream, RX 6700):
+**Measured GPU propose (the 0.95 ms projection is withdrawn).** The only GPU
+DSpark implementation on the box is the official llama.cpp graph. Its raw spec
+statistics line (`results/raw/mtp-gpu/propose-split.txt`, 4.6K, greedy,
+n_max=3) gives:
 
-| item | bytes/pass | ms |
-|---|---:|---:|
-| backbone (3 layers, 266M params) | 68 MB | 0.49 |
-| context K/V ring (3 x 2048 x 1024 x 2 x f16) | 25 MB | 0.18 |
-| `markov_w1` rows + fold (fold q4, resident) | 13 + 26 MB | 0.28 |
-| target head, 7 draft rows (fused with verifier) | 0 incremental | 0 |
-| selector (none) | 0 | 0 |
-| **incremental** | **~132 MB** | **~0.95** |
+| measured item | value |
+|---|---:|
+| draft calls | 52 |
+| generated / accepted tokens | 155 / 75 |
+| mean accepted length | **2.44** [M] |
+| per-position accept | **0.692 / 0.442 / 0.308** [M] |
+| draft duration | **1083.292 ms / 52 = 20.83 ms per propose** [M] |
+| pass (155 tok / 4.158 s, 2.44/pass) | 79.97 ms |
+| verify (pass - draft) | 59.1 ms |
+| base 1-row token | 25.9 ms |
+| composed | **30.5 tok/s** (matches the 30.54 JSON) [M] |
 
-That is **under the 7 ms gate by ~7x [P]**, and slightly below DFlash 2's
-1.02 ms incremental [P]. The vendor 1.26 ms/token on a B200 is `[L]`, not
-measured here; it is consistent with the byte count, not evidence for this box.
+The 20.83 ms is **3.5x its own Q8_0/BF16 byte floor** (~840 MB / 140 GB/s =
+6.0 ms [P]) and **22x the 2.06-bpw floor** (132 MB = 0.94 ms [P]). It is
+dispatch/m=8-bound, not byte-bound: the official graph reads the draft weights
+per row and the Markov fold per step.
+
+At our 16K pass (221.5 ms) plus the measured 20.8 ms draft:
+`2.5435 / (0.2215 + 0.02083) = 10.50 tok/s [P]`. With a 0.95 ms draft it would
+be 11.43; the measured drafter costs **0.93 tok/s**. The vendor 1.26 ms/token
+on a B200 is `[L]`.
 
 ---
 
@@ -252,35 +267,44 @@ measured here; it is consistent with the byte count, not evidence for this box.
    differs: 16K `--spec-exact 256` = **36 mismatches over 256** (`dflash2-taps/
    spec16k.stderr.txt`); 500K = **76 mismatches** (union2 run, 20:52). The
    duplicate-token gate is not met, so no e2e speculative loop is claimed.
-2. **Acceptance >= 2.59**: **RED for the MTP** (2.15 on q00 greedy; full 10Q
-   pending). DFlash 2 is the only drafter above the line on the greedy target
-   (2.90), and it is itself below the line on the temp-0.6 product path (1.68).
-3. **Propose cost <= 7 ms**: **GREEN on the projection [P]** (~0.95 ms
-   incremental), not measured on the GPU. CPU is 0.6 s, not a 7 ms artifact.
+2. **Acceptance >= 2.59**: **RED**. The full 10-question CPU probe is
+   **2.5435** (552 positions), 0.046 short. The measured GPU DSpark is **2.44**
+   (4K greedy, 155 tokens), in the same band; its per-position
+   (0.692/0.442/0.308) sits just below the CPU (0.703/0.518/0.404). The exact
+   552/552 token comparison vs the CPU propose was not run (different
+   implementation, weights and prompt); that needs the in-pass port.
+3. **Propose cost <= 7 ms**: **RED, measured**. The official GPU draft is
+   **20.83 ms/propose** [M], 3x the gate. The 0.95 ms was a 2.06-bpw byte-floor
+   projection and is withdrawn. The Q8_0 floor is 6.0 ms [P]; the current
+   graph is 3.5x that. The 7 ms gate is reachable only with the m=8
+   shared-weight GEMV, the fused head and the q4 fold.
 
 ---
 
 ## 8. Next
 
 The MTP is cheaper but weaker on this target. The binding term is the
-first-token hazard (0.65 vs DFlash 2's 0.90), not the cost. Three concrete
-attacks, in order:
+first-token hazard (0.70 vs DFlash 2's 0.90), and the GPU propose is 20.8 ms
+against a 7 ms gate. Three concrete attacks, in order:
 
-1. **The product-path accept rule.** At temp 0.6 the greedy prefix rule caps
-   acceptance at the target's top-1 probability (~0.39). A distribution-
-   preserving draft (sample the draft at the target temperature, rejection-
-   sample the verify) is the correct rule and is what the vendor's 3.52/4.96
-   numbers use. This is an engine change, not a new drafter, and it lifts both
-   DFlash 2 and the MTP; the greedy 2.90/3.40 are not product numbers.
-2. **MTP first-token head.** The 0.65 hazard is where the MTP loses to DFlash
+1. **The GPU propose kernel.** The measured 20.83 ms is 3.5x the Q8_0/BF16
+   floor (6.0 ms) and 22x the 2.06-bpw floor (0.94 ms). The current graph reads
+   each weight per row and the Markov fold per step. A shared-weight m=8 GEMV
+   (one weight read for 8 rows), the draft head rows fused into the verify head
+   read, and a q4 `markov_w2` fold are the measured path to <=7 ms. The 1.26 ms
+   vendor is `[L]`.
+2. **MTP first-token head.** The 0.70 hazard is where the MTP loses to DFlash
    2. The selector/Markov head only corrects the base logits; the base is a
    3-layer block. A trained first-slot head (or distilling DFlash 2's first
    token into the MTP) is the cheap target; the 5-layer DFlash 2 backbone
    already has the acceptance.
-3. **k=4-only schedule.** If the MTP is kept for cost, verify only 3 drafts
-   and drop the 7-row block to 4 rows; the k=4 proposal already costs 0.59 s
-   CPU / ~0.95 ms GPU [P]. The proposer should then ride the verifier's
-   command buffer (same submission), not a separate pass.
+3. **k=4-only schedule.** The 4-row verify is already what k=3 measures; the
+   k=8 arm is 3.2x slower e2e (9.68 vs 30.54 tok/s) and is not the product.
+4. **The product-path accept rule.** At temp 0.6 the greedy prefix rule caps
+   acceptance at the target's top-1 probability (~0.39); DFlash 2 measures
+   1.6805 there. A distribution-preserving draft sample + rejection verify is
+   the product rule and lifts both drafters; the greedy numbers are not product
+   numbers.
 
 Do not claim 50 tok/s: the 52 ms pass is still red (the 16K exactness gate is
 36 mismatches, the 500K is 76), and the acceptance is below 2.59.
