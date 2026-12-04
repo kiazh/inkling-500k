@@ -1249,3 +1249,62 @@ only to kernels that do one operation per load.
 3. **The m=1 arithmetic is unchanged**: 0.945 GB/token at 139-141 = 6.67-6.80 ms,
    weight path 2.811 GB = 19.8 ms. The 315 projection (8.9 ms, -10.9 ms/token) is
    not reachable by the IQ2_XXS GEMV at this instruction count.
+
+---
+
+## 27. The integer-dot arm: hardware yes, toolchain no
+
+One job (lock `dot`, 13:47). Raw: `results/raw/ffn-r4/dotinfo.log`,
+`dot_test.comp` + the glslc error.
+
+The idea was to replace the hand-written IQ2_XXS decode with the native integer
+dot (`v_dot8_i32_i4` / `v_dot4_i32_i8`): 8-32 products per instruction instead of
+~8 VALU per product. The gate was >= 250 GB/s sustained at 2.0-2.1 bpw,
+cos >= 0.99999, 312 rows.
+
+### 27.1 Every layer was tested, and the break is the compiler
+
+| layer | state | evidence |
+|---|---|---|
+| gfx1031 hardware | **supports it** | `shaderIntegerDotProduct: true`, `shaderInt8: true`, `shaderInt16: true` [M, `dotinfo.log`] |
+| Vulkan driver | **advertises it** | `VK_KHR_shader_integer_dot_product` in the device extension list [M] |
+| GLSL compiler (glslc 2026.1 / glslang 16.1.0) | **does not support it** | `#extension GL_EXT_shader_integer_dot_product : require` -> `error: '#extension' : extension not supported`, and `dotPacked4x8BitEXT : no matching overloaded function` [M, `dot_test.comp`] |
+| SPIR-V 4-bit input | **no spelling** | `SPV_KHR_integer_dot_product` defines `DotProductInput4x8BitPackedKHR` (four 8-bit **in** a 32-bit word) and 8x8-bit; there is no 8x4-bit input, so `v_dot8_i32_i4` cannot be expressed even by a compiler that has the extension [L] |
+| device creation (`gpu.rs`) | **feature not enabled** | `DeviceCreateInfo::default()` sets no `enabled_features`; `shaderIntegerDotProduct` is a Vulkan 1.3 feature and defaults to false, so a hand-written `OpSDot` module would fail pipeline creation [M, code] |
+
+So the arm could not be built or measured: the instruction is unreachable from
+this stack, and the two independent blockers (glslc, and the device feature) are
+both outside the files this session may touch (`gpu.rs` is shared).
+
+### 27.2 The int8 fallback is arithmetically dead anyway
+
+`v_dot4_i32_i8` needs 8-bit weights. With a per-32 f16 scale that is
+**8.5 bpw = 4.0x** the bank's 2.125 bpw (612 B/row -> 2,448 B/row). At the
+ladder's best rate (315 GB/s) the 2.811 GB weight path would read 4x the bytes:
+180.49 MB-equivalent = 4 x 180.49 MB / 315 GB/s = **2.29 ms**, against 1.30 ms
+today [A]. To break even the int8 path would need **564 GB/s**, above the card's
+320 GB/s peak. The fallback cannot win at this precision, with or without the
+instruction.
+
+### 27.3 What the 4-bit dot would have been worth, if it were reachable
+
+At 2.125 bpw the bytes are unchanged, so the only gain is the decode: ~8 VALU
+per product today (`weight-path.md` 4.1) down to ~1. If that lifted the GEMV
+from 141 to the ladder's 315, the weight path 2.811 GB would be **8.9 ms vs
+19.8** and the m=1 token **-10.9 ms** [P]. The measurement that would confirm it
+cannot be made on this toolchain.
+
+### 27.4 The two routes that can
+
+1. **A standalone Vulkan harness** that enables `shaderIntegerDotProduct` and
+   loads hand-assembled SPIR-V (`spirv-as` is on the box) with `OpSDot` +
+   `DotProductInput4x8BitPackedKHR` for the *int8* case only. That gives
+   `v_dot4_i32_i8` at 8.5 bpw -- dead by 27.2 unless a 4-bit packing is added on
+   top (two 4-bit values per byte, unpacked with shifts, still 2 dot ops per 8
+   values).
+2. **OpenCL** (`amdocl64.dll` 10.0.3652.0 is staged, ICD not registered,
+   `docs/runtimes.md` G2a): `v_dot8_i32_i4` is native there and `mad24`/`dot`
+   builtins exist. That is the only route to the 4-bit dot on this box, and it is
+   the same route the runtime survey already ranked second.
+
+**Gate: not evaluable** -- no kernel could be built. No rate is claimed.
