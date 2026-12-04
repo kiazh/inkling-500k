@@ -1,0 +1,152 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.53 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.53 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1009.53 MB in 1096 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 9.1 s, allocated 4.35 GB
+  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.53 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1009.53 MB in 1096 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 7.2 s, allocated 4.35 GB
+  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1009.53 MB in 1096 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 2.9 s, allocated 4.35 GB
+  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.55 GB, 2 s
+  bank: 8 / 24 layers, host store 1.13 GB, 4 s
+  bank: 12 / 24 layers, host store 1.96 GB, 7 s
+  bank: 16 / 24 layers, host store 2.65 GB, 9 s
+  bank: 20 / 24 layers, host store 3.92 GB, 12 s
+  bank: 24 / 24 layers, host store 4.95 GB, 14 s
+  bank ready: 4.95 GB host store written, 14 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 16.9 s, allocated 13.86 GB
+  residency: h2d total 3615.42 MB in 1392 calls; device-local 8.64 GB; host-visible 5.22 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500317, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  spec union: 24/24 layers covered (dn ty 42: 17, nvfp4: 7); gu ty [19, 19, 19, 19, 19, 16, 19, 16, 16, 17, 17, 17, 16, 16, 16, 17, 22, 17, 16, 22, 22, 22, 17, 22]
+  spec attention: split-K rows4 partials 48.9 MB (245 chunks)
+  spec two-pass4: scores 192.1 MB, spart 1.5 MB, vpart 3.0 MB
+  spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
+  spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 0.1 s
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+  spec: question prefill 23 tok in 3.22 s, start pos 500018, x0 371
+  pass 0 pos 500018 x0 371 check
+  SPEC MISMATCH pass 1 row 2: m=4 argmax 25 vs m=1 150180 (pos 500020)
+  SPEC MISMATCH pass 1 row 3: m=4 argmax 153006 vs m=1 152578 (pos 500021)
+  spec logits pass 1 row 0: vs m=1 max_abs 9.186e0 cos 0.943266750; vs row0 max_abs 0.000e0
+  spec logits pass 1 row 1: vs m=1 max_abs 1.086e1 cos 0.945291261; vs row0 max_abs 1.953e1
+  spec logits pass 1 row 2: vs m=1 max_abs 1.573e1 cos 0.953952210; vs row0 max_abs 2.096e1
+  spec logits pass 1 row 3: vs m=1 max_abs 1.071e1 cos 0.984659510; vs row0 max_abs 2.378e1
+  SPEC EMIT MISMATCH pass 1: emitted[2] 25 vs greedy 150180 at pos 500020
+  pass 1 pos 500021 x0 25 check
+  pass 2 pos 500025 x0 152578 check
+  pass 3 pos 500029 x0 60831 check
+  SPEC MISMATCH pass 4 row 1: m=4 argmax 1 vs m=1 152578 (pos 500030)
+  spec logits pass 4 row 0: vs m=1 max_abs 1.041e1 cos 0.946786215; vs row0 max_abs 0.000e0
+  spec logits pass 4 row 1: vs m=1 max_abs 1.419e1 cos 0.947392884; vs row0 max_abs 1.565e1
+  spec logits pass 4 row 2: vs m=1 max_abs 7.687e0 cos 0.931490796; vs row0 max_abs 1.338e1
+  spec logits pass 4 row 3: vs m=1 max_abs 9.586e0 cos 0.934012141; vs row0 max_abs 2.059e1
+  SPEC EMIT MISMATCH pass 4: emitted[1] 1 vs greedy 152578 at pos 500030
+  pass 4 pos 500031 x0 1 check
+  SPEC MISMATCH pass 5 row 0: m=4 argmax 167747 vs m=1 220 (pos 500031)
+  SPEC MISMATCH pass 5 row 2: m=4 argmax 149876 vs m=1 152578 (pos 500033)
+  spec logits pass 5 row 0: vs m=1 max_abs 6.777e0 cos 0.960621806; vs row0 max_abs 0.000e0
+  spec logits pass 5 row 1: vs m=1 max_abs 8.719e0 cos 0.970782199; vs row0 max_abs 2.697e1
+  spec logits pass 5 row 2: vs m=1 max_abs 1.546e1 cos 0.917986387; vs row0 max_abs 2.553e1
+  spec logits pass 5 row 3: vs m=1 max_abs 9.662e0 cos 0.897537378; vs row0 max_abs 1.922e1
+  SPEC EMIT MISMATCH pass 5: emitted[0] 167747 vs greedy 220 at pos 500031
+  pass 5 pos 500032 x0 167747 check
+  SPEC MISMATCH pass 6 row 1: m=4 argmax 149876 vs m=1 152578 (pos 500033)
+  spec logits pass 6 row 0: vs m=1 max_abs 8.342e0 cos 0.939352613; vs row0 max_abs 0.000e0
+  spec logits pass 6 row 1: vs m=1 max_abs 1.154e1 cos 0.932396668; vs row0 max_abs 2.106e1
+  spec logits pass 6 row 2: vs m=1 max_abs 9.070e0 cos 0.901488804; vs row0 max_abs 1.770e1
+  spec logits pass 6 row 3: vs m=1 max_abs 9.991e0 cos 0.964053746; vs row0 max_abs 2.362e1
+  SPEC EMIT MISMATCH pass 6: emitted[1] 149876 vs greedy 152578 at pos 500033
+  pass 6 pos 500034 x0 149876 check
+  pass 7 pos 500038 x0 196980 check
+  pass 8 pos 500042 x0 149880 check
+  SPEC MISMATCH pass 9 row 2: m=4 argmax 60831 vs m=1 148652 (pos 500044)
+  spec logits pass 9 row 0: vs m=1 max_abs 9.850e0 cos 0.953523092; vs row0 max_abs 0.000e0
+  spec logits pass 9 row 1: vs m=1 max_abs 8.656e0 cos 0.935765430; vs row0 max_abs 1.682e1
+  spec logits pass 9 row 2: vs m=1 max_abs 1.584e1 cos 0.946265276; vs row0 max_abs 3.623e1
+  spec logits pass 9 row 3: vs m=1 max_abs 8.087e0 cos 0.946036880; vs row0 max_abs 2.648e1
+  SPEC EMIT MISMATCH pass 9: emitted[2] 60831 vs greedy 148652 at pos 500044
+  pass 9 pos 500045 x0 60831 check
+  pass 10 pos 500049 x0 127752 check
+  SPEC MISMATCH pass 11 row 0: m=4 argmax 149876 vs m=1 152578 (pos 500049)
+  spec logits pass 11 row 0: vs m=1 max_abs 1.310e1 cos 0.908487526; vs row0 max_abs 0.000e0
+  spec logits pass 11 row 1: vs m=1 max_abs 9.967e0 cos 0.867632829; vs row0 max_abs 2.136e1
+  spec logits pass 11 row 2: vs m=1 max_abs 1.017e1 cos 0.969307592; vs row0 max_abs 2.298e1
+  spec logits pass 11 row 3: vs m=1 max_abs 8.629e0 cos 0.952493424; vs row0 max_abs 2.193e1
+  SPEC EMIT MISMATCH pass 11: emitted[0] 149876 vs greedy 152578 at pos 500049
+  pass 11 pos 500050 x0 149876 check
+  pass 12 pos 500054 x0 151090 check
+  pass 13 pos 500058 x0 153006 check
+  pass 14 pos 500062 x0 220 check
+  pass 15 pos 500066 x0 1 check
+  pass 16 pos 500070 x0 6 check
+  pass 17 pos 500074 x0 13 check
+  SPEC MISMATCH pass 18 row 3: m=4 argmax 6 vs m=1 151090 (pos 500077)
+  spec logits pass 18 row 0: vs m=1 max_abs 4.489e0 cos 0.984084323; vs row0 max_abs 0.000e0
+  spec logits pass 18 row 1: vs m=1 max_abs 7.912e0 cos 0.992732428; vs row0 max_abs 4.045e1
+  spec logits pass 18 row 2: vs m=1 max_abs 6.916e0 cos 0.976768686; vs row0 max_abs 2.042e1
+  spec logits pass 18 row 3: vs m=1 max_abs 7.830e0 cos 0.984691634; vs row0 max_abs 2.320e1
+  SPEC EMIT MISMATCH pass 18: emitted[3] 6 vs greedy 151090 at pos 500077
+  pass 18 pos 500078 x0 6 check
+== spec check: 19 passes, 64 emitted tokens, 19.00 tok/pass, 2.44 tok/s e2e ==
+  pass GPU submit->idle p50 297.3 ms p95 298.2 ms; record p50 1.8 ms; wall 26.20 s
+  history repair p50 0.50 ms (3 copies/site x 184 sites)
+  last pass commands: dispatch 2648 barrier 2895 copy 2030
+  expert cache/pass: hits 941 misses 4 evictions 3 cold 184.0 MB (9.7 MB/pass)
+  tokens: [150409, 171960, 25, 196980, 32053, 153006, 152578, 149880, 186501, 220, 60831, 30, 1, 167747, 11, 149876, 157282, 152912, 25, 196980, 32053, 153006, 152578, 149880, 186501, 220, 60831, 30, 1, 220, 127752, 149876, 150409, 6, 82, 151090, 25, 196980, 32053, 153006, 152578, 149880, 186501, 220, 72892, 17, 30, 1, 150166, 11, 150592, 6, 82, 150546, 164966, 13, 68014, 371, 150409, 6, 82, 151090, 149884, 25]
+Error: spec-check: 16 mismatch(es) between the m=4 pass and the m=1 reference
