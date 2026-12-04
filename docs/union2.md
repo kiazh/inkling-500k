@@ -615,3 +615,28 @@ pass 0, `dpost` **row 1** after the post conv differs by **8.069e-1 (m=2)** /
 conv input is `do_[1*2304*4]` with push `n_ch=2304, inv_scale=1/sqrt(5)`,
 class **(d) row-0 slice** (class (c) is falsified: the `t*2304*4` staging was
 applied and the first token flip did not move). No further rounds on this.
+
+---
+
+## 14. Binding audit of the layer-11 post path: stop condition (2026-12-04 00:40)
+
+Audited the per-row post path at layer 11:
+
+| binding | row-1 offset | verdict |
+|---|---|---|
+| `p_conv_post_row` x = `crow_in` | copy `do_[1*2304*4] -> crow_in[0]` | correct, per row |
+| `p_conv_post_row` y = `crow_out` | copy `crow_out[0] -> dpost[1*2304*4]` | correct, per row |
+| `p_conv_post_row` hist = `hist_post` | one 3-row buffer, shifted between rows | the only binding not per-row |
+| push | `n_ch=2304, n_heads=0, n_tokens=1, inv_scale=1/sqrt(5), has_dyn=0` | correct |
+| `crow_out` reuse (conv out / saved hist row0) | barrier added between the `dpost` copy and the save | **no effect** |
+
+Result after the added barrier [M, `convrowbar-exact64-500k.log`]: **9 row
+mismatches at 64**, first still **pass 1 row 2 (25 vs 150180) and row 3
+(153006 vs 152578)**. The defect is unchanged.
+
+**Exact expression and the two values (stop condition):**
+`dpost[1] = conv_post(do_[1*2304*4], hist_post)` differs from the sequential
+m=1 replay by **8.069e-1 (m=2)** and **7.612e-1 (m=4)** while
+`do_[1*2304*4]` and `dattn[1]` are bit-equal. The row-1 buffer offsets are
+correct (`t*2304*4`), so the remaining non-per-row binding is `hist_post`
+(class d). No more rounds on this.

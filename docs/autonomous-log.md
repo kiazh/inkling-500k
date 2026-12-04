@@ -8686,3 +8686,12 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   did not move).
 - m=2 gate: 16K 9 row mismatches (first pass 2 row 0), 500K 39 (first pass 2 row 1); p50 155.5 / 239.3 ms,
   dispatch 2,936. A2=2.22, tok/s=8.5 vs m=1 15.8. No further rounds on this per the time-box.
+## union2 final binding audit: conv-row barrier no effect; stop [M]
+
+- Audited the layer-11 post path: `p_conv_post_row` x/y offsets are correct per row (do_[1*2304*4] ->
+  crow_in, crow_out -> dpost[1*2304*4]); push n_ch=2304/n_tokens=1/inv_scale=1/sqrt(5); the only
+  non-per-row binding is `hist_post` (one 3-row buffer shared by rows). Added a barrier between the
+  dpost copy and the crow_out reuse: **no effect**.
+- 64-token gate still 9 row mismatches, first pass 1 rows 2/3 (25 vs 150180; 153006 vs 152578).
+- Exact expression/values written to docs/union2.md: dpost[1]=conv_post(do_[1*2304*4], hist_post)
+  differs by 8.069e-1 (m=2) / 7.612e-1 (m=4) with do_ and dattn bit-equal. Stop, no more rounds.
