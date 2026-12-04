@@ -687,3 +687,20 @@ With no differing input in the captured set, the remaining statement is
 **ordering**: `dpost` is read by `pair`/`apply`/`down_msg` in the same visit
 after the msg writes, and the dump reads it at the end; a missing
 write->read barrier is the only consistent class. Stop per the rule.
+
+---
+
+## 17. The msg->dpost write/read barrier: no change (2026-12-04 01:00)
+
+A dedicated per-j barrier was added immediately after the `MIX_ROWS_SPV` msg
+dispatch in the m=4 `record_ctrl_v4`, before `pair`/`apply`/`down_msg` read
+`dpost` (the m=1 path untouched) [M, code].
+
+Result [M, `msgbar-exact64-500k.log`]: **9 row mismatches at 64**, first still
+**pass 1 row 2 (25 vs 150180) and row 3 (153006 vs 152578)**. No new first
+divergence; the ordering hypothesis is falsified (the existing barrier already
+covered the dependency).
+
+0/64 is not reached; 256 and the 16K run were not attempted. Per the rule,
+this is the stop: the sequential 4-row verify remains the exact baseline
+(536 ms/pass [P], 4.7 tok/s at 2.5435 [A]).

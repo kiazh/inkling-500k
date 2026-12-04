@@ -8714,3 +8714,8 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   bit-equal); dpost row1 = 8.069e-1 (m=2) / 7.612e-1 (m=4).
 - Remaining class: ordering (msg writes dpost; pair/apply/down_msg and the dump read it in the same
   visit). Stop per the rule.
+## union2 msg->dpost barrier: no change; stop [M]
+
+- Added a per-j barrier after the MIX_ROWS_SPV msg dispatch in the m=4 record_ctrl_v4 (m=1 untouched).
+- 64-token gate: **9 row mismatches unchanged**, first pass 1 rows 2/3 (25 vs 150180; 153006 vs 152578).
+  Ordering hypothesis falsified. 0/64 not reached; 256/16K not run. Sequential fallback stays the baseline.
