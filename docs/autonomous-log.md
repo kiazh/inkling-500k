@@ -8601,3 +8601,16 @@ that exists, -2 on the total, inside the 4-point per-arm spread. `decv-engine` i
 500K f32 capture command are in `docs/v40-container.md` §13.5. The card was left to `integrate`;
 no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-4 ms/token,
 17.0 -> 18.9 tok/s** [P].
+## union2: per-row post conv staging implemented; not the pass-1 cause (37 mismatches TP4W) [M]
+
+- Implemented `INKLING_CONV_ROW` (default on) in `record_post_v4`: stage `do_` row t into a temp,
+  run the m=1 `n_tokens=1` conv with `hist_post`, write `dpost` row t, shift hist_post with barriers.
+  New per-layer pipe/temps in LayerGpu; the m=1 `record_post` is untouched.
+- TP4W 256: **20 row + 17 emit = 37 mismatches**, first still **pass 1 row 2 (25 vs 150180) and row 3
+  (153006 vs 152578)**; pass p50 522.8 ms, dispatch 2,888, barrier 2,943, copy 2,030.
+- The first flip is unchanged -> the post conv was not the cause; the visit-11 dpost reading is
+  downstream or a dump-capture artefact. The real first flip is pass 1 row 2.
+- TP4W-off 256 blocked: 7 allocation failures against co-tenant 500K jobs, no summary; last complete
+  default is 76 at 329.9 ms / 2,504.
+- Next: re-dump with INKLING_CONV_ROW=1; if visit-11 dpost does not move, compare row 2's within-pass
+  history (capture rows 3..6 / repair) with kvk/kvv enabled for layer 11, not only layer 0.
