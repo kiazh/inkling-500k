@@ -8919,3 +8919,16 @@ One job (lock `dot`). Goal: replace the hand decode with `v_dot8_i32_i4`/`v_dot4
 9. Then: SWA split-K (-70), vsum double-buffer (-27), draft R=8 + fused Markov (-12; the q4 pack is already in the tree, 33.9 vs 30.54 e2e), TTT fine-tune (+0.25 A = +4 tok/s at the 50-cell bytes, 6 h).
 10. Falsifiers: if qkv does not clear 25 ms at 63/64 lanes + uvec4 the term is the 4x FMA not the bytes; if SWA split-K misses 70 ms the scan is not parallel; if the exp-free vsum does not move, the SFU framing is wrong and vsum is LDS/occupancy.
 11. Doc: docs/terms-4.md (453 lines, 30 sources, one kernel change per term, gate + command each). No GPU used; commit ca09fa1. [L/M/A/P]
+
+## T=0.6 exact rejection: A(8) 1.974 (gate 3.6 RED), TV 5.6e-17; Q4 draft 9.14 ms (gate <=10 GREEN), 213 dispatches, head-bound [M/P/A]
+- **Run:** dumped target T=0.6 logits for the 10Q/16K fixture (1.17 GB) and teacher-forced MTP q logits (2.89 GB, 7x200058 f32 per anchor); all 10 `qNN.ids` sha256-match `dflash2-taps-t06`, so the same 554 stride-2 positions. [M]
+- **Acceptance rule:** accept x w.p. min(1,p/q); reject -> residual max(0,p-q), block stops; output law = p. A(k)=1+sum prod a_i with a_i=1-TV(p_i,q_i). [M]
+- **Result:** A(4) **1.8713** [1.8024,1.9402], A(8) **1.9742** [1.8846,2.0638]; per-slot a = .508/.391/.297/.273/.241/.239/.227. Gate A(8)>=3.6 **RED**; TV vs p max **5.55e-17**, 100-token empirical TV 0.0021, **GREEN**. [M]
+- **Where it dies:** slot 0 is best (0.508) and slots 2-6 are 0.23-0.30; perfect slot 0 caps A(8) at 2.55, perfect tail at 4.56 - both ends need work. The shipping graph has 3 ARGMAX (greedy drafts); 1.974 is with a T=0.6-sampled draft, the greedy control is 1.628. [M]
+- **50 arithmetic:** clean Q4 pass = 2.44/33.9 = 72.0 ms; 50 tok/s needs A=3.60 exactly, A=1.974 gives 27.4. The cost cut did not move the 50 wall; acceptance is now the only binding term. [M]
+- **Cost:** Q4_K_M draft 204 MiB/4.65 bpw, propose 20.83 -> **9.14 ms** (`475.244/52`), decode 30.54 -> **33.90 tok/s**, p95 81 -> 72.1, acceptance unchanged 75/155/2.44. Gate <=10 **GREEN** (pack, not a fused kernel). [M]
+- **Attribution:** 213 dispatches/propose; shared target head **6.95 ms (42%)**, 3 MTP layers 4.12 (25%), ARGMAX x3 1.96 (12%), attention 1.75 (11%), Markov fold 0.68 (4%). The fold is 3 matvecs at n_max=3 - not the dominant term; the 246 MB shared `iq4_xs` head is. Dispatch overhead only 0.26 ms. [M]
+- **The 11.7 ms gap is a VRAM cliff:** byte floors 5.63 (Q8) vs 3.46 (Q4) ms incl. head, but under the perf logger both run ~24 ms and the gap vanishes; 7.90 target + 0.47 draft vs 10.2 GB free. Q4 fits, Q8 streams. [M]
+- **Path to 7 [P]:** fast two-stage ARGMAX + T=0.6 sampling in the fold epilogue (1.2->0.2), persistent fold rows in LDS across the 3 Markov steps (0.7->0.3), denser layer GEMV (-0.5-0.8) = 6.8-7.3; head batching with verify (-2) is the stretch to ~5.
+- **Next:** re-measure A at 0.6 with the Q4 fold (q4_K dequant); implement sampled-draft ARGMAX replacement; then train the Markov head at T=0.6 - the 0.49/0.61 first-two-slot hazard is the 50 tok/s wall. [A]
+- **Raw:** `results/raw/dflash2-t06-qlog/mtp-reject.txt` + manifest, `results/raw/mtp-gpu/spec-perf/split.md`, `spec-clean-pair` config (not run: 3.8 GB RAM free, co-tenant famban 5.5 GB). No GPU process left; lock free.
