@@ -1,0 +1,29 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [2.0s]
+
+== V block-summary arm (rank-1 per block, f16 block means) ==
+  K exact + V exact f16 (sanity)         mean   0.000%  p99   0.00  worst   0.00  cos 1.000000   256.00 B/key
+  K exact + V q4 blk32 (control)         mean   6.153%  p99  12.68  worst  15.82  cos 0.998399    64.00 B/key
+  K q4 + V q4 blk32 (control)            mean   8.139%  p99  21.37  worst  42.99  cos 0.996622   136.00 B/key
+  K exact + V block16 mean               mean  43.923%  p99 100.03  worst 105.94  cos 0.851651    16.00 B/key
+  K q4 + V block16 mean                  mean  44.070%  p99 100.19  worst 106.20  cos 0.850824    88.00 B/key
+    -> V-only err 43.923% vs q4 V  6.153%  joint 44.070% vs q4 32.722%
+  K exact + V block32 mean               mean  46.463%  p99 102.98  worst 109.31  cos 0.836187     8.00 B/key
+  K q4 + V block32 mean                  mean  46.507%  p99 102.92  worst 109.32  cos 0.835870    80.00 B/key
+    -> V-only err 46.463% vs q4 V  6.153%  joint 46.507% vs q4 32.722%
+  K exact + V block64 mean               mean  48.297%  p99 104.38  worst 112.58  cos 0.824719     4.00 B/key
+  K q4 + V block64 mean                  mean  48.316%  p99 104.30  worst 112.58  cos 0.824494    76.00 B/key
+    -> V-only err 48.297% vs q4 V  6.153%  joint 48.316% vs q4 32.722%
+  K exact + V block128 mean              mean  49.707%  p99 106.00  worst 124.08  cos 0.816459     2.00 B/key
+  K q4 + V block128 mean                 mean  49.702%  p99 106.01  worst 124.08  cos 0.816374    74.00 B/key
+    -> V-only err 49.707% vs q4 V  6.153%  joint 49.702% vs q4 32.722%
+  K exact + V block256 mean              mean  50.668%  p99 109.25  worst 130.48  cos 0.811292     1.00 B/key
+  K q4 + V block256 mean                 mean  50.646%  p99 109.25  worst 130.49  cos 0.811319    73.00 B/key
+    -> V-only err 50.668% vs q4 V  6.153%  joint 50.646% vs q4 32.722%
+  K exact + V block512 mean              mean  52.555%  p99 107.32  worst 112.95  cos 0.801398     0.50 B/key
+  K q4 + V block512 mean                 mean  52.483%  p99 107.38  worst 112.88  cos 0.801743    72.50 B/key
+    -> V-only err 52.555% vs q4 V  6.153%  joint 52.483% vs q4 32.722%
+  K exact + V block1024 mean             mean  52.193%  p99 105.17  worst 110.39  cos 0.805593     0.25 B/key
+  K q4 + V block1024 mean                mean  52.046%  p99 105.08  worst 110.53  cos 0.806272    72.25 B/key
+    -> V-only err 52.193% vs q4 V  6.153%  joint 52.046% vs q4 32.722%
+  K exact + V block64 mean + q2 res      mean  17.440%  p99  43.17  worst  48.43  cos 0.981518    36.00 B/key
+  K exact + V block128 mean + q2 res     mean  17.785%  p99  44.06  worst  53.41  cos 0.980770    34.00 B/key

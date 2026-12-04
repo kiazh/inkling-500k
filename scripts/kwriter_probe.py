@@ -1621,6 +1621,53 @@ def main():
             rep(f"K exact + V block{B} mean + q2 res", pr.K, Vh2, 256.0 / B + 32.0)
         return 0
 
+    if args.stage == "sparsev":
+        # The inverse of vblock: attention is sparse (neff ~130 of 16160), so read V
+        # only for the blocks that carry the mass, renormalise over them, skip the rest.
+        # Bytes read = selected blocks / all blocks; K is still read in full (already needed
+        # for the scores), so this is a pure V-byte cut.
+        print("\n== sparse V: top-mass blocks only (exact K, exact V, renormalised) ==", flush=True)
+        B = 32
+        for p in (0.90, 0.95, 0.98, 0.99, 0.995, 0.999):
+            errs, fracs, tails = [], [], []
+            for kv in range(NKV):
+                Vh = pr.V[kv]
+                n = Vh.shape[0]
+                nb = (n + B - 1) // B
+                pad = nb * B - n
+                Vp = np.pad(Vh, ((0, pad), (0, 0)), mode="edge") if pad else Vh
+                for j3 in range(3):
+                    h = kv * 3 + j3
+                    s = pr.scale * (pr.Q[:, h, :] @ pr.K[kv].T)
+                    s += np.take_along_axis(pr.BIAS[:, h, :], pr.IDX, axis=1) + pr.neg
+                    s -= s.max(1, keepdims=True)
+                    w = np.exp(s)
+                    w /= w.sum(1, keepdims=True)
+                    wp = np.pad(w, ((0, 0), (0, pad))) if pad else w
+                    Wb = wp.reshape(pr.nt, nb, B).sum(2)
+                    order = np.argsort(-Wb, axis=1)
+                    cum = np.take_along_axis(Wb, order, 1).cumsum(1)
+                    need = (cum < p).sum(1) + 1
+                    keep = np.zeros((pr.nt, nb), bool)
+                    np.put_along_axis(keep, order, np.arange(nb)[None, :] < need[:, None], axis=1)
+                    kmask = np.repeat(keep, B, axis=1)[:, :n]
+                    wt = w * kmask
+                    wt /= np.maximum(wt.sum(1, keepdims=True), 1e-30)
+                    out = wt @ Vh
+                    d = out - pr.dense[:, h, :]
+                    errs.append(np.sqrt((d * d).sum(1) / np.maximum((pr.dense[:, h, :] ** 2).sum(1), 1e-30)))
+                    fracs.append(need / nb)
+                    tails.append(1.0 - cum[np.arange(pr.nt), need - 1])
+            e = np.concatenate(errs) * 100.0
+            f = np.concatenate(fracs)
+            tl = np.concatenate(tails)
+            s = pct(e)
+            print(f"  p={p:.3f}  err mean {s['mean']:6.3f}%  p99 {s['p99']:6.2f}  worst {s['worst']:6.2f}  "
+                  f"| V read {100*np.mean(f):6.2f}% of blocks (p50 {100*np.median(f):5.1f}%)  "
+                  f"bytes {64.0*np.mean(f):6.2f} B/key  | dropped mass mean {100*np.mean(tl):.3f}%",
+                  flush=True)
+        return 0
+
     raise SystemExit(f"unknown stage {args.stage}")
 
 
