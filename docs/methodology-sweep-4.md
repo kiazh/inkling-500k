@@ -62,8 +62,9 @@ Experiment, in order:
 1. `scripts/kwriter_probe.py --arm srft` (new arm; the harness already scores identity,
    WHT, K-PCA, whitening, OSCAR, metric, GOR on `results/raw/kv16-16k/dump`, layer 5,
    16,160 keys x 8 heads). Add SRFT + per-coordinate Lloyd-Max at 2.125 bit K. **Gate:
-   K-only mean/p99/worst no worse than the q4 control (64.700/…), cos >= 0.999**, and the
-   same arm must beat WHT on the decision margin (the WHT negative was margin, not MSE).
+   K-only mean/p99/worst no worse than the probe's own q4 blk32 control (4.338% mean,
+   72 B), cos >= 0.999**, and the same arm must beat WHT on the decision margin (the WHT
+   negative was margin, not MSE).
 2. V side at 2.000 bit on the same dump (`--stage dec`), joint cell. **Gate: joint
    <= 12.46 p99 and <= 42.99 worst** (the standing 97 B cell gate).
 3. New shader `attn_fast_srft.comp` (copy `attn_fast.comp`, add the 256-entry half4 LUT and
