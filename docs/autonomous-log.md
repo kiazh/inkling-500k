@@ -8325,3 +8325,4 @@ residual left under `Tp4w` off is the SWA `attn_window` n_q=1/4 reassociation
   3 seeds x 30Q; 60Q position-stratified; f32 layer-23 500K reference for
   sigma_q4; assertion-aware scorer.
 
+## 2026-12-03 21:50 - plan-50 wake 10: the 50 bill of materials and the 500K ceiling (17.0 m=1, 2.5435 acceptance, 76->3 exact, pass 4x from sequential experts + serial attention chain, quality 6/10 confirmed real, V decoder +1.6 at zero bytes).
