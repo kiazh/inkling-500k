@@ -18,7 +18,7 @@ $state = @{ lastOcPos = $(if (Test-Path $oclog) { (Get-Item $oclog).Length } els
 function Say($m) { "$(Get-Date -Format 'HH:mm:ss') $m" | Out-File $log -Append -Encoding utf8 }
 function GpuProcs {
   Get-Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.ProcessName -match 'serve-500k|prefill-chain|ffn-r4-bench|mtp-accept' }
+    Where-Object { $_.ProcessName -match 'serve-500k|prefill-chain|ffn-r4-bench' }
 }
 function LockOwner {
   if (-not (Test-Path $lock)) { return $null }
@@ -128,3 +128,4 @@ while ($true) {
   }
   Start-Sleep -Seconds $EverySeconds
 }
+
