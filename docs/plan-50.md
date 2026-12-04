@@ -1216,3 +1216,23 @@ Shipping config currently: composed default, greedy = 2/10 (not shippable). p50 
 94 ms / 10.6 tok/s; the same binary reads 52.2 ms / 18.3 in a good window, so machine state carries a
 2x spread that must be recorded per cell.
 
+
+## Pattern exonerated; the session itself caps at 141.7 GB/s (2026-12-04 02:55)
+
+Same 180.49 MB, three address orders, 1000 dispatches each, identical sums to 7 digits [M]:
+contiguous **141.5**, 3.92 GB bank scatter **141.6**, routed top-8 order **141.7 GB/s** - ratios 1.00x,
+within 0.1%. The gather is not the term. Every kernel measured today sits in 137-142 (GEMV 139.3,
+shipped 137.0, decode-free 139.3, pure read 141.7), so **this session's memory subsystem caps at
+~141.7 GB/s = 44% of 320**, independent of pattern.
+
+Withdrawn: the co-activation reorder and its -9 ms; the weight path is 2.811 GB at 141.7 = **19.8 ms**,
+not 11.2. Experts 0.945 GB = 6.67 ms, -0.84 ms vs the token's 7.51. The KV's 255 GB/s was a different
+path in a different session and is not a ceiling the weights can borrow.
+
+Also recorded: the first pattern run reported 1.27 TB/s, which is impossible - a 5.14 GB bank bound with
+range=WHOLE_SIZE exceeds maxStorageBufferRange (4 GB) and left the binding unusable; fixed with a
+3.92 GB bank plus a byte-sum check [M]. That class of instrument bug is now documented.
+
+Test running: 10 min idle cool-down then re-measure; 5 min sustained series; KV control in the same
+session. If cool-down recovers >=180 GB/s, the plan's rate baseline changes and 50 is back in range.
+
