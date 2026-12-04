@@ -1,0 +1,142 @@
+#version 450
+//
+// ffn_tr8.comp -- the bank GEMV on the thread-major 8-lane repack.
+//
+// The 68 B layout puts consecutive lanes 68 B apart, so a warp's load touches
+// 17 sectors to deliver 128 B (141.5 GB/s vs 315.4 for a lane-contiguous read,
+// docs/ffn-r4.md 25). This kernel reads a repacked bank in which every block is
+// an 8-lane group of 5 x 16 B slabs, stored slab-major:
+//
+//     address(group, slab, lane) = ((group * 5 + slab) * 8 + lane) * 16 B
+//
+// so the eight lanes of a group read 128 B contiguous per slab load, and the
+// warp reads 4 such groups. Five uvec4 per lane cover the 17 words (slab 4 is
+// three quarters padding), i.e. 80 B stored per 68 B block.
+//
+// The arithmetic is ffn_r4s's, unchanged: the same 17 words, the same madd8, the
+// same db, the same ascending-b reduction -> bit-exact at R=1.
+//
+// Bindings: 0 repacked weights (uvec4), 1 codebook, 2 signs, 3 x, 4 y.
+// Push: n_rows, rows_per_expert, r_stride, n_exp.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+
+#define NBLK 9
+#define ROWS_PER_WG (WG_THREADS / NBLK)
+#define XPAD 65
+#define XV 576
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uvec4 wtr[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 xv[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint rows_per_expert;
+    uint r_stride;
+    uint n_exp;
+} p;
+
+shared vec4 xs[XPAD * NBLK];
+shared float red[WG_THREADS];
+
+uint s8_at(uint i) {
+    return (s[i >> 2u] >> (8u * (i & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+#define GRP(ib, Q0, Q1, XB, ACC) { \
+    float db = d * (0.5 + float((Q1) >> 28u)) * 0.25; \
+    float aa = 0.0; \
+    for (uint l = 0u; l < 4u; ++l) { \
+        uint i0 = ((Q0) >> (8u * l)) & 0xFFu; \
+        uint s0 = s8_at(((Q1) >> (7u * l)) & 127u); \
+        aa += madd8(g[i0], s0, xs[(XB) + (ib) * 8u + l * 2u], xs[(XB) + (ib) * 8u + l * 2u + 1u]); \
+    } \
+    ACC += db * aa; }
+
+#define BLOCKDOT(XB, ACC) \
+    GRP(0u, w1, w2, XB, ACC) \
+    GRP(1u, w3, w4, XB, ACC) \
+    GRP(2u, w5, w6, XB, ACC) \
+    GRP(3u, w7, w8, XB, ACC) \
+    GRP(4u, w9, w10, XB, ACC) \
+    GRP(5u, w11, w12, XB, ACC) \
+    GRP(6u, w13, w14, XB, ACC) \
+    GRP(7u, w15, w16, XB, ACC)
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint row_l = tid / uint(NBLK);
+    uint b = tid - row_l * uint(NBLK);
+    uint row = gl_WorkGroupID.x * uint(ROWS_PER_WG) + row_l;
+    uint e = gl_WorkGroupID.y;
+    bool act = (tid < uint(ROWS_PER_WG) * uint(NBLK)) && (row < p.n_rows);
+
+    // x stage, coalesced, one query
+    for (uint i = tid; i < uint(NBLK) * 64u; i += uint(WG_THREADS)) {
+        uint bb = i / 64u;
+        uint j = i - bb * 64u;
+        xs[bb * uint(XPAD) + j] = xv[i];
+    }
+    barrier();
+
+    float acc = 0.0;
+    if (act) {
+        uint K = (e * p.rows_per_expert + row) * uint(NBLK) + b;
+        uint gidx = K >> 3u;
+        uint lane = K & 7u;
+        uvec4 s0 = wtr[(gidx * 5u + 0u) * 8u + lane];
+        uvec4 s1 = wtr[(gidx * 5u + 1u) * 8u + lane];
+        uvec4 s2 = wtr[(gidx * 5u + 2u) * 8u + lane];
+        uvec4 s3 = wtr[(gidx * 5u + 3u) * 8u + lane];
+        uvec4 s4 = wtr[(gidx * 5u + 4u) * 8u + lane];
+        uint w0 = s0.x;
+        uint w1 = s0.y;
+        uint w2 = s0.z;
+        uint w3 = s0.w;
+        uint w4 = s1.x;
+        uint w5 = s1.y;
+        uint w6 = s1.z;
+        uint w7 = s1.w;
+        uint w8 = s2.x;
+        uint w9 = s2.y;
+        uint w10 = s2.z;
+        uint w11 = s2.w;
+        uint w12 = s3.x;
+        uint w13 = s3.y;
+        uint w14 = s3.z;
+        uint w15 = s3.w;
+        uint w16 = s4.x;
+        float d = unpackHalf2x16(w0).x;
+        BLOCKDOT(b * uint(XPAD), acc)
+    }
+
+    red[tid] = acc;
+    barrier();
+    if (act && b == 0u) {
+        float sm = 0.0;
+        uint rb = row_l * uint(NBLK);
+        for (uint k = 0u; k < uint(NBLK); ++k) {
+            sm += red[rb + k];
+        }
+        y[e * p.n_rows + row] = sm;
+    }
+}

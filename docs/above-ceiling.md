@@ -422,3 +422,14 @@ bank is 4-byte aligned), `docs/cross-pass-kv.md` (+6.26% PPL), `docs/breach-500k
 is closed), `docs/agentic.md` (`--session`, 1.8 s TTFT, 6.5 s checkpoint read),
 `docs/quality-500k.md` / `plan-50.md` (greedy 2/10, 0.6 6/10, A 3.2138 vs 1.9742),
 `tools/ceiling-inkling.json` + `skills/.../scripts/ceiling.py` (the n^2 bug).
+
+## Update: the thread-major repack measures 176.2 GB/s, below its own kill gate
+
+R6's top lever was the 8-lane thread-major permutation (consecutive lanes read
+consecutive 4 B words). Built and measured: **176.2 GB/s useful / 207.3
+requested, diffbits 0** on the real 180.49 MB bank [M, `results/raw/ffn-r4/tr8.log`],
+against 139.3 for the 68 B layout and 185.0-195.5 for the shipped kernel in the
+same session. The sector amplification is gone (139 -> 207 requested) but the
+repack pays +17.6% bytes and the decode floor is unchanged, so it is 5% *below*
+the shipped kernel and below the 180 kill threshold. Killed; see
+`docs/ffn-r4.md` 28.

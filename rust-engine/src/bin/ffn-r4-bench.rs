@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") && !has(&args, "--lane") && !has(&args, "--dotinfo") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") && !has(&args, "--lane") && !has(&args, "--dotinfo") && !has(&args, "--tr8") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -2504,6 +2504,72 @@ fn main() -> Result<()> {
             let exts = unsafe { gpu.instance.enumerate_device_extension_properties(pd)? };
             let names: Vec<String> = exts.iter().map(|e| unsafe { std::ffi::CStr::from_ptr(e.extension_name.as_ptr()) }.to_string_lossy().into_owned()).collect();
             println!("  VK_KHR_shader_integer_dot_product advertised: {}", names.iter().any(|n| n == "VK_KHR_shader_integer_dot_product"));
+        }
+        return Ok(());
+    }
+    // ---- thread-major 8-lane repack (docs/ffn-r4.md 28)
+    if has(&args, "--tr8") {
+        println!();
+        println!("== tr8: 8-lane thread-major repack, 5 uvec4 per lane");
+        let words: Vec<u32> = gu68.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+        let n_blocks = words.len() / 17;
+        let n_groups = (n_blocks + 7) / 8;
+        let mut tr = vec![0u32; n_groups * 5 * 8 * 4];
+        let t0 = Instant::now();
+        for k in 0..n_blocks {
+            let gidx = k / 8;
+            let lane = k % 8;
+            for s in 0..5usize {
+                for j in 0..4usize {
+                    let w = s * 4 + j;
+                    let v = if w < 17 { words[k * 17 + w] } else { 0 };
+                    tr[((gidx * 5 + s) * 8 + lane) * 4 + j] = v;
+                }
+            }
+        }
+        let tr_bytes = (tr.len() * 4) as u64;
+        println!("repacked {n_blocks} blocks -> {n_groups} groups, {:.2} MB ({:.0} B per 68 B block) in {:.2} s",
+            tr_bytes as f64 / 1e6, tr_bytes as f64 / n_blocks as f64, t0.elapsed().as_secs_f64());
+        let trb = gpu.create_buffer(tr_bytes + 64, usage, false)?;
+        gpu.upload(&trb, bytemuck::cast_slice(&tr))?;
+        drop(tr);
+        for &t in &[128u32] {
+            let rpw = t / N_BLK;
+            let spv = spv_dir.join(format!("ffn_tr8_T{t}.spv"));
+            compile_defs(&glslc, &PathBuf::from(r"shaders\ffn_tr8.comp"), &spv,
+                &[format!("-DWG_THREADS={t}")], false)?;
+            let code = std::fs::read(&spv)?;
+            let p = gpu.pipe(&code, 5, 16)?;
+            gpu.bind(&p, &[&trb, &grid, &signs, &x, &y_r4]);
+            let push = R4Push { n_rows: N_ROWS, rows_per_expert: N_ROWS, r_stride: 1, n_exp };
+            let pb = bytemuck::bytes_of(&push);
+            let pgrid = ((N_ROWS + rpw - 1) / rpw, n_exp, 1);
+            gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, pgrid))?;
+            let got = bytes_to_f32(&gpu.download(&y_r4, n_exp as u64 * N_ROWS as u64 * 4)?);
+            let mut diffbits = 0usize;
+            for i in 0..got.len() {
+                if got[i].to_bits() != ref_f[i].to_bits() { diffbits += 1; }
+            }
+            let n_series = av(&args, "--series", 300).min(1023);
+            gpu.run(|cmd| {
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                for i in 0..n_series {
+                    gpu.dispatch(cmd, &p, pb, pgrid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, i + 1);
+                }
+            })?;
+            let ts = gpu.ts_read(n_series + 1)?;
+            let mut v: Vec<f64> = (0..n_series as usize)
+                .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i]))).collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = v[v.len() / 2];
+            println!("  T{t} R1: median {med:.3} ms = {:.1} GB/s useful ({:.1} requested) [p10 {:.1}, p90 {:.1}]  diffbits {diffbits}",
+                bytes68 as f64 / (med * 1e6),
+                tr_bytes as f64 / (med * 1e6),
+                bytes68 as f64 / (v[v.len() / 10] * 1e6),
+                bytes68 as f64 / (v[v.len() * 9 / 10] * 1e6));
         }
         return Ok(());
     }
