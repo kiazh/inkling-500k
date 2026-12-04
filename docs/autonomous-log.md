@@ -8496,3 +8496,25 @@ missing f32 capture and the same host limit.
 - Next: finish 32K/64K QA on an idle card (resume the runner); default the fast control
   path; if 32K >= 6/10, 32K-128K is one c7 artifact.
 ## 2026-12-03 22:55 - plan-50 wake 11: 500K@50 as four conditions and two configurations (A: q4 bytes + A=4.8 -> 52.7; B: K9/V40 + A=4.0 -> 57.1); order, kill criteria, closed list, ops.
+
+## 2026-12-03 23:00 - controlled context sweep: slope is the KV model (3.38 ms/100K); the base token is 102 ms, not 55 `[M]`
+
+- One binary `AF3D9E42...F298D` (built 22:45:40, HEAD 84a16f2 + session edits), one GPU lock,
+  five cells back to back, identical flags (`INKLING_FAST_FFNCTRL=1 --fused --skip-fast-check`,
+  temp 0, decode 128, k01, same plan). First answer token **371 in every cell**.
+- p50: 16K **102** / 32K **102** / 64K **103** / 128K **106** / 500K **118** ms; p95 104/105/
+  106/108/119; 9.52/9.50/9.42/9.20/8.27 tok/s; TTFT 3.91/3.93/3.95/4.07/4.50 s; cold
+  14.8/18.0/14.5/16.0/10.2 MB/tok.
+- Slope: **101.2 + 3.38 ms per 100K** (all five); 16K-128K **3.66 ms/100K** vs the KV model
+  3.20. 16K->128K **+4 ms** (model 4.19); 16K->500K **+16 ms** (model 15.5). Context-flat
+  within noise; no hidden context read.
+- The 128K ~45 ms prediction did not happen because the **constant** is 101 ms, not 55: fast
+  control + fused did not recover the historical base. 128K is **106 ms / 9.20 tok/s**, not
+  45; 59 ms and 57 ms are not reproducible on this binary/machine (flat p95, so not
+  in-cell contention). No README 45 ms row; the 59 ms row should be read as historical.
+- 500K caveat: this is a *speed* cell (one question); the fresh 10Q QA on this binary is the
+  separate cell and is not run here. The standing 6/10 remains a re-read of old transcripts.
+- Raw: `results/raw/quality-500k/sweep/{16k,32k,64k,128k,500k}*.{md,log,jsonl}` + driver;
+  scripts `ctx-sweep.ps1`, `gpu-locked-run.ps1`, `sweep_table.py`; lock released.
+- Next: the 500K 10Q QA on this binary (fresh 500K cell); then find the 101->55 ms base-term
+  gap (binary/machine, not context).
