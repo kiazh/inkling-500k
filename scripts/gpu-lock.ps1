@@ -53,7 +53,7 @@ switch ($Action) {
     # Refuse to start a 2-3 GB job when the box is already starved.
     $os = Get-CimInstance Win32_OperatingSystem
     $freeGB = $os.FreePhysicalMemory / 1MB
-    if ($freeGB -lt 2.5) { "BUSY memory free={0:N1} GB (need 2.5)" -f $freeGB ; exit 3 }
+    if ($freeGB -lt 5.5) { "BUSY memory free={0:N1} GB (need 5.5)" -f $freeGB ; exit 3 }
     [pscustomobject]@{ owner=$Owner; pid=$PID; at=(Get-Date).ToString('o'); cmd=$Command } |
       ConvertTo-Json | Set-Content -Path $lock -Encoding utf8
     "ACQUIRED $Owner pid=$PID free={0:N1} GB" -f $freeGB
@@ -67,3 +67,4 @@ switch ($Action) {
     exit 0
   }
 }
+
