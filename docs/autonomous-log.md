@@ -8228,3 +8228,22 @@ Stage `bms` in scripts/kwriter_probe.py, raw results/raw/kwriter/bms.log.
   a BF16 sink of the first 16-128 keys + the existing recent window, 16K and 500K QA, no
   byte increase in practice (128 keys x 2048 B = 256 KB at 500K).
 
+
+## DSpark/MTP e2e cross-check: n_max=3 is 30.54 tok/s, n_max=7 is 9.68; k=4 still 0.046 short [M]
+
+- The official llama.cpp DSpark drafter on this box (`models/atomic/
+  dspark-Inkling-2-Mini-Q8_0.gguf`, target IQ2, 4.6K context) measured
+  **30.54 tok/s** decode at `--spec-draft-n-max 3` (p95 81 ms) and **9.68 tok/s**
+  at n_max=7 (p95 140 ms), from `results/raw/decode-screen/spec-dspark*.json`.
+  The n_max=3 arm corroborates ~2.5 tokens/pass; the k=8 arm is 3.2x slower e2e
+  on this box, so the k=4 (3-draft) schedule is the product point.
+- Our CPU probe's full 10-question k=4 acceptance is **2.5435** (552 positions,
+  greedy q16d3 taps), **0.046 short of 2.59**; hazard 0.7029/0.5181/0.4040.
+  The k=7 probe reached q03/10 (q00-q03 k=4 metric identical to k=3) and was
+  not completed; no k=8 aggregate is claimed.
+- The 16K verify pass p50 is 221.5 ms, so even at 2.5435 tokens/pass the
+  composed rate is ~11.4 tok/s [P], not 50. The 52 ms pass and the 0/256
+  exactness gate (36 at 16K, 76 at 500K) remain the binding terms.
+- Next: first-slot head (0.70 vs DFlash2 0.90) or DFlash 2 -> MTP distillation;
+  the probabilistic accept rule at T>0 is a separate, already-located lever.
+
