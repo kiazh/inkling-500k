@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") && !has(&args, "--lane") && !has(&args, "--dotinfo") && !has(&args, "--tr8") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") && !has(&args, "--lane") && !has(&args, "--dotinfo") && !has(&args, "--tr8") && !has(&args, "--fmt") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -2571,6 +2571,71 @@ fn main() -> Result<()> {
                 bytes68 as f64 / (v[v.len() / 10] * 1e6),
                 bytes68 as f64 / (v[v.len() * 9 / 10] * 1e6));
         }
+        return Ok(());
+    }
+    // ---- per-format GEMV rate (docs/ffn-r4.md 29)
+    if has(&args, "--fmt") {
+        println!();
+        println!("== per-format GEMV rate, 128 MB buffer, 300 dispatches each");
+        let mb = av(&args, "--fmt-mb", 128) as u64;
+        let bytes = mb << 20;
+        let fbuf = gpu.create_buffer(bytes, usage, false)?;
+        let mut st = 0x2545_F491u32;
+        let mut pat = vec![0u32; (16 << 20) / 4];
+        for v in pat.iter_mut() { st ^= st << 13; st ^= st >> 17; st ^= st << 5; *v = st; }
+        let mut off = 0u64;
+        while off < bytes {
+            let n = (((bytes - off) as usize).min(pat.len() * 4)) & !3;
+            gpu.upload_range(&fbuf, off, bytemuck::cast_slice(&pat[..n / 4]))?;
+            off += n as u64;
+        }
+        let fx = gpu.create_buffer(3072 * 4, usage, false)?;
+        let fxv: Vec<f32> = (0..3072).map(|i| ((i as f32) * 0.001).sin() + 0.5).collect();
+        gpu.upload(&fx, &gpu::f32_bytes(&fxv))?;
+        let fy = gpu.create_buffer(1 << 20, usage, false)?;
+        println!("{:>8} {:>6} {:>10} {:>10} {:>9} {:>12}", "format", "bpw", "B/row", "GB/s", "rate/bpw", "vs iq2_xxs");
+        let iq2 = 139.3f64; // measured, docs/ffn-r4.md 22
+        let iq2_bpr = 816.0f64;
+        for (label, spv_name, bpb, vpb, rpw) in [
+            ("q8_0", "q8_0_gemv_warps.spv", 36u32, 32u32, 8u32),
+            ("q4_k", "q4k_gemv_fast.spv", 144, 256, 28),
+            ("q5_k", "q5k_gemv_fast.spv", 176, 256, 28),
+            ("q6_k", "q6_k_gemv_fast.spv", 210, 256, 28),
+        ] {
+            let nblk = 3072 / vpb;
+            let row_bytes = (nblk * bpb) as u64;
+            let rows = ((bytes / row_bytes) as u32).max(rpw);
+            let spv = std::fs::read(format!(r"shaders\{spv_name}"))?;
+            let p = gpu.pipe(&spv, 3, 16)?;
+            gpu.bind(&p, &[&fbuf, &fx, &fy]);
+            let push = RefPush { n_rows: rows, n_blocks: nblk, rows_per_expert: 0 };
+            let pb = bytemuck::bytes_of(&push);
+            let grid = ((rows + rpw - 1) / rpw, 1, 1);
+            gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, grid))?;
+            let ns = av(&args, "--series", 300).min(1023);
+            gpu.run(|cmd| {
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                for i in 0..ns {
+                    gpu.dispatch(cmd, &p, pb, grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, i + 1);
+                }
+            })?;
+            let ts = gpu.ts_read(ns + 1)?;
+            let mut v: Vec<f64> = (0..ns as usize).map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i]))).collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = v[v.len() / 2];
+            let used = (rows as u64 * row_bytes) as f64;
+            let gb = used / (med * 1e6);
+            let bpw = (bpb * 8) as f64 / vpb as f64;
+            let bpr = row_bytes as f64;
+            println!("{:>8} {:>6.2} {:>10} {:>10.1} {:>9.1} {:>10.2}x",
+                label, bpw, row_bytes, gb, gb / bpw,
+                (bpr / gb) / (iq2_bpr / iq2));
+        }
+        println!("  iq2_xxs reference: 2.125 bpw, 816 B/row, 139.3 GB/s -> 65.5 rate/bpw, 5.86 ns/row");
+        println!("  column 'vs iq2_xxs' > 1 means slower per row (bytes/rate), at 3072 values/row");
         return Ok(());
     }
     let ic_fits = bytes68 < (96u64 << 20);

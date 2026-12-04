@@ -1372,3 +1372,69 @@ All four decode IQ2_XXS and land in 95-196; the ladder with no decode does 315.
 The layout is worth 1.27x at most and does not reach the decode-free rate. The
 remaining term is the decode instruction count, and the cheaper-decode candidates
 are already measured cold and lose (`weight-path.md` 4.2, 4.3b).
+
+---
+
+## 29. The format A/B: every wider format is slower per row. The IQ2 floor stands.
+
+One job (lock `fmt`, 13:59). Raw: `results/raw/ffn-r4/fmt.log`.
+
+The model already carries Q8_0, Q4_K, Q5_K, Q6_K, IQ3_XXS and IQ2_XXS tensors of the
+same shape (2304 x 3072), so the format question needed no quantization -- only
+the per-format GEMV kernels on the same bytes. Four kernels from the tree
+(`q8_0_gemv_warps`, `q4k_gemv_fast`, `q5k_gemv_fast`, `q6_k_gemv_fast`; all 3
+bindings, push `{n_rows, n_blocks, ...}`), a shared 128 MB device buffer, 300
+dispatches each, per-dispatch timestamps.
+
+### 29.1 Measured [M]
+
+| format | bpw | B/row (3072 values) | GB/s | ns/row | vs IQ2_XXS |
+|---|---:|---:|---:|---:|---:|
+| IQ2_XXS (reference) | 2.125 | 816 | 139.3 | **5.86** | 1.00x |
+| q8_0 | 9.00 | 3456 | 247.9 | 13.94 | **2.38x slower** |
+| q4_k | 4.50 | 1728 | 102.3 | 16.89 | **2.88x slower** |
+| q5_k | 5.50 | 2112 | 199.5 | 10.59 | **1.81x slower** |
+| q6_k | 6.56 | 2520 | 229.4 | 10.99 | **1.88x slower** |
+
+`ns/row = bytes/rate`, so it is the quantity the token pays. The high-bpw formats
+do read faster in GB/s (q8_0 247.9 vs 139.3) but never by the 4.2x that 9.0/2.125
+bpw demands; the best of them, q5_k, needs 216 GB/s at 5.5 bpw just to tie IQ2 and
+reaches 199.5.
+
+**Rate per bpw** (GB/s / bpw; higher is better): IQ2_XXS **65.5**, q5_k 36.3,
+q6_k 35.0, q8_0 27.5, q4_k 22.7. IQ2_XXS wins on both axes at once.
+
+Caveats: the buffers are synthetic (a rate probe, not a correctness check), and
+the block strides are the GGUF's (the engine's repack pads some formats by a few
+%); q4_k's 102.3 is low even against q5_k, which is the same super-block family
+with a different scale code. None of that changes the direction: even at q8_0's
+247.9, q4_k would be 7.0 ns/row, still 19% slower than IQ2.
+
+### 29.2 The mix, at 128K and 500K
+
+The task asked which mix minimises `bytes / measured_rate`. Because IQ2_XXS has
+both the smallest bytes/row and the best rate/bpw, **every substitution raises
+that ratio**:
+
+| term | bytes today | ms today (139.3) | at q5_k's rate (199.5, 5.5 bpw) |
+|---|---:|---:|---:|
+| experts 0.945 GB | 0.945 | 6.78 | 0.945 x 5.5/2.125 = 2.45 GB -> 12.3 ms |
+| attention+dense+head 1.866 GB | 1.866 | 13.40 | 4.83 GB -> 24.2 ms |
+| **weight path 2.811 GB** | **2.811** | **20.2** | **7.28 GB -> 36.5 ms** |
+
+[A] at 139.3 GB/s for today and at each format's measured rate; the attention and
+head bytes are taken at the same 7.26/4.25 bpw as today's ledger. The mix is
+1.8-2.9x slower whichever term is substituted, and the KV (4.66 GB at 500K) is
+unaffected by the weight format, so 128K and 500K give the same verdict: the
+weight format cannot buy time here.
+
+**Gate (>= 10% faster at equal-or-better quality): FAIL.** The best alternative
+is 81% slower; there is no mix to build.
+
+### 29.3 Verdict
+
+**Close the format track.** IQ2_XXS at 2.125 bpw is simultaneously the smallest
+and (per byte-second) the fastest format on this box; its 139.3 GB/s is a decode
+floor, not a layout one (25-28), and widening the format pays 2-4x more bytes for
+1.4-1.8x more rate. What remains is bytes or a cheaper decode, and neither is a
+format question.

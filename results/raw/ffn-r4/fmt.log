@@ -1,0 +1,24 @@
+layer 7: 8/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 11.28 MB (165888 blocks of 68 B); gu80 padding would be 13.27 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 2416 x 160 MiB flush in 1.51 s (269 GB/s sustained)
+control stream before (11.3 MB, contiguous uvec4): cold 123.5 GB/s  hot 227.3 GB/s  cold/hot 0.54
+ref (shipped shape28) ran: 18432 outputs, |y| max 1.224e5
+ref (shipped shape28): hot 145.9 GB/s (0.077 ms)  cold 201.2 GB/s (0.056 ms)  c/h 0.73  ts 0.120 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== per-format GEMV rate, 128 MB buffer, 300 dispatches each
+  format    bpw      B/row       GB/s  rate/bpw   vs iq2_xxs
+    q8_0   9.00       3456      247.9      27.5       2.38x
+    q4_k   4.50       1728      102.3      22.7       2.88x
+    q5_k   5.50       2112      199.5      36.3       1.81x
+    q6_k   6.56       2520      229.4      35.0       1.88x
+  iq2_xxs reference: 2.125 bpw, 816 B/row, 139.3 GB/s -> 65.5 rate/bpw, 5.86 ns/row
+  column 'vs iq2_xxs' > 1 means slower per row (bytes/rate), at 3072 values/row

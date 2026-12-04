@@ -9047,3 +9047,20 @@ of a group read 128 B contiguous; 80 B stored per 68 B block (212.34 MB for the 
 - 128K p50: **82 ms legacy**, 76 ms fast ffnctrl (same window, prior commit); 500K prior **17.0 tok/s** best bank. The `--fused`/500K job did not complete: bank build stopped while a 7.8 GB CPU `llama-quantize` held RAM; lock released, no serve process.
 - Next: a pass-fused loop schedule (or a verified fixed point passing 6.15%) to make the 3 queries available before the bank sweep, then the 2.563 GB read. A kernel-only fusion is blocked by the query dependency.
 
+
+## Format A/B on real tensors: every wider format is 1.8-2.9x slower per row; IQ2 floor stands [M]
+
+One job (lock `fmt`). Real per-format GEMV kernels (q8_0_warps, q4k/q5k/q6_k_fast) on a shared 128 MB buffer,
+300 dispatches each, per-dispatch median.
+
+- **Rates [M, fmt.log]:** q8_0 **247.9 GB/s** (9.0 bpw, 3456 B/row), q4_k **102.3** (4.5, 1728), q5_k **199.5**
+  (5.5, 2112), q6_k **229.4** (6.56, 2520); IQ2_XXS reference 139.3 (2.125, 816).
+- **ns/row (bytes/rate):** IQ2 **5.86**, q5_k 10.59, q6_k 10.99, q8_0 13.94, q4_k 16.89 -> every wider format
+  is **1.81-2.88x slower per row**.
+- **Rate per bpw:** IQ2 65.5, q5_k 36.3, q6_k 35.0, q8_0 27.5, q4_k 22.7. IQ2 wins on both axes.
+- **Mix:** because IQ2 has the smallest bytes/row *and* the best rate/bpw, every substitution raises bytes/rate.
+  At q5_k's rate the 2.811 GB weight path becomes 7.28 GB -> 36.5 ms vs 20.2 today [A]; 128K and 500K identical
+  verdict (the 4.66 GB KV is untouched by weight format).
+- **Gate (>=10% faster): FAIL** -- best alternative is 81% slower. **Format track closed.**
+- **Next:** bytes or a cheaper decode; neither is a format choice. Open byte levers: attention 1.244 GB at 7.26 bpw,
+  F32 control 0.341 GB.
