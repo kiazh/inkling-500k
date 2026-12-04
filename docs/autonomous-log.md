@@ -8747,3 +8747,27 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
 - **Correction to the entry above (commit fb6e4ae).** The `sx` 266 GB/s claim is recorded as *not fitting the ISA budget*, not as impossible: if the compiler is emitting ~5 VALU per value rather than ~7, 266 is real and the whole weight-path ceiling moves to 250-280 GB/s. That is exactly what `ffn-r4-bench --sx --series` decides, so it stays the cheapest experiment.
 - **Named next representation for the m=1 ceiling:** a 2-bit *int4-dot* weight format (`v_dot8_i32_i4`, 8 MACs/instruction on gfx1030, no restrictions) costs ~0.03 wave-instr/byte at 2.0 bpw vs 0.94 for IQ2_XXS's `madd8` chain - a 30x instruction cut at the same or fewer bytes, no m>1 needed. Floor becomes 2.81 GB / 320 = 8.8 ms and the m=1 floor 33.3 ms = 30.5 tok/s. Untested; gate >=250 GB/s cold at 2.0-2.1 bpw, cos >=0.9999 vs f16 at equal bytes. This is the representation to build if m=1 must pass 55%.
 - Charter reconciliation: KV is still the largest single byte term and the best ms-per-byte (V40 -1.66 GB = -6.5 ms), so it stays rank 4; but KV *rate* is already 255-267 GB/s (80-83%) with only 1-2 ms of headroom, while the weight term at 107-167 GB/s has 4-6 ms of rate headroom. **Attack KV bytes, attack weight instructions.**
+
+## The wall is bytes: sustained 139 GB/s, decode 0.99x, occupancy flat [M]
+
+One GPU job (lock `wall`, four runs). The per-dispatch series replaces the average-of-eight.
+
+- **Instrument [M, wall.log..wall4.log]:** one submit, 1000 dispatches, barrier + timestamp after each.
+  First dispatch 4.221 ms (43 GB/s), second 2.473 (73), dispatch 3-10 1.372 -> 1.323 (132-136), median
+  **1.305 ms = 138.3 GB/s**, last 10 = 138-139. Repeats: 138.5, 139.3, 139.3. **True sustained R1 = 138.3-139.3.**
+  The 80.5 "hot" of 21.3 was the first two dispatches of an eight-dispatch window; every hot number in
+  sections 9-21 used that window and is biased low. Flush-subtract cold is biased both ways (77.3/111.0/115.1/122.2
+  for the same kernel in four consecutive runs) and is not admissible.
+- **Dequant isolation [M]:** MODE 0 full GEMV **141.1 GB/s**, MODE 1 raw 17 words only **139.3**,
+  MODE 2 x + 16 madds **140.2** -> **MODE1/MODE0 = 0.99x**. Deleting the entire decode changes the rate by 1%.
+- **Occupancy [M]:** T64 129.2, **T128 139.0**, T256 135.1, T512 121.9 GB/s. Best 139.0 < 190 gate, but the
+  shipped `shape28` series in the same submit is **137.0** and the decode-free kernel 139.3: all three inside
+  137-141, i.e. at the session ceiling. The 190 of 17:29 was a faster session (its stream control was 315 vs 87 here).
+- **Verdict: bytes-bound.** Instruction-bound rejected (0.99x), occupancy-bound rejected (14% spread, wrong direction
+  for a 190 gate), bytes accepted (three kernels 1.02x apart).
+- **Correction to 21.3:** sx R1 is **1.02x** the shipped GEMV (139.3 vs 137.0), not 1.32x; the 266 GB/s cold was the
+  flush-subtract artifact. Bit-exactness (294,912/294,912, cos 1.00000) stands.
+- **Engine arithmetic [A]:** FFN 0.945 GB/token at 139 = 6.80 ms vs 7.51 -> **-0.71 ms/token** (not -3.96);
+  weight path 2.811 GB = 20.2 ms, reproducing the plan's 20.1 at 140.6.
+- **Next:** fewer bytes (Psumbook and the residual family are closed; the frontier is PTQ/IQ3 on the 1.244 GB
+  attention term and the 0.341 GB F32 control) or a faster session. No kernel change moves a bytes-bound term.
