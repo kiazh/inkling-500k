@@ -8093,3 +8093,25 @@ CPU-only work (kernel, harness, CPU replica) done while busy.
 - Next: four sequential n_tokens=1 conv dispatches per SWA visit with a temp row and a hist shift
   (exact by construction, +3 dispatch/~8 copies per visit), gated on confirming the reference dump
   rows 1-3 are non-zero.
+
+## 2026-12-03 21:05 - V representation: block-summary and sparse-V both closed (main thread)
+
+Two hypotheses about the V term, both measured on the 16K dump (il=5, nt=96, 16160 keys),
+stage `vblock`/`sparsev` in `scripts/kwriter_probe.py`, logs
+`results/raw/kwriter/vblock.log` and `results/raw/kwriter/sparsev.log`.
+
+- Controls reproduce exactly: K exact + V exact 0.000% cos 1.0; K exact + V q4 6.153%/12.68/15.82;
+  K q4 + V q4 8.139/21.37/42.99 (the standing 32.722 joint is a different layer/arm mix).
+- **V block-mean (rank-1 per block, f16) FAILS at every block size.** mean err 43.9% (B=16, 16 B/key),
+  48.3% (B=64, 4 B/key), 52.2% (B=1024, 0.25 B/key) vs q4 6.15% at 64 B/key. cos 0.82-0.85.
+  Block mean + per-key q2 residual: 17.4-17.8% at 34-36 B/key, still 3x worse than q4.
+- **Sparse V (read only top-mass blocks, exact V, renormalised) FAILS.** p=0.99 needs 69.2% of blocks
+  for 49.9% error; p=0.999 needs 82.8% of blocks for 7.17% error. To beat q4's 6.15% you read
+  essentially all V.
+- **Term named [M]:** the attention output is a **near-cancellation**: dropping 0.094% of the mass
+  changes the output by 7.17%, i.e. individual V vectors are far larger than the summed output
+  (rms|out| 0.6487). V precision is load-bearing per key; no summary, block or sparse form can
+  replace it. This closes the summary/sparse V class and *validates* the output-anchored per-key
+  decoder track (the only fit that is allowed to be lossy is one fitted on the output, not on V).
+- No GPU used. Script + logs committed.
+
