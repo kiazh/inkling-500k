@@ -663,3 +663,27 @@ already measured: 4 x m=1 forwards per pass, **536 ms p50 [P]**, 4.7 tok/s at
 **Stop:** 0/64 is not reached; no bypass run is claimed. The per-row set
 {layer 11} was tested in its one implementable form (conv-row) and is
 falsified. The defect line stands at `dpost` row 1-3 with `do_` bit-equal.
+
+---
+
+## 16. Writer audit of layer-11 `dpost`: the last writer is the control msg (2026-12-04 01:20)
+
+Writes to `dpost` at a visit, in order:
+
+| # | kernel | input | output slice |
+|---|---|---|---|
+| 1 | `p_conv_post` / `p_conv_post_row` | `do_` row t, `hist_post` | `dpost[t*2304]` |
+| 2 | `MIX_ROWS_SPV` msg, j=0..2 | `blocks[2]`, `blocks[1]`, msg query | `dpost[t*2304]` |
+
+The dump captures at the end of the visit, so its `dpost` is the **msg**
+output, not the conv output. The msg binds the query as a 4-row buffer but
+pushes `n_queries=1`, so `q[0*2304..]` is read for every token — the row-0
+slice suspect. That is also exactly what the m=1 `record_ctrl_v` does
+(`n_queries: 1`), so it is the reference convention, not an m=4 bug.
+
+No captured input differs: `do_`, `dattn`, `dnorm/dq/dk/dv` are bit-equal and
+the two values remain **dpost row 1 = 8.069e-1 (m=2) / 7.612e-1 (m=4)**.
+With no differing input in the captured set, the remaining statement is
+**ordering**: `dpost` is read by `pair`/`apply`/`down_msg` in the same visit
+after the msg writes, and the dump reads it at the end; a missing
+write->read barrier is the only consistent class. Stop per the rule.

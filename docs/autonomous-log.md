@@ -8704,3 +8704,13 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   dpost. The genuinely different replay is the m=1 layer visit, which needs the m=1 per-row state; that
   is the sequential fallback (536 ms/pass [P], 4.7 tok/s at 2.5435 [A]).
 - Stop: no 0/64, no bypass claim. Defect line unchanged in docs/union2.md.
+## union2 dpost writer audit: conv then control msg; no differing input -> ordering [M]
+
+- Writers of dpost at a visit: (1) p_conv_post/p_conv_post_row (do_ row t, hist_post -> dpost[t*2304]);
+  (2) MIX_ROWS_SPV msg j=0..2 (blocks[2], blocks[1], msg query -> dpost[t*2304]). The dump's dpost is the
+  msg output (last writer), not the conv.
+- The msg query is a 4-row buffer read at row 0 with n_queries=1; the m=1 record_ctrl_v does the same, so
+  it is the reference convention, not an m=4 bug. No captured input differs (do_/dattn/dnorm/dq/dk/dv
+  bit-equal); dpost row1 = 8.069e-1 (m=2) / 7.612e-1 (m=4).
+- Remaining class: ordering (msg writes dpost; pair/apply/down_msg and the dump read it in the same
+  visit). Stop per the rule.
