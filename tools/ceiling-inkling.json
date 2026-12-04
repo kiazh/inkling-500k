@@ -1,0 +1,8 @@
+{"bandwidth_gbs": 315, "peak_tflops": 11, "mfu": 0.5,
+ "dense_gb": 2.812, "experts_gb": 4.95, "top_k": 6, "n_experts": 128,
+ "lm_head_gb": 0.246, "active_params_b": 5.4,
+ "attn_layers": 8, "attn_heads": 24, "head_dim": 128,
+ "kv_bytes_per_token": 10240,
+ "draft_layer_gb": 0.05, "draft_head_gb": 0.05,
+ "spec": [{"drafts": 0, "accept": 1.0}, {"drafts": 1, "accept": 1.508}, {"drafts": 3, "accept": 1.97}],
+ "contexts": [16384, 131072, 499995], "concurrency": [1, 2]}
