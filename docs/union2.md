@@ -548,3 +548,33 @@ dump row 1-3 reading is a capture artefact and the pass-1 row-2 flip is the
 within-pass history for row 2 (the `hist.capture` rows 3..6 / repair path), to
 be compared at row 2 with the `kvk/kvv` capture enabled for layer 11 rather
 than only layer 0.
+
+---
+
+## 12. The correctness oracle: the history repair is not the cause; sequential fallback measured (2026-12-04 00:05)
+
+**Oracle.** The check loop already replays the four candidate tokens as four
+separate m=1 forwards on the same KV (phase E, `ref_dump`), which is exact by
+construction. `INKLING_HIST_ORACLE=1` makes that oracle the spec's history: it
+skips the restore after phase E and the post-pass repair, so the m=4 pass
+starts from the sequential replay's own final `hist_*` state. If the repair
+were wrong, this would remove the divergence.
+
+Result [M, `oracle-exact64.log`]: **21 row + 15 emit = 36 mismatches at 64
+tokens**, first still **pass 1 row 3 (153006 vs 152578)**. The history repair
+is therefore **not** the cause: the m=4 pass diverges even when fed the
+sequential replay's exact pre-pass history. The defect is inside the m=4 pass
+(per-row compute), not the capture/repair handoff.
+
+**Fallback, exact by construction.** Four sequential m=1 forwards per pass.
+Measured on srv30, bank 4.5, this binary [M, `fallback-decode4.log`]:
+**p50 134 ms/token**, 4 tokens in 0.41 s = 7.37 tok/s. A 4-row sequential
+verify pass is 4 x 134 = **536 ms p50 [P]**; at the drafter's 2.5435
+acceptance that is **4.7 tok/s [A]** (6.2 if the 0.41 s wall is used
+instead of the p50 sum). It is slower than plain m=1 decode (7.5 tok/s), so
+it is the correctness baseline that validates the drafter end-to-end, not a
+speed path.
+
+State: 0/256 is not reached. The m=4 exact path remains open with a cleaner
+statement: the history handoff is exonerated by the oracle; the first flip is
+inside the four-row pass at pass 1.

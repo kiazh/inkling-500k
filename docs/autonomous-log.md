@@ -8614,3 +8614,14 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   default is 76 at 329.9 ms / 2,504.
 - Next: re-dump with INKLING_CONV_ROW=1; if visit-11 dpost does not move, compare row 2's within-pass
   history (capture rows 3..6 / repair) with kvk/kvv enabled for layer 11, not only layer 0.
+## union2 oracle: history repair exonerated; sequential 4-row verify measured as the fallback [M]
+
+- Oracle: check-mode phase E already replays the 4 candidate tokens as 4 separate m=1 forwards (exact
+  by construction). `INKLING_HIST_ORACLE=1` feeds the spec pass the sequential replay's final hist and
+  skips restore/repair. Result: 64-token gate **21 row + 15 emit = 36 mismatches**, first still pass 1
+  row 3 -> the repair is not the cause; the m=4 pass diverges with exact history.
+- Fallback (exact by construction, 4 sequential m=1 forwards/pass): p50 **134 ms/token**, 4 tokens in
+  0.41 s = 7.37 tok/s. Pass p50 = 4x134 = **536 ms [P]**; at 2.5435 acceptance = **4.7 tok/s [A]**
+  (6.2 on the 0.41 s wall). Slower than plain m=1 (7.5 tok/s); use it to validate the drafter, not for speed.
+- 0/256 not reached. Next: bisect inside the m=4 pass with the oracle history (row 2/3 first flip), since
+  the handoff is exonerated.

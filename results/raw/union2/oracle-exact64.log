@@ -1,0 +1,166 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1009.53 MB in 1096 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 3.2 s, allocated 4.35 GB
+  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.55 GB, 2 s
+  bank: 8 / 24 layers, host store 1.13 GB, 4 s
+  bank: 12 / 24 layers, host store 1.96 GB, 5 s
+  bank: 16 / 24 layers, host store 2.65 GB, 7 s
+  bank: 20 / 24 layers, host store 3.92 GB, 9 s
+  bank: 24 / 24 layers, host store 4.95 GB, 11 s
+  bank ready: 4.95 GB host store written, 11 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 13.9 s, allocated 13.86 GB
+  residency: h2d total 3615.42 MB in 1392 calls; device-local 8.64 GB; host-visible 5.22 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500317, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.7 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  spec union: 24/24 layers covered (dn ty 42: 17, nvfp4: 7); gu ty [19, 19, 19, 19, 19, 16, 19, 16, 16, 17, 17, 17, 16, 16, 16, 17, 22, 17, 16, 22, 22, 22, 17, 22]
+  spec attention: split-K rows4 partials 48.9 MB (245 chunks)
+  spec two-pass4: scores 192.1 MB, spart 1.5 MB, vpart 3.0 MB
+  spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
+  spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 0.1 s
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+  spec: question prefill 23 tok in 3.22 s, start pos 500018, x0 371
+  pass 0 pos 500018 x0 371 check
+  SPEC MISMATCH pass 1 row 3: m=4 argmax 153006 vs m=1 152578 (pos 500021)
+  spec logits pass 1 row 0: vs m=1 max_abs 1.256e1 cos 0.885892173; vs row0 max_abs 0.000e0
+  spec logits pass 1 row 1: vs m=1 max_abs 9.087e0 cos 0.956320847; vs row0 max_abs 1.801e1
+  spec logits pass 1 row 2: vs m=1 max_abs 1.412e1 cos 0.957652435; vs row0 max_abs 2.087e1
+  spec logits pass 1 row 3: vs m=1 max_abs 9.519e0 cos 0.978166593; vs row0 max_abs 2.480e1
+  SPEC EMIT MISMATCH pass 1: emitted[3] 153006 vs greedy 152578 at pos 500021
+  pass 1 pos 500022 x0 153006 check
+  SPEC MISMATCH pass 2 row 1: m=4 argmax 149880 vs m=1 152578 (pos 500023)
+  spec logits pass 2 row 0: vs m=1 max_abs 8.378e0 cos 0.983733515; vs row0 max_abs 0.000e0
+  spec logits pass 2 row 1: vs m=1 max_abs 7.027e0 cos 0.973071450; vs row0 max_abs 1.750e1
+  spec logits pass 2 row 2: vs m=1 max_abs 1.334e1 cos 0.849572883; vs row0 max_abs 2.793e1
+  spec logits pass 2 row 3: vs m=1 max_abs 1.048e1 cos 0.910198984; vs row0 max_abs 2.249e1
+  SPEC EMIT MISMATCH pass 2: emitted[1] 149880 vs greedy 152578 at pos 500023
+  pass 2 pos 500024 x0 149880 check
+  SPEC MISMATCH pass 3 row 0: m=4 argmax 186501 vs m=1 188541 (pos 500024)
+  SPEC MISMATCH pass 3 row 2: m=4 argmax 149917 vs m=1 152578 (pos 500026)
+  SPEC MISMATCH pass 3 row 3: m=4 argmax 149884 vs m=1 149880 (pos 500027)
+  spec logits pass 3 row 0: vs m=1 max_abs 1.442e1 cos 0.922418536; vs row0 max_abs 0.000e0
+  spec logits pass 3 row 1: vs m=1 max_abs 1.377e1 cos 0.934139260; vs row0 max_abs 1.584e1
+  spec logits pass 3 row 2: vs m=1 max_abs 1.883e1 cos 0.973648805; vs row0 max_abs 2.343e1
+  spec logits pass 3 row 3: vs m=1 max_abs 1.155e1 cos 0.878889741; vs row0 max_abs 1.692e1
+  SPEC EMIT MISMATCH pass 3: emitted[0] 186501 vs greedy 188541 at pos 500024
+  pass 3 pos 500025 x0 186501 check
+  SPEC MISMATCH pass 4 row 0: m=4 argmax 220 vs m=1 186501 (pos 500025)
+  SPEC MISMATCH pass 4 row 3: m=4 argmax 13 vs m=1 6 (pos 500028)
+  spec logits pass 4 row 0: vs m=1 max_abs 1.109e1 cos 0.910420295; vs row0 max_abs 0.000e0
+  spec logits pass 4 row 1: vs m=1 max_abs 1.426e1 cos 0.776642840; vs row0 max_abs 1.455e1
+  spec logits pass 4 row 2: vs m=1 max_abs 1.942e1 cos 0.787986654; vs row0 max_abs 3.082e1
+  spec logits pass 4 row 3: vs m=1 max_abs 1.031e1 cos 0.917965151; vs row0 max_abs 1.890e1
+  SPEC EMIT MISMATCH pass 4: emitted[0] 220 vs greedy 186501 at pos 500025
+  pass 4 pos 500026 x0 220 check
+  pass 5 pos 500030 x0 25 check
+  SPEC MISMATCH pass 6 row 1: m=4 argmax 70031 vs m=1 72892 (pos 500031)
+  spec logits pass 6 row 0: vs m=1 max_abs 6.654e0 cos 0.964790963; vs row0 max_abs 0.000e0
+  spec logits pass 6 row 1: vs m=1 max_abs 1.338e1 cos 0.929239039; vs row0 max_abs 2.669e1
+  spec logits pass 6 row 2: vs m=1 max_abs 8.091e0 cos 0.923868546; vs row0 max_abs 2.026e1
+  spec logits pass 6 row 3: vs m=1 max_abs 9.098e0 cos 0.956169121; vs row0 max_abs 1.368e1
+  SPEC EMIT MISMATCH pass 6: emitted[1] 70031 vs greedy 72892 at pos 500031
+  pass 6 pos 500032 x0 70031 check
+  pass 7 pos 500036 x0 72892 check
+  SPEC MISMATCH pass 8 row 0: m=4 argmax 15 vs m=1 17 (pos 500036)
+  spec logits pass 8 row 0: vs m=1 max_abs 7.217e0 cos 0.956625989; vs row0 max_abs 0.000e0
+  spec logits pass 8 row 1: vs m=1 max_abs 9.280e0 cos 0.958059496; vs row0 max_abs 1.639e1
+  spec logits pass 8 row 2: vs m=1 max_abs 7.801e0 cos 0.948637227; vs row0 max_abs 2.158e1
+  spec logits pass 8 row 3: vs m=1 max_abs 1.176e1 cos 0.967582915; vs row0 max_abs 2.541e1
+  SPEC EMIT MISMATCH pass 8: emitted[0] 15 vs greedy 17 at pos 500036
+  pass 8 pos 500037 x0 15 check
+  pass 9 pos 500041 x0 151089 check
+  SPEC MISMATCH pass 10 row 0: m=4 argmax 149878 vs m=1 152578 (pos 500041)
+  SPEC MISMATCH pass 10 row 2: m=4 argmax 196956 vs m=1 188541 (pos 500043)
+  spec logits pass 10 row 0: vs m=1 max_abs 1.255e1 cos 0.940523305; vs row0 max_abs 0.000e0
+  spec logits pass 10 row 1: vs m=1 max_abs 9.603e0 cos 0.884811728; vs row0 max_abs 1.863e1
+  spec logits pass 10 row 2: vs m=1 max_abs 1.108e1 cos 0.933765377; vs row0 max_abs 2.014e1
+  spec logits pass 10 row 3: vs m=1 max_abs 1.166e1 cos 0.882133926; vs row0 max_abs 1.592e1
+  SPEC EMIT MISMATCH pass 10: emitted[0] 149878 vs greedy 152578 at pos 500041
+  pass 10 pos 500042 x0 149878 check
+  SPEC MISMATCH pass 11 row 1: m=4 argmax 150816 vs m=1 152578 (pos 500043)
+  spec logits pass 11 row 0: vs m=1 max_abs 7.734e0 cos 0.974141738; vs row0 max_abs 0.000e0
+  spec logits pass 11 row 1: vs m=1 max_abs 7.616e0 cos 0.964610539; vs row0 max_abs 1.899e1
+  spec logits pass 11 row 2: vs m=1 max_abs 7.584e0 cos 0.931169495; vs row0 max_abs 2.360e1
+  spec logits pass 11 row 3: vs m=1 max_abs 1.279e1 cos 0.926218423; vs row0 max_abs 2.187e1
+  SPEC EMIT MISMATCH pass 11: emitted[1] 150816 vs greedy 152578 at pos 500043
+  pass 11 pos 500044 x0 150816 check
+  SPEC MISMATCH pass 12 row 0: m=4 argmax 149890 vs m=1 152578 (pos 500044)
+  spec logits pass 12 row 0: vs m=1 max_abs 1.314e1 cos 0.947823084; vs row0 max_abs 0.000e0
+  spec logits pass 12 row 1: vs m=1 max_abs 8.301e0 cos 0.927133792; vs row0 max_abs 1.904e1
+  spec logits pass 12 row 2: vs m=1 max_abs 8.989e0 cos 0.971003294; vs row0 max_abs 1.852e1
+  spec logits pass 12 row 3: vs m=1 max_abs 9.787e0 cos 0.937000946; vs row0 max_abs 1.714e1
+  SPEC EMIT MISMATCH pass 12: emitted[0] 149890 vs greedy 152578 at pos 500044
+  pass 12 pos 500045 x0 149890 check
+  pass 13 pos 500049 x0 188541 check
+  SPEC MISMATCH pass 14 row 0: m=4 argmax 149910 vs m=1 11 (pos 500049)
+  SPEC MISMATCH pass 14 row 1: m=4 argmax 149880 vs m=1 152578 (pos 500050)
+  spec logits pass 14 row 0: vs m=1 max_abs 1.340e1 cos 0.931183590; vs row0 max_abs 0.000e0
+  spec logits pass 14 row 1: vs m=1 max_abs 1.127e1 cos 0.941321755; vs row0 max_abs 1.286e1
+  spec logits pass 14 row 2: vs m=1 max_abs 6.904e0 cos 0.958412628; vs row0 max_abs 2.142e1
+  spec logits pass 14 row 3: vs m=1 max_abs 5.569e0 cos 0.958682133; vs row0 max_abs 1.730e1
+  SPEC EMIT MISMATCH pass 14: emitted[0] 149910 vs greedy 11 at pos 500049
+  pass 14 pos 500050 x0 149910 check
+  SPEC MISMATCH pass 15 row 1: m=4 argmax 220 vs m=1 186501 (pos 500051)
+  spec logits pass 15 row 0: vs m=1 max_abs 8.911e0 cos 0.986831648; vs row0 max_abs 0.000e0
+  spec logits pass 15 row 1: vs m=1 max_abs 1.044e1 cos 0.975695431; vs row0 max_abs 1.620e1
+  spec logits pass 15 row 2: vs m=1 max_abs 1.020e1 cos 0.913862789; vs row0 max_abs 2.739e1
+  spec logits pass 15 row 3: vs m=1 max_abs 1.086e1 cos 0.934066681; vs row0 max_abs 3.535e1
+  SPEC EMIT MISMATCH pass 15: emitted[1] 220 vs greedy 186501 at pos 500051
+  pass 15 pos 500052 x0 220 check
+  pass 16 pos 500056 x0 151974 check
+  SPEC MISMATCH pass 17 row 0: m=4 argmax 196980 vs m=1 150180 (pos 500056)
+  spec logits pass 17 row 0: vs m=1 max_abs 8.039e0 cos 0.949248770; vs row0 max_abs 0.000e0
+  spec logits pass 17 row 1: vs m=1 max_abs 1.067e1 cos 0.984022050; vs row0 max_abs 2.273e1
+  spec logits pass 17 row 2: vs m=1 max_abs 1.225e1 cos 0.936145742; vs row0 max_abs 2.938e1
+  spec logits pass 17 row 3: vs m=1 max_abs 7.499e0 cos 0.936031551; vs row0 max_abs 1.482e1
+  SPEC EMIT MISMATCH pass 17: emitted[0] 196980 vs greedy 150180 at pos 500056
+  pass 17 pos 500057 x0 196980 check
+  pass 18 pos 500061 x0 149880 check
+  SPEC MISMATCH pass 19 row 0: m=4 argmax 188541 vs m=1 152578 (pos 500061)
+  SPEC MISMATCH pass 19 row 1: m=4 argmax 30 vs m=1 149880 (pos 500062)
+  spec logits pass 19 row 0: vs m=1 max_abs 1.558e1 cos 0.859270542; vs row0 max_abs 0.000e0
+  spec logits pass 19 row 1: vs m=1 max_abs 9.490e0 cos 0.929123345; vs row0 max_abs 1.855e1
+  spec logits pass 19 row 2: vs m=1 max_abs 1.014e1 cos 0.951252438; vs row0 max_abs 7.805e0
+  spec logits pass 19 row 3: vs m=1 max_abs 1.021e1 cos 0.928212653; vs row0 max_abs 1.591e1
+  SPEC EMIT MISMATCH pass 19: emitted[0] 188541 vs greedy 152578 at pos 500061
+  pass 19 pos 500062 x0 188541 check
+  pass 20 pos 500066 x0 150893 check
+  pass 21 pos 500070 x0 13 check
+  pass 22 pos 500074 x0 25 check
+  SPEC MISMATCH pass 23 row 3: m=4 argmax 196980 vs m=1 152578 (pos 500077)
+  spec logits pass 23 row 0: vs m=1 max_abs 7.958e0 cos 0.951638599; vs row0 max_abs 0.000e0
+  spec logits pass 23 row 1: vs m=1 max_abs 7.769e0 cos 0.978399402; vs row0 max_abs 1.832e1
+  spec logits pass 23 row 2: vs m=1 max_abs 1.397e1 cos 0.973914591; vs row0 max_abs 2.314e1
+  spec logits pass 23 row 3: vs m=1 max_abs 1.034e1 cos 0.930798844; vs row0 max_abs 2.095e1
+  SPEC EMIT MISMATCH pass 23: emitted[3] 196980 vs greedy 152578 at pos 500077
+  pass 23 pos 500078 x0 196980 check
+  SPEC MISMATCH pass 24 row 3: m=4 argmax 1 vs m=1 149910 (pos 500081)
+  spec logits pass 24 row 0: vs m=1 max_abs 1.062e1 cos 0.972962746; vs row0 max_abs 0.000e0
+  spec logits pass 24 row 1: vs m=1 max_abs 6.618e0 cos 0.980262125; vs row0 max_abs 3.817e1
+  spec logits pass 24 row 2: vs m=1 max_abs 8.962e0 cos 0.975520734; vs row0 max_abs 3.849e1
+  spec logits pass 24 row 3: vs m=1 max_abs 1.754e1 cos 0.954980128; vs row0 max_abs 3.975e1
+  SPEC EMIT MISMATCH pass 24: emitted[3] 1 vs greedy 149910 at pos 500081
+== spec check: 24 passes, 64 emitted tokens, 24.00 tok/pass, 1.67 tok/s e2e ==
+  pass GPU submit->idle p50 504.4 ms p95 510.9 ms; record p50 1.9 ms; wall 38.30 s
+  history repair p50 0.00 ms (3 copies/site x 184 sites)
+  last pass commands: dispatch 2888 barrier 2943 copy 2030
+  expert cache/pass: hits 944 misses 9 evictions 7 cold 522.1 MB (21.8 MB/pass)
+  tokens: [150409, 171960, 150180, 153006, 152578, 149880, 186501, 220, 148652, 220, 147207, 25, 220, 70031, 23, 196973, 220, 72892, 15, 13, 149917, 150409, 151089, 149878, 150317, 150816, 149890, 149884, 152578, 149880, 188541, 149910, 186501, 220, 60831, 13, 150860, 151974, 196980, 32053, 153006, 152578, 149880, 188541, 30, 1, 170289, 150893, 150567, 149894, 150816, 13, 170289, 149895, 162944, 25, 149917, 150816, 149884, 196980, 3367, 149880, 188541, 1]
+Error: spec-check: 36 mismatch(es) between the m=4 pass and the m=1 reference
