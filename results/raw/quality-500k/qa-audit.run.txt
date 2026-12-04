@@ -1,0 +1,78 @@
+## 16K fixture at 500K (10 questions)
+
+| id | cat | passage tok (depth; dist to Q) | expected | c30 quote / verdict | srv30 quote / verdict |
+|---|---|---|---|---|---|
+| k01 | named-action | 3993-4083 (0.79%; 495,912) | Anna Pavlovna Scherer | Actually Anna Mikhaylovna was the one who suggested it. [FAIL (c)] | Princess Anna Mik DruDrubet [FAIL (c)] |
+| k02 | named-action | 7609-7745 (1.53%; 492,250) | Prince Hippolyte | Prince HipHippoly hip-hipHip poly HiphipPoly Kuragin [FAIL->PASS (b)] | is not explicitly stated in the passage [FAIL (c)] |
+| k03 | place | 5645-5678 (1.12%; 494,317) | Moscow | So the answer is Moscow [PASS] | Anatole Kuragin's house near Moscow [PASS->FAIL (c)] |
+| k04 | place | 4558-4604 (0.90%; 495,391) | Petersburg | takes place in Petersburg [PASS] | house in Petersburg [PASS] |
+| k05 | numeric | 4084-4195 (0.81%; 495,800) | 40,000 rubles | forty thousand rubles a year [PASS] | forty thousand rubles a year [PASS] |
+| k06 | numeric | 15393-15433 (3.07%; 484,562) | twenty |  [FAIL] | around age twenty [PASS] |
+| k07 | relationship | 5589-5792 (1.11%; 494,203) | Pierre Bezukhov | Count Pierre BesBesBezuk [PASS] | the emigrant Pierre Besouff [PASS] |
+| k08 | relationship | 8724-8998 (1.76%; 490,997) | Lise (the little princess) | Princess Mary is the only plausible wife [PASS->FAIL (b+)] | only listed wife in the text is **Natasha [FAIL (c)] |
+| k09 | named-action | 2971-8219 (0.59%; 491,776) | the Vicomte de Mortemart | The vicomte (Mor Mortem [PASS] | The Vicomte said the duc [PASS] |
+| k10 | summary | 15072-15854 (3.00%; 484,141) | Andrew asks Pierre about his career choice; Pierre has not decided. Pierre criticizes the war against Napoleon, and Andrew says he is going because the life he is leading here does not suit him. |  [FAIL] |  [FAIL] |
+
+## 500K fixture, 20Q (srv30)
+
+| id | cat | passage tok (depth; dist to Q) | expected | model quote | machine -> adj |
+|---|---|---|---|---|---|
+| n01 | named-action | 213343 (42.32%; 286,652) | Nikolai (Nicholas) Rostov | NesNesvitski agreed to do for DoLokhov | PASS->FAIL (b+) |
+| n02 | named-action | 499806 (99.96%; 189) | Mademoiselle Bourienne | Mademoiselle Bourienne in black dress | PASS |
+| n03 | named-action | 200300 (39.78%; 299,695) | Princess Mary | Prin Princess Mary | PASS |
+| n04 | named-action | 344822 (68.78%; 155,173) | Daniel | no one actually managed to capture or kill Old Wolf | FAIL (c) |
+| n05 | named-action | 405861 (80.77%; 94,134) | Marya Dmitrievna (Akhrosimova) | Mary Anna MikHay hay loving mik HayloMikhaylovna DruDrubetskaya | FAIL (c) |
+| p01 | place | 213662 (42.38%; 286,333) | Sokolniki (forest) | near Otradnoe | FAIL (c) |
+| p02 | place | 22655 (4.50%; 477,340) | Povarskaya Street | Konyusheny Street | FAIL (c) |
+| p03 | place | 287414 (57.06%; 212,581) | Otradnoe | in Moscow and OtradOTradnoe | FAIL (c) |
+| p04 | place | 58130 (11.47%; 441,865) | Bald Hills | Bo Gu Charov | FAIL (c) |
+| p05 | place | 236497 (46.83%; 263,498) | Torzhok | I can summarize it as follows | FAIL (c) |
+| num01 | numeric | 22724 (4.52%; 477,271) | twelve | He had daughters VerVera (eldest eldest) | FAIL (c) |
+| num02 | numeric | 308129 (61.43%; 191,866) | sixteen | verify a precise date from this passage alone | FAIL (c) |
+| num03 | numeric | 223676 (44.36%; 276,319) | three | verify a precise day count | FAIL (c) |
+| num04 | numeric | 232183 (46.02%; 267,812) | 43,000 rubles | The text does not state a specific sum | FAIL (c) |
+| r01 | relationship | 28042 (5.56%; 471,953) | Vera | Princess VerVera was the elder | FAIL->PASS (b) |
+| r02 | relationship | 25710 (5.10%; 474,285) | She was the count's niece (Natasha's cousin). | it is not spelled out explicitly as a legal marriage | FAIL (c) |
+| r03 | relationship | 3564 (0.71%; 496,431) | Anatole | the Anatole, your younger son | PASS |
+| s01 | summary | 191134 (37.93%; 308,861) | Andrew seizes the standard and leads the battalion forward; he is hit and falls, sees the lofty sky, and Napoleon later looks down at him. | Prince Andrew bolBolbol BolAndrew is in the middle of battle | FAIL (c) |
+| s02 | summary | 213279 (42.31%; 286,716) | Pierre challenges Dolokhov after an insult and suspicion of Helene's guilt; they fight with pistols at Sokolniki, and Pierre wounds Dolokhov. | The immediate cause was his wife's suspected guilt | FAIL (c) |
+| s03 | summary | 384789 (76.65%; 115,206) | Natasha meets Anatole at the opera; he sends her a letter and they plan to elope, but Marya Dmitrievna stops it and Anatole is already married. | They first become intimate in Peters Petersburg/Moscow society | FAIL (c) |
+
+## Scores
+
+- c30: machine 6/10, adjudicated 6/10
+- srv30: machine 6/10, adjudicated 5/10
+- srv30_20q: machine 4/20, adjudicated 4/20
+- q16d3: machine 0/0, adjudicated 0/0
+- q16d2: machine 0/0, adjudicated 0/0
+- c7: machine 0/0, adjudicated 0/0
+- q16d3_now: machine 0/0, adjudicated 0/0
+- q16d3_hi: machine 0/0, adjudicated 0/0
+- q16d5_s1: machine 0/0, adjudicated 0/0
+- q16d5_s2: machine 0/0, adjudicated 0/0
+- q16d5_s3: machine 0/0, adjudicated 0/0
+
+## Same fixture, every stored cell
+
+| cell | score | failed |
+|---|---:|---|
+| q16d3 | 10/10 |  |
+| q16d3_now | 6/10 | k02,k07,k08,k10 |
+| q16d3_hi | 8/10 | k02,k10 |
+| q16d5_s1 | 7/10 | k02,k07,k10 |
+| q16d5_s2 | 6/10 | k01,k06,k08,k10 |
+| q16d5_s3 | 7/10 | k02,k08,k10 |
+| q16d2 | 5/10 | k02,k05,k06,k07,k10 |
+| c7 | 9/10 | k10 |
+| c30 | 6/10 | k01,k02,k06,k10 |
+| srv30 | 6/10 | k01,k02,k08,k10 |
+| srv30_20q | 4/20 | n04,n05,p01,p02,p03,p04,p05,num01,num02,num03,num04,r01,r02,s01,s02,s03 |
+
+## Truncation (end_pos == ctx + question + generated)
+
+- 70 question footers; 0 exceed max_keys
+- c30: max_keys 500386, ctx 499995, end_pos range 500342-500354, generated range 320-320
+- srv30: max_keys 500386, ctx 499995, end_pos range 500342-500354, generated range 320-320
+- srv30_20q: max_keys 500390, ctx 499995, end_pos range 500343-500358, generated range 320-320
+
+json -> C:\Users\kiash\inkling-500k\results\raw\quality-500k\qa-audit.json
