@@ -1030,3 +1030,22 @@ the composed number is **33-38 tok/s** [A]. So:
 token already implies ~21 tok/s on m=1; a 3.21-acceptance verify at ~3-4x fewer bytes is the
 plausible 50 cell.
 
+
+## m=2 also fails: the bug is a row-1 index, not the tile (2026-12-04 00:45)
+
+SPEC_ROWS=2, union off (its shaders hardcode the 4-row stride): **16K 9 row mismatches, first pass 2
+row 0, p50 155.5 ms; 500K 39 mismatches, first pass 2 row 1 (153006 vs 152578), p50 239.3 ms** [M].
+First divergent buffer at row 1: **visit 11, layer 11, dpost row 1 = 8.069e-1** - the same buffer,
+layer and row as m=4 (7.612e-1). So the defect is **row-1 indexing**, independent of tile width, of
+the union, and of the history handoff (oracle-exonerated) [M/A].
+
+m=2 is not a speed path even if exact: A2 = 1+0.70+0.52 = 2.22, 239.3+20.8 ms -> **8.5 tok/s** vs the
+composed m=1 **15.8** [A].
+
+Exactness status: **0/256 never reached.** default 76 / 329.9 ms; TP4W+conv-row 37 / 522.8; oracle 36;
+m=2 39. The verify path cannot ship until the row-1 index is fixed.
+
+Acceptance status: A(8)=3.21 (gate 4.2 RED); perfect slot 0 = 4.17. The 500K@50 route that remains:
+bytes 9.5 GB (K9+V40) + pass at 150 GB/s (63 ms) + A 3.5 (later-slot head) + draft 7 ms = **50 [A]**.
+Every term is close; none is landed, and exactness gates all of them.
+
