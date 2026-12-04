@@ -7958,3 +7958,28 @@ two-pass rerun.
   on the q4-derived cell.
 - The k08/k10 failures are also fast1 failures -> the engine residual is the fast1 mode, not the K
   map. Next: K9 in mode 2 (the q4 10/10 path); the V40/exact attention-output decoder for 5.501.
+## union2 GPU gates: union bit-exact, pass 297.6 ms / 2,504 dispatch, 256 gate fails at pass 1 [M]
+
+- The expert union is **bit-exact**: `--spec-check 1 --expert-union-diff` = **0/48 visits x 4 rows,
+  worst 0.000e0** after replacing the `dmoe` snapshot/fill NaN race with a barrier. The earlier 39/48
+  `max_abs inf` was the harness (copy vs fill with no barrier), not the R4 kernels; `u_dn` was finite.
+- **G-U4, same binary/bank:** union **297.6 ms p50 / 2,504 dispatch / 1,747 barrier / 966 copy**;
+  per-row **298.9 ms / 3,560 / 2,995 / 1,878**. The union removes 1,056 dispatch and 1,248 barriers
+  for **-1.3 ms (0.4%)**. Cold traffic is 5.1 MB/pass in both arms, so the 1.76 GB/pass byte saving
+  does not appear in a warm 64-pass run. 150 ms fails 2.0x; 52 ms fails 5.7x.
+- **256 gate fails:** 77 passes, 256 emitted, **76 mismatches (44 row + 32 emit)**, first at pass 1
+  row 3 (153006 vs 152578). Pass 0 is 0/4. `--spec-stage` on pass 1: `dattn/3` 2.86e-6 at visit 0;
+  first >1e-5 is **visit 4 L4 `prev` row 3 = 3.052e-5**. Mismatch counts vary 76/77/92 across runs ->
+  the pass is not deterministic yet; next is barrier discipline on history snapshot/capture/repair.
+- **Layer 5 A/B = 0.000e0 cos 1.0 nz 3072** (both passes) -> Tp4 global is exact. Layer 0 A/B is
+  6.199e-6 but its reference is `attn2.win`, the old two-pass kernel, so it is not a post-patch-B
+  measurement.
+- **Capacity:** the 32-slot tail pins 3.21 GB and device-local 9.24 GB; the Tp4 score plane (183 MiB)
+  fails on an idle card. `INKLING_BANK_GB=4.5` (pin 2.61, tail 32, host 4.95) runs; one bank build
+  still failed at layer 20 under desktop pressure and was retried. The doc's "0.70 GB slack" is
+  bank-budget slack, not device-local slack.
+- **Fixes:** spec path no longer runs the stale c0 16K A/B (1,024-key prefix, slice panic at
+  `load_slot_resized`); that loader now bails with the file name. Raw logs and `gates.ps1` in
+  `results/raw/union2/`; doc section 7 in `docs/union2.md`.
+- Next: barrier the history transfers, re-run `--spec-exact 256`; if `dattn/3` persists with equal
+  `kvk/kvv`, the SWA four-row plane at row 3 is the remaining substitution and patch A is the fix.

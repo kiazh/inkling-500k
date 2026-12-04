@@ -1,11 +1,13 @@
 # union2: the k=4 expert union with a shared-weight R4 GEMV
 
-Status: **implemented and built, not run on the GPU.** Worktree
+Status: **GPU-measured 2026-12-03 19:00-19:50.** Worktree
 `C:\Users\kiash\inkling-500k-wt\union2`, branch `union2`, base `0b14168`.
-The card is held by the 500K prefill + QA/bench/gates chain, so no Vulkan
-binary was launched and no GPU measurement is claimed. Every number below is
-tagged **[M]** measured (raw log or code count), **[P]** projected from a
-measured rate, or **[A]** arithmetic.
+The union is **bit-exact** (0/48 visits, 0/4 rows per visit), its pass is
+**297.6 ms p50 / 2,504 dispatch**, and the 256-position gate **fails** with 76
+mismatches because the pass-1 history handoff is still not exact. Two harness
+defects and one capacity edge were fixed to get this far (§7). Every number
+below is tagged **[M]** measured (raw log or code count), **[P]** projected
+from a measured rate, or **[A]** arithmetic.
 
 Raw artifacts: `results/raw/union2/` (`build4.log`, `build-clean2.log`, `body-check.log`, `shaders.log`,
 `union-bytes.log`, `union-table-check.log`, `gguf-types.log`, `dispatch-count.txt`,
@@ -336,3 +338,93 @@ on branch `union2`; the head commit is named in the final summary.
   mega-kernel (one dispatch per visit/pass) or the 4-row attention tile at the
   m=1 rate; the union is the prerequisite that removes the 4x expert bytes and
   1,056 dispatches.
+
+---
+
+## 7. GPU gates, measured 2026-12-03 (worktree union2)
+
+Run on srv30, ctx 499995, one job at a time. The logs are in
+`results/raw/union2/`; the binary is `target-sub-union2/release/serve-500k.exe`
+(O2, commit with this section). The 32-slot bank does **not** fit the 10 GB card
+at the default budget, so every 500K gate runs with `INKLING_BANK_GB=4.5`
+(pin 2.61 GB, tail 32 slots/layer, host store 4.95 GB); both arms of the A/B use
+the same setting.
+
+### 7.1 The four gates
+
+| gate | command | result |
+|---|---|---|
+| G-U2 exactness | `--spec-check 1 --expert-union-diff` | **48/48 visits x 4 rows, 0 differ, worst 0.000e0 -> PASS** [M, `g-u2-uniondiff.log`] |
+| G1 256 positions | `--spec-exact 256` | **FAIL: 77 passes, 256 emitted, 76 mismatches (44 row + 32 emit)** [M, `g1-spec-exact-256.log`] |
+| G-U4 union | `--spec-check 64` | **p50 297.6 ms** p95 298.5; **dispatch 2,504** barrier 1,747 copy 966 [M, `g-u4-pass-union.log`] |
+| G-U4 per-row | `--spec-check 64 --expert-union-off` | **p50 298.9 ms** p95 299.8; **dispatch 3,560** barrier 2,995 copy 1,878 [M, `g-u4-pass-perrow.log`] |
+| delta | same binary/bank/seed | **-1,056 dispatch, -1,248 barrier, -912 copy, -1.3 ms (0.4%)** [M/A] |
+| layer 5 A/B | `INKLING_SPEC_ATTN_AB=5 --spec-check 2` | **0.000e0 cos 1.000000000 nz 3072** on passes 0 and 1 -> Tp4 exact [M, `g2-ab-layer5.log`] |
+| layer 0 A/B | `INKLING_SPEC_ATTN_AB=0 --spec-check 2` | 6.199e-6 / 6.676e-6 cos 1.000000000 nz 3072 [M, `g2-ab-layer0.log`] |
+
+The layer-0 A/B is **not** the pass reference: the harness dispatches
+`attn2.win` (the old two-pass window kernel) as the SWA reference, so the
+6.2e-6 is the documented reassociation between the two kernels, not a
+post-patch-B comparison. The pass itself runs `attn_window` on both sides
+(patch B), so the useful statement is layer 5 = 0.000e0: the global four-query
+two-pass Tp4 is bit-exact on the real 500K cache.
+
+### 7.2 Why the 256 gate fails
+
+- Pass 0: **0 mismatches, all four rows** [M]. The union, the SWA path, the
+  global Tp4 and the q4 append are exact *within* pass 0.
+- First mismatch: **pass 1 row 3, pos 500021, m=4 153006 vs m=1 152578** [M].
+  Every later count is the cascade after this one flip.
+- `--spec-exact 2 --spec-stage`: at pass 1 visit 0, rows 0-2 are 0.00e0 and
+  **`dattn/3` = 2.86e-6**; the first >1e-5 is **visit 4 (layer 4) `prev`
+  row 3 = 3.052e-5** [M, `g1-stage-pass1.log`].
+- The mismatch count moves between runs (76 at 256 positions; 77/92 at 64
+  passes) -> the pass is **not deterministic yet**. The diff-harness race in
+  §7.3 is the same class of defect (a transfer ordered against a later
+  compute), so the next target is the history snapshot/capture/restore
+  ordering, then the per-row KV dump at pass 1 visit 0.
+
+The next method is stated before the run: add a barrier after every
+history `cmd_copy` (snapshot, capture, repair) and after every dmoe/dfn
+transfer, re-run `--spec-exact 256`; if `dattn/3` persists with identical
+`kvk/kvv`, the SWA four-row plane at row 3 is the remaining substitution and
+patch A (`Tp4w`, row-aligned planes) is the exactness fix.
+
+### 7.3 Fixes landed to reach the gate
+
+1. **The stale c0 A/B no longer runs in a spec pass** (`serve-500k.rs`,
+   attention A/B guard): `--spec-check` used to fall into
+   `== attention A/B on the real 16K c0 checkpoint ==`, and c0 is a 1,024-key
+   prefix, so `load_any("c0", 16384)` read past its 1,390,592 B payload and
+   panicked (range end 1,966,080). The spec path now skips that diagnostic and
+   the A/B itself probes c0's real key count, printing a skip instead.
+2. **`load_slot_resized` bails instead of panicking** when
+   `n_keys > old_max` (source stride), so a short checkpoint names the file.
+3. **The union diff no longer races the NaN fill**: the snapshot copy of
+   `dmoe` and the `cmd_fill(0x7FC00000)` that follows it had no barrier
+   between them; the fill could land first, so 36-40/48 visits read as
+   `max_abs inf` while `u_dn` was finite. A barrier after the snapshot copy
+   makes the gate **0/48, 0.000e0**.
+4. **Capacity**: the 32-slot tail raises the pin plan 2.86 -> 3.21 GB and
+   device-local to 9.24 GB; the Tp4 score plane (183 MiB = 4 x 24 x 500,321 x
+   4 B) then fails on an otherwise idle card (in use 13.91 GB). The 4.5 GB
+   budget pins 2.61 GB - the 26-slot pin size - and runs. Even then one bank
+   build failed at layer 20 on a 129 MiB allocation under desktop pressure;
+   the gates retry. The "0.70 GB slack" of §2 is bank-budget slack, not
+   device-local slack: the union bank and the spec planes together do not fit
+   at the default pin.
+
+### 7.4 What the pass time says
+
+The union removes exactly the command counts of §3 (**-1,056 dispatch,
+-1,248 barrier, -912 copy** [M]) and **1.3 ms** of wall time. The 1.76 GB/pass
+byte saving is not visible in this run because the 64-pass bank is warm: cold
+traffic is **5.1 MB/pass in both arms** [M], so the expert term is already a
+device read, not a PCIe read. The pass is bound by attention + dense + control,
+not by the expert schedule. The 150 ms gate fails by 2.0x and the 52 ms target
+by 5.7x; the next 50-path levers remain the control block (1,024 dispatch) and
+the attention term, not the union.
+
+Raw: `g1-spec-exact-256.log`, `g1-stage-pass1.log`, `g-u2-uniondiff.log`,
+`g-u4-pass-union.log`, `g-u4-pass-perrow.log`, `g2-ab-layer0.log`,
+`g2-ab-layer5.log`, `build-final.log`, `debug-bank47.log`, `gates.ps1`.
