@@ -1,64 +1,108 @@
-param(
-    [Parameter(Mandatory = $true)][int]$ServerPid,
-    [Parameter(Mandatory = $true)][string]$LogPath,
-    [double]$StallMinutes = 5,
-    [double]$DeadlineMinutes = 0,
-    [int]$PagefileGrowthMiB = 512,
-    [int]$PollSeconds = 10,
-    [string]$ProgressPattern = 'prompt processing|n_gen =|eval time|prompt eval time|slot print_timing|model loaded|loading model'
-)
+# Crash watchdog. Detached, loops forever, logs to results/raw/watchdog.log.
+# Rules (act, don't just report):
+#   1. >1 GPU model process  -> keep the one the lock names, kill the rest.
+#   2. free RAM < 1.5 GB     -> kill GPU processes that do not own the lock.
+#   3. free RAM < 0.7 GB     -> kill all GPU model processes (emergency).
+#   4. stale lock            -> remove it (age > 20 min or pid gone).
+#   5. new harness errors    -> copy the line into the watchdog log.
+# Heartbeat every 5 minutes when nothing happens.
+param([int]$EverySeconds = 15, [string]$Root = "C:\Users\kiash\inkling-500k")
+$ErrorActionPreference = 'Continue'
+$log = Join-Path $Root 'results\raw\watchdog.log'
+$lock = Join-Path $Root 'results\raw\gpu.lock'
+$oclog = "$env:USERPROFILE\.local\share\opencode\log\opencode.log"
+New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+if ((Test-Path $log) -and ((Get-Item $log).Length -gt 5MB)) { Move-Item $log "$log.1" -Force }
+$state = @{ lastOcPos = 0; lastBeat = Get-Date; kills = 0 }
 
-$ErrorActionPreference = 'SilentlyContinue'
-$started = Get-Date
-$pf0 = (Get-CimInstance Win32_PageFileUsage).CurrentUsage
-$lastProgress = $started
-$lastProgressLine = ''
-$reason = ''
-
-while ($true) {
-    if (-not (Get-Process -Id $ServerPid)) {
-        $reason = 'server_exited'
-        break
-    }
-
-    if (Test-Path $LogPath) {
-        $tail = Get-Content -Path $LogPath -Tail 500 -ErrorAction SilentlyContinue
-        $match = $tail | Where-Object { $_ -match $ProgressPattern } | Select-Object -Last 1
-        if ($match -and $match -ne $lastProgressLine) {
-            $lastProgress = Get-Date
-            $lastProgressLine = $match.Trim()
-        }
-    }
-
-    $pf = (Get-CimInstance Win32_PageFileUsage).CurrentUsage
-    $growth = $pf - $pf0
-    if ($growth -gt $PagefileGrowthMiB) {
-        $reason = "pagefile_growth_mib=$growth"
-        break
-    }
-
-    $elapsed = ((Get-Date) - $started).TotalMinutes
-    if ($DeadlineMinutes -gt 0 -and $elapsed -gt $DeadlineMinutes) {
-        $reason = "deadline_minutes=$([math]::Round($elapsed,2))"
-        break
-    }
-
-    $stall = ((Get-Date) - $lastProgress).TotalMinutes
-    if ($stall -gt $StallMinutes) {
-        $reason = "stall_minutes=$([math]::Round($stall,2))"
-        break
-    }
-
-    Start-Sleep -Seconds $PollSeconds
+function Say($m) { "$(Get-Date -Format 'HH:mm:ss') $m" | Out-File $log -Append -Encoding utf8 }
+function GpuProcs {
+  Get-Process -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProcessName -match 'serve-500k|prefill-chain|ffn-r4-bench|mtp-accept' }
+}
+function LockOwner {
+  if (-not (Test-Path $lock)) { return $null }
+  try { Get-Content $lock -Raw | ConvertFrom-Json } catch { return $null }
+}
+function FreeGB {
+  (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
 }
 
-$payload = @(
-    "reason=$reason",
-    "at=$((Get-Date).ToString('o'))",
-    "elapsed_minutes=$([math]::Round(((Get-Date) - $started).TotalMinutes,2))",
-    "last_progress=$lastProgressLine"
-) -join "`n"
-$payload | Set-Content -Path (Join-Path (Split-Path $LogPath) 'watchdog.txt')
-if ($reason -ne 'server_exited') {
-    Stop-Process -Id $ServerPid -Force
+Say "watchdog start pid=$PID every=${EverySeconds}s"
+while ($true) {
+  try {
+    $free = FreeGB
+    $procs = @(GpuProcs)
+    $l = LockOwner
+    $ownerPid = if ($l) { [int]$l.pid } else { 0 }
+    $lockValid = $false
+    if ($l) {
+      $age = ((Get-Date) - [datetime]$l.at).TotalMinutes
+      $alive = [bool](Get-Process -Id $ownerPid -ErrorAction SilentlyContinue)
+      $lockValid = ($age -le 20) -and $alive
+      if (-not $lockValid) { Remove-Item $lock -Force -ErrorAction SilentlyContinue; Say "lock cleared owner=$($l.owner) pid=$ownerPid age=$([math]::Round($age,1))m alive=$alive" }
+    }
+
+    # 1. duplicate model processes
+    if ($procs.Count -gt 1) {
+      $keep = if ($lockValid) { $ownerPid } else { ($procs | Sort-Object StartTime | Select-Object -First 1).Id }
+      foreach ($p in $procs) {
+        if ($p.Id -ne $keep) {
+          Say "dup $($p.ProcessName):$($p.Id) ($([math]::Round($p.WorkingSet64/1GB,2)) GB) free=$([math]::Round($free,1)) -> kill, keep $keep"
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          $state.kills++
+        }
+      }
+      Start-Sleep -Seconds 2
+      $free = FreeGB
+    }
+
+    # 2/3. RAM pressure
+    if ($free -lt 1.5) {
+      if ($free -lt 0.7) {
+        foreach ($p in @(GpuProcs)) {
+          Say "EMERGENCY free=$([math]::Round($free,2)) GB -> kill $($p.ProcessName):$($p.Id)"
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          $state.kills++
+        }
+        Remove-Item $lock -Force -ErrorAction SilentlyContinue
+      } else {
+        foreach ($p in @(GpuProcs)) {
+          if ($p.Id -ne $ownerPid) {
+            Say "LOWRAM free=$([math]::Round($free,2)) GB -> kill non-owner $($p.ProcessName):$($p.Id)"
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            $state.kills++
+          }
+        }
+      }
+    }
+
+    # 5. new harness errors
+    if (Test-Path $oclog) {
+      $f = Get-Item $oclog
+      if ($f.Length -lt $state.lastOcPos) { $state.lastOcPos = 0 }
+      if ($f.Length -gt $state.lastOcPos) {
+        $fs = [System.IO.File]::Open($oclog, 'Open', 'Read', 'ReadWrite')
+        try {
+          $fs.Seek($state.lastOcPos, 'Begin') | Out-Null
+          $sr = New-Object System.IO.StreamReader($fs)
+          $new = $sr.ReadToEnd()
+          $state.lastOcPos = $fs.Position
+        } finally { $fs.Dispose() }
+        foreach ($line in ($new -split "`n")) {
+          if ($line -match 'level=ERROR|uncaught exception|Failed to drain') {
+            Say ("harness: " + $line.Substring(0, [Math]::Min(220, $line.Length)))
+          }
+        }
+      }
+    }
+
+    if (((Get-Date) - $state.lastBeat).TotalMinutes -ge 5) {
+      Say "beat free=$([math]::Round((FreeGB),1)) GB procs=$($procs.Count) lock=$(if($lockValid){$l.owner}else{'none'}) kills=$($state.kills)"
+      $state.lastBeat = Get-Date
+    }
+  } catch {
+    Say "watchdog error: $($_.Exception.Message)"
+  }
+  Start-Sleep -Seconds $EverySeconds
 }
