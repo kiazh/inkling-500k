@@ -360,3 +360,91 @@ The measured requirement is **57 B for K (3.56 bits/dim effective)**: the 97.26 
 perpendicular reduced *without* coarsening the top-32 - e.g. a Palu-style low-rank latent
 on the residual covariance at the same bytes, or a 2-bit second plane on the next 32 dims
 at a 35 B base (untested; the measured slope is ~1.7 p99 per 3 B).
+
+## 12. The exact attention-output V decoder: clean split, corrected key map — 6.402/21.02/39.86 at 112.06 B
+
+Written 2026-12-03, CPU only. Harness: `scripts/kwriter_probe.py --stage dec --arm v`
+(module `scripts/decv_probe.py`); packing round trip: `scripts/decv_pack.py`.
+Raw: `results/raw/decv/decv_run.log`, `decv.csv`, `extra/decv.csv`, `decv_pack.log`,
+`decv_partial.npz`, `v40clean-16k-l5.npz`. All values `[M]` unless labelled.
+
+### 12.1 Two corrections that change the earlier numbers
+
+**(a) The engine q4 rows are key-shifted by +14 against the dump.** Nearest-neighbour
+over 64 file rows finds file row t = dump row t+14 with 100% agreement (the engine prompt
+drops 14 tokens after position 0). The same q4 K rows measured against the dump without
+that map give K-only 64.700% / joint 32.722%; with the map they give **5.222%** K-only and
+**8.687%** joint (80 B K + 80 B V). The 32.722 in `docs/k9-apply.md` §4 and the 40.549
+K9C2 joint were both measured on the shifted source; they are alignment artifacts, not V
+quality [M].
+
+**(b) `probe_eval.py` / `attn_err.py` read the K9 V decoder transposed.** `k9-convert`
+writes `vdec[c*HD+d]` (code channel c, out dim d) and its own `verify_k9` reads
+`vdec[c*HD+d]`; the probe does `u @ vdec[h].T`. With the writer's layout and the key map,
+the K9 container reads V-only **10.278%** (not 20.84%) and joint 12.735% (not 22.48%),
+and its **K-only is 6.596%** vs q4's 4.304% (72 B) / 5.222% (80 B) — the K9 K is 1.4–2.3
+points *worse*, not 1.2 better. The k9-apply §4/§5 conclusion ("K map validated, residual
+is the V decoder") is withdrawn; both arms were on the shifted source and the V read was
+transposed.
+
+### 12.2 The decoder families, 8 KV heads, odd test (1152 rows)
+
+V container unchanged: per-channel Lloyd in the WHT basis, per-head 2/3-bit `33233222`,
+**40.000 B codes + 0.0951 B level table** at 16,160 keys = 40.095 B/key/head (40.003 at
+500K). Only the 128x128 decoder `Vhat = b + U A` changes. Three fits, ridge-anchored
+normal equation 129x129 per head (`fit_dec_anchor`, CG/ridge), anchor = per-key w1 fit:
+
+* `denseW`: `min sum_r ||W_r(b+UA) - O_r||^2/nrm_r^2` with W from the f16 K, target dense
+  (this is the V40 recipe, minus the CD loop);
+* `q72W`: same, but W is the softmax of the **72 B q4 K** the engine will read (the
+  exact attention-output decoder);
+* `cd`: the V40 encode loop (2 rounds x 3 CD sweeps, w1 anchor) on either W.
+
+| arm | V-only | joint + K q4 72B (odd) | p90 | p99 | worst | B |
+|---|---|---|---|---|---|---|
+| q4 V (no container, K exact) | 6.177 | — | — | 22.06 | 34.96 | 72 |
+| K q4 72B + V q4 (144 B control) | — | 8.143 | 14.12 | 27.22 | 41.81 | 144 |
+| K q4 80B + V q4 (engine rows) | — | 8.687 | 15.36 | 30.75 | 45.78 | 152 |
+| perkey (K9 converter math) | 6.396 | 8.291 | 15.57 | 24.96 | 42.13 | 112.06 |
+| denseW.1 | 5.537 | 7.619 | 15.70 | 23.50 | 41.76 | 112.06 |
+| **q72W.1** | 6.612 | **7.227** | 15.69 | 22.84 | **38.27** | 112.06 |
+| q80W.1 | 6.948 | 7.785 | 15.81 | 22.79 | 37.92 | 112.06 |
+| denseW.1cd (clean rows) | 4.432 | 6.831 | 14.36 | 20.80 | 41.31 | 112.06 |
+| denseW.1cd mu0.03 | 4.411 | 6.816 | 14.52 | 21.94 | 41.53 | 112.06 |
+| **cd_q72W.1** (CD on dense W, final A refit through q72 W) | 5.667 | **6.402** | 14.13 | **21.02** | **39.86** | 112.06 |
+
+Gate, stated before these numbers: joint <= 6.179 / 21.20 / 41.74 **and** <= the q4 cell.
+`cd_q72W.1`: mean 6.402 **FAIL +0.22**; p99 21.02 PASS -0.18; worst 39.86 PASS -1.88; vs
+the q4 cell (8.143/27.22/41.81) PASS all three (-1.74/-6.20/-1.95) at 112.06 B vs 144 B.
+`denseW.1cd`: mean 6.831 FAIL +0.65, p99 20.80 PASS, worst 41.31 PASS, vs q4 PASS all.
+Without CD, `q72W.1` beats `denseW.1` on all three joint terms at identical bytes
+(-0.39 mean, -0.66 p99, -3.49 worst): fitting the decoder through the read-time K weights
+is a real, zero-byte gain. The per-head pattern (cd_q72W.1 fit, odd): 4.0 / 10.8 / 4.9 /
+10.1 / 5.4 / 4.8 / 8.2 / 3.0 — the mean is carried by kv1/kv3/kv6.
+
+### 12.3 The published 6.179 is 0.65 optimistic: a row-mask/axis bug in `--stage cell`
+
+`cell.csv`'s V25 anchor uses `rm_even = rows_of(even)` = `repeat(even, 3)`, which is the
+**token-major** row mask, but applies it to `Wq = weights_h(h).transpose(1,0,2)` — a
+**j3-major** matrix. The selected 96 rows are therefore tokens 0,1,2,6,7,8,... of each
+j3, i.e. they include odd tokens (token 1 is odd). The same recipe refitted on the clean
+144 even-token rows (all 3 query heads) measures **6.831/20.80/41.31**, 0.65 worse on the
+mean and 0.40/0.43 better on p99/worst. V-only all-96 is 3.305 vs V40's 3.285, so the
+codes/levels are otherwise identical; the whole gap is the anchor row set. Treat 6.179 as
+an in-sample number, not a held-out one. The shipped container is unaffected (it is fitted
+on real queries at serve time); only the *reported* cell is affected.
+
+### 12.4 Packing round trip (the fold)
+
+`scripts/decv_pack.py` writes `results/raw/decv/v40clean-16k-l5.npz`: per head the V40
+bit-plane codes (40.000 B), `lv` 128x2^b f16 normalised, `b` 128 f32, `A` 128x128 f16
+(row = out dim, col = code channel), and decodes **from those bytes**:
+
+| from bytes | V-only | joint + K q4 72B | p90 | p99 | worst |
+|---|---|---|---|---|---|
+| cd_q72W.1 | 5.667 | **6.402** | 14.13 | 21.02 | 39.86 |
+
+Identical to the in-memory arm to 3 decimals. Read: `y_i = b_i + sum_d A[i][d] lv[d][code_d]`
+= `b + (sum_key w_key u_key) A^T`. `A`+`b` = 33,280 B/head and replace the V40 `A`/`b`
+exactly — **zero added KV bytes**; they are layer weights read once per token (258 KiB per
+layer, 18.6 MB/token over 72 layers), like the K writer map.

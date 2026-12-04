@@ -1,0 +1,19 @@
+  resume at head 6
+
+== exact attention-output V decoder (decv) ==
+  ckpt maxk 32768, dump key shift 14 (NN agreement 100%)  2 arms, heads 6..7
+    kv6 done [7s]
+    kv7 done [14s]
+
+  -- results (odd test, 48 tokens x 24 heads = 1152 rows) --
+  BASE q4 V only (K exact)                     odd   6.177%  p90  11.97  p99  22.06  worst  34.96  | all  6.156   72.00 B
+  BASE q4 V + K q4 72B                         odd   8.143%  p90  14.12  p99  27.22  worst  41.81  | all  8.186  144.00 B
+  BASE q4 V + K q4 80B engine                  odd   8.687%  p90  15.36  p99  30.75  worst  45.78  | all  8.563  152.00 B
+  denseW.1cd.03/f16 V-only                     odd   4.411%  p90  11.88  p99  18.02  worst  23.46  | all  3.106   40.06 B
+  denseW.1cd.03/f16 + K q4 72B                 odd   6.816%  p90  14.52  p99  21.94  worst  41.53  | all  5.872  112.06 B
+  denseW.1cd.03/f16 + K q4 80B engine          odd   7.548%  p90  15.53  p99  26.04  worst  43.26  | all  6.508   97.26 B
+  cd_q72W.1/f16 V-only                         odd   5.667%  p90  12.38  p99  19.02  worst  31.90  | all  4.721   40.06 B
+  cd_q72W.1/f16 + K q4 72B                     odd   6.402%  p90  14.13  p99  21.02  worst  39.86  | all  5.229  112.06 B
+  cd_q72W.1/f16 + K q4 80B engine              odd   7.531%  p90  15.25  p99  25.75  worst  39.14  | all  6.479   97.26 B
+
+  wrote results\raw\decv\extra/decv.csv  [14s]
