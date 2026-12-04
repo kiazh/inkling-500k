@@ -1,0 +1,2436 @@
+{
+  "prompt_chars": 1907817,
+  "prompt_tokens": 499995,
+  "fixture16_token_bound": 16384,
+  "rows": [
+    {
+      "id": "k01",
+      "category": "named-action",
+      "expected": "Anna Pavlovna Scherer",
+      "passage_offset": 15145,
+      "passage_present": true,
+      "token_position": 3993,
+      "token_end": 4083,
+      "depth": 0.007938392413947459,
+      "distance_to_query": 495912,
+      "doc_occurrences": {
+        "anna pavlovna": 128,
+        "annette": 12,
+        "scherer": 7
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "anna pavlovna|annette|scherer"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Actually Anna Mikhaylovna was the one who suggested it.",
+          "quote_present": true,
+          "note": "asserts Anna Mikhaylovna; 'Anna PavPavlovna Scherer' appears only in the ramble",
+          "chars": 1257
+        },
+        "srv30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "anna pavlovna|annette|scherer"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Princess Anna Mik DruDrubet",
+          "quote_present": true,
+          "note": "wrong Anna (Mikhaylovna/Drubetskaya)",
+          "chars": 1334
+        }
+      }
+    },
+    {
+      "id": "k02",
+      "category": "named-action",
+      "expected": "Prince Hippolyte",
+      "passage_offset": 29170,
+      "passage_present": true,
+      "token_position": 7609,
+      "token_end": 7745,
+      "depth": 0.015289726425542912,
+      "distance_to_query": 492250,
+      "doc_occurrences": {
+        "hippolyte": 48
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": true,
+          "category": "b",
+          "missing": [
+            "hippolyte"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Prince HipHippoly hip-hipHip poly HiphipPoly Kuragin",
+          "quote_present": true,
+          "note": "correct Kuragin son; 'Hippolyte' is stutter-truncated, boundary regex rejects it",
+          "chars": 1130
+        },
+        "srv30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "hippolyte"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "is not explicitly stated in the passage",
+          "quote_present": true,
+          "note": "explicitly declines; no Hippolyte",
+          "chars": 1273
+        }
+      }
+    },
+    {
+      "id": "k03",
+      "category": "place",
+      "expected": "Moscow",
+      "passage_offset": 21371,
+      "passage_present": true,
+      "token_position": 5645,
+      "token_end": 5678,
+      "depth": 0.011201808139879244,
+      "distance_to_query": 494317,
+      "doc_occurrences": {
+        "moscow": 260
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "So the answer is Moscow",
+          "quote_present": true,
+          "note": "",
+          "chars": 1247
+        },
+        "srv30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Anatole Kuragin's house near Moscow",
+          "quote_present": true,
+          "note": "'Moscow' only in 'Anatole Kuragin's house near Moscow'; never asserts it as the place of Bezukhov's death",
+          "chars": 1322
+        }
+      }
+    },
+    {
+      "id": "k04",
+      "category": "place",
+      "expected": "Petersburg",
+      "passage_offset": 17178,
+      "passage_present": true,
+      "token_position": 4558,
+      "token_end": 4604,
+      "depth": 0.009004008246073916,
+      "distance_to_query": 495391,
+      "doc_occurrences": {
+        "petersburg": 165
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "takes place in Petersburg",
+          "quote_present": true,
+          "note": "",
+          "chars": 1304
+        },
+        "srv30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "house in Petersburg",
+          "quote_present": true,
+          "note": "self-corrects from 'Bald Hill' to Petersburg",
+          "chars": 1238
+        }
+      }
+    },
+    {
+      "id": "k05",
+      "category": "numeric",
+      "expected": "40,000 rubles",
+      "passage_offset": 15469,
+      "passage_present": true,
+      "token_position": 4084,
+      "token_end": 4195,
+      "depth": 0.00810822002319929,
+      "distance_to_query": 495800,
+      "doc_occurrences": {},
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [
+            40000.0,
+            40000.0,
+            5.0,
+            40.0,
+            40000.0,
+            40.0,
+            5.0,
+            40000.0
+          ],
+          "quote": "forty thousand rubles a year",
+          "quote_present": true,
+          "note": "",
+          "chars": 1295
+        },
+        "srv30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [
+            40000.0
+          ],
+          "quote": "forty thousand rubles a year",
+          "quote_present": true,
+          "note": "",
+          "chars": 1254
+        }
+      }
+    },
+    {
+      "id": "k06",
+      "category": "numeric",
+      "expected": "twenty",
+      "passage_offset": 58529,
+      "passage_present": true,
+      "token_position": 15393,
+      "token_end": 15433,
+      "depth": 0.030678518956482725,
+      "distance_to_query": 484562,
+      "doc_occurrences": {},
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "",
+          "missing": [
+            "20"
+          ],
+          "forbidden": [],
+          "numbers": [
+            16.0
+          ],
+          "quote": "",
+          "quote_present": true,
+          "note": "",
+          "chars": 1317
+        },
+        "srv30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [
+            1805.0,
+            10.0,
+            10.0,
+            7.0,
+            1805.0,
+            1812.0,
+            1806.0,
+            1811.0,
+            20.0,
+            18.0,
+            10.0,
+            7.0,
+            20.0,
+            1805.0
+          ],
+          "quote": "around age twenty",
+          "quote_present": true,
+          "note": "",
+          "chars": 1372
+        }
+      }
+    },
+    {
+      "id": "k07",
+      "category": "relationship",
+      "expected": "Pierre Bezukhov",
+      "passage_offset": 21164,
+      "passage_present": true,
+      "token_position": 5589,
+      "token_end": 5792,
+      "depth": 0.011093307167301685,
+      "distance_to_query": 494203,
+      "doc_occurrences": {
+        "pierre": 975
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Count Pierre BesBesBezuk",
+          "quote_present": true,
+          "note": "name stuttered but Pierre asserted",
+          "chars": 657
+        },
+        "srv30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "the emigrant Pierre Besouff",
+          "quote_present": true,
+          "note": "",
+          "chars": 1136
+        }
+      }
+    },
+    {
+      "id": "k08",
+      "category": "relationship",
+      "expected": "Lise (the little princess)",
+      "passage_offset": 33556,
+      "passage_present": true,
+      "token_position": 8724,
+      "token_end": 8998,
+      "depth": 0.0175886890618964,
+      "distance_to_query": 490997,
+      "doc_occurrences": {
+        "lise": 30,
+        "liza": 3
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": false,
+          "category": "b+",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Princess Mary is the only plausible wife",
+          "quote_present": true,
+          "note": "false PASS: 'Lise' occurs only in a quoted name list; asserted answer is Mary",
+          "chars": 1299
+        },
+        "srv30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "lise|liza"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "only listed wife in the text is **Natasha",
+          "quote_present": true,
+          "note": "says Natasha; Lise never appears",
+          "chars": 1280
+        }
+      }
+    },
+    {
+      "id": "k09",
+      "category": "named-action",
+      "expected": "the Vicomte de Mortemart",
+      "passage_offset": 11297,
+      "passage_present": true,
+      "token_position": 2971,
+      "token_end": 8219,
+      "depth": 0.005921427474438062,
+      "distance_to_query": 491776,
+      "doc_occurrences": {
+        "vicomte": 43,
+        "mortemart": 9
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "The vicomte (Mor Mortem",
+          "quote_present": true,
+          "note": "Vicomte asserted, Mortemart truncated",
+          "chars": 1276
+        },
+        "srv30": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "The Vicomte said the duc",
+          "quote_present": true,
+          "note": "",
+          "chars": 1263
+        }
+      }
+    },
+    {
+      "id": "k10",
+      "category": "summary",
+      "expected": "Andrew asks Pierre about his career choice; Pierre has not decided. Pierre criticizes the war against Napoleon, and Andrew says he is going because the life he is leading here does not suit him.",
+      "passage_offset": 57297,
+      "passage_present": true,
+      "token_position": 15072,
+      "token_end": 15854,
+      "depth": 0.030032754713895514,
+      "distance_to_query": 484141,
+      "doc_occurrences": {
+        "andrew": 921,
+        "pierre": 975,
+        "war": 809,
+        "career": 15,
+        "profession": 3,
+        "guardsman": 5,
+        "diplomatist": 12,
+        "does not suit me": 1,
+        "does not suit him": 0,
+        "does not suit": 3,
+        "dissatisfied": 18,
+        "unhappy": 17,
+        "restless": 11
+      },
+      "cells": {
+        "c30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "",
+          "missing": [
+            "war",
+            "career|profession|guardsman|diplomatist",
+            "does not suit me|does not suit him|does not suit|dissatisfied|unhappy|restless"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "",
+          "quote_present": true,
+          "note": "",
+          "chars": 1256
+        },
+        "srv30": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "",
+          "missing": [
+            "career|profession|guardsman|diplomatist"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "",
+          "quote_present": true,
+          "note": "",
+          "chars": 1305
+        }
+      }
+    },
+    {
+      "id": "n01",
+      "category": "named-action",
+      "expected": "Nikolai (Nicholas) Rostov",
+      "passage_offset": 807442,
+      "passage_present": true,
+      "token_position": 213343,
+      "token_end": 213343,
+      "depth": 0.42322822367134794,
+      "distance_to_query": 286652,
+      "doc_occurrences": {
+        "rostov": 834
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": false,
+          "category": "b+",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "NesNesvitski agreed to do for DoLokhov",
+          "quote_present": true,
+          "note": "false PASS: asserts Nesvitski (the none_of distractor); 'Rostov' appears later in the ramble",
+          "chars": 1223
+        }
+      }
+    },
+    {
+      "id": "n02",
+      "category": "named-action",
+      "expected": "Mademoiselle Bourienne",
+      "passage_offset": 1907061,
+      "passage_present": true,
+      "token_position": 499806,
+      "token_end": 499806,
+      "depth": 0.9996037355784124,
+      "distance_to_query": 189,
+      "doc_occurrences": {
+        "mademoiselle bourienne": 83,
+        "bourienne": 108
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Mademoiselle Bourienne in black dress",
+          "quote_present": true,
+          "note": "",
+          "chars": 298
+        }
+      }
+    },
+    {
+      "id": "n03",
+      "category": "named-action",
+      "expected": "Princess Mary",
+      "passage_offset": 758847,
+      "passage_present": true,
+      "token_position": 200300,
+      "token_end": 200300,
+      "depth": 0.3977567030800124,
+      "distance_to_query": 299695,
+      "doc_occurrences": {
+        "princess mary": 279,
+        "mary bolkonskaya": 0,
+        "maria bolkonskaya": 0,
+        "mary": 470
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Prin Princess Mary",
+          "quote_present": true,
+          "note": "",
+          "chars": 1351
+        }
+      }
+    },
+    {
+      "id": "n04",
+      "category": "named-action",
+      "expected": "Daniel",
+      "passage_offset": 1312176,
+      "passage_present": true,
+      "token_position": 344822,
+      "token_end": 344822,
+      "depth": 0.6877892376470071,
+      "distance_to_query": 155173,
+      "doc_occurrences": {
+        "daniel": 36
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "daniel"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "no one actually managed to capture or kill Old Wolf",
+          "quote_present": true,
+          "note": "denies the event; Daniel never appears",
+          "chars": 1276
+        }
+      }
+    },
+    {
+      "id": "n05",
+      "category": "named-action",
+      "expected": "Marya Dmitrievna (Akhrosimova)",
+      "passage_offset": 1540898,
+      "passage_present": true,
+      "token_position": 405861,
+      "token_end": 405861,
+      "depth": 0.8076759982744677,
+      "distance_to_query": 94134,
+      "doc_occurrences": {
+        "marya dmitrievna": 94,
+        "mary dmitrievna": 0,
+        "akhrosimova": 2
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "marya dmitrievna|mary dmitrievna|akhrosimova"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Mary Anna MikHay hay loving mik HayloMikhaylovna DruDrubetskaya",
+          "quote_present": true,
+          "note": "confuses Marya Dmitrievna with Anna Mikhaylovna Drubetskaya",
+          "chars": 1228
+        }
+      }
+    },
+    {
+      "id": "p01",
+      "category": "place",
+      "expected": "Sokolniki (forest)",
+      "passage_offset": 808576,
+      "passage_present": true,
+      "token_position": 213662,
+      "token_end": 213662,
+      "depth": 0.42382262030372936,
+      "distance_to_query": 286333,
+      "doc_occurrences": {
+        "sokolniki": 3
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "sokolniki"
+          ],
+          "forbidden": [
+            "otradnoe",
+            "bald hills"
+          ],
+          "numbers": [],
+          "quote": "near Otradnoe",
+          "quote_present": true,
+          "note": "Otradnoe/Bald Hills are the forbidden distractors; no Sokolniki",
+          "chars": 1180
+        }
+      }
+    },
+    {
+      "id": "p02",
+      "category": "place",
+      "expected": "Povarskaya Street",
+      "passage_offset": 85942,
+      "passage_present": true,
+      "token_position": 22655,
+      "token_end": 22655,
+      "depth": 0.04504729751333592,
+      "distance_to_query": 477340,
+      "doc_occurrences": {
+        "povarskaya": 2
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "povarskaya"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Konyusheny Street",
+          "quote_present": true,
+          "note": "Konyusheny is Marya Dmitrievna's street; the Rostov house is on the Povarskaya",
+          "chars": 306
+        }
+      }
+    },
+    {
+      "id": "p03",
+      "category": "place",
+      "expected": "Otradnoe",
+      "passage_offset": 1088630,
+      "passage_present": true,
+      "token_position": 287414,
+      "token_end": 287414,
+      "depth": 0.5706155254932732,
+      "distance_to_query": 212581,
+      "doc_occurrences": {
+        "otradnoe": 29
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "otradnoe"
+          ],
+          "forbidden": [
+            "bald hills"
+          ],
+          "numbers": [],
+          "quote": "in Moscow and OtradOTradnoe",
+          "quote_present": true,
+          "note": "names Otradnoe only inside a stutter and then hedges with Moscow/Bald Hills",
+          "chars": 1238
+        }
+      }
+    },
+    {
+      "id": "p04",
+      "category": "place",
+      "expected": "Bald Hills",
+      "passage_offset": 218901,
+      "passage_present": true,
+      "token_position": 58130,
+      "token_end": 58130,
+      "depth": 0.11473899226183644,
+      "distance_to_query": 441865,
+      "doc_occurrences": {
+        "bald hills": 45
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "bald hills"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Bo Gu Charov",
+          "quote_present": true,
+          "note": "asserts Bogucharovo; 'Bald Hill' appears only as a question",
+          "chars": 1169
+        }
+      }
+    },
+    {
+      "id": "p05",
+      "category": "place",
+      "expected": "Torzhok",
+      "passage_offset": 893418,
+      "passage_present": true,
+      "token_position": 236497,
+      "token_end": 236497,
+      "depth": 0.46829334260046956,
+      "distance_to_query": 263498,
+      "doc_occurrences": {
+        "torzhok": 3
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "torzhok"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "I can summarize it as follows",
+          "quote_present": true,
+          "note": "summarises the wrong scene; Torzhok never appears",
+          "chars": 1318
+        }
+      }
+    },
+    {
+      "id": "num01",
+      "category": "numeric",
+      "expected": "twelve",
+      "passage_offset": 86220,
+      "passage_present": true,
+      "token_position": 22724,
+      "token_end": 22724,
+      "depth": 0.0451930137953483,
+      "distance_to_query": 477271,
+      "doc_occurrences": {},
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "12"
+          ],
+          "forbidden": [],
+          "numbers": [
+            1809.0,
+            1810.0
+          ],
+          "quote": "He had daughters VerVera (eldest eldest)",
+          "quote_present": true,
+          "note": "answers the elder-daughter question; 12 never appears",
+          "chars": 1172
+        }
+      }
+    },
+    {
+      "id": "num02",
+      "category": "numeric",
+      "expected": "sixteen",
+      "passage_offset": 1171906,
+      "passage_present": true,
+      "token_position": 308129,
+      "token_end": 308129,
+      "depth": 0.6142654143452962,
+      "distance_to_query": 191866,
+      "doc_occurrences": {},
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "16"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "verify a precise date from this passage alone",
+          "quote_present": true,
+          "note": "no 16",
+          "chars": 1350
+        }
+      }
+    },
+    {
+      "id": "num03",
+      "category": "numeric",
+      "expected": "three",
+      "passage_offset": 846336,
+      "passage_present": true,
+      "token_position": 223676,
+      "token_end": 223676,
+      "depth": 0.443614875011597,
+      "distance_to_query": 276319,
+      "doc_occurrences": {},
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "3"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "verify a precise day count",
+          "quote_present": true,
+          "note": "no 3",
+          "chars": 1301
+        }
+      }
+    },
+    {
+      "id": "num04",
+      "category": "numeric",
+      "expected": "43,000 rubles",
+      "passage_offset": 878015,
+      "passage_present": true,
+      "token_position": 232183,
+      "token_end": 232183,
+      "depth": 0.460219717090266,
+      "distance_to_query": 267812,
+      "doc_occurrences": {},
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "43000"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "The text does not state a specific sum",
+          "quote_present": true,
+          "note": "no 43,000",
+          "chars": 1269
+        }
+      }
+    },
+    {
+      "id": "r01",
+      "category": "relationship",
+      "expected": "Vera",
+      "passage_offset": 106040,
+      "passage_present": true,
+      "token_position": 28042,
+      "token_end": 28042,
+      "depth": 0.055581850879827574,
+      "distance_to_query": 471953,
+      "doc_occurrences": {
+        "vera": 185
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": true,
+          "category": "b",
+          "missing": [
+            "vera"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Princess VerVera was the elder",
+          "quote_present": true,
+          "note": "correct answer; stutter-glued 'VerVera' defeats the boundary regex",
+          "chars": 1260
+        }
+      }
+    },
+    {
+      "id": "r02",
+      "category": "relationship",
+      "expected": "She was the count's niece (Natasha's cousin).",
+      "passage_offset": 97292,
+      "passage_present": true,
+      "token_position": 25710,
+      "token_end": 25710,
+      "depth": 0.05099650543002814,
+      "distance_to_query": 474285,
+      "doc_occurrences": {
+        "niece": 11,
+        "cousin": 32
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "niece|cousin"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "it is not spelled out explicitly as a legal marriage",
+          "quote_present": true,
+          "note": "says little sister; no niece/cousin",
+          "chars": 1287
+        }
+      }
+    },
+    {
+      "id": "r03",
+      "category": "relationship",
+      "expected": "Anatole",
+      "passage_offset": 13580,
+      "passage_present": true,
+      "token_position": 3564,
+      "token_end": 3564,
+      "depth": 0.007118083128518092,
+      "distance_to_query": 496431,
+      "doc_occurrences": {
+        "anatole": 217
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": true,
+          "adjudicated": true,
+          "category": "",
+          "missing": [],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "the Anatole, your younger son",
+          "quote_present": true,
+          "note": "quotes the passage's identification",
+          "chars": 1240
+        }
+      }
+    },
+    {
+      "id": "s01",
+      "category": "summary",
+      "expected": "Andrew seizes the standard and leads the battalion forward; he is hit and falls, sees the lofty sky, and Napoleon later looks down at him.",
+      "passage_offset": 723596,
+      "passage_present": true,
+      "token_position": 191134,
+      "token_end": 191134,
+      "depth": 0.37927956402527074,
+      "distance_to_query": 308861,
+      "doc_occurrences": {
+        "austerlitz": 31,
+        "andrew": 921,
+        "bolkonski": 157,
+        "standard": 14,
+        "flag": 15,
+        "banner": 4,
+        "colors": 2,
+        "colours": 0,
+        "wound": 95,
+        "wounded": 76,
+        "wounds": 4,
+        "wounding": 0,
+        "hit": 172,
+        "fell": 216,
+        "falling": 18,
+        "bleeding": 8,
+        "struck": 69,
+        "strike": 3,
+        "injured": 7,
+        "injury": 1,
+        "sky": 49,
+        "heavens": 4,
+        "napoleon": 252,
+        "bonaparte": 83
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "austerlitz",
+            "standard|flag|banner|colors|colours",
+            "sky|heavens"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "Prince Andrew bolBolbol BolAndrew is in the middle of battle",
+          "quote_present": true,
+          "note": "no Austerlitz, standard, or sky",
+          "chars": 1229
+        }
+      }
+    },
+    {
+      "id": "s02",
+      "category": "summary",
+      "expected": "Pierre challenges Dolokhov after an insult and suspicion of Helene's guilt; they fight with pistols at Sokolniki, and Pierre wounds Dolokhov.",
+      "passage_offset": 807186,
+      "passage_present": true,
+      "token_position": 213279,
+      "token_end": 213279,
+      "depth": 0.4230940388936675,
+      "distance_to_query": 286716,
+      "doc_occurrences": {
+        "pierre": 975,
+        "dolokhov": 252,
+        "duel": 30,
+        "sokolniki": 3,
+        "pistol": 15,
+        "pistols": 4,
+        "firearm": 0,
+        "firearms": 0,
+        "gun": 148,
+        "guns": 56,
+        "shot": 50,
+        "blood": 48,
+        "bloody": 1,
+        "bleeding": 8,
+        "bled": 62,
+        "wound": 95,
+        "wounded": 76,
+        "wounds": 4,
+        "wounding": 0,
+        "hit": 172,
+        "injured": 7,
+        "injury": 1,
+        "insult": 16,
+        "wife": 184,
+        "helene": 124,
+        "guilt": 19,
+        "unfaithful": 1
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "sokolniki",
+            "pistol|pistols|firearm|firearms|gun|guns|shot",
+            "blood|bloody|bleeding|bled|wound|wounded|wounds|wounding|hit|injured|injury"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "The immediate cause was his wife's suspected guilt",
+          "quote_present": true,
+          "note": "cause present; no Sokolniki, pistol, or wound (3 of 7 conjuncts)",
+          "chars": 1227
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "category": "summary",
+      "expected": "Natasha meets Anatole at the opera; he sends her a letter and they plan to elope, but Marya Dmitrievna stops it and Anatole is already married.",
+      "passage_offset": 1462384,
+      "passage_present": true,
+      "token_position": 384789,
+      "token_end": 384789,
+      "depth": 0.7665221559510162,
+      "distance_to_query": 115206,
+      "doc_occurrences": {
+        "natasha": 785,
+        "anatole": 217,
+        "opera": 19,
+        "theatre": 0,
+        "theater": 19,
+        "letter": 237,
+        "note": 69,
+        "elope": 14,
+        "elopement": 2,
+        "run away": 10,
+        "carry her off": 2,
+        "abduct": 4,
+        "abduction": 3,
+        "kidnap": 1,
+        "kidnapping": 0,
+        "carry off": 1,
+        "carried her off": 0,
+        "carried off": 1,
+        "carrying off": 0,
+        "marya dmitrievna": 94,
+        "mary dmitrievna": 0,
+        "akhrosimova": 2,
+        "married": 56,
+        "wed": 314,
+        "wedded": 0
+      },
+      "cells": {
+        "srv30_20q": {
+          "answered": true,
+          "machine": false,
+          "adjudicated": false,
+          "category": "c",
+          "missing": [
+            "opera|theatre|theater",
+            "letter|note",
+            "marya dmitrievna|mary dmitrievna|akhrosimova"
+          ],
+          "forbidden": [],
+          "numbers": [],
+          "quote": "They first become intimate in Peters Petersburg/Moscow society",
+          "quote_present": true,
+          "note": "no opera/theatre, letter/note, or Marya Dmitrievna (3 of 7 conjuncts)",
+          "chars": 1320
+        }
+      }
+    }
+  ],
+  "truncation": [
+    {
+      "run": "c30",
+      "id": "k01",
+      "ctx": 499995,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 500351,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k02",
+      "ctx": 499995,
+      "question_tokens": 38,
+      "answer_tokens": 320,
+      "end_pos": 500353,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k03",
+      "ctx": 499995,
+      "question_tokens": 27,
+      "answer_tokens": 320,
+      "end_pos": 500342,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k04",
+      "ctx": 499995,
+      "question_tokens": 33,
+      "answer_tokens": 320,
+      "end_pos": 500348,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k05",
+      "ctx": 499995,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 500344,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k06",
+      "ctx": 499995,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 500344,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k07",
+      "ctx": 499995,
+      "question_tokens": 30,
+      "answer_tokens": 168,
+      "end_pos": 500345,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k08",
+      "ctx": 499995,
+      "question_tokens": 28,
+      "answer_tokens": 320,
+      "end_pos": 500343,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k09",
+      "ctx": 499995,
+      "question_tokens": 39,
+      "answer_tokens": 320,
+      "end_pos": 500354,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "c30",
+      "id": "k10",
+      "ctx": 499995,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 500347,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k01",
+      "ctx": 499995,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 500351,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k02",
+      "ctx": 499995,
+      "question_tokens": 38,
+      "answer_tokens": 320,
+      "end_pos": 500353,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k03",
+      "ctx": 499995,
+      "question_tokens": 27,
+      "answer_tokens": 320,
+      "end_pos": 500342,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k04",
+      "ctx": 499995,
+      "question_tokens": 33,
+      "answer_tokens": 320,
+      "end_pos": 500348,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k05",
+      "ctx": 499995,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 500344,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k06",
+      "ctx": 499995,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 500344,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k07",
+      "ctx": 499995,
+      "question_tokens": 30,
+      "answer_tokens": 320,
+      "end_pos": 500345,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k08",
+      "ctx": 499995,
+      "question_tokens": 28,
+      "answer_tokens": 320,
+      "end_pos": 500343,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k09",
+      "ctx": 499995,
+      "question_tokens": 39,
+      "answer_tokens": 320,
+      "end_pos": 500354,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30",
+      "id": "k10",
+      "ctx": 499995,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 500347,
+      "implied_generated": 320,
+      "max_keys": 500386,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n01",
+      "ctx": 499995,
+      "question_tokens": 37,
+      "answer_tokens": 320,
+      "end_pos": 500352,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n02",
+      "ctx": 499995,
+      "question_tokens": 37,
+      "answer_tokens": 54,
+      "end_pos": 500352,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n03",
+      "ctx": 499995,
+      "question_tokens": 31,
+      "answer_tokens": 320,
+      "end_pos": 500346,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n04",
+      "ctx": 499995,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 500347,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n05",
+      "ctx": 499995,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 500351,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p01",
+      "ctx": 499995,
+      "question_tokens": 31,
+      "answer_tokens": 320,
+      "end_pos": 500346,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p02",
+      "ctx": 499995,
+      "question_tokens": 29,
+      "answer_tokens": 67,
+      "end_pos": 500344,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p03",
+      "ctx": 499995,
+      "question_tokens": 43,
+      "answer_tokens": 320,
+      "end_pos": 500358,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p04",
+      "ctx": 499995,
+      "question_tokens": 33,
+      "answer_tokens": 320,
+      "end_pos": 500348,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p05",
+      "ctx": 499995,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 500351,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num01",
+      "ctx": 499995,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 500344,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num02",
+      "ctx": 499995,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 500351,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num03",
+      "ctx": 499995,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 500347,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num04",
+      "ctx": 499995,
+      "question_tokens": 34,
+      "answer_tokens": 320,
+      "end_pos": 500349,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "r01",
+      "ctx": 499995,
+      "question_tokens": 28,
+      "answer_tokens": 320,
+      "end_pos": 500343,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "r02",
+      "ctx": 499995,
+      "question_tokens": 30,
+      "answer_tokens": 320,
+      "end_pos": 500345,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "r03",
+      "ctx": 499995,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 500347,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "s01",
+      "ctx": 499995,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 500347,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "s02",
+      "ctx": 499995,
+      "question_tokens": 33,
+      "answer_tokens": 320,
+      "end_pos": 500348,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "srv30_20q",
+      "id": "s03",
+      "ctx": 499995,
+      "question_tokens": 39,
+      "answer_tokens": 320,
+      "end_pos": 500354,
+      "implied_generated": 320,
+      "max_keys": 500390,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k01",
+      "ctx": 16384,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 16740,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k02",
+      "ctx": 16384,
+      "question_tokens": 38,
+      "answer_tokens": 320,
+      "end_pos": 16742,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k03",
+      "ctx": 16384,
+      "question_tokens": 27,
+      "answer_tokens": 43,
+      "end_pos": 16731,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k04",
+      "ctx": 16384,
+      "question_tokens": 33,
+      "answer_tokens": 320,
+      "end_pos": 16737,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k05",
+      "ctx": 16384,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 16733,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k06",
+      "ctx": 16384,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 16733,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k07",
+      "ctx": 16384,
+      "question_tokens": 30,
+      "answer_tokens": 320,
+      "end_pos": 16734,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k08",
+      "ctx": 16384,
+      "question_tokens": 28,
+      "answer_tokens": 320,
+      "end_pos": 16732,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k09",
+      "ctx": 16384,
+      "question_tokens": 39,
+      "answer_tokens": 320,
+      "end_pos": 16743,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d3",
+      "id": "k10",
+      "ctx": 16384,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 16736,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k01",
+      "ctx": 16384,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 16740,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k02",
+      "ctx": 16384,
+      "question_tokens": 38,
+      "answer_tokens": 245,
+      "end_pos": 16742,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k03",
+      "ctx": 16384,
+      "question_tokens": 27,
+      "answer_tokens": 113,
+      "end_pos": 16731,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k04",
+      "ctx": 16384,
+      "question_tokens": 33,
+      "answer_tokens": 83,
+      "end_pos": 16737,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k05",
+      "ctx": 16384,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 16733,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k06",
+      "ctx": 16384,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 16733,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k07",
+      "ctx": 16384,
+      "question_tokens": 30,
+      "answer_tokens": 320,
+      "end_pos": 16734,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k08",
+      "ctx": 16384,
+      "question_tokens": 28,
+      "answer_tokens": 320,
+      "end_pos": 16732,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k09",
+      "ctx": 16384,
+      "question_tokens": 39,
+      "answer_tokens": 320,
+      "end_pos": 16743,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "q16d2",
+      "id": "k10",
+      "ctx": 16384,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 16736,
+      "implied_generated": 320,
+      "max_keys": 16775,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k01",
+      "ctx": 131072,
+      "question_tokens": 36,
+      "answer_tokens": 320,
+      "end_pos": 131428,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k02",
+      "ctx": 131072,
+      "question_tokens": 38,
+      "answer_tokens": 51,
+      "end_pos": 131430,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k03",
+      "ctx": 131072,
+      "question_tokens": 27,
+      "answer_tokens": 156,
+      "end_pos": 131419,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k04",
+      "ctx": 131072,
+      "question_tokens": 33,
+      "answer_tokens": 320,
+      "end_pos": 131425,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k05",
+      "ctx": 131072,
+      "question_tokens": 29,
+      "answer_tokens": 128,
+      "end_pos": 131421,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k06",
+      "ctx": 131072,
+      "question_tokens": 29,
+      "answer_tokens": 320,
+      "end_pos": 131421,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k07",
+      "ctx": 131072,
+      "question_tokens": 30,
+      "answer_tokens": 320,
+      "end_pos": 131422,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k08",
+      "ctx": 131072,
+      "question_tokens": 28,
+      "answer_tokens": 320,
+      "end_pos": 131420,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k09",
+      "ctx": 131072,
+      "question_tokens": 39,
+      "answer_tokens": 320,
+      "end_pos": 131431,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    },
+    {
+      "run": "c7",
+      "id": "k10",
+      "ctx": 131072,
+      "question_tokens": 32,
+      "answer_tokens": 320,
+      "end_pos": 131424,
+      "implied_generated": 320,
+      "max_keys": 131463,
+      "fits": true
+    }
+  ],
+  "max_keys": {
+    "c30": 500386,
+    "srv30": 500386,
+    "srv30_20q": 500390,
+    "q16d3": 16775,
+    "q16d2": 16775,
+    "c7": 131463,
+    "q16d3_now": 16775,
+    "q16d3_hi": 16775,
+    "q16d5_s1": 16775,
+    "q16d5_s2": 16775,
+    "q16d5_s3": 16775
+  },
+  "summary": {
+    "c30": {
+      "total": 10,
+      "machine": 6,
+      "adjudicated": 6
+    },
+    "srv30": {
+      "total": 10,
+      "machine": 6,
+      "adjudicated": 5
+    },
+    "srv30_20q": {
+      "total": 20,
+      "machine": 4,
+      "adjudicated": 4
+    },
+    "q16d3": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "q16d2": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "c7": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "q16d3_now": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "q16d3_hi": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "q16d5_s1": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "q16d5_s2": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    },
+    "q16d5_s3": {
+      "total": 0,
+      "machine": 0,
+      "adjudicated": 0
+    }
+  },
+  "comparison": {
+    "q16d3": {
+      "passed": 10,
+      "total": 10,
+      "failed": []
+    },
+    "q16d3_now": {
+      "passed": 6,
+      "total": 10,
+      "failed": [
+        "k02",
+        "k07",
+        "k08",
+        "k10"
+      ]
+    },
+    "q16d3_hi": {
+      "passed": 8,
+      "total": 10,
+      "failed": [
+        "k02",
+        "k10"
+      ]
+    },
+    "q16d5_s1": {
+      "passed": 7,
+      "total": 10,
+      "failed": [
+        "k02",
+        "k07",
+        "k10"
+      ]
+    },
+    "q16d5_s2": {
+      "passed": 6,
+      "total": 10,
+      "failed": [
+        "k01",
+        "k06",
+        "k08",
+        "k10"
+      ]
+    },
+    "q16d5_s3": {
+      "passed": 7,
+      "total": 10,
+      "failed": [
+        "k02",
+        "k08",
+        "k10"
+      ]
+    },
+    "q16d2": {
+      "passed": 5,
+      "total": 10,
+      "failed": [
+        "k02",
+        "k05",
+        "k06",
+        "k07",
+        "k10"
+      ]
+    },
+    "c7": {
+      "passed": 9,
+      "total": 10,
+      "failed": [
+        "k10"
+      ]
+    },
+    "c30": {
+      "passed": 6,
+      "total": 10,
+      "failed": [
+        "k01",
+        "k02",
+        "k06",
+        "k10"
+      ]
+    },
+    "srv30": {
+      "passed": 6,
+      "total": 10,
+      "failed": [
+        "k01",
+        "k02",
+        "k08",
+        "k10"
+      ]
+    },
+    "srv30_20q": {
+      "passed": 4,
+      "total": 20,
+      "failed": [
+        "n04",
+        "n05",
+        "p01",
+        "p02",
+        "p03",
+        "p04",
+        "p05",
+        "num01",
+        "num02",
+        "num03",
+        "num04",
+        "r01",
+        "r02",
+        "s01",
+        "s02",
+        "s03"
+      ]
+    }
+  },
+  "adjudications": [
+    {
+      "run": "c30",
+      "id": "k01",
+      "v": false,
+      "cat": "c",
+      "quote": "Actually Anna Mikhaylovna was the one who suggested it.",
+      "note": "asserts Anna Mikhaylovna; 'Anna PavPavlovna Scherer' appears only in the ramble"
+    },
+    {
+      "run": "c30",
+      "id": "k02",
+      "v": true,
+      "cat": "b",
+      "quote": "Prince HipHippoly hip-hipHip poly HiphipPoly Kuragin",
+      "note": "correct Kuragin son; 'Hippolyte' is stutter-truncated, boundary regex rejects it"
+    },
+    {
+      "run": "c30",
+      "id": "k03",
+      "v": true,
+      "cat": "",
+      "quote": "So the answer is Moscow",
+      "note": ""
+    },
+    {
+      "run": "c30",
+      "id": "k04",
+      "v": true,
+      "cat": "",
+      "quote": "takes place in Petersburg",
+      "note": ""
+    },
+    {
+      "run": "c30",
+      "id": "k05",
+      "v": true,
+      "cat": "",
+      "quote": "forty thousand rubles a year",
+      "note": ""
+    },
+    {
+      "run": "c30",
+      "id": "k07",
+      "v": true,
+      "cat": "",
+      "quote": "Count Pierre BesBesBezuk",
+      "note": "name stuttered but Pierre asserted"
+    },
+    {
+      "run": "c30",
+      "id": "k09",
+      "v": true,
+      "cat": "",
+      "quote": "The vicomte (Mor Mortem",
+      "note": "Vicomte asserted, Mortemart truncated"
+    },
+    {
+      "run": "c30",
+      "id": "k08",
+      "v": false,
+      "cat": "b+",
+      "quote": "Princess Mary is the only plausible wife",
+      "note": "false PASS: 'Lise' occurs only in a quoted name list; asserted answer is Mary"
+    },
+    {
+      "run": "srv30",
+      "id": "k01",
+      "v": false,
+      "cat": "c",
+      "quote": "Princess Anna Mik DruDrubet",
+      "note": "wrong Anna (Mikhaylovna/Drubetskaya)"
+    },
+    {
+      "run": "srv30",
+      "id": "k02",
+      "v": false,
+      "cat": "c",
+      "quote": "is not explicitly stated in the passage",
+      "note": "explicitly declines; no Hippolyte"
+    },
+    {
+      "run": "srv30",
+      "id": "k03",
+      "v": false,
+      "cat": "c",
+      "quote": "Anatole Kuragin's house near Moscow",
+      "note": "'Moscow' only in 'Anatole Kuragin's house near Moscow'; never asserts it as the place of Bezukhov's death"
+    },
+    {
+      "run": "srv30",
+      "id": "k04",
+      "v": true,
+      "cat": "",
+      "quote": "house in Petersburg",
+      "note": "self-corrects from 'Bald Hill' to Petersburg"
+    },
+    {
+      "run": "srv30",
+      "id": "k05",
+      "v": true,
+      "cat": "",
+      "quote": "forty thousand rubles a year",
+      "note": ""
+    },
+    {
+      "run": "srv30",
+      "id": "k06",
+      "v": true,
+      "cat": "",
+      "quote": "around age twenty",
+      "note": ""
+    },
+    {
+      "run": "srv30",
+      "id": "k07",
+      "v": true,
+      "cat": "",
+      "quote": "the emigrant Pierre Besouff",
+      "note": ""
+    },
+    {
+      "run": "srv30",
+      "id": "k09",
+      "v": true,
+      "cat": "",
+      "quote": "The Vicomte said the duc",
+      "note": ""
+    },
+    {
+      "run": "srv30",
+      "id": "k08",
+      "v": false,
+      "cat": "c",
+      "quote": "only listed wife in the text is **Natasha",
+      "note": "says Natasha; Lise never appears"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n01",
+      "v": false,
+      "cat": "b+",
+      "quote": "NesNesvitski agreed to do for DoLokhov",
+      "note": "false PASS: asserts Nesvitski (the none_of distractor); 'Rostov' appears later in the ramble"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n02",
+      "v": true,
+      "cat": "",
+      "quote": "Mademoiselle Bourienne in black dress",
+      "note": ""
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n03",
+      "v": true,
+      "cat": "",
+      "quote": "Prin Princess Mary",
+      "note": ""
+    },
+    {
+      "run": "srv30_20q",
+      "id": "r03",
+      "v": true,
+      "cat": "",
+      "quote": "the Anatole, your younger son",
+      "note": "quotes the passage's identification"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n04",
+      "v": false,
+      "cat": "c",
+      "quote": "no one actually managed to capture or kill Old Wolf",
+      "note": "denies the event; Daniel never appears"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "n05",
+      "v": false,
+      "cat": "c",
+      "quote": "Mary Anna MikHay hay loving mik HayloMikhaylovna DruDrubetskaya",
+      "note": "confuses Marya Dmitrievna with Anna Mikhaylovna Drubetskaya"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p01",
+      "v": false,
+      "cat": "c",
+      "quote": "near Otradnoe",
+      "note": "Otradnoe/Bald Hills are the forbidden distractors; no Sokolniki"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p02",
+      "v": false,
+      "cat": "c",
+      "quote": "Konyusheny Street",
+      "note": "Konyusheny is Marya Dmitrievna's street; the Rostov house is on the Povarskaya"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p03",
+      "v": false,
+      "cat": "c",
+      "quote": "in Moscow and OtradOTradnoe",
+      "note": "names Otradnoe only inside a stutter and then hedges with Moscow/Bald Hills"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p04",
+      "v": false,
+      "cat": "c",
+      "quote": "Bo Gu Charov",
+      "note": "asserts Bogucharovo; 'Bald Hill' appears only as a question"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "p05",
+      "v": false,
+      "cat": "c",
+      "quote": "I can summarize it as follows",
+      "note": "summarises the wrong scene; Torzhok never appears"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num01",
+      "v": false,
+      "cat": "c",
+      "quote": "He had daughters VerVera (eldest eldest)",
+      "note": "answers the elder-daughter question; 12 never appears"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num02",
+      "v": false,
+      "cat": "c",
+      "quote": "verify a precise date from this passage alone",
+      "note": "no 16"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num03",
+      "v": false,
+      "cat": "c",
+      "quote": "verify a precise day count",
+      "note": "no 3"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "num04",
+      "v": false,
+      "cat": "c",
+      "quote": "The text does not state a specific sum",
+      "note": "no 43,000"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "r01",
+      "v": true,
+      "cat": "b",
+      "quote": "Princess VerVera was the elder",
+      "note": "correct answer; stutter-glued 'VerVera' defeats the boundary regex"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "r02",
+      "v": false,
+      "cat": "c",
+      "quote": "it is not spelled out explicitly as a legal marriage",
+      "note": "says little sister; no niece/cousin"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "s01",
+      "v": false,
+      "cat": "c",
+      "quote": "Prince Andrew bolBolbol BolAndrew is in the middle of battle",
+      "note": "no Austerlitz, standard, or sky"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "s02",
+      "v": false,
+      "cat": "c",
+      "quote": "The immediate cause was his wife's suspected guilt",
+      "note": "cause present; no Sokolniki, pistol, or wound (3 of 7 conjuncts)"
+    },
+    {
+      "run": "srv30_20q",
+      "id": "s03",
+      "v": false,
+      "cat": "c",
+      "quote": "They first become intimate in Peters Petersburg/Moscow society",
+      "note": "no opera/theatre, letter/note, or Marya Dmitrievna (3 of 7 conjuncts)"
+    }
+  ]
+}
