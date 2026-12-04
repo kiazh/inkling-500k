@@ -8082,3 +8082,14 @@ CPU-only work (kernel, harness, CPU replica) done while busy.
 - Implemented 4-state rate-1/2 TCQ (16 interleaved levels, Viterbi, per-channel even-key fit) in `tcq_quant`/`viterbi_tcq`; same 70 B. K-only **10.145/52.60/83.84** (even 9.697, cos 0.990613) vs scalar 13.711; TCQ K+TCQ V 70 B **14.863/54.67/84.53**; TCQ K+V40 76.06 B **11.398/53.25/84.75**; q4 K control 4.298/18.09/41.89 and K q4+V40 6.179/21.20/41.74 reproduced.
 - Gates fail (K-only 4.338/12.46/42.99; joint 6.179/21.20/41.74). 57 B K9 K-only 3.484/17.00/27.40 passes mean/worst but fails 12.46 p99; 97 B K9 joint 5.501/20.36/27.34 passes the joint gate. The 2.125-bit K is at the rate-distortion floor; next is the 3-bit 57 B K9 + V40, not another 2-bit trellis. No engine shader; no GPU.
 - Raw log `results/raw/k9-apply/srft-tcq.log`; `scripts/kwriter_probe.py`; docs/kwriter.md §2 and this doc §8.
+## union2 widened dump: residual is the conv output rows 1-3 at layer 6 [M]
+
+- The stage dump now lists all divergences >1e-5 (1,801 with TP4W). First block: vi 06 L6 pass 0,
+  `dattn/dkc/dvr` rows **1-3** = 1.14-2.02 / **7.604,4.769,6.097** / 3.047-4.159; `dk/dv` rows 1-3 and
+  every row-0 buffer are exactly 0.
+- So the repair history and row 0 are exact; the defect is the intra-batch conv path for rows 1-3
+  (or the reference dump rows 1-3 are not captured at later visits). Token gate unchanged: first
+  mismatch pass 1 row 3.
+- Next: four sequential n_tokens=1 conv dispatches per SWA visit with a temp row and a hist shift
+  (exact by construction, +3 dispatch/~8 copies per visit), gated on confirming the reference dump
+  rows 1-3 are non-zero.

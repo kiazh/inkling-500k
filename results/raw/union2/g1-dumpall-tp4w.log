@@ -1,0 +1,114 @@
+[31;1mKV basis: 0 (none, default q4)[0m
+[31;1manswer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false[0m
+[31;1m== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==[0m
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+[31;1mGPU: AMD Radeon RX 6700[0m
+[31;1m  tokenizer: 200058 tokens[0m
+  FFN weights: 7.56 GB, streamed per layer mode
+[31;1m  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB[0m
+[31;1m  chain ready 10.3 s, allocated 4.35 GB[0m
+[31;1m  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB[0m
+[31;1m  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264[0m
+[31;1mError: allocate 831264768 B (792 MiB) on type 1 (in use 5.48 GB, 1204 live) failed: A device memory allocation has failed[0m
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 5.2 s, allocated 4.35 GB
+  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.55 GB, 5 s
+  bank: 8 / 24 layers, host store 1.13 GB, 8 s
+  bank: 12 / 24 layers, host store 1.96 GB, 11 s
+  bank: 16 / 24 layers, host store 2.65 GB, 14 s
+  bank: 20 / 24 layers, host store 3.92 GB, 17 s
+  bank: 24 / 24 layers, host store 4.95 GB, 20 s
+  bank ready: 4.95 GB host store written, 20 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 25.5 s, allocated 13.86 GB
+  residency: h2d total 3614.47 MB in 1344 calls; device-local 8.64 GB; host-visible 5.22 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500317, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 12.4 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  spec union: 24/24 layers covered (dn ty 42: 17, nvfp4: 7); gu ty [19, 19, 19, 19, 19, 16, 19, 16, 16, 17, 17, 17, 16, 16, 16, 17, 22, 17, 16, 22, 22, 22, 17, 22]
+  spec attention: split-K rows4 partials 48.9 MB (245 chunks)
+  spec two-pass4: scores 192.1 MB, spart 1.5 MB, vpart 3.0 MB
+  spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
+  spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 0.2 s
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+  spec: question prefill 23 tok in 4.09 s, start pos 500018, x0 371
+  pass 0 pos 500018 x0 371 check
+  SPEC MISMATCH pass 1 row 3: m=4 argmax 153006 vs m=1 152578 (pos 500021)
+  spec logits pass 1 row 0: vs m=1 max_abs 9.623e0 cos 0.950178373; vs row0 max_abs 0.000e0
+  spec logits pass 1 row 1: vs m=1 max_abs 1.250e1 cos 0.959873091; vs row0 max_abs 1.753e1
+  spec logits pass 1 row 2: vs m=1 max_abs 1.057e1 cos 0.974909507; vs row0 max_abs 2.363e1
+  spec logits pass 1 row 3: vs m=1 max_abs 1.018e1 cos 0.984254525; vs row0 max_abs 2.443e1
+  visit 0 vs m=1: dnorm/0 0.00e0 dnorm/1 0.00e0 dnorm/2 0.00e0 dnorm/3 0.00e0 dq/0 0.00e0 dq/1 0.00e0 dq/2 0.00e0 dq/3 0.00e0 dk/0 0.00e0 dk/1 0.00e0 dk/2 0.00e0 dk/3 0.00e0 dv/0 0.00e0 dv/1 0.00e0 dv/2 0.00e0 dv/3 0.00e0 dattn/0 0.00e0 dattn/1 0.00e0 dattn/2 0.00e0 dattn/3 0.00e0 do/0 0.00e0 do/1 0.00e0 do/2 0.00e0 do/3 0.00e0 dpost/0 0.00e0 dpost/1 0.00e0 dpost/2 0.00e0 dpost/3 0.00e0 dmoe/0 0.00e0 dmoe/1 0.00e0 dmoe/2 0.00e0 dmoe/3 0.00e0 prev/0 0.00e0 prev/1 0.00e0 prev/2 0.00e0 prev/3 0.00e0 dkc/0 0.00e0 dkc/1 0.00e0 dkc/2 0.00e0 dkc/3 0.00e0 dvr/0 0.00e0 dvr/1 0.00e0 dvr/2 0.00e0 dvr/3 0.00e0 dqc/0 0.00e0 dqc/1 0.00e0 dqc/2 0.00e0 dqc/3 0.00e0 drc/0 0.00e0 drc/1 0.00e0 drc/2 0.00e0 drc/3 0.00e0 dsink/0 0.00e0 dsink/1 0.00e0 dsink/2 0.00e0 dsink/3 0.00e0 kvk/0 0.00e0 kvk/1 0.00e0 kvk/2 0.00e0 kvk/3 0.00e0 kvv/0 0.00e0 kvv/1 0.00e0 kvv/2 0.00e0 kvv/3 0.00e0
+  stage divergences >1e-5: 1801 (visit-major, up to 40)
+    vi 06 L6  p0 dattn row 1 max_abs 1.141e0
+    vi 06 L6  p0 dattn row 2 max_abs 2.021e0
+    vi 06 L6  p0 dattn row 3 max_abs 1.119e0
+    vi 06 L6  p0 do row 1 max_abs 6.026e-2
+    vi 06 L6  p0 do row 2 max_abs 4.493e-1
+    vi 06 L6  p0 do row 3 max_abs 1.887e-1
+    vi 06 L6  p0 dpost row 1 max_abs 2.301e0
+    vi 06 L6  p0 dpost row 2 max_abs 2.589e0
+    vi 06 L6  p0 dpost row 3 max_abs 3.048e0
+    vi 06 L6  p0 dmoe row 1 max_abs 1.826e-1
+    vi 06 L6  p0 dmoe row 2 max_abs 4.718e-1
+    vi 06 L6  p0 dmoe row 3 max_abs 4.755e-1
+    vi 06 L6  p0 prev row 1 max_abs 2.214e0
+    vi 06 L6  p0 prev row 2 max_abs 2.298e0
+    vi 06 L6  p0 prev row 3 max_abs 2.917e0
+    vi 06 L6  p0 dkc row 1 max_abs 7.604e0
+    vi 06 L6  p0 dkc row 2 max_abs 4.769e0
+    vi 06 L6  p0 dkc row 3 max_abs 6.097e0
+    vi 06 L6  p0 dvr row 1 max_abs 3.047e0
+    vi 06 L6  p0 dvr row 2 max_abs 4.159e0
+    vi 06 L6  p0 dvr row 3 max_abs 3.373e0
+    vi 07 L7  p0 dnorm row 1 max_abs 1.288e0
+    vi 07 L7  p0 dnorm row 2 max_abs 1.686e0
+    vi 07 L7  p0 dnorm row 3 max_abs 2.052e0
+    vi 07 L7  p0 dq row 1 max_abs 5.049e-1
+    vi 07 L7  p0 dq row 2 max_abs 1.054e0
+    vi 07 L7  p0 dq row 3 max_abs 1.239e0
+    vi 07 L7  p0 dk row 1 max_abs 2.695e-1
+    vi 07 L7  p0 dk row 2 max_abs 6.948e-1
+    vi 07 L7  p0 dk row 3 max_abs 7.219e-1
+    vi 07 L7  p0 dv row 1 max_abs 3.692e-1
+    vi 07 L7  p0 dv row 2 max_abs 7.654e-1
+    vi 07 L7  p0 dv row 3 max_abs 1.012e0
+    vi 07 L7  p0 dattn row 1 max_abs 9.480e-1
+    vi 07 L7  p0 dattn row 2 max_abs 1.842e0
+    vi 07 L7  p0 dattn row 3 max_abs 5.750e-1
+    vi 07 L7  p0 do row 1 max_abs 9.310e-2
+    vi 07 L7  p0 do row 2 max_abs 1.814e-1
+  stage visit 0 collapse (rows 1..3 vs row 0): dnorm/1 1.3e1 dnorm/2 6.5e0 dnorm/3 7.6e0 dattn/1 8.2e0 dattn/2 8.2e0 dattn/3 8.2e0 prev/1 4.6e0 prev/2 5.6e0 prev/3 7.7e0
+    vi 07 L7  p0 do row 3 max_abs 2.925e-1
+    vi 07 L7  p0 dpost row 1 max_abs 1.304e0
+  FIRST DIVERGENCE: visit 6 (layer 6 pass 0) dattn row 1 max_abs 1.141e0 vs m=1
+  SPEC EMIT MISMATCH pass 1: emitted[3] 153006 vs greedy 152578 at pos 500021
+== spec check: 1 passes, 2 emitted tokens, 1.00 tok/pass, 0.94 tok/s e2e ==
+  pass GPU submit->idle p50 557.8 ms p95 557.8 ms; record p50 5.7 ms; wall 2.12 s
+  history repair p50 1.05 ms (3 copies/site x 184 sites)
+  last pass commands: dispatch 2744 barrier 2035 copy 1638
+  expert cache/pass: hits 878 misses 33 evictions 30 cold 88.7 MB (88.7 MB/pass)
+  tokens: [150409, 171960]
+Error: spec-check: 2 mismatch(es) between the m=4 pass and the m=1 reference
