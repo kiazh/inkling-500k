@@ -1,0 +1,50 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.41 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 736 x 160 MiB flush in 1.51 s (82 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 87.9 GB/s  hot 57.0 GB/s  cold/hot 1.54
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 53.9 GB/s (3.346 ms)  cold 67.6 GB/s (2.672 ms)  c/h 0.80  ts 2.064 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== wall probe (128 experts, 180.49 MB, same 68 B bank)
+series sx R1 T128: 1000 dispatches, no flush, barriered; total 1871.9 ms = 96.4 GB/s
+  first 10 ms: 1.301 1.293 1.293 1.295 1.295 1.295 1.294 1.294 1.294 1.295
+  first 10 GB/s: 139 140 140 139 139 139 140 140 139 139
+  last 10 ms: 1.296 1.296 1.295 1.296 1.295 1.297 1.297 1.297 1.297 1.297
+  last 10 GB/s: 139 139 139 139 139 139 139 139 139 139
+  median 1.296 ms = 139.3 GB/s | p10 1.294 ms = 139.5 GB/s | p90 1.299 ms = 138.9 GB/s
+  cold (flush-subtract, same session): 2.333 ms = 77.3 GB/s
+
+dequant isolation (same grid, same block per thread, 1000 sustained):
+  mode 0: compile
+  mode 0: warm
+  mode 0: series
+  mode 0: done
+  MODE 0: median 1.279 ms = 141.1 GB/s  [p10 141.4, p90 140.5]
+  mode 1: compile
+  mode 1: warm
+  mode 1: series
+  mode 1: done
+  MODE 1: median 1.296 ms = 139.3 GB/s  [p10 139.5, p90 138.8]
+  mode 2: compile
+  mode 2: warm
+  mode 2: series
+  mode 2: done
+  MODE 2: median 1.288 ms = 140.2 GB/s  [p10 140.4, p90 139.9]
+  ratio MODE1/MODE0 = 0.99x (instruction cost of the format); MODE2/MODE0 = 0.99x
+
+occupancy sweep (ffn_r4s R1, shared 9.6 KB, series median):
+    T  rows/WG       WGs median GB/s cold GB/s
+   64        7     42240      131.7      88.9
+  128       14     21120      139.3      88.0
+  256       28     10624      135.0      86.0
+  512       56      5376      120.4      79.1
+wall gate: best sustained 139.3 GB/s at T=128 -> FAIL (>= 190)

@@ -3,10 +3,11 @@
 Written 2026-12-03. Engine `serve-500k`, model `Inkling-2-Mini-UD-IQ2_XXS.gguf`,
 layer 7, RX 6700 10 GB.
 
-Status: **run; x-in-shared is bit-exact (294,912/294,912) and 1.32x the shipped
-GEMV at R1 (266 GB/s cold), but its hot column inverts by 3.3x, so the rate is
-not admitted and nothing is integrated (21). Psumbook (18) and the per-block
-residual family (20) are closed.** The 11:41 run's
+Status: **the wall is bytes, measured directly (22): sustained R1 139.3 GB/s,
+the shipped GEMV 137.0, a decode-free kernel 139.3 (MODE1/MODE0 = 0.99x), and
+occupancy flat within 14%. The 266 GB/s of 21.3 was a flush-subtract artifact and
+is withdrawn; x-in-shared is 1.02x the shipped kernel, not 1.32x. Psumbook (18)
+and the per-block residual family (20) are closed.** The 11:41 run's
 "cold" was not cold: the inherited 160 MiB *read* flush does not evict (11.4,
 15). A writing flush (`--flush fill`) does, and with it the bank measures
 **R1 90.8, R2 46.5, R4 23.4 GB/s** cold at 180.49 MB, `diffbits 0`, `row-GB/s`
@@ -940,3 +941,91 @@ Session normalisation, for comparison with the earlier tables: this session's
 shipped GEMV reads 201.4 GB/s against `weight-path.md` 5.1's 136.0, a factor of
 1.48; the sx R1 at 266.1 is therefore **~180 GB/s in plateau units [A]**, above
 the 140 target and just below the 190 gate.
+
+---
+
+## 22. The wall, measured directly: bytes-bound at ~139 GB/s
+
+One job (lock `wall`), 128 experts, 180.49 MB, `--flush fill`. Raw:
+`results/raw/ffn-r4/wall.log` (1000-dispatch series), `wall2.log`, `wall3.log`,
+`wall4.log` (the full three-table run, repeated three times).
+
+### 22.1 Sustained vs cold: the average-of-eight was the artifact
+
+One submit, 1000 dispatches, a barrier between each, a timestamp after each:
+
+| window | ms per dispatch | GB/s |
+|---|---|---|
+| dispatch 1 (first run, no warm-up) | 4.221 | 43 |
+| dispatch 2 | 2.473 | 73 |
+| dispatches 3-10 | 1.372 -> 1.323 | 132 -> 136 |
+| **median (1000)** | **1.305** | **138.3** |
+| last 10 | 1.301-1.307 | 138-139 |
+| p10 / p90 | 1.301 / 1.307 | 138.7 / 138.1 |
+
+Repeat runs: median 1.304 ms = 138.5, 1.296 ms = 139.3, 1.296 ms = 139.3.
+**The true sustained R1 rate is 138.3-139.3 GB/s** [M].
+
+The 80.5 GB/s "hot" of 21.3 was the *first two dispatches* of an eight-dispatch
+window: 4.2 + 2.5 + 6 x 1.3 = 14.5 ms / 8 = 1.8 ms, i.e. ~100 GB/s, and a
+shorter window is worse. **Every hot number in this document's earlier sections
+used that window and is biased low**; the cold (flush-subtract) numbers are
+biased in both directions (77.3, 111.0, 115.1, 122.2 for the same kernel in four
+consecutive runs) and are not admissible either. The per-dispatch series is the
+only stable instrument on this box.
+
+### 22.2 Dequant isolation: 0.99x, the format costs nothing
+
+Same grid, same 68 B block per thread, same up-front 17-word load, 1000
+dispatches each:
+
+| arm | what it does | median GB/s |
+|---|---|---:|
+| MODE 0 | full GEMV: x staged, 8 groups x 4 l x madd8, table, sign, scale | **141.1** |
+| MODE 1 | raw words only: no x, no unpack, no table, sum 17 u32 | **139.3** |
+| MODE 2 | x + 16 madds, no decode | **140.2** |
+
+**MODE1/MODE0 = 0.99x, MODE2/MODE0 = 0.99x** [M, `wall4.log`]. Deleting the
+entire decode, the table lookup, the sign xor and the x path changes the rate by
+1%. The wall is not instruction-bound.
+
+### 22.3 Occupancy: flat within 14%, best at T=128
+
+| T | rows/WG | WGs | sustained GB/s | cold (ts) |
+|---:|---:|---:|---:|---:|
+| 64 | 7 | 42,240 | 129.2 | 89.4 |
+| **128** | 14 | 21,120 | **139.0** | 89.2 |
+| 256 | 28 | 10,624 | 135.1 | 86.5 |
+| 512 | 56 | 5,376 | 121.9 | 79.2 |
+
+Best sustained 139.0 < 190, so the 190 gate is **not met** -- but nothing in this
+session reaches 190: the shipped `shape28` sustained series is **137.0 GB/s**
+(p10 137.3, p90 136.5) and the decode-free kernel 139.3. The three kernels sit
+inside 137-141 GB/s, i.e. at the memory ceiling of this session.
+
+### 22.4 Verdict: bytes-bound
+
+| hypothesis | test | result |
+|---|---|---|
+| instruction-bound | MODE1/MODE0 | **0.99x, rejected** |
+| occupancy-bound | T = 64..512 | 121.9-139.0, 14% spread, rejected |
+| bytes-bound | 3 independent kernels, 1.02x apart, at the session's stream/flush rate | **accepted** |
+
+**The wall is bytes.** The GEMV, the shipped kernel and a kernel that does no
+arithmetic at all all read 180.49 MB in 1.28-1.32 ms on this box today.
+
+### 22.5 Correction to 21.3
+
+The `sx` row in 21.3 reported 266.1 GB/s cold and 1.32x the shipped kernel. Both
+were instrument artifacts: the flush-subtract cold on a 1.3 ms kernel with a
+flush whose own rate swings 82-134 GB/s between submits. Measured with the
+series, the same kernel is **139.3 GB/s sustained** against the shipped kernel's
+**137.0** in the same submit -- **1.02x, not 1.32x** [M, `wall4.log`]. The
+bit-exactness result of 21.3 stands (294,912/294,912, cos 1.00000); the rate
+claim is withdrawn.
+
+What that means for the engine: at 139 GB/s the FFN expert term is 0.945 GB/token
+/ 139 = **6.80 ms** vs 7.51 today, i.e. **-0.71 ms/token** [A], not -3.96. The
+whole weight path, 2.811 GB/token, is 20.2 ms at 139 -- the plan's 20.1 ms at
+140.6 reproduced exactly. The 21.7 tok/s projection needs 11 ms; the weight path
+at this rate offers 0.7 of them.

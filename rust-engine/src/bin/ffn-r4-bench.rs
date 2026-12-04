@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -1665,6 +1665,237 @@ fn main() -> Result<()> {
                 if ok { "PASS" } else { "FAIL" }
             );
         }
+        return Ok(());
+    }
+
+    // ---- wall probe (docs/ffn-r4.md 22): sustained series, dequant isolation,
+    // occupancy sweep. One session, one job.
+    if has(&args, "--wall") {
+        println!();
+        println!("== wall probe (128 experts, 180.49 MB, same 68 B bank)");
+        let n_series = av(&args, "--series", 1000).min(1023);
+        let bytes = bytes68 as f64;
+        let nrow_tot = n_exp as usize * N_ROWS as usize;
+
+        // --- 1. sustained series on ffn_r4s R1, one submit, no flush
+        let spv = spv_dir.join("ffn_r4s_T128_R1_X1.spv");
+        compile_defs(
+            &glslc,
+            &PathBuf::from(r"shaders\ffn_r4s.comp"),
+            &spv,
+            &["-DWG_THREADS=128".to_string(), "-DROWS_Q=1".to_string(), "-DXQ=1".to_string()],
+            false,
+        )?;
+        let code = std::fs::read(&spv)?;
+        let p_sx = gpu.pipe(&code, 5, 16)?;
+        gpu.bind(&p_sx, &[&w68, &grid, &signs, &x, &y_r4]);
+        let push = R4Push { n_rows: N_ROWS, rows_per_expert: N_ROWS, r_stride: 1, n_exp };
+        let pb = bytemuck::bytes_of(&push);
+        let sgrid = (((N_ROWS + 13) / 14), n_exp, 1);
+
+        let series = |p: &gpu::Pipe, pb: &[u8], grid: (u32, u32, u32)| -> Result<Vec<f64>> {
+            let t0 = Instant::now();
+            gpu.run(|cmd| {
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                for i in 0..n_series {
+                    gpu.dispatch(cmd, p, pb, grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, i + 1);
+                }
+            })?;
+            let wall = t0.elapsed().as_secs_f64() * 1e3;
+            let ts = gpu.ts_read(n_series + 1)?;
+            let v: Vec<f64> = (0..n_series as usize)
+                .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
+                .collect();
+            let _ = wall;
+            Ok(v)
+        };
+        let stats = |v: &[f64]| -> (f64, f64, f64) {
+            let mut s = v.to_vec();
+            s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = s[s.len() / 2];
+            let p10 = s[s.len() / 10];
+            let p90 = s[s.len() * 9 / 10];
+            (med, p10, p90)
+        };
+
+        // warm one dispatch
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_sx, pb, sgrid))?;
+        let v1 = series(&p_sx, pb, sgrid)?;
+        let (med, p10, p90) = stats(&v1);
+        let total: f64 = v1.iter().sum();
+        println!(
+            "series sx R1 T128: {n_series} dispatches, no flush, barriered; total {total:.1} ms = {:.1} GB/s",
+            bytes * n_series as f64 / (total * 1e6)
+        );
+        print!("  first 10 ms:");
+        for x in v1.iter().take(10) {
+            print!(" {x:.3}");
+        }
+        println!();
+        print!("  first 10 GB/s:");
+        for x in v1.iter().take(10) {
+            print!(" {:.0}", bytes / (x * 1e6));
+        }
+        println!();
+        print!("  last 10 ms:");
+        for x in v1.iter().skip(v1.len() - 10) {
+            print!(" {x:.3}");
+        }
+        println!();
+        print!("  last 10 GB/s:");
+        for x in v1.iter().skip(v1.len() - 10) {
+            print!(" {:.0}", bytes / (x * 1e6));
+        }
+        println!();
+        println!(
+            "  median {med:.3} ms = {:.1} GB/s | p10 {p10:.3} ms = {:.1} GB/s | p90 {p90:.3} ms = {:.1} GB/s",
+            bytes / (med * 1e6),
+            bytes / (p10 * 1e6),
+            bytes / (p90 * 1e6)
+        );
+
+        // cold reference in the same session
+        let m = iters;
+        let f_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let c_total = {
+            let t = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..m {
+                    flush_once(cmd);
+                    gpu.dispatch(cmd, &p_sx, pb, sgrid);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let cold_ms = ((c_total - f_total) / m as f64).max(1e-4);
+        println!("  cold (flush-subtract, same session): {cold_ms:.3} ms = {:.1} GB/s", bytes / (cold_ms * 1e6));
+
+        // the shipped kernel through the same instrument: the 8-dispatch average
+        // is what the cold/hot columns have been using, so measure the series too
+        let vref = series(&p_ref, bytemuck::bytes_of(&ref_push), ref_grid)?;
+        let (mref, rlo, rhi) = stats(&vref);
+        println!(
+            "  shipped shape28 series: median {mref:.3} ms = {:.1} GB/s [p10 {:.1}, p90 {:.1}]  -> sx/shipped {:.2}x",
+            bytes / (mref * 1e6),
+            bytes / (rlo * 1e6),
+            bytes / (rhi * 1e6),
+            med.recip() / mref.recip()
+        );
+
+        // --- 2. dequant isolation: MODE 0 (full) vs 1 (raw words) vs 2 (x + 16 madds)
+        println!();
+        println!("dequant isolation (same grid, same block per thread, {n_series} sustained):");
+        let mut modes: Vec<(u32, f64)> = Vec::new();
+        for mode in [0u32, 1, 2] {
+            println!("  mode {mode}: compile");
+            let sp = spv_dir.join(format!("ffn_wall_m{mode}.spv"));
+            compile_defs(
+                &glslc,
+                &PathBuf::from(r"shaders\ffn_wall.comp"),
+                &sp,
+                &["-DWG_THREADS=128".to_string(), format!("-DMODE={mode}")],
+                false,
+            )?;
+            let c2 = std::fs::read(&sp)?;
+            let p = gpu.pipe(&c2, 5, 16)?;
+            gpu.bind(&p, &[&w68, &grid, &signs, &x, &y_r4]);
+            println!("  mode {mode}: warm");
+            gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, sgrid))?;
+            println!("  mode {mode}: series");
+            let v = series(&p, pb, sgrid)?;
+            println!("  mode {mode}: done");
+            let (mm, lo, hi) = stats(&v);
+            let gb = bytes / (mm * 1e6);
+            modes.push((mode, gb));
+            println!(
+                "  MODE {mode}: median {mm:.3} ms = {gb:.1} GB/s  [p10 {:.1}, p90 {:.1}]",
+                bytes / (lo * 1e6),
+                bytes / (hi * 1e6)
+            );
+        }
+        if modes.len() == 3 {
+            println!(
+                "  ratio MODE1/MODE0 = {:.2}x (instruction cost of the format); MODE2/MODE0 = {:.2}x",
+                modes[1].1 / modes[0].1,
+                modes[2].1 / modes[0].1
+            );
+        }
+
+        // --- 3. occupancy sweep on ffn_r4s R1
+        println!();
+        println!("occupancy sweep (ffn_r4s R1, shared 9.6 KB, series median):");
+        println!("{:>5} {:>8} {:>9} {:>10} {:>9}", "T", "rows/WG", "WGs", "median GB/s", "cold GB/s");
+        let mut best = (0u32, 0f64);
+        for &t in &[64u32, 128, 256, 512] {
+            let rpw = t / N_BLK;
+            if rpw == 0 {
+                continue;
+            }
+            let sp = spv_dir.join(format!("ffn_r4s_T{t}_R1_X1.spv"));
+            compile_defs(
+                &glslc,
+                &PathBuf::from(r"shaders\ffn_r4s.comp"),
+                &sp,
+                &[format!("-DWG_THREADS={t}"), "-DROWS_Q=1".to_string(), "-DXQ=1".to_string()],
+                false,
+            )?;
+            let c3 = std::fs::read(&sp)?;
+            let p = gpu.pipe(&c3, 5, 16)?;
+            gpu.bind(&p, &[&w68, &grid, &signs, &x, &y_r4]);
+            let gr = ((N_ROWS + rpw - 1) / rpw, n_exp, 1);
+            gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, gr))?;
+            let v = series(&p, pb, gr)?;
+            let (mm, _, _) = stats(&v);
+            let gb = bytes / (mm * 1e6);
+            // cold: timestamps around the kernel, immune to the flush-rate swing
+            let mut vc = Vec::new();
+            for _ in 0..rounds {
+                gpu.run(|cmd| {
+                    flush_once(cmd);
+                    gpu.ts_reset(cmd);
+                    gpu.ts_write(cmd, 0);
+                    gpu.dispatch(cmd, &p, pb, gr);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, 1);
+                })?;
+                let ts = gpu.ts_read(2)?;
+                let ms = gpu.ts_ms(ts[1].saturating_sub(ts[0]));
+                if ms > 0.0 {
+                    vc.push(ms);
+                }
+            }
+            let cm = if vc.is_empty() { 1.0 } else { median(&mut vc) };
+            println!(
+                "{:>5} {:>8} {:>9} {:>10.1} {:>9.1}",
+                t,
+                rpw,
+                gr.0 as u64 * n_exp as u64,
+                gb,
+                bytes / (cm * 1e6)
+            );
+            if gb > best.1 {
+                best = (t, gb);
+            }
+        }
+        println!(
+            "wall gate: best sustained {:.1} GB/s at T={} -> {} (>= 190)",
+            best.1,
+            best.0,
+            if best.1 >= 190.0 { "PASS" } else { "FAIL" }
+        );
+        let _ = nrow_tot;
         return Ok(());
     }
 

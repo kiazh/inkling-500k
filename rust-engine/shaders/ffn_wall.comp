@@ -1,0 +1,162 @@
+#version 450
+//
+// ffn_wall.comp -- the dequant-cost probe: the same 68 B block reads as
+// ffn_r4s, with the decode replaced by cheaper work, to separate the format's
+// instruction cost from the memory system's.
+//
+//   MODE 0  full GEMV: the 17 words loaded up front, x staged in shared,
+//           8 groups * 4 l * madd8, table lookup, sign xor, group scale.
+//           Identical to ffn_r4s at R=1, so it doubles as a cross-check.
+//   MODE 1  raw words only: no x, no nibble unpack, no table. Sums the 17 u32 of
+//           each block. Same 68 B reads, same grid, same per-thread block.
+//   MODE 2  x + 16 madds, no decode: stages x exactly as MODE 0 and does one
+//           multiply-add per payload word. Isolates "x path + madd count" from
+//           "decode".
+//
+// (b)/(a) in the task is MODE1/MODE0; MODE2 splits the difference.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+#ifndef MODE
+#define MODE 0
+#endif
+
+#define NBLK 9
+#define ROWS_PER_WG (WG_THREADS / NBLK)
+#define XPAD 65
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 xv[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint rows_per_expert;
+    uint r_stride;
+    uint n_exp;
+} p;
+
+shared vec4 xs[XPAD * NBLK];
+shared float red[WG_THREADS];
+
+uint s8_at(uint i) {
+    return (s[i >> 2u] >> (8u * (i & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+#define GRP(ib, Q0, Q1, XB, ACC) { \
+    float db = d * (0.5 + float((Q1) >> 28u)) * 0.25; \
+    float aa = 0.0; \
+    for (uint l = 0u; l < 4u; ++l) { \
+        uint i0 = ((Q0) >> (8u * l)) & 0xFFu; \
+        uint s0 = s8_at(((Q1) >> (7u * l)) & 127u); \
+        aa += madd8(g[i0], s0, xs[(XB) + (ib) * 8u + l * 2u], xs[(XB) + (ib) * 8u + l * 2u + 1u]); \
+    } \
+    ACC += db * aa; }
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint row_l = tid / uint(NBLK);
+    uint b = tid - row_l * uint(NBLK);
+    uint row = gl_WorkGroupID.x * uint(ROWS_PER_WG) + row_l;
+    uint e = gl_WorkGroupID.y;
+    bool act = (tid < uint(ROWS_PER_WG) * uint(NBLK)) && (row < p.n_rows);
+
+    // the 17 words, once, in every mode
+    uint w0 = 0u, w1 = 0u, w2 = 0u, w3 = 0u, w4 = 0u, w5 = 0u, w6 = 0u, w7 = 0u;
+    uint w8 = 0u, w9 = 0u, w10 = 0u, w11 = 0u, w12 = 0u, w13 = 0u, w14 = 0u, w15 = 0u, w16 = 0u;
+    float d = 0.0;
+    if (act) {
+        uint base = ((e * p.rows_per_expert + row) * uint(NBLK) + b) * 17u;
+        w0 = w[base];
+        w1 = w[base + 1u];
+        w2 = w[base + 2u];
+        w3 = w[base + 3u];
+        w4 = w[base + 4u];
+        w5 = w[base + 5u];
+        w6 = w[base + 6u];
+        w7 = w[base + 7u];
+        w8 = w[base + 8u];
+        w9 = w[base + 9u];
+        w10 = w[base + 10u];
+        w11 = w[base + 11u];
+        w12 = w[base + 12u];
+        w13 = w[base + 13u];
+        w14 = w[base + 14u];
+        w15 = w[base + 15u];
+        w16 = w[base + 16u];
+        d = unpackHalf2x16(w0).x;
+    }
+
+#if MODE != 1
+    // stage x the way ffn_r4s does (coalesced, padded stride)
+    for (uint i = tid; i < 576u; i += uint(WG_THREADS)) {
+        uint bb = i / 64u;
+        uint j = i - bb * 64u;
+        xs[bb * uint(XPAD) + j] = xv[i];
+    }
+    barrier();
+#endif
+
+    float acc = 0.0;
+    if (act) {
+#if MODE == 0
+        uint XB = b * uint(XPAD);
+        GRP(0u, w1, w2, XB, acc)
+        GRP(1u, w3, w4, XB, acc)
+        GRP(2u, w5, w6, XB, acc)
+        GRP(3u, w7, w8, XB, acc)
+        GRP(4u, w9, w10, XB, acc)
+        GRP(5u, w11, w12, XB, acc)
+        GRP(6u, w13, w14, XB, acc)
+        GRP(7u, w15, w16, XB, acc)
+#elif MODE == 1
+        acc = float(w1 + w2 + w3 + w4 + w5 + w6 + w7 + w8 + w9 + w10 + w11 + w12 + w13 + w14 + w15 + w16) * 1e-9;
+#else
+        uint XB = b * uint(XPAD);
+        acc += float(w1) * xs[XB + 4u].x;
+        acc += float(w2) * xs[XB + 8u].x;
+        acc += float(w3) * xs[XB + 12u].x;
+        acc += float(w4) * xs[XB + 16u].x;
+        acc += float(w5) * xs[XB + 20u].x;
+        acc += float(w6) * xs[XB + 24u].x;
+        acc += float(w7) * xs[XB + 28u].x;
+        acc += float(w8) * xs[XB + 32u].x;
+        acc += float(w9) * xs[XB + 36u].x;
+        acc += float(w10) * xs[XB + 40u].x;
+        acc += float(w11) * xs[XB + 44u].x;
+        acc += float(w12) * xs[XB + 48u].x;
+        acc += float(w13) * xs[XB + 52u].x;
+        acc += float(w14) * xs[XB + 56u].x;
+        acc += float(w15) * xs[XB + 60u].x;
+        acc += float(w16) * xs[XB + 64u].x;
+#endif
+    }
+
+    red[tid] = acc;
+    barrier();
+    if (act && b == 0u) {
+        float s = 0.0;
+        uint rb = row_l * uint(NBLK);
+        for (uint k = 0u; k < uint(NBLK); ++k) {
+            s += red[rb + k];
+        }
+        y[e * p.n_rows + row] = s;
+    }
+}
