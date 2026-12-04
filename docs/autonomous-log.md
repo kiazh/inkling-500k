@@ -8855,3 +8855,33 @@ One job (lock `wall`, 13:19-13:23). Ladder, 1 GiB contiguous, 256 thr/WG, 4096 W
   slab whose dequant also reads uvec4 from LDS) >= **250 GB/s sustained on the real bank, diffbits 0**.
 - **OpenCL deprioritised:** G0a ("Vulkan >= 200") is answered by the ladder itself (317), so the runtime is not
   the limit; `docs/runtimes.md` records that and keeps G2a as a fallback only.
+
+## 2026-12-04 - loop-sparse attention at 500K: real mechanism, 10% adds +3.63% (gate +1.5), 30% passes at 48.4 tok/s [M]
+- Probe `scripts/kv-loopsparse-probe.py` (new) + the `kv-perloop-probe.py:291` broadcast fix. 500K: `qdump-500k-fit.bin` (1,617 tokens, 8 visits) + `kv48-srv30-s11/s17.bin` (499,995 doc keys), 8 tokens L11 / 16 tokens L17; 16K screen `qdump-16k-q16d1` + `q16d3 s11/s17`, 64 tokens. Reference is the full pass-r output with the same q4 K/V; reconstruction `o_prev + sum_S dw V`, unselected mass rescaled (mass-preserving). Metric is pre-W_O.
+- Error at k=5/10/20/30 %, pooled L11p1/p2 + L17p1/p2: **5.48 / 3.63 / 1.99 / 1.20 %** mean; worst head 15.95 / 11.41 / 7.08 / 4.50; p99 22.71 / 15.52 / 9.37 / 5.88.
+- Gate as stated: 10 % passes the 6.15 % q4 V-cell cap but **fails the +1.5-point delta (+3.63)**; the passing k is **30 % (+1.20)**. The doc's stricter U1 gate fails at 20 % (1.99 mean, 9.37 p99, 7.08 head). L11 p1 is the worst visit (4.15 % at 10 %); pass 2 is better, L17 slightly better than L11.
+- Ablations at 10 %: literal freeze update 5.94-8.31 %, standard top-k 10.56-15.65 %, previous-pass top-k 9.38-12.72 %. Mass preservation is the mechanism (2.2x / 3.4x). The term is the **diffuse dw tail**: top-10 % captures 77.5-84.5 % of |dw|; the remaining 15.5-22.5 % carries the 3.4-4.2 % error (dropped signed mass 0.10-0.30/head).
+- Bytes [P], 167 GB/s, A=3.2138, 7 ms draft: 10 % KV 5.128 -> **2.820 GB** (q4) or **1.904** (K9/V40); pass 12.8 -> 10.49 / **9.58 GB**; 46.0 / **49.9 tok/s**. 30 %: 3.333 / 2.250 GB, 11.01 / 9.92 GB pass, 44.1 / **48.4 tok/s** (1.6 short of 50).
+- Raw: `results/raw/kv-loopsparse/{screen-16k.log,screen-16k.json,500k-L11.log,loopsparse-500k-L11.json,500k-L17.log,loopsparse-500k-L17.json,summary.md}`; doc `docs/breach-500k.md` U1 result.
+- Next: 16K QA at 10 % (the only gate that can accept +3.63 pre-W_O); then the selector (prev-topk 9.4-12.7 % at 10 %, so the oracle |dw| top-k is not yet cheap); re-measure post-W_O.
+
+## Lane-contiguous GEMV: bit-exact, 95.4 GB/s, slower than direct -- the GEMV is decode-bound [M]
+
+One job (lock `lane`, 13:36). `ffn_lane.comp`: slab staged into LDS with lane-contiguous 4 B/lane word copies,
+then the shipped 17-word dequant from LDS.
+
+- **Result [M, lane.log]:** T128 R1 **73.5**, T256 R1 **95.4**, T128 R4 24.3, T256 R4 32.0 GB/s; **diffbits 0**
+  on all 294,912 rows at every shape. Same-session shipped `shape28` reads 133.8 hot / 101.0 cold (session ~1.4x
+  slower than 13:19).
+- **Gate >= 250: FAIL.** The coalesced stage costs a barrier + LDS writes + 17 LDS reads and gains nothing: the
+  weight read is not this kernel's binding term.
+- **The term is the decode.** Same 180.49 MB: ladder (1 op/load) 315.4; shipped GEMV 133.8-195.9; ffn_r4/ffn_r4s
+  139.3; ffn_lane 95.4; smem 118.4. Every kernel that decodes IQ2_XXS lands at 95-196 regardless of the read
+  pattern; ~2000 VALU per 256 values is the floor (weight-path 4.1).
+- **Cheaper decodes are already closed cold:** f32 LUT -22%, f16 LUT -21%, parity sign -26%, LDS tables -5..-9%
+  (weight-path 4.2, 4.3b). None reach 250 either.
+- **Attention q4 check not run** (conditional on >= 250 here). **m=1 unchanged:** 6.67-6.80 ms for 0.945 GB/token,
+  19.8 ms for 2.811 GB; the 8.9 ms / -10.9 ms at 315 is not reachable by this kernel.
+- **Next:** stop chasing the GEMV rate on this format. The bytes are the term: 2.811 GB/token at 139-141 GB/s is
+  19.8 ms, and the only levers that move it are fewer bytes (attention 1.244 GB at 7.26 bpw, F32 control 0.341 GB)
+  or a cheaper per-value decode that does not exist yet at 2.1 bits/weight.

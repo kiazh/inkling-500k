@@ -1183,3 +1183,69 @@ from LDS -- must reach **>= 250 GB/s sustained on the real 180.49 MB bank** with
 with two blocks per thread, so the first rung is to keep that mapping and make
 the *block* the lane-contiguous unit (32 lanes covering 8 blocks instead of 32
 scattered blocks).
+
+---
+
+## 26. The lane-contiguous GEMV: bit-exact, and slower. The GEMV is not read-bound.
+
+One job (lock `lane`, 13:36). Raw: `results/raw/ffn-r4/lane.log`.
+
+### 26.1 What was built
+
+`ffn_lane.comp`: the workgroup stages its slab of `ROWS_PER_WG` rows x 9 blocks
+(14 rows = 8568 B at WG=128) into shared memory with a **lane-contiguous copy**
+(thread t copies word t, t+WG, ... so consecutive lanes read consecutive 4 B
+words -- the ladder's 4 B/lane rung, 298-311 GB/s), then each thread dequantises
+its own block from LDS with the shipped 17-word / `madd8` / ascending-b
+arithmetic. x is staged exactly as `ffn_r4s` does. Nothing about the arithmetic
+changed: `diffbits 0` on all 294,912 rows at every shape.
+
+### 26.2 Measured [M, `lane.log`]
+
+| shape | median ms | GB/s | p10-p90 | diffbits |
+|---|---:|---:|---:|---:|
+| T128 R1 XQ1 (18.0 KB shared) | 2.456 | **73.5** | 75.0-71.3 | 0 |
+| T256 R1 XQ1 (27.5 KB) | 1.892 | **95.4** | 95.8-94.6 | 0 |
+| T128 R4 XQ2 | 7.415 | 24.3 | 24.4-24.3 | 0 |
+| T256 R4 XQ2 | 5.637 | 32.0 | 32.3-31.9 | 0 |
+
+Same-session controls: shipped `shape28` **133.8 hot / 101.0 cold** (this session
+is ~1.4x slower than the 13:19 one, where it read 185.8/195.9); flush 130 GB/s;
+stream 85/129.
+
+### 26.3 The gate is not met, and the reason is the term
+
+The gate was >= 250 GB/s sustained with `diffbits 0`. The kernel is **95.4** --
+below the direct 68 B-stride kernel (139.3 in the faster 13:19 session, ~132
+normalised) and below the shipped kernel's 133.8 in this same session. The
+coalesced stage costs a barrier, an LDS write per word and 17 LDS reads per
+block, and buys nothing, which says the weight read was never this kernel's
+binding term.
+
+That is consistent with the whole picture:
+
+| what reads the 180.49 MB | GB/s | per-byte work |
+|---|---:|---|
+| ladder, 16 B/lane, no decode | 315.4 | 1 xor |
+| shipped GEMV, 2 blocks/thread | 133.8-195.9 | full IQ2_XXS decode, 2 rows/thread |
+| `ffn_r4`/`ffn_r4s`, 68 B/thread | 139.3 | full decode, 1 row/thread |
+| `ffn_lane`, coalesced stage | 95.4 | full decode + stage |
+| `iq2xxs_gemv_dyn_smem` | 118.4 | full decode + uvec4 stage |
+
+The memory system does 315; every kernel that decodes IQ2_XXS lands at 95-196.
+**The GEMV's floor is the decode instruction count** (~2000 VALU per 256 values,
+`weight-path.md` 4.1), not the address pattern. The ladder's 2.2x is available
+only to kernels that do one operation per load.
+
+### 26.4 What that leaves
+
+1. **A cheaper decode is the only lever left in this kernel**, and the project has
+   already measured the candidates cold: f32 LUT -22%, f16 LUT -21%, parity sign
+   -26%, LDS tables -5..-9% (`weight-path.md` 4.2, 4.3b). None of them add
+   instructions-free work; all of them lose.
+2. **The attention q4 check (task 3) was not run**: its gate was conditional on
+   >= 250 here, which did not happen. The 58 GB/s scores/vsum figure is a
+   dispatch-size number, not the same class as this.
+3. **The m=1 arithmetic is unchanged**: 0.945 GB/token at 139-141 = 6.67-6.80 ms,
+   weight path 2.811 GB = 19.8 ms. The 315 projection (8.9 ms, -10.9 ms/token) is
+   not reachable by the IQ2_XXS GEMV at this instruction count.
