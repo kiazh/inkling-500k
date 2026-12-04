@@ -1276,3 +1276,23 @@ Withdrawn: the lane fix and its -11 ms; m=1 stays 0.945 GB experts at 139-141 = 
 0.341 GB) or a format the GPU can dot natively (int4-dot; R2 estimates 0.03 wave-instr/byte, floor
 33.3 ms = 30.5 tok/s). The int4-dot arm is running.
 
+
+## int4-dot closed on this stack; attention is the term again (2026-12-04)
+
+Hardware advertises shaderIntegerDotProduct/shaderInt8/shaderInt16 and
+VK_KHR_shader_integer_dot_product [M, dotinfo.log], but **glslc 2026.1 rejects
+GL_EXT_shader_integer_dot_product**, and SPIR-V's DotProductInput4x8BitPackedKHR is four 8-bit
+values - there is **no 8x4-bit dot input**, so _dot8_i32_i4 has no spelling [M/L]. The int8
+fallback is 8.5 bpw = 4x the bank; break-even needs **564 GB/s** against a 320 peak - dead by
+arithmetic [A]. The weight path stays 19.8 ms. OpenCL (ICD unregistered, mdocl64.dll staged) is
+the only remaining route to a 4-bit dot, and it is off the critical path.
+
+Loop-sparse measured [M]: k=5/10/20/30% -> 5.48/3.63/1.99/**1.20%** mean error; 10% passes the q4
+cap but adds +3.63 over the exact visit (gate +1.5), so the passing k is **30%**; bytes 5.128 ->
+**3.333 GB** (pass 11.01 q4 / **9.92** with K9/V40); tok/s at 167 and A=3.2138 = **48.4** (30%),
+49.9 (10%, +3.63 QA risk).
+
+The pass's attention is therefore the dominant term: 142 of 221 ms at 58 GB/s, while the KV reads at
+255. If it reaches the KV rate, 9.92 GB / 255 = 39 ms + 7 = 46 -> **70 tok/s**; at 167 -> 48.4. The
+row-split kernels are written and exact and are being timed now behind the fixed host store.
+
