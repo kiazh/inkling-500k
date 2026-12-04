@@ -1,0 +1,18 @@
+engine rebuild 2026-12-03 22:27, fresh worktree -wt\decv-engine from a91c366 (no main-source edit)
+  git worktree add -b decv-engine  -> HEAD a91c366
+  git apply results/raw/v40/v40.patch -> exit 0 (775 whitespace warnings, no rejects)
+  glslc attn_fused4_v40.comp        -> attn_fused4_v40.spv        44624 B
+  glslc attn_fused_reduce_v40.comp  -> attn_fused_reduce_v40.spv   4408 B
+  glslc v40_append.comp             -> v40_append.spv              7944 B
+  CARGO_TARGET_DIR=...\target-sub-v40, OPT_LEVEL=2
+  cargo build --release --bin serve-500k -> Finished release in 35.81s, 95 warnings, 0 errors
+  binary: target-sub-v40\release\serve-500k.exe  2959872 B
+  note: serve_main hard-codes ../fixtures/prompt-500k.ids (line 6681), so the binary must run
+        with cwd = the main tree's rust-engine (a fresh worktree has no fixtures/).
+16K QA smoke (2 questions, decode 8, ckpt dir results/raw/v40/ckpt16k, tag q16d3, --fused):
+  q4  p50 121 ms/token, 7.62 tok/s
+  v40 p50 146 ms/token, 6.14 tok/s
+full 10-question q4 seed 1: died at decode 29/320, exit -1.
+  Windows System log 22:28:56 Resource-Exhaustion-Detector: low virtual memory, top consumer
+  serve-500k.exe; 22:28:20 SCM: the paging file is too small. 10.58 GB allocated at setup.
+  -> no QA number; host commit limit, not the kernel (both arms decode correctly until the kill).
