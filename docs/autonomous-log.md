@@ -8885,3 +8885,24 @@ then the shipped 17-word dequant from LDS.
 - **Next:** stop chasing the GEMV rate on this format. The bytes are the term: 2.811 GB/token at 139-141 GB/s is
   19.8 ms, and the only levers that move it are fewer bytes (attention 1.244 GB at 7.26 bpw, F32 control 0.341 GB)
   or a cheaper per-value decode that does not exist yet at 2.1 bits/weight.
+
+## Integer-dot arm: hardware and driver support it, the compiler does not [M]
+
+One job (lock `dot`). Goal: replace the hand decode with `v_dot8_i32_i4`/`v_dot4_i32_i8`.
+
+- **Measured capability [M, dotinfo.log]:** RX 6700 reports `shaderIntegerDotProduct: true`, `shaderInt8: true`,
+  `shaderInt16: true`, and advertises `VK_KHR_shader_integer_dot_product`.
+- **The break is glslc 16.1.0:** `#extension GL_EXT_shader_integer_dot_product : require` ->
+  `error: '#extension' : extension not supported`; `dotPacked4x8BitEXT` unknown. Hand-written SPIR-V would
+  need `shaderIntegerDotProduct` enabled at device creation, and `gpu.rs` sets no `enabled_features` [M, code].
+- **And SPIR-V has no 4-bit dot input:** `DotProductInput4x8BitPackedKHR` is four 8-bit values in a dword;
+  there is no 8x4-bit form, so `v_dot8_i32_i4` has no spelling even with a newer compiler [L].
+- **int8 fallback is dead by arithmetic:** 8-bit weights + per-32 f16 scale = 8.5 bpw = 4.0x the bank's bytes;
+  at 315 GB/s that is 2.29 ms per 180.49 MB-equivalent vs 1.30 today, and break-even would need 564 GB/s
+  against a 320 peak [A].
+- **What it would have been worth [P]:** at 2.125 bpw the bytes do not change, so a decode at ~1 VALU/product
+  could lift the GEMV from 141 to the ladder's 315 -> weight path 8.9 ms vs 19.8, m=1 -10.9 ms. Not measurable
+  on this toolchain.
+- **Next:** either a standalone Vulkan harness with the feature enabled and hand-assembled `OpSDot` (int8 only,
+  so still dead by bytes), or OpenCL (`amdocl64.dll` staged, ICD unregistered, docs/runtimes.md G2a) where
+  `v_dot8_i32_i4` is native. OpenCL is now the only route to a 4-bit dot on this box.

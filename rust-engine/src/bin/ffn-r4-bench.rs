@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") && !has(&args, "--lane") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") && !has(&args, "--ladder") && !has(&args, "--gstage") && !has(&args, "--lane") && !has(&args, "--dotinfo") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -2472,6 +2472,38 @@ fn main() -> Result<()> {
                     bytes68 as f64 / (v[v.len() * 9 / 10] * 1e6)
                 );
             }
+        }
+        return Ok(());
+    }
+    // ---- dot-product capability probe (docs/ffn-r4.md 27)
+    if has(&args, "--dotinfo") {
+        println!("== dot-product capability");
+        let pdevs = unsafe { gpu.instance.enumerate_physical_devices()? };
+        for pd in pdevs {
+            let props = unsafe { gpu.instance.get_physical_device_properties(pd) };
+            let name = unsafe { std::ffi::CStr::from_ptr(props.device_name.as_ptr()) }
+                .to_string_lossy()
+                .into_owned();
+            if name != gpu.name {
+                continue;
+            }
+            let mut f12 = vk::PhysicalDeviceVulkan12Features::default();
+            let mut f13 = vk::PhysicalDeviceVulkan13Features::default();
+            let int16;
+            {
+                let mut f2 = vk::PhysicalDeviceFeatures2::default()
+                    .push_next(&mut f12)
+                    .push_next(&mut f13);
+                unsafe { gpu.instance.get_physical_device_features2(pd, &mut f2) };
+                int16 = f2.features.shader_int16 == vk::TRUE;
+            }
+            println!("  device {name} api {:?}", props.api_version);
+            println!("  shaderIntegerDotProduct: {}", f13.shader_integer_dot_product == vk::TRUE);
+            println!("  shaderInt8: {}  shaderInt16: {}", f12.shader_int8 == vk::TRUE, int16);
+            // what the extension list says
+            let exts = unsafe { gpu.instance.enumerate_device_extension_properties(pd)? };
+            let names: Vec<String> = exts.iter().map(|e| unsafe { std::ffi::CStr::from_ptr(e.extension_name.as_ptr()) }.to_string_lossy().into_owned()).collect();
+            println!("  VK_KHR_shader_integer_dot_product advertised: {}", names.iter().any(|n| n == "VK_KHR_shader_integer_dot_product"));
         }
         return Ok(());
     }
