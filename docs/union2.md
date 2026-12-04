@@ -608,3 +608,10 @@ were exact.
 
 Per the task, the hunt stops here: the next target is the row-1 index at
 layer 11 (`dpost`), in the per-row path that feeds it.
+
+**One-line defect (stop condition, per the final round):** layer 11 (`is_sg`)
+pass 0, `dpost` **row 1** after the post conv differs by **8.069e-1 (m=2)** /
+**7.612e-1 (m=4)** while `dattn` and `do_` row 1 are exactly equal; the row-1
+conv input is `do_[1*2304*4]` with push `n_ch=2304, inv_scale=1/sqrt(5)`,
+class **(d) row-0 slice** (class (c) is falsified: the `t*2304*4` staging was
+applied and the first token flip did not move). No further rounds on this.

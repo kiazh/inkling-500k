@@ -8678,3 +8678,11 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   not the union, not the history handoff (oracle).
 - k=2 acceptance A2 = 1+0.70+0.52 = 2.22 [A]; tok/s = 2.22/(0.2393+0.0208) = 8.5 [A] vs m=1 15.8
   measured -> not a speed path. Hunt stops here per the time-box; next is the row-1 index at layer 11.
+## union2 exactness final stop: one-line defect written [M]
+
+- DEFECT: layer 11 (is_sg) pass 0 `dpost` row 1 differs by 8.069e-1 (m=2) / 7.612e-1 (m=4) while
+  `dattn`/`do_` row 1 are exactly equal; row-1 conv input `do_[1*2304*4]`, push n_ch=2304,
+  inv_scale=1/sqrt(5). Class (d) row-0 slice; class (c) falsified (t*2304*4 staging applied, first flip
+  did not move).
+- m=2 gate: 16K 9 row mismatches (first pass 2 row 0), 500K 39 (first pass 2 row 1); p50 155.5 / 239.3 ms,
+  dispatch 2,936. A2=2.22, tok/s=8.5 vs m=1 15.8. No further rounds on this per the time-box.
