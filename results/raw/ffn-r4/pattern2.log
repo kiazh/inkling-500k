@@ -1,0 +1,27 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 1232 x 160 MiB flush in 1.51 s (137 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 87.2 GB/s  hot 129.8 GB/s  cold/hot 0.67
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 134.1 GB/s (1.346 ms)  cold 110.7 GB/s (1.631 ms)  c/h 1.21  ts 2.059 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== pattern probe: 180.49 MB, 1000 dispatches each, per-dispatch timestamps
+bank 3.92 GB (128 slots x 30.6 MB), 20736 blocks of 68 B per expert
+bank populated: 180 MB in 0.0 s
+  contiguous         median 1.276 ms =  141.5 GB/s  [p10 141.6, p90 141.3]
+    integrity sum 5.698405e6
+  bank sorted        median 1.275 ms =  141.6 GB/s  [p10 141.7, p90 141.4]
+    integrity sum 5.698405e6
+  bank routed        median 1.274 ms =  141.7 GB/s  [p10 141.8, p90 141.5]
+    integrity sum 5.698405e6
+  ratios: sorted/contig 1.00x, routed/contig 1.00x, routed/sorted 1.00x
+  pattern gate: best 141.7 GB/s -> NOT the pattern (>= 250 means gather locality)

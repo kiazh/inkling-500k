@@ -3,11 +3,13 @@
 Written 2026-12-03. Engine `serve-500k`, model `Inkling-2-Mini-UD-IQ2_XXS.gguf`,
 layer 7, RX 6700 10 GB.
 
-Status: **the wall is bytes, measured directly (22): sustained R1 139.3 GB/s,
-the shipped GEMV 137.0, a decode-free kernel 139.3 (MODE1/MODE0 = 0.99x), and
-occupancy flat within 14%. The 266 GB/s of 21.3 was a flush-subtract artifact and
-is withdrawn; x-in-shared is 1.02x the shipped kernel, not 1.32x. Psumbook (18)
-and the per-block residual family (20) are closed.** The 11:41 run's
+Status: **the wall is bytes and the pattern is not the term (23): the same
+180.49 MB read contiguous, bank-scattered and routing-ordered gives 141.5 / 141.6
+/ 141.7 GB/s with identical integrity sums. 141.7 GB/s = 44% of peak is this
+session's ceiling for every kernel measured (GEMV 139.3, shipped 137.0). The
+250 GB/s pattern gain and the -9 ms are withdrawn; the weight path is 19.8 ms.
+Psumbook (18), the residual family (20) and the 266 GB/s reading (22.5) are
+closed.** The 11:41 run's
 "cold" was not cold: the inherited 160 MiB *read* flush does not evict (11.4,
 15). A writing flush (`--flush fill`) does, and with it the bank measures
 **R1 90.8, R2 46.5, R4 23.4 GB/s** cold at 180.49 MB, `diffbits 0`, `row-GB/s`
@@ -1029,3 +1031,69 @@ What that means for the engine: at 139 GB/s the FFN expert term is 0.945 GB/toke
 whole weight path, 2.811 GB/token, is 20.2 ms at 139 -- the plan's 20.1 ms at
 140.6 reproduced exactly. The 21.7 tok/s projection needs 11 ms; the weight path
 at this rate offers 0.7 of them.
+
+---
+
+## 23. The pattern test: contiguous, bank-scattered and routing-ordered are the same 141.7 GB/s
+
+One job (lock `wall`). Raw: `results/raw/ffn-r4/pattern2.log` (valid),
+`pattern.log` (first attempt, rejected -- see 23.2).
+
+The same 180.49 MB of expert blocks, three address orders, one thread per 68 B
+block, 17 scalar `u32`, no decode, 1000 dispatches per case with a timestamp
+after each:
+
+| case | addresses | median ms | GB/s | p10-p90 | integrity sum |
+|---|---|---:|---:|---:|---:|
+| contiguous | dense 180.49 MB, linear | 1.276 | **141.5** | 141.6-141.3 | 5.698405e6 |
+| bank sorted | 3.92 GB bank, 128 slots, expert order | 1.275 | **141.6** | 141.7-141.4 | 5.698405e6 |
+| bank routed | same bank, token top-8 route order | 1.274 | **141.7** | 141.8-141.5 | 5.698405e6 |
+
+The bank is 128 slots of 30.6 MB (3.92 GB), each expert's 1.41 MB placed at a
+permuted slot, 20,736 blocks per expert. The routing order is 16 tokens x 8
+experts drawn from the bank permutation -- a synthetic route, not a captured
+trace [A]; the plan file is a pin list, not per-token order. The integrity sum is
+the sum of the per-workgroup reductions, and it is **identical to seven digits in
+all three cases**, which proves the same 180.49 MB was read every time.
+
+**Ratios: sorted/contig 1.00x, routed/contig 1.00x, routed/sorted 1.00x.**
+
+### 23.1 Verdict: the session's memory subsystem, not the pattern
+
+Task gate: if (b) or (c) >= 250 GB/s while (a) is 139, the wall is gather
+locality. (b) and (c) are 141.6 and 141.7, not 250. **The gather is not the
+term.** A 3.92 GB-scattered read, a linear read and a routing-ordered read are
+the same rate to 0.1%, and that rate -- 141.7 GB/s -- is what this session
+delivers to every kernel measured: the GEMV series 139.3, the shipped kernel
+137.0, the decode-free kernel 139.3, this pure-read probe 141.7. The controls
+agree: the flush sustains 137 GB/s, the contiguous stream reads 130 hot.
+
+So the box's real ceiling for this session is **141.7 GB/s = 44% of the 320 GB/s
+peak**, and the KV path's 255 GB/s is not a property of a better pattern that the
+weights could borrow -- it was measured on a different path in a different
+session. Reproducing it here would need the series instrument on the attention
+kernel in the same session, which has not been run.
+
+### 23.2 The rejected first attempt, and why it matters
+
+The first run used a 5.14 GB bank and reported **1.27 TB/s** for both bank cases
+[`pattern.log`]. That is 4x the card's peak: impossible. The cause is
+`vk::DescriptorBufferInfo.range = WHOLE_SIZE` on a buffer larger than
+`maxStorageBufferRange` (4 GB on this device), which left the binding unusable
+and the reads returning nothing -- the kernel became launch-bound at 0.142 ms.
+The fix was a 3.92 GB bank plus a **byte-sum integrity check** per case; the
+identical sums above are what makes the second run admissible. Any future
+pattern probe on this box must bind under 4 GB or pass an explicit range, and
+must print a sum.
+
+### 23.3 What it does to the arithmetic
+
+| term | at 141.7 GB/s | at the hoped-for 250 |
+|---|---:|---:|
+| experts 0.945 GB/token | 6.67 ms | 3.78 ms |
+| whole weight path 2.811 GB | **19.8 ms** | 11.2 ms |
+
+So the m=1 saving from a 250 GB/s pattern would have been **-8.6 ms**, and it is
+**withdrawn**: the weight path is 19.8 ms at this session's ceiling, and the FFN
+term 6.67 ms against 7.51 in the token, i.e. **-0.84 ms** [A]. The bytes are the
+term (2.811 GB), not their order.

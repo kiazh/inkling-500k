@@ -1,0 +1,62 @@
+#version 450
+//
+// bank_gather.comp -- pure read of 68 B expert blocks whose addresses come from
+// a slot table, so the same bytes can be read in different address orders:
+//
+//   contiguous : slot[e] = e * blocks_per_expert, order = 0..127  (linear)
+//   bank+sorted: slot[] = a permutation over a 5.13 GB bank, order = 0..127
+//   bank+route : same slots, order = a token's top-8 route order
+//
+// One thread per 68 B block, 17 scalar u32, no decode (this is a pattern probe,
+// not a GEMV). Per-workgroup reduce to one float so the writes are negligible.
+//
+// Bindings: 0 W (uint, the dense buffer or the bank), 1 ORDER (uint, 128 expert
+// ids in visit order), 2 SLOT (uint, 128 block offsets), 3 Y (one float per
+// workgroup). Push: n_tasks, blocks_per_expert, n_exp, pad.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer O { uint order[]; };
+layout(binding = 2) readonly buffer SL { uint slot[]; };
+layout(binding = 3) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_tasks;
+    uint bpe;
+    uint n_exp;
+    uint pad;
+} p;
+
+shared float red[WG_THREADS];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint task = gl_WorkGroupID.x * uint(WG_THREADS) + tid;
+    float acc = 0.0;
+    if (task < p.n_tasks) {
+        uint seq = task / p.bpe;
+        uint within = task - seq * p.bpe;
+        uint e = order[seq];
+        uint blk = slot[e] + within;
+        uint base = blk * 17u;
+        uint s = 0u;
+        for (uint i = 0u; i < 17u; ++i) {
+            s += w[base + i];
+        }
+        acc = float(s) * 1e-9;
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid == 0u) {
+        float s = 0.0;
+        for (uint k = 0u; k < uint(WG_THREADS); ++k) {
+            s += red[k];
+        }
+        y[gl_WorkGroupID.x] = s;
+    }
+}
