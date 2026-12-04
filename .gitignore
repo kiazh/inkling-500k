@@ -28,3 +28,6 @@ results/raw/swa-gate1/*.f32
 
 # PTQ splice donors: derived, multi-GB, reproducible from scripts/gguf_splice.py
 results/raw/**/*.gguf
+
+tools/inference-optimisation-skill/
+tools/scrapegraph-ai/
