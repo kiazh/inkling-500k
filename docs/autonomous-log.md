@@ -7983,3 +7983,23 @@ two-pass rerun.
   `results/raw/union2/`; doc section 7 in `docs/union2.md`.
 - Next: barrier the history transfers, re-run `--spec-exact 256`; if `dattn/3` persists with equal
   `kvk/kvv`, the SWA four-row plane at row 3 is the remaining substitution and patch A is the fix.
+
+## 2026-12-03 20:10 - K9 mode-2 port (K9 K score plane + exact q4 V)
+- Added `attn_scores_k9.comp` (one thread per KV head/key, 3 Q heads per KV, K9 base+U sketch, block max/sum) and wired it into `Attn2`: K9 qproj, K9 score pipes, `k9_nscale` handoff after load; V uses the exact q4 V sum and the existing stats/reduce. SWA stays q4.
+- Mode-2 K9 QA seed 1: **7/10** (`qa-k9-mode2-s1.md`, temp 0.6, default seed; k06/k08/k10 fail; no NaN). Fast1 K9 **8/10**, prior q4 mode-2 **10/10**; the same-binary q4 mode-2 control was blocked by a user job (PID 13992). Delta -1 vs fast1, -3 vs q4 mode-2.
+- Because mode-2 uses the exact q4 V, the mode-2 residual is the **K9 K score plane/qproj**, not the V. Next: patch `--ctrl-diff` to strip `-k9`+`k9_load`, compare fast1 K9 (run 1) vs mode-2 K9 (run 2) logits, then A/B `attn_scores_k9.comp` against `attn_fast_k9` partials on layer 5. The 500K arm is not run (16K < 9/10).
+- Build O2 0 errors; `serve-500k.exe` 2,928,640 B 19:39:47; commit `f9d911a`; engine diff 2,290 lines. Container 5.501 still not claimed (q4-source joint 40.549 vs 32.722; K-only 63.500 vs 64.700).
+## Overnight - K9 mode-2: 7/10 (fast1 K9 8/10; q4 mode-2 10/10); the score-plane/qproj costs more than the K map saves [M]
+
+- mode-2 port: `attn_scores_k9.comp` (one thread per KV-head/key, 3 Q heads, K9 base + U sketch + bias),
+  wired into Attn2 with the qproj/nscale; mode-2 V is the exact q4 V; SWA q4. O2 clean; f9d911a.
+- Seed 1: **7/10** (k06/k08/k10 fail; nan=0; the four K9 layers load 16775). Deltas: -1 vs fast1 K9
+  8/10; -3 vs the q4 mode-2 10/10. The 3-seed gate not run (seed 1 below 9).
+- Localization: mode-2 uses the exact q4 V, so the residual is the K9 K score plane/qproj (the first
+  K9 global layer is 5), not the V. The 5.501 cell remains unclaimed (K-only 63.5 vs q4 64.7; joint
+  40.5 vs 32.7 on the q4 source).
+- The 500K K9 not run (the 16K gate). The q4 mode-2 remains the quality reference: 10/10 at 16K,
+  6/10 at 500K. The K9 97 B is a byte cut, not a quality cut on this evidence.
+- Next: the K9 score-plane/qproj A/B (`--ctrl-diff` load + k9_load + nscale; the fast1 vs mode-2
+  logits; the `attn_scores_k9.comp` vs `attn_fast_k9`); the V/decoder and the flat 500K softmax are
+  the real quality levers.

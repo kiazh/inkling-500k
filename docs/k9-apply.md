@@ -10,12 +10,13 @@ allowed `results/raw/k9-apply/` logs; all engine changes live in the worktree.
 - Applied diff: `results/raw/k9-apply/k9-engine.diff` (engine-only, 1,960 lines; includes
   the seven read/append fixes, the `K9C2`/U32 qproj+append, and binary `.spv` files).
   Worktree commits: `41f0730` (K9C2 code), `00ec14f` (full engine diff), `936fe8e`
-  (U32 QA 8/10).
+  (U32 QA 8/10), `f9d911a` (mode-2 K9 K + q4 V).
 - Build (O2): `CARGO_TARGET_DIR=target-sub-k9`, `CARGO_PROFILE_RELEASE_OPT_LEVEL=2`,
   `cargo build --release --bin serve-500k --bin k9-convert` -> **0 errors**.
-  `serve-500k.exe` 2,915,328 B (16:52:23); `k9-convert.exe` 391,168 B (16:48:35).
+  `serve-500k.exe` 2,928,640 B (19:39:47); `k9-convert.exe` 391,168 B (16:48:35).
   Shaders: `attn_fast_k9.spv` 13,680 B, `k9_append.spv` 9,692 B, `k9_qproj.spv`
-  3,092 B, `k9_vdec.spv` 1,680 B (`glslc --target-env=vulkan1.3 -O`).
+  3,092 B, `k9_vdec.spv` 1,680 B, `attn_scores_k9.spv` 10,772 B
+  (`glslc --target-env=vulkan1.3 -O`). The engine-only diff is 2,290 lines.
 
 ## 2. The engine-path bugs that made the first QA 1/10 `[M]`
 
@@ -107,6 +108,8 @@ one that matches the sweep.
 | q4, `--fast1` | `qa-q4-fast1.md` | **7/10** |
 | K9C1, `--fast1` | `qa-k9-fix2.md` | **5/10** |
 | **K9C2 U32, `--fast1`** | `qa-k9-u32-s1.md` | **8/10** |
+| **K9C2 mode-2 (K9 K + q4 V)** | `qa-k9-mode2-s1.md` | **7/10** | k06/k08/k10 fail |
+| q4 mode-2, same binary | not run | **not measured** | card busy (PID 13992); prior 10/10 |
 
 **The U32 engine QA ran**: **8/10** (`qa-k9-u32-s1.md`, seed default, temp 0.6, decode 320),
 `serve step0 nan=0/200058`, `k9 layer 5: 16775/32768`; k08 and k10 fail. That is **+1 vs the
@@ -114,6 +117,12 @@ q4 fast1 7/10** and **+3 vs the old K9 5/10**, but **1 short of the 9/10 absolut
 The q4 mode-2 reference is 10/10. Seeds 2/3 were not run: the user's v2fix job took the
 card immediately after seed 1; no process was killed. The 3-seed gate cannot pass because
 seed 1 is 8/10 (the K9 does beat its same-mode fast1 control by +1).
+
+**The mode-2 K9 port** (K9 K score plane + the exact q4 V) scored **7/10** seed 1
+(`qa-k9-mode2-s1.md`, temp 0.6, default seed, no NaN; k06/k08/k10 fail). That is **-1 vs
+fast1 8/10** and **-3 vs the prior q4 mode-2 10/10**; the same-binary q4 mode-2 control was
+blocked by a user job. Because the mode-2 arm uses the exact q4 V, the residual is the
+**K9 K scores/qproj**, not the V. The 500K arm was not run (16K < 9/10).
 
 ## 5. Residual and next calibration `[A]`
 
@@ -123,28 +132,30 @@ The residual is **layer 5**, term **V/decoder on the engine's q4-decoded V**, no
 - the q4 source (32.722 joint / 64.700 K-only) is the floor; the probe's 5.501 is on a
   different V arm (the probe's V 40.063), so 5.501 is not a q4-source target.
 
-The **engine QA is the ground truth**: U32 K9 **8/10** vs q4 fast1 **7/10** (+1) even
-though the joint probe metric is 7.83 worse; k08/k10 are also q4-fast1 failures, so the
-**engine** residual is the fast1 mode, not the K9 map. The probe joint metric's V/decoder
-is a **container-level** residual on the f16 dump; the 5.501 cell is not claimed.
+The **engine QA is the ground truth**: U32 fast1 K9 **8/10** vs q4 fast1 **7/10** (+1),
+but mode-2 K9 **7/10** vs the prior q4 mode-2 **10/10**. The mode-2 port uses the exact q4
+V, so its residual is the **K9 K score plane/qproj**, not the V. The probe joint metric's
+V/decoder is a **container-level** residual on the f16 dump; the 5.501 cell is not claimed.
 
 Next, in order:
-1. **Mode-2 K9**: the 10/10 q4 path is mode 2; the K9 kernel only replaces mode 1 (fast1).
-   Porting the K9 score/combine/V-decode into mode 2 is the path to an **absolute** >=9/10;
-   the k08/k10 fast1 failures are shared with the q4 fast1 arm.
+1. **K9 score-plane/qproj A/B**: patch the `--ctrl-diff` load to strip `-k9` + `k9_load`,
+   then compare fast1 K9 (`run(1)`) and mode-2 K9 (`run(2)`) logits on one 16K token; if
+   they differ, compare `attn_scores_k9.comp` against the `attn_fast_k9` partials on layer 5
+   and check the mode-2 `qproj` dispatch.
 2. **V/decoder / exact attention-output decoder** (`kwriter_probe.py --stage dec`): for the
-   container 5.501 on the f16 source; the probe joint metric is the 7.83 residual. Use the
-   V40 per-head decoder or the CG/ridge A/bias.
-3. **3-seed U32 QA**: seed 1 is 8/10; run seeds 2/3 when the card is free. The 9/10 gate is
-   one question short, not a calibration failure.
+   **container** 5.501 on the f16 source; the probe joint metric is the 7.83 residual. Use
+   the V40 per-head decoder or the CG/ridge A/bias.
+3. **3-seed fast1 U32 QA**: seed 1 is 8/10; run seeds 2/3 when the card is free. The 9/10
+   gate is one question short, not a calibration failure.
 4. **OSCAR/GOR** (`kwriter_probe.py --stage arms`): the K map is already 1.20 better than
    q4 in K-only, so these are optional until the container V side is fixed.
 
 ## 6. Exact 16K QA command (3 seeds, temp 0.6) `[A]`
 
-`--fast1` selects `attn_mode == 1`, the only mode the K9 dispatch replaces; SWA and mode 2
-stay q4. The QA dir is `..\results\raw\qa-q16d3-k9` (46 plain q4 hardlinks + 4 `K9C2`
-files, 315.7 MB). The gate form:
+`--fast1` selects `attn_mode == 1`; the default is mode 2. The K9 dispatch now replaces
+both: mode 1 uses `attn_fast_k9.comp`; mode 2 uses `attn_scores_k9.comp` (K9 K score plane)
+with the exact q4 V sum. SWA stays q4. The QA dir is `..\results\raw\qa-q16d3-k9` (46 plain
+q4 hardlinks + 4 `K9C2` files, 315.7 MB). The gate form (fast1):
 
 ```powershell
 cd C:\Users\kiash\inkling-500k-wt\k9\rust-engine
@@ -171,6 +182,11 @@ U32 engine run is `qa-k9-u32-s1.md` (**8/10**, default seed, temp 0.6, decode 32
 k08/k10 fail). Seeds 2/3 were not run: the v2fix job took the card immediately after seed 1.
 The 3-seed gate is therefore seed 1 only; 8/10 is **1 short** of the absolute 9/10 gate.
 
+Mode-2 K9 is the same block **without `--fast1`**; it produced `qa-k9-mode2-s1.md`
+(**7/10**, k06/k08/k10 fail). The mode-2 q4 control is the same command without
+`INKLING_K9` (prior **10/10**; the same-binary run was blocked by the user job PID 13992).
+The 500K arm was not run because 16K is below 9/10.
+
 ## 7. Files
 
 - Diff: `...\results\raw\k9-apply\k9-engine.diff`
@@ -186,5 +202,8 @@ The 3-seed gate is therefore seed 1 only; 8/10 is **1 short** of the absolute 9/
 - U32 pack: `...\results\raw\k9-apply\u32-all.log`, `SHA256SUMS-u32.txt`
 - q4 controls: `...\results\raw\k9-apply\qa-q4-fast1.md` (7/10),
   `qa-q4-old-16k.md` (10/10)
+- Mode-2 K9 QA: `...\results\raw\k9-apply\qa-k9-mode2-s1.md` + `.log` + `.jsonl`
+  (**7/10**; the same-binary q4 control was blocked)
+- Mode-2 shader: `...\rust-engine\shaders\attn_scores_k9.comp` + `.spv`
 - Converter: `...\rust-engine\src\bin\k9-convert.rs`; shaders `attn_fast_k9.comp`,
   `k9_qproj.comp`, `k9_append.comp`, `k9_vdec.comp` (+ `.spv`)
