@@ -133,7 +133,7 @@ streams), or **quality** (which multiplies everything else).
 | **1** ★ | **8-lane thread-major weight permutation.** Store word `j` of block `b` at `(j*8 + b%8)*4` inside each 8-block group, so each lane's 4 B load is 4 B from its neighbour's. Pure permutation, same bytes, same arithmetic. | Same 180.49 MB, 1000 dispatches, one session: 4 B/lane at **4 B stride 298.8**, 8 B 316.5, 16 B 316.9 GB/s vs the bank's 68 B stride **141.5** [M, ladder.log]. Sector arithmetic: 32 lanes x 68 B = 2,176 B = 68 sectors of 32 B for 128 B used = **2.1x amplification**; 141.5 x 2.1 = 297 ≈ 298.8 [A]. Marlin pre-shuffles 16x64 tiles so each thread reads 16 contiguous B: A10 **3.9x** at batch 16-32 [L]. | efficiency: weights 19.9 → 8.9-14.3 ms, experts 6.7 → 3.0-4.8 | all four GEMV families (iq2 gu/dn, q4k/q5k qkv, o_proj, head) and the expert bank builder | 1 d bench, 4-6 d to ship | `ffn-r4-bench --layouts 68` as the control, then the same line with the `tr8` enum added: ≥ **250 GB/s sustained on the real 2.811 GB bank, diffbits 0** over 294,912 rows, same window |
 | **2** ★ | **LoopCD at greedy** — decode the next token from the *last* loop's state minus the *early* loop's state (logit or hidden form). No training, no second model. | Apple, arXiv:2610.02185 (Oct 2026), Huginn-0125 3.5B (R=32), Parcae-1.3B, Looped-Qwen3: 7-benchmark MC mean **+0.74** (logit) / **+0.83** (hidden); code-gen 4-column mean **+5.13** at R=32. The hidden form "adds no extra forward computation" [L]. | quality at fixed greedy → unlocks A=**3.2138** instead of **1.9742**, i.e. **1.63x** at ≤128K | our model *is* a looped transformer with 8 visits; `o_r` per visit is already materialised for loop-sparse | 2-3 d | 500K QA ≥ **6/10 at greedy**, A(8) greedy unchanged 3.2138 on the 552 positions, 16K ≥9/10, 256-token parity vs no-CD |
 | **3** ★ | **Halve the visits (8→4) with LoopCD.** Same paper, §4.3. | Halving R costs 0.17-1.29 points on the 7-bench MC mean; LoopCD at halved depth adds **0.75-1.29**, closing the deficit in **all six** settings (Huginn, Parcae, Looped-Qwen3) [L]. | ceiling: the loop axis drives the KV re-read and the 127 ms scores+vsum term; 8→4 is ~-20 to -30% of the m=4 pass | yes if our loop converges (Huginn-like). Our pass-0 KV reuse at +6.26% PPL says partially, not fully | 5-7 d | 16K QA ≥9/10 at 4 visits + LoopCD, 500K ≥6/10, fit-set PPL ≤ +3% |
-| **4** ★ | **Terminal KV sharing**: all visits read the *last* visit's K/V bank. | arXiv:2610.06833 (Sep 2026): terminal sharing "keeps 4 of 12 banks and raises perplexity over the full cache by at most **0.85%**" at R=5 on Huginn; GSM8K unchanged; **collapses on Ouro**, which does not converge [L]. arXiv:2611.29704: reusing the first pass's K/V on later passes costs 0.01-0.03 nats "while halving the inference cache" [L]. | ceiling: KV 5.12 → 0.64 GB, 8.70 → 4.22 GB/token, ceiling **37 → 75 tok/s** | our falsifier is the *other* form: pass-0 replacement = **+6.26% PPL vs the +3% gate** [M, cross-pass-kv.md]. Terminal-form untested | 3-4 d | fit-set PPL ≤ +3%; then 16K QA ≥9/10; kill at +5% |
+| **4** ★ | **Terminal KV sharing**: all visits read the *last* visit's K/V bank. | arXiv:2610.06833 (Sep 2026): terminal sharing "keeps 4 of 12 banks and raises perplexity over the full cache by at most **0.85%**" at R=5 on Huginn; GSM8K unchanged; **collapses on Ouro**, which does not converge [L]. arXiv:2611.29704: reusing the first pass's K/V on later passes costs 0.01-0.03 nats "while halving the inference cache" [L]. | ceiling: **4 global banks, not 1** -> cache 5.128 -> **2.564 GB**, not 0.64; today's pass-0 share already keeps 4 banks, so **0 GB saved**; the read stays 5.128 GB unless the passes are fused (then 8.70 -> **6.14 GB/token**, 51 tok/s ceiling, not 4.22/75) [A]. Quality measured below | our falsifier is the *other* form: pass-0 replacement = **+6.26% PPL vs the +3% gate** [M, cross-pass-kv.md]. Terminal form measured 2026-12-04: K/V changes 42-105% across passes, r90 ~106/128; output proxy 27-64% vs the 6.15% gate [M, section 7.1] | 3-4 d | fit-set PPL ≤ +3%; then 16K QA ≥9/10; kill at +5%. **Dump gate failed 2026-12-04** |
 | **5** ★ | **DRY: bounded, sequence-aware repetition penalty** (replace the family ban). | arXiv:2608.22761 (Aug 2026): **47% relative reduction in SER@4** over 16,566 generations, 3 models 1.5-7B, 3 seeds, 9 prompt families; distinct-4 0.958 → 0.975; highest MAUVE vs a fixed human reference; "at most decoding steps, for most candidate tokens, DRY leaves the distribution unchanged" [L]. Companion arXiv:2610.24715: hard truncation "can remove the exit outright" — which is exactly the 4-gram ban's measured failure [M, 2/10] | quality at greedy; deterministic logit post-process, so verification stays exact | yes, 1 day, replaces the normalized-family ban | 1 d | 500K QA ≥6/10 greedy; 0 divergence at gamma=0 vs no penalty on 256 tokens |
 | **6** | **True rows-2 concurrency: merge the batch dimension into the GEMV groups** (`*_gemv_rows4` already exist and are bit-identical per row). | R9700 (gfx1201, 32 GB, ROCm 7.2.1), vLLM AWQ-14B, 32K, temp 0: N=1 **7.52**, N=2 **15.15**, N=4 **30.18** tok/s, per-request flat 7.56-7.60 [L]. gpt-oss-20b MoE (24 GB, vLLM): 35.1 / 70.0 / 133.9 / 241 at N=1/2/4/8 [L]. Our lanes without merging: **0.98x** [M]. | aggregate: corrected ceiling 1.50x @128K, 1.22x @500K (and 500K does not fit) | ≤128K only; needs per-lane bank bookkeeping first (+0.47 GB device/lane) | 7-10 d | 128K, 2 lanes, aggregate ≥ **1.35x** solo (per-lane ≤1.48x), bit-identical per lane for 32 steps |
 | **7** ★ | **Live-session checkpoint**: persist the *post-question* KV + SWA window + conv + loop state, keyed on the exact token prefix. | vLLM 30K shared prefix: **19.7 s cold → 0.10 s warm** (190x) [L]. SGLang, 16 sessions x 8 turns, H100: p95 TTFT **1,420 → 310 ms**, hit 93.8%, effective **1,840 → 4,620 tok/s** [L]. A10G, 2,871-token prompt: TTFT **692.3 → 69.3 ms** (-90%), 2,870/2,871 tokens cached [L]. SGLang unified radix for hybrid FULL+SWA+MAMBA (Inkling-Small): **15.5K → 67.1K** effective input tok/s, hit 96.8%, TTFT 1.23 s [L]. | latency / effective input throughput, **not** decode tok/s: 1.8 s → ~0.09 s per turn | `--session` already grows the KV in-process; the missing piece is a checkpoint of the live state + per-component sidecars | 3-5 d | 3-turn session: `checkpoint_reads` = 1, turn-2 TTFT ≤ **0.15 s** at 128K, answer ids identical to the cold reference |
@@ -303,7 +303,7 @@ visits, or a different read rate. Ranked by measured evidence per unit risk:
 | mechanism | bytes/token | new ceiling | quality evidence | verdict |
 |---|---:|---:|---|---|
 | **visits 8→4 + LoopCD** (★) | ~6.2 GB | ~50 tok/s | halved-R deficit closed in 6/6 settings [L] | **best ceiling lever with evidence** |
-| **terminal KV sharing** (★) | 4.22 GB | 75 tok/s | +0.85% PPL (Huginn), collapses on Ouro [L]; ours +6.26% on the *other* form [M] | worth one PPL run |
+| **terminal KV sharing** (★) | **6.14 GB** (KV term 2.564, not 0.64) | **51 tok/s** | +0.85% PPL (Huginn), collapses on Ouro [L]; ours: K/V 42-105% across passes, output 27-64% vs the 6.15% gate [M] | **measured negative; not a byte lever** |
 | **KV at 6x** (E8/turbo2) | 4.43 GB | 71 tok/s | near-baseline PPL, 100% needle to 16K [L]; ours 10.6-23.6% error [M] | blocked by visit compounding |
 | **2-pass student** | ~1.6 GB | 62-100 tok/s | ELPSD reverse-KL self-distillation, no reward [L] | highest ceiling, 3-6 wk |
 | **loop-sparse 30%** | 9.92 GB | 48.4 tok/s [A] | +1.20% pre-W_O, passes the q4 cap [M] | already specified, not merged |
@@ -319,6 +319,57 @@ literature's because 8 visits compound them.** 2-bit RTN is 23.6% here vs "near-
 alternative to it — 4 visits should roughly halve the compounded error and could pull 3-bit KV
 from 10.6% under the q4 cell. That is a testable prediction with existing qdumps.
 
+### 7.1 Terminal KV sharing measured (2026-12-04, CPU) [M]
+
+**Mechanism, exactly.** Each prefix token keeps only its **terminal** (last-pass) KV bank,
+one per physical attention block, and every recurrence of a later token attends to that
+bank (arXiv:2610.06833 §3.2). The paper's 1+2R+1 model at R=5 has 12 physical banks (1
+prelude + 2 core x 5 + 1 coda) and keeps 4, one per distinct block; it assumes the recurrent
+state is at a fixed point. Our model has 4 global physical layers (5/11/17/23) and 8 global
+visits (11 and 17 three times). Terminal sharing keeps the pass-2 bank of each looped layer.
+
+**The byte claim is 4x too low.** 8 visits = 8 banks = 8 x 0.641 GB = 5.128 GB (160 B
+stride). Terminal sharing keeps **4 banks = 2.564 GB**, not 0.64 GB; 0.64 GB is one bank,
+i.e. one physical layer, not four. Worse, **today's pass-0 share already keeps 4 banks**
+(2.564 GB stride / 2.306 GB payload, the plan's 2.35 GB), so the terminal form saves **0 GB
+of cache** versus the current engine. The read is 5.128 GB either way unless the three passes
+are fused into one sweep over the bank; with fusion (orthogonal to which pass is kept) the
+token is 8.70 - 5.128 + 2.564 = **6.14 GB**, ceiling 315/6.14 = **51 tok/s**, not
+4.22 GB / 75 tok/s.
+
+**The fixed-point premise is false at 16K.** The only real cross-pass K/V on disk is the 10
+SWA loop layers (slots 6..16 pass 0, 24..34 pass 1, 36..46 pass 2; 1088-key window, q4,
+same cells across passes):
+
+| pass to pass | K rel L2 | V rel L2 | K cos | V cos | r90 (K, V) |
+|---|---:|---:|---:|---:|---:|
+| 1 -> 2 | 41.8-53.5 (46.4 mean) | 38.9-63.8 (52.5) | 0.85-0.92 | 0.83-0.92 | 101-108, 103-109 |
+| 0 -> 2 | 56.9-104.9 (76.1) | 48.3-84.0 (70.8) | 0.51-0.82 | 0.51-0.82 | 101-108, 103-109 |
+
+r90 = 101-109 of 128: the change is **full-rank**, not the rank-64 control delta. The global
+qdump agrees: query change q1->q2 is 38.6-43.7%, q0->q2 is 54.5-64.8% (cos 0.77-0.92). Pass 2
+is closer to pass 1 than to pass 0, but none is near a fixed point.
+
+**Sensitivity and the radius curve.** Layer-5 f16 with the real 96 queries and bias/mask: a
+rank-64 K/V perturbation of 5/10/20/46/70% gives **2.5 / 5.2 / 10.4 / 25.1 / 40.6%** output
+error. Applying the measured pass-to-pass magnitudes to the global q4 K/V with the real
+qdump queries gives, per replaced pass: pass 1 (46% K / 52% V) **30.7%** mean; pass 0 (76% /
+71%) **59.8%**. Radius N = passes served by the terminal bank:
+
+| N | replaced | error on replaced pass | pooled over 3 | banks | cache GB | vs today |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | none (terminal only) | 0 | 0 | 8 | 5.128 | +2.564 |
+| 2 | passes 1-2 | 30.7 | 10.2 | 6 | 3.846 | +1.282 |
+| 3 | passes 0-2 | 30.7 (p1), 59.8 (p0) | 30.1 | 4 | 2.564 | 0 |
+| 4 | not defined (3 passes) | - | - | - | - | - |
+
+The 6.15% q4-V-cell gate fails at N=2 and N=3 by 5-10x; the loop-sparse 10% baseline (+3.63%
+over the exact pass) is 8.5x better. **Verdict: the terminal form is a quality swap, not the
+50 cell.** The byte cut needs the fused pass sweep (read each of the 4 banks once), which is
+a separate kernel and works with the pass-0 bank too. The terminal content itself needs the
+pass-2 K/V capture (one 16K run with sharing off) before any PPL claim; the CPU dump gate is
+negative.
+
 ---
 
 ## 8. The never-tried list (what is actually new here)
@@ -333,7 +384,9 @@ from 10.6% under the q4 cell. That is a testable prediction with existing qdumps
    asked as "which visit can we drop" (all-token pass elimination, QA 4/10 [M]) but never as
    "drop half and guidance the rest", which is the form measured to work.
 4. **Terminal KV sharing** — we tested pass-0 replacement (+6.26% PPL); the terminal form is
-   the one with +0.85% PPL in the literature and it is a different tensor.
+   the one with +0.85% PPL in the literature and it is a different tensor. **Measured
+   2026-12-04: fails the 6.15% output gate by 4-10x (27-64%); the 0.64 GB claim is 4x off
+   (4 global banks = 2.56 GB, equal to today's pass-0 share).**
 5. **DRY as a bounded replacement for the family ban** — the ban is a hard truncation, which
    the 2026 paper shows can lock the loop rather than break it.
 6. **Live-session checkpoint with per-component sidecars** — `--session` grows the KV but does
@@ -368,6 +421,8 @@ can move it.
 - #1 not ≥250 → the ladder's 4 B/4 B stride does not transfer; look at the expert gather's
   host-store path instead.
 - #4 not ≤+3% PPL → our loop does not converge (Ouro-like); #3's premise dies with it.
+  **Measured 2026-12-04: K/V 42-105% across passes, full-rank; terminal proxy 27-64% output
+  error vs the 6.15% gate. The premise fails at 16K [M, §7.1].**
 - #3 at 4 visits not ≥9/10 even with LoopCD → the visit count is load-bearing; only #10 moves.
 - #7 turn-2 TTFT not ≤0.15 s → the sidecar state is not the missing piece, the disk read is.
 - Any efficiency cell quoted without a same-window L68 control is invalid (the 2x spread).

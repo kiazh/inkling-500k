@@ -299,6 +299,23 @@ changed columns without the full K scan - the `prev-topk` arm (no current scan) 
 at 10 %, so the selector is the second term. (3) Re-measure post-W_O on the same dump; a
 fixed linear map can move 3.63 % either way.
 
+#### Terminal KV sharing (R6) result (measured, 2026-12-04, CPU) [M]
+
+Mechanism (arXiv:2610.06833 §3.2): each token keeps only its terminal-pass KV bank, one per
+physical block; every recurrence of a later token reads it. Our 4 global layers give 8 banks
+at 8 visits; terminal sharing keeps 4. **The 0.64 GB claim is one bank; the cache is 2.564 GB
+(4 banks), the same as today's pass-0 share, so it saves 0 GB.** The read stays 5.128 GB
+unless the three passes are fused over the bank (then 6.14 GB/token, 51 tok/s ceiling, not
+4.22/75).
+
+The fixed-point premise fails at 16K: on the 10 SWA loop layers (the only real per-pass K/V
+on disk) K changes 41.8-104.9 % and V 38.9-84.0 % between passes, r90 101-109 of 128
+(full-rank, not rank-64 control); the global qdump query change is 38.6-64.8 %. Layer-5
+sensitivity: a 46 % K/V perturbation gives 25.1 % output error; the global proxy gives 30.7 %
+for pass 1 and 59.8 % for pass 0. Radius N=1/2/3 = 0 / 10.2 / 30.1 % pooled; the 6.15 % gate
+fails at N>=2 by 5-10x. The loop is Ouro-like, not Huginn-like. Raw:
+`results/raw/kv-terminal/`; full table in `above-ceiling.md` §7.1.
+
 ---
 
 ### U2. Cross-loop low-rank KV codec: store the trajectory, not three copies
@@ -741,6 +758,7 @@ Every gate below is stated against our numbers, before the experiment. A fail is
 | CISA | 12.37 % at 12.5 % union [M] | chunk means + calibrated index query; not at this union |
 | Razor / DuoAttention head split | 21/24 heads carry >=52 % remote mass [M] | do not window the global heads |
 | cross-pass KV sharing (pass-0 replacement) | +6.26 % PPL vs the +3 % gate [M] | store the loop-specific residual instead (U2/U1) |
+| terminal cross-pass KV sharing | 0.64 GB claim 4x low (4 banks = 2.564 GB = today's cache, 0 GB saved); K/V 42-105 % across passes, output proxy 27-64 % vs the 6.15 % gate [M, above-ceiling 7.1] | the fused pass sweep (one read of the 4 banks) is the byte lever, not the bank choice |
 | all-token pass elimination | QA 4/10 [M] | per-token gate only, with a high-prior fail |
 | block-mean V | 44-52 % error [M] | output-ranked residual (AnchorKV) |
 | sparse V | 83 % of blocks for 7.17 % error [M] | mass-preserving update, not top-k eviction |
