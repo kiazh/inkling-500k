@@ -8326,3 +8326,30 @@ residual left under `Tp4w` off is the SWA `attn_window` n_q=1/4 reassociation
   sigma_q4; assertion-aware scorer.
 
 ## 2026-12-03 21:50 - plan-50 wake 10: the 50 bill of materials and the 500K ceiling (17.0 m=1, 2.5435 acceptance, 76->3 exact, pass 4x from sequential experts + serial attention chain, quality 6/10 confirmed real, V decoder +1.6 at zero bytes).
+
+## 2026-12-03 22:20 - serve-500k slot/ctx contract: a 128K checkpoint at 32K/64K/128K `[M]`
+
+- The `.bin` contract is one header + `2*NKV*stride*80` B + 79,872 B history. Read
+  from disk: `q16d3` 32,768 keys, `c7` 131,072, `c30` 499,995, `c0` **1,024**
+  (`results/raw/quality-500k/ckpt_contract.txt`). A serve may resize down and must
+  never resize up; the target stride is `ctx + (question + decode) + 32`.
+- Three failures had one missing check: (1) `load_slot_resized` sliced
+  `p[src..src+n_keys*80]` and panicked when `n_keys > old_max` (the spec A/B ran
+  past `c0` at range end 1,966,080); (2) rows `[ctx, max_keys)` were never written,
+  so a ring append could read uninitialised VRAM; (3) `--load-only` returned
+  before `load_any`, so it never tested the loader.
+- Fix in `95f01f9`: `ckpt_keys()` (one source for the s05 stride) and
+  `check_slot_span()` in `load_slot_resized`, `load_slot_v3`, `load_ckpt` and
+  `load_ckpt_v3`; named bail with the allowed `--ctx`; zero the K/V/v3-V tail;
+  `--load-only` now loads; the 16K fast-attention A/B probes `c0`'s real stride and
+  skips instead of aborting.
+- Measured: `c7` at 32,768 loads `source stride 131072, target stride 32844,
+  n_keys 32768` in 2.2 s / 730.31 MB; `c0` at 16,384 prints
+  `ctx 16384 > checkpoint stride 1024 ... --ctx <= 1024` and exits 1, no panic.
+- Speed caveat that the 55/59/57 numbers hide: on the 08:38 main binary the
+  default **mode 2** token is 126-127 ms (7.3 tok/s, p95 130, no stalls), while
+  `--fused` is 59 ms and `INKLING_FAST_FFNCTRL=1` with mode 2 was 52 ms
+  (`results/raw/v2fix/control-q16d3-s1.log`; `results/raw/speed-qa3/*`). The table
+  below uses `--fused`.
+## 2026-12-03 22:00 - embedding gather: 216 us -> 5.7 us per token (retained GGUF handle + pread)
+The head/dense audit found the token-embedding gather reopened the 8.5 GB GGUF on every token (216 us/token, measured in results/raw/head-audit/embed-bench3.exe). Fixed in rust-engine/src/gguf.rs: one retained File + positional seek_read, same bytes. Measured 5.7 us. 32 lines, cargo check --bin serve-500k clean. A 0.4% m=1 win, landed because it is free and correctness-neutral.
