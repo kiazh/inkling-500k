@@ -1,0 +1,20 @@
+q00 done
+q01 done
+q02 done
+q03 done
+q04 done
+q05 done
+q06 done
+q07 done
+q08 done
+q09 done
+
+baseline positions 3878 a mean 0.3108
+
+budget  blocks  tok     cov_emit  argmax_in  argmax_same  gacc_full  gacc_hot  gacc_ident  A4      A8
+  8192     18    8192  0.68283   0.87184    0.87184      0.20784   0.17793    0.17200   1.3775  1.3590
+ 16384     37   16384  0.79061   0.91284    0.91284      0.20784   0.18953    0.18463   1.5653  1.5821
+ 32768     76   32768  0.92728   0.97886    0.97886      0.20784   0.20191    0.20062   1.7683  1.8175
+ 65536    156   65536  0.98891   0.99536    0.99536      0.20784   0.20835    0.20784   1.8650  1.9675
+baseline A4 = 1.8713
+baseline A8 = 1.9742

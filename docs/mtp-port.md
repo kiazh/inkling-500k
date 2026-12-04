@@ -549,3 +549,80 @@ read) is the stretch to ~5.  The Q8_0 layer kernel is faster than q4_K here
 3. Persistent-fold + layer-fusion kernel to 7 ms; then head batching.
 4. Train/distill the Markov head at T=0.6 on the 554 positions; the measured
    0.49/0.61 first-two-slot hazard is the binding term for 50 tok/s.
+
+## 14. Draft LM-head vocabulary prune (d2t): 64k blocks, A -0.34%, cost unmeasured
+
+The technique [L, `tools/inference-optimisation-skill`]: prune the draft's LM
+head to the most-used vocabulary blocks; the target still verifies the full
+vocabulary, so the output law is unchanged.  The fork already supports it:
+`dflash.cpp` creates an optional draft `output.weight` of
+`{n_embd, n_vocab_draft}`, and when a `d2t` I64 tensor is present,
+`build_logits` scatters the draft logits to the full vocabulary with `-inf` on
+cold rows (and `build_dspark_markov_head` scatters the Markov bias the same
+way).  No C++ change was needed; the draft GGUF carries the pruned tensors.
+
+**Coverage.**  Sample: 14,352 emitted target tokens, 1,651 distinct, from the
+three `qa-500k-dense*.jsonl` transcripts (exact `answer_ids`) plus the 30 tap
+sequences (greedy + T=0.6).  Hot sets are the top N/256 contiguous 256-id
+blocks; rows are copied verbatim (IQ4_XS head row 1224 B, Q4_K fold row 144 B),
+so pruning is lossless for the surviving rows.
+
+| budget | blocks | hot ids | emitted cov | 554-pos cov | draft argmax hot | A(4) | A(8) | greedy acc slots |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8k | 32 | 8,058 | 71.27% | 68.28% | 87.18% | 1.3775 | 1.3590 | 0.17793 |
+| 16k | 64 | 16,250 | 82.66% | 79.06% | 91.28% | 1.5653 | 1.5821 | 0.18953 |
+| 32k | 128 | 32,634 | 93.17% | 92.73% | 97.89% | 1.7683 | 1.8175 | 0.20191 |
+| **64k** | **256** | **65,402** | **99.14%** | **98.89%** | **99.54%** | **1.8650** | **1.9675** | **0.20835** |
+| none | 782 | 200,058 | 100% | 100% | 100% | 1.8713 | 1.9742 | 0.20784 |
+
+A is the exact-rejection acceptance at T=0.6 with q renormalized over the hot
+rows; the output law remains p.  64k costs **-0.34% A8** and changes the
+greedy accepted count by **+2/3878** slots (a cold full-vocab argmax is
+sometimes replaced by a hot token the target accepts).  32k costs -7.9% A8,
+so it fails "acceptance unchanged".  The 64k coverage is sample-limited: the
+broad sample used only 349 of 782 blocks, so 256 blocks cover 99.1%, not 100%;
+a general corpus needs a wider hot list (code/multilingual blocks are absent).
+
+**Pruned GGUF** (`scripts/build-pruned-draft.py`, 273.4 MiB vs 204.2 Q4):
+`output.weight` IQ4_XS [2304, 65402] 80.1 MB; `markov_w2.weight` Q4_K
+[256, 65402] 9.4 MB; `markov_w2.bias` F32 0.26 MB; `d2t` I64 0.52 MB;
+`markov_w1` stays full [256, 200058] because it is indexed by the full token
+id.  The target head is untouched.
+
+**Propose split.**  Before: 9.14 ms clean, 213 dispatches.  The perf logger's
+16.57 ms block is head 6.95 (42%), 3 MTP layers 4.12 (25%), ARGMAX x3 1.96
+(12%), attention 1.75 (11%), fold 0.68 (4%), rest ~1.1; the logger inflates
+the many small ops, so the head's clean share is between 3.84 and 6.95 ms.
+After 64k prune [P]: head rows 32.5% -> 2.25 ms, fold 32.7% -> 0.22, d2t
+fill/scatter ~0.1, everything else unchanged; projection **4.4-6.5 ms**.  The
+`<=5 ms` gate is **not measured**.
+
+**The GPU A/B attempted before the pass-window stop is invalid.**  On the
+Nov 28 static build the draft is 17.03 ms/call (vs 9.14 on the Nov 27
+shared-lib deploy), so the binary confounds the prune by 1.9x.  In that same
+window hot32 ran 7.43 ms/call (a 2.3x draft cut) but its target was contended
+(prefill 49 vs 140 tok/s) and hot64 was killed by the watchdog before its
+statistics.  The fast Nov 27 deploy (`llama.dll` + `ggml-vulkan.dll`) predates
+`d2t`; the fast shared-lib build must be rebuilt with it.  No server is
+running and none will start until the 500K pass window is released.
+
+**Draft length at 500K.**  A(k+1) from the 552-position T=0.6 curve; pass =
+74.3 ms anchor + 88.23 ms/extra row (74.3 = 500K single-row p50, 339 = the
+measured 4-row pass) [M endpoints, P interpolation]; draft = 9.14 + 0.6(k-3).
+
+| drafts k | A(k+1) | pass ms | draft ms | tok/s |
+|---:|---:|---:|---:|---:|
+| **1** | 1.5082 | 162.5 | 7.94 | **8.85** |
+| 2 | 1.7569 | 250.8 | 8.54 | 6.78 |
+| 3 | 1.8713 | 339.0 | 9.14 | 5.38 |
+| 4 | 1.9291 | 427.2 | 9.74 | 4.41 |
+
+k=1 wins by +65% over k=3; a through-origin pass model also gives k=1, and at
+4.6K k=1 still wins at T=0.6 (29.2/26.5/23.1/20.1).  The low T=0.6 acceptance,
+not the context, makes the first draft the only one that pays.
+
+**Next.**  (1) Rebuild the fast Nov 27 shared-lib configuration with `d2t`,
+then run one clean baseline-vs-hot64 screen (propose ms, acceptance, p95) when
+the pass window is released.  (2) Measure the 500K pass at 2/3/5 rows to
+replace the 88.2 ms interpolation.  (3) The 64k hot list is sample-limited;
+extend the frequency corpus before shipping.
