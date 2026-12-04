@@ -228,3 +228,17 @@ reading; the paper's trellis state is not in this arm.
   256-entry LUT/block-8 lazy exp2 is a kernel detail, not the error. The measured K
   requirement remains 57 B (3.56 bits/dim) for this metric.
 
+
+### TCQ (4-state rate-1/2, 16 interleaved levels) `[M]`
+
+`tcq_quant`/`viterbi_tcq`: 4-state rate-1/2 trellis over the 2-bit code, 16
+interleaved levels, Viterbi, per-channel even-key fit; same 70 B.
+- K-only 36 B: **10.145 / 52.60 / 83.84** (even 9.697, cos 0.990613), gain 3.57
+  points over scalar SRFT; q4 K 4.298 / 18.09 / 41.89.
+- TCQ K + TCQ V 70 B: **14.863 / 54.67 / 84.53**; TCQ K + V40 76.06 B:
+  **11.398 / 53.25 / 84.75**; K q4+V40 112.06 B: 6.179 / 21.20 / 41.74.
+- Gates FAIL. The 57 B K9 K-only **3.484 / 17.00 / 27.40** passes mean/worst but
+  not 12.46 p99; the 97 B K9 joint **5.501 / 20.36 / 27.34** passes the joint gate.
+  The 2.125-bit K is at its R-D floor; next is the 3-bit **57 B K9 + V40**, not
+  another 2-bit trellis. No engine shader/QA; 70 B has no quality claim.
+

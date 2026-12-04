@@ -8077,3 +8077,8 @@ CPU-only work (kernel, harness, CPU replica) done while busy.
   kernel: its dispatch is 10.6 MB and each of 2,304 workgroups re-stages 9 KB of x (21 MB, 2x the table).
 - **Next:** stage x in shared in `ffn_r4` (9/18/36 KB for R1/R2/R4); the shipped kernel already does this and its
   190.2 GB/s is the shape of the target. Do not re-run Psumbook.
+
+## 2026-12-03 21:45 - SRFT TCQ: K 10.145 (from 13.711), joint 14.863; gates still fail
+- Implemented 4-state rate-1/2 TCQ (16 interleaved levels, Viterbi, per-channel even-key fit) in `tcq_quant`/`viterbi_tcq`; same 70 B. K-only **10.145/52.60/83.84** (even 9.697, cos 0.990613) vs scalar 13.711; TCQ K+TCQ V 70 B **14.863/54.67/84.53**; TCQ K+V40 76.06 B **11.398/53.25/84.75**; q4 K control 4.298/18.09/41.89 and K q4+V40 6.179/21.20/41.74 reproduced.
+- Gates fail (K-only 4.338/12.46/42.99; joint 6.179/21.20/41.74). 57 B K9 K-only 3.484/17.00/27.40 passes mean/worst but fails 12.46 p99; 97 B K9 joint 5.501/20.36/27.34 passes the joint gate. The 2.125-bit K is at the rate-distortion floor; next is the 3-bit 57 B K9 + V40, not another 2-bit trellis. No engine shader; no GPU.
+- Raw log `results/raw/k9-apply/srft-tcq.log`; `scripts/kwriter_probe.py`; docs/kwriter.md §2 and this doc §8.
