@@ -56,7 +56,8 @@ token is barrier coupling that is not bytes at all.**
 
 Three consequences that reorder the plan:
 
-1. **At m=1 the weight path cannot be fixed by kernel work.** The instruction budget is
+1. **At m=1 the weight path is capped by kernel work at ~55%; the cap moves by moving to a
+   format with fewer instructions per byte, not by tuning IQ2_XXS.** The instruction budget is
    per *row* because `madd8` decodes the same block once per output row. Sharing the decode
    across R query rows divides the 0.94 by R: **R=2 gives 352 GB/s, R=4 gives 704**, both
    DRAM-bound. The shipped kernel already runs 2 *output* rows per thread but those need
@@ -77,9 +78,17 @@ Three consequences that reorder the plan:
    decoder reuses each byte across 8 heads, which is why it measures 255-267 GB/s.
 
 **Expected m=1 cell after the m=1-only wins: 42-44 ms = 23-25 tok/s (52-55% of peak).**
-That is a structural ceiling, not a tuning gap. **The 50 tok/s path is `m=4 at >=150 GB/s`**,
-and the reason it can exceed m=1's 55% is exactly point 1: at R=4 the weight decode is
-amortised 4x, so the pass becomes DRAM-bound.
+That is the ceiling of *this decode* (IQ2_XXS + a 61-VALU `madd8`), not of the card.
+**The 50 tok/s path is `m=4 at >=150 GB/s`**, and the reason it can exceed m=1's 55% is
+exactly point 1: at R=4 the weight decode is amortised 4x, so the pass becomes DRAM-bound.
+
+**The next representation that would break the m=1 ceiling without more rows** is a 2-bit
+weight format whose decode *is* a dot product: `v_dot8_i32_i4` does 8 int4 MACs per
+instruction on gfx1030 [L LLVM AMDGPUUsage], so a signed-int4 plane plus a per-block scale
+costs ~0.03 wave-instructions/byte at 2.0 bpw instead of 0.94 - a 30x cut at the same bytes.
+That is the shape to design for if m=1 must approach peak; it is row 9 in the table, and it
+is the one external mechanism (QTIP-style trellis, CPTC, int4-dot) that attacks the exact
+term this document names. It is untested here, so it is a direction, not a claim.
 
 ---
 
@@ -99,8 +108,9 @@ the four reference numbers: **152 GB/s** (m=1 token), **58 GB/s** (m=4 pass), **
 | 6 | **Per-head bit allocation on K** | Per-head joint error at the K9 fit: **4.0 / 10.8 / 4.9 / 10.1 / 5.4 / 4.8 / 8.2 / 3.0** - kv1/kv3/kv6 carry the mean [M] kwriter 12.2. Measured slope elsewhere: ~1.7 p99 per 3 B [M] 11.5. External: CALFA-KV spends a **per-layer, per-KV-head** anchor budget from Fisher sensitivities and reaches 1.25 bits/channel within 0.90-2.01 points of BF16 [L 2611.10511]. | Equal bits per head is not equal distortion. Moving 8-16 B from kv0/kv7 to kv1/kv3 buys mean error at constant bytes, or the same error at ~10-15% fewer K bytes. | K only; V is already output-fitted and flat. | Re-run the K probe with a per-head byte vector, e.g. 48/64/48/64/48/48/64/48, total held fixed. | same mean **and** p99 <= the 57 B cell at **<=52 B average**; then 16K QA. `python scripts/kwriter_probe.py --stage k --arm perch` | [M]+[L]+[A] |
 | 7 | **BF16 sink + recent window, quantise only the middle** | SealKV: first 16 tokens are **1.5% of the cache but 38% of attention-output error** under 2-bit K; they keep BF16 sink P + window W [L SealKV 3.1]. We quantise position 0, including the system prompt [M]. | Quality, not speed: removes the worst-error positions so the middle can go lower. 128 keys x 2048 B = 256 KB at 500K = 0.005% of bytes. | Both paths; cheapest quality win available. | Keep keys [0,128) and the existing SWA window in q4/BF16; codec only the sealed middle. | 16K QA +0 and 500K QA +0 at unchanged bytes; then re-test 57 B K with the sink. `--fast1` path already built. | [L]+[M] |
 | 8 | **Overlap the PCIe expert gather** | 49 MB/token at **12.6-12.7 GB/s = 3.9 ms**; measured prefetch coverage of misses only **24-30%**, so 0.3-0.6 ms realistic [M expert-prefetch 5 / hybrid-placement]. | Hides exposed transfer; does not reduce bytes. | m=1, small. | Multi-buffered staging ring + transfer-queue `vkCmdCopyBuffer` released by a timeline semaphore; prefetch only when the last token's route predicts the slot. | exposed gather **<=2 ms/pass**, no p50 regression. `scripts/expert-pin-run.ps1 -Stage new` | [M]+[A] |
-| 9 | **A 4-bit dp4a format for the dense projections** | gfx1030 has **no restrictions**: `v_dot4_i32_i8`, `v_dot8_i32_i4`, `v_dot2_f32_f16` all present [L LLVM AMDGPUUsage]; Vulkan on NAVI23 reports `integerDotProduct8BitSignedAccelerated = true` [L vulkan.gpuinfo.org]. dp4a is 4 MACs per instruction vs 5+ VALU per weight. But naive dp4a on a non-aligned layout was **rejected**: "scattered loads, activation quant overhead dominated" [L hipEngine 11]. | Removes the ALU wall entirely (0.016 wave-instr/byte) but doubles bytes: 4.5 bpw dense weights = 6.1 GB vs 2.8 GB. At m=1: 6.1/320 = 19.2 ms ideal vs IQ2's 2.8/0.176 = 16.0 ms actual. **A wash, at best +20%.** | Only worth it if rows 2-3 stall, and only on the dense share. | Do not touch IQ2_XXS (a codebook is not a dot product). Test on Q4_K-style dense only. | >=1.3x on the q GEMV at equal bytes, diffbits 0 within the format. `ffn-lut-bench` with a dot8 arm. | [L]+[A] |
-| 10 | **`sx` (x in LDS) as a path above 266 GB/s** | 266.1 GB/s cold, bit-exact 294,912/294,912, 1.32x shipped - **but the hot column is 72.5, a 3.3x inversion**, and the doc itself refuses the rate [M ffn-r4 21.4]. The ISA budget says why: 266 GB/s x 0.94 wave-instr/byte = **250 G wave-instr/s against a 176 G/s capacity - impossible.** | If real it would mean the op count is ~1.5x overestimated. If not, it is the third collapsing-session artifact on this box. | Blocks the -3.96 ms projection in ffn-r4 21.5. | Timestamp each dispatch inside **one** sustained submit and report the per-dispatch series instead of averaging 8. | cold/hot **0.8-1.2**, and a `--diag-nox` control at the same shape. `ffn-r4-bench --sx --series` | [M]+[A] |
+| 9 | **A 2-bit int4-dot weight format (the named next representation)** | `v_dot8_i32_i4` = 8 int4 MACs per instruction on gfx1030, no restrictions [L LLVM AMDGPUUsage]; `v_dot4_i32_i8` also present and Vulkan reports `integerDotProduct8BitSignedAccelerated = true` on NAVI23 [L vulkan.gpuinfo.org]. A signed-int4 plane + per-block scale costs **~0.03 wave-instr/byte at 2.0 bpw vs 0.94 today** - a 30x cut at the same or fewer bytes. | It attacks the exact binding term (instruction issue per byte) without adding bytes and without needing m>1. DP4A/dot8 cannot express IQ2_XXS's 256-entry grid, so this is a **new format**, not a port. | The only m=1 route to >55% that does not require more rows. Untested here. | Keep the container shape: per-block f16 scale + 2-bit planes arranged so 8 consecutive weights are one int4 word with a shared exponent; accumulate int32, rescale per block. Compare against IQ2_XXS at equal bpw. | **>=250 GB/s cold** at 2.0-2.1 bpw on the real bank, cos >=0.9999 vs f16 at equal bytes, then the 57 B K quality gate. `ffn-lut-bench` with a dot8 arm. | [L]+[A] |
+| 9b | **A 4-bit dp4a format, if the int4 layout is not reachable** | Same hardware path, 4.5 bpw: ALU ceiling ~10 TB/s (DRAM-bound [A]), but bytes double to 6.1 GB. At m=1: 6.1/320 = 19.2 ms ideal vs IQ2's 2.8/0.176 = 16.0 ms actual - **a wash, at best +20%** [A]. Naive dp4a on a non-aligned layout was measured-rejected ("scattered loads, activation quant overhead dominated") [L hipEngine 11]. | Removes the ALU wall but pays in bytes; the two effects nearly cancel, which is why "2-bit should be 2x faster than 4-bit" never materialises. | Fallback only. | Test on Q4_K-style dense weights, never on IQ2_XXS. | >=1.3x on the q GEMV at equal bytes. `ffn-lut-bench` dot8 arm. | [L]+[A] |
+| 10 | **`sx` (x in LDS) as a path above 266 GB/s** | 266.1 GB/s cold, bit-exact 294,912/294,912, 1.32x shipped - **but the hot column is 72.5, a 3.3x inversion**, and the doc itself refuses the rate [M ffn-r4 21.4]. The ISA budget is why it does not add up: 266 GB/s x 0.94 wave-instr/byte = **250 G wave-instr/s against a 176 G/s capacity** - the op count would have to be ~1.5x overestimated. | Either the kernel is doing ~5 VALU per value, or the cold number is the third collapsed-session artifact on this box. Both are decidable in one run. | Blocks the -3.96 ms projection in ffn-r4 21.5. | Timestamp each dispatch inside **one** sustained submit and report the per-dispatch series instead of averaging 8. | cold/hot **0.8-1.2**, and a `--diag-nox` control at the same shape. `ffn-r4-bench --sx --series` | [M]+[A] |
 | 11 | **Dual-issue ALU+memory** | **RDNA2 has no VALU dual-issue.** Each SIMD32 issues 1 instruction/cycle; VOPD (two VALU per word) starts at RDNA3 [L AMD RDNA deck; ROCm gfx115x VOPD docs]. | There is no second issue slot to fill. The substitute is wave-level concurrency (rows 2-3) and fewer ops per byte (row 1). | Not available. | Nothing. Do not budget for it. | n/a | [L] |
 | 12 | **Fuse the 8 global layers / persistent CTAs** | Marginal dispatch **1.2 us**; the persistent mega-kernel premise is already falsified [M plan-50 Wake 11]. Each layer has distinct K/V, so fusion saves 12 KB of queries and ~8 barriers, not bytes. | No byte reduction; 8 layers x 2 dispatches ~= 20 us. | None. | Do not build. | reject | [M]+[A] |
 | 13 | **iGPU / CPU co-execution** | Mixed-GPU layer split on a 2070 + A770: **25.33 tok/s (A770 alone), 15.02 (2070 alone), 18.57 mixed** - below the faster card [L r/LocalLLaMA]. Laptop iGPU/dGPU routing cost ~42% of prefill [L]. | A layer split serialises, so tok/s tends to the harmonic mean. Add PCIe 3.0 x16 = 15.75 GB/s (12.6 measured) and any per-layer handoff costs more than the UHD 630's ~30 GB/s adds. | Only adds capacity, and we fit. | Do not build. Keep the iGPU on the display and the host expert store. | reject; the only measured case is negative | [L]+[A] |
@@ -112,7 +122,16 @@ Rows 1-3 are the plan: **the pass gets its 2.6x from R=4 decode sharing plus a s
 reduction (both already written, one gated on exactness); m=1 gets 4-5 ms from fusing the
 dense pre-projections behind one x stage and another 1-3 ms from shape and barrier work.**
 Rows 4-8 are bytes and quality worth 6-8 ms. Rows 9-14 are documented negatives, each with
-the number that closes it.
+the number that closes it - and row 9 is the one open representation that could lift the
+m=1 ceiling without more rows.
+
+**Reconciling this with the charter's "KV read is the binding term" (5.1 GB, 25.3 ms, 39%
+of the token):** both statements are true and they point at different actions. KV is still
+the largest *single* byte term and the best ms-per-byte (V40: -1.66 GB = -6.5 ms), so it
+stays rank 4 on cost-effectiveness. But KV's *rate* is already 255-267 GB/s = 80-83% of
+peak, so no amount of KV kernel work buys more than ~1-2 ms. The weight term's rate is
+107-167 GB/s against a 176-187 ceiling, so it has 4-6 ms of rate headroom that KV does not.
+**Attack KV bytes; attack weight instructions.**
 
 ---
 
@@ -429,8 +448,8 @@ the 57 ms / 8.70 GB row).
 
 **41.6 ms = 24.4 tok/s at 7.04 GB (169 GB/s, 53%).** No new representation required.
 
-**(c) Why m=1 cannot go much past 55%.** Take every weight kernel to the 176 GB/s ALU
-ceiling and the KV stream at its measured 255 GB/s, with V40 bytes:
+**(c) Where the m=1 ceiling comes from, and what moves it.** Take every weight kernel to the
+176 GB/s ALU ceiling and the KV stream at its measured 255 GB/s, with V40 bytes:
 
 | term | bytes | rate | ms |
 |---|---:|---:|---:|
@@ -441,9 +460,13 @@ ceiling and the KV stream at its measured 255 GB/s, with V40 bytes:
 | barriers (best case 1,200) | - | - | 4.5 |
 | **floor** | **6.52 GB** | **167 GB/s** | **39.0** |
 
-**39.0 ms = 26.0 tok/s = 55%.** The weight term is capped by the ISA budget, so the only
-m=1 levers left are bytes (each GB of KV is worth ~3.9 ms) and the 8.1 ms of non-byte
-overhead. **More rows, not more GB/s, is the route to 50.**
+**39.0 ms = 26.0 tok/s = 55%.** The weight term is capped by the ISA budget of *this format*:
+0.94 wave-instr/byte at 2.06 bpw. Three ways to move it, in cost order: (i) an int4-dot
+format at the same bytes (row 9, 0.03 wave-instr/byte -> the term becomes DRAM-bound at
+2.81/0.320 = 8.8 ms, floor 33.3 ms = 30.5 tok/s); (ii) R=4 query sharing, which gives the
+same ALU relief but only on the m>=4 path; (iii) bytes, where each GB of KV is worth ~3.9 ms
+and 3.46 GB is already the V40+K9 cell. **The 50 tok/s route is still more rows, but it is no
+longer the only route past 55%.**
 
 **(d) The pass roofline.** 12.8 GB at 58 GB/s = 221.5 ms. At 150 GB/s = 85 ms; at 255 =
 50 ms. With A=3.21 and a 7 ms draft: **30.5 tok/s at 85 ms, 42.6 at 60 ms, 52.8 at 50 ms.**
@@ -461,9 +484,9 @@ rate question - the acceptance gate is already closed at A(8)=3.2138 against 4.2
 1. **No measured case of iGPU+dGPU raising aggregate tok/s on a memory-bound decode.** Every
    case found is a capacity win or a regression. If one exists it will be compute-heavy
    (prefill), not decode.
-2. **No hot-valid `sx` number, and the cold one is ISA-impossible** (266 GB/s would need
-   250 G wave-instr/s against a 176 G/s capacity). Until it is re-measured with per-dispatch
-   timestamps inside one submit, -3.96 ms is a projection, not a result.
+2. **No hot-valid `sx` number, and the cold one does not fit the ISA budget** (266 GB/s would
+   need 250 G wave-instr/s against a 176 G/s capacity). Until it is re-measured with
+   per-dispatch timestamps inside one submit, -3.96 ms is a projection, not a result.
 3. **No 2026 system at <=10 GB and 500K on this model.** Nearest is 16 GB at 262K/524K with
    FP8 KV (Basalt). Our 9.1 GB / 500K / q4 appears to be alone.
 4. **No measured per-head bit-allocation result for this model.** The per-head error spread
@@ -501,6 +524,7 @@ rate question - the acceptance gate is already closed at A(8)=3.2138 against 4.2
 8. Do not build: a persistent megakernel, a fused 8-layer KV sweep, a <=2-bit per-value LUT
    KV codec, dp4a on IQ2_XXS, or an iGPU split. Each has a measured number closing it.
 9. The wall is not L2 and not DRAM: **14% of the token is barriers, the weight term is at
-   100% of its ISA budget, and only more rows per weight read breaks either.**
+   100% of its ISA budget, and the moves are more rows per weight read (R=4) or fewer
+   instructions per byte at the same bpw (int4-dot, row 9).**
 10. What I could not find: any system decoding this model at 500K on <=10 GB, any positive
     iGPU split, any hot-valid `sx` number, and any batch-1 speedup from a low-bit KV codec.
