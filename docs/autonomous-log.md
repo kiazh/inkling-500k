@@ -8247,3 +8247,42 @@ Stage `bms` in scripts/kwriter_probe.py, raw results/raw/kwriter/bms.log.
 - Next: first-slot head (0.70 vs DFlash2 0.90) or DFlash 2 -> MTP distillation;
   the probabilistic accept rule at T>0 is a separate, already-located lever.
 
+
+## 2026-12-03 22:05 - spec exactness: layer-6 residual is the pass-2 short-conv history [M/A]
+
+Follow-up to `9134edf` / union2 `cf578a5`. The widened dump at pass 1, with
+`Tp4w` on, shows visit 0 all `0.00e0` and the first divergence at visit 6
+(layer 6 pass 0): `dattn` rows 1/2/3 = 1.141 / 2.021 / 1.119, `dkc` 7.604 /
+4.769 / 6.097, `dvr` 3.047 / 4.159 / 3.373, **row 0 exact on every buffer**
+[M, `results/raw/union2/g1-dumpall-tp4w.log`]. `dnorm/dq/dk/dv` are exact, so
+the conv output is the first difference, not the raw K/V or the append.
+
+**The defect is not a copy length or an offset.** `conv_rows.comp` row 0 reads
+`hist0..2` only, rows 1..3 read `x0..2`. Row 0 being exact proves the history
+is loaded; the batch's `x` rows are the block's own **pass-0** raw K/V. The m=1
+reference's `LayerGpu::hist_*` is shared by the three loop passes: pass 1/2 do
+`copy_pre`/`copy_post` through their slot and leave `l.hist_*` at the **pass-2**
+state at the token boundary. The reference's four rows are four tokens, so its
+pass-0 taps for row `t` are `P2(r t-1), P2(r t-2), P2(r t-3)`, while the batch's
+are `P0(...)`: 1/2/3 differing taps for rows 1/2/3. That is the measured row
+set exactly [A, code + `conv_rows.comp`; `autonomous-log.md:3803-3808` already
+recorded the shared-scratch behavior].
+
+Second, independent defect in `SpecHist::new`: the layer sites were pushed into
+`caps[vi]` on **every** pass, so pass-1/2 captures overwrote the pass-0 batch
+rows in the 7-row stack and `repair(A=3)` wrote pass-2 rows into `l.hist_*`. CPU
+replica of the actual indices (184 sites, 8.57 MB arena): the layer-6 site after
+one pass holds `[204,203,202]` (pass-2 tokens 4,3,2); gated to pass 0 it holds
+`[4,3,2]` [M/A, `results/raw/spec-exactness/hist-index-check.log` C3]. The copy
+lengths are right: K/V 1024 words = 4096 B/row, post/FFN 2304 words = 9216 B/row,
+4-row capture 16384/36864 B, repair 3 x row length, stack row 3+A-lag -> slot lag.
+
+**Patch** (worktree `52360d4`, serve-500k.rs only): (1) capture layer sites only
+at `v.pass == 0`; (2) `--spec-*` forces the per-(pass, layer) history for the
+m=1 reference (plain serve default unchanged); (3) `INKLING_HIST_TRACE=1` logs
+the layer-6 site table, the capture/repair offsets and the caps of visits
+6/18/30. Prediction before the GPU run: visit 6 becomes all `0.00e0`; the only
+residual left under `Tp4w` off is the SWA `attn_window` n_q=1/4 reassociation
+(2.86e-6 at visit 0 row 3), nothing above 1e-5 under `Tp4w` on. Gates queued:
+`--spec-exact 256` x3, 64 ids, 16K QA 3 seeds.
+
