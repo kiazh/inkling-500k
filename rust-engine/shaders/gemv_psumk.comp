@@ -1,0 +1,74 @@
+#version 450
+//
+// gemv_psumk.comp -- the per-block residual correction to Psumbook.
+//
+// Each 256-value block is cut into KGRP equal groups. The table holds one f32
+// sum per (block, group) -- 9*KGRP*4 bytes per row -- and the kernel multiplies
+// those sums by the matching x-group sums:
+//
+//     y[row] = sum_b sum_g ( sum_{j in g} w[row][b][j] ) * ( sum_{j in g} x[b][j] )
+//
+// KGRP=1 is Psumbook (docs/ffn-r4.md 18). KGRP=256 would be the block itself.
+// The x-group sums are staged once per workgroup in shared memory (one thread
+// per (block, group), no reduction), then the per-row work is 9*KGRP madds.
+//
+// This is the *optimal* member of the "constant on each group" family; the
+// shared-basis SVD variant cannot beat it by more than the measured residual
+// spectrum allows (top-8 = 6.8% of the trace, docs/ffn-r4.md 20.2).
+//
+// Bindings: 0 table (f32, [(expert*rows + row)*9 + block]*KGRP + group),
+// 1 x (2304 f32), 2 y. Push: n_rows, rows_per_expert, n_exp, pad.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+#ifndef KGRP
+#define KGRP 8
+#endif
+
+#define NBLK 9
+#define NB (NBLK * KGRP)
+#define GLEN (256 / KGRP)
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer S { float s[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint rows_per_expert;
+    uint n_exp;
+    uint pad;
+} p;
+
+shared float xs[NB];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint e = gl_WorkGroupID.y;
+
+    // ---- stage: one thread per (block, group); NB may exceed WG_THREADS
+    for (uint idx = tid; idx < uint(NB); idx += uint(WG_THREADS)) {
+        uint b = idx / uint(KGRP);
+        uint g = idx - b * uint(KGRP);
+        float acc = 0.0;
+        for (uint i = 0u; i < uint(GLEN); ++i) {
+            acc += x[b * 256u + g * uint(GLEN) + i];
+        }
+        xs[idx] = acc;
+    }
+    barrier();
+
+    uint row = wg * uint(WG_THREADS) + tid;
+    if (row < p.n_rows) {
+        uint base = (e * p.rows_per_expert + row) * uint(NB);
+        float acc = 0.0;
+        for (uint k = 0u; k < uint(NB); ++k) {
+            acc += s[base + k] * xs[k];
+        }
+        y[e * p.n_rows + row] = acc;
+    }
+}

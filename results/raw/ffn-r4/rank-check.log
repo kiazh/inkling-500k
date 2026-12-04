@@ -1,0 +1,15 @@
+layer 7: 8/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 11.28 MB (165888 blocks of 68 B); gu80 padding would be 13.27 MB
+rank-check: 4096 rows, high-frequency x, real layer-7 bytes
+    K  bytes/row    vs bank      cos amplitude     passes
+    1         36      0.06x  0.08583     16.06         no
+    2         72      0.12x  0.10995     11.91         no
+    4        144      0.24x  0.16082      9.33         no
+    8        288      0.47x  0.21010      6.26         no
+   16        576      0.94x  0.31083      4.51         no
+   32       1152      1.88x  0.40628      3.02         no
+   64       2304      3.76x  0.51270      2.01         no
+  128       4608      7.53x  0.70891      1.40         no
+  256       9216     15.06x  1.00000      1.00        YES
+bank (exact, 68 B block) = 612 B/row
+residual spectrum (block 0, 2304 rows): trace 1.655e11; top8 share 6.82% (0.009 0.009 0.009 0.009 0.009 0.009 0.009 0.009)
