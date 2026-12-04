@@ -1621,6 +1621,60 @@ def main():
             rep(f"K exact + V block{B} mean + q2 res", pr.K, Vh2, 256.0 / B + 32.0)
         return 0
 
+    if args.arm == "bms":
+        # SealKV (arXiv 2612.02036): subtract a per-channel block mean (BMS) shared by
+        # B consecutive tokens, keep it as one record, then code the RESIDUAL per token
+        # with a per-token scale and a fixed unit-variance Gaussian Lloyd codebook.
+        # The mean is added back in attention as one rank-1 term per block, so the codes
+        # spend their bits on token-specific variation. This is a subtraction, not a
+        # replacement: the per-key residual is still coded.
+        even = (np.arange(pr.nt) % 2) == 0
+        odd = ~even
+        Kq4 = [q_blk32(pr.K[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        Vq4 = [q_blk32(pr.V[h].astype(np.float64), 4).astype(np.float32) for h in range(NKV)]
+        srft_report("q4 K control (72 B)", pr.err(Kq4), 72.0, even, odd, t0)
+        srft_report("q4 K + q4 V control (136 B)", pr.err(Kq4, Vq4), 136.0, even, odd, t0)
+
+        def bms_code(X, B, bits, sink, levels):
+            n, d = X.shape
+            nb = (n + B - 1) // B
+            pad = nb * B - n
+            Xp = np.pad(X, ((0, pad), (0, 0)), mode="edge") if pad else X
+            M = Xp.reshape(nb, B, d).mean(1)
+            Mh = M.astype(np.float16).astype(np.float32)
+            Mp = np.repeat(Mh, B, axis=0)[:n]
+            E = X - Mp
+            rho = E.std(1, keepdims=True)
+            rho_h = rho.astype(np.float16).astype(np.float32)
+            U = E / np.maximum(rho, 1e-8)
+            L = levels[bits]
+            idx = np.abs(U[:, :, None] - L[None, None, :]).argmin(2)
+            Y = Mp + L[idx] * rho_h
+            if sink:
+                Y[:sink] = X[:sink]
+            return Y.astype(np.float32)
+
+        levels = {2: srft_levels(2), 3: srft_levels(3)}
+        for B in (32, 64, 128):
+            for bits in (2, 3):
+                Kb = [bms_code(pr.K[h], B, bits, 16, levels) for h in range(NKV)]
+                bkey = bits * NQ / 8.0 + 2.0 + 2.0 * NQ / B
+                sk = srft_report(f"BMS K b{bits} B{B} sink16 (16B tokens)", pr.err(Kb), bkey, even, odd, t0)
+                Vb = [bms_code(pr.V[h], B, bits, 16, levels) for h in range(NKV)]
+                bj = bkey + bits * NQ / 8.0 + 2.0 + 2.0 * NQ / B
+                sj = srft_report(f"BMS K + BMS V b{bits} B{B}", pr.err(Kb, Vb), bj, even, odd, t0)
+                v40_path = os.path.join(args.out, "v25_33233222.npz")
+                if os.path.exists(v40_path):
+                    V40 = np.load(v40_path)["V"].astype(np.float32)
+                    if V40.shape[0] != NKV:
+                        V40 = V40.reshape(NKV, -1, NQ)
+                    srft_report(f"BMS K b{bits} B{B} + V40 (K+40.1 B)",
+                                pr.err(Kb, [V40[h] for h in range(NKV)]), bkey + 40.063, even, odd, t0)
+                print(f"    gate K-only <=4.338/12.46/42.99 -> {'PASS' if (sk['mean']<=4.338 and sk['p99']<=12.46 and sk['worst']<=42.99) else 'FAIL'}; "
+                      f"joint <=6.179/21.20/41.74 -> {'PASS' if (sj['mean']<=6.179 and sj['p99']<=21.20 and sj['worst']<=41.74) else 'FAIL'}",
+                      flush=True)
+        return 0
+
     if args.stage == "sparsev":
         # The inverse of vblock: attention is sparse (neff ~130 of 16160), so read V
         # only for the blocks that carry the mass, renormalise over them, skip the rest.
