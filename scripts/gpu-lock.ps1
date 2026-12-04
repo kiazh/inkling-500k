@@ -50,10 +50,12 @@ switch ($Action) {
       }
       Start-Sleep -Seconds 2
     }
-    # Refuse to start a 2-3 GB job when the box is already starved.
+    # The 500K store is host-visible Vulkan memory: it consumes COMMIT, not free physical
+    # (Windows keeps the rest in standby). Gate on commit headroom instead.
     $os = Get-CimInstance Win32_OperatingSystem
+    $commitPct = 100.0 * (($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / $os.TotalVirtualMemorySize)
     $freeGB = $os.FreePhysicalMemory / 1MB
-    if ($freeGB -lt 5.5) { "BUSY memory free={0:N1} GB (need 5.5)" -f $freeGB ; exit 3 }
+    if ($commitPct -gt 85) { "BUSY commit={0:N1}% free={1:N1} GB (need <=85%)" -f $commitPct, $freeGB ; exit 3 }
     [pscustomobject]@{ owner=$Owner; pid=$PID; at=(Get-Date).ToString('o'); cmd=$Command } |
       ConvertTo-Json | Set-Content -Path $lock -Encoding utf8
     "ACQUIRED $Owner pid=$PID free={0:N1} GB" -f $freeGB
@@ -67,4 +69,5 @@ switch ($Action) {
     exit 0
   }
 }
+
 
