@@ -8003,3 +8003,34 @@ two-pass rerun.
 - Next: the K9 score-plane/qproj A/B (`--ctrl-diff` load + k9_load + nscale; the fast1 vs mode-2
   logits; the `attn_scores_k9.comp` vs `attn_fast_k9`); the V/decoder and the flat 500K softmax are
   the real quality levers.
+
+## Research sweep 4 - 729 new sources; our exact model appears twice; SRFT 2-bit KV is the next KV cell [M]
+- Harvest: 714 new arXiv records from 62 queries (0 rate-limited, incl. the six sweep-3 429s) +
+  15 non-arXiv (7 HF, 7 GitHub, 1 blog), deduped by base id against 499 existing ids;
+  results/raw/research/sweep4.jsonl, sweep4.log, docs/methodology-sweep-4.md; commit c2787f5.
+- Finding that changes the map: 2611.29092 is **Inkling-2-Mini itself** - 48 visits, 1M ctx, NoPE,
+  1024 banded bias, 8 KV heads x 128 - at 13.81 tok/s @512K on a 150 GB/s M6 with 2.0625-bit KV.
+  I verified every structural premise against our GGUF metadata (rope.dimension_count=0,
+  sliding_window=1024, relative_extent=1024, loop 6-18 x3 = 48 visits) [M].
+- Its cell is 66 B codes + 4 B norms = 70 B/key vs our 160 B -> 5.12 GB becomes 2.24 GB, -18.8 ms
+  at 153 GB/s, ~26 tok/s on the current token [P]. It needs no per-slot query dump, so it also
+  removes the V40 blocker (only layer 5 has a qdump).
+- Finding 2: thinkingmachines/Inkling-2-Mini ships mtp.safetensors (HF file list), and
+  megakernel-zoo track C already runs exact greedy spec decode with it on our model - 1.26 ms/token
+  on B200, greedy tokens equal to one-token-per-step on every test. Acceptance no longer has to
+  rest on the DFlash2 2.59 vendor number.
+- Port order: P1 SRFT KV (kwriter_probe --arm srft, then attn_fast_srft.comp; gate 70 B, cos
+  0.99999, 16K >=9/10, 500K >=5/10); P2 native MTP acceptance (scripts/mtp_accept.py; gate >=2.59
+  tok/pass, 0/256) then in-pass; P3 CodeGEMM Psumbook in the L68 cold bench (gate R1 >=140 GB/s).
+- Weight path: CodeGEMM's Psumbook removes the per-element dequant and folds x into a per-block
+  build, exactly the x-address dependency (x-collapse 172.1 vs 21.9) that bounds R1 at 90.8. The
+  IQ2_XXS grid case needs 256x32 f16 = 16 KiB LDS per 32-lane block, inside budget.
+- New closures (4): SplitVerify (KV is device-resident, host path is PCIe), Windowed-MTP (our
+  draft is already SWA-2048 ring), Quasar (weights already 2.06 bpw), GAAC (no exponent redundancy
+  in q4 codes). MPK was already in sweep3; the repo is P2's implementation path.
+- Runner-ups with cheap CPU probes: LoopKV (per-loop cell sharing; our uniform sharing was +6.26%
+  PPL), CarrierKV (positional carrier removal), ZenMargin (narrow-margin retrieval failure), FlagRot
+  (per-piece rotation, explains the WHT margin loss), CALFA-KV (output-fit calibration for K9).
+- No GPU used; serve-500k still holds the card. Next round: the SRFT arm on the layer-5 dump
+  (K-only then V/joint), the MTP tensor download + acceptance harness, and 14 targeted queries
+  (NoPE, Lloyd-Max, SRFT, trellis, per-loop, MTP draft head, verify length, codebook GEMV).
