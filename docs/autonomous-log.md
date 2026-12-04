@@ -8115,10 +8115,47 @@ stage `vblock`/`sparsev` in `scripts/kwriter_probe.py`, logs
   decoder track (the only fit that is allowed to be lossy is one fitted on the output, not on V).
 - No GPU used. Script + logs committed.
 
-
-
 ## 2026-12-04 — methodology sweep 5: state transactions, sampled draft correctness, output-fitted KV
 
 CPU/web-only literature sweep; no GPU work. Added 29 records in `results/raw/research/sweep5.jsonl`, deduped against all 729 records of sweep4 by normalized arXiv id or URL/repository. Main mechanisms: path-indexed conv/recurrent/KV snapshots with accepted-prefix commit; exact speculative sampling using min(1,p/q) plus positive-residual resampling (uncertainty may tune horizon, not relax correctness); post-W_O output loss and variance-normalized calibration; per-key residual as a falsifiable V codec direction. Source-reported performance is [L], not local [M].
 
-Pre-registered gates: G1 serial parity over 256 positions, 0 mismatches, then <=52 ms and <=800 dispatches; G2 >=2.59 accepted prefix at k=4, proposal <=7 ms and sample TV <=0.01; G3 held-out post-W_O output error <=1% mean / <=5% worst head and margin loss <=2%; G4 q4+residual at <=10% byte premium with same output/margin gates. Commands: see `docs/methodology-sweep-5.md`.
+Pre-registered gates: G1 serial parity over 256 positions, 0 mismatches, then <=52 ms and <=800 dispatches; G2 >=2.59 accepted prefix at k=4, proposal <=7 ms and sample TV <=0.01; G3 held-out post-W_O output error <=1% mean / <=5% worst head and margin loss <=2%; G4 q4+residual at <=10% byte premium with same output/margin gates. Commands and full source/method/term notes: `docs/methodology-sweep-5.md`. [M] bindings used as supplied: 329.9 ms / 2,504 dispatches, 76 row-history mismatches, sampled/top-1 acceptance ~0.39, V cancellation sensitivity, 500K QA 6/10.
+
+## Native MTP (DSpark) on the 16K taps: k4 2.5435 (0.046 short), 776 ms; the 0/256 gate is 36/76 [M]
+
+- **Artifact.** `thinkingmachines/Inkling-2-Mini` ships `mtp.safetensors`:
+  635,801,416 B, 54 BF16 tensors, **317.9M params**. It is the vendor's own
+  block drafter (DSpark), not a third party. Local `models/mtp/`.
+- **Contract.** 3 layers, 24/8 GQA, head 128, MLP 9216, block 8; per layer a
+  **context K/V** (`k_proj_ctx`/`v_proj_ctx`/`k_norm_ctx`) over the 4 target taps
+  mixed by a softmaxed 4x4 `fuse_weight`; layers 0/2 window 1024, layer 1
+  global; RoPE theta 1e6. The block is the anchor embedding + 7 `mask_embed`
+  rows, non-causal over context+block. The `rnn_hidden` Markov head (rank 256)
+  reads `[state, markov_w1[prev], hidden_i, f_rnn]` through `rnn_proj`
+  [768,5120], folds `hidden_out` through the target LM head into a
+  `[200058,256]` projection, and adds the bias before the softcap. `f_rnn` is
+  the head mix of the **anchor's** features (mainline llama.cpp/vLLM); the
+  `n-1` variant measured 2.175 vs 2.15 on 40 positions, so the anchor is kept.
+- **Probe.** `rust-engine/src/bin/mtp-accept.rs` (worktree taps): BF16 loader,
+  context ring per layer, 8-row block, fold (118 GFLOP, 19-32 s once), Markov
+  chain 3 or 7 slots, greedy prefix acceptance on the captured taps.
+- **Acceptance [M]**, q16d3 16K, greedy think-budget 32, 552 positions/10 q:
+  **k=4 2.5435** tokens/pass; hazard pos0 **0.7029**, pos1 **0.5181**, pos2
+  **0.4040**; stub **1.4348** (q04 3.088/stub 2.895, q09 3.632/stub 3.263 are
+  loop answers; the non-loop questions are 1.80-1.95). The k=8 run is in
+  `mtp-k7-full.log`.
+- **Control [M].** DFlash 2 greedy q00 30 positions **2.90 k=4 / 3.40 k=8** at
+  1,241 ms. MTP is **2.1x cheaper** (776 ms at k=3) and **0.36 weaker** at k=4.
+  The temp-0.6 product path for DFlash 2 (554 positions) is **1.6805/1.8267**,
+  pos0 0.388: the greedy accept rule, not the drafter, is the product blocker.
+- **Exactness [M].** The 0/256 duplicate-token gate is **RED**: 16K
+  `--spec-exact 256` = **36 mismatches**; 500K = **76** (union2). No e2e
+  speculative loop is claimed.
+- **Cost [P].** GPU incremental at 2.06 bpw: backbone 68 MB + context ring
+  25 MB + fold/markov 39 MB = **~132 MB = 0.95 ms** at 140 GB/s, under the 7 ms
+  gate; the vendor 1.26 ms/token on a B200 is **[L]**, not measured here.
+- **Next.** The MTP misses k=4 by 0.046; the first-token hazard (0.70 vs 0.90)
+  is the gap. The k4-only schedule is already what k=3 measures; the next
+  acceptance lever is a trained first-slot head (or DFlash 2 -> MTP
+  distillation), and the product lever is distribution-preserving drafting at
+  temp 0.6. The 52 ms pass is still blocked by the exactness gate (36/76).
