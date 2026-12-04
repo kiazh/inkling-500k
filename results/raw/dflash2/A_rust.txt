@@ -1,0 +1,57 @@
+dflash2-bench: case A, ref C:\Users\kiash\inkling-500k\results\raw\dflash2\A_ref.npy
+reference: ctx=1, block=[12345, 200056, 200056, 200056, 200056, 200056, 200056, 200056], ids=[25, 198, 58, 59, 58, 79, 169444], stages=[7, 8, 2304]
+safetensors: 81 tensors, data at 8768 B, tensor data 989966848 B (990.0 MB)  [0.00s]
+mask self-check OK: 8x2108, row sums 2055..2048
+draft ready: embed_norm ENABLED, fp32 residual, f64 accumulation
+embed(ids)      [0.00s]
+fc+hidden_norm  [0.06s]
+layer 0 out     rms=  416.010  max|x|=   43680.6  [0.74s]
+layer 1 out     rms=  433.468  max|x|=   45727.8  [0.77s]
+layer 2 out     rms=  483.479  max|x|=   50893.7  [0.83s]
+layer 3 out     rms=  732.230  max|x|=   53454.1  [0.72s]
+layer 4 out     rms= 3064.643  max|x|=   49058.5  [0.71s]
+final norm      rms=3.4186  [0.00s]
+head (7 x 200058)  [3.32s]  logits min=-18.632 max=+16.659 mean=-2.805
+  selector pos 0: unary_top=+3.636 score=+5.537 cand[0]=25 chosen=25
+  selector pos 1: unary_top=+10.053 score=+14.760 cand[0]=25 chosen=198
+  selector pos 2: unary_top=+13.508 score=+6.383 cand[0]=150273 chosen=58
+selector        [0.01s]
+anchor=12345 mask=200056 x7
+draft ids       [25, 198, 58, 59, 58, 79, 169444]
+
+== match vs numpy reference ==
+  ctx (fc+norm)        max_abs= 1.669e-6  rel= 4.190e-7  rms_err= 3.990e-7  ok
+  embed                max_abs= 9.537e-7  rel= 2.758e-8  rms_err= 4.839e-8  
+  layer 0              max_abs= 1.797e-1  rel= 4.114e-6  rms_err= 1.775e-3  
+  layer 1              max_abs= 1.797e-1  rel= 3.930e-6  rms_err= 1.777e-3  
+  layer 2              max_abs= 1.836e-1  rel= 3.607e-6  rms_err= 1.810e-3  
+  layer 3              max_abs= 1.875e-1  rel= 3.508e-6  rms_err= 2.572e-3  
+  layer 4              max_abs= 3.235e-1  rel= 6.594e-6  rms_err= 3.529e-2  
+  final hidden         max_abs= 3.014e-4  rel= 6.000e-6  rms_err= 4.108e-5  ok
+  logits (softcap)     max_abs= 3.147e-4  rel= 1.689e-5  rms_err= 4.537e-5  ok
+  selector ids         [25, 198, 58, 59, 58, 79, 169444]
+  selector ids ref     [25, 198, 58, 59, 58, 79, 169444]
+  ids exact: YES   top-16 sets exact: YES
+
+GATE: PASS  (final hidden max_abs <= 1e-3, logits max_abs <= 1e-3, ids exact)
+
+== resident draft set ==
+  backbone (5 layers)         370231040 params  @2.06    95.33 MB
+  fc 9216->2304                21233664 params  @2.06     5.47 MB
+  selector codebooks          102924288 params  @2.06    26.50 MB
+  selector proj + norms          594432 params  @2.06     0.15 MB
+  kv ring 5x2048x1024x2                        f16    41.94 MB
+  feature ring 2048x2304                       f16     9.44 MB
+  logits + block scratch                       f32     6.48 MB
+  resident total   185.31 MB (doc 4.1: ~185 MB)
+== bytes / ms per draft pass (8 rows, k=8, @140 GB/s) ==
+  weights: backbone + fc + proj              100.96 MB   0.721 ms
+  kv ring read (5 layers)                     41.94 MB   0.300 ms
+  draft incremental                          142.90 MB   1.021 ms
+  target head re-read (7 rows, standalone)   244.87 MB   1.749 ms
+  codebooks, if streamed                      26.50 MB   0.189 ms
+  standalone total (head + codebooks)        414.27 MB   2.959 ms
+  fused with verifier: the 7 draft rows ride the target's head GEMV
+  kernels: fc GEMV+RMS | conv-proj GEMV + 2-tap g16 conv (x2/layer) | q/k/v/o GEMV
+           q/k RMS + RoPE | symmetric SWA-2048 GQA | gate/up/down SwiGLU | selector walk
+  total wall 7.17s (CPU validation path; f64 accumulation in every dot)

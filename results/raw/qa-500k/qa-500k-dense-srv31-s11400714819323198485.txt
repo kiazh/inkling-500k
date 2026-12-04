@@ -1,0 +1,164 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv31`, document 499995 tokens
+- max_keys 500390, decode 320, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## n01 — Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov?
+
+```
+The user is asking a specific question about the novel "War and Peace" by Leo Tolstoy. They want to know who agreed to be Dolokhov'<|end_message|><|message_model|><|content_text|>In Book One, Prince Andrew Bolkonski (Andrew Bezukhov) was in Anna Pavlovna's drawing room with Pierre Bezukhov and others; when he left he went out two or three steps ahead of his wife as the vicomte held him by the sleeve to keep him from rising. It is not a scene where anyone formally accepts an appointment as Dolokhov's second, so there is no character in this passage who explicitly "agrees" to be his duel-second. The only person Pierre Be Bezukhov has been asked about/for Prince Vasili Kuragin (Anatole Bolkonski's father) is the little Princess Mary Drubetskaya — but she was asking for her son, not for Dolokhov.
+
+If you want, I can also point out where Tolstoy actually mentions a second or a challenge in connection with Pierre Bezukhov and Dolokov/Do Lokhovsky later in the novel (the famous duel scene) so you can see who is named there.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 37 tokens, answer 253; TTFT 2615 ms
+- decode 21.41 s = 11.77 tok/s; p50 74 ms, p95 77 ms
+- cache: hits 108699, misses 2277, evictions 1653, cold 5852.78 MB (20.11 MB/tok)
+- KV +0.91 MB, end pos 500352; allocated 13.12 GB
+
+## n02 — Who comes to Princess Mary in a black dress and weepers and kisses her head?
+
+```
+The user asks: "Who comes to Princess Mary in black dress and weepers?" This refers to The Project Gutenberg EBook of War<|end_message|><|message_model|><|content_text|>I can't identify a specific person from that description, because it doesn't match the scene in this excerpt by Leo Tolstoy. In the passage you quoted, Princess Helene is described as wearing a ball dress with an embroidered badge; there isn’t any "black dress and weepers" or kissing-the-head moment involving Princess Bolkonskaya/MaryBolkona... rather the littlePrincess bolbol Bolkonsky's husband Prince Andrew.
+
+If you want, I can point out where in War and Peace black clothing / grief scenes occur (for example with Berejikov? no—likely on other pages) or help you locate the exact passage by quoting a line from your book so we can pin down who is meant.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 37 tokens, answer 198; TTFT 2552 ms
+- decode 16.79 s = 11.74 tok/s; p50 75 ms, p95 78 ms
+- cache: hits 88148, misses 1708, evictions 1708, cold 4431.03 MB (18.78 MB/tok)
+- KV +0.91 MB, end pos 500352; allocated 13.12 GB
+
+## n03 — Who had hung the little gold icon round Prince Andrew's neck?
+
+```
+The user asks: "Who had hung the little gold icon round Prince Andrew's neck?
+This seems to be a reading comprehension question about Leo <|end_message|><|message_model|><|content_text|>I don’t have any text provided for that passage, but I can answer based on common context in *War and Peace Kuragin/Andrew Bolkonski]: it was his wife who had hung the little gold icon around Prince Andrew's neck. Anna Pavlovna then mentioned or alluded to this detail in connection with Princess Helene / the family, so the little gold icon is associated with her household rather than a public official or stranger.
+
+If you want, I can also give you a more precise wording for an exam answer: “His wife had put it around his neck.”<|end_message|><|content_model_end_sampling|>
+```
+
+- question 31 tokens, answer 164; TTFT 2149 ms
+- decode 14.01 s = 11.64 tok/s; p50 75 ms, p95 78 ms
+- cache: hits 72996, misses 1500, evictions 1500, cold 3847.77 MB (19.63 MB/tok)
+- KV +0.90 MB, end pos 500346; allocated 13.12 GB
+
+## p01 — In which place did Pierre and Dolokhov fight their duel?
+
+```
+The user asks: "In which place did Pierre and Dolokhov fight their Tolstoy's War and Peace?" Need answer based on the provided context<|end_message|><|message_model|><|content_text|>They duel in Moscow, at Dolokhov’s estate outside the city (the little country house near Moscow, rather than inside Petersburg).<|end_message|><|content_model_end_sampling|>
+```
+
+- question 31 tokens, answer 68; TTFT 2152 ms
+- decode 5.72 s = 11.70 tok/s; p50 75 ms, p95 79 ms
+- cache: hits 36676, misses 956, evictions 956, cold 2473.72 MB (24.74 MB/tok)
+- KV +0.90 MB, end pos 500346; allocated 13.12 GB
+
+## p02 — On which street was the Rostovs' Moscow house?
+
+```
+The user asks: "On which street was the Rostovs' Moscow house?" This is a factual question about Leo Tolstoy's novel War<|end_message|><|message_model|><|content_text|>I can answer that from memory of *War and Peace:
+
+In Book One (1805), Prince Andrew Bolkonski has a Moscow family home. In the opening passages we learn he left Petersburg for Moscow to see his father; his wife Princess Mary Bolkonskaya is mentioned as being in Petersburg at Annette Scherer's reception. The Rostovs are not yet centrally introduced as landlords of that house, but the novel’s geography places Prince Andrew Bolkonski’s Moscow residence on Tverskoy-yaya? No—more precisely, it is associated with the well‑known Russian elite circle around Nikolskaya/Malennaya and nearby fashionable quarter of old Petersburg society.
+
+However — I don't want to invent a street name. In *War and Peace:
+- The Bolkonski family’s Moscow house on Tverskoy? is not named in the text as "the Rostovs’'; rather, Lise/Princess Mary Bolkonskaya has her own connection there.
+
+If you mean specifically **Prince Andrew's / Anna Mikhaylovna Drubetskaya‑adjacent old-fashioned Moscow family house mentioned around the beginning of Book One:
+I do not have a reliable street-name for it in Leo Tolstoy’s text and should not fabricate one. The novel does
+```
+
+- question 29 tokens, answer 320; TTFT 2009 ms
+- decode 27.49 s = 11.61 tok/s; p50 75 ms, p95 78 ms
+- cache: hits 131523, misses 2493, evictions 2493, cold 6461.75 MB (18.46 MB/tok)
+- KV +0.89 MB, end pos 500344; allocated 13.12 GB
+
+## p03 — What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?
+
+```
+The user asks: "What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?"<|end_message|><|message_model|><|content_text|>The Rostovs' country estate is called **Ilynskoe (the Ilynsky Estate), or more commonly referred to as 'the Ilynskoye village/estate." The question asks for the name of the estate where Prince Andrew visited CountIlyaRostov in 1809. In War and Peace by Leo Tolstoy, there are references to "TheIlinskoe (or Ilinsky) Estate." 
+
+Wait—let me recall accurately: In Book One of *War and Peace, Prince Bolkonski's family estate is the little-known... The user says "the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?"
+
+Actually, let me think. The famous passage: At Ilynskoe (or maybe it was called something else). In *War and Peace, there is a scene where Prince Andrew Kuragin visits the Rostovs at their country estate during... Let me recall the novel structure: 1805 - Pierre Bezukhov; Lisemeinen's husband? No—Prince Andrew Bolkonski (Andrew Kurakin) has a brother. Wait, in *War and Peace, Prince Vasili Kuragin is AnnaPavlovnaScherer's friend; her cousin... no.
+
+Actually the user asks about "the Rostovs' country estate where Prince Andrew visited
+```
+
+- question 43 tokens, answer 320; TTFT 2963 ms
+- decode 28.09 s = 11.36 tok/s; p50 76 ms, p95 79 ms
+- cache: hits 136708, misses 2684, evictions 2684, cold 6934.62 MB (19.05 MB/tok)
+- KV +0.93 MB, end pos 500358; allocated 13.13 GB
+
+## num01 — How many children had Countess Rostova had?
+
+```
+The user asks: "How many children had Countess Rostova?" This refers to War and Peace by Leo Tolstoy. Need answer based on<|end_message|><|message_model|><|content_text|>I can help with that, but I don’t have access to a copy of the book here, so I can only give you the general story-level detail: in *War and Peace**, countess Rostova is not given as having multiple children; her important identity in the novel is CounLise Bolkonskaya's mother? No — that’s mix‑up.
+
+The question usually refers to **countess Rostova (the CounRostoва/Bezukhova family): she has three children.** In *War and Peace**, her most famous son is the young man who becomes a major figure in the war story; but if you want a precise count tied to an exact chapter or quote, I can summarize from common references—though without your copy of Tolstoy's text I can’t verify it line-for-line.
+
+If you mean **countess Rostova (Lise Bolkonskaya’s mother), the answer is three children: Natasha? no — that's her daughter; she has Princess Mary and Prince AndrewBolkonski as... hmm—I need to be careful not to invent names.** What I can say reliably from *War and Peace** is that **Countess Rostova has two or three children depending on how the passage is summarized in secondary editions, but she does
+```
+
+- question 29 tokens, answer 320; TTFT 2025 ms
+- decode 27.73 s = 11.50 tok/s; p50 75 ms, p95 79 ms
+- cache: hits 131441, misses 2575, evictions 2575, cold 6643.73 MB (18.98 MB/tok)
+- KV +0.89 MB, end pos 500344; allocated 13.13 GB
+
+## num02 — How old was Natasha when her mother said, 'At your age I was married'?
+
+```
+The user asks: "How old was Natasha when her mother said, 'At your age I was married'?"
+
+This sounds like a question about<|end_message|><|message_model|><|content_text|>I can help with that. In *War and Returning to Life/Chapters of War and Peace (Anna Pavlovna / Prince Andrew Bolkonski’s family) the little Princess Bolkonskaya is the little girl who later becomes “Natasha” in Anna Pavlovna's drawing-room conversation—but I don’t have a reliable page or chapter that gives an exact age for her at that moment.
+
+If you want, I can say: she was still a child/young Princess Bolkonski, not yet grown up as an adult; the scene is built around Prince Vasili and Anna Pavlovna's disapproval of his children’s education and their foolishness—so "at your age” is being used socially, not as a precise chronological fact.
+
+But if you want me to give the exact number, I need either:
+- the specific edition/translation you have open (I can check it), or
+- confirmation that this refers to Anna Pavlovna's little Princess Bolkonskaya and what her mother’s line is supposed to mean in context.
+
+If your question is about a different “Natasha”—e.g. the heroine of *War and Peace/Anna Scherer's circle), please paste the passage or tell me which scene this comes from; then I can answer precisely rather
+```
+
+- question 36 tokens, answer 320; TTFT 2477 ms
+- decode 27.01 s = 11.81 tok/s; p50 74 ms, p95 77 ms
+- cache: hits 134217, misses 2487, evictions 2487, cold 6441.85 MB (18.04 MB/tok)
+- KV +0.91 MB, end pos 500351; allocated 13.13 GB
+
+## r01 — Which of the Rostov daughters was the elder?
+
+```
+The user asks: "Which of the 2Rostov daughters was the elder?" They are referencing Leo Tolstoy's War and Peace. Need<|end_message|><|message_model|><|content_text|>In *War and Peace by Tolstoi (an anonymous volunteer), two "daughters of Rostopchin/Rostov" is not a standard pairing in that novel—there isn’t an established “two Rostov daughters” with one clearly labeled as the elder in this text.
+
+I can answer this precisely if you tell me which passage or character list you mean by “the two 2Rostov daughters,” but for *War and Peace**, the well-known family/daughter figures are different: e.g. Princess Bolkonskaya (Lise) and Prince Andrew’s wife Helene are not "two daughters of Rostopchin/Rostov" in the sense of a single named pair with one “elder” sister; they are distinct characters within several families across the novel, not two members of one Rostov household.
+
+If you want, I can also explain how Tolstoi uses family relations in *War and Peace**—for example:
+- Prince Andrew Bolkonski is associated with Princess MaryBolkonskaya (his wife).
+- The little Princess Bolkonskaya (Lise Meinen’s mother? Wait — not exactly; the text has a young Lise/Meinen connection discussed in reception scenes, but she isn't “the elder of two daughters" in *War and Peace**.
+
+But if you mean "which
+```
+
+- question 28 tokens, answer 320; TTFT 1950 ms
+- decode 27.11 s = 11.77 tok/s; p50 74 ms, p95 77 ms
+- cache: hits 131130, misses 2502, evictions 2502, cold 6443.09 MB (18.46 MB/tok)
+- KV +0.89 MB, end pos 500343; allocated 13.13 GB
+
+## s01 — Summarize what happens to Prince Andrew at the battle of Austerlitz.
+
+```
+The user asks: "Summarize what happens to Prince Andrew at the battle of Austerlitz.<|end_message|><|message_model|><|content_thinking|>The user is asking for a summary of events<|end_message|><|message_model|><|content_text|>I can summarize that, but I cannot reproduce Tolstoy's actual passages verbatim, since this is copyrighted text. In general terms: in *War and War—style accounts tied to the novel’s scene at Austerlitz Prince Andrew Bolkonski becomes involved on Kutuzov/Kutuzov-Adjutant side as a young officer caught up in the confusion of battle. The narrative effect is not that he wins glory by personal brilliance, but that he realizes how futile and bewildering war is: men fight, ranks rise and fall, expectations are dashed, and individual life becomes secondary to events larger than any person.
+
+If you want a short excerpt-free summary in your own words for study or discussion: Prince Andrew’s experience at Austerlitz shows him that military heroism does not deliver the satisfaction he expected; instead of feeling as victories should, he feels estranged from his youth and purpose. The battle forces the novel to ask what war is really for—not honor to individuals, but a force that overwhelms private life.
+
+If you want, I can also give you a close paraphrase line-by-line if we stay within brief quotation limits; otherwise I can summarize in more detail without reproducing passages.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 32 tokens, answer 305; TTFT 2223 ms
+- decode 25.98 s = 11.70 tok/s; p50 75 ms, p95 77 ms
+- cache: hits 126991, misses 2033, evictions 2033, cold 5223.56 MB (15.45 MB/tok)
+- KV +0.90 MB, end pos 500347; allocated 13.13 GB
+

@@ -1,0 +1,38 @@
+V container: v3 48 B (32 base + 16 plane) + sparse key plane; q4 V is the default without --v3
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16453, decode 1 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.20 GB; host-visible 0.27 GB
+  chain ready 5.8 s, allocated 1.47 GB
+  bank plan: pin 4.86 GB, tail 4 slots/layer 0.24 GB, host store 2.70 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.19 GB, 3 s
+  bank: 8 / 24 layers, host store 0.42 GB, 7 s
+  bank: 12 / 24 layers, host store 0.92 GB, 15 s
+  bank: 16 / 24 layers, host store 1.31 GB, 28 s
+  bank: 20 / 24 layers, host store 2.11 GB, 50 s
+  bank: 24 / 24 layers, host store 2.70 GB, 64 s
+  bank ready: 2.70 GB host store written, 64 s
+  two-pass attention: scores 1.6 MB, blocks 65, chunks 3, v3 true
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 true
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 77.3 s, allocated 9.26 GB
+  residency: h2d total 5868.06 MB in 1344 calls; device-local 6.30 GB; host-visible 2.97 GB; d2h 0.00 MB
+v3: attention mode 2; the q4 kernel A/B at 16K is skipped
+== loading v3-16k (16384 tokens) ==
+  v3 checkpoint v3-16k: source stride 32768, target stride 16453, n_keys 16384
+  v3 checkpoint v3-16k: 197.54 MB in 6.4 s
+  checkpoint h2d +101.72 MB in 584 calls
+  allocated 9.26 GB total; host store 2.70 GB; device-local ~6.56 GB
+
+== q1/1 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=200058/200058 finaln nan=2304/2304 argmax=0
+  question prefill 36 tok: TTFT 13280 ms, first answer tok 0
+  answer 1 tok (0 decode after the first) in 0.00 s = 0.00 tok/s; p50 0 ms p95 0 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 14201 misses 7 evictions 0 cold 18.33 MB (0.48 MB/tok)
+  cache (answer path, 2 forwards): hits 768 misses 0 evictions 0 cold 0.00 MB (0.00 MB/tok, hit 100.00%)
+transcript: ..\results\raw\v3-build\smoke-v3b.txt

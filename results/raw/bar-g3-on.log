@@ -1,0 +1,47 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500114, decode 64 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.0 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 10 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 14.0 s, allocated 13.11 GB
+  residency: h2d total 4569.32 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500114, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  allocated 13.11 GB total; host store 4.00 GB; device-local ~9.12 GB
+
+== q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 23 tok: TTFT 1951 ms, first answer tok 371
+  decode 10/64: 77.0 ms, rec 1.3 ms, 12.42 tok/s mean, cold 62.6 MB/tok
+  decode 42/64: 75.9 ms, rec 1.3 ms, 12.55 tok/s mean, cold 44.3 MB/tok
+  decode 63/64: 77.7 ms, rec 1.3 ms, 12.51 tok/s mean, cold 42.2 MB/tok
+  answer 64 tok (63 decode after the first) in 5.03 s = 12.51 tok/s; p50 77 ms p95 80 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 31879 misses 1529 evictions 905 cold 3687.11 MB (41.90 MB/tok)
+  cache (answer path, 65 forwards): hits 24153 misses 807 evictions 768 cold 1948.60 MB (29.98 MB/tok, hit 96.77%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\bar-g3-on.txt
+The user asks who War War and Peace is who War and War and Peace is. War and Peace is a novel by Leo Tolstoy. Need answer who War and Peace is. Need be careful: War and Peace is a novel by Leo Tolstoy. The user asks "Who wrote War and War and Peace?"

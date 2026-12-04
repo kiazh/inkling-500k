@@ -1,0 +1,25 @@
+group              tens        MB      elems   notF16        %  notBF16        %
+loop_ctrl           144  113.2462   28311552     5062   0.0179        0   0.0000
+dense_router         24   28.3116    7077888     1453   0.0205        0   0.0000
+attn_misc           120    3.5389     884736       29   0.0033        0   0.0000
+dense_postconv       24    0.8847     221184        5   0.0023        0   0.0000
+norm                 58    0.5345     133632        0   0.0000        0   0.0000
+res_query            48    0.5161     129024   129013  99.9915   129024 100.0000
+loop_msg_query       12    0.4424     110592   110577  99.9864   110590  99.9982
+other                24    0.0369       9216        0   0.0000        0   0.0000
+expert_scale         40    0.0205       5120     5120 100.0000     5120 100.0000
+expert_bias          24    0.0123       3072     3072 100.0000     3072 100.0000
+TOTAL               518  147.5441   36886016   254331   0.6895   247806   0.6718
+
+  BF16 miss    9216/   9216  blk.6.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.8.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.9.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.10.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.11.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.12.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.13.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.14.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.15.loop_msg_query.weight
+  BF16 miss    9216/   9216  blk.16.loop_msg_query.weight
+
+wrote results\raw\lossless-2026\f32-bf16-scan.json

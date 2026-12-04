@@ -1,0 +1,19 @@
+L17 lean: 64 tokens, layers [5, 11, 17, 11, 17, 11, 17, 23]
+  visit 0 entropy 0.6934
+  visit 1 entropy 0.7106
+  visit 2 entropy 0.7155
+  1 vs 0: cos 0.9358 top64 0.587
+  2 vs 0: cos 0.9039 top64 0.474
+  Kq4/Vq4re  v0 144.0 B mean  4.218 p99   9.09 cos 0.999219
+  Kq4/Vq4re  v1 144.0 B mean  4.184 p99   8.61 cos 0.999218
+  Kq4/Vq4re  v2 144.0 B mean  4.204 p99   8.66 cos 0.999223
+  Kq4/Vq3    v0 128.0 B mean 42.404 p99  69.97 cos 0.910343
+  Kq4/Vq3    v1 128.0 B mean 43.121 p99  72.69 cos 0.907774
+  Kq4/Vq3    v2 128.0 B mean 42.798 p99  72.43 cos 0.908852
+  Kq4/Vq2    v0 112.0 B mean 54.552 p99  95.36 cos 0.853711
+  Kq4/Vq2    v1 112.0 B mean 55.308 p99  95.60 cos 0.850538
+  Kq4/Vq2    v2 112.0 B mean 54.616 p99  99.80 cos 0.853415
+  Kq3/Vq4    v0 128.0 B mean 10.647 p99  32.55 cos 0.993203
+  Kq3/Vq4    v1 128.0 B mean 10.058 p99  31.05 cos 0.994046
+  Kq3/Vq4    v2 128.0 B mean  9.765 p99  27.37 cos 0.994517
+  Kq2/Vq4    v0 112.0 B mean 31.412 p99 172.69 cos 0.931051

@@ -1,0 +1,4 @@
+2026-12-03T21:28:28.8752747-05:00 BUSY gpu-process serve-500k:1632 (owner=union2)
+2026-12-03T21:28:31.0963279-05:00 pre-run gpu procs: 'serve-500k:1632' vram 8.88 GB exe 12/03/2026 21:21:06
+2026-12-03T21:28:31.9530012-05:00 NOT-OWNER current=union2
+2026-12-03T21:28:33.0744458-05:00 post-run gpu procs: 'serve-500k:1632' vram 8.87 GB

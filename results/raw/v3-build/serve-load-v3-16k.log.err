@@ -1,0 +1,23 @@
+V container: v3 48 B (32 base + 16 plane) + sparse key plane; q4 V is the default without --v3
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16711, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.20 GB; host-visible 0.27 GB
+  chain ready 6.5 s, allocated 1.47 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 6 s
+  bank: 8 / 24 layers, host store 0.81 GB, 8 s
+  bank: 12 / 24 layers, host store 1.51 GB, 10 s
+  bank: 16 / 24 layers, host store 2.07 GB, 12 s
+  bank: 20 / 24 layers, host store 3.16 GB, 15 s
+  bank: 24 / 24 layers, host store 4.00 GB, 18 s
+  bank ready: 4.00 GB host store written, 18 s
+  two-pass attention: scores 1.6 MB, blocks 66, chunks 3, v3 true
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 true
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 25.3 s, allocated 10.56 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.30 GB; host-visible 4.27 GB; d2h 0.00 MB
+--load-only: done

@@ -1,0 +1,22 @@
+q4 joint: mean 8.1395%  p99 21.374  worst 42.990 (t62,h11)
+
+exact-fit / exact
+  V recon rel vs exact 0.1543
+  V only : mean  4.821%  p99 16.754  worst 18.796
+  JOINT  : mean  7.0420%  cos 0.9964599  p90 13.736  p99 21.363  worst 45.619 (t62,h11)
+  gate: mean PASS  p99 PASS  worst FAIL
+  (t62,h11): V-only 9.238%  joint 45.619%
+
+q4-fit / q4
+  V recon rel vs exact 0.1944
+  V only : mean  8.321%  p99 19.786  worst 23.976
+  JOINT  : mean  9.9564%  cos 0.9949126  p90 16.912  p99 23.035  worst 43.964 (t62,h11)
+  gate: mean FAIL  p99 FAIL  worst FAIL
+  (t62,h11): V-only 13.661%  joint 43.964%
+
+q4-cal / exact
+  V recon rel vs exact 0.1549
+  V only : mean  4.946%  p99 16.545  worst 18.979
+  JOINT  : mean  7.1992%  cos 0.9964010  p90 13.811  p99 21.107  worst 46.034 (t62,h11)
+  gate: mean PASS  p99 PASS  worst FAIL
+  (t62,h11): V-only 7.573%  joint 46.034%

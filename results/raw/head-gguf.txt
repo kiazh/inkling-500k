@@ -1,0 +1,840 @@
+file        models\Inkling-2-Mini-UD-IQ2_XXS.gguf
+size        8,486,237,632 bytes (8.486 GB, 7.903 GiB)
+gguf        version 3, 744 tensors, 63 kv, alignment 32
+
+metadata:
+  general.architecture = "inkling2_loop"
+  general.type = "model"
+  general.name = "Inkling-2-Mini"
+  general.size_label = "128x1.8B"
+  inkling2_loop.block_count = 24
+  inkling2_loop.context_length = 1048576
+  inkling2_loop.embedding_length = 2304
+  inkling2_loop.feed_forward_length = 1152
+  inkling2_loop.attention.head_count = [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24]
+  inkling2_loop.attention.head_count_kv = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+  inkling2_loop.attention.layer_norm_rms_epsilon = 9.999999974752427e-07
+  inkling2_loop.expert_count = 128
+  inkling2_loop.expert_used_count = 8
+  inkling2_loop.attention.key_length = 128
+  inkling2_loop.attention.value_length = 128
+  inkling2_loop.loop.count = 3
+  inkling2_loop.loop.start = 6
+  inkling2_loop.loop.end = 18
+  inkling2_loop.loop.gate_rank = 64
+  inkling2_loop.vocab_size = 201024
+  inkling2_loop.vocab_size_unpadded = 200058
+  inkling2_loop.expert_feed_forward_length = 1152
+  inkling2_loop.attention.key_length_swa = 128
+  inkling2_loop.attention.value_length_swa = 128
+  inkling2_loop.rope.dimension_count = 0
+  inkling2_loop.attention.sliding_window = 1024
+  inkling2_loop.attention.sliding_window_pattern = [true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, true, true, true, false]
+  inkling2_loop.shortconv.l_cache = 4
+  inkling2_loop.expert_weights_scale = 8.0
+  inkling2_loop.activation.situ_beta = 4.0
+  inkling2_loop.activation.situ_linear_beta = 25.0
+  inkling2_loop.attn_res.block_size = 6
+  inkling2_loop.final_logit_softcapping = 30.0
+  inkling2_loop.attention.relative_length = 16
+  inkling2_loop.attention.relative_extent = 1024
+  inkling2_loop.attention.qk_clip = 22.627416610717773
+  inkling2_loop.attention.relative_clip = 8.0
+  inkling2_loop.attention.log_scale_floor = 8192
+  inkling2_loop.attention.log_scale_alpha = 0.10000000149011612
+  tokenizer.ggml.model = "gpt2"
+  tokenizer.ggml.pre = "inkling2"
+  tokenizer.ggml.tokens = {"__array__": 200058, "head": ["!", "\"", "#"]}
+  tokenizer.ggml.token_type = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+  tokenizer.ggml.merges = {"__array__": 424413, "head": ["i n", "e r", "t h"]}
+  tokenizer.ggml.eos_token_id = 200006
+  tokenizer.ggml.eot_token_id = 200006
+  tokenizer.ggml.add_bos_token = false
+  tokenizer.ggml.add_eos_token = false
+  tokenizer.ggml.clean_spaces = false
+  general.quantization_version = 2
+  general.file_type = 19
+  quantize.imatrix.file = "imatrix_clean.gguf"
+  quantize.imatrix.dataset = "imx_s0.conv.jsonl"
+  quantize.imatrix.entries_count = 392
+  quantize.imatrix.chunks_count = 8238
+  tokenizer.chat_template = "{%- set effort_map = {\"none\": 0.0, \"minimal\": 0.1, \"low\": 0.2, \"medium\": 0.7, \"high\": 0.9, \"xhigh\": 0.99, \"max\": 0.99} -%}\n{%- set role_token...
+  tokenizer.ggml.padding_token_id = 199999
+  general.sampling.temp = 1.0
+  general.sampling.top_k = 0
+  general.sampling.top_p = 1.0
+  general.sampling.min_p = 0.0
+  general.basename = "Inkling-2-Mini"
+  inkling2_loop.loop.varying = false
+
+tensor-type histogram:
+  Q2_0           17 tensors   1,624,375,296 bytes (  1.513 GiB)
+  NVFP4           7 tensors   1,337,720,832 bytes (  1.246 GiB)
+  IQ2_XXS         7 tensors   1,226,244,096 bytes (  1.142 GiB)
+  IQ2_XS          6 tensors   1,178,468,352 bytes (  1.098 GiB)
+  IQ2_S           5 tensors   1,088,225,280 bytes (  1.013 GiB)
+  IQ1_S           6 tensors     796,262,400 bytes (  0.742 GiB)
+  IQ4_XS          2 tensors     492,106,752 bytes (  0.458 GiB)
+  Q8_0           85 tensors     383,219,712 bytes (  0.357 GiB)
+  F32           518 tensors     147,544,064 bytes (  0.137 GiB)
+  Q6_K           26 tensors      99,912,960 bytes (  0.093 GiB)
+  Q5_K           16 tensors      50,890,752 bytes (  0.047 GiB)
+  Q4_K           14 tensors      37,324,800 bytes (  0.035 GiB)
+  IQ3_XXS         3 tensors       8,128,512 bytes (  0.008 GiB)
+  BF16           32 tensors       3,833,856 bytes (  0.004 GiB)
+
+category bytes:
+  experts       7,251,316,736 bytes (  6.753 GiB)
+  attn            587,467,008 bytes (  0.547 GiB)
+  output          246,071,808 bytes (  0.229 GiB)
+  token_embd      246,062,592 bytes (  0.229 GiB)
+  other           143,339,520 bytes (  0.133 GiB)
+
+tensors (offset order):
+  order type       dims                                bytes  name
+      0 IQ4_XS     [2304, 201024]                246,053,376  output.weight
+      1 F32        [2304]                              9,216  output_norm.weight
+      2 F32        [2304]                              9,216  output_res_query.weight
+      3 IQ4_XS     [2304, 201024]                246,053,376  token_embd.weight
+      4 F32        [2304]                              9,216  token_embd_norm.weight
+      5 Q6_K       [2304, 3072]                    5,806,080  blk.0.attn_gate.weight
+      6 Q8_0       [2304, 1024]                    2,506,752  blk.0.attn_k.weight
+      7 F32        [4, 1024]                          16,384  blk.0.attn_k_conv.weight
+      8 F32        [2304]                              9,216  blk.0.attn_norm.weight
+      9 Q8_0       [3072, 2304]                    7,520,256  blk.0.attn_output.weight
+     10 F32        [4, 2304]                          36,864  blk.0.attn_post_conv.weight
+     11 Q6_K       [2304, 3072]                    5,806,080  blk.0.attn_q.weight
+     12 F32        [128, 24]                          12,288  blk.0.attn_q_clip.weight
+     13 Q8_0       [2304, 384]                       940,032  blk.0.attn_rel.weight
+     14 F32        [16, 1024]                         65,536  blk.0.attn_rel_bias.weight
+     15 F32        [16, 24]                            1,536  blk.0.attn_rel_clip.weight
+     16 BF16       [2304, 24]                        110,592  blk.0.attn_sink_proj.weight
+     17 Q8_0       [2304, 1024]                    2,506,752  blk.0.attn_v.weight
+     18 F32        [4, 1024]                          16,384  blk.0.attn_v_conv.weight
+     19 F32        [128]                                 512  blk.0.exp_probs_b.bias
+     20 F32        [128]                                 512  blk.0.ffn_down_exps.scale
+     21 Q2_0       [1152, 2304, 128]              95,551,488  blk.0.ffn_down_exps.weight
+     22 F32        [2304, 128]                     1,179,648  blk.0.ffn_gate_inp.weight
+     23 F32        [128]                                 512  blk.0.ffn_gate_up_exps.scale
+     24 IQ1_S      [2304, 2304, 128]             132,710,400  blk.0.ffn_gate_up_exps.weight
+     25 F32        [2304]                              9,216  blk.0.ffn_norm.weight
+     26 F32        [4, 2304]                          36,864  blk.0.ffn_post_conv.weight
+     27 F32        [2304]                              9,216  blk.0.ffn_res_query.weight
+     28 Q8_0       [2304, 3072]                    7,520,256  blk.1.attn_gate.weight
+     29 Q8_0       [2304, 1024]                    2,506,752  blk.1.attn_k.weight
+     30 F32        [4, 1024]                          16,384  blk.1.attn_k_conv.weight
+     31 F32        [2304]                              9,216  blk.1.attn_norm.weight
+     32 Q8_0       [3072, 2304]                    7,520,256  blk.1.attn_output.weight
+     33 F32        [4, 2304]                          36,864  blk.1.attn_post_conv.weight
+     34 Q6_K       [2304, 3072]                    5,806,080  blk.1.attn_q.weight
+     35 F32        [128, 24]                          12,288  blk.1.attn_q_clip.weight
+     36 Q8_0       [2304, 384]                       940,032  blk.1.attn_rel.weight
+     37 F32        [16, 1024]                         65,536  blk.1.attn_rel_bias.weight
+     38 F32        [16, 24]                            1,536  blk.1.attn_rel_clip.weight
+     39 F32        [2304]                              9,216  blk.1.attn_res_query.weight
+     40 BF16       [2304, 24]                        110,592  blk.1.attn_sink_proj.weight
+     41 Q8_0       [2304, 1024]                    2,506,752  blk.1.attn_v.weight
+     42 F32        [4, 1024]                          16,384  blk.1.attn_v_conv.weight
+     43 F32        [128]                                 512  blk.1.exp_probs_b.bias
+     44 F32        [128]                                 512  blk.1.ffn_down_exps.scale
+     45 Q2_0       [1152, 2304, 128]              95,551,488  blk.1.ffn_down_exps.weight
+     46 F32        [2304, 128]                     1,179,648  blk.1.ffn_gate_inp.weight
+     47 F32        [128]                                 512  blk.1.ffn_gate_up_exps.scale
+     48 IQ1_S      [2304, 2304, 128]             132,710,400  blk.1.ffn_gate_up_exps.weight
+     49 F32        [2304]                              9,216  blk.1.ffn_norm.weight
+     50 F32        [4, 2304]                          36,864  blk.1.ffn_post_conv.weight
+     51 F32        [2304]                              9,216  blk.1.ffn_res_query.weight
+     52 Q8_0       [2304, 3072]                    7,520,256  blk.2.attn_gate.weight
+     53 Q8_0       [2304, 1024]                    2,506,752  blk.2.attn_k.weight
+     54 F32        [4, 1024]                          16,384  blk.2.attn_k_conv.weight
+     55 F32        [2304]                              9,216  blk.2.attn_norm.weight
+     56 Q8_0       [3072, 2304]                    7,520,256  blk.2.attn_output.weight
+     57 F32        [4, 2304]                          36,864  blk.2.attn_post_conv.weight
+     58 Q6_K       [2304, 3072]                    5,806,080  blk.2.attn_q.weight
+     59 F32        [128, 24]                          12,288  blk.2.attn_q_clip.weight
+     60 Q6_K       [2304, 384]                       725,760  blk.2.attn_rel.weight
+     61 F32        [16, 1024]                         65,536  blk.2.attn_rel_bias.weight
+     62 F32        [16, 24]                            1,536  blk.2.attn_rel_clip.weight
+     63 F32        [2304]                              9,216  blk.2.attn_res_query.weight
+     64 BF16       [2304, 24]                        110,592  blk.2.attn_sink_proj.weight
+     65 Q8_0       [2304, 1024]                    2,506,752  blk.2.attn_v.weight
+     66 F32        [4, 1024]                          16,384  blk.2.attn_v_conv.weight
+     67 F32        [128]                                 512  blk.2.exp_probs_b.bias
+     68 F32        [128]                                 512  blk.2.ffn_down_exps.scale
+     69 Q2_0       [1152, 2304, 128]              95,551,488  blk.2.ffn_down_exps.weight
+     70 F32        [2304, 128]                     1,179,648  blk.2.ffn_gate_inp.weight
+     71 F32        [128]                                 512  blk.2.ffn_gate_up_exps.scale
+     72 IQ1_S      [2304, 2304, 128]             132,710,400  blk.2.ffn_gate_up_exps.weight
+     73 F32        [2304]                              9,216  blk.2.ffn_norm.weight
+     74 F32        [4, 2304]                          36,864  blk.2.ffn_post_conv.weight
+     75 F32        [2304]                              9,216  blk.2.ffn_res_query.weight
+     76 Q8_0       [2304, 3072]                    7,520,256  blk.3.attn_gate.weight
+     77 Q8_0       [2304, 1024]                    2,506,752  blk.3.attn_k.weight
+     78 F32        [4, 1024]                          16,384  blk.3.attn_k_conv.weight
+     79 F32        [2304]                              9,216  blk.3.attn_norm.weight
+     80 Q8_0       [3072, 2304]                    7,520,256  blk.3.attn_output.weight
+     81 F32        [4, 2304]                          36,864  blk.3.attn_post_conv.weight
+     82 Q5_K       [2304, 3072]                    4,866,048  blk.3.attn_q.weight
+     83 F32        [128, 24]                          12,288  blk.3.attn_q_clip.weight
+     84 Q6_K       [2304, 384]                       725,760  blk.3.attn_rel.weight
+     85 F32        [16, 1024]                         65,536  blk.3.attn_rel_bias.weight
+     86 F32        [16, 24]                            1,536  blk.3.attn_rel_clip.weight
+     87 F32        [2304]                              9,216  blk.3.attn_res_query.weight
+     88 BF16       [2304, 24]                        110,592  blk.3.attn_sink_proj.weight
+     89 Q8_0       [2304, 1024]                    2,506,752  blk.3.attn_v.weight
+     90 F32        [4, 1024]                          16,384  blk.3.attn_v_conv.weight
+     91 F32        [128]                                 512  blk.3.exp_probs_b.bias
+     92 F32        [128]                                 512  blk.3.ffn_down_exps.scale
+     93 Q2_0       [1152, 2304, 128]              95,551,488  blk.3.ffn_down_exps.weight
+     94 F32        [2304, 128]                     1,179,648  blk.3.ffn_gate_inp.weight
+     95 F32        [128]                                 512  blk.3.ffn_gate_up_exps.scale
+     96 IQ1_S      [2304, 2304, 128]             132,710,400  blk.3.ffn_gate_up_exps.weight
+     97 F32        [2304]                              9,216  blk.3.ffn_norm.weight
+     98 F32        [4, 2304]                          36,864  blk.3.ffn_post_conv.weight
+     99 F32        [2304]                              9,216  blk.3.ffn_res_query.weight
+    100 Q8_0       [2304, 3072]                    7,520,256  blk.4.attn_gate.weight
+    101 Q6_K       [2304, 1024]                    1,935,360  blk.4.attn_k.weight
+    102 F32        [4, 1024]                          16,384  blk.4.attn_k_conv.weight
+    103 F32        [2304]                              9,216  blk.4.attn_norm.weight
+    104 Q8_0       [3072, 2304]                    7,520,256  blk.4.attn_output.weight
+    105 F32        [4, 2304]                          36,864  blk.4.attn_post_conv.weight
+    106 Q6_K       [2304, 3072]                    5,806,080  blk.4.attn_q.weight
+    107 F32        [128, 24]                          12,288  blk.4.attn_q_clip.weight
+    108 Q8_0       [2304, 384]                       940,032  blk.4.attn_rel.weight
+    109 F32        [16, 1024]                         65,536  blk.4.attn_rel_bias.weight
+    110 F32        [16, 24]                            1,536  blk.4.attn_rel_clip.weight
+    111 F32        [2304]                              9,216  blk.4.attn_res_query.weight
+    112 BF16       [2304, 24]                        110,592  blk.4.attn_sink_proj.weight
+    113 Q8_0       [2304, 1024]                    2,506,752  blk.4.attn_v.weight
+    114 F32        [4, 1024]                          16,384  blk.4.attn_v_conv.weight
+    115 F32        [128]                                 512  blk.4.exp_probs_b.bias
+    116 F32        [128]                                 512  blk.4.ffn_down_exps.scale
+    117 Q2_0       [1152, 2304, 128]              95,551,488  blk.4.ffn_down_exps.weight
+    118 F32        [2304, 128]                     1,179,648  blk.4.ffn_gate_inp.weight
+    119 F32        [128]                                 512  blk.4.ffn_gate_up_exps.scale
+    120 IQ1_S      [2304, 2304, 128]             132,710,400  blk.4.ffn_gate_up_exps.weight
+    121 F32        [2304]                              9,216  blk.4.ffn_norm.weight
+    122 F32        [4, 2304]                          36,864  blk.4.ffn_post_conv.weight
+    123 F32        [2304]                              9,216  blk.4.ffn_res_query.weight
+    124 Q8_0       [2304, 3072]                    7,520,256  blk.5.attn_gate.weight
+    125 Q8_0       [2304, 1024]                    2,506,752  blk.5.attn_k.weight
+    126 F32        [4, 1024]                          16,384  blk.5.attn_k_conv.weight
+    127 BF16       [2304, 32]                        147,456  blk.5.attn_k_conv_proj.weight
+    128 F32        [2304]                              9,216  blk.5.attn_k_inp_norm.weight
+    129 Q8_0       [3072, 2304]                    7,520,256  blk.5.attn_output.weight
+    130 F32        [4, 2304]                          36,864  blk.5.attn_post_conv.weight
+    131 Q6_K       [2304, 3072]                    5,806,080  blk.5.attn_q.weight
+    132 F32        [128, 24]                          12,288  blk.5.attn_q_clip.weight
+    133 F32        [2304]                              9,216  blk.5.attn_q_inp_norm.weight
+    134 Q6_K       [2304, 384]                       725,760  blk.5.attn_rel.weight
+    135 F32        [16, 1024]                         65,536  blk.5.attn_rel_bias.weight
+    136 F32        [16, 24]                            1,536  blk.5.attn_rel_clip.weight
+    137 F32        [2304, 3]                          27,648  blk.5.attn_res_query.weight
+    138 BF16       [2304, 24]                        110,592  blk.5.attn_sink_proj.weight
+    139 Q8_0       [2304, 1024]                    2,506,752  blk.5.attn_v.weight
+    140 F32        [4, 1024]                          16,384  blk.5.attn_v_conv.weight
+    141 BF16       [2304, 32]                        147,456  blk.5.attn_v_conv_proj.weight
+    142 F32        [2304]                              9,216  blk.5.attn_v_inp_norm.weight
+    143 F32        [128]                                 512  blk.5.exp_probs_b.bias
+    144 F32        [128]                                 512  blk.5.ffn_down_exps.scale
+    145 NVFP4      [1152, 2304, 128]             191,102,976  blk.5.ffn_down_exps.weight
+    146 F32        [2304, 128]                     1,179,648  blk.5.ffn_gate_inp.weight
+    147 F32        [128]                                 512  blk.5.ffn_gate_up_exps.scale
+    148 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.5.ffn_gate_up_exps.weight
+    149 F32        [2304]                              9,216  blk.5.ffn_norm.weight
+    150 F32        [4, 2304]                          36,864  blk.5.ffn_post_conv.weight
+    151 F32        [2304]                              9,216  blk.5.ffn_res_query.weight
+    152 Q8_0       [2304, 3072]                    7,520,256  blk.6.attn_gate.weight
+    153 Q8_0       [2304, 1024]                    2,506,752  blk.6.attn_k.weight
+    154 F32        [4, 1024]                          16,384  blk.6.attn_k_conv.weight
+    155 F32        [2304]                              9,216  blk.6.attn_norm.weight
+    156 Q8_0       [3072, 2304]                    7,520,256  blk.6.attn_output.weight
+    157 F32        [4, 2304]                          36,864  blk.6.attn_post_conv.weight
+    158 Q8_0       [2304, 3072]                    7,520,256  blk.6.attn_q.weight
+    159 F32        [128, 24]                          12,288  blk.6.attn_q_clip.weight
+    160 Q8_0       [2304, 384]                       940,032  blk.6.attn_rel.weight
+    161 F32        [16, 1024]                         65,536  blk.6.attn_rel_bias.weight
+    162 F32        [16, 24]                            1,536  blk.6.attn_rel_clip.weight
+    163 F32        [2304]                              9,216  blk.6.attn_res_query.weight
+    164 BF16       [2304, 24]                        110,592  blk.6.attn_sink_proj.weight
+    165 Q8_0       [2304, 1024]                    2,506,752  blk.6.attn_v.weight
+    166 F32        [4, 1024]                          16,384  blk.6.attn_v_conv.weight
+    167 F32        [128]                                 512  blk.6.exp_probs_b.bias
+    168 F32        [128]                                 512  blk.6.ffn_down_exps.scale
+    169 Q2_0       [1152, 2304, 128]              95,551,488  blk.6.ffn_down_exps.weight
+    170 F32        [2304, 128]                     1,179,648  blk.6.ffn_gate_inp.weight
+    171 F32        [128]                                 512  blk.6.ffn_gate_up_exps.scale
+    172 IQ1_S      [2304, 2304, 128]             132,710,400  blk.6.ffn_gate_up_exps.weight
+    173 F32        [2304]                              9,216  blk.6.ffn_norm.weight
+    174 F32        [4, 2304]                          36,864  blk.6.ffn_post_conv.weight
+    175 F32        [2304]                              9,216  blk.6.ffn_res_query.weight
+    176 F32        [4608, 64]                      1,179,648  blk.6.loop_q_ctrl_down.weight
+    177 F32        [64, 2304]                        589,824  blk.6.loop_q_ctrl_forget.weight
+    178 F32        [64, 2304]                        589,824  blk.6.loop_q_ctrl_gain.weight
+    179 F32        [4608, 64]                      1,179,648  blk.6.loop_k_ctrl_down.weight
+    180 F32        [64, 2304]                        589,824  blk.6.loop_k_ctrl_forget.weight
+    181 F32        [64, 2304]                        589,824  blk.6.loop_k_ctrl_gain.weight
+    182 F32        [4608, 64]                      1,179,648  blk.6.loop_ffn_ctrl_down.weight
+    183 F32        [64, 2304]                        589,824  blk.6.loop_ffn_ctrl_forget.weight
+    184 F32        [64, 2304]                        589,824  blk.6.loop_ffn_ctrl_gain.weight
+    185 F32        [4608, 64]                      1,179,648  blk.6.loop_v_ctrl_down.weight
+    186 F32        [64, 2304]                        589,824  blk.6.loop_v_ctrl_forget.weight
+    187 F32        [64, 2304]                        589,824  blk.6.loop_v_ctrl_gain.weight
+    188 Q8_0       [2304, 3072]                    7,520,256  blk.7.attn_gate.weight
+    189 Q8_0       [2304, 1024]                    2,506,752  blk.7.attn_k.weight
+    190 F32        [4, 1024]                          16,384  blk.7.attn_k_conv.weight
+    191 F32        [2304]                              9,216  blk.7.attn_norm.weight
+    192 Q8_0       [3072, 2304]                    7,520,256  blk.7.attn_output.weight
+    193 F32        [4, 2304]                          36,864  blk.7.attn_post_conv.weight
+    194 Q8_0       [2304, 3072]                    7,520,256  blk.7.attn_q.weight
+    195 F32        [128, 24]                          12,288  blk.7.attn_q_clip.weight
+    196 Q6_K       [2304, 384]                       725,760  blk.7.attn_rel.weight
+    197 F32        [16, 1024]                         65,536  blk.7.attn_rel_bias.weight
+    198 F32        [16, 24]                            1,536  blk.7.attn_rel_clip.weight
+    199 F32        [2304]                              9,216  blk.7.attn_res_query.weight
+    200 BF16       [2304, 24]                        110,592  blk.7.attn_sink_proj.weight
+    201 Q8_0       [2304, 1024]                    2,506,752  blk.7.attn_v.weight
+    202 F32        [4, 1024]                          16,384  blk.7.attn_v_conv.weight
+    203 F32        [128]                                 512  blk.7.exp_probs_b.bias
+    204 F32        [128]                                 512  blk.7.ffn_down_exps.scale
+    205 Q2_0       [1152, 2304, 128]              95,551,488  blk.7.ffn_down_exps.weight
+    206 F32        [2304, 128]                     1,179,648  blk.7.ffn_gate_inp.weight
+    207 F32        [128]                                 512  blk.7.ffn_gate_up_exps.scale
+    208 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.7.ffn_gate_up_exps.weight
+    209 F32        [2304]                              9,216  blk.7.ffn_norm.weight
+    210 F32        [4, 2304]                          36,864  blk.7.ffn_post_conv.weight
+    211 F32        [2304]                              9,216  blk.7.ffn_res_query.weight
+    212 F32        [4608, 64]                      1,179,648  blk.7.loop_q_ctrl_down.weight
+    213 F32        [64, 2304]                        589,824  blk.7.loop_q_ctrl_forget.weight
+    214 F32        [64, 2304]                        589,824  blk.7.loop_q_ctrl_gain.weight
+    215 F32        [4608, 64]                      1,179,648  blk.7.loop_k_ctrl_down.weight
+    216 F32        [64, 2304]                        589,824  blk.7.loop_k_ctrl_forget.weight
+    217 F32        [64, 2304]                        589,824  blk.7.loop_k_ctrl_gain.weight
+    218 F32        [4608, 64]                      1,179,648  blk.7.loop_ffn_ctrl_down.weight
+    219 F32        [64, 2304]                        589,824  blk.7.loop_ffn_ctrl_forget.weight
+    220 F32        [64, 2304]                        589,824  blk.7.loop_ffn_ctrl_gain.weight
+    221 F32        [4608, 64]                      1,179,648  blk.7.loop_v_ctrl_down.weight
+    222 F32        [64, 2304]                        589,824  blk.7.loop_v_ctrl_forget.weight
+    223 F32        [64, 2304]                        589,824  blk.7.loop_v_ctrl_gain.weight
+    224 Q8_0       [2304, 3072]                    7,520,256  blk.8.attn_gate.weight
+    225 Q8_0       [2304, 1024]                    2,506,752  blk.8.attn_k.weight
+    226 F32        [4, 1024]                          16,384  blk.8.attn_k_conv.weight
+    227 F32        [2304]                              9,216  blk.8.attn_norm.weight
+    228 Q8_0       [3072, 2304]                    7,520,256  blk.8.attn_output.weight
+    229 F32        [4, 2304]                          36,864  blk.8.attn_post_conv.weight
+    230 Q8_0       [2304, 3072]                    7,520,256  blk.8.attn_q.weight
+    231 F32        [128, 24]                          12,288  blk.8.attn_q_clip.weight
+    232 Q8_0       [2304, 384]                       940,032  blk.8.attn_rel.weight
+    233 F32        [16, 1024]                         65,536  blk.8.attn_rel_bias.weight
+    234 F32        [16, 24]                            1,536  blk.8.attn_rel_clip.weight
+    235 F32        [2304]                              9,216  blk.8.attn_res_query.weight
+    236 BF16       [2304, 24]                        110,592  blk.8.attn_sink_proj.weight
+    237 Q8_0       [2304, 1024]                    2,506,752  blk.8.attn_v.weight
+    238 F32        [4, 1024]                          16,384  blk.8.attn_v_conv.weight
+    239 F32        [128]                                 512  blk.8.exp_probs_b.bias
+    240 F32        [128]                                 512  blk.8.ffn_down_exps.scale
+    241 NVFP4      [1152, 2304, 128]             191,102,976  blk.8.ffn_down_exps.weight
+    242 F32        [2304, 128]                     1,179,648  blk.8.ffn_gate_inp.weight
+    243 F32        [128]                                 512  blk.8.ffn_gate_up_exps.scale
+    244 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.8.ffn_gate_up_exps.weight
+    245 F32        [2304]                              9,216  blk.8.ffn_norm.weight
+    246 F32        [4, 2304]                          36,864  blk.8.ffn_post_conv.weight
+    247 F32        [2304]                              9,216  blk.8.ffn_res_query.weight
+    248 F32        [4608, 64]                      1,179,648  blk.8.loop_q_ctrl_down.weight
+    249 F32        [64, 2304]                        589,824  blk.8.loop_q_ctrl_forget.weight
+    250 F32        [64, 2304]                        589,824  blk.8.loop_q_ctrl_gain.weight
+    251 F32        [4608, 64]                      1,179,648  blk.8.loop_k_ctrl_down.weight
+    252 F32        [64, 2304]                        589,824  blk.8.loop_k_ctrl_forget.weight
+    253 F32        [64, 2304]                        589,824  blk.8.loop_k_ctrl_gain.weight
+    254 F32        [4608, 64]                      1,179,648  blk.8.loop_ffn_ctrl_down.weight
+    255 F32        [64, 2304]                        589,824  blk.8.loop_ffn_ctrl_forget.weight
+    256 F32        [64, 2304]                        589,824  blk.8.loop_ffn_ctrl_gain.weight
+    257 F32        [4608, 64]                      1,179,648  blk.8.loop_v_ctrl_down.weight
+    258 F32        [64, 2304]                        589,824  blk.8.loop_v_ctrl_forget.weight
+    259 F32        [64, 2304]                        589,824  blk.8.loop_v_ctrl_gain.weight
+    260 Q8_0       [2304, 3072]                    7,520,256  blk.9.attn_gate.weight
+    261 Q8_0       [2304, 1024]                    2,506,752  blk.9.attn_k.weight
+    262 F32        [4, 1024]                          16,384  blk.9.attn_k_conv.weight
+    263 F32        [2304]                              9,216  blk.9.attn_norm.weight
+    264 Q8_0       [3072, 2304]                    7,520,256  blk.9.attn_output.weight
+    265 F32        [4, 2304]                          36,864  blk.9.attn_post_conv.weight
+    266 Q8_0       [2304, 3072]                    7,520,256  blk.9.attn_q.weight
+    267 F32        [128, 24]                          12,288  blk.9.attn_q_clip.weight
+    268 Q8_0       [2304, 384]                       940,032  blk.9.attn_rel.weight
+    269 F32        [16, 1024]                         65,536  blk.9.attn_rel_bias.weight
+    270 F32        [16, 24]                            1,536  blk.9.attn_rel_clip.weight
+    271 F32        [2304]                              9,216  blk.9.attn_res_query.weight
+    272 BF16       [2304, 24]                        110,592  blk.9.attn_sink_proj.weight
+    273 Q8_0       [2304, 1024]                    2,506,752  blk.9.attn_v.weight
+    274 F32        [4, 1024]                          16,384  blk.9.attn_v_conv.weight
+    275 F32        [128]                                 512  blk.9.exp_probs_b.bias
+    276 F32        [128]                                 512  blk.9.ffn_down_exps.scale
+    277 NVFP4      [1152, 2304, 128]             191,102,976  blk.9.ffn_down_exps.weight
+    278 F32        [2304, 128]                     1,179,648  blk.9.ffn_gate_inp.weight
+    279 F32        [128]                                 512  blk.9.ffn_gate_up_exps.scale
+    280 IQ2_XS     [2304, 2304, 128]             196,411,392  blk.9.ffn_gate_up_exps.weight
+    281 F32        [2304]                              9,216  blk.9.ffn_norm.weight
+    282 F32        [4, 2304]                          36,864  blk.9.ffn_post_conv.weight
+    283 F32        [2304]                              9,216  blk.9.ffn_res_query.weight
+    284 F32        [4608, 64]                      1,179,648  blk.9.loop_q_ctrl_down.weight
+    285 F32        [64, 2304]                        589,824  blk.9.loop_q_ctrl_forget.weight
+    286 F32        [64, 2304]                        589,824  blk.9.loop_q_ctrl_gain.weight
+    287 F32        [4608, 64]                      1,179,648  blk.9.loop_k_ctrl_down.weight
+    288 F32        [64, 2304]                        589,824  blk.9.loop_k_ctrl_forget.weight
+    289 F32        [64, 2304]                        589,824  blk.9.loop_k_ctrl_gain.weight
+    290 F32        [4608, 64]                      1,179,648  blk.9.loop_ffn_ctrl_down.weight
+    291 F32        [64, 2304]                        589,824  blk.9.loop_ffn_ctrl_forget.weight
+    292 F32        [64, 2304]                        589,824  blk.9.loop_ffn_ctrl_gain.weight
+    293 F32        [4608, 64]                      1,179,648  blk.9.loop_v_ctrl_down.weight
+    294 F32        [64, 2304]                        589,824  blk.9.loop_v_ctrl_forget.weight
+    295 F32        [64, 2304]                        589,824  blk.9.loop_v_ctrl_gain.weight
+    296 Q8_0       [2304, 3072]                    7,520,256  blk.10.attn_gate.weight
+    297 Q8_0       [2304, 1024]                    2,506,752  blk.10.attn_k.weight
+    298 F32        [4, 1024]                          16,384  blk.10.attn_k_conv.weight
+    299 F32        [2304]                              9,216  blk.10.attn_norm.weight
+    300 Q8_0       [3072, 2304]                    7,520,256  blk.10.attn_output.weight
+    301 F32        [4, 2304]                          36,864  blk.10.attn_post_conv.weight
+    302 Q8_0       [2304, 3072]                    7,520,256  blk.10.attn_q.weight
+    303 F32        [128, 24]                          12,288  blk.10.attn_q_clip.weight
+    304 Q8_0       [2304, 384]                       940,032  blk.10.attn_rel.weight
+    305 F32        [16, 1024]                         65,536  blk.10.attn_rel_bias.weight
+    306 F32        [16, 24]                            1,536  blk.10.attn_rel_clip.weight
+    307 F32        [2304]                              9,216  blk.10.attn_res_query.weight
+    308 BF16       [2304, 24]                        110,592  blk.10.attn_sink_proj.weight
+    309 Q8_0       [2304, 1024]                    2,506,752  blk.10.attn_v.weight
+    310 F32        [4, 1024]                          16,384  blk.10.attn_v_conv.weight
+    311 F32        [128]                                 512  blk.10.exp_probs_b.bias
+    312 F32        [128]                                 512  blk.10.ffn_down_exps.scale
+    313 Q2_0       [1152, 2304, 128]              95,551,488  blk.10.ffn_down_exps.weight
+    314 F32        [2304, 128]                     1,179,648  blk.10.ffn_gate_inp.weight
+    315 F32        [128]                                 512  blk.10.ffn_gate_up_exps.scale
+    316 IQ2_XS     [2304, 2304, 128]             196,411,392  blk.10.ffn_gate_up_exps.weight
+    317 F32        [2304]                              9,216  blk.10.ffn_norm.weight
+    318 F32        [4, 2304]                          36,864  blk.10.ffn_post_conv.weight
+    319 F32        [2304]                              9,216  blk.10.ffn_res_query.weight
+    320 F32        [4608, 64]                      1,179,648  blk.10.loop_q_ctrl_down.weight
+    321 F32        [64, 2304]                        589,824  blk.10.loop_q_ctrl_forget.weight
+    322 F32        [64, 2304]                        589,824  blk.10.loop_q_ctrl_gain.weight
+    323 F32        [4608, 64]                      1,179,648  blk.10.loop_k_ctrl_down.weight
+    324 F32        [64, 2304]                        589,824  blk.10.loop_k_ctrl_forget.weight
+    325 F32        [64, 2304]                        589,824  blk.10.loop_k_ctrl_gain.weight
+    326 F32        [4608, 64]                      1,179,648  blk.10.loop_ffn_ctrl_down.weight
+    327 F32        [64, 2304]                        589,824  blk.10.loop_ffn_ctrl_forget.weight
+    328 F32        [64, 2304]                        589,824  blk.10.loop_ffn_ctrl_gain.weight
+    329 F32        [4608, 64]                      1,179,648  blk.10.loop_v_ctrl_down.weight
+    330 F32        [64, 2304]                        589,824  blk.10.loop_v_ctrl_forget.weight
+    331 F32        [64, 2304]                        589,824  blk.10.loop_v_ctrl_gain.weight
+    332 Q8_0       [2304, 3072]                    7,520,256  blk.11.attn_gate.weight
+    333 Q8_0       [2304, 1024]                    2,506,752  blk.11.attn_k.weight
+    334 F32        [4, 1024]                          16,384  blk.11.attn_k_conv.weight
+    335 BF16       [2304, 32]                        147,456  blk.11.attn_k_conv_proj.weight
+    336 F32        [2304]                              9,216  blk.11.attn_k_inp_norm.weight
+    337 Q8_0       [3072, 2304]                    7,520,256  blk.11.attn_output.weight
+    338 F32        [4, 2304]                          36,864  blk.11.attn_post_conv.weight
+    339 Q8_0       [2304, 3072]                    7,520,256  blk.11.attn_q.weight
+    340 F32        [128, 24]                          12,288  blk.11.attn_q_clip.weight
+    341 F32        [2304]                              9,216  blk.11.attn_q_inp_norm.weight
+    342 Q8_0       [2304, 384]                       940,032  blk.11.attn_rel.weight
+    343 F32        [16, 1024]                         65,536  blk.11.attn_rel_bias.weight
+    344 F32        [16, 24]                            1,536  blk.11.attn_rel_clip.weight
+    345 F32        [2304, 3]                          27,648  blk.11.attn_res_query.weight
+    346 BF16       [2304, 24]                        110,592  blk.11.attn_sink_proj.weight
+    347 Q8_0       [2304, 1024]                    2,506,752  blk.11.attn_v.weight
+    348 F32        [4, 1024]                          16,384  blk.11.attn_v_conv.weight
+    349 BF16       [2304, 32]                        147,456  blk.11.attn_v_conv_proj.weight
+    350 F32        [2304]                              9,216  blk.11.attn_v_inp_norm.weight
+    351 F32        [128]                                 512  blk.11.exp_probs_b.bias
+    352 F32        [128]                                 512  blk.11.ffn_down_exps.scale
+    353 NVFP4      [1152, 2304, 128]             191,102,976  blk.11.ffn_down_exps.weight
+    354 F32        [2304, 128]                     1,179,648  blk.11.ffn_gate_inp.weight
+    355 F32        [128]                                 512  blk.11.ffn_gate_up_exps.scale
+    356 IQ2_XS     [2304, 2304, 128]             196,411,392  blk.11.ffn_gate_up_exps.weight
+    357 F32        [2304]                              9,216  blk.11.ffn_norm.weight
+    358 F32        [4, 2304]                          36,864  blk.11.ffn_post_conv.weight
+    359 F32        [2304]                              9,216  blk.11.ffn_res_query.weight
+    360 F32        [4608, 64]                      1,179,648  blk.11.loop_q_ctrl_down.weight
+    361 F32        [64, 2304]                        589,824  blk.11.loop_q_ctrl_forget.weight
+    362 F32        [64, 2304]                        589,824  blk.11.loop_q_ctrl_gain.weight
+    363 F32        [4608, 64]                      1,179,648  blk.11.loop_k_ctrl_down.weight
+    364 F32        [64, 2304]                        589,824  blk.11.loop_k_ctrl_forget.weight
+    365 F32        [64, 2304]                        589,824  blk.11.loop_k_ctrl_gain.weight
+    366 F32        [4608, 64]                      1,179,648  blk.11.loop_ffn_ctrl_down.weight
+    367 F32        [64, 2304]                        589,824  blk.11.loop_ffn_ctrl_forget.weight
+    368 F32        [64, 2304]                        589,824  blk.11.loop_ffn_ctrl_gain.weight
+    369 F32        [4608, 64]                      1,179,648  blk.11.loop_v_ctrl_down.weight
+    370 F32        [64, 2304]                        589,824  blk.11.loop_v_ctrl_forget.weight
+    371 F32        [64, 2304]                        589,824  blk.11.loop_v_ctrl_gain.weight
+    372 Q6_K       [2304, 3072]                    5,806,080  blk.12.attn_gate.weight
+    373 Q8_0       [2304, 1024]                    2,506,752  blk.12.attn_k.weight
+    374 F32        [4, 1024]                          16,384  blk.12.attn_k_conv.weight
+    375 F32        [2304]                              9,216  blk.12.attn_norm.weight
+    376 Q8_0       [3072, 2304]                    7,520,256  blk.12.attn_output.weight
+    377 F32        [4, 2304]                          36,864  blk.12.attn_post_conv.weight
+    378 Q8_0       [2304, 3072]                    7,520,256  blk.12.attn_q.weight
+    379 F32        [128, 24]                          12,288  blk.12.attn_q_clip.weight
+    380 Q8_0       [2304, 384]                       940,032  blk.12.attn_rel.weight
+    381 F32        [16, 1024]                         65,536  blk.12.attn_rel_bias.weight
+    382 F32        [16, 24]                            1,536  blk.12.attn_rel_clip.weight
+    383 F32        [2304]                              9,216  blk.12.attn_res_query.weight
+    384 BF16       [2304, 24]                        110,592  blk.12.attn_sink_proj.weight
+    385 Q8_0       [2304, 1024]                    2,506,752  blk.12.attn_v.weight
+    386 F32        [4, 1024]                          16,384  blk.12.attn_v_conv.weight
+    387 F32        [128]                                 512  blk.12.exp_probs_b.bias
+    388 F32        [128]                                 512  blk.12.ffn_down_exps.scale
+    389 Q2_0       [1152, 2304, 128]              95,551,488  blk.12.ffn_down_exps.weight
+    390 F32        [2304, 128]                     1,179,648  blk.12.ffn_gate_inp.weight
+    391 F32        [128]                                 512  blk.12.ffn_gate_up_exps.scale
+    392 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.12.ffn_gate_up_exps.weight
+    393 F32        [2304]                              9,216  blk.12.ffn_norm.weight
+    394 F32        [4, 2304]                          36,864  blk.12.ffn_post_conv.weight
+    395 F32        [2304]                              9,216  blk.12.ffn_res_query.weight
+    396 F32        [4608, 64]                      1,179,648  blk.12.loop_q_ctrl_down.weight
+    397 F32        [64, 2304]                        589,824  blk.12.loop_q_ctrl_forget.weight
+    398 F32        [64, 2304]                        589,824  blk.12.loop_q_ctrl_gain.weight
+    399 F32        [4608, 64]                      1,179,648  blk.12.loop_k_ctrl_down.weight
+    400 F32        [64, 2304]                        589,824  blk.12.loop_k_ctrl_forget.weight
+    401 F32        [64, 2304]                        589,824  blk.12.loop_k_ctrl_gain.weight
+    402 F32        [4608, 64]                      1,179,648  blk.12.loop_ffn_ctrl_down.weight
+    403 F32        [64, 2304]                        589,824  blk.12.loop_ffn_ctrl_forget.weight
+    404 F32        [64, 2304]                        589,824  blk.12.loop_ffn_ctrl_gain.weight
+    405 F32        [4608, 64]                      1,179,648  blk.12.loop_v_ctrl_down.weight
+    406 F32        [64, 2304]                        589,824  blk.12.loop_v_ctrl_forget.weight
+    407 F32        [64, 2304]                        589,824  blk.12.loop_v_ctrl_gain.weight
+    408 Q8_0       [2304, 3072]                    7,520,256  blk.13.attn_gate.weight
+    409 Q8_0       [2304, 1024]                    2,506,752  blk.13.attn_k.weight
+    410 F32        [4, 1024]                          16,384  blk.13.attn_k_conv.weight
+    411 F32        [2304]                              9,216  blk.13.attn_norm.weight
+    412 Q8_0       [3072, 2304]                    7,520,256  blk.13.attn_output.weight
+    413 F32        [4, 2304]                          36,864  blk.13.attn_post_conv.weight
+    414 Q8_0       [2304, 3072]                    7,520,256  blk.13.attn_q.weight
+    415 F32        [128, 24]                          12,288  blk.13.attn_q_clip.weight
+    416 Q6_K       [2304, 384]                       725,760  blk.13.attn_rel.weight
+    417 F32        [16, 1024]                         65,536  blk.13.attn_rel_bias.weight
+    418 F32        [16, 24]                            1,536  blk.13.attn_rel_clip.weight
+    419 F32        [2304]                              9,216  blk.13.attn_res_query.weight
+    420 BF16       [2304, 24]                        110,592  blk.13.attn_sink_proj.weight
+    421 Q8_0       [2304, 1024]                    2,506,752  blk.13.attn_v.weight
+    422 F32        [4, 1024]                          16,384  blk.13.attn_v_conv.weight
+    423 F32        [128]                                 512  blk.13.exp_probs_b.bias
+    424 F32        [128]                                 512  blk.13.ffn_down_exps.scale
+    425 Q2_0       [1152, 2304, 128]              95,551,488  blk.13.ffn_down_exps.weight
+    426 F32        [2304, 128]                     1,179,648  blk.13.ffn_gate_inp.weight
+    427 F32        [128]                                 512  blk.13.ffn_gate_up_exps.scale
+    428 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.13.ffn_gate_up_exps.weight
+    429 F32        [2304]                              9,216  blk.13.ffn_norm.weight
+    430 F32        [4, 2304]                          36,864  blk.13.ffn_post_conv.weight
+    431 F32        [2304]                              9,216  blk.13.ffn_res_query.weight
+    432 F32        [4608, 64]                      1,179,648  blk.13.loop_q_ctrl_down.weight
+    433 F32        [64, 2304]                        589,824  blk.13.loop_q_ctrl_forget.weight
+    434 F32        [64, 2304]                        589,824  blk.13.loop_q_ctrl_gain.weight
+    435 F32        [4608, 64]                      1,179,648  blk.13.loop_k_ctrl_down.weight
+    436 F32        [64, 2304]                        589,824  blk.13.loop_k_ctrl_forget.weight
+    437 F32        [64, 2304]                        589,824  blk.13.loop_k_ctrl_gain.weight
+    438 F32        [4608, 64]                      1,179,648  blk.13.loop_ffn_ctrl_down.weight
+    439 F32        [64, 2304]                        589,824  blk.13.loop_ffn_ctrl_forget.weight
+    440 F32        [64, 2304]                        589,824  blk.13.loop_ffn_ctrl_gain.weight
+    441 F32        [4608, 64]                      1,179,648  blk.13.loop_v_ctrl_down.weight
+    442 F32        [64, 2304]                        589,824  blk.13.loop_v_ctrl_forget.weight
+    443 F32        [64, 2304]                        589,824  blk.13.loop_v_ctrl_gain.weight
+    444 Q6_K       [2304, 3072]                    5,806,080  blk.14.attn_gate.weight
+    445 Q8_0       [2304, 1024]                    2,506,752  blk.14.attn_k.weight
+    446 F32        [4, 1024]                          16,384  blk.14.attn_k_conv.weight
+    447 F32        [2304]                              9,216  blk.14.attn_norm.weight
+    448 Q8_0       [3072, 2304]                    7,520,256  blk.14.attn_output.weight
+    449 F32        [4, 2304]                          36,864  blk.14.attn_post_conv.weight
+    450 Q6_K       [2304, 3072]                    5,806,080  blk.14.attn_q.weight
+    451 F32        [128, 24]                          12,288  blk.14.attn_q_clip.weight
+    452 Q8_0       [2304, 384]                       940,032  blk.14.attn_rel.weight
+    453 F32        [16, 1024]                         65,536  blk.14.attn_rel_bias.weight
+    454 F32        [16, 24]                            1,536  blk.14.attn_rel_clip.weight
+    455 F32        [2304]                              9,216  blk.14.attn_res_query.weight
+    456 BF16       [2304, 24]                        110,592  blk.14.attn_sink_proj.weight
+    457 Q8_0       [2304, 1024]                    2,506,752  blk.14.attn_v.weight
+    458 F32        [4, 1024]                          16,384  blk.14.attn_v_conv.weight
+    459 F32        [128]                                 512  blk.14.exp_probs_b.bias
+    460 F32        [128]                                 512  blk.14.ffn_down_exps.scale
+    461 Q2_0       [1152, 2304, 128]              95,551,488  blk.14.ffn_down_exps.weight
+    462 F32        [2304, 128]                     1,179,648  blk.14.ffn_gate_inp.weight
+    463 F32        [128]                                 512  blk.14.ffn_gate_up_exps.scale
+    464 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.14.ffn_gate_up_exps.weight
+    465 F32        [2304]                              9,216  blk.14.ffn_norm.weight
+    466 F32        [4, 2304]                          36,864  blk.14.ffn_post_conv.weight
+    467 F32        [2304]                              9,216  blk.14.ffn_res_query.weight
+    468 F32        [4608, 64]                      1,179,648  blk.14.loop_q_ctrl_down.weight
+    469 F32        [64, 2304]                        589,824  blk.14.loop_q_ctrl_forget.weight
+    470 F32        [64, 2304]                        589,824  blk.14.loop_q_ctrl_gain.weight
+    471 F32        [4608, 64]                      1,179,648  blk.14.loop_k_ctrl_down.weight
+    472 F32        [64, 2304]                        589,824  blk.14.loop_k_ctrl_forget.weight
+    473 F32        [64, 2304]                        589,824  blk.14.loop_k_ctrl_gain.weight
+    474 F32        [4608, 64]                      1,179,648  blk.14.loop_ffn_ctrl_down.weight
+    475 F32        [64, 2304]                        589,824  blk.14.loop_ffn_ctrl_forget.weight
+    476 F32        [64, 2304]                        589,824  blk.14.loop_ffn_ctrl_gain.weight
+    477 F32        [4608, 64]                      1,179,648  blk.14.loop_v_ctrl_down.weight
+    478 F32        [64, 2304]                        589,824  blk.14.loop_v_ctrl_forget.weight
+    479 F32        [64, 2304]                        589,824  blk.14.loop_v_ctrl_gain.weight
+    480 Q6_K       [2304, 3072]                    5,806,080  blk.15.attn_gate.weight
+    481 Q6_K       [2304, 1024]                    1,935,360  blk.15.attn_k.weight
+    482 F32        [4, 1024]                          16,384  blk.15.attn_k_conv.weight
+    483 F32        [2304]                              9,216  blk.15.attn_norm.weight
+    484 Q8_0       [3072, 2304]                    7,520,256  blk.15.attn_output.weight
+    485 F32        [4, 2304]                          36,864  blk.15.attn_post_conv.weight
+    486 Q6_K       [2304, 3072]                    5,806,080  blk.15.attn_q.weight
+    487 F32        [128, 24]                          12,288  blk.15.attn_q_clip.weight
+    488 Q8_0       [2304, 384]                       940,032  blk.15.attn_rel.weight
+    489 F32        [16, 1024]                         65,536  blk.15.attn_rel_bias.weight
+    490 F32        [16, 24]                            1,536  blk.15.attn_rel_clip.weight
+    491 F32        [2304]                              9,216  blk.15.attn_res_query.weight
+    492 BF16       [2304, 24]                        110,592  blk.15.attn_sink_proj.weight
+    493 Q8_0       [2304, 1024]                    2,506,752  blk.15.attn_v.weight
+    494 F32        [4, 1024]                          16,384  blk.15.attn_v_conv.weight
+    495 F32        [128]                                 512  blk.15.exp_probs_b.bias
+    496 F32        [128]                                 512  blk.15.ffn_down_exps.scale
+    497 Q2_0       [1152, 2304, 128]              95,551,488  blk.15.ffn_down_exps.weight
+    498 F32        [2304, 128]                     1,179,648  blk.15.ffn_gate_inp.weight
+    499 F32        [128]                                 512  blk.15.ffn_gate_up_exps.scale
+    500 IQ2_XS     [2304, 2304, 128]             196,411,392  blk.15.ffn_gate_up_exps.weight
+    501 F32        [2304]                              9,216  blk.15.ffn_norm.weight
+    502 F32        [4, 2304]                          36,864  blk.15.ffn_post_conv.weight
+    503 F32        [2304]                              9,216  blk.15.ffn_res_query.weight
+    504 F32        [4608, 64]                      1,179,648  blk.15.loop_q_ctrl_down.weight
+    505 F32        [64, 2304]                        589,824  blk.15.loop_q_ctrl_forget.weight
+    506 F32        [64, 2304]                        589,824  blk.15.loop_q_ctrl_gain.weight
+    507 F32        [4608, 64]                      1,179,648  blk.15.loop_k_ctrl_down.weight
+    508 F32        [64, 2304]                        589,824  blk.15.loop_k_ctrl_forget.weight
+    509 F32        [64, 2304]                        589,824  blk.15.loop_k_ctrl_gain.weight
+    510 F32        [4608, 64]                      1,179,648  blk.15.loop_ffn_ctrl_down.weight
+    511 F32        [64, 2304]                        589,824  blk.15.loop_ffn_ctrl_forget.weight
+    512 F32        [64, 2304]                        589,824  blk.15.loop_ffn_ctrl_gain.weight
+    513 F32        [4608, 64]                      1,179,648  blk.15.loop_v_ctrl_down.weight
+    514 F32        [64, 2304]                        589,824  blk.15.loop_v_ctrl_forget.weight
+    515 F32        [64, 2304]                        589,824  blk.15.loop_v_ctrl_gain.weight
+    516 Q6_K       [2304, 3072]                    5,806,080  blk.16.attn_gate.weight
+    517 Q6_K       [2304, 1024]                    1,935,360  blk.16.attn_k.weight
+    518 F32        [4, 1024]                          16,384  blk.16.attn_k_conv.weight
+    519 F32        [2304]                              9,216  blk.16.attn_norm.weight
+    520 Q8_0       [3072, 2304]                    7,520,256  blk.16.attn_output.weight
+    521 F32        [4, 2304]                          36,864  blk.16.attn_post_conv.weight
+    522 Q5_K       [2304, 3072]                    4,866,048  blk.16.attn_q.weight
+    523 F32        [128, 24]                          12,288  blk.16.attn_q_clip.weight
+    524 Q8_0       [2304, 384]                       940,032  blk.16.attn_rel.weight
+    525 F32        [16, 1024]                         65,536  blk.16.attn_rel_bias.weight
+    526 F32        [16, 24]                            1,536  blk.16.attn_rel_clip.weight
+    527 F32        [2304]                              9,216  blk.16.attn_res_query.weight
+    528 BF16       [2304, 24]                        110,592  blk.16.attn_sink_proj.weight
+    529 Q8_0       [2304, 1024]                    2,506,752  blk.16.attn_v.weight
+    530 F32        [4, 1024]                          16,384  blk.16.attn_v_conv.weight
+    531 F32        [128]                                 512  blk.16.exp_probs_b.bias
+    532 F32        [128]                                 512  blk.16.ffn_down_exps.scale
+    533 Q2_0       [1152, 2304, 128]              95,551,488  blk.16.ffn_down_exps.weight
+    534 F32        [2304, 128]                     1,179,648  blk.16.ffn_gate_inp.weight
+    535 F32        [128]                                 512  blk.16.ffn_gate_up_exps.scale
+    536 IQ2_S      [2304, 2304, 128]             217,645,056  blk.16.ffn_gate_up_exps.weight
+    537 F32        [2304]                              9,216  blk.16.ffn_norm.weight
+    538 F32        [4, 2304]                          36,864  blk.16.ffn_post_conv.weight
+    539 F32        [2304]                              9,216  blk.16.ffn_res_query.weight
+    540 F32        [4608, 64]                      1,179,648  blk.16.loop_q_ctrl_down.weight
+    541 F32        [64, 2304]                        589,824  blk.16.loop_q_ctrl_forget.weight
+    542 F32        [64, 2304]                        589,824  blk.16.loop_q_ctrl_gain.weight
+    543 F32        [4608, 64]                      1,179,648  blk.16.loop_k_ctrl_down.weight
+    544 F32        [64, 2304]                        589,824  blk.16.loop_k_ctrl_forget.weight
+    545 F32        [64, 2304]                        589,824  blk.16.loop_k_ctrl_gain.weight
+    546 F32        [4608, 64]                      1,179,648  blk.16.loop_ffn_ctrl_down.weight
+    547 F32        [64, 2304]                        589,824  blk.16.loop_ffn_ctrl_forget.weight
+    548 F32        [64, 2304]                        589,824  blk.16.loop_ffn_ctrl_gain.weight
+    549 F32        [4608, 64]                      1,179,648  blk.16.loop_v_ctrl_down.weight
+    550 F32        [64, 2304]                        589,824  blk.16.loop_v_ctrl_forget.weight
+    551 F32        [64, 2304]                        589,824  blk.16.loop_v_ctrl_gain.weight
+    552 Q6_K       [2304, 3072]                    5,806,080  blk.17.attn_gate.weight
+    553 Q8_0       [2304, 1024]                    2,506,752  blk.17.attn_k.weight
+    554 F32        [4, 1024]                          16,384  blk.17.attn_k_conv.weight
+    555 BF16       [2304, 32]                        147,456  blk.17.attn_k_conv_proj.weight
+    556 F32        [2304]                              9,216  blk.17.attn_k_inp_norm.weight
+    557 Q8_0       [3072, 2304]                    7,520,256  blk.17.attn_output.weight
+    558 F32        [4, 2304]                          36,864  blk.17.attn_post_conv.weight
+    559 Q6_K       [2304, 3072]                    5,806,080  blk.17.attn_q.weight
+    560 F32        [128, 24]                          12,288  blk.17.attn_q_clip.weight
+    561 F32        [2304]                              9,216  blk.17.attn_q_inp_norm.weight
+    562 Q8_0       [2304, 384]                       940,032  blk.17.attn_rel.weight
+    563 F32        [16, 1024]                         65,536  blk.17.attn_rel_bias.weight
+    564 F32        [16, 24]                            1,536  blk.17.attn_rel_clip.weight
+    565 F32        [2304, 3]                          27,648  blk.17.attn_res_query.weight
+    566 BF16       [2304, 24]                        110,592  blk.17.attn_sink_proj.weight
+    567 Q8_0       [2304, 1024]                    2,506,752  blk.17.attn_v.weight
+    568 F32        [4, 1024]                          16,384  blk.17.attn_v_conv.weight
+    569 BF16       [2304, 32]                        147,456  blk.17.attn_v_conv_proj.weight
+    570 F32        [2304]                              9,216  blk.17.attn_v_inp_norm.weight
+    571 F32        [128]                                 512  blk.17.exp_probs_b.bias
+    572 F32        [128]                                 512  blk.17.ffn_down_exps.scale
+    573 NVFP4      [1152, 2304, 128]             191,102,976  blk.17.ffn_down_exps.weight
+    574 F32        [2304, 128]                     1,179,648  blk.17.ffn_gate_inp.weight
+    575 F32        [128]                                 512  blk.17.ffn_gate_up_exps.scale
+    576 IQ2_XS     [2304, 2304, 128]             196,411,392  blk.17.ffn_gate_up_exps.weight
+    577 F32        [2304]                              9,216  blk.17.ffn_norm.weight
+    578 F32        [4, 2304]                          36,864  blk.17.ffn_post_conv.weight
+    579 F32        [2304]                              9,216  blk.17.ffn_res_query.weight
+    580 F32        [4608, 64]                      1,179,648  blk.17.loop_q_ctrl_down.weight
+    581 F32        [64, 2304]                        589,824  blk.17.loop_q_ctrl_forget.weight
+    582 F32        [64, 2304]                        589,824  blk.17.loop_q_ctrl_gain.weight
+    583 F32        [4608, 64]                      1,179,648  blk.17.loop_k_ctrl_down.weight
+    584 F32        [64, 2304]                        589,824  blk.17.loop_k_ctrl_forget.weight
+    585 F32        [64, 2304]                        589,824  blk.17.loop_k_ctrl_gain.weight
+    586 F32        [4608, 64]                      1,179,648  blk.17.loop_ffn_ctrl_down.weight
+    587 F32        [64, 2304]                        589,824  blk.17.loop_ffn_ctrl_forget.weight
+    588 F32        [64, 2304]                        589,824  blk.17.loop_ffn_ctrl_gain.weight
+    589 F32        [4608, 64]                      1,179,648  blk.17.loop_v_ctrl_down.weight
+    590 F32        [64, 2304]                        589,824  blk.17.loop_v_ctrl_forget.weight
+    591 F32        [64, 2304]                        589,824  blk.17.loop_v_ctrl_gain.weight
+    592 Q5_K       [2304, 3072]                    4,866,048  blk.18.attn_gate.weight
+    593 Q5_K       [2304, 1024]                    1,622,016  blk.18.attn_k.weight
+    594 F32        [4, 1024]                          16,384  blk.18.attn_k_conv.weight
+    595 F32        [2304]                              9,216  blk.18.attn_norm.weight
+    596 Q6_K       [3072, 2304]                    5,806,080  blk.18.attn_output.weight
+    597 F32        [4, 2304]                          36,864  blk.18.attn_post_conv.weight
+    598 Q4_K       [2304, 3072]                    3,981,312  blk.18.attn_q.weight
+    599 F32        [128, 24]                          12,288  blk.18.attn_q_clip.weight
+    600 Q6_K       [2304, 384]                       725,760  blk.18.attn_rel.weight
+    601 F32        [16, 1024]                         65,536  blk.18.attn_rel_bias.weight
+    602 F32        [16, 24]                            1,536  blk.18.attn_rel_clip.weight
+    603 F32        [2304]                              9,216  blk.18.attn_res_query.weight
+    604 BF16       [2304, 24]                        110,592  blk.18.attn_sink_proj.weight
+    605 Q8_0       [2304, 1024]                    2,506,752  blk.18.attn_v.weight
+    606 F32        [4, 1024]                          16,384  blk.18.attn_v_conv.weight
+    607 F32        [128]                                 512  blk.18.exp_probs_b.bias
+    608 F32        [128]                                 512  blk.18.ffn_down_exps.scale
+    609 NVFP4      [1152, 2304, 128]             191,102,976  blk.18.ffn_down_exps.weight
+    610 F32        [2304, 128]                     1,179,648  blk.18.ffn_gate_inp.weight
+    611 F32        [128]                                 512  blk.18.ffn_gate_up_exps.scale
+    612 IQ2_XXS    [2304, 2304, 128]             175,177,728  blk.18.ffn_gate_up_exps.weight
+    613 F32        [2304]                              9,216  blk.18.ffn_norm.weight
+    614 F32        [4, 2304]                          36,864  blk.18.ffn_post_conv.weight
+    615 F32        [2304]                              9,216  blk.18.ffn_res_query.weight
+    616 Q4_K       [2304, 3072]                    3,981,312  blk.19.attn_gate.weight
+    617 Q5_K       [2304, 1024]                    1,622,016  blk.19.attn_k.weight
+    618 F32        [4, 1024]                          16,384  blk.19.attn_k_conv.weight
+    619 F32        [2304]                              9,216  blk.19.attn_norm.weight
+    620 Q5_K       [3072, 2304]                    4,866,048  blk.19.attn_output.weight
+    621 F32        [4, 2304]                          36,864  blk.19.attn_post_conv.weight
+    622 Q4_K       [2304, 3072]                    3,981,312  blk.19.attn_q.weight
+    623 F32        [128, 24]                          12,288  blk.19.attn_q_clip.weight
+    624 Q6_K       [2304, 384]                       725,760  blk.19.attn_rel.weight
+    625 F32        [16, 1024]                         65,536  blk.19.attn_rel_bias.weight
+    626 F32        [16, 24]                            1,536  blk.19.attn_rel_clip.weight
+    627 F32        [2304]                              9,216  blk.19.attn_res_query.weight
+    628 BF16       [2304, 24]                        110,592  blk.19.attn_sink_proj.weight
+    629 Q6_K       [2304, 1024]                    1,935,360  blk.19.attn_v.weight
+    630 F32        [4, 1024]                          16,384  blk.19.attn_v_conv.weight
+    631 F32        [128]                                 512  blk.19.exp_probs_b.bias
+    632 F32        [128]                                 512  blk.19.ffn_down_exps.scale
+    633 NVFP4      [1152, 2304, 128]             191,102,976  blk.19.ffn_down_exps.weight
+    634 F32        [2304, 128]                     1,179,648  blk.19.ffn_gate_inp.weight
+    635 F32        [128]                                 512  blk.19.ffn_gate_up_exps.scale
+    636 IQ2_S      [2304, 2304, 128]             217,645,056  blk.19.ffn_gate_up_exps.weight
+    637 F32        [2304]                              9,216  blk.19.ffn_norm.weight
+    638 F32        [4, 2304]                          36,864  blk.19.ffn_post_conv.weight
+    639 F32        [2304]                              9,216  blk.19.ffn_res_query.weight
+    640 Q4_K       [2304, 3072]                    3,981,312  blk.20.attn_gate.weight
+    641 Q4_K       [2304, 1024]                    1,327,104  blk.20.attn_k.weight
+    642 F32        [4, 1024]                          16,384  blk.20.attn_k_conv.weight
+    643 F32        [2304]                              9,216  blk.20.attn_norm.weight
+    644 Q5_K       [3072, 2304]                    4,866,048  blk.20.attn_output.weight
+    645 F32        [4, 2304]                          36,864  blk.20.attn_post_conv.weight
+    646 IQ3_XXS    [2304, 3072]                    2,709,504  blk.20.attn_q.weight
+    647 F32        [128, 24]                          12,288  blk.20.attn_q_clip.weight
+    648 Q5_K       [2304, 384]                       608,256  blk.20.attn_rel.weight
+    649 F32        [16, 1024]                         65,536  blk.20.attn_rel_bias.weight
+    650 F32        [16, 24]                            1,536  blk.20.attn_rel_clip.weight
+    651 F32        [2304]                              9,216  blk.20.attn_res_query.weight
+    652 BF16       [2304, 24]                        110,592  blk.20.attn_sink_proj.weight
+    653 Q5_K       [2304, 1024]                    1,622,016  blk.20.attn_v.weight
+    654 F32        [4, 1024]                          16,384  blk.20.attn_v_conv.weight
+    655 F32        [128]                                 512  blk.20.exp_probs_b.bias
+    656 Q2_0       [1152, 2304, 128]              95,551,488  blk.20.ffn_down_exps.weight
+    657 F32        [2304, 128]                     1,179,648  blk.20.ffn_gate_inp.weight
+    658 IQ2_S      [2304, 2304, 128]             217,645,056  blk.20.ffn_gate_up_exps.weight
+    659 F32        [2304]                              9,216  blk.20.ffn_norm.weight
+    660 F32        [4, 2304]                          36,864  blk.20.ffn_post_conv.weight
+    661 F32        [2304]                              9,216  blk.20.ffn_res_query.weight
+    662 Q4_K       [2304, 3072]                    3,981,312  blk.21.attn_gate.weight
+    663 Q4_K       [2304, 1024]                    1,327,104  blk.21.attn_k.weight
+    664 F32        [4, 1024]                          16,384  blk.21.attn_k_conv.weight
+    665 F32        [2304]                              9,216  blk.21.attn_norm.weight
+    666 Q5_K       [3072, 2304]                    4,866,048  blk.21.attn_output.weight
+    667 F32        [4, 2304]                          36,864  blk.21.attn_post_conv.weight
+    668 IQ3_XXS    [2304, 3072]                    2,709,504  blk.21.attn_q.weight
+    669 F32        [128, 24]                          12,288  blk.21.attn_q_clip.weight
+    670 Q4_K       [2304, 384]                       497,664  blk.21.attn_rel.weight
+    671 F32        [16, 1024]                         65,536  blk.21.attn_rel_bias.weight
+    672 F32        [16, 24]                            1,536  blk.21.attn_rel_clip.weight
+    673 F32        [2304]                              9,216  blk.21.attn_res_query.weight
+    674 BF16       [2304, 24]                        110,592  blk.21.attn_sink_proj.weight
+    675 Q5_K       [2304, 1024]                    1,622,016  blk.21.attn_v.weight
+    676 F32        [4, 1024]                          16,384  blk.21.attn_v_conv.weight
+    677 F32        [128]                                 512  blk.21.exp_probs_b.bias
+    678 Q2_0       [1152, 2304, 128]              95,551,488  blk.21.ffn_down_exps.weight
+    679 F32        [2304, 128]                     1,179,648  blk.21.ffn_gate_inp.weight
+    680 IQ2_S      [2304, 2304, 128]             217,645,056  blk.21.ffn_gate_up_exps.weight
+    681 F32        [2304]                              9,216  blk.21.ffn_norm.weight
+    682 F32        [4, 2304]                          36,864  blk.21.ffn_post_conv.weight
+    683 F32        [2304]                              9,216  blk.21.ffn_res_query.weight
+    684 Q4_K       [2304, 3072]                    3,981,312  blk.22.attn_gate.weight
+    685 Q4_K       [2304, 1024]                    1,327,104  blk.22.attn_k.weight
+    686 F32        [4, 1024]                          16,384  blk.22.attn_k_conv.weight
+    687 F32        [2304]                              9,216  blk.22.attn_norm.weight
+    688 Q5_K       [3072, 2304]                    4,866,048  blk.22.attn_output.weight
+    689 F32        [4, 2304]                          36,864  blk.22.attn_post_conv.weight
+    690 IQ3_XXS    [2304, 3072]                    2,709,504  blk.22.attn_q.weight
+    691 F32        [128, 24]                          12,288  blk.22.attn_q_clip.weight
+    692 Q4_K       [2304, 384]                       497,664  blk.22.attn_rel.weight
+    693 F32        [16, 1024]                         65,536  blk.22.attn_rel_bias.weight
+    694 F32        [16, 24]                            1,536  blk.22.attn_rel_clip.weight
+    695 F32        [2304]                              9,216  blk.22.attn_res_query.weight
+    696 BF16       [2304, 24]                        110,592  blk.22.attn_sink_proj.weight
+    697 Q5_K       [2304, 1024]                    1,622,016  blk.22.attn_v.weight
+    698 F32        [4, 1024]                          16,384  blk.22.attn_v_conv.weight
+    699 F32        [128]                                 512  blk.22.exp_probs_b.bias
+    700 Q2_0       [1152, 2304, 128]              95,551,488  blk.22.ffn_down_exps.weight
+    701 F32        [2304, 128]                     1,179,648  blk.22.ffn_gate_inp.weight
+    702 IQ2_XS     [2304, 2304, 128]             196,411,392  blk.22.ffn_gate_up_exps.weight
+    703 F32        [2304]                              9,216  blk.22.ffn_norm.weight
+    704 F32        [4, 2304]                          36,864  blk.22.ffn_post_conv.weight
+    705 F32        [2304]                              9,216  blk.22.ffn_res_query.weight
+    706 Q4_K       [2304, 3072]                    3,981,312  blk.23.attn_gate.weight
+    707 Q5_K       [2304, 1024]                    1,622,016  blk.23.attn_k.weight
+    708 F32        [4, 1024]                          16,384  blk.23.attn_k_conv.weight
+    709 BF16       [2304, 32]                        147,456  blk.23.attn_k_conv_proj.weight
+    710 F32        [2304]                              9,216  blk.23.attn_k_inp_norm.weight
+    711 Q5_K       [3072, 2304]                    4,866,048  blk.23.attn_output.weight
+    712 F32        [4, 2304]                          36,864  blk.23.attn_post_conv.weight
+    713 Q4_K       [2304, 3072]                    3,981,312  blk.23.attn_q.weight
+    714 F32        [128, 24]                          12,288  blk.23.attn_q_clip.weight
+    715 F32        [2304]                              9,216  blk.23.attn_q_inp_norm.weight
+    716 Q4_K       [2304, 384]                       497,664  blk.23.attn_rel.weight
+    717 F32        [16, 1024]                         65,536  blk.23.attn_rel_bias.weight
+    718 F32        [16, 24]                            1,536  blk.23.attn_rel_clip.weight
+    719 F32        [2304, 3]                          27,648  blk.23.attn_res_query.weight
+    720 BF16       [2304, 24]                        110,592  blk.23.attn_sink_proj.weight
+    721 Q5_K       [2304, 1024]                    1,622,016  blk.23.attn_v.weight
+    722 F32        [4, 1024]                          16,384  blk.23.attn_v_conv.weight
+    723 BF16       [2304, 32]                        147,456  blk.23.attn_v_conv_proj.weight
+    724 F32        [2304]                              9,216  blk.23.attn_v_inp_norm.weight
+    725 F32        [128]                                 512  blk.23.exp_probs_b.bias
+    726 Q2_0       [1152, 2304, 128]              95,551,488  blk.23.ffn_down_exps.weight
+    727 F32        [2304, 128]                     1,179,648  blk.23.ffn_gate_inp.weight
+    728 IQ2_S      [2304, 2304, 128]             217,645,056  blk.23.ffn_gate_up_exps.weight
+    729 F32        [2304]                              9,216  blk.23.ffn_norm.weight
+    730 F32        [4, 2304]                          36,864  blk.23.ffn_post_conv.weight
+    731 F32        [2304]                              9,216  blk.23.ffn_res_query.weight
+    732 F32        [2304, 4]                          36,864  blk.6.loop_msg_query.weight
+    733 F32        [2304, 4]                          36,864  blk.7.loop_msg_query.weight
+    734 F32        [2304, 4]                          36,864  blk.8.loop_msg_query.weight
+    735 F32        [2304, 4]                          36,864  blk.9.loop_msg_query.weight
+    736 F32        [2304, 4]                          36,864  blk.10.loop_msg_query.weight
+    737 F32        [2304, 4]                          36,864  blk.11.loop_msg_query.weight
+    738 F32        [2304, 4]                          36,864  blk.12.loop_msg_query.weight
+    739 F32        [2304, 4]                          36,864  blk.13.loop_msg_query.weight
+    740 F32        [2304, 4]                          36,864  blk.14.loop_msg_query.weight
+    741 F32        [2304, 4]                          36,864  blk.15.loop_msg_query.weight
+    742 F32        [2304, 4]                          36,864  blk.16.loop_msg_query.weight
+    743 F32        [2304, 4]                          36,864  blk.17.loop_msg_query.weight
+
+wrote results\raw\head-gguf.json

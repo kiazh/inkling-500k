@@ -50,7 +50,7 @@ foreach ($line in $qsrc) {
         '--jsonl', "..\results\raw\quality-500k\$Name-$qid.jsonl"
     )
     $ok = $false
-    if (-not (Wait-Idle 600)) { Write-Host "FAIL $qid: card busy for 10 min"; break }
+    if (-not (Wait-Idle 600)) { Write-Host "FAIL ${qid}: card busy for 10 min"; break }
     for ($try = 1; $try -le 3; $try++) {
         $t = Get-Date
         $p = Start-Process -FilePath $Exe -WorkingDirectory $Wd -ArgumentList $argv -NoNewWindow -Wait -PassThru `

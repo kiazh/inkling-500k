@@ -1,0 +1,31 @@
+{
+  "dump": "../results/raw/sparse-128k-final/dump",
+  "pairs": 3072,
+  "chunk": 32,
+  "cent_B_key": 16.2500,
+  "cost_model": {"keys": 500000, "head_visits": 64, "B_key_exact": 160, "BW_GBs": 233, "scan_ms": 2.02, "nonkv_ms": 39.6},
+
+  "rows": [
+    {"arm": "pq88w", "tail": "none", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.11347, "mass": 0.77721, "tail_cap": 0.00000, "exact_Bkey": 18.15, "cent_Bkey": 0.00, "gb_token": 0.5810, "attn_ms": 4.513, "token_ms": 44.11, "toks": 22.67, "out_err": 7.3075, "cos": 0.996228, "p90": 16.003, "p99": 30.887, "worst": 50.453, "margin_keep": 1.74347, "margin_keep_tail": 1.74347, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.00000}
+    ,
+{"arm": "pq88w", "tail": "chunk-100", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.21503, "mass": 0.77721, "tail_cap": 0.10072, "exact_Bkey": 18.15, "cent_Bkey": 16.25, "gb_token": 1.1010, "attn_ms": 6.745, "token_ms": 46.35, "toks": 21.58, "out_err": 4.0890, "cos": 0.998767, "p90": 7.794, "p99": 17.283, "worst": 50.175, "margin_keep": 1.74347, "margin_keep_tail": 1.43605, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.11901}
+    ,
+{"arm": "pq88w", "tail": "chunk-75", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.18964, "mass": 0.77721, "tail_cap": 0.08395, "exact_Bkey": 18.15, "cent_Bkey": 12.19, "gb_token": 0.9710, "attn_ms": 6.187, "token_ms": 45.79, "toks": 21.84, "out_err": 4.1822, "cos": 0.998760, "p90": 7.885, "p99": 16.865, "worst": 50.286, "margin_keep": 1.74347, "margin_keep_tail": 1.46808, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.10642}
+    ,
+{"arm": "pq88w", "tail": "chunk-50", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.16425, "mass": 0.77721, "tail_cap": 0.06109, "exact_Bkey": 18.15, "cent_Bkey": 8.12, "gb_token": 0.8410, "attn_ms": 5.629, "token_ms": 45.23, "toks": 22.11, "out_err": 4.6671, "cos": 0.998554, "p90": 8.826, "p99": 17.169, "worst": 50.335, "margin_keep": 1.74347, "margin_keep_tail": 1.51918, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.08574}
+    ,
+{"arm": "pq88w", "tail": "chunk-25", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.13886, "mass": 0.77721, "tail_cap": 0.03373, "exact_Bkey": 18.15, "cent_Bkey": 4.06, "gb_token": 0.7110, "attn_ms": 5.071, "token_ms": 44.67, "toks": 22.39, "out_err": 5.5935, "cos": 0.997933, "p90": 11.259, "p99": 20.495, "worst": 50.386, "margin_keep": 1.74347, "margin_keep_tail": 1.59725, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.05458}
+    ,
+{"arm": "pq88w", "tail": "chunk-10", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.12362, "mass": 0.77721, "tail_cap": 0.01495, "exact_Bkey": 18.15, "cent_Bkey": 1.62, "gb_token": 0.6330, "attn_ms": 4.737, "token_ms": 44.34, "toks": 22.55, "out_err": 6.4962, "cos": 0.997112, "p90": 13.661, "p99": 25.680, "worst": 50.403, "margin_keep": 1.74347, "margin_keep_tail": 1.66824, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.02722}
+    ,
+{"arm": "pq88w", "tail": "oracle-mass", "chunk": 32, "f": 0.050, "union": 0.11347, "eff_union": 0.21503, "mass": 0.77721, "tail_cap": 0.22279, "exact_Bkey": 18.15, "cent_Bkey": 16.25, "gb_token": 1.1010, "attn_ms": 6.745, "token_ms": 46.35, "toks": 21.58, "out_err": 4.8017, "cos": 0.998108, "p90": 10.887, "p99": 18.933, "worst": 47.170, "margin_keep": 1.74347, "margin_keep_tail": 1.16851, "maxp_keep": 1.40717, "top10_keep": 1.40159, "entropy": 6.1246, "maxp": 0.17408, "p_tail": 0.22279}
+    ,
+{"arm": "exact", "tail": "none", "chunk": 32, "f": 0.050, "union": 0.11179, "eff_union": 0.11179, "mass": 0.84224, "tail_cap": 0.00000, "exact_Bkey": 17.89, "cent_Bkey": 0.00, "gb_token": 0.5724, "attn_ms": 4.477, "token_ms": 44.08, "toks": 22.69, "out_err": 5.5862, "cos": 0.997428, "p90": 12.787, "p99": 27.168, "worst": 42.603, "margin_keep": 1.25055, "margin_keep_tail": 1.25055, "maxp_keep": 1.25055, "top10_keep": 1.25055, "entropy": 6.3032, "maxp": 0.16902, "p_tail": 0.00000}
+    ,
+{"arm": "pq88w+sink", "tail": "none", "chunk": 32, "f": 0.050, "union": 0.12140, "eff_union": 0.12140, "mass": 0.78308, "tail_cap": 0.00000, "exact_Bkey": 19.42, "cent_Bkey": 0.00, "gb_token": 0.6216, "attn_ms": 4.688, "token_ms": 44.29, "toks": 22.58, "out_err": 7.0664, "cos": 0.996450, "p90": 15.394, "p99": 30.026, "worst": 50.463, "margin_keep": 1.71215, "margin_keep_tail": 1.71215, "maxp_keep": 1.38916, "top10_keep": 1.38388, "entropy": 6.1545, "maxp": 0.17348, "p_tail": 0.00000}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-100", "chunk": 32, "f": 0.050, "union": 0.12140, "eff_union": 0.22297, "mass": 0.78308, "tail_cap": 0.09823, "exact_Bkey": 19.42, "cent_Bkey": 16.25, "gb_token": 1.1416, "attn_ms": 6.919, "token_ms": 46.52, "toks": 21.50, "out_err": 3.9513, "cos": 0.998846, "p90": 7.529, "p99": 16.816, "worst": 50.196, "margin_keep": 1.71215, "margin_keep_tail": 1.42117, "maxp_keep": 1.38916, "top10_keep": 1.38388, "entropy": 6.1545, "maxp": 0.17348, "p_tail": 0.11556}
+    ,
+{"arm": "pq88w+sink", "tail": "chunk-50", "chunk": 32, "f": 0.050, "union": 0.12140, "eff_union": 0.17218, "mass": 0.78308, "tail_cap": 0.05903, "exact_Bkey": 19.42, "cent_Bkey": 8.12, "gb_token": 0.8816, "attn_ms": 5.804, "token_ms": 45.40, "toks": 22.02, "out_err": 4.5264, "cos": 0.998639, "p90": 8.602, "p99": 16.453, "worst": 50.352, "margin_keep": 1.71215, "margin_keep_tail": 1.50195, "maxp_keep": 1.38916, "top10_keep": 1.38388, "entropy": 6.1545, "maxp": 0.17348, "p_tail": 0.08244}
+    ,
+{"arm": "exact+sink", "tail": "none", "chunk": 32, "f": 0.050, "union": 0.11963, "eff_union": 0.11963, "mass": 0.84638, "tail_cap": 0.00000, "exact_Bkey": 19.14, "cent_Bkey": 0.00, "gb_token": 0.6125, "attn_ms": 4.649, "token_ms": 44.25, "toks": 22.60, "out_err": 5.4154, "cos": 0.997570, "p90": 12.589, "p99": 26.381, "worst": 41.438, "margin_keep": 1.24064, "margin_keep_tail": 1.24064, "maxp_keep": 1.24064, "top10_keep": 1.24064, "entropy": 6.3269, "maxp": 0.16863, "p_tail": 0.00000}

@@ -1,0 +1,12 @@
+head 0: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 1: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 2: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 3: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 4: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 5: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 6: n_keys 16384 n_sel 819 keycap 1088 noff 10
+head 7: n_keys 16384 n_sel 819 keycap 1088 noff 10
+V3 vs f32 capture: relative Frobenius 0.15506 (n=16384)
+V3 file ../results/raw/prefill-chain/kv48-v3-16k-s05.v3: 16384 keys
+  V only : mean 55.250%  p99 136.597  worst 151.569 (t40,h4)
+  JOINT  : mean 55.4220%  cos 0.7731991  p90 106.418  p99 136.248  worst 151.570 (t40,h5)

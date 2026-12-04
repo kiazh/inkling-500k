@@ -14,6 +14,9 @@ layout(binding = 2) readonly buffer R { float r[]; };
 layout(binding = 3) readonly buffer RB { float rb[]; };
 layout(binding = 4) writeonly buffer S { float s[]; };
 layout(binding = 5) writeonly buffer P { float part[]; };
+// SealKV sink: first P keys in f32 (from the f16 pre-quant K), read instead of
+// the q4 row.  sink_keys == 0 leaves the shipped path byte-identical.
+layout(binding = 6) readonly buffer SK { float sk[]; };
 
 layout(push_constant) uniform Pc {
     uint n_keys;
@@ -26,6 +29,7 @@ layout(push_constant) uniform Pc {
     float tau;
     uint query_pos;
     uint n_rep;
+    uint sink_keys;
 } p;
 
 shared float qs[3 * 128];
@@ -46,6 +50,15 @@ void main() {
     float s0 = -1.0e30, s1 = -1.0e30, s2 = -1.0e30;
     if (key < p.n_keys) {
         float a0 = 0.0, a1 = 0.0, a2 = 0.0;
+        if (key < p.sink_keys) {
+            uint sb = (kv * p.sink_keys + key) * 128u;
+            for (uint d = 0u; d < 128u; ++d) {
+                float v = sk[sb + d];
+                a0 += qs[d] * v;
+                a1 += qs[128u + d] * v;
+                a2 += qs[256u + d] * v;
+            }
+        } else {
         uint base = (kv * p.max_keys + key) * 20u;
         for (uint b = 0u; b < 4u; ++b) {
             uint o = base + b * 5u;
@@ -65,6 +78,7 @@ void main() {
                 a1 += qs[128u + qi] * vlo + qs[128u + qi + 16u] * vhi;
                 a2 += qs[256u + qi] * vlo + qs[256u + qi + 16u] * vhi;
             }
+        }
         }
         uint dd = p.query_pos - key;
         float b0 = 0.0, b1 = 0.0, b2 = 0.0;

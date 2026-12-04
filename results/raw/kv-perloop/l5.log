@@ -1,0 +1,22 @@
+L5: 96 queries, 16160 keys
+  q4_0/q4_0               144.0 B  odd   8.121  p99  20.00 worst  40.49  cos 0.996621  [3s]
+  q4_0/V_exact             72.0 B  odd   4.299  p99  18.09 worst  41.90  cos 0.998256  [5s]
+  K_exact/q4_0             72.0 B  odd   6.166  p99  12.57 worst  15.82  cos 0.998399  [7s]
+  q3/q3                   112.0 B  odd  16.017  p99  77.81 worst 154.82  cos 0.982550  [11s]
+  q4_0/q3                 128.0 B  odd  11.688  p99  29.94 worst  43.57  cos 0.992715  [14s]
+  q3/q4_0                 128.0 B  odd  12.717  p99  69.11 worst 141.26  cos 0.986923  [17s]
+  q2/q2                    80.0 B  odd  36.482  p99 104.32 worst 237.88  cos 0.925898  [20s]
+  q4_0/q2                 112.0 B  odd  23.970  p99  63.78 worst  90.72  cos 0.965931  [23s]
+  q2/q4_0                 112.0 B  odd  23.454  p99  89.82 worst 142.16  cos 0.961537  [27s]
+  q4_0/Vr32               136.0 B  odd  19.530  p99  62.73 worst  71.84  cos 0.978827  [29s]
+  q4_0/Vr16               104.0 B  odd  25.700  p99  72.97 worst  80.93  cos 0.959039  [32s]
+  q4_0/Vr8                 88.0 B  odd  31.379  p99  80.19 worst  88.47  cos 0.933292  [35s]
+  Kr32/q4_0               136.0 B  odd  21.351  p99  76.99 worst  92.21  cos 0.970632  [39s]
+  Kr16/q4_0               104.0 B  odd  28.165  p99  88.71 worst 104.99  cos 0.942970  [44s]
+  Kr8/q4_0                 88.0 B  odd  34.357  p99 100.03 worst 106.96  cos 0.908727  [49s]
+  Kr16/Vr16                64.0 B  odd  33.105  p99  91.82 worst 103.74  cos 0.925486  [52s]
+  Kr8/Vr8                  32.0 B  odd  38.445  p99 101.87 worst 109.49  cos 0.889834  [54s]
+  q4_0 group 0: 7.949 mean
+  q4_0 group 1: 8.244 mean
+  q4_0 group 2: 8.231 mean
+wrote C:\Users\kiash\inkling-500k\results/raw/kv-perloop\l5.json

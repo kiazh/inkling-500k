@@ -1,0 +1,167 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16775, decode 320, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific factual question about the text. I need to find who suggested to Prince Vasili that Anatole should marry Princess Bol<|end_message|><|message_model|><|content_text|>Anna Anna Mik Drubetskaya? No — the person who asked Prince Vasili for something in favour of her son was his old friend and benefactor, Princess DruDrubetsky (Princess Mary BolBolkonskya's mother).
+
+What is described in the scene: Anatole's future wife Princess Mary BolKonskaya is mentioned by Anna Pavlovia Scherer to Prince Vasili as a young woman who would be unhappy with her father, and she suggests that Princess Mary (MaryBol Konkonskya’s sister-in-law?) — wait — the text says:
+
+"Princess of your BolKonskaya.' Let me recheck Anna Pavlovna's words Prince Vasili... " Princess Mary DruDrubetsky, who is a relative of his wife and she suggested to him that her son should be transferred to the guards. That was about Boris; not for her daughter?
+
+The text:
+- The little Bolkonskaya Prinmary Bol Konskya's sister in law (Lise MeMeinen) — no, he says "Princess Mary DruDrubetsky is a relative of Prince VasVasili’s wife... she has been mentioned at the Empress." Anna Pavlovna said:
+"I have heard that her son [Boris? No—Anatole] ... Princess Bolkon
+```
+
+- question 36 tokens, answer 320; TTFT 1981 ms
+- decode 21.81 s = 14.62 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 131281, misses 5423, evictions 4799, cold 12722.53 MB (35.64 MB/tok)
+- KV +0.91 MB, end pos 16740; allocated 10.58 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user asks a specific factual question from the text: "Who fetched the little Princess's workbag at Anna Anna Pavlovna's<|end_message|><|message_model|><|content_text|>In Chapter II of this passage, Prince HipHippoly hip HiphipHippothe (Prince VasVasili? No—wait. Let me re-read).
+
+Looking back at Chapter III:
+
+Anna Pavlovna said she would "attend to her duties as hostess and continued watching Anna Pavlovna's watchful eye... Pierre had managed to start a conversation with the abbe about the balance of power, and the latter... was explaining his pet theory. Both were talking ... Pierre's words touched him.
+
+Actually let me re-read Chapter II: "The little Princess Bolkonskaya had brought some work in a gold embroidered velvet bag." And AnnaAnna Pavlovna said 'Come over here, Helene dear... fetch my workbag." No wait — the text says "I have brought my work]' she added Anna Pavlovna, the little Princess BolBolkonskaya had taken up her needlework and sat down near Prince HipHip hiphip HipHip hiphip...
+
+Let me re-read Chapter II carefully:
+
+Anna Pavlovna said to Prince VasVasili 'You are off to the war, Andrew?" The vic Vicomte's story was told. Then "Prince VasVasilis daughter Princess Helene had come... Prince HipHippohipHip hiphippHip HipHy hiphippohipHypippothe
+```
+
+- question 38 tokens, answer 320; TTFT 2021 ms
+- decode 22.00 s = 14.50 tok/s; p50 59 ms, p95 61 ms
+- cache: hits 132214, misses 5258, evictions 5258, cold 12439.94 MB (34.65 MB/tok)
+- KV +0.92 MB, end pos 16742; allocated 10.58 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user asks: In which Moscow/Bezukhov dying city Be BeBeBe be behind the carriage? Let me check text.
+
+In CHAPTER VII<|end_message|><|message_model|><|content_text|>Count Boris Bolkonski's father Count Bezukhov is described as "dying in Moscow" — so he was dying in **Moscow (Moscow). Anno Domini
+CHAPTER XXV Chapter V Anna AnnaAnna Pavlovna continued: "But I don't know why you are unhappy about your daughter Helene, the little Princess BolkonskBolconski is charming! You and Prince Vasili have been so good to her that she must be grateful. She has not mentioned anything of an engagement to me; but it seems Baron Funke is in love with her. Did I say something?" AnnaAnna AnnaAnna The little Princess BolkonbolBolconski smiled at the vicomte and Prince HipHippoly Hippoly hip polyhipp-HipPoly hip polyhipolipolyship Polythe Vicomte, who evidently was overhearing his niece's conversation. He said: "Oh! She is not in love with Funke? Is she going to be married to him?" AnnaAnna The little Princess BolkonBolconski smiled at the vicVicomvicvic VicVic vik-vikVik Vic vicin vicvicin Vikvicin Victoria, who evidently was overhearing his niece's conversation. He said: "Oh! She is not in love with Funke? Is she going to be married to him
+```
+
+- question 27 tokens, answer 320; TTFT 1469 ms
+- decode 21.65 s = 14.73 tok/s; p50 57 ms, p95 61 ms
+- cache: hits 128716, misses 4532, evictions 4532, cold 10639.23 MB (30.57 MB/tok)
+- KV +0.89 MB, end pos 16731; allocated 10.58 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user asks a factual question from the text. Need answer city Anna Pavlovna's opening soiree took place in. We have provided passage,<|end_message|><|message_model|><|content_text|>Anna Pavlovna’s opening soiree took place at her drawing-room reception in Petersburg (St Petersburg) — Anna Mikhailovna Bolkonskaya Princess Drubetsky? No—the text shows Prince Vasili and the little Princess BolBol bolBolPrin bolbolprincess. More precisely: it was a St. Peters Anna Pavlovna’s reception, so the city is **Petersburg (St Petersburg/St.
+Anna Pavlovna's opening soiree took place in **Petersburg (in Russia)** — specifically at her drawing-room reception there Prince Vasili and Anna Mikhailo DruDrubetskaya) was Princess BolBol bolPrinbolbolprincess Bolkonsky's daughter Helene, and the little Princess BolPrinболprin bol prinbolsboltBoltBolshevik? No—the text says 'Prince Andrew bolt AndrewBolAndrewBoltVasily's.
+The user is asking: "In which city did Anna Pavlovna’s opening soiree take place?" Need answer from provided passage. The passage opens with Prince Vasili and Anna Mikhailo Drubetskaya, Princess Bolkon bolPrinbolbolsbolusbolt(Bolprin BolPrinBolt bolBolt) in Petersburg (Anna Pavlovna's drawing room at the reception of AnnaMikDrub drudrubeta*
+
+We need answer accurately from
+```
+
+- question 33 tokens, answer 320; TTFT 1783 ms
+- decode 21.81 s = 14.63 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 129940, misses 5612, evictions 5612, cold 13198.38 MB (37.28 MB/tok)
+- KV +0.90 MB, end pos 16737; allocated 10.58 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks a specific factual question about the chapter: "Anatole cost Prince Vasili each year, how much?" Need answer based on text. We<|end_message|><|message_model|><|content_text|>Prince VasVas vasili said Anatole was costing him forty thousand rubles a year (the passage says he is “costing me forty thousand rubles a year, and... what will it be in five years if he goes on like this?).
+
+So theAnatole's annual cost Prince Vas Vasili each year: 40,000 rubles per annum.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 29 tokens, answer 115; TTFT 1561 ms
+- decode 0.00 s = inf tok/s; p50 58 ms, p95 62 ms
+- cache: hits 52499, misses 2413, evictions 2413, cold 5858.58 MB (40.40 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user asks for Pierre's age when he returned to Moscow from abroad Anna Pavlovna mentioned something about Princess Bolkonskaya sister-in-law<|end_message|><|message_model|><|content_text|>Pierre was Prince Andrew BolbolBolAndrew? No—Prince Andrew is his father Prince VasVasili; the little Princess BolbolPrin bol bol kon KonBolkonsky.
+
+The text: "Pier Pierre at the age of ten had been sent abroad with an abbe as tutor, and he remained away till he was twenty-one years old. He returned to Moscow from abroad..."? Let me recall actual wording in this excerpt/context. The user asks how old when returned to Moscow from aboard; Anna Bolkonskaya's sister-in law is mentioned (Lise) — probably later chapters, not given here.
+
+Pierre at the time of Prince Andrew's conversation: "Pier Pierre had been educated abroad... At the age of ten he was sent abroad with an abbe as tutor and remained away till twenty-one years old. He returned to Moscow from aboard ... when his father dismissed abbe...." So answer is about twenty-one.
+
+Need be careful: Anna Pavlovna's little Prin BolkonPrin bol kon KonBolkonsky sister in law? The user asks how old was Pierre when he returned to Moscow from abroad? Answer: twenty-one years old (twenty, or age of erTwenty one).<|end_message|><|message_model|><|content_text|>Pierre had been educated abroad and at the time Prince Andrew's conversation he had just turned twenty
+```
+
+- question 29 tokens, answer 320; TTFT 1550 ms
+- decode 21.77 s = 14.66 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 128953, misses 5063, evictions 5063, cold 12137.61 MB (34.68 MB/tok)
+- KV +0.89 MB, end pos 16733; allocated 10.59 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user is asking a specific factual question about the Leo Tolstoy War and Peace passage/text I previously summarized in my own thinking. Need answer based on<|end_message|><|message_model|><|content_text|>Based on this chapter, Count Bezuk BeBeBe bebe? No—Count Bezukhov himself was mentioned as dying Moscow Prince Vasili's connection; his illegitimate son is described as a stout young man with spectacles and breeches who had just returned from abroad to Petersburg. The text does not give the name of Count Count BeBeBe bebe?
+
+Theil be blank: he is simply referred to as "Count Prince Vasili's connection," i.e., a relative/friend in Anna Scherer's circle; no illegitimate son named was given in this passage beyond that description.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 30 tokens, answer 170; TTFT 1621 ms
+- decode 0.00 s = inf tok/s; p50 58 ms, p95 61 ms
+- cache: hits 73229, misses 3187, evictions 3187, cold 7576.69 MB (37.69 MB/tok)
+- KV +0.90 MB, end pos 16734; allocated 10.59 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The Princess Bolkonskaya—Lise BolLise? Wait — the little PrincessBol bolbolined as "the most fascinating woman of Petersburg<|end_message|><|message_model|><|content_text|>Prince Andrew Prince Andrew is not identified under a personal first name in the text, but Anna Pavlovna's scene makes clear that he was married to His wife Prince VasVas Vasvas Bolkonski.
+
+The little Princess BolBolbol bolbold... I mean: The LittlePrincess Little bolsaBol bolbolt boldly="the most fascinating woman of Petersburg (Anna Scherer's reading, and "Lise MeMeisen-ish)? No—She is the little Princess Bolkonskaya.
+
+Prince Andrew’s wife was the young little PrinBolbolbold Bolbolus bolbolsbol bolsaBol bolbolt boldly=The LittlePrincess bBolt болbolt Thelittleprincess Anna Pavlovna calls her “the most fascinating woman of Petersburg," and Prince HipHipp hiphiphip hiphirHip Hip hir Hip's wife is the same young PrinBol bolbold Bolbolus little Prin Bolbol bolsaBol bolbol boldly=LittlePrincess Little bolsa.
+
+The text also says she was married in 1805? No—she had been married during the previous winter, and Prince Vasvas VasVasVas ChBolt" — "Prince HipHip hiphir hirhip a few lines later: “My dear...
+Wait, I conflated things badly. Let me re-read AnnaAnna Anna's scene in 1805:
+```
+
+- question 28 tokens, answer 320; TTFT 1519 ms
+- decode 21.71 s = 14.69 tok/s; p50 58 ms, p95 60 ms
+- cache: hits 128851, misses 4781, evictions 4781, cold 11191.88 MB (32.07 MB/tok)
+- KV +0.89 MB, end pos 16732; allocated 10.59 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+We need answer question based on provided text. Need inspect passage. The user asks: Who told the story of theDuc d Enghien at aanna Pavlov<|end_message|><|message_model|><|content_text|>The vicomte did not tell it directly; he introduced and framed it, but Prince Hip hip HipHippolyHippolyhip polyhip poly- hipPolythe Vicomte? Let's parse carefully.
+
+Text: Anna Pavlovna's reception in drawing room. "Anna Pavlovna said ... The vicomte leVic Vicvic ... told his tale very neatly... It was an anected the ducEnghien had gone secretly to ParisMademoiselle George; that at her house he came upon Bonaparte, who also enjoyedit is enough to make one's head come over Prince Andrew. Anna Pavlovna said "How fortunate?" The vicomte leVicevic VicVic vic VicLeVic Le-the old Vicvic ... ?
+
+Need answer: Who told the story of theDuc d EngEnghien at aannaAnna Pavlov PavPav pavpav pav Пав Pav...? Let's reconstruct. In CHAPTER V Anna Pavlovna asks about Buonaparte and Lucca, Prince AndrewAndrew AndrewandrewAndrew etc. The vic VicVicLevic Le-the "vic vic VicVic leVicevic ... told his tale very neatly" before guests talk about duc EngEnghien deng engEng EngdENG ENG)+... Let's read CHAPTER CHAP V Anna:Anna AnnaPavlovna says "What do you think of
+```
+
+- question 39 tokens, answer 320; TTFT 2082 ms
+- decode 21.83 s = 14.62 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 132618, misses 5238, evictions 5238, cold 12328.46 MB (34.25 MB/tok)
+- KV +0.92 MB, end pos 16743; allocated 10.59 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user asks to summarize the conversation between Prince Andrew and Pierre in Andrew's study. I need to find the relevant passage in the provided text.
+
+Looking<|end_message|><|message_model|><|content_text|>In Prince Bolkonski’s study, Pierre is sitting on a sofa with his feet under him and has picked up an oldCaesar Commentaries book; he says that neither KutuzKutuzov nor any other general's plan of campaign can be understood, because Condé the vicomte Vicomte had said something about Buonapartes Bonaparte's greatness. Prince Andrew asks Pierre what he is doing at court and why his family (the little Bolkonskis Princess BolconBolkonski) princess has been married to that man HipHippolyhip polyHippoly Hip hip Hipp hiphip s prince, and Pierre replies that the war was going on, KutuzKutuzov's troops were in retreat Kututkutz ut kutKut kututtkuty VasiliVasily BolBolkon bolbolkbolbolt BolconskBol con BolkBolt Prince Andrew is looking at the vicomte VicVicvic vic VicVicc Vice-Vice vice—the princess HipHip hiphip hipHip Hipphips prince has been called to his arm. Pierre says that he was so excited about this war and KutKutkutz ut kututKut kututtkuty VasilyBolbolt Bol bolbolBolt Prince Andrew went into the study withPierre, and they talked for a while. The conversation runs through several points:
+
+- They discuss whether
+```
+
+- question 32 tokens, answer 320; TTFT 1713 ms
+- decode 21.82 s = 14.62 tok/s; p50 58 ms, p95 61 ms
+- cache: hits 130923, misses 4245, evictions 4245, cold 9952.20 MB (28.19 MB/tok)
+- KV +0.90 MB, end pos 16736; allocated 10.59 GB
+

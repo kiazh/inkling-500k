@@ -62,3 +62,323 @@
 22:34:42 harness: timestamp=2026-12-03T07:31:47.711Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
 22:34:42 harness: timestamp=2026-12-04T01:12:33.842Z level=ERROR run=7dda32e7 message="uncaught exception" cause="Error: EUNKNOWN: unknown error, recv" origin=uncaughtException role=cli
 22:34:42 harness: timestamp=2026-12-04T02:43:49.400Z level=ERROR run=6a498d8d message="Failed to drain Session" cause="EffectDrizzleQueryError: Failed query: select \"id\", \"session_id\", \"type\", \"seq\", \"time_created\", \"time_updat
+22:35:12 dup serve-500k:1380 (1.71 GB) free=4.7 -> kill, keep 12248
+22:35:12 dup serve-500k:15460 (5.51 GB) free=4.7 -> kill, keep 12248
+22:36:14 dup serve-500k:2612 (5.46 GB) free=5.1 -> kill, keep 12248
+22:36:14 dup serve-500k:7412 (1.69 GB) free=5.1 -> kill, keep 12248
+22:37:01 lock cleared owner=union2 pid=6436 age=0m alive=False
+22:37:47 lock cleared owner=union2 pid=11528 age=0.1m alive=False
+22:38:48 watchdog start pid=11000 every=15s
+22:38:48 harness: timestamp=2026-11-15T01:52:23.869Z level=ERROR run=66bd8606 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: e2a28a5c-2b36-4b25-9b54-3537f03bcf11)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-16T20:01:40.899Z level=ERROR run=e1797269 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: d0934729-7b38-48d3-a9ae-f59cb2cd0324)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-17T00:32:24.702Z level=ERROR run=e1797269 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: 50e323f9-2873-4dda-b331-083e505b5c37)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-17T00:43:47.645Z level=ERROR run=e1797269 message="Failed to drain Session" cause="AI.Error: ConnectionRefused: Unable to connect. Is the computer able to access the url?\n    at a (B:/~BUN/root/chunk-5
+22:38:49 harness: timestamp=2026-11-17T01:05:48.133Z level=ERROR run=e1797269 message="Failed to drain Session" cause="AI.Error: ConnectionRefused: Unable to connect. Is the computer able to access the url?\n    at a (B:/~BUN/root/chunk-5
+22:38:49 harness: timestamp=2026-11-17T01:51:04.880Z level=ERROR run=e1797269 message="Failed to drain Session" cause="AI.Error: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to kee
+22:38:49 harness: timestamp=2026-11-17T05:58:59.970Z level=ERROR run=39943bae message="Failed to drain Session" cause="AI.Error: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to kee
+22:38:49 harness: timestamp=2026-11-17T09:04:32.310Z level=ERROR run=39943bae message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=11142966 role=server
+22:38:49 harness: timestamp=2026-11-17T09:22:41.560Z level=ERROR run=39943bae message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: c7b0e5ce-df32-48b6-8b57-fa00f0312f65)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-18T20:07:09.617Z level=ERROR run=39943bae message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=10861 role=server
+22:38:49 harness: timestamp=2026-11-18T21:26:35.383Z level=ERROR run=37d07696 message="unhandled rejection" cause="Error: EPIPE: broken pipe, write" role=cli
+22:38:49 harness: timestamp=2026-11-18T21:27:18.622Z level=ERROR run=39943bae message="uncaught exception" cause="Error: EPIPE: broken pipe, write" origin=uncaughtException role=cli
+22:38:49 harness: timestamp=2026-11-18T21:27:28.774Z level=ERROR run=39943bae message="uncaught exception" cause="Error: EPIPE: broken pipe, write" origin=uncaughtException role=cli
+22:38:49 harness: timestamp=2026-11-18T21:27:38.522Z level=ERROR run=39943bae message="uncaught exception" cause="Error: EPIPE: broken pipe, write" origin=uncaughtException role=cli
+22:38:49 harness: timestamp=2026-11-18T21:27:47.794Z level=ERROR run=39943bae message="uncaught exception" cause="Error: EPIPE: broken pipe, write" origin=uncaughtException role=cli
+22:38:49 harness: timestamp=2026-11-18T21:27:59.373Z level=ERROR run=39943bae message="Failed to drain Session" cause="SessionRunnerModel.ModelUnavailableError: Model unavailable: llamacpp/qwen3.5-35b-abliterated\n    at <anonymous> (B:/~
+22:38:49 harness: timestamp=2026-11-18T21:43:03.253Z level=ERROR run=39943bae message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: 172b8e98-be33-4e83-b6ec-a3cd08d41c27)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-19T23:12:17.748Z level=ERROR run=4e344525 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: 0dface38-ebc3-4786-8cda-e46e101349c3)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-20T01:47:07.778Z level=ERROR run=4e344525 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: 96320463-c928-4125-ab2c-70a05811392d)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-20T14:36:50.535Z level=ERROR run=4e344525 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: ac734f2d-4e7c-43fb-8986-b99dfb7cab38)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-20T18:25:28.989Z level=ERROR run=92b82500 message="Failed to fetch models.dev" cause="Cause([Fail(HttpClientError: StatusCode: non 2xx status code (403 GET https://models.opencode.ai/api.json))])" http.
+22:38:49 harness: timestamp=2026-11-20T19:02:30.973Z level=ERROR run=3fc92b96 message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=11111 role=server
+22:38:49 harness: timestamp=2026-11-20T19:27:29.753Z level=ERROR run=790b1597 message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=10827 role=server
+22:38:49 harness: timestamp=2026-11-21T19:01:27.712Z level=ERROR run=4e344525 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: 323877d8-219f-4cd6-885f-5a13e67b4f3d)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-21T20:17:42.028Z level=ERROR run=695ead40 message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=10444 role=server
+22:38:49 harness: timestamp=2026-11-21T20:47:46.554Z level=ERROR run=f9a8d6eb message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=11533 role=server
+22:38:49 harness: timestamp=2026-11-21T22:37:35.182Z level=ERROR run=a5c633f0 message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=10395 role=server
+22:38:49 harness: timestamp=2026-11-21T23:03:18.308Z level=ERROR run=262603ce message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" http.span=11035 role=server
+22:38:49 harness: timestamp=2026-11-22T02:05:16.470Z level=ERROR run=4e344525 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: b383e9af-1946-48ba-9e85-7e4f4bf2c848)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-22T02:05:18.188Z level=ERROR run=4e344525 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: b7bb5619-c5b8-45d0-a48d-9b85bdb0a63a)\n    at $Q (B:/~BUN/root/chunk-5znzv4
+22:38:49 harness: timestamp=2026-11-22T14:00:01.242Z level=ERROR run=446f015b message="Failed to drain Session" cause="FileSystem.DirectoryNotFoundError: Directory not found: C:\\Users\\kiash\\AppData\\Local\\Temp\\opencode\\qwen4-bench\\
+22:38:49 harness: timestamp=2026-11-22T17:22:43.731Z level=ERROR run=e2f10561 message="Failed to drain Session" cause="AI.Error: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to kee
+22:38:49 harness: timestamp=2026-11-23T20:45:17.736Z level=ERROR run=0591e7d8 message="Failed to drain Session" cause="AI.Error: Insufficient Balance (request_id: a461515e-6c7d-44aa-ae7c-8dd90fea0c77)\n    at Rfe (B:/~BUN/root/chunk-qgs61
+22:38:49 harness: timestamp=2026-11-26T06:12:42.633Z level=ERROR run=64d13786 message="Failed to fetch models.dev" cause="Cause([Fail(HttpClientError: Transport error (GET https://models.opencode.ai/experimental/v2.0/api.json?type=chat,de
+22:38:49 harness: timestamp=2026-11-26T06:30:15.781Z level=ERROR run=64d13786 message="Failed to drain Session" cause="AI.Error: This model is no longer available. Please select a different model to continue!\n    at Rfe (B:/~BUN/root/chu
+22:38:49 harness: timestamp=2026-11-26T07:15:17.978Z level=ERROR run=64d13786 message="Failed to drain Session" cause="AI.Error: subscription_sharing_usage_limit_exceeded: The ChatGPT user has reached their Subscription Sharing usage limi
+22:38:49 harness: timestamp=2026-11-26T22:09:49.040Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: Insufficient balance. This request is pay-as-you-go, billed to OpenCode Models credits. Top up at https://ope
+22:38:49 harness: timestamp=2026-11-26T22:09:49.273Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: Insufficient balance. This request is pay-as-you-go, billed to OpenCode Models credits. Top up at https://ope
+22:38:49 harness: timestamp=2026-11-26T22:09:49.957Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: Insufficient balance. This request is pay-as-you-go, billed to OpenCode Models credits. Top up at https://ope
+22:38:49 harness: timestamp=2026-11-26T22:09:51.992Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: Insufficient balance. This request is pay-as-you-go, billed to OpenCode Models credits. Top up at https://ope
+22:38:49 harness: timestamp=2026-11-26T22:09:52.769Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: Insufficient balance. This request is pay-as-you-go, billed to OpenCode Models credits. Top up at https://ope
+22:38:49 harness: timestamp=2026-11-26T22:13:59.615Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: Insufficient balance. This request is pay-as-you-go, billed to OpenCode Models credits. Top up at https://ope
+22:38:49 harness: timestamp=2026-11-26T22:15:52.462Z level=ERROR run=90f4f35d message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
+22:38:49 harness: timestamp=2026-11-26T22:20:05.971Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
+22:38:49 harness: timestamp=2026-11-26T22:20:34.534Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
+22:38:49 harness: timestamp=2026-11-26T22:21:02.648Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
+22:38:49 harness: timestamp=2026-11-27T01:51:13.727Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: subscription_sharing_usage_limit_exceeded: The ChatGPT user has reached their Subscription Sharing usage limi
+22:38:49 harness: timestamp=2026-11-27T06:24:52.230Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: subscription_sharing_usage_limit_exceeded: The ChatGPT user has reached their Subscription Sharing usage limi
+22:38:49 harness: timestamp=2026-11-29T20:25:33.033Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: OpenCode Go usage limit reached (weekly, resets in 3h 35m). To keep going now, turn on Extra Usage or upgrade
+22:38:49 harness: timestamp=2026-11-29T20:25:33.499Z level=ERROR run=69bec37c message="Failed to drain Session" cause="AI.Error: OpenCode Go usage limit reached (weekly, resets in 3h 35m). To keep going now, turn on Extra Usage or upgrade
+22:38:49 harness: timestamp=2026-11-30T14:11:42.386Z level=ERROR run=d8e86ef0 message="Failed to drain Session" cause="EffectDrizzleQueryError: Failed query: select \"seq\" from \"session_message\" where ((\"session_message\".\"session_id
+22:38:49 harness: timestamp=2026-11-30T16:29:00.985Z level=ERROR run=19d3cded message="Failed to drain Session" cause="EffectDrizzleQueryError: Failed query: select \"message_id\", \"session_id\", \"ordinal\", \"type\", \"call_id\", \"tim
+22:38:49 harness: timestamp=2026-11-30T16:30:30.194Z level=ERROR run=19d3cded message="Failed to drain Session" cause="EffectDrizzleQueryError: Failed query: update \"session_part\" set \"time_updated\" = ?, \"data\" = ? where ((\"session
+22:38:49 harness: timestamp=2026-12-03T07:07:01.474Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: ECONNREFUSED: Unable to connect. Is the computer able to access the url?\n    at i (B:/~BUN/root/chunk-pxp34m
+22:38:49 harness: timestamp=2026-12-03T07:09:36.328Z level=ERROR run=2a75caaf message="Failed to fetch models.dev" cause="Cause([Fail(TimeoutError: Operation timed out after '10s')])" role=server
+22:38:49 harness: timestamp=2026-12-03T07:26:51.637Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: OpenCode Go usage limit reached (monthly, resets in 23d 14h). To keep going now, turn on Extra Usage or upgra
+22:38:49 harness: timestamp=2026-12-03T07:26:52.367Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: OpenCode Go usage limit reached (monthly, resets in 23d 14h). To keep going now, turn on Extra Usage or upgra
+22:38:49 harness: timestamp=2026-12-03T07:26:54.465Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: OpenCode Go usage limit reached (monthly, resets in 23d 14h). To keep going now, turn on Extra Usage or upgra
+22:38:49 harness: timestamp=2026-12-03T07:26:55.221Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: OpenCode Go usage limit reached (monthly, resets in 23d 14h). To keep going now, turn on Extra Usage or upgra
+22:38:49 harness: timestamp=2026-12-03T07:31:19.992Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
+22:38:49 harness: timestamp=2026-12-03T07:31:47.711Z level=ERROR run=2a75caaf message="Failed to drain Session" cause="AI.Error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/c
+22:38:49 harness: timestamp=2026-12-04T01:12:33.842Z level=ERROR run=7dda32e7 message="uncaught exception" cause="Error: EUNKNOWN: unknown error, recv" origin=uncaughtException role=cli
+22:38:49 harness: timestamp=2026-12-04T02:43:49.400Z level=ERROR run=6a498d8d message="Failed to drain Session" cause="EffectDrizzleQueryError: Failed query: select \"id\", \"session_id\", \"type\", \"seq\", \"time_created\", \"time_updat
+22:39:04 lock cleared owner=union2 pid=11400 age=0.1m alive=False
+22:39:08 watchdog start pid=2020 every=15s
+22:39:08 lock cleared owner=quality-sink pid=6572 age=0m alive=False
+22:39:23 lock cleared owner=union2 pid=1944 age=0.1m alive=False
+22:39:23 dup serve-500k-histfix:12084 (1.71 GB) free=5.2 -> kill, keep 5268
+22:39:56 lock cleared owner=quality-sink pid=16596 age=0.2m alive=False
+22:40:11 dup serve-500k:11356 (5.44 GB) free=4.1 -> kill, keep 16920
+22:43:59 dup serve-500k:5388 (3.61 GB) free=6 -> kill, keep 16920
+22:44:16 beat free=8.5 GB procs=1 lock=none kills=3
+22:44:31 dup serve-500k:10648 (7.38 GB) free=0.1 -> kill, keep 16920
+22:45:03 lock cleared owner=persist pid=676 age=0.2m alive=False
+22:45:34 lock cleared owner=persist pid=1216 age=0.2m alive=False
+22:45:49 lock cleared owner=quality500 pid=12568 age=0m alive=False
+22:46:04 lock cleared owner=persist pid=14092 age=0.1m alive=False
+22:46:04 dup serve-500k:10260 (0.03 GB) free=5.5 -> kill, keep 3368
+22:46:21 dup serve-500k:2488 (4.32 GB) free=2.3 -> kill, keep 7464
+22:46:38 lock cleared owner=quality-sink pid=14544 age=0m alive=False
+22:46:53 dup serve-500k:4480 (3.37 GB) free=3.1 -> kill, keep 3412
+22:47:25 lock cleared owner=persist pid=9236 age=0.1m alive=False
+22:48:56 dup mtp-accept:9724 (2.92 GB) free=3.4 -> kill, keep 7612
+22:49:13 dup mtp-accept:14528 (3.02 GB) free=3.3 -> kill, keep 7612
+22:49:30 dup mtp-accept:9316 (2.91 GB) free=3.4 -> kill, keep 7612
+22:49:32 beat free=6.3 GB procs=2 lock=none kills=10
+22:51:03 dup mtp-accept:3660 (2.99 GB) free=3 -> kill, keep 2912
+22:51:50 dup serve-500k:7116 (1.71 GB) free=7.8 -> kill, keep 228
+22:52:22 dup mtp-accept:4408 (1.34 GB) free=4.5 -> kill, keep 228
+22:53:10 dup mtp-accept:8080 (1.39 GB) free=4.5 -> kill, keep 12816
+22:54:42 beat free=5.9 GB procs=1 lock=ctxsweep kills=14
+22:55:43 lock cleared owner=quality-sink pid=3700 age=0.1m alive=False
+22:55:58 dup serve-500k:5240 (1.71 GB) free=0.5 -> kill, keep 16856
+22:56:45 LOWRAM free=1.09 GB -> kill non-owner serve-500k:1416
+22:57:00 dup serve-500k-histfix:16920 (1.71 GB) free=3.5 -> kill, keep 14144
+22:57:17 dup serve-500k:3744 (1.72 GB) free=3.3 -> kill, keep 14144
+22:57:50 dup serve-500k:5288 (1.88 GB) free=0.5 -> kill, keep 2816
+22:57:52 COMMIT 93.3% -> kill non-owner mtp-accept:2776
+22:57:52 COMMIT 93.3% -> kill non-owner serve-500k-histfix:2816
+22:58:23 dup mtp-accept:14756 (1.29 GB) free=3.7 -> kill, keep 16824
+22:58:23 dup serve-500k:8532 (1.72 GB) free=3.7 -> kill, keep 16824
+22:58:40 COMMIT 94.3% -> kill non-owner serve-500k-histfix:16824
+22:58:40 EMERGENCY free=0.55 GB -> kill serve-500k-histfix:16824
+22:59:10 dup mtp-accept:8052 (1.29 GB) free=1.1 -> kill, keep 11008
+22:59:27 COMMIT 93.2% -> kill non-owner serve-500k:11008
+22:59:27 EMERGENCY free=0.57 GB -> kill serve-500k:11008
+22:59:42 dup serve-500k-histfix:17156 (1.71 GB) free=4 -> kill, keep 14868
+22:59:44 beat free=5.7 GB procs=2 lock=none kills=29
+23:00:00 dup serve-500k:5688 (1.72 GB) free=3.8 -> kill, keep 14868
+23:00:17 dup serve-500k-histfix:8660 (1.71 GB) free=3.9 -> kill, keep 15848
+23:00:34 dup serve-500k:14552 (4.97 GB) free=0 -> kill, keep 15848
+23:00:51 dup serve-500k-histfix:16684 (1.71 GB) free=3.4 -> kill, keep 15848
+23:01:08 dup serve-500k:15856 (4.46 GB) free=0.7 -> kill, keep 15848
+23:01:25 dup serve-500k-histfix:16608 (1.71 GB) free=3.4 -> kill, keep 15848
+23:01:42 dup serve-500k:14204 (4.61 GB) free=0.5 -> kill, keep 15848
+23:02:00 dup mtp-accept:15848 (3.11 GB) free=1.6 -> kill, keep 9196
+23:02:00 dup serve-500k-histfix:10092 (1.71 GB) free=1.6 -> kill, keep 9196
+23:02:32 EMERGENCY free=0.31 GB -> kill serve-500k:9196
+23:03:02 dup mtp-accept:5864 (0.99 GB) free=0.4 -> kill, keep 16016
+23:03:19 EMERGENCY free=0.06 GB -> kill serve-500k:16016
+23:03:34 dup serve-500k:16420 (1.72 GB) free=3.4 -> kill, keep 1468
+23:03:51 EMERGENCY free=0.31 GB -> kill serve-500k:1468
+23:04:07 dup serve-500k:5532 (1.72 GB) free=3.4 -> kill, keep 12020
+23:04:24 EMERGENCY free=0.29 GB -> kill serve-500k:12020
+23:04:39 dup serve-500k:6496 (5.6 GB) free=1.1 -> kill, keep 4024
+23:04:56 beat free=9.7 GB procs=1 lock=ab kills=46
+23:05:11 EMERGENCY free=0.32 GB -> kill serve-500k:6856
+23:08:57 dup serve-500k:4608 (5.51 GB) free=6.7 -> kill, keep 16516
+23:09:45 dup mtp-accept:5784 (1.32 GB) free=5.6 -> kill, keep 3844
+23:10:02 beat free=7.1 GB procs=1 lock=ab kills=49
+23:10:17 lock cleared owner=ab pid=2072 age=0.4m alive=False
+23:10:47 lock cleared owner=ab pid=6624 age=0.5m alive=False
+23:11:48 dup serve-500k-histfix:17404 (6.33 GB) free=5 -> kill, keep 4436
+23:12:35 dup serve-500k-histfix:2532 (6.48 GB) free=4.3 -> kill, keep 4436
+23:13:37 dup mtp-accept:4436 (0.91 GB) free=5.9 -> kill, keep 8524
+23:14:25 dup serve-500k-histfix:5552 (0.01 GB) free=10.7 -> kill, keep 16828
+23:15:12 dup mtp-accept:15832 (0.8 GB) free=6 -> kill, keep 10480
+23:15:14 beat free=6.7 GB procs=2 lock=ab kills=54
+23:16:30 dup mtp-accept:13236 (0.81 GB) free=3.6 -> kill, keep 3240
+23:18:02 dup serve-500k-histfix:4008 (6.44 GB) free=4.3 -> kill, keep 5940
+23:18:20 LOWRAM free=1.47 GB -> kill non-owner mtp-accept:5940
+23:20:20 beat free=12.3 GB procs=0 lock=none kills=57
+23:21:52 EMERGENCY free=0.01 GB -> kill mtp-accept:6256
+23:22:22 dup serve-500k-histfix:11944 (6.39 GB) free=5 -> kill, keep 12244
+23:22:40 EMERGENCY free=0.03 GB -> kill mtp-accept:12244
+23:22:56 COMMIT EMERGENCY 96.6% -> kill mtp-accept:14168
+23:22:56 LOWRAM free=1.37 GB -> kill non-owner mtp-accept:14168
+23:24:26 dup mtp-accept:11444 (0.59 GB) free=5.3 -> kill, keep 16444
+23:24:43 dup mtp-accept:13948 (0.81 GB) free=5.2 -> kill, keep 16444
+23:25:01 dup mtp-accept:2864 (0.81 GB) free=5.1 -> kill, keep 16444
+23:25:18 dup mtp-accept:16500 (0.81 GB) free=5.2 -> kill, keep 16444
+23:25:35 beat free=11.6 GB procs=1 lock=none kills=66
+23:26:05 dup serve-500k-histfix:4024 (1.72 GB) free=9.8 -> kill, keep 11588
+23:27:07 dup mtp-accept:11588 (0.81 GB) free=5 -> kill, keep 13940
+23:27:25 dup mtp-accept:8560 (0.81 GB) free=5.1 -> kill, keep 13940
+23:27:42 dup mtp-accept:10252 (0.81 GB) free=4.8 -> kill, keep 13940
+23:27:59 dup mtp-accept:13880 (0.81 GB) free=5.1 -> kill, keep 13940
+23:28:16 dup mtp-accept:1688 (0.81 GB) free=5.4 -> kill, keep 13940
+23:28:33 dup mtp-accept:4960 (0.81 GB) free=5.5 -> kill, keep 13940
+23:28:50 dup mtp-accept:2516 (0.81 GB) free=5.5 -> kill, keep 13940
+23:29:07 dup mtp-accept:8532 (0.81 GB) free=5.5 -> kill, keep 13940
+23:29:25 dup mtp-accept:6660 (0.81 GB) free=5.5 -> kill, keep 13940
+23:29:42 dup mtp-accept:17240 (0.81 GB) free=5.5 -> kill, keep 13940
+23:29:59 dup mtp-accept:10788 (0.81 GB) free=5.4 -> kill, keep 13940
+23:30:16 dup mtp-accept:16284 (0.81 GB) free=5.4 -> kill, keep 13940
+23:30:33 dup mtp-accept:16564 (0.81 GB) free=5.2 -> kill, keep 13940
+23:30:35 beat free=6 GB procs=2 lock=decv kills=80
+23:30:50 dup mtp-accept:2312 (0.81 GB) free=5.4 -> kill, keep 13940
+23:31:07 dup mtp-accept:200 (0.81 GB) free=5.3 -> kill, keep 13940
+23:31:25 dup mtp-accept:3772 (0.81 GB) free=5.4 -> kill, keep 13940
+23:31:42 dup mtp-accept:4120 (0.81 GB) free=5.4 -> kill, keep 13940
+23:31:49 watchdog start pid=7496 every=15s
+23:35:20 lock cleared owner=decv pid=13940 age=3.4m alive=False
+23:35:50 lock cleared owner=ab pid=4076 age=0.4m alive=False
+23:36:51 beat free=5.9 GB procs=0 lock=integrate kills=0
+23:37:21 COMMIT 94.8% -> kill non-owner serve-500k-histfix:5676
+23:37:21 EMERGENCY free=0.02 GB -> kill serve-500k-histfix:5676
+23:37:40 COMMIT 91.2% -> kill non-owner serve-500k-histfix:5676
+23:37:40 LOWRAM free=0.95 GB -> kill non-owner serve-500k-histfix:5676
+23:38:41 lock cleared owner=integrate pid=16516 age=0.6m alive=False
+23:39:12 lock cleared owner=persist pid=16488 age=0.1m alive=False
+23:39:42 COMMIT 95.4% -> kill non-owner serve-500k:17224
+23:39:42 EMERGENCY free=0.03 GB -> kill serve-500k:17224
+23:40:57 lock cleared owner=persist pid=16032 age=0.2m alive=False
+23:41:42 lock cleared owner=integrate pid=17364 age=0.1m alive=False
+23:41:58 beat free=12.6 GB procs=0 lock=none kills=6
+23:43:13 dup serve-500k:16516 (1.71 GB) free=4.4 -> kill, keep 3496
+23:46:01 dup serve-500k:3808 (1.72 GB) free=4.4 -> kill, keep 3816
+23:47:03 lock cleared owner=integrate pid=16944 age=0.1m alive=False
+23:47:04 beat free=12.3 GB procs=0 lock=none kills=8
+23:48:49 dup serve-500k:3940 (1.71 GB) free=4.2 -> kill, keep 2388
+23:50:07 dup serve-500k:8804 (1.71 GB) free=4.2 -> kill, keep 11344
+23:51:55 lock cleared owner=integrate pid=11596 age=0.4m alive=False
+23:52:10 beat free=6.8 GB procs=0 lock=integrate kills=10
+23:57:12 beat free=12.5 GB procs=0 lock=none kills=10
+23:57:42 lock cleared owner=integrate pid=14344 age=0m alive=False
+23:58:27 lock cleared owner=integrate pid=16532 age=0.3m alive=False
+00:02:13 beat free=12.2 GB procs=0 lock=none kills=10
+00:03:29 lock cleared owner=integrate pid=5232 age=0.6m alive=False
+00:03:59 lock cleared owner=integrate pid=5552 age=0.5m alive=False
+00:07:15 beat free=10.5 GB procs=0 lock=none kills=10
+00:09:01 lock cleared owner=integrate pid=7436 age=0.4m alive=False
+00:09:46 lock cleared owner=integrate pid=15736 age=0.1m alive=False
+00:12:17 beat free=10.6 GB procs=0 lock=integrate kills=10
+00:12:47 lock cleared owner=integrate pid=10032 age=0.5m alive=False
+00:13:02 lock cleared owner=integrate pid=1928 age=0.2m alive=False
+00:15:18 lock cleared owner=integrate pid=13544 age=0.5m alive=False
+00:16:33 lock cleared owner=integrate pid=15280 age=0.5m alive=False
+00:17:04 lock cleared owner=integrate pid=12156 age=0.4m alive=False
+00:17:19 beat free=7 GB procs=0 lock=integrate kills=10
+00:17:34 lock cleared owner=integrate pid=7752 age=0.4m alive=False
+00:18:04 lock cleared owner=integrate pid=16380 age=0.4m alive=False
+00:18:34 lock cleared owner=integrate pid=2940 age=0.3m alive=False
+00:20:50 lock cleared owner=integrate pid=11680 age=0m alive=False
+00:22:20 beat free=6.8 GB procs=0 lock=integrate kills=10
+00:25:21 lock cleared owner=integrate pid=7120 age=3.6m alive=False
+00:27:22 beat free=12.3 GB procs=0 lock=none kills=10
+00:27:52 lock cleared owner=integrate pid=13948 age=0.2m alive=False
+00:28:37 lock cleared owner=integrate pid=1428 age=0.2m alive=False
+00:30:53 EMERGENCY free=0.28 GB -> kill serve-500k-histfix:17228
+00:31:53 COMMIT EMERGENCY 98.6% -> kill serve-500k-histfix:4484
+00:31:53 EMERGENCY free=0.06 GB -> kill serve-500k-histfix:4484
+00:32:24 beat free=8 GB procs=0 lock=none kills=13
+00:32:54 COMMIT EMERGENCY 98.8% -> kill serve-500k-histfix:9220
+00:32:54 EMERGENCY free=0.36 GB -> kill serve-500k-histfix:9220
+00:33:10 COMMIT EMERGENCY 98.5% -> kill serve-500k-histfix:9220
+00:33:10 EMERGENCY free=0.05 GB -> kill serve-500k-histfix:9220
+00:33:26 COMMIT EMERGENCY 98.6% -> kill serve-500k-histfix:9220
+00:33:26 EMERGENCY free=0.05 GB -> kill serve-500k-histfix:9220
+00:36:59 lock cleared owner=integrate pid=10128 age=0.2m alive=False
+00:37:29 beat free=7.2 GB procs=0 lock=none kills=19
+00:39:29 lock cleared owner=integrate pid=9636 age=0.2m alive=False
+00:41:45 lock cleared owner=integrate pid=8896 age=0.1m alive=False
+00:42:30 beat free=7 GB procs=0 lock=none kills=19
+00:43:46 lock cleared owner=integrate pid=15208 age=0.2m alive=False
+00:44:31 COMMIT 95.4% -> kill non-owner serve-500k-histfix:5232
+00:44:31 EMERGENCY free=0.31 GB -> kill serve-500k-histfix:5232
+00:55:28 watchdog start pid=11428 every=15s
+00:55:28 lock cleared owner=integrate pid=14676 age=0.1m alive=False
+00:56:14 lock cleared owner=integrate pid=2656 age=0.2m alive=False
+00:57:14 lock cleared owner=integrate pid=13304 age=0.2m alive=False
+00:59:30 lock cleared owner=quality500 pid=15192 age=0m alive=False
+01:00:30 beat free=5 GB procs=0 lock=none kills=0
+01:01:16 COMMIT 87.3% -> kill non-owner serve-500k:10188
+01:01:16 EMERGENCY free=0.26 GB -> kill serve-500k:10188
+01:03:01 COMMIT EMERGENCY 94.5% -> kill serve-500k:7572
+01:03:01 EMERGENCY free=0.51 GB -> kill serve-500k:7572
+01:03:47 COMMIT EMERGENCY 94.2% -> kill serve-500k:9780
+01:03:47 EMERGENCY free=0 GB -> kill serve-500k:9780
+01:04:05 COMMIT EMERGENCY 94% -> kill serve-500k:9780
+01:04:05 EMERGENCY free=0.01 GB -> kill serve-500k:9780
+01:04:24 COMMIT EMERGENCY 92.3% -> kill serve-500k:9780
+01:04:25 EMERGENCY free=0.07 GB -> kill serve-500k:9780
+01:04:35 watchdog error: Exception of type 'System.OutOfMemoryException' was thrown.
+01:04:53 COMMIT 92% -> kill non-owner serve-500k:9780
+01:04:54 EMERGENCY free=0.02 GB -> kill serve-500k:9780
+01:05:33 harness: timestamp=2026-12-04T06:05:10.056Z level=ERROR run=6f9f6951 message="Failed to fetch models.dev" cause="Cause([Fail(HttpClientError: Transport error (GET https://models.opencode.ai/experimental/v2.0/api.json?type=chat,de
+01:05:35 beat free=0 GB procs=1 lock=none kills=12
+01:05:52 COMMIT EMERGENCY 92.4% -> kill serve-500k:9780
+01:05:53 EMERGENCY free=0.02 GB -> kill serve-500k:9780
+01:06:09 COMMIT EMERGENCY 92.2% -> kill serve-500k:9780
+01:06:09 EMERGENCY free=0.04 GB -> kill serve-500k:9780
+01:06:26 COMMIT EMERGENCY 92% -> kill serve-500k:9780
+01:06:26 EMERGENCY free=0.04 GB -> kill serve-500k:9780
+01:06:43 COMMIT 91.9% -> kill non-owner serve-500k:9780
+01:06:43 EMERGENCY free=0.07 GB -> kill serve-500k:9780
+01:06:59 COMMIT 91.8% -> kill non-owner serve-500k:9780
+01:06:59 EMERGENCY free=0.06 GB -> kill serve-500k:9780
+01:07:18 COMMIT 90.3% -> kill non-owner serve-500k:9780
+01:07:18 EMERGENCY free=0.46 GB -> kill serve-500k:9780
+01:07:48 LOWRAM free=1.38 GB -> kill non-owner serve-500k:13076
+01:10:04 lock cleared owner=quality500 pid=5956 age=0m alive=False
+01:10:49 beat free=4.9 GB procs=1 lock=none kills=25
+01:11:04 lock cleared owner=quality500 pid=12700 age=0.1m alive=False
+01:15:51 beat free=3.8 GB procs=0 lock=none kills=25
+01:16:06 COMMIT EMERGENCY 92.3% -> kill serve-500k-histfix:13344
+01:16:06 EMERGENCY free=0.13 GB -> kill serve-500k-histfix:13344
+01:17:07 COMMIT EMERGENCY 98.4% -> kill serve-500k-histfix:15492
+01:17:07 EMERGENCY free=0.03 GB -> kill serve-500k-histfix:15492
+01:17:52 lock cleared owner=quality500 pid=14676 age=0.1m alive=False
+01:18:52 COMMIT 85.3% -> kill non-owner serve-500k-histfix:12884
+01:18:52 LOWRAM free=1.48 GB -> kill non-owner serve-500k-histfix:12884
+01:19:53 EMERGENCY free=0.06 GB -> kill serve-500k-histfix:15800
+01:20:38 LOWRAM free=1.5 GB -> kill non-owner serve-500k-histfix:7016
+01:20:53 beat free=3 GB procs=0 lock=none kills=33
+01:21:24 COMMIT 85.6% -> kill non-owner serve-500k-histfix:14884
+01:21:24 LOWRAM free=1.09 GB -> kill non-owner serve-500k-histfix:14884
+01:22:09 COMMIT 89.2% -> kill non-owner serve-500k-histfix:14104
+01:22:09 LOWRAM free=0.71 GB -> kill non-owner serve-500k-histfix:14104
+01:23:55 COMMIT 86.9% -> kill non-owner serve-500k-histfix:11516
+01:23:55 LOWRAM free=1.13 GB -> kill non-owner serve-500k-histfix:11516
+01:24:40 COMMIT 88.6% -> kill non-owner serve-500k-histfix:14960
+01:25:55 beat free=10.7 GB procs=0 lock=none kills=40
+01:27:26 lock cleared owner=quality500 pid=13364 age=0m alive=False
+01:30:57 beat free=11 GB procs=0 lock=none kills=40
+01:33:43 lock cleared owner=quality500 pid=12884 age=0.2m alive=False
+01:35:59 beat free=11.4 GB procs=0 lock=none kills=40
+01:37:45 lock cleared owner=wall pid=5236 age=0m alive=False
+01:38:00 lock cleared owner=quality500 pid=15700 age=0.2m alive=False
+01:40:16 lock cleared owner=wall pid=14804 age=0.2m alive=False
+01:41:01 lock cleared owner=wall pid=13024 age=0.1m alive=False
+01:41:01 beat free=5.6 GB procs=1 lock=none kills=40
+01:46:03 lock cleared owner=wall pid=3720 age=0m alive=False
+01:46:03 beat free=10.6 GB procs=1 lock=none kills=40
+01:47:03 lock cleared owner=quality500 pid=7128 age=0.2m alive=False
+01:51:05 beat free=4 GB procs=0 lock=none kills=40
+01:55:52 lock cleared owner=quality500 pid=10768 age=0.1m alive=False
+01:56:07 beat free=5.2 GB procs=0 lock=none kills=40
+02:01:09 lock cleared owner=wall pid=916 age=0.1m alive=False
+02:01:09 beat free=3.4 GB procs=1 lock=none kills=40
+02:01:24 EMERGENCY free=0.23 GB -> kill ffn-r4-bench:6416
+02:06:10 beat free=11.6 GB procs=0 lock=none kills=41
+02:11:12 beat free=11.3 GB procs=0 lock=none kills=41

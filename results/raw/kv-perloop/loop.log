@@ -1,0 +1,9 @@
+qdump 3863 tokens, sample 256 (fit 128 / eval 128), layers [5, 11, 17, 11, 17, 11, 17, 23]
+L11: K/V (8, 16384, 128), K rms 2.004 V rms 1.002
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\scripts\kv-perloop-probe.py", line 409, in <module>
+    stage_loop()
+  File "C:\Users\kiash\inkling-500k\scripts\kv-perloop-probe.py", line 291, in stage_loop
+    w[:, kv * 3:kv * 3 + 3, :] = ww
+    ~^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: could not broadcast input array from shape (384,16384) into shape (128,3,16384)

@@ -9,7 +9,11 @@
 param(
     [int]$Tries = 3,
     [int]$Decode = 128,
-    [switch]$Fit128
+    [switch]$Fit128,
+    [string]$BankGb = '',
+    [int]$Tail = 0,
+    [switch]$Share,
+    [switch]$No16
 )
 $ErrorActionPreference = 'Stop'
 $Root = 'C:\Users\kiash\inkling-500k'
@@ -21,12 +25,15 @@ $names = @('serve-500k', 'prefill-chain', 'prefill-chunk', 'prefill-gemm', 'pref
     'attn-match', 'attn-refine', 'attn-readsel', 'attn-select2', 'attn-ports', 'attn-wht', 'graph48', 'vk-bench')
 function Peers { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $names -contains $_.ProcessName }) }
 function FreeGb { [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 2) }
+function FreeVirtGb { [math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB, 2) }
 function Log($m) { $l = "$(Get-Date -Format o) $m"; Add-Content -Path $Summary -Value $l; Write-Host $l }
 
-function Wait-Quiet([int]$need = 60) {
+function Wait-Quiet([int]$need = 30) {
+    # Gate on commit (the allocator that failed at 234 MB) and on a floor of
+    # physical RAM; page cache is reclaimable and does not block the mapping.
     $stable = 0
     while ($stable -lt $need) {
-        if ((Peers).Count -eq 0 -and (FreeGb) -ge 5.0) { $stable += 5 } else { $stable = 0 }
+        if ((Peers).Count -eq 0 -and (FreeGb) -ge 3.0 -and (FreeVirtGb) -ge 4.0) { $stable += 5 } else { $stable = 0 }
         Start-Sleep -Seconds 5
     }
 }
@@ -43,11 +50,15 @@ if ($Fit128) {
         @{ name = 'ctx32k-c7-fit';  ctx = 32768;  tag = 'c7'; bank = '3.5'; tail = 18 }
     )
 }
+if ($No16) { $arms = @($arms | Where-Object { $_.name -ne 'ctx16k-q16d3' }) }
+if ($Share) { foreach ($a in $arms) { $a.name = $a.name + '-share' } }
 
 foreach ($a in $arms) {
     for ($try = 1; $try -le $Tries; $try++) {
         Log "arm $($a.name) try ${try}: waiting for idle card and >=5 GB free RAM (now $(FreeGb) GB)"
-        Wait-Quiet 60
+        if (-not $Share) { Wait-Quiet 60 }
+        if ($BankGb) { $a.bank = $BankGb }
+        if ($Tail -gt 0) { $a.tail = $Tail }
         if ($a.bank) { $env:INKLING_BANK_GB = $a.bank } else { Remove-Item Env:INKLING_BANK_GB -ErrorAction SilentlyContinue }
         if ($a.tail -gt 0) { $env:INKLING_TAIL_SLOTS = "$($a.tail)" } else { Remove-Item Env:INKLING_TAIL_SLOTS -ErrorAction SilentlyContinue }
         $argv = @(
@@ -79,7 +90,9 @@ foreach ($a in $arms) {
         $alloc = (Select-String -Path (Join-Path $Raw "$($a.name).log") -Pattern "total setup" | Select-Object -Last 1).Line
         $speed = (Select-String -Path (Join-Path $Raw "$($a.name).log") -Pattern "answer $Decode tok" | Select-Object -Last 1).Line
         Log "arm $($a.name) exit=$($mp.ExitCode) wall=${sec}s contaminated=$c | $speed | $alloc"
-        if ($mp.ExitCode -eq 0 -and -not $cont.Count) { break }
+        # QA is deterministic under contention; a contaminated run is kept and
+        # flagged (its speed is not a datum). Only an allocation failure retries.
+        if ($mp.ExitCode -eq 0) { break }
         Log "arm $($a.name) rejected (exit $($mp.ExitCode), contaminated=$c); next try"
         Start-Sleep -Seconds 30
     }

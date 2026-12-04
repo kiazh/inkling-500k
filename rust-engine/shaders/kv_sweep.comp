@@ -1,0 +1,50 @@
+#version 450
+//
+// kv_sweep.comp -- the KV read pattern: 80 B per key (5 aligned uvec4), one
+// thread per key, no decode. Same cell size and stride as the engine's q4 KV
+// (8 kv heads x 500,114 keys x 80 B = 320 MB per tensor), so the rate is the
+// KV path's rate for this session rather than a borrowed one.
+//
+// Bindings: 0 W (uvec4), 1 Y (one float per workgroup). Push: n_cells.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uvec4 w[]; };
+layout(binding = 1) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_cells;
+    uint pad0;
+    uint pad1;
+    uint pad2;
+} p;
+
+shared float red[WG_THREADS];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint cell = gl_WorkGroupID.x * uint(WG_THREADS) + tid;
+    float acc = 0.0;
+    if (cell < p.n_cells) {
+        uint base = cell * 5u;
+        uint s = 0u;
+        for (uint i = 0u; i < 5u; ++i) {
+            uvec4 v = w[base + i];
+            s += v.x ^ v.y ^ v.z ^ v.w;
+        }
+        acc = float(s) * 1e-9;
+    }
+    red[tid] = acc;
+    barrier();
+    if (tid == 0u) {
+        float s = 0.0;
+        for (uint k = 0u; k < uint(WG_THREADS); ++k) {
+            s += red[k];
+        }
+        y[gl_WorkGroupID.x] = s;
+    }
+}

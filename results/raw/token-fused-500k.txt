@@ -1,0 +1,18 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500114, decode 64, sampler: greedy (temp 0)
+- fast attention: not checked
+
+## q_author — Who wrote War and Peace?
+
+```
+The user asks who War War and Peace is by. The user provided War War and Peace by Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo Leo
+```
+
+- question 23 tokens, answer 64; TTFT 1870 ms
+- decode 4.70 s = 13.41 tok/s; p50 71 ms, p95 75 ms
+- cache: hits 32357, misses 1051, evictions 429, cold 2551.27 MB (28.99 MB/tok)
+- KV +0.22 MB, end pos 500082; allocated 13.12 GB
+

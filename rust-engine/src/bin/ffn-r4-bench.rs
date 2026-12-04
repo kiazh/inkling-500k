@@ -880,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") && !has(&args, "--wall") && !has(&args, "--pattern") && !has(&args, "--heat") && !has(&args, "--kv") && !has(&args, "--size") && !has(&args, "--dma") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -1989,6 +1989,7 @@ fn main() -> Result<()> {
             let mut v: Vec<f64> = (0..n_series as usize)
                 .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
                 .collect();
+            let raw = v.clone();
             v.sort_by(|a, b| a.partial_cmp(b).unwrap());
             let med = v[v.len() / 2];
             println!(
@@ -2002,6 +2003,11 @@ fn main() -> Result<()> {
             let yv = bytes_to_f32(&gpu.download(&yb, (n_tasks / 128) as u64 * 4)?);
             let tot: f64 = yv.iter().map(|v| *v as f64).sum();
             println!("    integrity sum {tot:.6e}");
+            println!(
+                "    first5 {:?}  last5 {:?}",
+                raw.iter().take(5).map(|x| format!("{x:.3}")).collect::<Vec<_>>(),
+                raw.iter().skip(raw.len() - 5).map(|x| format!("{x:.3}")).collect::<Vec<_>>()
+            );
             let _ = p;
             Ok(bytes / (med * 1e6))
         };
@@ -2020,6 +2026,267 @@ fn main() -> Result<()> {
             "  pattern gate: best {best:.1} GB/s -> {} (>= 250 means gather locality)",
             if best >= 250.0 { "PATTERN-BOUND" } else { "NOT the pattern" }
         );
+        return Ok(());
+    }
+
+    // ---- thermal / power probe (docs/ffn-r4.md 24): sustained heat and the KV
+    // control in the same session.
+    if has(&args, "--heat") {
+        let secs = fv(&args, "--heat", 300.0);
+        println!();
+        println!("== heat: contiguous 68 B read for {secs:.0} s, no idle");
+        let bpe: u32 = 20736;
+        let n_tasks = bpe * n_exp;
+        let identity: Vec<u32> = (0..n_exp).collect();
+        let slot_dense: Vec<u32> = (0..n_exp).map(|e| e * bpe).collect();
+        let ord_b = gpu.create_buffer(512 * 4, usage, false)?;
+        let slot_b = gpu.create_buffer(512 * 4, usage, false)?;
+        gpu.upload(&ord_b, bytemuck::cast_slice(&identity))?;
+        gpu.upload(&slot_b, bytemuck::cast_slice(&slot_dense))?;
+        let yb = gpu.create_buffer(4096 * 4 * 8, usage, false)?;
+        let spv_path = spv_dir.join("bank_gather.spv");
+        compile_defs(
+            &glslc,
+            &PathBuf::from(r"shaders\bank_gather.comp"),
+            &spv_path,
+            &["-DWG_THREADS=128".to_string()],
+            false,
+        )?;
+        let code = std::fs::read(&spv_path)?;
+        let p = gpu.pipe(&code, 4, 16)?;
+        gpu.bind(&p, &[&w68, &ord_b, &slot_b, &yb]);
+        let push = R4Push { n_rows: n_tasks, rows_per_expert: bpe, r_stride: 0, n_exp };
+        let pb = bytemuck::bytes_of(&push);
+        let grid = ((n_tasks + 127) / 128, 1, 1);
+        let bytes = bytes68 as f64;
+
+        let t0 = Instant::now();
+        let mut win_t = 0.0f64;
+        let mut win_n = 0u32;
+        let mut next_print = 0.0f64;
+        while t0.elapsed().as_secs_f64() < secs {
+            let tb = Instant::now();
+            gpu.run(|cmd| {
+                for _ in 0..1000 {
+                    gpu.dispatch(cmd, &p, pb, grid);
+                    gpu.barrier(cmd);
+                }
+            })?;
+            let dt = tb.elapsed().as_secs_f64();
+            win_t += dt;
+            win_n += 1000;
+            let t = t0.elapsed().as_secs_f64();
+            if t >= next_print {
+                println!(
+                    "  t={:6.1} s  last {:.1} s: {:6.1} GB/s  (cumulative {:.1})",
+                    t,
+                    win_t,
+                    win_n as f64 * bytes / (win_t * 1e6),
+                    win_n as f64 * bytes / (t * 1e6)
+                );
+                next_print += 10.0;
+                win_t = 0.0;
+                win_n = 0;
+            }
+        }
+        return Ok(());
+    }
+
+    if has(&args, "--kv") {
+        println!();
+        println!("== kv control: 80 B cells, one thread per key, series");
+        let kv_mb = av(&args, "--kv-mb", 640) as u64; // 8 kv * 500,114 keys * 80 B
+        let kv_bytes = kv_mb << 20;
+        let n_cells = (kv_bytes / 80) as u32;
+        let kvb = gpu.create_buffer(kv_bytes, usage, false)?;
+        // populate so the reads are real; a cheap pattern is enough
+        let mut pat = vec![0u32; (16 << 20) / 4];
+        let mut st = 0x51ED_2701u32;
+        for v in pat.iter_mut() {
+            st ^= st << 13;
+            st ^= st >> 17;
+            st ^= st << 5;
+            *v = st;
+        }
+        let mut off = 0u64;
+        while off < kv_bytes {
+            let n = (((kv_bytes - off) as usize).min(pat.len() * 4)) & !3;
+            gpu.upload_range(&kvb, off, bytemuck::cast_slice(&pat[..n / 4]))?;
+            off += n as u64;
+        }
+        println!("kv buffer {:.1} MB ({} cells of 80 B) populated", kv_bytes as f64 / 1e6, n_cells);
+        let yk = gpu.create_buffer(4096 * 4 * 8, usage, false)?;
+        let spv_path = spv_dir.join("kv_sweep.spv");
+        compile_defs(
+            &glslc,
+            &PathBuf::from(r"shaders\kv_sweep.comp"),
+            &spv_path,
+            &["-DWG_THREADS=128".to_string()],
+            false,
+        )?;
+        let code = std::fs::read(&spv_path)?;
+        let p = gpu.pipe(&code, 2, 16)?;
+        gpu.bind(&p, &[&kvb, &yk]);
+        let push = R4Push { n_rows: n_cells, rows_per_expert: 0, r_stride: 0, n_exp };
+        let pb = bytemuck::bytes_of(&push);
+        let grid = ((n_cells + 127) / 128, 1, 1);
+        gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, grid))?;
+        let n_series = av(&args, "--series", 300).min(1023);
+        gpu.run(|cmd| {
+            gpu.ts_reset(cmd);
+            gpu.ts_write(cmd, 0);
+            for i in 0..n_series {
+                gpu.dispatch(cmd, &p, pb, grid);
+                gpu.barrier(cmd);
+                gpu.ts_write(cmd, i + 1);
+            }
+        })?;
+        let ts = gpu.ts_read(n_series + 1)?;
+        let mut v: Vec<f64> = (0..n_series as usize)
+            .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
+            .collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let med = v[v.len() / 2];
+        println!(
+            "  kv 80 B cells: median {med:.3} ms = {:.1} GB/s  [p10 {:.1}, p90 {:.1}]",
+            kv_bytes as f64 / (med * 1e6),
+            kv_bytes as f64 / (v[v.len() / 10] * 1e6),
+            kv_bytes as f64 / (v[v.len() * 9 / 10] * 1e6)
+        );
+        let yv = bytes_to_f32(&gpu.download(&yk, (n_cells / 128) as u64 * 4)?);
+        let tot: f64 = yv.iter().map(|x| *x as f64).sum();
+        println!("  integrity sum {tot:.6e}");
+        return Ok(());
+    }
+
+    // ---- addendum: size curve and DMA vs compute (docs/ffn-r4.md 24.3-24.4)
+    if has(&args, "--size") {
+        println!();
+        println!("== size curve: contiguous 68 B read, same kernel, 1000 dispatches each");
+        let max_mb = av(&args, "--size-max-mb", 3900) as u64;
+        let max_bytes = max_mb << 20;
+        let big = match gpu.create_buffer(max_bytes, usage, false) {
+            Ok(b) => b,
+            Err(e) => {
+                println!("allocation of {max_mb} MB failed: {e}");
+                return Ok(());
+            }
+        };
+        // fill once so the reads are real; fill_zero is the store path
+        let n_fill = (max_bytes / 4) as u32;
+        let fpush: u32 = n_fill;
+        let fgrid = ((n_fill + 63) / 64, 1, 1);
+        gpu.bind(&p_fill, &[&big]);
+        let t0 = Instant::now();
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_fill, bytemuck::bytes_of(&fpush), fgrid))?;
+        println!("filled {max_mb} MB in {:.1} s ({:.0} GB/s stores)", t0.elapsed().as_secs_f64(),
+            max_bytes as f64 / t0.elapsed().as_secs_f64() / 1e9);
+
+        let identity: Vec<u32> = (0..n_exp).collect();
+        let ord_b = gpu.create_buffer(512 * 4, usage, false)?;
+        gpu.upload(&ord_b, bytemuck::cast_slice(&identity))?;
+        let slot_b = gpu.create_buffer(512 * 4, usage, false)?;
+        let yb = gpu.create_buffer(4096 * 4 * 8, usage, false)?;
+        let spv_path = spv_dir.join("bank_gather.spv");
+        compile_defs(&glslc, &PathBuf::from(r"shaders\bank_gather.comp"), &spv_path,
+            &["-DWG_THREADS=128".to_string()], false)?;
+        let code = std::fs::read(&spv_path)?;
+        println!("{:>8} {:>10} {:>9} {:>10}", "MB", "blocks", "median ms", "GB/s");
+        let mut curve: Vec<(u64, f64)> = Vec::new();
+        for mb in [64u64, 180, 512, 2048, max_mb] {
+            if mb > max_mb {
+                continue;
+            }
+            let bytes = mb << 20;
+            let nb = (bytes / 68) as u32; // one block per thread
+            // slot table: identity over blocks-per-expert so slot[e]=e*bpe covers
+            // only the first 128*bpe blocks; instead read a flat window
+            let slot_flat: Vec<u32> = (0..n_exp).map(|e| e * (nb / n_exp)).collect();
+            gpu.upload(&slot_b, bytemuck::cast_slice(&slot_flat))?;
+            let p = gpu.pipe(&code, 4, 16)?;
+            gpu.bind(&p, &[&big, &ord_b, &slot_b, &yb]);
+            let push = R4Push { n_rows: nb, rows_per_expert: nb / n_exp, r_stride: 0, n_exp };
+            let pb = bytemuck::bytes_of(&push);
+            let grid = ((nb + 127) / 128, 1, 1);
+            gpu.run(|cmd| gpu.dispatch(cmd, &p, pb, grid))?;
+            let n_series = av(&args, "--series", 200).min(1023);
+            gpu.run(|cmd| {
+                gpu.ts_reset(cmd);
+                gpu.ts_write(cmd, 0);
+                for i in 0..n_series {
+                    gpu.dispatch(cmd, &p, pb, grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, i + 1);
+                }
+            })?;
+            let ts = gpu.ts_read(n_series + 1)?;
+            let mut v: Vec<f64> = (0..n_series as usize)
+                .map(|i| gpu.ts_ms(ts[i + 1].saturating_sub(ts[i])))
+                .collect();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = v[v.len() / 2];
+            let gb = bytes as f64 / (med * 1e6);
+            println!("{:>8} {:>10} {:>9.3} {:>10.1}", mb, nb, med, gb);
+            curve.push((mb, gb));
+        }
+        if let (Some(a), Some(b)) = (curve.first(), curve.last()) {
+            println!("  curve: {:.1} GB/s at {} MB -> {:.1} GB/s at {} MB ({:+.1}%)",
+                a.1, a.0, b.1, b.0, (b.1 / a.1 - 1.0) * 100.0);
+        }
+        let _ = p_fill;
+        return Ok(());
+    }
+
+    if has(&args, "--dma") {
+        println!();
+        println!("== dma vs compute: vkCmdCopyBuffer, same bytes");
+        let dst180 = gpu.create_buffer(bytes68 + 64, usage, false)?;
+        let mut reps = 20u32;
+        gpu.run(|cmd| {
+            for _ in 0..reps {
+                gpu.cmd_copy(cmd, &w68, 0, &dst180, 0, bytes68);
+            }
+        })?;
+        let t = Instant::now();
+        gpu.run(|cmd| {
+            for _ in 0..reps {
+                gpu.cmd_copy(cmd, &w68, 0, &dst180, 0, bytes68);
+            }
+        })?;
+        let ms = t.elapsed().as_secs_f64() * 1e3 / reps as f64;
+        println!(
+            "  180.49 MB copy: {ms:.3} ms = {:.1} GB/s moved (read+write traffic {:.0} GB/s)",
+            bytes68 as f64 / (ms * 1e6),
+            2.0 * bytes68 as f64 / (ms * 1e6)
+        );
+        // 2 GB copy
+        let two_gb = 2u64 << 30;
+        let src2 = gpu.create_buffer(two_gb, usage, false)?;
+        let dst2 = gpu.create_buffer(two_gb, usage, false)?;
+        let n2 = (two_gb / 4) as u32;
+        let fpush2: u32 = n2;
+        let fgrid2 = ((n2 + 63) / 64, 1, 1);
+        gpu.bind(&p_fill, &[&src2]);
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_fill, bytemuck::bytes_of(&fpush2), fgrid2))?;
+        reps = 3;
+        gpu.run(|cmd| {
+            for _ in 0..reps {
+                gpu.cmd_copy(cmd, &src2, 0, &dst2, 0, two_gb);
+            }
+        })?;
+        let t = Instant::now();
+        gpu.run(|cmd| {
+            for _ in 0..reps {
+                gpu.cmd_copy(cmd, &src2, 0, &dst2, 0, two_gb);
+            }
+        })?;
+        let ms2 = t.elapsed().as_secs_f64() * 1e3 / reps as f64;
+        println!(
+            "  2.00 GB copy: {ms2:.3} ms = {:.1} GB/s moved (read+write traffic {:.0} GB/s)",
+            two_gb as f64 / (ms2 * 1e6),
+            2.0 * two_gb as f64 / (ms2 * 1e6)
+        );
+        let _ = &p_fill;
         return Ok(());
     }
 

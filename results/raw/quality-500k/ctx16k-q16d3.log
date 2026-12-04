@@ -1,0 +1,5 @@
+KV basis: 0 (none, default q4)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 16384, max_keys 16583, decode 128 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens

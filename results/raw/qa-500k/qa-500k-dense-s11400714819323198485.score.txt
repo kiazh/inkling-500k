@@ -1,0 +1,13 @@
+﻿id    category       result details
+n01   named-action   PASS   
+n02   named-action   PASS   
+n03   named-action   PASS   
+p01   place          FAIL   missing sokolniki
+p02   place          FAIL   missing povarskaya; forbidden otradnoe
+p03   place          FAIL   forbidden bald hills
+num01 numeric        FAIL   missing 12; numbers 5, 4
+num02 numeric        PASS   numbers 16, 16, 16
+r01   relationship   FAIL   missing vera
+s01   summary        FAIL   missing austerlitz, standard|flag|banner|colors|colours, wound|wounded|wounds|wounding|hit|fell|falling|bleeding|struck|strike|injured|injury, sky|heavens, napoleon|bonaparte
+
+score: 4/10  gate: 10  FAIL

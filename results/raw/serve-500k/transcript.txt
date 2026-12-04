@@ -1,18 +1,56 @@
 # serve-500k transcript — 4 GiB GPU expert bank
 
 - model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
-- checkpoint: `..\results\raw\prefill-chain` tag `c30`, document 64 tokens
-- max_keys 127, decode 2, sampler: temp 0.6 top_p 1 (sampled)
+- checkpoint: `..\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500317, decode 256, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
 - fast attention: not checked
 
-## france — What is the capital of France? Answer in one word.
+## q_author — Who wrote War and Peace?
 
 ```
-The user
+The user asks who War and Peace is who wrote. Need answer based on BOOK NINE chapter I: Leo Tolstoi, Prince BolBolkonski Princess Mary? The book War and peace by Leo Tolstoi. But the user's prompt includes entireWar CHAPTER XXVIII
+
+Prince Andrew was to leave next evening... (from Chapter XXVIII) and asks who wrote War and Peace. Need answer probably "Leo Tolstoy / TolTol tolTol Tolstoi Prince BolBolkonski Princess Mary? The book War and peace by Leo Tolstoi, but the user's prompt includes entire CHAPTER XXVIII
+
+Prince Andrew was to leave next evening... (from Chapter XXCHAPTER VIII:the Old prince on a cold November morning." Need answer who wrote it. We have context from chapter I of War and Peace; Leo Tolstoy Prince BolBolBolkonski Princess Mary? The book by Tolstoi, not Prince Bolbolkonski.
+
+Need be careful: User asks "Who wrote War and warCHAPTER XXVIII
+Prince Andrew was to leave next evening ..." It may be a test for entity extraction from War CHAPTER I-XXXIX (War and Peace). They ask who wrote it? Leo Tolstoy Tolstoi, Prince BolBolkon
 ```
 
-- question 29 tokens, answer 2; TTFT 1463 ms
-- decode 0.05 s = 18.81 tok/s; p50 42 ms, p95 42 ms
-- cache: hits 11108, misses 796, evictions 133, cold 1929.94 MB (60.31 MB/tok)
-- KV +0.08 MB, end pos 95; allocated 10.73 GB
+- question 23 tokens, answer 256; TTFT 1709 ms
+- decode 22.20 s = 11.49 tok/s; p50 77 ms, p95 80 ms
+- cache: hits 101943, misses 5193, evictions 4569, cold 12343.97 MB (44.09 MB/tok)
+- KV +0.71 MB, end pos 500274; allocated 13.12 GB
+
+## q_natasha — Which character marries Natasha Rostova at the end of the novel?
+
+```
+The user is asking which character Natasha Rostova'Andrew BolBol Andrew bolbol bolboldbolt says: "her sister Princess MaryPrincess Mary in the ending of the novel... Wait—the story ends with a second epilogue and chapter. Let me recall: The novel War and Peace has two parts (1805-1812 war, then 1813/Chapters). Natasha Rostova is Prince AndrewBol Bol bolbol Bolbolus? No, I need to be careful here.
+
+In Leo LeoLeo's "War and Peace" (1809/10 Princess MaryPrincess Mary Prin... no wait the ending: The novel War war — 1812
+CHAPTER - chapter XXXI—I don't have it. Natasha Rostova is the sister of Prince BolBol bolbol Bolbolus AndrewBol bolbolt, who loves her and will presumably be married to her at end? Let me recall the plot summaryWar. The novel War war:
+
+- Princess MaryPrincess Mary (old old prince's daughter) Prinmary princessMaryPrinMary in early chapters, then Prince VasVasvas vas BolBol bol Bolbol bolболbolus AndrewAndrewBolbolBolt boldbolt.
+```
+
+- question 34 tokens, answer 256; TTFT 2428 ms
+- decode 21.71 s = 11.75 tok/s; p50 75 ms, p95 78 ms
+- cache: hits 106795, misses 4565, evictions 4565, cold 10716.61 MB (36.83 MB/tok)
+- KV +0.74 MB, end pos 500285; allocated 13.12 GB
+
+## q_summary — Summarize the central events of the novel.
+
+```
+The user asks to summarize the central events of the novel War and 1812: Russia1808/1805 war with Bonaparte; character development for Pierre Besouhof (Pierre Bezukhov?), Prince VasVas Kuragin's son HipAnatole Anatole BolBol BolbolBol bolbol bolbolt... The user likely wants a detailed summary of the novel War and Peace. I need to be careful: Leo Tolstoy's war and peace is1812-1808/7. Need summarize central events in detail, main characters, themes)
+
+Need produce final answer only after thinking. Must ensure factual accuracy from chapter summaries provided by user? They gave summary of book one? The prompt saysSummarize the central events of the novel War and Peace Leo Tolstoy: 1808/1812 war with BonNapoleon etc. Need cover main plot, major characters, themes)
+
+Need be careful not to invent too much beyond chapters. Use provided summaries maybe from user's message (the long text isWar Chapter I-XXII? It includes many details). We can summarize central events: Anna Scherer reception; VasVas KuraginK Kuragin HipHip HipBol Bolbol bolbolt... The novel
+```
+
+- question 26 tokens, answer 256; TTFT 1865 ms
+- decode 21.94 s = 11.62 tok/s; p50 75 ms, p95 79 ms
+- cache: hits 103551, misses 4737, evictions 4737, cold 11247.79 MB (39.74 MB/tok)
+- KV +0.72 MB, end pos 500277; allocated 13.12 GB
 

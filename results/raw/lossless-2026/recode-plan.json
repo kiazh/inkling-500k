@@ -1,0 +1,41 @@
+{
+ "baseline_gb_per_token": 2.811,
+ "classes": {
+  "loop_ctrl_f32_to_f16": {
+   "unique_bytes": 113246208,
+   "visits": 3,
+   "elems": 28311552,
+   "f16_exact_elems": 28306490,
+   "exception_elems": 5062,
+   "exception_bytes": 40496,
+   "exception_max_abs": 7.599592208862305e-06,
+   "all_exceptions_subnormal": true,
+   "before_gb": 0.339738624,
+   "after_gb": 0.1699908,
+   "leave_f32_bytes": 442368,
+   "saved_gb": 0.169747824,
+   "saved_ms": 1.2073102702702703,
+   "saved_pct_of_weights": 6.038698826040554
+  },
+  "dense_ffn_f32_to_f16": {
+   "unique_bytes": 29197312,
+   "visits": 2,
+   "elems": 7299072,
+   "exception_elems": 1458,
+   "exception_bytes": 11664,
+   "before_gb": 0.058394624,
+   "after_gb": 0.02922064,
+   "blocked_by": "binary_op f32/f16 type mismatch (ptq-build.md 3)",
+   "saved_gb": 0.029173984,
+   "saved_ms": 0.20749633001422477,
+   "saved_pct_of_weights": 1.0378507292778372
+  }
+ },
+ "total_saved_gb": 0.19892180799999998,
+ "total_saved_ms": 1.4148066002844948,
+ "total_saved_pct": 7.076549555318391,
+ "new_gb_per_token": 2.612078192,
+ "f32_total_elements_scanned": 36886016,
+ "f32_not_f16_exact": 254331,
+ "f32_not_f16_exact_pct": 0.68950520435712
+}
