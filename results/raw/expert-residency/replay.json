@@ -1,0 +1,110 @@
+{
+  "trace": "results/raw/expert-pin/baseline-sampled.trace",
+  "trace_sha256": "133c2cad1dcb871d01f3099b4b5f6cbdb08240e7cb06bf73c5ba9a42721e2129",
+  "fit_questions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "heldout_questions": [
+    6,
+    7
+  ],
+  "fit_decode_tokens": 774,
+  "heldout_decode_tokens": 258,
+  "routes_per_token": 384,
+  "per_expert_bytes_source": "results/raw/expert-pin/baseline-sampled.err",
+  "per_expert_bytes_range": [
+    1907712,
+    3234816
+  ],
+  "cache_sweep": [
+    {
+      "cache_gib": 2,
+      "capacity_bytes": 2147483648,
+      "static_highest_mass": {
+        "hit_pct": 79.31201550387597,
+        "cold_mb_per_token": 189.69228502325583,
+        "cold_mb_total": 48940.609536,
+        "hits": 78576,
+        "misses": 20496,
+        "resident_bytes": 2146839552
+      },
+      "global_lru_warm_from_fit": {
+        "hit_pct": 83.20817183462532,
+        "cold_mb_per_token": 154.4513726511628,
+        "cold_mb_total": 39848.454144,
+        "hits": 82436,
+        "misses": 16636,
+        "resident_bytes": 2146010112
+      },
+      "static_pinned_expert_count": 867
+    },
+    {
+      "cache_gib": 3,
+      "capacity_bytes": 3221225472,
+      "static_highest_mass": {
+        "hit_pct": 89.51166828165374,
+        "cold_mb_per_token": 97.5379646511628,
+        "cold_mb_total": 25164.79488,
+        "hits": 88681,
+        "misses": 10391,
+        "resident_bytes": 3219471360
+      },
+      "global_lru_warm_from_fit": {
+        "hit_pct": 90.80163921188631,
+        "cold_mb_per_token": 84.2206303255814,
+        "cold_mb_total": 21728.922624,
+        "hits": 89959,
+        "misses": 9113,
+        "resident_bytes": 3220632576
+      },
+      "static_pinned_expert_count": 1325
+    },
+    {
+      "cache_gib": 4,
+      "capacity_bytes": 4294967296,
+      "static_highest_mass": {
+        "hit_pct": 95.51134528423772,
+        "cold_mb_per_token": 42.41171051162791,
+        "cold_mb_total": 10942.221312,
+        "hits": 94625,
+        "misses": 4447,
+        "resident_bytes": 4294010880
+      },
+      "global_lru_warm_from_fit": {
+        "hit_pct": 95.8999515503876,
+        "cold_mb_per_token": 37.801245767441856,
+        "cold_mb_total": 9752.721408,
+        "hits": 95010,
+        "misses": 4062,
+        "resident_bytes": 4292352000
+      },
+      "static_pinned_expert_count": 1780
+    },
+    {
+      "cache_gib": 5,
+      "capacity_bytes": 5368709120,
+      "static_highest_mass": {
+        "hit_pct": 98.40015342377261,
+        "cold_mb_per_token": 15.633015069767442,
+        "cold_mb_total": 4033.317888,
+        "hits": 97487,
+        "misses": 1585,
+        "resident_bytes": 5368384512
+      },
+      "global_lru_warm_from_fit": {
+        "hit_pct": 98.80490956072352,
+        "cold_mb_per_token": 11.245020279069767,
+        "cold_mb_total": 2901.215232,
+        "hits": 97888,
+        "misses": 1184,
+        "resident_bytes": 5368467456
+      },
+      "static_pinned_expert_count": 2229
+    }
+  ]
+}

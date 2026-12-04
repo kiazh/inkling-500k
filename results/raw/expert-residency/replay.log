@@ -1,0 +1,17 @@
+trace_sha256=133c2cad1dcb871d01f3099b4b5f6cbdb08240e7cb06bf73c5ba9a42721e2129
+fit_questions=[0, 1, 2, 3, 4, 5] heldout_questions=[6, 7]
+fit_decode_tokens=774 heldout_decode_tokens=258 routes_per_token=384
+cache_GiB policy                    hit_pct cold_MB/token resident_GiB
+        2 LRU warm-fit               83.21       154.451        1.999
+        2 mass pin                   79.31       189.692        1.999
+        3 LRU warm-fit               90.80        84.221        2.999
+        3 mass pin                   89.51        97.538        2.998
+        4 LRU warm-fit               95.90        37.801        3.998
+        4 mass pin                   95.51        42.412        3.999
+        5 LRU warm-fit               98.80        11.245        5.000
+        5 mass pin                   98.40        15.633        5.000
+wrote=results/raw/expert-residency/replay.json
+command: python scripts/expert_residency_replay.py --trace results/raw/expert-pin/baseline-sampled.trace --per-bytes-log results/raw/expert-pin/baseline-sampled.err --holdout-questions 2 --out results/raw/expert-residency/replay.json
+mode: CPU-only; no GPU process launched
+pre-registered gate: cold <=15 MB/decode-token; fits alongside 2.62 GB KV; no device-heap spill
+comparison: measured context-sweep cold ~10.2-16.0 MB/token; four-row expert-union reference 88.7 MB/pass (not same forward shape)
