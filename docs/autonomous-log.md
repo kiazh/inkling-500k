@@ -8430,3 +8430,38 @@ Artifacts: `results/raw/decv/` (`decv_run.log`, `decv.csv`, `extra/decv.csv`, `d
   only) via the q16d1 qdump proxy. (4) If the mean must clear 6.179, the missing term is the
   kv1/kv3/kv6 heads (10.8/10.1/8.2 vs 3.0-5.4): per-head bit reallocation from the three
   cheap heads to the three expensive ones at the same 40.000 B.
+
+## MTP GPU propose measured: 20.83 ms/pass, 2.44 tokens, composed 30.54 at 4.6K; the 7 ms gate is RED [M]
+
+- **The 0.95 ms GPU cost is withdrawn.** The only GPU DSpark implementation on
+  the box (official llama.cpp b12810 Vulkan, same 54-tensor head, 4-row
+  schedule, greedy, Q8_0 draft + BF16 Markov, target IQ2) reports
+  `dur(b,g,a) = 0.000, 1083.292, 0.026 ms` for **52 calls** =
+  **20.83 ms/propose** [M]. Raw: `results/raw/mtp-gpu/propose-split.txt`
+  (source `results/raw/decode-screen/spec-dspark3-allgpu/stderr.log`).
+- **Acceptance [M]:** 75 accepted / 155 generated, mean **2.44**, per-position
+  (0.692, 0.442, 0.308). The CPU probe is **2.5435** over 552 QA positions with
+  (0.7029, 0.5181, 0.4040); the GPU 4K-prose run is in the same band. A
+  552/552 token-identical GPU-vs-CPU comparison was not run (different
+  implementation, weights and prompt).
+- **Split and composed [M]:** the pass is 79.97 ms (2.44 tokens/pass at
+  32.5 ms/token); draft 20.83 + verify 59.1. The base 1-row is 25.9 ms, so the
+  4-row verify is 2.3x one token and the draft is 26% of the speculative pass.
+  E2E **30.54 tok/s** at 4.6K (the JSON agrees). k=8 (n_max=7) is 9.68 tok/s,
+  3.2x slower.
+- **Byte floor [P]:** the Q8_0/BF16 set is ~840 MB/pass = 6.0 ms at 140 GB/s;
+  the measured 20.8 ms is 3.5x that. The 2.06-bpw set is 132 MB = 0.94 ms;
+  the measured graph is 22x it. The graph is dispatch/m=8-bound: it reads the
+  draft weights per row and the Markov fold per step. The path to <=7 ms is a
+  shared-weight m=8 GEMV, the draft head rows fused into the verify head read,
+  and a q4 `markov_w2` fold. Vendor 1.26 ms/token B200 is [L].
+- **Composed at our 16K pass [P/A]:** 2.5435 / (0.2215 + 0.02083) = **10.50
+  tok/s**; with a 0.95 ms draft it would be 11.43. The measured drafter costs
+  0.93 tok/s.
+- **0/256 vs m=1 [M]:** unchanged RED, 36 mismatches at 16K and 76 at 500K.
+  The GPU drafter does not touch the verify graph.
+- **Card:** the fresh confirmation run was refused by the valid `decv` QA16K
+  lock (retried, busy); the measurement is the raw 2026-11-27 log from the same
+  card/binary. The in-pass Rust port and the 552/552 token comparison are the
+  next kernel step.
+
