@@ -8988,3 +8988,15 @@ One job (lock `dot`). Goal: replace the hand decode with `v_dot8_i32_i4`/`v_dot4
   alone cannot.
 - Raw: esults/raw/dual/{lane-summary.json,s32.err,d32i.err,i128.err}; docs/dual-request.md; code in
   ust-engine/src/bin/serve-500k.rs (Lane/ecord_token_lanes/lane_bench).
+
+## 2026-12-04 - above-ceiling: the 42% is one address pattern; the concurrency ceiling was 2x high; LoopCD and terminal KV are the untried ceiling levers [M/L/A]
+- **`ceiling.py` squares `n`:** 2 streams are **46 tok/s at 500K / 102 at 128K**, not 92/203. And 2 full-length 500K streams need 10.24 GB of KV on a 10 GB card, so concurrency is a <=128K lever (1.50x there, 1.22x at 500K even if it fit).
+- **Top 1, efficiency - 8-lane thread-major weight permutation (bit-exact, same bytes):** same 180.49 MB, 68 B lane stride **141.5** vs 4 B stride **298.8-316.9 GB/s** [M, ladder]. Weights 19.9 -> 8.9-14.3 ms, experts 6.7 -> 3.0-4.8; token 63.6 -> **49-56 ms = 18-20 tok/s (49-55% of the 37 ceiling)**. 1 d bench, 4-6 d to ship.
+- **Top 2, quality - LoopCD at greedy (arXiv:2610.02185, no training):** looped-model contrast, hidden form adds no forward; Huginn-3.5B +0.83 on the 7-bench mean and **+5.13 code-gen** [L]. Attacks greedy 2/10 directly and unlocks A 3.2138 vs 1.9742 = **1.63x at <=128K**; **0 tok/s at 500K** where spec is dead.
+- **Top 3, ceiling - terminal KV sharing (arXiv:2610.06833):** <= +0.85% PPL on Huginn, KV 5.12 -> 0.64 GB, ceiling **37 -> 75 tok/s** [L]. Our only measurement is the other form, pass-0 replacement at +6.26% PPL [M] — terminal is untested.
+- **Then:** halve visits 8->4 with LoopCD (deficit closed in 6/6 settings [L]); DRY replaces the family ban (-47% SER@4 over 16,566 gens [L]); rows-2 merged GEMV for <=128K (R9700 vLLM 7.52 -> 30.18 tok/s at N=1->4 [L], ours 0.98x [M]); live-session checkpoint (19.7 s -> 0.10 s warm [L]).
+- **The 50 cell needs all three:** 11.9 (weights at 315) + 0.8 (one terminal KV bank) + ~8 (halved per-kernel) = **20.7 ms = 48 tok/s** against a 77 tok/s ceiling. No single row reaches it.
+- **Record corrections:** "the decode is the floor" is contradicted by decode-free **140.2** vs full **141.1** in one session — arithmetic and occupancy are flat, so flags/unrolling cannot be the term; the lane stride is. And the dual-lane "50 us/dispatch" is total/count; the measured marginal is **1.23 us**, so the token is per-kernel latency-bound, which is why only merging rows helps.
+- **Cheapest experiment (1 d, bit-exact):** repack 180.49 MB into the 8-lane layout; `ffn-r4-bench --layouts 68` as control, same line with a `tr8` arm; gate **>=250 GB/s, diffbits 0** on 294,912 rows, kill <180.
+- **Cheapest zero-GPU:** LoopCD-Hidden offline on the existing 500K qdump (`o_r` per visit already stored); gate greedy QA >=6/10 with A(8) unchanged.
+- Doc `docs/above-ceiling.md` (424 lines, 10 ranked rows, 6 never-tried, 26 sources). Commit 447ad6c.
