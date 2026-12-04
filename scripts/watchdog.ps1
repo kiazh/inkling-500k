@@ -19,7 +19,7 @@ function Say($m) { "$(Get-Date -Format 'HH:mm:ss') $m" | Out-File $log -Append -
 function GpuProcs {
   Get-Process -ErrorAction SilentlyContinue |
     Where-Object { ($_.ProcessName -match 'serve-500k|prefill-chain|ffn-r4-bench|llama-server') -or
-                   ($_.WorkingSet64 -gt 1GB -and $_.Path -like '*inkling-500k*') }
+                   ($false) }
 }
 function LockOwner {
   if (-not (Test-Path $lock)) { return $null }
@@ -48,8 +48,9 @@ while ($true) {
       if (-not $lockValid) { Remove-Item $lock -Force -ErrorAction SilentlyContinue; Say "lock cleared owner=$($l.owner) pid=$ownerPid age=$([math]::Round($age,1))m alive=$alive" }
     }
 
-    # 1. duplicate model processes
-    if ($procs.Count -gt 1) {
+    # 1. duplicate model processes - ONLY under real memory pressure. A healthy run
+    # legitimately crosses 1 GB during the chain upload; killing it there is a bug.
+    if ($procs.Count -gt 1 -and $free -lt 3.0) {
       $keep = if ($lockValid) { $ownerPid } else { ($procs | Sort-Object StartTime | Select-Object -First 1).Id }
       foreach ($p in $procs) {
         if ($p.Id -ne $keep) {
@@ -129,6 +130,8 @@ while ($true) {
   }
   Start-Sleep -Seconds $EverySeconds
 }
+
+
 
 
 
