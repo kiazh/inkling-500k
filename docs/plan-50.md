@@ -1135,3 +1135,18 @@ barrier [A]. One barrier fix is running, gate 0/64 at 500K.
 If it passes, the verify path reopens (0/256 -> 256 -> 16K, then the pass p50). If not, the track
 closes for good and the sequential 4-row verify remains the exact baseline (536 ms/pass, 4.7 tok/s).
 
+
+## Exactness: binding diff impossible; full-barrier test still unrun (2026-12-04 02:05)
+
+Gpu::bind binds every descriptor with **offset 0 / WHOLE_SIZE**, once per pipe; row slices live in
+push constants and gl_WorkGroupID, never in a descriptor offset [M]. So there is no per-row binding
+to diff, and the row-1 defect is not a descriptor-slice bug - that class is closed by construction.
+
+The last candidate class is a stale write; INKLING_FULL_BARRIER=1 (ALL_COMMANDS, MEMORY_READ|WRITE)
+was added but its 64-token 500K run hit **9 allocation failures against co-tenants** (145 MiB at
+10.59 GB; 1,114 MiB at 6.61 GB) and produced no summary [M]. So the full-barrier test is **blocked,
+not failed** - it needs a quiet box.
+
+State: 0/256 never reached; sequential 4-row verify is the exact baseline (536 ms/pass, 4.7 tok/s).
+The layer-11 dpost row-1 write remains the open item.
+
