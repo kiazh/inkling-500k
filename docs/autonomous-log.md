@@ -8719,3 +8719,9 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
 - Added a per-j barrier after the MIX_ROWS_SPV msg dispatch in the m=4 record_ctrl_v4 (m=1 untouched).
 - 64-token gate: **9 row mismatches unchanged**, first pass 1 rows 2/3 (25 vs 150180; 153006 vs 152578).
   Ordering hypothesis falsified. 0/64 not reached; 256/16K not run. Sequential fallback stays the baseline.
+## Deep sweep 1: stateful verification and multi-row decode research (2026-12-04)
+
+- Wrote `docs/deep-sweep-1.md` ranking state-commit ordering, split attention reductions, deterministic reduction probes, a tap-trained drafter, and topology-aware recurrent verification.
+- Separates external [L], historical project [M], and proposed [A] claims; preserves paper hardware context and proposes no GPU work during research.
+- Immediate gates: inspect the two `dpost` writers/read edge and reach 0/64 then 0/256; benchmark m=2/4/8 attention with fixed-tree combine toward >=150 GB/s; measure tap head on the full 552-position protocol.
+- Research references include SpecLA, FlashDecoding++, AMD MI450 decode guidance, CCCL determinism, Medusa/EAGLE, and explicitly limited runtime source audits. No new measurement is claimed.
