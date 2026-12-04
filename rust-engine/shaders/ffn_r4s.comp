@@ -1,0 +1,183 @@
+#version 450
+//
+// ffn_r4s.comp -- ffn_r4 with x staged in shared memory ("s" = shared).
+//
+// ffn_r4 reads x from global: nine threads per output row, each reading its own
+// 1 KB slice of x, so a 32-lane warp touches up to 32 distinct 128 B sectors per
+// load. That address pattern is the measured binding term (x-collapse 172.1 vs
+// 21.9 GB/s at R4; docs/ffn-r4.md 11.3). This kernel stages the x rows the
+// workgroup needs into shared memory with a coalesced copy, then every block
+// read becomes an LDS read.
+//
+// Layout and arithmetic are unchanged from ffn_r4 / iq2xxs_gemv_shape28: one
+// 68 B block per thread, 9 threads per output row, ROWS_PER_WG = WG/9 rows,
+// the shipped madd8, db = d*(0.5+float(q1>>28))*0.25, the 9 block partials
+// summed in ascending b. ROWS_Q queries share one loaded block, so the weight
+// stream is read once and the arithmetic is identical -> bit-exact at R=1.
+//
+// Two details that matter:
+//   * XPAD = 65 vec4 (not 64): with a 64-vec4 stride every block starts on the
+//     same LDS banks (64*4 = 256 words, 256 % 32 = 0), so the nine block reads
+//     of a warp collide 9-way. 65 spreads them (260 % 32 = 4 -> banks 4b%32).
+//   * the 17 weight words are loaded once, before the query passes, so staging
+//     ROWS_Q queries two at a time (XQ=2) does not re-read the block.
+//
+// Shared budget: XQ*9*XPAD*16 B + ROWS_Q*WG*4 B. R1 9.9 KB, R2 19.7 KB,
+// R4/XQ2 20.8 KB at WG=128 -- inside a 32 KB limit.
+//
+// Bindings: 0 weights (uint, 68 B blocks), 1 codebook, 2 signs, 3 x (vec4,
+// 576 per query), 4 y. Push: n_rows, rows_per_expert, r_stride, n_exp.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+#ifndef ROWS_Q
+#define ROWS_Q 1
+#endif
+#ifndef XQ
+#define XQ ROWS_Q
+#endif
+
+#define NBLK 9
+#define ROWS_PER_WG (WG_THREADS / NBLK)
+#define XPAD 65
+#define XV 576
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer W { uint w[]; };
+layout(binding = 1) readonly buffer G { uvec2 g[]; };
+layout(binding = 2) readonly buffer S { uint s[]; };
+layout(binding = 3) readonly buffer X { vec4 xv[]; };
+layout(binding = 4) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint rows_per_expert;
+    uint r_stride;
+    uint n_exp;
+} p;
+
+shared vec4 xs[XPAD * NBLK * XQ];
+shared float red[ROWS_Q][WG_THREADS];
+
+uint s8_at(uint i) {
+    return (s[i >> 2u] >> (8u * (i & 3u))) & 0xFFu;
+}
+
+float madd8(uvec2 gv, uint signs, vec4 x0, vec4 x1) {
+    float a0 = uintBitsToFloat(floatBitsToUint(float(gv.x & 0xFFu)) ^ ((signs & 1u) << 31u)) * x0.x;
+    float a1 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 8u) & 0xFFu)) ^ (((signs >> 1u) & 1u) << 31u)) * x0.y;
+    float a2 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 16u) & 0xFFu)) ^ (((signs >> 2u) & 1u) << 31u)) * x0.z;
+    float a3 = uintBitsToFloat(floatBitsToUint(float((gv.x >> 24u) & 0xFFu)) ^ (((signs >> 3u) & 1u) << 31u)) * x0.w;
+    float a4 = uintBitsToFloat(floatBitsToUint(float(gv.y & 0xFFu)) ^ (((signs >> 4u) & 1u) << 31u)) * x1.x;
+    float a5 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 8u) & 0xFFu)) ^ (((signs >> 5u) & 1u) << 31u)) * x1.y;
+    float a6 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 16u) & 0xFFu)) ^ (((signs >> 6u) & 1u) << 31u)) * x1.z;
+    float a7 = uintBitsToFloat(floatBitsToUint(float((gv.y >> 24u) & 0xFFu)) ^ (((signs >> 7u) & 1u) << 31u)) * x1.w;
+    return ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7));
+}
+
+// One 8-value group; XB is the shared base of (query, block). Parameter names
+// stay out of the .xyzw set so nothing is substituted inside a swizzle.
+#define GRP(ib, Q0, Q1, XB, ACC) { \
+    float db = d * (0.5 + float((Q1) >> 28u)) * 0.25; \
+    float aa = 0.0; \
+    for (uint l = 0u; l < 4u; ++l) { \
+        uint i0 = ((Q0) >> (8u * l)) & 0xFFu; \
+        uint s0 = s8_at(((Q1) >> (7u * l)) & 127u); \
+        aa += madd8(g[i0], s0, xs[(XB) + (ib) * 8u + l * 2u], xs[(XB) + (ib) * 8u + l * 2u + 1u]); \
+    } \
+    ACC += db * aa; }
+
+#define BLOCKDOT(XB, ACC) \
+    GRP(0u, w1, w2, XB, ACC) \
+    GRP(1u, w3, w4, XB, ACC) \
+    GRP(2u, w5, w6, XB, ACC) \
+    GRP(3u, w7, w8, XB, ACC) \
+    GRP(4u, w9, w10, XB, ACC) \
+    GRP(5u, w11, w12, XB, ACC) \
+    GRP(6u, w13, w14, XB, ACC) \
+    GRP(7u, w15, w16, XB, ACC)
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint row_l = tid / uint(NBLK);
+    uint b = tid - row_l * uint(NBLK);
+    uint row = gl_WorkGroupID.x * uint(ROWS_PER_WG) + row_l;
+    uint e = gl_WorkGroupID.y;
+    bool act = (tid < uint(ROWS_PER_WG) * uint(NBLK)) && (row < p.n_rows);
+
+    // ---- the block, once per thread, before any query pass
+    uint w0 = 0u, w1 = 0u, w2 = 0u;
+    uint w3 = 0u, w4 = 0u, w5 = 0u, w6 = 0u;
+    uint w7 = 0u, w8 = 0u, w9 = 0u, w10 = 0u;
+    uint w11 = 0u, w12 = 0u, w13 = 0u, w14 = 0u, w15 = 0u, w16 = 0u;
+    float d = 0.0;
+    if (act) {
+        uint base = ((e * p.rows_per_expert + row) * uint(NBLK) + b) * 17u;
+        w0 = w[base];
+        w1 = w[base + 1u];
+        w2 = w[base + 2u];
+        w3 = w[base + 3u];
+        w4 = w[base + 4u];
+        w5 = w[base + 5u];
+        w6 = w[base + 6u];
+        w7 = w[base + 7u];
+        w8 = w[base + 8u];
+        w9 = w[base + 9u];
+        w10 = w[base + 10u];
+        w11 = w[base + 11u];
+        w12 = w[base + 12u];
+        w13 = w[base + 13u];
+        w14 = w[base + 14u];
+        w15 = w[base + 15u];
+        w16 = w[base + 16u];
+        d = unpackHalf2x16(w0).x;
+    }
+
+    for (uint q0 = 0u; q0 < uint(ROWS_Q); q0 += uint(XQ)) {
+        // ---- stage XQ queries: 576 vec4 each, coalesced across the workgroup
+        for (uint i = tid; i < uint(NBLK) * 64u * uint(XQ); i += uint(WG_THREADS)) {
+            uint qq = i / uint(XV);
+            uint r = i - qq * uint(XV);
+            uint bb = r / 64u;
+            uint j = r - bb * 64u;
+            xs[(qq * uint(NBLK) + bb) * uint(XPAD) + j] = xv[(q0 + qq) * uint(XV) + r];
+        }
+        barrier();
+
+        float a0 = 0.0;
+#if XQ > 1
+        float a1 = 0.0;
+#endif
+        if (act) {
+            BLOCKDOT((0u * uint(NBLK) + b) * uint(XPAD), a0)
+#if XQ > 1
+            BLOCKDOT((1u * uint(NBLK) + b) * uint(XPAD), a1)
+#endif
+        }
+        red[q0][tid] = a0;
+#if XQ > 1
+        red[q0 + 1u][tid] = a1;
+#endif
+        barrier();
+
+        // ---- per-row reduction over the 9 blocks, ascending, as the shipped kernel
+        if (act && b == 0u) {
+            uint rb = row_l * uint(NBLK);
+            float s0 = 0.0;
+            for (uint k = 0u; k < uint(NBLK); ++k) {
+                s0 += red[q0][rb + k];
+            }
+            y[(e * uint(ROWS_Q) + q0) * p.n_rows + row] = s0;
+#if XQ > 1
+            float s1 = 0.0;
+            for (uint k = 0u; k < uint(NBLK); ++k) {
+                s1 += red[q0 + 1u][rb + k];
+            }
+            y[(e * uint(ROWS_Q) + q0 + 1u) * p.n_rows + row] = s1;
+#endif
+        }
+        barrier();
+    }
+}

@@ -3,8 +3,10 @@
 Written 2026-12-03. Engine `serve-500k`, model `Inkling-2-Mini-UD-IQ2_XXS.gguf`,
 layer 7, RX 6700 10 GB.
 
-Status: **run; flush defect found and fixed; R4 gate FAILED on rate; Psumbook
-(CodeGEMM per-block x-sum) measured and rejected on correctness (18).** The 11:41 run's
+Status: **run; x-in-shared is bit-exact (294,912/294,912) and 1.32x the shipped
+GEMV at R1 (266 GB/s cold), but its hot column inverts by 3.3x, so the rate is
+not admitted and nothing is integrated (21). Psumbook (18) and the per-block
+residual family (20) are closed.** The 11:41 run's
 "cold" was not cold: the inherited 160 MiB *read* flush does not evict (11.4,
 15). A writing flush (`--flush fill`) does, and with it the bank measures
 **R1 90.8, R2 46.5, R4 23.4 GB/s** cold at 180.49 MB, `diffbits 0`, `row-GB/s`
@@ -749,3 +751,192 @@ numerical representation.**
    per-block sum is ever revisited it needs an exact decomposition (bucket sums
    per sign/magnitude would need per-row bucket assignment, so they do not
    precompute either).
+
+---
+
+## 20. The per-block residual correction: the bytes/row at which it fails
+
+Psumbook (18) keeps one number per 256 weights. The obvious repair is K group
+sums per block -- a table of `9*K*4` bytes per row -- and a kernel that multiplies
+each group sum by the matching x-group sum. K=1 is Psumbook, K=256 is the block
+itself at f32.
+
+Built: `rust-engine/shaders/gemv_psumk.comp` (K as a compile-time define, one
+thread per (block, group) for the x staging, `9*K` madds per row) and
+`ffn-r4-bench --psumk --k-list 1,8,16`. The same family is computed exactly on
+the CPU by `--rank-check`, which also measures the residual spectrum, so the
+answer does not depend on a GPU session.
+
+### 20.1 The curve [M, `results/raw/ffn-r4/rank-check.log`]
+
+4096 rows of layer 7, high-frequency x, real 68 B blocks:
+
+| K | bytes/row | vs the bank (612 B) | cos | amplitude | passes 0.99999 |
+|---:|---:|---:|---:|---:|---|
+| 1 | 36 | 0.06x | 0.08583 | 16.06 | no |
+| 2 | 72 | 0.12x | 0.10995 | 11.91 | no |
+| 4 | 144 | 0.24x | 0.16082 | 9.33 | no |
+| 8 | 288 | 0.47x | 0.21010 | 6.26 | no |
+| 16 | 576 | 0.94x | 0.31083 | 4.51 | no |
+| 32 | 1152 | 1.88x | 0.40628 | 3.02 | no |
+| 64 | 2304 | 3.76x | 0.51270 | 2.01 | no |
+| 128 | 4608 | 7.53x | 0.70891 | 1.40 | no |
+| **256** | **9216** | **15.06x** | **1.00000** | 1.00 | **yes** |
+
+The correction never holds both. At the bank's own byte budget (612 B/row) the
+family reaches **cos 0.31**; the first byte point that passes is K=256, which
+*is* the block at f32 and costs **15.06x the bank's bytes**. There is no K in
+between that is both >= 0.99999 and <= 612 B.
+
+### 20.2 Why: the residual has no low-rank structure [M]
+
+Top-8 eigenvalue share of the residual Gram for block 0 over 2304 rows:
+**6.82%**, with each of the eight at ~0.9% of the trace (uniform would be
+0.39% each, 3.1% for eight). The spectrum is nearly flat, so any d-dimensional
+linear sketch of the block captures ~d/256 of the residual energy; reaching
+0.99999 needs d ~ 250 of 256. A shared-basis SVD variant (coefficients per row,
+basis shared across rows) is bounded by the same numbers and cannot rescue the
+family -- at d=16 the best case is sqrt(0.068 + ...) ~ 0.3, which is the K=16
+row above.
+
+### 20.3 The GPU arm [M, `results/raw/ffn-r4/psumk.log`]
+
+8 experts, `--flush fill`, x = the high-frequency vector, reference = the shipped
+GEMV on the same x:
+
+| K | bytes/row | cos (GPU) | cos (CPU) | cold GB/s | cold ms |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 36 | 0.05287 | 0.08583 | 37.5 | 0.018 |
+| 8 | 288 | 0.20350 | 0.21010 | 47.2 | 0.112 |
+| 16 | 576 | 0.30975 | 0.31083 | 51.2 | 0.207 |
+
+The GPU cos reproduces the CPU curve to 1-3% at K=8 and K=16 (K=1 differs by 2
+standard errors: 18,432 rows vs 4,096, and the weights are not iid).
+
+**The rates in that run are not admissible.** The session was contended: the
+pure-stream control read 66.2 GB/s cold but **10.4 GB/s hot** (c/h 6.38) and the
+shipped kernel's hot rate was **7.1 GB/s** -- sustained dispatches were getting a
+fraction of the device while the single flush-preceded dispatch did not. `mtp-
+accept` x2 (3.1 GB each) were resident; this bench's process filter did not match
+that name. The `--flush fill` protocol caught it (cold/hot inverted), so no rate
+is claimed from the run.
+
+What the run does say about rate, as a ratio within one state: K=16 runs at
+**0.77x the stream rate** (51.2 vs 66.2). Normalised to the fast session's 173.6
+GB/s stream that is **~134 GB/s [A]** -- below the 140 gate, and at cos 0.31.
+
+### 20.4 The gate
+
+| condition | result |
+|---|---|
+| cos >= 0.99999 on high-frequency x | **FAIL** at every K < 256 (0.31 at the bank's bytes) |
+| 312/312 rows exact or stated tolerance | **FAIL**: 0 of 294,912 exact at K<=128 (18.2); 1.0 only at K=256 |
+| cold L68 R1 >= 140 GB/s | **not evaluable** (contended session); the ratio implies ~134 [A] at K=16 |
+| no cold < hot | **FAIL** in that session (stream c/h 6.38); protocol detects it |
+
+### 20.5 The term, and the next
+
+The term is not bytes and not rank: the output is a generic linear functional of
+2304 weights, so any representation smaller than the block loses it. The only
+two exact routes are to store the block (the bank, 612 B/row at 2.13 bits/weight)
+or to adapt to x (the m=1 kernel that already exists). The correction family is
+closed at **612 B/row with cos 0.31**, and closed at **9,216 B/row with cos 1.0**
+-- 15x the bank.
+
+Next, in order:
+1. **x in shared in `ffn_r4`** (R1 9 KB, R2 18 KB, R4 36 KB or two queries at a
+   time). This attacks the measured term (x-collapse 172.1 vs 21.9) and costs no
+   bytes; the shipped kernel's 190.2 GB/s is the shape of the target.
+2. The block-8 lazy exp2 LUT is an attention-path item, not this term; it should
+   not be spent against the FFN bytes.
+3. Do not re-run the residual family below K=256; the CPU curve (20.1) is the
+   closed answer and does not need a GPU.
+
+---
+
+## 21. x staged in shared memory: bit-exact, 1.32x the shipped GEMV, hot column invalid
+
+`rust-engine/shaders/ffn_r4s.comp`, `ffn-r4-bench --sx`. A read-path change only:
+the same 17 words per 68 B block, the same `madd8`, the same `db`, the same
+ascending-b reduction. The workgroup copies the x rows it needs (9 KB per query)
+into shared memory with a coalesced `vec4` loop, then every block read is an LDS
+read. Two details: the shared stride is 65 `vec4` per block, not 64 -- with 64
+every block starts on the same LDS banks (64*4 = 256 words, 256 % 32 = 0) and the
+nine block reads of a warp collide 9-way; and the 17 weight words are loaded once
+before the query passes, so staging two queries at a time does not re-read the
+block.
+
+Raw: `results/raw/ffn-r4/sx.log` (one session, `--flush fill`, 128 experts,
+180.49 MB).
+
+### 21.1 Gate, stated before the run
+
+cold L68 R1 >= 190 GB/s; cos >= 0.99999 on the high-frequency x; 312/312 rows
+within tolerance; and a valid cold protocol (`cold < hot`).
+
+### 21.2 Same-session controls [M]
+
+| control | cold GB/s | hot GB/s | c/h |
+|---|---:|---:|---:|
+| clock warm, 2304 x 160 MiB flush, 1.5 s | 257 sustained | - | - |
+| contiguous stream, 180.5 MB | 200.4 | 274.4 | 0.73 (evicts) |
+| shipped `shape28` (first timing) | 196.4 | 185.4 | 0.94 |
+| shipped `shape28` (re-timed in the arm) | 201.4 | 180.0 | 0.89 |
+
+The session is ~1.45x the 17:29 session (its shipped GEMV reads 201.4 here vs
+190.2 then; the stream 200.4 vs 173.6). Both controls are valid: cold is slower
+than hot, the flush evicts.
+
+### 21.3 The arms [M]
+
+| T | R | XQ | shared | cold GB/s | hot GB/s | c/h | cos(rand) | diffbits | vs shipped |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 128 | 1 | 1 | 9.6 KB | **266.1** | 72.5 | 0.27 | 1.00000 | 294912/294912 | **1.32x** |
+| 256 | 1 | 1 | 10.1 KB | **266.3** | 80.5 | 0.30 | 1.00000 | 294912/294912 | **1.32x** |
+| 128 | 2 | 2 | 19.3 KB | 61.0 | 37.0 | 0.61 | 1.00000 | 294912/294912 | 0.30x |
+| 256 | 2 | 2 | 20.3 KB | 62.5 | 35.9 | 0.57 | 1.00000 | 294912/294912 | 0.31x |
+| 128 | 4 | 2 | 20.3 KB | 31.4 | 22.3 | 0.71 | 1.00000 | 294912/294912 | 0.16x |
+| 256 | 4 | 2 | 22.3 KB | 33.4 | 22.2 | 0.66 | 1.00000 | 294912/294912 | 0.17x |
+
+**Correctness is exact and better than the tolerance:** cos 1.00000 and
+**294,912 of 294,912 rows bit-identical** to the shipped GEMV, on the
+high-frequency x, at every shape. The shared staging is a read-path change, as
+intended, and the sine/random dual-x check was run.
+
+**R1 is 1.32x the shipped kernel in the same session**, and the two workgroup
+shapes agree to 0.1% (266.1 vs 266.3). R2 and R4 improve over the global-x arm
+(46.5 -> 61.0 and 23.4 -> 31.4 at the 17:29 shapes, i.e. +31% and +34%) but stay
+far below R1: the staging removes the x address term, which was the *whole* term
+at R1 (2.9x) and only about a third of it at R4.
+
+### 21.4 The validity conjunct fails
+
+`cold < hot` does not hold: 266.3 vs 80.5 GB/s, a 3.3x inversion, at both
+shapes. The cold rate is corroborated three ways -- T128 and T256 agree to 0.1%,
+it is 1.32x the shipped kernel measured minutes earlier in the same session, and
+the session's sustained flush rate is 257 GB/s -- but the bench's own rule says a
+cold number that beats its own hot number is not admissible, and that rule is why
+the probe's 249.9 was rejected. **No rate is admitted and no engine integration
+was done.**
+
+The pattern is now three for three on this box: every kernel whose cold dispatch
+beats its back-to-back dispatch by more than ~1.5x (ffn_r4 pre-barrier 189 vs 79,
+psum stream 66 vs 10, sx 266 vs 72) has been measured in a session or a state
+where sustained dispatches collapse. The shipped kernel, which has no such gap
+(201 vs 180), is the control that shows the protocol itself is sound. The term to
+fix is therefore the **hot measurement**, not the kernel: timestamp each dispatch
+inside one sustained submit and report the per-dispatch series, instead of
+averaging eight.
+
+### 21.5 What it would be worth [A]
+
+If the 266 GB/s cold rate holds under a valid hot reference, the FFN expert term
+is 0.945 GB/token / 266 GB/s = **3.55 ms** vs 7.51 ms today, i.e. **-3.96 ms per
+token**, and 1.32x on the whole weight path (2.811 GB/token) would be
+30.9 -> 23.4 ms. The 21.7 tok/s projection needs 11 ms; this is 4 of them. None
+of it is claimed until the hot column is fixed.
+
+Session normalisation, for comparison with the earlier tables: this session's
+shipped GEMV reads 201.4 GB/s against `weight-path.md` 5.1's 136.0, a factor of
+1.48; the sx R1 at 266.1 is therefore **~180 GB/s in plateau units [A]**, above
+the 140 target and just below the 190 gate.

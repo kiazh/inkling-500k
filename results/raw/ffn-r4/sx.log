@@ -1,0 +1,26 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 2304 x 160 MiB flush in 1.50 s (257 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 200.4 GB/s  hot 274.4 GB/s  cold/hot 0.73
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 185.4 GB/s (0.974 ms)  cold 196.4 GB/s (0.919 ms)  c/h 0.94  ts 1.065 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== sx (x staged in shared memory; read-path change, same arithmetic)
+shipped shape28, same session: cold 201.4 GB/s  hot 180.0 GB/s  c/h 0.89
+   T   R  XQ   shared  cold GB/s  hot GB/s    c/h cos(rand)  diffbits   vs ref
+ 128   1   1     9.6K      266.1      72.5   0.27   1.00000 294912/294912    1.32x
+ 128   2   2    19.3K       61.0      37.0   0.61   1.00000 294912/294912    0.30x
+ 128   4   2    20.3K       31.4      22.3   0.71   1.00000 294912/294912    0.16x
+ 256   1   1    10.1K      266.3      80.5   0.30   1.00000 294912/294912    1.32x
+ 256   2   2    20.3K       62.5      35.9   0.57   1.00000 294912/294912    0.31x
+ 256   4   2    22.3K       33.4      22.2   0.66   1.00000 294912/294912    0.17x
+sx gate: cold 266.3 >= 190 -> PASS; cos 1.00000 >= 0.99999 -> PASS; exact 294912/294912 -> PASS; VERDICT PASS

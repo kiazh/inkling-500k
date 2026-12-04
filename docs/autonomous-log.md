@@ -8365,3 +8365,25 @@ The head/dense audit found the token-embedding gather reopened the 8.5 GB GGUF o
   as the layer-6 K/V conv, one stage later. Next: per-row post conv (n_tokens=1 temp + hist shift).
 - Measured: 17 row mismatches in 44 passes under TP4W (r1, killed by the harness crash); default 76 at
   329.9 ms / 2,504. Not 0/256.
+
+## x in shared memory: bit-exact and 1.32x the shipped GEMV, but the hot column inverts [M]
+
+One GPU job (22:18 window, `--flush fill`, 128 experts). CPU work while the card was on mtp-accept/serve-500k.
+
+- **Arm:** `ffn_r4s.comp` + `ffn-r4-bench --sx`. Read-path only: same 17 words per 68 B block, same madd8,
+  same ascending-b reduction; the workgroup stages the x rows in shared with a coalesced vec4 copy, LDS stride
+  65 vec4 (64 puts all nine blocks on the same banks), weight block loaded once before the query passes.
+- **Same-session controls [M, sx.log]:** clock warm 257 GB/s sustained; stream 200.4 cold / 274.4 hot (0.73,
+  evicts); shipped shape28 201.4 cold / 180.0 hot (0.89). The session is ~1.45x the 17:29 session.
+- **Result [M]:** R1 **266.1 (T128) / 266.3 (T256) GB/s cold**, hot 72.5/80.5, cos **1.00000**, **294,912/294,912
+  rows bit-identical** to the shipped GEMV, 1.32x the shipped kernel in the same session. R2 61.0/62.5,
+  R4 31.4/33.4 (better than global-x's 46.5/23.4 by 31%/34%, but far below R1).
+- **Gate:** cold 266.3 >= 190 PASS; cos PASS; rows PASS; **cold < hot FAIL** (3.3x inversion). No rate admitted,
+  no engine integration. The inversion is a *state/measurement* term, not the kernel: the traffic pattern is
+  identical cold and hot, so bank conflicts/occupancy cannot produce a cold-vs-hot gap; the shipped kernel in the
+  same run has no gap.
+- **Third instance of the same pathology** (ffn_r4 pre-barrier 189/79, psum stream 66/10, sx 266/72): sustained
+  back-to-back dispatches collapse on this box while a single flush-preceded dispatch does not. Next: timestamp
+  each dispatch inside one sustained submit and report the series, instead of averaging eight.
+- **Arithmetic if the cold rate holds [A]:** FFN 0.945 GB/token at 266 GB/s = 3.55 ms vs 7.51 -> -3.96 ms/token;
+  whole weight path 2.811 GB 30.9 -> 23.4 ms. Session-normalised (x1/1.48) the 266 is ~180 GB/s in plateau units.

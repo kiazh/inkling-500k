@@ -293,6 +293,20 @@ fn compile_defs(glslc: &str, shader: &Path, out: &Path, defs: &[String], verbose
     Ok(())
 }
 
+/// K group sums of one 68 B block: the residual-corrected table entry.
+fn block_gsums(w: &[u32], base: usize, k: usize, out: &mut [f32]) {
+    let mut vals = [0f32; 256];
+    dequant_block(w, base, &mut vals);
+    let glen = 256 / k;
+    for g in 0..k {
+        let mut s = 0f32;
+        for j in 0..glen {
+            s += vals[g * glen + j];
+        }
+        out[g] = s;
+    }
+}
+
 /// Sum of the 256 dequantised values of one 68 B block: the Psumbook entry.
 fn block_wsum(w: &[u32], base: usize) -> f32 {
     let d = f16_to_f32((w[base] & 0xFFFF) as u16);
@@ -314,6 +328,205 @@ fn block_wsum(w: &[u32], base: usize) -> f32 {
         s += db * a;
     }
     s
+}
+
+/// One 68 B block dequantised to 256 f32 in the shipped value order
+/// (v = ib*32 + l*8 + j).
+fn dequant_block(w: &[u32], base: usize, out: &mut [f32; 256]) {
+    let d = f16_to_f32((w[base] & 0xFFFF) as u16);
+    for ib in 0..8usize {
+        let q0 = w[base + 1 + 2 * ib];
+        let q1 = w[base + 2 + 2 * ib];
+        let db = d * (0.5 + ((q1 >> 28) as f32)) * 0.25;
+        for l in 0..4usize {
+            let i0 = ((q0 >> (8 * l)) & 0xFF) as usize;
+            let sg = iq2_tables::KSIGNS_IQ2XS[((q1 >> (7 * l)) & 127) as usize];
+            let g = iq2_tables::IQ2XXS_GRID[i0];
+            let v = ib * 32 + l * 8;
+            for j in 0..8usize {
+                let mag = ((g >> (8 * j)) & 0xFF) as f32;
+                let val = if (sg >> j) & 1 == 1 { -mag } else { mag };
+                out[v + j] = db * val;
+            }
+        }
+    }
+}
+
+/// The per-block residual family, measured on real weights without a GPU.
+/// K equal groups per 256-value block: the table holds K sums per block
+/// (9*K*4 bytes per row) and the kernel does 9*K madds per row. K=1 is
+/// Psumbook; K=256 is the block itself at f32 (9,216 B/row).
+fn rank_check(gu68: &[u8], n_exp: u32, rows: u32) -> Result<()> {
+    let w: Vec<u32> = gu68
+        .chunks_exact(4)
+        .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let mut st = 0x1234_5678u32;
+    let x: Vec<f32> = (0..N_ROWS as usize)
+        .map(|_| {
+            st ^= st << 13;
+            st ^= st >> 17;
+            st ^= st << 5;
+            (st as f32 / u32::MAX as f32) * 2.0 - 1.0
+        })
+        .collect();
+    let ks: [usize; 9] = [1, 2, 4, 8, 16, 32, 64, 128, 256];
+    let mut cos = vec![0f64; ks.len()];
+    let mut amp = vec![0f64; ks.len()];
+    let mut nrows = 0usize;
+
+    for e in 0..n_exp {
+        for r in 0..rows {
+            let mut exact = 0f64;
+            let mut approx = [0f64; 9];
+            for b in 0..N_BLK as usize {
+                let base = ((e * N_ROWS + r) * N_BLK + b as u32) as usize * BLOCK_U32;
+                let mut vals = [0f32; 256];
+                dequant_block(&w, base, &mut vals);
+                let xs = &x[b * 256..b * 256 + 256];
+                let mut dot = 0f32;
+                for j in 0..256 {
+                    dot += vals[j] * xs[j];
+                }
+                exact += dot as f64;
+                for (ki, &k) in ks.iter().enumerate() {
+                    let glen = 256 / k;
+                    let mut s = 0f64;
+                    for g in 0..k {
+                        let mut tw = 0f32;
+                        let mut tx = 0f32;
+                        for j in 0..glen {
+                            tw += vals[g * glen + j];
+                            tx += xs[g * glen + j];
+                        }
+                        s += (tw as f64) * (tx as f64);
+                    }
+                    approx[ki] += s;
+                }
+            }
+            for ki in 0..ks.len() {
+                cos[ki] += approx[ki] * exact;
+                amp[ki] += approx[ki] * approx[ki];
+            }
+            // denominator for cos uses each K's own norm; the exact norm is common
+            nrows += 1;
+        }
+    }
+    // second pass for the exact norm and per-K norms
+    let mut exact_norm = 0f64;
+    let mut k_norm = vec![0f64; ks.len()];
+    for e in 0..n_exp {
+        for r in 0..rows {
+            let mut exact = 0f64;
+            let mut approx = [0f64; 9];
+            for b in 0..N_BLK as usize {
+                let base = ((e * N_ROWS + r) * N_BLK + b as u32) as usize * BLOCK_U32;
+                let mut vals = [0f32; 256];
+                dequant_block(&w, base, &mut vals);
+                let xs = &x[b * 256..b * 256 + 256];
+                let mut dot = 0f32;
+                for j in 0..256 { dot += vals[j] * xs[j]; }
+                exact += dot as f64;
+                for (ki, &k) in ks.iter().enumerate() {
+                    let glen = 256 / k;
+                    let mut s = 0f64;
+                    for g in 0..k {
+                        let (mut tw, mut tx) = (0f32, 0f32);
+                        for j in 0..glen { tw += vals[g * glen + j]; tx += xs[g * glen + j]; }
+                        s += (tw as f64) * (tx as f64);
+                    }
+                    approx[ki] += s;
+                }
+            }
+            exact_norm += exact * exact;
+            for ki in 0..ks.len() { k_norm[ki] += approx[ki] * approx[ki]; }
+        }
+    }
+    println!("rank-check: {nrows} rows, high-frequency x, real layer-7 bytes");
+    println!("{:>5} {:>10} {:>10} {:>8} {:>9} {:>10}", "K", "bytes/row", "vs bank", "cos", "amplitude", "passes");
+    let bank = 612.0f64;
+    for (ki, &k) in ks.iter().enumerate() {
+        let c = cos[ki] / (k_norm[ki].sqrt() * exact_norm.sqrt());
+        let a = (k_norm[ki] / exact_norm).sqrt();
+        let bpr = (N_BLK as usize * k * 4) as f64;
+        println!(
+            "{:>5} {:>10.0} {:>9.2}x {:>8.5} {:>9.2} {:>10}",
+            k, bpr, bpr / bank, c, a,
+            if c >= 0.99999 { "YES" } else { "no" }
+        );
+        let _ = amp[ki];
+    }
+    println!("bank (exact, 68 B block) = 612 B/row");
+
+    // Is there low-rank structure to exploit? Top-8 eigenvalue share of the
+    // residual Gram for block position 0 over one expert (2304 rows).
+    let nr = N_ROWS as usize;
+    let mut g = vec![0f64; 256 * 256];
+    let mut vals = [0f32; 256];
+    for r in 0..nr {
+        let base = (r * N_BLK as usize) * BLOCK_U32;
+        dequant_block(&w, base, &mut vals);
+        let m = vals.iter().sum::<f32>() / 256.0;
+        for v in vals.iter_mut() {
+            *v -= m;
+        }
+        for i in 0..256 {
+            let vi = vals[i] as f64;
+            for j in 0..256 {
+                g[i * 256 + j] += vi * (vals[j] as f64);
+            }
+        }
+    }
+    let trace: f64 = (0..256).map(|i| g[i * 256 + i]).sum();
+    let mut prev: Vec<(Vec<f64>, f64)> = Vec::new();
+    let mut cum = 0f64;
+    let mut lam = [0f64; 8];
+    for _c in 0..8 {
+        let mut v = vec![0f64; 256];
+        v[0] = 1.0;
+        for _it in 0..60 {
+            let mut nv = vec![0f64; 256];
+            for i in 0..256 {
+                let mut s = 0f64;
+                for j in 0..256 {
+                    s += g[i * 256 + j] * v[j];
+                }
+                nv[i] = s;
+            }
+            for (pv, l) in &prev {
+                let d: f64 = nv.iter().zip(pv.iter()).map(|(a, b)| a * b).sum();
+                for i in 0..256 {
+                    nv[i] -= d * l * pv[i];
+                }
+            }
+            let n = nv.iter().map(|a| a * a).sum::<f64>().sqrt();
+            if n > 0.0 {
+                for a in nv.iter_mut() {
+                    *a /= n;
+                }
+            }
+            v = nv;
+        }
+        let mut gv = vec![0f64; 256];
+        for i in 0..256 {
+            let mut s = 0f64;
+            for j in 0..256 {
+                s += g[i * 256 + j] * v[j];
+            }
+            gv[i] = s;
+        }
+        let l: f64 = v.iter().zip(gv.iter()).map(|(a, b)| a * b).sum();
+        prev.push((v, l));
+        lam[_c] = l;
+        cum += l;
+    }
+    println!(
+        "residual spectrum (block 0, {nr} rows): trace {:.3e}; top8 share {:.2}% ({})",
+        trace,
+        100.0 * cum / trace,
+        lam.iter().map(|v| format!("{:.3}", v / trace)).collect::<Vec<_>>().join(" ")
+    );
+    Ok(())
 }
 
 fn median(v: &mut [f64]) -> f64 {
@@ -558,6 +771,7 @@ fn main() -> Result<()> {
              --nox             add two x-collapsed timing controls (wrong output)\n\
              --psum            run only the Psumbook arm (rank-1 per block) and exit\n\
              --psum-shader P   default shaders/gemv_psum.comp\n\
+             --rank-check      the per-block residual cos-vs-bytes curve and the residual spectrum (no GPU)\n\
              --cpu-check       run the CPU transcription of both kernels and exit (no GPU)\n\
              --compile-only    compile every cell's SPIR-V and exit (no GPU)"
         );
@@ -622,6 +836,9 @@ fn main() -> Result<()> {
     if has(&args, "--cpu-check") {
         return cpu_check(&gu68, n_exp, 256);
     }
+    if has(&args, "--rank-check") {
+        return rank_check(&gu68, n_exp, 512);
+    }
 
     let mut cells: Vec<Cell> = Vec::new();
     for &l in &layouts {
@@ -663,7 +880,7 @@ fn main() -> Result<()> {
     let w68 = gpu.create_buffer(gu68.len() as u64 + 64, usage, false)?;
     gpu.upload(&w68, &gu68)?;
     let w80 = gpu.create_buffer(n_blocks_total * 80 + 64, usage, false)?;
-    if !has(&args, "--psum") {
+    if !has(&args, "--psum") && !has(&args, "--psumk") && !has(&args, "--sx") {
         // 68 B block -> 80 B slot, zero padding: every base becomes 16 B aligned.
         let mut pad = vec![0u8; (n_blocks_total * 80) as usize];
         for i in 0..n_blocks_total as usize {
@@ -1077,6 +1294,380 @@ fn main() -> Result<()> {
     }
 
     // ---- the matrix
+    // ---- per-block residual correction arm (docs/ffn-r4.md 20). K group sums
+    // per 256-value block instead of one; the table grows to 9*K*4 bytes per row.
+    if has(&args, "--psumk") {
+        println!();
+        println!("== psumk (per-block residual correction: K group sums per block)");
+        // high-frequency x, and the shipped kernel's output for that same x
+        let mut st2 = 0x1234_5678u32;
+        let xr: Vec<f32> = (0..N_ROWS as usize)
+            .map(|_| {
+                st2 ^= st2 << 13;
+                st2 ^= st2 >> 17;
+                st2 ^= st2 << 5;
+                (st2 as f32 / u32::MAX as f32) * 2.0 - 1.0
+            })
+            .collect();
+        gpu.upload(&x, &f32_bytes(&xr))?;
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_ref, bytemuck::bytes_of(&ref_push), ref_grid))?;
+        let ref_rand = bytes_to_f32(&gpu.download(&y_ref, n_exp as u64 * N_ROWS as u64 * 4)?);
+
+        let w: Vec<u32> = gu68
+            .chunks_exact(4)
+            .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+            .collect();
+        let nrow_tot = n_exp as usize * N_ROWS as usize;
+        let klist: Vec<usize> =
+            nums(&sval(&args, "--k-list").unwrap_or_else(|| "1,8,16".into()), "--k-list")?;
+        let kmax = klist.iter().cloned().max().unwrap_or(1);
+        let tbl = gpu.create_buffer(nrow_tot as u64 * N_BLK as u64 * kmax as u64 * 4 + 64, usage, false)?;
+        let y_k = gpu.create_buffer(nrow_tot as u64 * 4, usage, false)?;
+
+        println!(
+            "{:>5} {:>10} {:>8} {:>10} {:>9} {:>8} {:>8} {:>7}",
+            "K", "bytes/row", "vs bank", "cold GB/s", "cold ms", "hot", "cos", "rows"
+        );
+        for k in klist {
+            if k == 0 || 256 % k != 0 {
+                println!("{k:>5} skipped: 256 % K != 0");
+                continue;
+            }
+            let nb = N_BLK as usize * k;
+            let mut table = vec![0f32; nrow_tot * nb];
+            let mut gbuf = vec![0f32; k];
+            for e in 0..n_exp as usize {
+                for row in 0..N_ROWS as usize {
+                    for b in 0..N_BLK as usize {
+                        let blk = (e * N_ROWS as usize + row) * N_BLK as usize + b;
+                        block_gsums(&w, blk * BLOCK_U32, k, &mut gbuf);
+                        let dst = ((e * N_ROWS as usize + row) * N_BLK as usize + b) * k;
+                        table[dst..dst + k].copy_from_slice(&gbuf);
+                    }
+                }
+            }
+            let tbytes = (table.len() * 4) as u64;
+            gpu.upload_range(&tbl, 0, bytemuck::cast_slice(&table))?;
+            let spv_path = spv_dir.join(format!("gemv_psumk_{k}.spv"));
+            compile_defs(
+                &glslc,
+                &PathBuf::from(r"shaders\gemv_psumk.comp"),
+                &spv_path,
+                &["-DWG_THREADS=128".to_string(), format!("-DKGRP={k}")],
+                false,
+            )?;
+            let code = std::fs::read(&spv_path)?;
+            let p_k = gpu.pipe(&code, 3, 16)?;
+            gpu.bind(&p_k, &[&tbl, &x, &y_k]);
+            let push = R4Push {
+                n_rows: N_ROWS,
+                rows_per_expert: N_ROWS,
+                r_stride: k as u32,
+                n_exp,
+            };
+            let pb = bytemuck::bytes_of(&push);
+            let grid = ((N_ROWS + 127) / 128, n_exp, 1);
+
+            gpu.run(|cmd| gpu.dispatch(cmd, &p_k, pb, grid))?;
+            let got = bytes_to_f32(&gpu.download(&y_k, nrow_tot as u64 * 4)?);
+            let (mut dot, mut na, mut nb2) = (0f64, 0f64, 0f64);
+            for i in 0..got.len() {
+                let a = got[i] as f64;
+                let b = ref_rand[i] as f64;
+                dot += a * b;
+                na += a * a;
+                nb2 += b * b;
+            }
+            let cos = (dot / (na.sqrt() * nb2.sqrt())) as f32;
+
+            let m = iters;
+            let hot_total = {
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..m {
+                        gpu.dispatch(cmd, &p_k, pb, grid);
+                        gpu.barrier(cmd);
+                    }
+                })?;
+                t.elapsed().as_secs_f64() * 1e3
+            };
+            let f_total = {
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..m {
+                        flush_once(cmd);
+                    }
+                })?;
+                t.elapsed().as_secs_f64() * 1e3
+            };
+            let c_total = {
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..m {
+                        flush_once(cmd);
+                        gpu.dispatch(cmd, &p_k, pb, grid);
+                        gpu.barrier(cmd);
+                    }
+                })?;
+                t.elapsed().as_secs_f64() * 1e3
+            };
+            let hot_ms = hot_total / m as f64;
+            let flush_ms = f_total / m as f64;
+            let cold_sub = ((c_total - f_total) / m as f64).max(1e-4);
+            let mut vv = Vec::new();
+            for _ in 0..rounds {
+                gpu.run(|cmd| {
+                    flush_once(cmd);
+                    gpu.ts_reset(cmd);
+                    gpu.ts_write(cmd, 0);
+                    gpu.dispatch(cmd, &p_k, pb, grid);
+                    gpu.barrier(cmd);
+                    gpu.ts_write(cmd, 1);
+                })?;
+                let ts = gpu.ts_read(2)?;
+                let ms = gpu.ts_ms(ts[1].saturating_sub(ts[0]));
+                if ms > 0.0 {
+                    vv.push(ms);
+                }
+            }
+            let cts = if vv.is_empty() { f64::NAN } else { median(&mut vv) };
+            let cold_ms = if cts.is_finite() && cold_sub < 0.35 * flush_ms { cts } else { cold_sub };
+            let cold = tbytes as f64 / (cold_ms * 1e6);
+            let hot = tbytes as f64 / (hot_ms * 1e6);
+            println!(
+                "{:>5} {:>10} {:>7.2}x {:>10.1} {:>9.3} {:>8.1} {:>8.5} {:>7}",
+                k,
+                nb * 4,
+                (nb * 4) as f64 / 612.0,
+                cold,
+                cold_ms,
+                hot,
+                cos,
+                if cos >= 0.99999 { "exact" } else { "no" }
+            );
+        }
+        println!("bank (exact) = 612 B/row; K=256 = 9,216 B/row, 15.06x the bank");
+        return Ok(());
+    }
+
+    // ---- shared-x arm (docs/ffn-r4.md 21). Same arithmetic as ffn_r4, x staged
+    // in shared memory; the shipped GEMV is re-timed in the same session first.
+    if has(&args, "--sx") {
+        println!();
+        println!("== sx (x staged in shared memory; read-path change, same arithmetic)");
+        let rp = bytemuck::bytes_of(&ref_push);
+        let (_, ref_cold, ref_hot) = {
+            let m = iters;
+            let hot_total = {
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..m {
+                        gpu.dispatch(cmd, &p_ref, rp, ref_grid);
+                        gpu.barrier(cmd);
+                    }
+                })?;
+                t.elapsed().as_secs_f64() * 1e3
+            };
+            let f_total = {
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..m {
+                        flush_once(cmd);
+                    }
+                })?;
+                t.elapsed().as_secs_f64() * 1e3
+            };
+            let c_total = {
+                let t = Instant::now();
+                gpu.run(|cmd| {
+                    for _ in 0..m {
+                        flush_once(cmd);
+                        gpu.dispatch(cmd, &p_ref, rp, ref_grid);
+                        gpu.barrier(cmd);
+                    }
+                })?;
+                t.elapsed().as_secs_f64() * 1e3
+            };
+            let hot_ms = hot_total / m as f64;
+            let cold_ms = ((c_total - f_total) / m as f64).max(1e-4);
+            (
+                hot_ms,
+                bytes68 as f64 / (cold_ms * 1e6),
+                bytes68 as f64 / (hot_ms * 1e6),
+            )
+        };
+        println!(
+            "shipped shape28, same session: cold {ref_cold:.1} GB/s  hot {ref_hot:.1} GB/s  c/h {:.2}",
+            ref_hot / ref_cold
+        );
+
+        // high-frequency x and the shipped reference for that x
+        let mut st3 = 0x1234_5678u32;
+        let xr: Vec<f32> = (0..N_ROWS as usize)
+            .map(|_| {
+                st3 ^= st3 << 13;
+                st3 ^= st3 >> 17;
+                st3 ^= st3 << 5;
+                (st3 as f32 / u32::MAX as f32) * 2.0 - 1.0
+            })
+            .collect();
+        gpu.upload(&x, &f32_bytes(&xr))?;
+        gpu.run(|cmd| gpu.dispatch(cmd, &p_ref, rp, ref_grid))?;
+        let ref_rand = bytes_to_f32(&gpu.download(&y_ref, n_exp as u64 * N_ROWS as u64 * 4)?);
+
+        let nrow_tot = n_exp as usize * N_ROWS as usize;
+        println!(
+            "{:>4} {:>3} {:>3} {:>8} {:>10} {:>9} {:>6} {:>9} {:>9} {:>8}",
+            "T", "R", "XQ", "shared", "cold GB/s", "hot GB/s", "c/h", "cos(rand)", "diffbits", "vs ref"
+        );
+        let mut best_r1: Option<(f64, f64, usize)> = None;
+        for &t in &threads {
+            let rpw = t / N_BLK;
+            if rpw == 0 {
+                continue;
+            }
+            for &r in &[1u32, 2, 4] {
+                let xq = if r >= 4 { 2u32 } else { r };
+                let kb = if xq == 1 {
+                    (9.0 * 65.0 * 16.0 + r as f64 * t as f64 * 4.0) / 1024.0
+                } else {
+                    (2.0 * 9.0 * 65.0 * 16.0 + r as f64 * t as f64 * 4.0) / 1024.0
+                };
+                let spv_path = spv_dir.join(format!("ffn_r4s_T{t}_R{r}_X{xq}.spv"));
+                compile_defs(
+                    &glslc,
+                    &PathBuf::from(r"shaders\ffn_r4s.comp"),
+                    &spv_path,
+                    &[
+                        format!("-DWG_THREADS={t}"),
+                        format!("-DROWS_Q={r}"),
+                        format!("-DXQ={xq}"),
+                    ],
+                    false,
+                )?;
+                let code = std::fs::read(&spv_path)?;
+                let p_sx = gpu.pipe(&code, 5, 16)?;
+                gpu.bind(&p_sx, &[&w68, &grid, &signs, &x, &y_r4]);
+                let push = R4Push {
+                    n_rows: N_ROWS,
+                    rows_per_expert: N_ROWS,
+                    r_stride: r,
+                    n_exp,
+                };
+                let pb = bytemuck::bytes_of(&push);
+                let pgrid = ((N_ROWS + rpw - 1) / rpw, n_exp, 1);
+                let ny = n_exp as u64 * r as u64 * N_ROWS as u64;
+
+                gpu.run(|cmd| gpu.dispatch(cmd, &p_sx, pb, pgrid))?;
+                let got = bytes_to_f32(&gpu.download(&y_r4, ny * 4)?);
+                let (mut dot, mut na, mut nb, mut exact, mut max_abs) = (0f64, 0f64, 0f64, 0usize, 0f32);
+                for e in 0..n_exp as usize {
+                    for row in 0..N_ROWS as usize {
+                        let a = got[e * r as usize * N_ROWS as usize + row];
+                        let bref = ref_rand[e * N_ROWS as usize + row];
+                        dot += a as f64 * bref as f64;
+                        na += (a as f64) * (a as f64);
+                        nb += (bref as f64) * (bref as f64);
+                        max_abs = max_abs.max((a - bref).abs());
+                        if a.to_bits() == bref.to_bits() {
+                            exact += 1;
+                        }
+                    }
+                }
+                let cos = (dot / (na.sqrt() * nb.sqrt())) as f32;
+                let _ = max_abs;
+
+                let m = iters;
+                let hot_total = {
+                    let t0 = Instant::now();
+                    gpu.run(|cmd| {
+                        for _ in 0..m {
+                            gpu.dispatch(cmd, &p_sx, pb, pgrid);
+                            gpu.barrier(cmd);
+                        }
+                    })?;
+                    t0.elapsed().as_secs_f64() * 1e3
+                };
+                let f_total = {
+                    let t0 = Instant::now();
+                    gpu.run(|cmd| {
+                        for _ in 0..m {
+                            flush_once(cmd);
+                        }
+                    })?;
+                    t0.elapsed().as_secs_f64() * 1e3
+                };
+                let c_total = {
+                    let t0 = Instant::now();
+                    gpu.run(|cmd| {
+                        for _ in 0..m {
+                            flush_once(cmd);
+                            gpu.dispatch(cmd, &p_sx, pb, pgrid);
+                            gpu.barrier(cmd);
+                        }
+                    })?;
+                    t0.elapsed().as_secs_f64() * 1e3
+                };
+                let hot_ms = hot_total / m as f64;
+                let flush_ms = f_total / m as f64;
+                let cold_sub = ((c_total - f_total) / m as f64).max(1e-4);
+                let mut vv = Vec::new();
+                for _ in 0..rounds {
+                    gpu.run(|cmd| {
+                        flush_once(cmd);
+                        gpu.ts_reset(cmd);
+                        gpu.ts_write(cmd, 0);
+                        gpu.dispatch(cmd, &p_sx, pb, pgrid);
+                        gpu.barrier(cmd);
+                        gpu.ts_write(cmd, 1);
+                    })?;
+                    let ts = gpu.ts_read(2)?;
+                    let ms = gpu.ts_ms(ts[1].saturating_sub(ts[0]));
+                    if ms > 0.0 {
+                        vv.push(ms);
+                    }
+                }
+                let cts = if vv.is_empty() { f64::NAN } else { median(&mut vv) };
+                let cold_ms =
+                    if cts.is_finite() && cold_sub < 0.35 * flush_ms { cts } else { cold_sub };
+                let cold = bytes68 as f64 / (cold_ms * 1e6);
+                let hot = bytes68 as f64 / (hot_ms * 1e6);
+                let ratio = cold_ms / hot_ms;
+                println!(
+                    "{:>4} {:>3} {:>3} {:>7.1}K {:>10.1} {:>9.1} {:>6.2} {:>9.5} {:>4}/{:<4} {:>7.2}x",
+                    t,
+                    r,
+                    xq,
+                    kb,
+                    cold,
+                    hot,
+                    ratio,
+                    cos,
+                    exact,
+                    nrow_tot,
+                    cold / ref_cold
+                );
+                if r == 1 {
+                    let cand = (cold, cos as f64, exact);
+                    if best_r1.map(|(c, _, _)| cold > c).unwrap_or(true) {
+                        best_r1 = Some(cand);
+                    }
+                }
+            }
+        }
+        if let Some((cold, cos, exact)) = best_r1 {
+            let ok = cold >= 190.0 && cos >= 0.99999 && exact == nrow_tot;
+            println!(
+                "sx gate: cold {cold:.1} >= 190 -> {}; cos {cos:.5} >= 0.99999 -> {}; exact {exact}/{nrow_tot} -> {}; VERDICT {}",
+                if cold >= 190.0 { "PASS" } else { "FAIL" },
+                if cos >= 0.99999 { "PASS" } else { "FAIL" },
+                if exact == nrow_tot { "PASS" } else { "FAIL" },
+                if ok { "PASS" } else { "FAIL" }
+            );
+        }
+        return Ok(());
+    }
+
     let ic_fits = bytes68 < (96u64 << 20);
     let mut out: Vec<Row> = Vec::new();
     println!(
