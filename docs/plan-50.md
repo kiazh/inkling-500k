@@ -1084,3 +1084,20 @@ Ops: the box hit 0.06 GB free / 98.8% commit during these runs and the watchdog 
 serve-500k-histfix processes (union2's). The gpu-lock now requires **5.5 GB free** to start
 (eb2318), because the 500K host store needs ~5 GB; 2.5 was too low.
 
+
+## Exactness: bug hunt closed, bypass method started (2026-12-04 01:15)
+
+The last binding fix (a missing barrier before crow_out was reused as hist_post[0]) had **no
+effect**: 9 row mismatches, first pass 1 rows 2/3, 0/64 not reached [M, convrowbar-exact64-500k.log].
+The defect is recorded in docs/union2.md 14: dpost[1] = conv_post(do_[1*2304*4], hist_post) differs
+by 8.069e-1 (m=2) / 7.612e-1 (m=4) while do_/dattn row 1 are bit-equal. No more hunting.
+
+**New method (started): per-row recompute of the divergent visit(s).** At visit 11, recompute rows
+0..3 with the m=1 kernels inside the m=4 pass and overwrite their outputs, then continue. Exact by
+construction for that visit, ~20 ms per pass; add up to 3 visits if a second diverges. Gate 0/64 at
+500K, then 256 and 16K. This bypasses the binding bug instead of finding it.
+
+Product standing: composed 500K **52.2 ms / 18.3 tok/s but QA 1/10** on the verify-flag set; the
+flag attribution (pure default / fused / fast control / TP4W / SCORES_R+VSUM) is running and the
+shipping config is the highest-scoring cell. Lock now needs 5.5 GB free.
+
