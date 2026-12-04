@@ -174,8 +174,16 @@ Greedy target, q16d3 16K document, `--think-budget 32 --temp 0` taps. k=4 =
 |---|---:|---:|---:|---:|---:|
 | DFlash 2 (5 layers + selector) | 30 (q00) | **2.90** | **3.40** | 0.90 | 1,241 ms |
 | MTP (3 layers + Markov) | 40 (q00) | **2.15** | — | 0.65 | 637 ms (k=3) |
-| MTP (3 layers + Markov) | **552 (10 q)** | **2.5435** | *(k=7 run)* | **0.7029** | **776 ms** (k=3) |
+| MTP (3 layers + Markov) | **552 (10 q)** | **2.5435** | see note | **0.7029** | **776 ms** (k=3) |
 | DFlash 2, temp 0.6 product path | 554 (10 q) | 1.6805 | 1.8267 | 0.3881 | 1,036 ms |
+
+k=8: the 10-question k=7 probe reached q03/10 (q00 57, q01 57, q02 39, q03 57
+positions; the k=4 metric is identical to the k=3 run) before the session
+window closed; the aggregate is not claimed. The **official llama.cpp DSpark
+drafter on this box** (`results/raw/decode-screen/spec-dspark*.json`, 4.6K
+context, target IQ2) is the e2e cross-check: `n_max=3` **30.54 tok/s**
+(p95 81 ms), `n_max=7` **9.68 tok/s** (p95 140 ms). The k=8 arm is slower e2e
+on this box, so it is not the product schedule.
 
 MTP full-run per-position hazard (552 positions): pos 0 **0.7029** (388/552),
 pos 1 **0.5181** (286/552), pos 2 **0.4040** (223/552). Prefix histogram
@@ -215,6 +223,11 @@ CPU, i7-8700, f32 native AVX2, 6 threads, `[M]`:
 
 The CPU probe is dominated by the target head (7 rows x 1.84 GB f32) and the
 fold (`[vocab,256]` per step), not by the 3-layer backbone.
+
+**E2E, official llama.cpp DSpark on this box** (`results/raw/decode-screen`):
+`n_max=3` 30.54 tok/s decode, p95 81 ms, 128 tokens at 4.6K; `n_max=7`
+9.68 tok/s, p95 140 ms. The k=4 (3-draft) schedule is 3.2x faster e2e than
+k=8 on this box. Both are [M] on this machine; they are not 50 tok/s.
 
 GPU projection `[P]` (2.06 bpw, 140 GB/s stream, RX 6700):
 
@@ -299,3 +312,24 @@ target\release\mtp-accept.exe --dir ..\results\raw\dflash2-taps-think `
 Raw: `results/raw/dflash2-taps-think/mtp-k3*.log`, `mtp-k3.jsonl`,
 `mtp-k7*.log`, `mtp-k7.jsonl`. The tap capture itself is
 `scripts/dflash2-taps.ps1`.
+
+---
+
+## 7.1 Composed pass (counterfactual; the MTP does not pass)
+
+The MTP is not composed into the engine because the acceptance gate is red
+(2.5435 < 2.59) and the exactness gate is red (36/256 at 16K, 76/256 at 500K).
+For completeness, the measured verifier is the binding term, not the drafter:
+
+| term | 16K [M] | 500K [M] |
+|---|---:|---:|
+| verify pass, p50 | 221.5 ms | ~299 ms (union2) |
+| MTP proposal, incremental | ~1 ms [P] | ~1 ms [P] |
+| tokens/pass at k=4 | 2.5435 [M] | 2.5435 [M] |
+| **composed tok/s** | **11.4** | **8.5** |
+
+The 52 ms pass would need a **4.3x** cut at 16K; the MTP's ~1 ms changes
+nothing. The pass is dispatch-bound (3,560 dispatches at 84 us/dispatch), and
+the exactness gate is still 36 mismatches. The 50 tok/s path is the verify-pass
+kernel + exactness work, not the drafter.
+
