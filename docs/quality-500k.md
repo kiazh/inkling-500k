@@ -518,3 +518,36 @@ Next, in order: (1) finish the 32K/64K 10Q QA on an idle card (the runner is
 resumable); (2) make the fast control path (`INKLING_FAST_FFNCTRL=1` or fused at
 <=128K) the default, because the fresh 105-112 ms is the slow control path; (3)
 if the 32K QA is >=6/10, ship 32K-128K on one c7 artifact.
+
+### 12.6 One controlled sweep, one binary, back to back `[M]`
+
+The 16K/32K/64K/128K cells above used the slow FFN-control path; the 500K rows
+were `INKLING_FAST_FFNCTRL=1`. That mode difference is now removed: one binary
+(`AF3D9E42AB8C1B0AB91F48A9579827B257CD6E0B1948365134F63C74873F298D`, 2,959,872
+B, built 22:45:40 from HEAD `84a16f2` + the then-uncommitted session edits), one
+GPU lock, five cells back to back, identical flags: `INKLING_FAST_FFNCTRL=1`,
+`--fused`, `--skip-fast-check`, temp 0, decode 128, one question (k01), same
+plan. Every cell reports **first answer token 371**, so the prompt is identical.
+
+| ctx | p50 ms | p95 ms | tok/s | TTFT ms | cold MB/tok | stride |
+|---|---:|---:|---:|---:|---:|---|
+| 16K (q16d3) | 102 | 104 | 9.52 | 3912 | 14.8 | 32768->16580 |
+| 32K (c7) | 102 | 105 | 9.50 | 3930 | 18.0 | 131072->32964 |
+| 64K (c7) | 103 | 106 | 9.42 | 3950 | 14.5 | 131072->65732 |
+| 128K (c7) | 106 | 108 | 9.20 | 4065 | 16.0 | 131072->131268 |
+| 500K (srv30) | 118 | 119 | 8.27 | 4501 | 10.2 | 500507->500191 |
+
+**Slope.** Least squares over all five: **101.2 + 3.38 ms per 100K tokens**;
+16K-128K only: **3.66 ms/100K**. The KV model is 10,240 B/key x 100K = 1.024 GB
+per 100K, i.e. **3.20 ms/100K at 320 GB/s**. The 16K->128K delta is **+4 ms**
+(model 4.19 ms for 1.34 GB); the 16K->500K delta is **+16 ms** (model 15.5 ms for
+4.95 GB). **The slope matches the model; the context is flat within noise.** There
+is no hidden context read that the mode difference was masking.
+
+**The 45 ms prediction did not happen, and it is not the context term.** The
+constant is **101 ms**, not 55: fast control + fused did not recover the
+historical base. So 128K is 106 ms (9.20 tok/s), not ~45; the 59 ms and 57 ms rows
+are not reproducible on this binary/machine (a 2x base-term difference, flat p95
+104-108, so not contention inside a cell). The 128K row in the README is not
+updated to 45 ms; the current measurement is 106 ms and should replace 59 ms only
+with that caveat.
