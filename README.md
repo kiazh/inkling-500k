@@ -4,19 +4,34 @@ A from-scratch Rust + Vulkan inference engine for Thinking Machines' **Inkling 2
 (26B MoE, 128 experts, 24 blocks in a 3-pass loop), built to answer questions about a
 half-million-token document on a single consumer GPU.
 
-**The 500K run works. Quality is measured per configuration. 50 tok/s is not reached;
-the current token is 64-66 ms (14.5-14.9 tok/s), 56-59 ms (16.2-16.7 tok/s) with the
-opt-in fast control path.**
+**Status 2026-12-03.** The 500K run works. Decode is **56-57 ms = 17.0 tok/s** at 500K,
+and **59 ms = 14.5 tok/s at 128K with 9/10 QA** - the best measured quality/speed point.
+50 tok/s is not reached, but it now has a measured plan instead of a hope (below).
 
 | | Measured |
 |---|---|
-| **500,000-token prefill** | **9,103 s = 151.7 min, 54.9 tok/s**, 8.63 GB device |
-| **500K decode, dense control** | **64-66 ms p50 = 14.5-14.9 tok/s** (same-window pair) |
-| **500K decode, fast FFN control** | **56-59 ms p50 = 16.2-16.7 tok/s**, opt-in (`INKLING_FAST_FFNCTRL=1`) |
-| KV footprint / read per token | **2.62 GB** (48 slots, pass-0 sharing) / **5.12 GB read** (8 global visits, 160 B/key) |
-| Total memory | 10 GB VRAM + 16 GB RAM |
-| Forward pass vs llama.cpp | **7 / 7 reference lengths match** |
-| 16K QA, 3 seeds (q16d1) | **24/30** dense (10, 7, 7); fast control **22/30**; fused attention **20/30** |
+| **500K decode** | **56-57 ms p50 = 17.0 tok/s**, 8.70 GB/token, 152 GB/s |
+| **128K decode** | **59 ms = 14.5 tok/s**, TTFT 1.9 s, **QA 9/10** |
+| 32K / 64K decode | 112 ms / 105 ms, TTFT 4.4 / 3.9 s (contended window) |
+| **500K prefill** | **9,103 s = 151.7 min, 54.9 tok/s**, 8.63 GB device |
+| KV footprint / read per token | 2.62 GB (48 slots, pass-0 sharing) / **5.12 GB read** (8 global visits, 160 B/key) |
+| 16K QA (current binaries) | 6-8/10 (the historical 10/10 was a binary that no longer builds) |
+| 500K QA | 6/10; audit: 22/24 losses are model-wrong, 2 scorer, **0 truncation** (pre-V40 binary) |
+| **Verify pass** | **221.5 ms p50**, 2,504 dispatches, 12.8 GB/pass (3.2 GB/token, already 2.7x shared) |
+| **Draft acceptance** | **2.5435 tokens/pass**, k=4, 552 positions / 10 questions |
+| Drafter cost | 20.83 ms/propose on GPU (the 0.95 ms byte-floor projection was 22x off) |
+| Forward pass vs llama.cpp | 7 / 7 reference lengths match |
+
+**The 50 equation.** `tok/s = A / (pass_ms + draft_ms)` and `pass_ms = pass_bytes / rate`.
+Today the verify path is `2.5435 / (221.5 + 20.8) = 10.5 tok/s`. For 50 at 500K:
+
+- **Config A (spends no quality):** q4 bytes **12.8 GB at the 152 GB/s the card already gives
+  m=1** = 84 ms, acceptance **4.8**, draft 7 ms -> **52.7 tok/s [A]**.
+- **Config B (measured cells):** K9 57 B K + V40 112 B V = **9.5 GB** at 150 GB/s = 63 ms,
+  acceptance **4.0**, draft 7 ms -> **57.1 tok/s [A]**.
+
+Four conditions, each with a measured anchor: bytes <=9.5 GB (B only), **rate 58 -> 150 GB/s**,
+**acceptance 2.54 -> 4.2**, **draft 20.8 -> 7 ms**. None is claimed until end-to-end.
 
 The engine is complete enough to be wrong in interesting ways, and the numbers below are
 separated into what was run, what was projected, and what failed.
@@ -49,16 +64,22 @@ vs dense 24/30 (-2): it stays opt-in, not the default.
 often repeats it for 300 tokens. The QA keyword gate still scores it; a human reading the
 transcript does not. Retrieval is fixed; generation is not.
 
-**50 tok/s.** The token is 64-66 ms dense, 57 ms with the fast control. The decomposition and
-the measured ceilings are below; the current residue is efficiency (control and small-kernel
-latency) plus the 5.12 GB KV read, which the compression literature does **not** cut without
-losing the QA (see the KV table).
+**50 tok/s.** The m=1 token is 56-57 ms and byte-bound at 47.7% of the card's bandwidth
+(8.70 GB/token). At 100% of DRAM the current bytes are 27.2 ms = 36.8 tok/s, so m=1 cannot
+reach 50 by tuning. The verify path can, and its four conditions are the plan above. The
+KV cuts that would pay for it are all measured: SRFT 70 B, TCQ, BMS and 2-bit scalar fail the
+output-error gate; block-mean V is 44-52%, sparse V needs 83% of the blocks; per-loop cells
+give no discount. The measured survivor is the **V40 output-fitted cell** (6.402/21.02/39.86
+at 112 B vs q4 8.143/27.22/41.81 at 144 B) - better on all three terms at 22% fewer bytes.
 
-**The speculative path is not a speedup yet.** The exact 4-query two-pass attention is now
-bit-identical to the m=1 attention (A/B max_abs 0.0), and the k=4 verify pass is 299 ms -
-but that is 3.9x one m=1 token, i.e. the 4-row batching amortizes almost nothing. At 4
-tokens/pass it is 13 tok/s, no better than m=1. It needs a true 4-token kernel family
-(W4A8/int8 dot) before speculation can pay.
+**The speculative path is not a speedup yet.** The 4-query pass is bit-identical on the
+visits measured (layer-5 A/B 0.000e0, 64/64 tokens identical), acceptance is 2.5435
+tokens/pass, and the pass is **221.5 ms** - which is 3.9x one m=1 token, because the 4 rows
+were never amortized: the pass reads 12.8 GB (3.2 GB/token, 2.7x shared) but at only
+**58 GB/s vs the 152 GB/s m=1 gets**, and the two attention kernels spend the fourth row on
+serial depth and lost occupancy. At today's numbers it composes to 10.5 tok/s. The row-split
+kernels that fix the rate are written and pass the exactness A/B; timing them is blocked on
+a single 1.33 GB tail buffer that must be split into 8 x 4-slot slices.
 
 ---
 
