@@ -1,0 +1,6 @@
+layer 7: 8/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 11.28 MB (165888 blocks of 68 B); gu80 padding would be 13.27 MB
+cpu-check R=1 vs shipped indexing: 2048 rows, diffbits 0, max_abs 0.000e0
+cpu-check query separation: 0 of 192 pairs indistinguishable
+cpu-check Psumbook vs shipped, sine x: cos 0.99994  amplitude x255.9  exact 0/2048
+cpu-check Psumbook vs shipped, random x: cos 0.09898  amplitude x16.4  exact 0/2048  (independent w,x predicts cos 0.0625 [A])

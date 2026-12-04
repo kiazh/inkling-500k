@@ -8054,3 +8054,26 @@ two-pass rerun.
   dispatch 2,744 with TP4W; 329.9 ms / 2,504 default (298.4 ms in the a820375 run; machine state).
 - Next: compare `kvk/kvv` at visit 6 rows 0-3; if row 1 differs, instrument `SpecHist::capture` for layer 6
   (caps site list, four-row copy length for rows=1024 vs 2304) and the intra-batch conv history.
+
+## Psumbook (per-block x-sum) rejected: cos 0.055 on real bytes; the x path is the term [M]
+
+Card was on `serve-500k`; two windows used (20:43-20:44), each started from a clean `Get-Process`. One GPU job.
+CPU-only work (kernel, harness, CPU replica) done while busy.
+
+- **What was tested.** `gemv_psum.comp` + `ffn-r4-bench --psum`: y[row] = sum_b (sum_j w[row][b][j]) * (sum_j x[b][j]).
+  The table is 9 floats/row (36 B) vs 612 B of IQ2_XXS blocks, 17.0x fewer bytes, no per-element dequant, no
+  dependent x chain. 128 experts = 294,912 rows = 10.62 MB, built from the real 68 B bank in 2.2 s (setup).
+- **Gate, stated before:** cold >= 140 GB/s, cos >= 0.99999 vs the shipped GEMV, every row exact, cold/hot valid.
+- **Result [M, results/raw/ffn-r4/psum.log]: cold 58.2 GB/s (0.182 ms), hot 54.8, c/h 0.94;
+  cos 0.05535, amplitude x16.4, 0/294,912 rows exact. FAIL on all three.**
+- **The trap.** With the bench's original smooth x (`sin(i*0.00037)`), the same kernel scores cos **0.99995**
+  (amplitude x256): x is nearly constant inside each 256-value block, so a rank-1-per-block method looks exact.
+  The arm now measures both distributions; the gate uses the high-frequency one. Any approximation on this bench
+  must be tested with a non-smooth x.
+- **Why it fails.** It is a rank-1 approximation of W: cos = 1/sqrt(256) = 0.0625 [A], measured 0.055; amplitude
+  sqrt(256) = 16x. CPU replica on the same real weights agrees (0.09898 on 8 experts x 256 rows).
+- **The byte lever is not the term.** The shipped GEMV reads 108.9 GB/s cold in this (slow) session and 190.2 in
+  the 17:29 session — both >= the 140 target. Psumbook reads 17x fewer bytes and runs at 58.2, *below* the shipped
+  kernel: its dispatch is 10.6 MB and each of 2,304 workgroups re-stages 9 KB of x (21 MB, 2x the table).
+- **Next:** stage x in shared in `ffn_r4` (9/18/36 KB for R1/R2/R4); the shipped kernel already does this and its
+  190.2 GB/s is the shape of the target. Do not re-run Psumbook.

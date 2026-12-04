@@ -1,0 +1,87 @@
+#version 450
+//
+// gemv_psum.comp -- the "Psumbook" GEMV.
+//
+// The proposal: fold x into one sum per 256-value block, then let the weight
+// side multiply those sums:
+//
+//     y[row] = sum_b ( sum_j w[row][b][j] ) * ( sum_j x[b][j] )
+//
+// with the per-block weight sums precomputed once into a table of 9 floats per
+// row (36 B) instead of the 612 B of IQ2_XXS blocks. That removes the per-element
+// dequant and the dependent x chain from the dispatch, and it reads 17x fewer
+// bytes per row.
+//
+// It is NOT the GEMV. sum_j w_j x_j != (sum_j w_j)(sum_j x_j) unless w or x is
+// constant inside the block, so this is a rank-1-per-block approximation of W.
+// For independent w and x the correlation is 1/sqrt(256) ~= 0.06 and the
+// approximation's variance is 256x the true one (docs/ffn-r4.md 18). The bench
+// measures cos against the shipped kernel rather than assuming this.
+//
+// Shape: one output row per thread, WG_THREADS rows per workgroup, grid.y =
+// expert. The 9 block sums of x are staged once per workgroup in shared memory
+// (14 threads per block), so the x read is amortised over the workgroup's rows
+// and the per-row work is 9 table loads and 9 multiply-adds.
+//
+// Bindings: 0 table (f32, [expert*rows + row]*9 + block), 1 x (2304 f32),
+// 2 y. Push: n_rows, rows_per_expert, n_exp, pad.
+
+#ifndef WG_THREADS
+#define WG_THREADS 128
+#endif
+
+#define NBLK 9
+#define ROWS_PER_WG WG_THREADS
+
+layout(local_size_x = WG_THREADS) in;
+
+layout(binding = 0) readonly buffer S { float s[]; };
+layout(binding = 1) readonly buffer X { float x[]; };
+layout(binding = 2) writeonly buffer Y { float y[]; };
+
+layout(push_constant) uniform P {
+    uint n_rows;
+    uint rows_per_expert;
+    uint n_exp;
+    uint pad;
+} p;
+
+shared float part[WG_THREADS];
+shared float xs[NBLK];
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    uint wg = gl_WorkGroupID.x;
+    uint e = gl_WorkGroupID.y;
+
+    // ---- stage: the 9 block sums of x, 14 threads per block (126 of 128 used)
+    uint b = tid / 14u;
+    uint lane = tid % 14u;
+    float p0 = 0.0;
+    if (b < uint(NBLK)) {
+        for (uint i = lane; i < 256u; i += 14u) {
+            p0 += x[b * 256u + i];
+        }
+    }
+    part[tid] = p0;
+    barrier();
+    if (tid < uint(NBLK)) {
+        float acc = 0.0;
+        for (uint k = 0u; k < 14u; ++k) {
+            acc += part[tid * 14u + k];
+        }
+        xs[tid] = acc;
+    }
+    barrier();
+
+    // ---- 9 table entries per row
+    uint row = wg * uint(ROWS_PER_WG) + tid;
+    if (row < p.n_rows) {
+        uint base = (e * p.rows_per_expert + row) * uint(NBLK);
+        float acc = 0.0;
+        for (uint k = 0u; k < uint(NBLK); ++k) {
+            acc += s[base + k] * xs[k];
+        }
+        y[e * p.n_rows + row] = acc;
+    }
+}
