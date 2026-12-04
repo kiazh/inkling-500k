@@ -8625,3 +8625,11 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   (6.2 on the 0.41 s wall). Slower than plain m=1 (7.5 tok/s); use it to validate the drafter, not for speed.
 - 0/256 not reached. Next: bisect inside the m=4 pass with the oracle history (row 2/3 first flip), since
   the handoff is exonerated.
+
+## 2026-12-04 - methodology sweep 6: verify state, drafter acceptance, output-fitted KV `[L/M/A]`
+
+- Read sweep 5 and last 80 autonomous-log lines. Searched arXiv, Hugging Face, GitHub issues/PRs, and engineering blogs. Added 40 distinct records to `results/raw/research/sweep6.jsonl`; deduplicated normalized arXiv base IDs / canonical URLs against sweeps 1-5 (972 prior identifiers). Every record has source-reported measurement `[L]`, mechanism, binding project term, pre-registered gate and command. No GPU was used; external hardware results are not RX 6700 projections.
+- Project inputs `[M]`, not remeasured: verify 329.9 ms / 2,504 dispatches / 76 conv-history mismatches; target 52 ms; drafter acceptance >=2.59 at <=7 ms; V block-mean 44-52% and sparse V requires 83% blocks for 7.17% output error; 0.094% mass removal changes output 7.17%; 500K quality 6/10; m=1 bytes 8.70 GB/token (KV 5.1 GB, weights 2.811 GB, control 12 ms).
+- Top ports `[A]`: (1) path-local conv snapshots + batched set_rows, zero mismatch over 256 serial-checked positions, then <=52 ms / <=800 dispatches; (2) acceptance-targeted lightweight drafter with exact sampling, mean accepted prefix >=2.59 and proposal p50 <=7 ms; (3) per-key attention-output-fitted V codec, even/odd holdout, <=1% mean / <=3% p99 / <=5% worst-head error at equal bytes, margin loss <=2%. Quality track: sparse/length-aware attention must reach >=7/10 on fixed 500K QA with <=25% KV reads and preserve short-context control.
+- Closures: correctness before verify timing; acceptance alone is not enough without proposal/verify phase time; raw V MSE/mass is not enough under cancellation; sparse quality and total byte accounting (including selector/scratch) remain unmeasured. No port is claimed successful locally.
+- Full report and per-source gates/commands: `docs/methodology-sweep-6.md`, `results/raw/research/sweep6.jsonl`. Next queries recorded in report.
