@@ -1236,3 +1236,25 @@ range=WHOLE_SIZE exceeds maxStorageBufferRange (4 GB) and left the binding unusa
 Test running: 10 min idle cool-down then re-measure; 5 min sustained series; KV control in the same
 session. If cool-down recovers >=180 GB/s, the plan's rate baseline changes and 50 is back in range.
 
+
+## THE WALL IS THE LANE STRIDE, NOT THE CARD (2026-12-04)
+
+Load-width ladder, 1 GiB contiguous, 1000 dispatches, per-dispatch timestamps [M, ladder.log]:
+4 B/lane **298.8**, 8 B **316.5**, 16 B **316.9 GB/s** (98-99% of 320). Same on 180 MB:
+310.8/314.3/315.4. The box reaches peak - the runtime, the DRAM and the driver are not the limit.
+
+Same 180.49 MB, four mappings [M]: ladder **315.4**, shipped GEMV **195.9**, fn_r4/bank_gather
+**141.5**, coalesced LDS-staged **118.4**. **The wall is the lane stride**: a 4 B load at a 68 B lane
+stride touches 17 sectors to deliver 128 B; at a 4 B stride it touches one. That is the 141 -> 315 gap.
+
+Thermal excluded: 10 min idle left the same kernel at 140.7 [M]. Clock state compounds it but is not
+the cause: after a fresh boot the card sits at mem_clk 1988-1990 MHz / 105 W under the ladder, while
+the 500K engine's setup phase sampled mem_clk 130-144 MHz / 12 W [M, adl-clock] - compute setup does
+not escalate MCLK the way a sustained read does.
+
+Payload: the weight path 2.811 GB at 315 = **8.9 ms** vs 19.8 today = **-11 ms/token**, no quality,
+no format, no new bytes. FFN 0.945 GB = 3.0 ms vs 7.51.
+
+Also from R1: the machine's "crashes" are **three 0xD1 bugchecks in five hours** (event log), i.e. the
+AMD driver, not the harness.
+

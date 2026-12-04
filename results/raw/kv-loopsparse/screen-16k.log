@@ -1,0 +1,84 @@
+qdump C:\Users\kiash\inkling-500k\results/raw/sel-fit/qdump-16k-q16d1.bin: 3863 tokens, layers [5, 11, 17, 11, 17, 11, 17, 23]
+L11: C:\Users\kiash\inkling-500k\results/raw/prefill-chain\kv48-q16d3-s11.bin maxk 32768, nkeys 16384, tokens 64
+  L11 kv0 done [2s]
+  L11 kv1 done [3s]
+  L11 kv2 done [5s]
+  L11 kv3 done [7s]
+  L11 kv4 done [8s]
+  L11 kv5 done [10s]
+  L11 kv6 done [12s]
+  L11 kv7 done [13s]
+  L11 p1 mass    k=0.05 mean   7.40 p99   32.45 worst-head  15.73 cap 0.764 drop +0.3710
+  L11 p1 freeze  k=0.05 mean   9.88 p99   35.21 worst-head  18.34 cap 0.764 drop +0.3710
+  L11 p1 prev    k=0.05 mean  20.45 p99   78.98 worst-head  28.38 cap 0.672 drop -8.7607
+  L11 p1 topk_w  k=0.05 mean  14.60 p99   59.69 worst-head  39.93 cap 0.681 drop +8.6899
+  L11 p1 mass    k=0.10 mean   4.33 p99   20.93 worst-head  10.38 cap 0.854 drop +0.2058
+  L11 p1 freeze  k=0.10 mean   6.18 p99   24.45 worst-head  12.78 cap 0.854 drop +0.2058
+  L11 p1 prev    k=0.10 mean  15.27 p99   67.29 worst-head  21.85 cap 0.775 drop -7.2107
+  L11 p1 topk_w  k=0.10 mean   8.99 p99   39.23 worst-head  28.35 cap 0.783 drop +6.9478
+  L11 p1 mass    k=0.20 mean   2.03 p99   10.62 worst-head   5.58 cap 0.926 drop +0.0562
+  L11 p1 freeze  k=0.20 mean   3.16 p99   14.97 worst-head   7.28 cap 0.926 drop +0.0562
+  L11 p1 prev    k=0.20 mean   9.80 p99   51.85 worst-head  14.79 cap 0.869 drop -5.0153
+  L11 p1 topk_w  k=0.20 mean   4.74 p99   25.57 worst-head  17.39 cap 0.877 drop +4.5196
+  L11 p1 mass    k=0.30 mean   1.10 p99    6.57 worst-head   3.31 cap 0.958 drop -0.0009
+  L11 p1 freeze  k=0.30 mean   1.81 p99    9.43 worst-head   4.69 cap 0.958 drop -0.0009
+  L11 p1 prev    k=0.30 mean   6.67 p99   39.55 worst-head  10.89 cap 0.917 drop -3.5322
+  L11 p1 topk_w  k=0.30 mean   2.84 p99   16.80 worst-head  11.50 cap 0.924 drop +3.0318
+  L11 p2 mass    k=0.05 mean   6.29 p99   30.55 worst-head  12.00 cap 0.754 drop -1.7810
+  L11 p2 freeze  k=0.05 mean   7.88 p99   31.87 worst-head  12.64 cap 0.754 drop -1.7810
+  L11 p2 prev    k=0.05 mean  12.93 p99   59.97 worst-head  19.58 cap 0.698 drop -5.8525
+  L11 p2 topk_w  k=0.05 mean  16.72 p99   65.71 worst-head  43.58 cap 0.704 drop +1.7633
+  L11 p2 mass    k=0.10 mean   3.77 p99   18.94 worst-head   8.26 cap 0.845 drop -1.2876
+  L11 p2 freeze  k=0.10 mean   5.09 p99   22.57 worst-head   9.32 cap 0.845 drop -1.2876
+  L11 p2 prev    k=0.10 mean   9.45 p99   47.04 worst-head  14.42 cap 0.796 drop -4.6927
+  L11 p2 topk_w  k=0.10 mean  10.51 p99   46.90 worst-head  31.02 cap 0.807 drop +1.2789
+  L11 p2 mass    k=0.20 mean   1.81 p99   10.20 worst-head   4.63 cap 0.920 drop -0.7708
+  L11 p2 freeze  k=0.20 mean   2.73 p99   14.11 worst-head   6.06 cap 0.920 drop -0.7708
+  L11 p2 prev    k=0.20 mean   5.91 p99   34.72 worst-head  10.03 cap 0.884 drop -3.1448
+  L11 p2 topk_w  k=0.20 mean   5.67 p99   28.38 worst-head  19.39 cap 0.896 drop +0.7493
+  L11 p2 mass    k=0.30 mean   1.00 p99    5.97 worst-head   2.82 cap 0.954 drop -0.4882
+  L11 p2 freeze  k=0.30 mean   1.63 p99    9.53 worst-head   4.06 cap 0.954 drop -0.4882
+  L11 p2 prev    k=0.30 mean   3.95 p99   25.73 worst-head   7.54 cap 0.927 drop -2.1647
+  L11 p2 topk_w  k=0.30 mean   3.48 p99   19.52 worst-head  13.11 cap 0.938 drop +0.4537
+L17: C:\Users\kiash\inkling-500k\results/raw/prefill-chain\kv48-q16d3-s17.bin maxk 32768, nkeys 16384, tokens 64
+  L17 kv0 done [15s]
+  L17 kv1 done [16s]
+  L17 kv2 done [18s]
+  L17 kv3 done [19s]
+  L17 kv4 done [21s]
+  L17 kv5 done [22s]
+  L17 kv6 done [24s]
+  L17 kv7 done [25s]
+  L17 p1 mass    k=0.05 mean   5.35 p99   22.35 worst-head  11.39 cap 0.721 drop -1.1740
+  L17 p1 freeze  k=0.05 mean   7.71 p99   24.91 worst-head  12.80 cap 0.721 drop -1.1740
+  L17 p1 prev    k=0.05 mean  11.67 p99   41.74 worst-head  18.82 cap 0.673 drop -4.3803
+  L17 p1 topk_w  k=0.05 mean  20.74 p99   83.51 worst-head  51.57 cap 0.672 drop +2.0561
+  L17 p1 mass    k=0.10 mean   3.31 p99   15.11 worst-head   6.97 cap 0.813 drop -0.8794
+  L17 p1 freeze  k=0.10 mean   5.26 p99   19.31 worst-head   8.21 cap 0.813 drop -0.8794
+  L17 p1 prev    k=0.10 mean   8.57 p99   35.08 worst-head  13.38 cap 0.772 drop -3.5248
+  L17 p1 topk_w  k=0.10 mean  13.60 p99   54.99 worst-head  34.73 cap 0.773 drop +1.5534
+  L17 p1 mass    k=0.20 mean   1.71 p99    8.22 worst-head   3.74 cap 0.895 drop -0.5582
+  L17 p1 freeze  k=0.20 mean   3.04 p99   12.31 worst-head   5.20 cap 0.895 drop -0.5582
+  L17 p1 prev    k=0.20 mean   5.50 p99   28.05 worst-head   8.28 cap 0.863 drop -2.4654
+  L17 p1 topk_w  k=0.20 mean   7.70 p99   32.16 worst-head  23.19 cap 0.867 drop +1.0026
+  L17 p1 mass    k=0.30 mean   1.00 p99    4.94 worst-head   2.23 cap 0.935 drop -0.3690
+  L17 p1 freeze  k=0.30 mean   1.91 p99    8.86 worst-head   4.00 cap 0.935 drop -0.3690
+  L17 p1 prev    k=0.30 mean   3.80 p99   22.61 worst-head   6.28 cap 0.910 drop -1.7809
+  L17 p1 topk_w  k=0.30 mean   4.88 p99   22.35 worst-head  16.22 cap 0.914 drop +0.6917
+  L17 p2 mass    k=0.05 mean   4.93 p99   19.83 worst-head   9.60 cap 0.706 drop -0.4500
+  L17 p2 freeze  k=0.05 mean   7.08 p99   22.91 worst-head  11.17 cap 0.706 drop -0.4500
+  L17 p2 prev    k=0.05 mean  10.02 p99   35.05 worst-head  15.45 cap 0.661 drop -3.1232
+  L17 p2 topk_w  k=0.05 mean  21.06 p99   71.91 worst-head  43.31 cap 0.664 drop +1.8879
+  L17 p2 mass    k=0.10 mean   3.07 p99   13.39 worst-head   5.96 cap 0.801 drop -0.3628
+  L17 p2 freeze  k=0.10 mean   4.84 p99   15.66 worst-head   8.18 cap 0.801 drop -0.3628
+  L17 p2 prev    k=0.10 mean   7.38 p99   27.08 worst-head  11.05 cap 0.761 drop -2.6007
+  L17 p2 topk_w  k=0.10 mean  13.91 p99   48.80 worst-head  34.01 cap 0.766 drop +1.4525
+  L17 p2 mass    k=0.20 mean   1.59 p99    7.14 worst-head   3.09 cap 0.887 drop -0.2483
+  L17 p2 freeze  k=0.20 mean   2.80 p99   10.05 worst-head   5.00 cap 0.887 drop -0.2483
+  L17 p2 prev    k=0.20 mean   4.72 p99   17.92 worst-head   6.76 cap 0.855 drop -1.8760
+  L17 p2 topk_w  k=0.20 mean   7.95 p99   29.66 worst-head  23.04 cap 0.861 drop +0.9942
+  L17 p2 mass    k=0.30 mean   0.94 p99    4.33 worst-head   1.86 cap 0.930 drop -0.1757
+  L17 p2 freeze  k=0.30 mean   1.77 p99    7.04 worst-head   3.80 cap 0.930 drop -0.1757
+  L17 p2 prev    k=0.30 mean   3.23 p99   13.26 worst-head   5.12 cap 0.905 drop -1.3686
+  L17 p2 topk_w  k=0.30 mean   5.08 p99   20.86 worst-head  16.27 cap 0.910 drop +0.7041
+wrote C:\Users\kiash\inkling-500k\results/raw/kv-loopsparse\screen-16k.json  total 25s
