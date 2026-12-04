@@ -1121,3 +1121,17 @@ tok/s) pending the 1/10 flag attribution, 128K 45 ms / 21.0 tok/s / 9-10. The 50
 verify pass that does not exist yet; the honest near-term 500K cell is 15.8-18.3, and the 50 cell is
 128K.
 
+
+## dpost writer is MIX msg; ordering is the last class (2026-12-04 01:35)
+
+Writers to dpost at layer 11: p_conv_post/p_conv_post_row, then **MIX_ROWS msg j=0..2**
+(blocks, msg query). The dump's dpost is the **msg** output, not the conv [M]. No captured input
+differs (do_, dattn, dnorm/dq/dk/dv bit-equal; the msg query is a 4-row buffer read at row 0
+with 
+_queries=1, the same convention as the m=1 ecord_ctrl_v) [M]. So the only consistent
+class is **ordering**: msg writes dpost, then pair/apply/down_msg read it without a write->read
+barrier [A]. One barrier fix is running, gate 0/64 at 500K.
+
+If it passes, the verify path reopens (0/256 -> 256 -> 16K, then the pass p50). If not, the track
+closes for good and the sequential 4-row verify remains the exact baseline (536 ms/pass, 4.7 tok/s).
+
