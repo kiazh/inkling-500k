@@ -1049,3 +1049,20 @@ Acceptance status: A(8)=3.21 (gate 4.2 RED); perfect slot 0 = 4.17. The 500K@50 
 bytes 9.5 GB (K9+V40) + pass at 150 GB/s (63 ms) + A 3.5 (later-slot head) + draft 7 ms = **50 [A]**.
 Every term is close; none is landed, and exactness gates all of them.
 
+
+## Exactness hunt closed with a named defect; one binding fix funded (2026-12-04 00:55)
+
+The mechanical dump excluded (a) row-id collapse, (b) an m=1 stride (row 0 is exact), (c) a row offset
+(the per-row staging did not move the flip), and left **(d) a per-row buffer bound with the row-0
+slice**: layer 11 pass 0, dpost row 1 = 8.069e-1 (m=2) / 7.612e-1 (m=4) while do_[1*2304*4] is
+exactly equal, push 
+_ch=2304, inv_scale=1/sqrt(5) [M]. Written up in docs/union2.md 13.
+
+Gates: m=2 9 row mismatches at 16K, 39 at 500K; m=4 37 (TP4W+staging) / 76 default; 0/256 never
+reached. The sequential verify is exact by construction at 536 ms/pass (4.7 tok/s) - the drafter
+oracle only.
+
+One implementation attempt is funded on the recorded binding (fix the row-1 buffer offset, gate
+0/64 at 500K). If it fails, exactness closes as a documented defect and the verify route stays
+blocked; the product remains the m=1 composed build (500K 60 ms / 15.8 tok/s, 128K 45 ms / 21.0).
+
