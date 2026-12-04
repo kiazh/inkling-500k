@@ -249,6 +249,232 @@ SJLA+HCuiOMi@%^I(f$Jwdr@lu
 literal 0
 HcmV?d00001
 
+diff --git a/rust-engine/shaders/attn_scores_k9.comp b/rust-engine/shaders/attn_scores_k9.comp
+new file mode 100644
+index 0000000..32af631
+--- /dev/null
++++ b/rust-engine/shaders/attn_scores_k9.comp
+@@ -0,0 +1,139 @@
++#version 450
++
++// K9 K score plane for the mode-2 two-pass path. One thread per (KV head, key),
++// one 256-thread workgroup per key block; each key supplies the three query
++// heads of its KV group. The V is the exact q4 V of the mode-2 path, so this
++// kernel only replaces the q4 score pass. The K9 qproj has already written
++// qp[h*160 .. h*160+159] = (P q, S (U^T P q)).
++layout(local_size_x = 256) in;
++
++layout(binding = 0) readonly buffer QP { float qp[]; };
++layout(binding = 1) readonly buffer KC { uint kc[]; };
++layout(binding = 2) readonly buffer KL { float kl[]; };
++layout(binding = 3) readonly buffer KG { uint kg[]; };
++layout(binding = 4) readonly buffer KO { uint ko[]; };
++layout(binding = 5) readonly buffer KS { uint ks[]; };
++layout(binding = 6) readonly buffer KN { uint kn[]; };
++layout(binding = 7) readonly buffer KQ { float kq[]; };
++layout(binding = 8) readonly buffer R { float r[]; };
++layout(binding = 9) readonly buffer RB { float rb[]; };
++layout(binding = 10) writeonly buffer S { float s[]; };
++layout(binding = 11) writeonly buffer P { float part[]; };
++
++layout(push_constant) uniform Pc {
++    uint n_keys;
++    uint max_keys;
++    uint n_heads;
++    uint n_kv_heads;
++    uint hd;
++    uint extent;
++    float scale;
++    float tau;
++    uint query_pos;
++    uint n_rep;
++    float nscale[8];
++} p;
++
++shared float qs[3 * 160];
++shared float sm[3 * 256];
++
++float kbit(uint key, uint off, uint b) {
++    uint w = (off >> 5u) + key * 96u;
++    uint sh = off & 31u;
++    uint v = kc[w] >> sh;
++    if (sh + b > 32u) { v |= kc[w + 1u] << (32u - sh); }
++    return float(v & ((1u << b) - 1u));
++}
++
++void main() {
++    uint kv = gl_WorkGroupID.y;
++    uint blk = gl_WorkGroupID.x;
++    uint tid = gl_LocalInvocationID.x;
++    uint key = blk * 256u + tid;
++
++    for (uint i = tid; i < 3u * 160u; i += 256u) {
++        uint j = i / 160u;
++        uint d = i % 160u;
++        qs[i] = qp[(kv * 3u + j) * 160u + d];
++    }
++    barrier();
++
++    float s0 = -1.0e30, s1 = -1.0e30, s2 = -1.0e30;
++    if (key < p.n_keys) {
++        uint nb = key * 8u + kv;
++        float n = (float((kn[nb >> 2u] >> (8u * (nb & 3u))) & 0xFFu) * (1.0 / 255.0)) * p.nscale[kv];
++        float d0 = 0.0, d1 = 0.0, d2 = 0.0;
++        for (uint c = 0u; c < 128u; ++c) {
++            uint g = kg[kv * 128u + c];
++            uint b = (g >> 12u) & 7u;
++            float kb = kl[ko[kv] + (g >> 17u) + uint(kbit(key, g & 0xFFFu, b))];
++            d0 += qs[c] * kb;
++            d1 += qs[160u + c] * kb;
++            d2 += qs[320u + c] * kb;
++        }
++        for (uint k = 0u; k < 32u; ++k) {
++            uint sb = key * 64u + kv * 8u + (k >> 2u);
++            uint sn = (ks[sb >> 2u] >> (8u * (sb & 3u))) & 0xFFu;
++            float y2 = kq[kv * 128u + k * 4u + ((sn >> (2u * (k & 3u))) & 3u)];
++            float t = n * y2;
++            d0 += qs[128u + k] * t;
++            d1 += qs[288u + k] * t;
++            d2 += qs[448u + k] * t;
++        }
++        float b0 = 0.0, b1 = 0.0, b2 = 0.0;
++        uint dd = p.query_pos - key;
++        if (dd < p.extent) {
++            uint ro = (kv * 3u) * 16u;
++            for (uint j = 0u; j < 16u; ++j) {
++                float bb = rb[16u * dd + j];
++                b0 += bb * r[ro + j];
++                b1 += bb * r[ro + 16u + j];
++                b2 += bb * r[ro + 32u + j];
++            }
++        }
++        uint h0 = kv * 3u;
++        s0 = (d0 * p.scale + b0) * p.tau;
++        s1 = (d1 * p.scale + b1) * p.tau;
++        s2 = (d2 * p.scale + b2) * p.tau;
++        s[(h0 + 0u) * p.max_keys + key] = s0;
++        s[(h0 + 1u) * p.max_keys + key] = s1;
++        s[(h0 + 2u) * p.max_keys + key] = s2;
++    }
++
++    sm[0u * 256u + tid] = s0;
++    sm[1u * 256u + tid] = s1;
++    sm[2u * 256u + tid] = s2;
++    barrier();
++    for (uint st = 128u; st > 0u; st >>= 1u) {
++        if (tid < st) {
++            sm[0u * 256u + tid] = max(sm[0u * 256u + tid], sm[0u * 256u + tid + st]);
++            sm[1u * 256u + tid] = max(sm[1u * 256u + tid], sm[1u * 256u + tid + st]);
++            sm[2u * 256u + tid] = max(sm[2u * 256u + tid], sm[2u * 256u + tid + st]);
++        }
++        barrier();
++    }
++    float m0 = sm[0u * 256u], m1 = sm[1u * 256u], m2 = sm[2u * 256u];
++    barrier();
++    sm[0u * 256u + tid] = key < p.n_keys ? exp(s0 - m0) : 0.0;
++    sm[1u * 256u + tid] = key < p.n_keys ? exp(s1 - m1) : 0.0;
++    sm[2u * 256u + tid] = key < p.n_keys ? exp(s2 - m2) : 0.0;
++    barrier();
++    for (uint st = 128u; st > 0u; st >>= 1u) {
++        if (tid < st) {
++            sm[0u * 256u + tid] += sm[0u * 256u + tid + st];
++            sm[1u * 256u + tid] += sm[1u * 256u + tid + st];
++            sm[2u * 256u + tid] += sm[2u * 256u + tid + st];
++        }
++        barrier();
++    }
++    if (tid == 0u) {
++        uint nblk = (p.n_keys + 255u) / 256u;
++        uint h0 = kv * 3u;
++        part[(h0 * nblk + blk) * 2u] = m0;
++        part[(h0 * nblk + blk) * 2u + 1u] = sm[0u * 256u];
++        part[((h0 + 1u) * nblk + blk) * 2u] = m1;
++        part[((h0 + 1u) * nblk + blk) * 2u + 1u] = sm[1u * 256u];
++        part[((h0 + 2u) * nblk + blk) * 2u] = m2;
++        part[((h0 + 2u) * nblk + blk) * 2u + 1u] = sm[2u * 256u];
++    }
++}
+diff --git a/rust-engine/shaders/attn_scores_k9.spv b/rust-engine/shaders/attn_scores_k9.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..eaaa53f0b464458b73c78907940d36f635731bd5
+GIT binary patch
+literal 10772
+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
+
+literal 0
+HcmV?d00001
+
 diff --git a/rust-engine/shaders/k9_append.comp b/rust-engine/shaders/k9_append.comp
 new file mode 100644
 index 0000000..682d9aa
@@ -1779,10 +2005,18 @@ index f279064..b9f5b00 100644
          if let Some(pc) = &self.p_capture {
              gpu.dispatch(cmd, pc, bytemuck::bytes_of(&ap), (m as u32, NKV as u32, 1));
 diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
-index bcb80ce..3dd2937 100644
+index bcb80ce..8915351 100644
 --- a/rust-engine/src/bin/serve-500k.rs
 +++ b/rust-engine/src/bin/serve-500k.rs
-@@ -195,6 +195,23 @@ fn tail_slots() -> usize {
+@@ -88,6 +88,7 @@ fn tail_slots() -> usize {
+     // INKLING_BANK_MB overrides the bank size for command-count runs and for
+     // fitting beside another process. It does not change the graph's shape.
+     const SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores.spv");
++    const K9_SCORES_SPV: &[u8] = include_bytes!("../../shaders/attn_scores_k9.spv");
+     const STATS_SPV: &[u8] = include_bytes!("../../shaders/attn_stats.spv");
+     const STATS_RED_SPV: &[u8] = include_bytes!("../../shaders/attn_stats_reduce.spv");
+     const VSUM_SPV: &[u8] = include_bytes!("../../shaders/attn_vsum.spv");
+@@ -195,6 +196,23 @@ fn tail_slots() -> usize {
          chunk_keys: u32,
          n_chunks: u32,
      }
@@ -1806,7 +2040,21 @@ index bcb80ce..3dd2937 100644
  
      #[repr(C)]
      #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-@@ -643,6 +660,94 @@ fn tail_slots() -> usize {
+@@ -228,6 +246,13 @@ fn tail_slots() -> usize {
+     }
+     #[repr(C)]
+     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
++    struct K9ScorePush {
++        n_keys: u32, max_keys: u32, n_heads: u32, n_kv_heads: u32, hd: u32,
++        extent: u32, scale: f32, tau: f32, query_pos: u32, n_rep: u32,
++        nscale: [f32; 8],
++    }
++    #[repr(C)]
++    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+     struct StatsPush { n_keys: u32, max_keys: u32, n_heads: u32, block_keys: u32, n_blocks: u32 }
+     #[repr(C)]
+     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+@@ -643,6 +668,94 @@ fn tail_slots() -> usize {
          else { load_ckpt(gpu, chain, dir, tag, n_keys) }
      }
  
@@ -1901,7 +2149,86 @@ index bcb80ce..3dd2937 100644
      // ---------------------------------------------------------------- two-pass attention
  
      struct Attn2 {
-@@ -3033,6 +3138,34 @@ fn tail_slots() -> usize {
+@@ -669,6 +782,9 @@ fn tail_slots() -> usize {
+         max_keys: usize,
+         n_blocks_max: usize,
+         n_chunks_max: usize,
++        k9_scores: Vec<Option<Pipe>>,
++        k9_qproj: Vec<Option<(vk::Pipeline, vk::PipelineLayout, vk::DescriptorSet, u32)>>,
++        k9_nscale: Vec<[f32; 8]>,
+     }
+ 
+     impl Attn2 {
+@@ -699,15 +815,33 @@ fn tail_slots() -> usize {
+             let mut v3_vred = Vec::new();
+             let mut v3_fred = Vec::new();
+             let mut v3_plane = Vec::new();
++            let mut k9_scores = Vec::new();
++            let mut k9_qproj = Vec::new();
++            let mut k9_nscale = Vec::new();
+             for l in &chain.layers {
+                 if l.is_swa != swa {
+                     per_layer.push(None); fused_layer.push(None); v3_vred.push(None); v3_fred.push(None);
+                     v3_plane.push(None);
++                    k9_scores.push(None); k9_qproj.push(None); k9_nscale.push([0.0; 8]);
+                     continue;
+                 }
+                 let (kb, vb) = if swa { (&acts.wck, &acts.wcv) } else { (&l.kcache, &l.vcache) };
+                 let ps = gpu.pipe(SCORES_SPV, 6, 40)?;
+                 gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part]);
++                let mut k9s = None;
++                let mut k9q = None;
++                if !swa {
++                    if let Some(k) = &l.k9 {
++                        let ps2 = gpu.pipe(K9_SCORES_SPV, 12, 72)?;
++                        gpu.bind(&ps2, &[&k.qp, &k.codes, &k.levels, &k.geom, &k.lvoff,
++                                         &k.signs, &k.norms, &k.sq, &acts.drc, &l.rel_bias,
++                                         &scores, &part]);
++                        k9s = Some(ps2);
++                        k9q = Some((k.p_qproj.pipeline, k.p_qproj.layout, k.p_qproj.set,
++                                    k.p_qproj.bindings));
++                    }
++                }
++                k9_scores.push(k9s); k9_qproj.push(k9q); k9_nscale.push([0.0; 8]);
+                 let (pv, pf) = if v3 {
+                     let side = l.v3data.as_ref().expect("v3 side");
+                     let pv = gpu.pipe(V3_VSUM_SPV, 5, 40)?;
+@@ -747,7 +881,8 @@ fn tail_slots() -> usize {
+                 (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max, v3);
+             Ok(Self { scores, part, stats, vpart, cstat, p_stats, p_sred, p_vred, p_fred,
+                 swa, win: None, per_layer, fused_layer, v3_vred, v3_fred, v3_plane,
+-                v3, v3_keycap, v3_noff, wsel, max_keys, n_blocks_max, n_chunks_max })
++                v3, v3_keycap, v3_noff, wsel, max_keys, n_blocks_max, n_chunks_max,
++                k9_scores, k9_qproj, k9_nscale })
+         }
+ 
+         fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
+@@ -766,7 +901,23 @@ fn tail_slots() -> usize {
+                 extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
+                 tau, query_pos: qpos, n_rep: 3,
+             };
+-            gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((n_keys + 255) / 256) as u32, NKV as u32, 1));
++            if let Some(ps2) = self.k9_scores[li].as_ref() {
++                let q = self.k9_qproj[li].as_ref().unwrap();
++                let qp = Pipe { pipeline: q.0, layout: q.1, set: q.2, bindings: q.3 };
++                gpu.dispatch(cmd, &qp, bytemuck::bytes_of(&QProjPush { q0: q0 as u32 }),
++                             (NH as u32, 1, 1));
++                gpu.barrier(cmd);
++                let sp2 = K9ScorePush {
++                    n_keys: n_keys as u32, max_keys: self.max_keys as u32,
++                    n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
++                    extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(), tau,
++                    query_pos: qpos, n_rep: 3, nscale: self.k9_nscale[li],
++                };
++                gpu.dispatch(cmd, ps2, bytemuck::bytes_of(&sp2),
++                             (((n_keys + 255) / 256) as u32, NKV as u32, 1));
++            } else {
++                gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((n_keys + 255) / 256) as u32, NKV as u32, 1));
++            }
+             gpu.barrier(cmd);
+             gpu.dispatch(cmd, &self.p_sred,
+                 bytemuck::bytes_of(&StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 }),
+@@ -3033,6 +3184,34 @@ fn tail_slots() -> usize {
                  l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
              }
          } else if attn_mode == 1 {
@@ -1936,7 +2263,7 @@ index bcb80ce..3dd2937 100644
              let p = p_fast[li].as_ref().expect("fast pipe");
              let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
              let fp = FastPush {
-@@ -3048,6 +3181,7 @@ fn tail_slots() -> usize {
+@@ -3048,6 +3227,7 @@ fn tail_slots() -> usize {
                  bytemuck::bytes_of(&CombPush { n_chunks, n_heads: NH as u32, hd: HD as u32 }),
                  (NH as u32, 1, 1));
              gpu.barrier(cmd);
@@ -1944,7 +2271,7 @@ index bcb80ce..3dd2937 100644
          } else {
              l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
          }
-@@ -6714,7 +6848,9 @@ fn tail_slots() -> usize {
+@@ -6714,7 +6894,9 @@ fn tail_slots() -> usize {
                      gpu.cmd_fill(cmd, &l.vcache, 0, l.vcache.size, 0x3C00_3C00);
                  })?;
              } else {
@@ -1955,7 +2282,7 @@ index bcb80ce..3dd2937 100644
              }
              bench_attn2(&gpu, &chain, &attn2, ctx)?;
              return Ok(());
-@@ -7000,7 +7136,9 @@ fn tail_slots() -> usize {
+@@ -7000,7 +7182,14 @@ fn tail_slots() -> usize {
          if flag(&args, "--check-only") { eprintln!("--check-only: done"); return Ok(()); }
          eprintln!("== loading {ckpt_tag} ({ctx} tokens) ==");
          let h2d_pre_ckpt = gpu::h2d();
@@ -1963,6 +2290,11 @@ index bcb80ce..3dd2937 100644
 +        let q4_tag = ckpt_tag.strip_suffix("-k9").unwrap_or(ckpt_tag.as_str());
 +        load_any(&gpu, &chain, &ckpt_dir, q4_tag, ctx)?;
 +        if k9_serve() { k9_load(&gpu, &mut chain, &ckpt_dir, &ckpt_tag)?; }
++        if k9_serve() {
++            for (ii, ll) in chain.layers.iter().enumerate() {
++                if let Some(kk) = &ll.k9 { attn2.k9_nscale[ii] = kk.nscale; }
++            }
++        }
          {
              let now = gpu::h2d();
              eprintln!("  checkpoint h2d +{:.2} MB in {} calls",

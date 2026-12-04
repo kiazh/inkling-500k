@@ -754,3 +754,9 @@ binary, re-baseline old vs q4d0s at 3 seeds, then the 500K c31.
 The U32 K9 is 8/10 (+1 vs the same-mode fast1 7/10; +3 vs the old K9 5/10; 1 short of 9/10);
 q4 mode-2 is 10/10. The K-only map is better than q4 (63.5 vs 64.7); the joint V/decoder is the
 residual. Seeds 2/3 incomplete. Next: K9 in mode 2 for the absolute gate; the V decoder for 5.501.
+
+### Wake 9 - K9 mode-2 7/10; q4 remains the quality reference (M)
+mode-2 K9 7/10 vs fast1 K9 8/10 vs q4 mode-2 10/10. The K9 K map is better in isolation but the
+score-plane/qproj integration costs more; the residual is the K9 K score plane (the V is exact q4).
+The 500K K9 is not run; the K9 97 B is a byte cut, not a quality cut. The q4 mode-2 (10/10 at 16K,
+6/10 at 500K) remains the reference; the V/decoder and the flat 500K softmax are the levers.
