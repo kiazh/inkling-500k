@@ -928,3 +928,21 @@ The 12.6 sweep's 102-118 ms was the regressed default, not the machine.
 ~145 GB/s. The m=1 product is 21 tok/s at 128K and ~17 at 500K on the fast path, before V40's
 -4 ms. The pass's SWA term (49.3 ms) uses the same kernel and is being A/B'd now.
 
+
+## Exactness: post-conv falsified, method changed to oracle-diff (2026-12-03 23:50)
+
+The per-row post conv staging (INKLING_CONV_ROW, a4c918) did **not** move the first flip: still
+**pass 1, rows 2/3** (25 vs 150180; 153006 vs 152578), 37 mismatches with staging (17 before, but the
+first flip is unchanged). So visit-11 dpost was downstream or a capture artifact, and the
+"post conv is the last cause" claim is withdrawn [M].
+
+Method change: build a **sequential 4-row replay** as the correctness oracle (four m=1 passes on
+the same KV, exact by construction) and diff the m=4 pass against it buffer-by-buffer at pass 1
+row 2, with layer 11's kvk/kvv capture enabled (currently gated to layer 0). This round is
+time-boxed: if 0/256 is not reached, the sequential verify ships as the **exact fallback** (slower,
+but correct), which at least lets the drafter and the composed run be validated end-to-end.
+
+Exactness remains the only gate on the verify path: 0/256 has never been reached; the best is 3
+mismatches at 16K (H1 build) and 17 at 500K. The default path is 76 mismatches / 329.9 ms / 2,504
+dispatch; TP4W is 522.8 ms with staging.
+
