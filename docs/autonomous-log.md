@@ -8548,3 +8548,11 @@ two surviving 500K Q dumps (c30, srv30) x the matching q4 K. Full tables:
   (9.8% on 0.026% of keys, 41% top-1) is the one reason to run the 500K arm in
   a quiet window. Next: 500K layer-5 sink on a matched checkpoint, then the
   prefill state/head, not the sink.
+
+## 2026-12-04 - hybrid placement survey: prioritize residency traffic, not capacity claims `[L/M/A]`
+
+- Added `docs/hybrid-placement.md`: 25 distinct external/project sources, ranked ports, measured decode regimes, capacity-vs-transfer accounting, and three pre-registered gates. No GPU run was made.
+- Most applicable project evidence remains the 5 GiB / 26-tail expert pin: held-out 98.51% hit / 14.66 MB cold per token; measured A/B 27.34 -> 9.95 MB cold/token and 85.8 -> 84.0 ms, with trace-instrumented baseline caveat (`docs/expert-pin.md`). This cuts host traffic, not model active bytes.
+- Best next step is the CPU held-out replay, then a clean GPU pin A/B. Gate: <=15 MB cold/token, identical output IDs, >=1.0 ms p50 improvement, no heap spill. Cache growth is diminishing at this bank size; prefetch must beat the existing 24-30% miss recall before GPU time is spent.
+- Transferable external mechanisms: page experts as residency units (SGLang Paged Experts), score cross-layer residency by hit savings per byte, and adapt the prefetch horizon to measured link bandwidth. Capacity-only streaming and AMX/AVX-512 CPU results are not local speed claims.
+- Project baseline caveat: historical 500K row is 57 ms / 8.70 GB/token; controlled later binary reports a 101 ms context-flat base and 118 ms at 500K. The pin result does not explain or resolve that gap.
