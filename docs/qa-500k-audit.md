@@ -44,7 +44,8 @@ with N".**
    (`k03`, "Moscow" only inside "Anatole Kuragin's house near Moscow"). The
    20Q keeps its count by swapping `n01` (false pass: it asserts **Nesvitski**)
    for `r01` (false fail: "VerVera was the elder"). The 6/6 tie is a
-   coincidence of three errors, not an answer-level tie.
+   coincidence of three errors, not an answer-level tie. The 20Q exists only
+   for `srv30`; the "identical on the 20Q" claim is unmeasured.
 4. **The 16K-vs-500K comparison is not controlled** [M/A]. Same questions,
    same nested document prefixes, same **absolute** token positions
    (2,971-15,433), but not the same position relative to the query: distance
@@ -228,6 +229,11 @@ product decision (old prefill) is unchanged; but the headline "5/10" is one
 scoring artifact.
 
 ## 5. Per-question table, 500K fixture (20Q, srv30)
+
+**Coverage caveat:** the 20Q was only run on `srv30` (old). There is no `c30`
+(v2) 20Q transcript in the artifacts, so the "identical on the 20Q for two
+prefills" part of the standing claim is **unmeasured**; only the k-set has both
+arms (6/6 by machine, 6/5 adjudicated). The 4/20 is one arm, one seed.
 
 The 20Q fixture stores only `token_position` (passage start), not a token end,
 so `dist` below is the distance from the **start** of the passage to the
