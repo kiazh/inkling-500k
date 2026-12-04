@@ -12,12 +12,12 @@ not reached; the measured gap is named below.
 | | Measured |
 |---|---|
 | **128K decode** | **45 ms p50 = 21.0 tok/s**, TTFT 1.8 s, **QA 9/10** - the best cell (legacy SWA + fast ctrl + fused) |
-| **500K decode, default** | **60 ms = 15.8 tok/s**, 8.70 GB/token, ~145 GB/s |
-| **500K decode, verify-flag set** | **52.2 ms = 18.3 tok/s** (fastest ever) - but **2/10**, not shippable |
+| **500K decode, default** | **60 ms = 15.8 tok/s** in a good window; **98-103 ms = 8.5-9.2** in a hot one (2x window spread) |
+| **500K decode, verify-flag set** | **52.2 ms = 18.3 tok/s** (fastest ever) - but only 2/10 greedy, not shippable |
 | 32K / 64K decode | 102 / 103 ms on the slow `attn_window` path (the legacy flag applies) |
 | **500K prefill** | **9,103 s = 151.7 min, 54.9 tok/s**, 8.63 GB device |
 | KV footprint / read per token | 2.62 GB (48 slots, pass-0 sharing) / **5.12 GB read** (8 global visits, 136 B/key) |
-| **500K QA** | **2/10 default, 2/10 `--fused`, 1/10 all flags** (phrase loop); the old 6/10 was a different binary/protocol |
+| **500K QA** | **6/10 machine (5/10 quote-verified)** with `--temp 0.6 --no-repeat-ngram-family 4`; greedy is 2/10 (mode collapse), temp 0.6 alone 4/10 |
 | 16K QA (current binaries) | 7-8/10; the historical 10/10 was a binary that no longer builds |
 | **Verify pass** | **221.5 ms p50**, 2,504 dispatches, 12.8 GB/pass (3.2 GB/token, 2.7x shared) |
 | Verify exactness | **0/256 never reached** (17-76 mismatches); sequential 4-row replay is exact at 536 ms/pass |
@@ -234,3 +234,4 @@ Start with `docs/MASTER-HANDOFF.md` for the architecture, then:
 - `docs/m1-audit.md` - the control/dispatch residue and the exact-fix analysis
 - `docs/kv-sparse-engine.md`, `docs/refinekv-port.md` - the selector frontier and its QA
 - `docs/weight-path.md`, `docs/flint-lexi-gap.md` - the bandwidth wall and the hardware gap
+
