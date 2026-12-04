@@ -1,0 +1,94 @@
+# gate udiff  2026-12-03T19:02:06.8616005-05:00
+# gpu: 
+# procs: 
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 2.7 s, allocated 4.35 GB
+  bank plan: pin 2.61 GB, tail 32 slots/layer 1.89 GB, host store 4.95 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.55 GB, 2 s
+  bank: 8 / 24 layers, host store 1.13 GB, 4 s
+  bank: 12 / 24 layers, host store 1.96 GB, 6 s
+  bank: 16 / 24 layers, host store 2.65 GB, 8 s
+  bank: 20 / 24 layers, host store 3.92 GB, 10 s
+  bank: 24 / 24 layers, host store 4.95 GB, 12 s
+  bank ready: 4.95 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 14.4 s, allocated 13.86 GB
+  residency: h2d total 3614.47 MB in 1344 calls; device-local 8.64 GB; host-visible 5.22 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500317, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  spec union: 24/24 layers covered (dn ty 42: 17, nvfp4: 7); gu ty [19, 19, 19, 19, 19, 16, 19, 16, 16, 17, 17, 17, 16, 16, 16, 17, 22, 17, 16, 22, 22, 22, 17, 22]
+  spec attention: split-K rows4 partials 48.9 MB (245 chunks)
+  spec two-pass4: scores 192.1 MB, spart 1.5 MB, vpart 3.0 MB
+  spec head: 3.2 MB logits + 3.2 MB capped (4 rows), norm 9.2 KB
+  spec: 21 dense rows4 sets, 184 hist sites (8.57 MB arena, 7 rows/site), setup 0.1 s
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+  spec: question prefill 23 tok in 3.23 s, start pos 500018, x0 371
+  pass 0 pos 500018 x0 371 check
+expert-union-diff: pair table n_dist 16 of 32 pairs on the last unioned visit
+expert-union-diff v00 L0  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v01 L1  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v02 L2  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v03 L3  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v04 L4  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v05 L5  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v06 L6  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v07 L7  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v08 L8  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v09 L9  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v10 L10 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v11 L11 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v12 L12 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v13 L13 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v14 L14 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v15 L15 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v16 L16 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v17 L17 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v18 L6  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v19 L7  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v20 L8  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v21 L9  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v22 L10 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v23 L11 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v24 L12 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v25 L13 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v26 L14 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v27 L15 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v28 L16 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v29 L17 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v30 L6  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v31 L7  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v32 L8  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v33 L9  rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v34 L10 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v35 L11 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v36 L12 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v37 L13 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v38 L14 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v39 L15 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v40 L16 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v41 L17 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v42 L18 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v43 L19 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v44 L20 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v45 L21 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v46 L22 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff v47 L23 rows4 bits_diff 0      max_abs 0.000e0 first 18446744073709551615
+expert-union-diff: 48 unioned visits x 4 rows, 0 differ, worst 0.000e0 -> PASS
+# exit 0

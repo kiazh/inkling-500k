@@ -1,0 +1,33 @@
+# gate g1  2026-12-03T16:48:46.7024600-05:00
+# gpu: pid_4_luid_0x00000000_0x00011066_phys_0_eng_4_engtype_copy=4.8%
+# procs: 
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500321, decode 260 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 4.9 s, allocated 4.35 GB
+  bank plan: pin 3.21 GB, tail 32 slots/layer 1.89 GB, host store 4.35 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.42 GB, 3 s
+  bank: 8 / 24 layers, host store 0.91 GB, 5 s
+  bank: 12 / 24 layers, host store 1.64 GB, 7 s
+  bank: 16 / 24 layers, host store 2.26 GB, 9 s
+  bank: 20 / 24 layers, host store 3.43 GB, 11 s
+  bank: 24 / 24 layers, host store 4.35 GB, 13 s
+  bank ready: 4.35 GB host store written, 13 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 19.5 s, allocated 13.86 GB
+  residency: h2d total 4214.57 MB in 1344 calls; device-local 9.24 GB; host-visible 4.62 GB; d2h 0.00 MB
+Error: The system cannot find the path specified. (os error 3)
+# exit 1
