@@ -1316,3 +1316,21 @@ scores+vsum) the projection is ~120-130 -> 21-25 tok/s at 2.5435.
 The remaining fixed terms (experts 41 + others 52) are the floor that 50 still has to cross: pass
 <=64 ms total for 50 at A=3.21.
 
+
+## Adopting the inference-optimisation skill's discipline; draft vocab prune (2026-12-04)
+
+Cloned tools/inference-optimisation-skill (sybil-solutions). Three transfers that matter:
+1. **Prune the draft LM head's vocabulary** to the hot token blocks - the target verifies against the
+   full vocab, so output is unchanged. Our propose is 9.14 ms and 6.95 ms (42%) is the 200k head.
+2. **The best draft length depends on context**: their B390 at 128K runs 1 draft at 29.6 tok/s vs 15.5
+   for 3, while 3 wins at short context. We fixed k=4 and never swept it at 500K.
+3. **Speculation can lose on bandwidth-poor devices**: Apple M4 6.35 -> 3.25 tok/s with 3 drafts. That
+   is our 500K case: a 339 ms pass for 4 rows cannot be amortised by 2 accepted tokens.
+4. **Methodology**: compute the ceiling first (A_max / pass_min), one change at a time, interleaved
+   controls, medians not single runs, ledger failures, long-context needle gate. Our 2x window swing
+   and three withdrawn numbers in one night are exactly what this discipline prevents.
+
+Ceiling at 500K with quality (A=1.97, cap 2.55): pass_min ~= one m=1 token = 56 ms -> **~39 tok/s max**,
+and a realistic 4-row pass of 1.5-2x one token (85-110 ms) gives **21-23 tok/s**. That matches the R5
+landing (85-115 ms) and confirms 43-48 needs a model-level change, not a kernel.
+
