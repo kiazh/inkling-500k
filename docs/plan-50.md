@@ -980,3 +980,25 @@ Expected pass p50 [P] once the card is free: 16K 55-65 ms default; 500K 221.5 de
 legacy SWA, 150-170 with the row split, 120-150 with both. The 145 ms gate (17.5 tok/s at 2.5435)
 sits inside that band; 52 ms (48.9 tok/s) does not.
 
+
+## Exactness: history exonerated; test narrows to row 2/3 and m=2 (2026-12-04 00:20)
+
+INKLING_HIST_ORACLE=1 feeds the sequential replay's exact hist_* to the m=4 pass and skips the
+restore/repair. Result: **36 mismatches (21 row + 15 emit), first still pass 1 row 3 (153006 vs
+152578)** [M]. So the capture/repair and the post conv are both exonerated; the defect is inside the
+m=4 per-row compute at pass 1 rows 2/3. The visit-11 dpost reading is downstream or a capture
+artefact.
+
+Exact fallback measured: four sequential m=1 forwards per pass, **134 ms/token**, 4 tokens in 0.41 s
+= 7.37 tok/s [M]; a k=4 pass at that rate is 536 ms -> 4.7 tok/s at 2.5435 acceptance [A]. It is the
+drafter-validation oracle, not a speed path.
+
+Exactness counts: default 76 / 329.9 ms / 2,504 dispatch; TP4W+conv-row 37 / 522.8 ms / 2,888;
+oracle 36. 0/256 has never been reached.
+
+Next test: **SPEC_ROWS=2**. If the bug is rows >=2 in the 4-row tile, m=2 may be exact, and an exact
+2-row verify at ~1.6x m=1 would already beat the composed default (15.8 tok/s at 500K) if acceptance
+at k=2 is ~2.2.
+
+Composed build (4/5 merges): 500K default **p50 60 ms / 15.8 tok/s**, TTFT 2.4 s [M]. Matrix next.
+
