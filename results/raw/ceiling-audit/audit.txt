@@ -1,0 +1,48 @@
+== token identity (500K, m=1) ==
+  attn     1.2439 GB/token   7.263 bpw
+  loop     0.3411 GB/token  32.000 bpw
+  ffn      0.0593 GB/token  32.000 bpw
+  experts  0.9203 GB/token   2.372 bpw
+  head     0.2461 GB/token   4.250 bpw
+  other    0.0001 GB/token  32.000 bpw
+  weights 2.8107  (sum of the terms above)
+  KV K+V  5.1212 global (+0.0524 SWA)
+  score plane (write+read, 8 global visits) 0.7760
+  token   8.7079 GB
+  the brief's breakdown double-counts control (inside weights) and omits the plane:
+    2.812 + 0.86 + 5.12 + 0.34 = 9.13 GB, 0.42 above the measured 8.71
+
+== two ceilings, and efficiency ==
+  byte ceiling (all bytes at the 316.9 ladder):  27.5 ms = 36.4 tok/s
+  best measured rate per term:                 36.8 ms = 27.2 tok/s
+  conservative (fmt.log weights 139.3):        42.6 ms = 23.5 tok/s
+    52.2  ms   166.8 GB/s  52.1% of 320   71% of best ceiling   82% of conservative
+    57.0  ms   152.8 GB/s  47.7% of 320   65% of best ceiling   75% of conservative
+    63.6  ms   136.9 GB/s  42.8% of 320   58% of best ceiling   67% of conservative
+    78.0  ms   111.6 GB/s  34.9% of 320   47% of best ceiling   55% of conservative
+
+== the row arithmetic (3072 values/row) ==
+  IQ2_XXS: 2.125 bpw, 816 B/row, 139.3 GB/s -> 5.86 ns/row
+  format     bpw  B/row    GB/s  ns/row  vs IQ2  rate to tie
+  q8_0      9.00   3456   247.9   13.94   2.38x   590.0 GB/s (184%)
+  q6_K      6.56   2520   229.4   10.99   1.88x   430.2 GB/s (134%)
+  q5_K      5.50   2112   199.5   10.59   1.81x   360.5 GB/s (113%)
+  q4_K      4.50   1728   102.3   16.89   2.88x   295.0 GB/s ( 92%)
+  IQ2_XXS   2.12    816   139.3    5.86   1.00x   139.3 GB/s ( 44%)
+
+== the attention swap: 7.26 -> 4.25 bpw is a 1.73x byte cut ==
+  current attention 1.2439 GB at 86-224 GB/s = 14.5-5.6 ms
+  IQ4_XS attention  0.7189 GB at 102.3-200 GB/s = 7.0-3.6 ms
+  break-even r_new = 0.578 x r_current: 50 GB/s (engine rate) .. 129 GB/s (bench mix)
+
+== KV ladder (K+V, 8 global visits) ==
+  engine 80 B cell                80.00 B ->  5.121 GB  at 267 = 19.18 ms
+  72 B repack (bit-exact)         72.00 B ->  4.609 GB  at 267 = 17.26 ms
+  K9/V40 (97.26/2 per tensor)     48.63 B ->  3.113 GB  at 267 = 11.66 ms
+
+== the m=1 token cell in the two rate states (KV 267, score 237) ==
+  recipe         GB   weights ms     token ms      tok/s
+  baseline    8.708  24.5- 15.5   46.9-  38.0  21.3- 26.3
+  + An        8.013  16.3- 12.9   38.8-  35.4  25.8- 28.3
+  + K9/V40    6.700  24.5- 15.5   39.4-  30.5  25.4- 32.8
+  + both      6.005  16.3- 12.9   31.3-  27.8  32.0- 35.9

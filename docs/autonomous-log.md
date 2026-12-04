@@ -8986,8 +8986,11 @@ One job (lock `dot`). Goal: replace the hand decode with `v_dot8_i32_i4`/`v_dot4
   row; ~1,440 of 2,792 dispatches are dense/control GEMVs) + per-row KV base/query_pos in
   ttn_fast_rows4, with per-lane bank bookkeeping first. That merges dispatches; cache sharing
   alone cannot.
-- Raw: esults/raw/dual/{lane-summary.json,s32.err,d32i.err,i128.err}; docs/dual-request.md; code in
-  ust-engine/src/bin/serve-500k.rs (Lane/ecord_token_lanes/lane_bench).
+- Raw: 
+esults/raw/dual/{lane-summary.json,s32.err,d32i.err,i128.err}; docs/dual-request.md; code in
+  
+ust-engine/src/bin/serve-500k.rs (Lane/
+ecord_token_lanes/lane_bench).
 
 ## 2026-12-04 - above-ceiling: the 42% is one address pattern; the concurrency ceiling was 2x high; LoopCD and terminal KV are the untried ceiling levers [M/L/A]
 - **`ceiling.py` squares `n`:** 2 streams are **46 tok/s at 500K / 102 at 128K**, not 92/203. And 2 full-length 500K streams need 10.24 GB of KV on a 10 GB card, so concurrency is a <=128K lever (1.50x there, 1.22x at 500K even if it fit).
@@ -9064,3 +9067,43 @@ One job (lock `fmt`). Real per-format GEMV kernels (q8_0_warps, q4k/q5k/q6_k_fas
 - **Gate (>=10% faster): FAIL** -- best alternative is 81% slower. **Format track closed.**
 - **Next:** bytes or a cheaper decode; neither is a format choice. Open byte levers: attention 1.244 GB at 7.26 bpw,
   F32 control 0.341 GB.
+
+## Ceiling audit: the 37 tok/s ceiling is 27.1; the format track is closed; KV is the robust lever [M/A]
+
+Research round, no GPU. `docs/ceiling-audit.md` + `scripts/ceiling_audit.py` ->
+`results/raw/ceiling-audit/audit.txt`. Fresh censuses reproduce the shipped file (8.474 GB
+store, 2.6004 bpw, 2.81073 GB/token).
+
+- **Token identity corrected.** 8.708 = **2.811 weights** (attn 1.244, control 0.341, dense
+  0.059, experts 0.920, head 0.246) + **5.121 global KV** + **0.776 score plane**. The
+  brief's `2.812 + 0.86 + 5.12 + 0.34` sums to 9.13: it double-counts control (inside the
+  2.811) and omits the score plane.
+- **The ceiling is 27.1 tok/s, not 36.2.** 315 GB/s is a no-decode ladder. The 2-bit weight
+  stream's measured bank rate is 139.3-195.6 GB/s, KV 267, score plane 237: best-measured
+  ceiling **36.8 ms = 27.1 tok/s** (conservative same-session 42.6 ms = 23.5). Efficiency is
+  therefore **58-71% of the achievable ceiling** at 63.6/57/52.2 ms, not 42-45%.
+- **Format track closed by row arithmetic.** New `fmt.log` (128 MB, 300 dispatches, median):
+  q8_0 247.9 GB/s, q6_K 229.4, q5_K 199.5, q4_K 102.3, IQ2_XXS 139.3 (5.86 ns/row). At m=1 to
+  match IQ2 per row, q4_K needs **295 GB/s (92% of peak)**, q5_K 360 (113%), q8_0 590 (184%).
+  No equal-bitrate wider format can win on this card; the earlier "4-bit is faster per byte,
+  -4 ms" projection is withdrawn.
+- **The attention swap is the exception and its sign is unresolved.** 7.26 -> 4.25 is a 1.73x
+  byte cut, break-even `r_new > 0.578 x r_current`. In-engine attention slope (86 GB/s) ->
+  IQ4_XS at 102 wins **-7.5 ms**; bench mix (224) -> +1.5 ms. The plan's 6 ms is the middle
+  of a range, not a measurement. It also removes the 7-format mix and 8 tok/s of swing.
+- **Measured PPL ladder** (`ptq-build`): 4.43 bpw +0.85% / -0.525 GB; 3.65 +1.78% / -0.652;
+  3.21 +3.57% (fail); F16 control +0.05% / -0.170.
+- **KV: K9/V40 97.26 B/key/head = 3.113 GB** (from 5.121), mean error 5.50 vs the q4_0
+  control's 8.12, p99 20.36 vs the 20.4 gate (at it, not past it). The **72 B repack is
+  bit-exact, -0.512 GB, -2.2 ms**. KIVI-style K4V2 has no 100K+/20-30B evidence (LongBench
+  4K), and our own K8/V4 test recovers 1% of a 6.26% loss -- not the lever.
+- **Dispatch count is normal**: 2,912 = 1.7x llama.cpp's ~1,750 on a 27B and ~6x vLLM's
+  300-500; at the measured 1.23 us + 3.7 us/barrier it is **9.8 ms of 82 (12%)**. The "16 us
+  per dispatch" was a 3-dispatch+3-barrier block, and the trace over-sums by 2.1x. The real
+  cost is `ffnctrl` (20.7 ms for 192 x 1.1 MB) -- fusion, not graph capture.
+- **The robust cell**: KV cut + attention swap -> 6.005 GB, **27.8-31.3 ms = 32-36 tok/s at
+  m=1**; KV cut alone 6.700 GB, 25-33 tok/s. The 50 cell stays the verify-pass cell.
+- **Next (cheapest decisive):** one same-window attention-block A/B, current mix vs
+  `models/inkling-ptqAn.gguf` (`--bench-attn2-early`, both files alternating). Then gate 7:
+  re-run q4_K with the q8_0 lane map (102 -> >=200 would move An to the top of its range).
+  No `serve-500k` run was launched this round; the host was busy with the CPU Q4_K quantize.
