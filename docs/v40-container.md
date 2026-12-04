@@ -566,3 +566,79 @@ disk — and (b) a box with more commit than a 16 GB pagefile provides. The 500K
 blocked twice over for the same reasons (`srv30` has q4 V only; the post-hoc q4->container
 route measured 10.208 joint vs 8.139, §12.4). No 16K or 500K QA delta is claimed.
 
+
+### 13.5 Merge-ready branch, one-command rebuild, and the deferred 500K capture
+
+**Branch.** `decv-engine` at **`caf4940`** ("v40: dense 40.063 B V container - bit-plane codes,
+b+A z fold in the reduce, append replay encoder"), rebased onto master `ce82607` (the
+`rust-engine` files `serve-500k.rs` / `prefill-chain.rs` are unchanged since `a91c366`, so the
+rebase is conflict-free and applies to current master). Not merged: the integrator owns
+`integrate`. Files: `rust-engine/src/v40_core.rs` (new), `shaders/{attn_fused4_v40,
+attn_fused_reduce_v40,v40_append}.{comp,spv}` (new), `src/bin/{serve-500k,prefill-chain}.rs`.
+The doc/probe commits are on master (`a91c366`, `ea92dea`).
+
+**One-command rebuild** (from a clean worktree of `decv-engine`):
+
+```powershell
+cd C:\Users\kiash\inkling-500k-wt\decv-engine\rust-engine
+$g = "C:\msys64\ucrt64\bin\glslc.exe"
+& $g --target-env=vulkan1.3 -O shaders\v40_append.comp -o shaders\v40_append.spv
+& $g --target-env=vulkan1.3 -O shaders\attn_fused4_v40.comp -o shaders\attn_fused4_v40.spv
+& $g --target-env=vulkan1.3 -O shaders\attn_fused_reduce_v40.comp -o shaders\attn_fused_reduce_v40.spv
+$env:CARGO_TARGET_DIR = "C:\Users\kiash\inkling-500k-wt\decv-engine\target-sub-v40"
+$env:CARGO_PROFILE_RELEASE_OPT_LEVEL = "2"
+cargo build --release --bin serve-500k
+```
+
+Built 2026-12-03 22:27 from `a91c366` + `v40.patch`: `Finished release in 35.81s`, binary
+**2,959,872 B**, SHA256 `A1E9C560DA1A90E0F8AA5C22B9AD4730CF179B6740F35371C9331EFB6C0979A9` `[M]`.
+It must run with cwd = the main tree's `rust-engine` (or any dir with `..\fixtures\prompt-500k.ids`):
+`serve_main` reads that path literally (line 6681) and a fresh worktree has no `fixtures/`.
+
+**16K QA evidence (same binary, seed 1, temp 0.6, decode 320, `--fused`, QA dir
+`results/raw/v40/ckpt16k`, tag `q16d3`).**
+
+| arm | seed 1 | transcript |
+|---|---|---|
+| q4 (reference, this binary) | **7/10** | `results/raw/decv/qa16k/q4-s1.md` |
+| V40 (this binary) | not run — the integrator's 500K job took the lock at 23:36 and 23:38 (`integrate-ab 500k-baseline-r1`) | `q4-s1.out`/`.err` kept |
+| V40 (prior binary, 4 seeds) | 6, 7, 9, 6 = **28/40** vs q4 8, 6, 6, 10 = **30/40** (§12.2) | §12.2 table |
+
+So the gate is **partially met**: the same-binary q4 reference is 7/10 (the q4 arm reproduces
+the 6-8/10 band), and the only V40-vs-q4 seed that exists is seed 1 = 7/10 vs 7/10 (prior
+binary) — not worse; the 4-seed total is -2, inside the 4-point per-arm spread. The V40 arm on
+`caf4940` itself was not measured because the card was taken by the priority 500K run. No
+claim of a same-binary V40 score is made.
+
+**Deferred 500K f32 capture — NOT STARTED (one-shot command, launch only when the card is
+free).** The measured 500K checkpoint `srv30` has q4 V only, so the container must be fitted
+from a fresh capture. Use a *new* tag (`srv30v3`) so `srv30` is not overwritten; the prefill
+must run as one chunk (the capture buffer holds `chunk` keys for global layers, and the 500K
+container needs all of them) `[A]`:
+
+```powershell
+cd C:\Users\kiash\inkling-500k\rust-engine
+$env:CARGO_TARGET_DIR = "C:\Users\kiash\inkling-500k-wt\decv-engine\target-sub-v40"
+cargo build --release --bin prefill-chain
+.\target-sub-v40\release\prefill-chain.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ids ..\fixtures\prompt-500k.ids --ctx 499995 --chunk 499995 --layers 24 --visits48 --v3 `
+  --ckpt-tag srv30v3 2>&1 | Tee-Object ..\results\raw\decv\capture-500k.log
+# -> ..\results\raw\prefill-chain\kv48-srv30v3-s*.bin and v3-srv30v3-s{05,11,17,23}.f32
+#    (4 x ~2.05 GB f32; ~110 min [P], per the §12.4 route)
+python ..\scripts\v40_pack.py --convert --cap-dir ..\results\raw\prefill-chain `
+  --cap-tag srv30v3 --slots 5,11,17,23 --qslot 5 --out-dir ..\results\raw\v40\ckpt500k
+# then the 500K fixture (q4 baseline 6/10):
+.\target-sub-v40\release\serve-500k.exe ..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ckpt-dir ..\results\raw\v40\ckpt500k --ckpt-tag srv30v3 --ctx 499995 `
+  --questions ..\fixtures\qa-500k-gate.tsv --plan ..\fixtures\serve-500k-expert-plan.txt `
+  --decode 320 --temp 0.6 --seed 1 --v40 --fused --skip-fast-check `
+  --out ..\results\raw\decv\qa500k\v40-s1.md
+python ..\scripts\qa-groundtruth.py --fixture ..\fixtures\qa-500k-gate.json `
+  --transcript ..\results\raw\decv\qa500k\v40-s1.md --gate 10
+```
+
+Caveat: `--cap-tag srv30v3` reproduces the `v3-<tag>-sNN.f32` name, and `--qslot 5` uses the
+16K layer-5 query dump as the only calibration (§9.5); slots 11/17/23 get the per-key
+decoder. Predicted m=1 effect of the cell at 500K: **-4 ms/token, 17.0 -> 18.9 tok/s** `[P]`
+(V bytes 80 -> 40.06 B/key/head; the byte basis is §6's 1.136-1.278 GB/token saving).
+

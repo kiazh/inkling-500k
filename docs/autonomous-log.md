@@ -8588,3 +8588,16 @@ two surviving 500K Q dumps (c30, srv30) x the matching q4 K. Full tables:
   15.5). 32K/64K legacy projected 46/48 [P].
 - Next: flip the default (or fix attn_window for m=1), re-run the five-cell sweep on the
   fixed binary, then the fresh 500K 10Q QA on that binary.
+
+**Addendum 23:40 — 16K QA (same binary) and merge-ready `decv-engine` [M].** Same-binary
+q4 reference, seed 1, temp 0.6, decode 320, `--fused`: **7/10** (`results/raw/decv/qa16k/q4-s1.md`,
+qa-groundtruth `qa-gt16k.json`). The V40 arm on the same binary could not be run: the integrator's
+`integrate-ab 500k-baseline-r1` took the GPU lock at 23:36 and 23:38 (and again at 23:40), and the
+protocol forbids overlap; the wrapper logged `BUSY`/exit 3 both times. The container's measured cell
+remains the prior-binary 4-seed **30/40 vs 28/40** (seed 1: 7 vs 7) — not worse on the only seed
+that exists, -2 on the total, inside the 4-point per-arm spread. `decv-engine` is rebased onto master
+`ce82607` and the fold is committed as **`caf4940`**; rebuild 35.8 s, exe SHA256
+`A1E9C560...79A9`; one-command rebuild, the same-binary QA evidence, and the **deferred, not-started**
+500K f32 capture command are in `docs/v40-container.md` §13.5. The card was left to `integrate`;
+no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-4 ms/token,
+17.0 -> 18.9 tok/s** [P].
