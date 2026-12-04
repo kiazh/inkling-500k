@@ -1,0 +1,131 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `..\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `..\results\raw\prefill-chain` tag `q16d1`, document 16384 tokens
+- max_keys 16519, decode 64, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## k01 — Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya?
+
+```
+The user is asking a specific factual question about the text. I need to find who suggested Prince VasAnatole should marry Princess Mary Bolkonskaya Princess MaryBol Bolbol bolbol bolsaBolbolt bolbolsBoltbold болbolusбол Bolk bold Бол БолБолBoliviaBold bold BOBOLE BOLBOLD
+```
+
+- question 36 tokens, answer 64; TTFT 2042 ms
+- decode 4.44 s = 14.20 tok/s; p50 60 ms, p95 62 ms
+- cache: hits 36629, misses 1771, evictions 1147, cold 4262.24 MB (42.20 MB/tok)
+- KV +0.26 MB, end pos 16484; allocated 10.58 GB
+
+## k02 — Who fetched the little princess's workbag at Anna Pavlovna's soiree?
+
+```
+The user asks: Who fetched the little princess's workbag at Anna AnnaPavlovna's soiree?
+
+We need answer from text. Need recall passage. In CHAPTER II, after Prince Vasili and vicomte etc,Anna Pavlovna reception drawing room gradually filling... The little Princess
+```
+
+- question 38 tokens, answer 64; TTFT 2096 ms
+- decode 4.47 s = 14.09 tok/s; p50 61 ms, p95 63 ms
+- cache: hits 37181, misses 1987, evictions 1987, cold 4709.31 MB (45.72 MB/tok)
+- KV +0.26 MB, end pos 16486; allocated 10.58 GB
+
+## k03 — In which city was Count Bezukhov dying?
+
+```
+The user is asking a specific factual question about the book: "In which city was Count Bezukhov dying? Count BeBezikov's father?" Let me look at the text.
+
+Prince Vas Andrew BolAndrew bolBolkonski PrinceVasili's son Boris, who was prince vas
+```
+
+- question 27 tokens, answer 64; TTFT 1505 ms
+- decode 4.46 s = 14.12 tok/s; p50 61 ms, p95 63 ms
+- cache: hits 33272, misses 1672, evictions 1672, cold 3968.04 MB (43.13 MB/tok)
+- KV +0.23 MB, end pos 16475; allocated 10.58 GB
+
+## k04 — In which city did Anna Pavlovna's opening soiree take place?
+
+```
+The user is asking a specific factual question from the TolTolstoy War and Peace passage. Need answer city where Anna Pavlovna's opening soiree took place Anna Pavlovas drawing room etc. In text: "Anna Pavlovna's drawing room gradually filling... The little Princess Bolkonskaya,
+```
+
+- question 33 tokens, answer 64; TTFT 1842 ms
+- decode 4.38 s = 14.40 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 35404, misses 1844, evictions 1844, cold 4374.63 MB (44.64 MB/tok)
+- KV +0.25 MB, end pos 16481; allocated 10.58 GB
+
+## k05 — How much did Anatole cost Prince Vasili each year?
+
+```
+The user asks: How much did Anatole cost Prince Vasili each year?
+
+We need answer based on War and Peace (Tolstoy). Need locate passage in provided context or knowledge. We have the full text of CHAPTER I-VIII etc from prompt as war and peace excerpts? The user included a long war
+```
+
+- question 29 tokens, answer 64; TTFT 1621 ms
+- decode 4.40 s = 14.33 tok/s; p50 59 ms, p95 63 ms
+- cache: hits 34101, misses 1611, evictions 1611, cold 3895.30 MB (41.44 MB/tok)
+- KV +0.24 MB, end pos 16477; allocated 10.58 GB
+
+## k06 — How old was Pierre when he returned to Moscow from abroad?
+
+```
+The user is asking a specific factual question: How old was Pierre when he returned to Moscow from abroad?
+
+I need to find this in the provided text. Let me look atCHAPTER Prince Andrew Andrew's study, after evening reception Anna Pavlovna said goodbye and left... He asked her about Princess Bol
+```
+
+- question 29 tokens, answer 64; TTFT 1609 ms
+- decode 4.41 s = 14.29 tok/s; p50 59 ms, p95 62 ms
+- cache: hits 34171, misses 1541, evictions 1541, cold 3696.90 MB (39.33 MB/tok)
+- KV +0.24 MB, end pos 16477; allocated 10.59 GB
+
+## k07 — Who was the illegitimate son of Count Bezukhov?
+
+```
+The user asks: "Who was the illegitimate son of Count Bezukhov? Pierre Prince HipHippolyhippoly?" Need answer based on chapter text. We have provided context from Leo Tolstoy War and Peace, but need identify character. InCHAPTER II/III text: "This illegitimate son
+```
+
+- question 30 tokens, answer 64; TTFT 1689 ms
+- decode 4.38 s = 14.39 tok/s; p50 59 ms, p95 63 ms
+- cache: hits 34251, misses 1845, evictions 1845, cold 4399.93 MB (46.32 MB/tok)
+- KV +0.24 MB, end pos 16478; allocated 10.59 GB
+
+## k08 — Who was Prince Andrew Bolkonski's wife?
+
+```
+The user is asking a factual question about the novel *War and Peace by Leo Tolstoy Prince Andrew Bolkonski's wife?
+
+I need to recall the story. In this chapter, we have Prince AndrewBol BolAndrew and his wife Princess Helene (Helene bolbolBol konskkonskaya
+```
+
+- question 28 tokens, answer 64; TTFT 1561 ms
+- decode 4.40 s = 14.33 tok/s; p50 60 ms, p95 62 ms
+- cache: hits 33612, misses 1716, evictions 1716, cold 4080.68 MB (43.88 MB/tok)
+- KV +0.24 MB, end pos 16476; allocated 10.59 GB
+
+## k09 — Who told the story of the Duc d'Enghien at Anna Pavlovna's soiree?
+
+```
+The user is asking a factual question about the text. I need answer who told the Duc d Enghien duc's murder/story at Anna Pavlovas soiree. Need inspect text carefully.
+
+Text: In CHAPTER V,Anna Pavlovna asks Vicomte to tell story? Let's
+```
+
+- question 39 tokens, answer 64; TTFT 2151 ms
+- decode 4.40 s = 14.31 tok/s; p50 60 ms, p95 62 ms
+- cache: hits 37622, misses 1930, evictions 1930, cold 4595.10 MB (44.18 MB/tok)
+- KV +0.26 MB, end pos 16487; allocated 10.59 GB
+
+## k10 — Summarize the conversation between Prince Andrew and Pierre in Andrew's study.
+
+```
+The user is asking me to summarize a conversation between Prince Andrew and Pierre in Prince Andrew’s study, which appears in the provided LeoTolstoy War and Peace passage (the excerpt I was given). Need answer based on text.
+
+Need be careful: The user asks for summary of conversation between PrinceAndrew andrew Bol
+```
+
+- question 32 tokens, answer 64; TTFT 1764 ms
+- decode 4.37 s = 14.41 tok/s; p50 59 ms, p95 63 ms
+- cache: hits 35201, misses 1663, evictions 1663, cold 4004.12 MB (41.28 MB/tok)
+- KV +0.25 MB, end pos 16480; allocated 10.59 GB
+

@@ -1,0 +1,26 @@
+file models\Inkling-2-Mini-UD-IQ2_XXS.gguf  8.486 GB  classes cap 40 MB
+
+class            sampleMB    H0    H1  zstd   xz6  lane zstd_dMB/s
+    F16 recode: 20.97 MB (50.0%), zstd 1.299, xz6 1.375, ideal 1.388 B/elem (11.10 bits)
+f32_loop_ctrl        40.0 4.210 3.321 2.416 2.762 0.000      292.9
+    zstd -19: 17.36 MB, compress 25.00s decompress 0.14s; xz6 15.19 MB, dec 0.88s
+    format: {"H_exp_bits": 3.119, "H_mant_hi7_bits": 6.972, "H_sign_bits": 1.0, "bf16_exact_ratio": 1.0, "denorm_frac": 0.0, "dfloat11_est_bytes_per_elem": 3.5149, "dfloat11_est_ratio": 1.138, "f16_exact_ratio": 1.0, "mant_lo13_zero": 1.0, "mant_lo16_zero": 1.0, "mant_lo20_zero": 0.06249, "mant_lo8_zero": 1.0, "n": 10485760, "nan_frac": 0.0, "zero_frac": 0.0}
+
+    F16 recode: 14.60 MB (50.0%), zstd 1.308, xz6 1.404, ideal 1.330 B/elem (10.64 bits)
+f32_dense_ffn        27.8 4.112 3.177 2.486 2.782 0.000      242.9
+    zstd -19: 11.74 MB, compress 19.33s decompress 0.11s; xz6 10.50 MB, dec 0.63s
+    format: {"H_exp_bits": 2.653, "H_mant_hi7_bits": 6.972, "H_sign_bits": 1.0, "bf16_exact_ratio": 1.0, "denorm_frac": 0.0, "dfloat11_est_bytes_per_elem": 3.4566, "dfloat11_est_ratio": 1.1572, "f16_exact_ratio": 1.0, "mant_lo13_zero": 1.0, "mant_lo16_zero": 1.0, "mant_lo20_zero": 0.06248, "mant_lo8_zero": 1.0, "n": 7299072, "nan_frac": 0.0, "zero_frac": 0.0}
+
+q8_0_attn            40.0 7.655 7.636 1.041 1.031 0.000      804.9
+    zstd -19: 40.30 MB, compress 8.48s decompress 0.05s; xz6 40.68 MB, dec 2.21s
+    format: {"H_q_bits": 7.663, "H_scale_b0_bits": 7.981, "H_scale_b1_bits": 2.465, "ans_est_bytes_per_block": 31.959, "ans_est_ratio": 1.0639, "effective_bpw": 0.9987, "nblocks": 1233618, "q_abs_mean": 43.053, "zero_scale_blocks": 0.0}
+
+iq2_xxs_exps         40.0 7.952 7.941 1.000 1.000 1.034     2705.2
+    zstd -19: 41.94 MB, compress 8.36s decompress 0.01s; xz6 41.95 MB, dec 0.05s
+    lanes block=66: sum 63.85 B (ratio 1.034), head bits [7.9951, 3.295, 7.7902, 7.812, 7.819, 7.8119, 7.9994, 7.9996]
+
+iq4_xs_head          40.0 7.851 7.806 1.001 1.009 1.035     2811.7
+    zstd -19: 41.91 MB, compress 9.39s decompress 0.01s; xz6 41.55 MB, dec 2.38s
+    lanes block=136: sum 131.34 B (ratio 1.035), head bits [7.0574, 2.0315, 4.7986, 4.8252, 7.7687, 7.7972, 7.7932, 7.8022]
+
+wrote results\raw\lossless-2026\probe.json

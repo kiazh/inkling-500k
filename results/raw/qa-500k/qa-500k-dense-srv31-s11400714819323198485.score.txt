@@ -1,0 +1,13 @@
+﻿id    category       result details
+n01   named-action   FAIL   missing rostov
+n02   named-action   FAIL   missing mademoiselle bourienne|bourienne
+n03   named-action   FAIL   missing princess mary|mary bolkonskaya|maria bolkonskaya|mary
+p01   place          FAIL   missing sokolniki
+p02   place          FAIL   missing povarskaya
+p03   place          FAIL   missing otradnoe
+num01 numeric        FAIL   missing 12; numbers 3, 3, 2, 3
+num02 numeric        FAIL   missing 16
+r01   relationship   FAIL   missing vera
+s01   summary        FAIL   missing standard|flag|banner|colors|colours, wound|wounded|wounds|wounding|hit|fell|falling|bleeding|struck|strike|injured|injury, sky|heavens, napoleon|bonaparte
+
+score: 0/10  gate: 10  FAIL

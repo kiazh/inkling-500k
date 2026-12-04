@@ -1,0 +1,138 @@
+﻿# merge verification: spec-verify -> master
+# generated 2026-12-03T09:48:27.0276336-05:00 in the spec worktree; no GPU, no write to the main tree
+
+## tips
+HEAD        c3b4218a5196e400e70506150cb773a8f31ddc98
+            merge master (2f2405f): wake-2 log entry only
+master      2f2405fd7d1c52ea6090832fa38125da9890e1d6
+            wake 2: equation (KV/attention 24.5 ms largest; weights now 11.2 ms at 250 GB/s); srv31 prefill chunk 4; 3 agents on spec merge, R4 bench, Q/K cap
+master is an ancestor of HEAD: yes -> fast-forward possible
+ahead/behind (master...HEAD): 0	10
+
+## merge series (newest first)
+  c3b4218 merge master (2f2405f): wake-2 log entry only
+  4568c06 merge master (500a53f): autonomous-log entry only
+  1de6070 merge master (e62852f) into spec-verify: v3 SWA, F16 control GEMV, early-EOS
+  21cc538 spec: patch B unifies the m=1 SWA decode on attn_window
+  201a20f spec: exact 4-query two-pass attention (scores4/stats4/vsum4/reduce) - A/B row0 max_abs 0 cos 1.0; fix reversed history restore in the check harness (dkc/dvr now 0.00e0); stage dump gains dkc/dvr/dqc/drc/dsink, KV dump opt-in
+  ceb8754 spec-stage: visit-major first-divergence scan and visit-0 per-buffer table
+  01ab4d5 spec-check: feed the same-input reference same[j], not its own output
+  b8da89d spec: print last-pass dispatch/barrier/copy counts
+  762a557 spec: fix history repair order; add logit-row and per-visit stage bisect, cache counters, breakdown
+  d945c69 spec: m=4 verify forward, accept loop, stub drafter, --spec-check (source+SPIR-V)
+
+## conflict record (merge of e62852f)
+  CONFLICT (content): rust-engine/src/bin/serve-500k.rs - six hunks, all the same shape:
+  master added cd: Option<&CtrlDiff> (--ctrl-diff), the spec branch added
+  dump: Option<&StageDump>, dump_row (stage bisect). Resolved as the union
+  (cd before dump/dump_row) and the six call sites updated. No shader
+  conflict: the spec branch only adds new .comp/.spv files.
+
+## git diff --name-status master..HEAD
+  A	docs/spec-verify-impl.md
+  M	docs/spec-verify.md
+  A	rust-engine/shaders/argmax_rows.comp
+  A	rust-engine/shaders/argmax_rows.spv
+  A	rust-engine/shaders/attn_fast_combine_rows4.comp
+  A	rust-engine/shaders/attn_fast_combine_rows4.spv
+  A	rust-engine/shaders/attn_fast_rows4.comp
+  A	rust-engine/shaders/attn_fast_rows4.spv
+  A	rust-engine/shaders/attn_scores4.comp
+  A	rust-engine/shaders/attn_scores4.spv
+  A	rust-engine/shaders/attn_stats4.comp
+  A	rust-engine/shaders/attn_stats4.spv
+  A	rust-engine/shaders/attn_vsum4.comp
+  A	rust-engine/shaders/attn_vsum4.spv
+  A	rust-engine/shaders/attn_vsum4_reduce.comp
+  A	rust-engine/shaders/attn_vsum4_reduce.spv
+  A	rust-engine/shaders/f32_gemv_rows4.comp
+  A	rust-engine/shaders/f32_gemv_rows4.spv
+  A	rust-engine/shaders/iq4xs_head_rows4.comp
+  A	rust-engine/shaders/iq4xs_head_rows4.spv
+  A	rust-engine/shaders/q4k_gemv_rows4.comp
+  A	rust-engine/shaders/q4k_gemv_rows4.spv
+  A	rust-engine/shaders/q5k_gemv_rows4.comp
+  A	rust-engine/shaders/q5k_gemv_rows4.spv
+  A	rust-engine/shaders/q6_k_gemv_rows4.comp
+  A	rust-engine/shaders/q6_k_gemv_rows4.spv
+  A	rust-engine/shaders/q8_0_gemv_rows4.comp
+  A	rust-engine/shaders/q8_0_gemv_rows4.spv
+  A	rust-engine/shaders/softcap_rows.comp
+  A	rust-engine/shaders/softcap_rows.spv
+  M	rust-engine/src/bin/serve-500k.rs
+
+files differing: 31
+file deletions:  0
+serve-500k.rs: +1723 -160 (spec path + patch B on top of master; the
+minus lines are the spec branch's own rewrites of its base functions, i.e. the
+signature/call-site refactor - see preservation 2 below)
+
+## merge-tree proof (no conflicts)
+  $ git merge-tree --write-tree master HEAD
+  3391c7f87822a718a5d8a6e4823eda90a3792217
+  exit 0  (0 = clean, no conflicts)
+  HEAD tree is 3391c7f87822a718a5d8a6e4823eda90a3792217
+  -> the merge tree equals HEAD: master fast-forwards, nothing to resolve.
+
+## preservation 1: files the spec branch did not touch are byte-identical to master
+  $ git diff --stat master..HEAD -- prefill-chain.rs f16_gemv.* prefill_gemm* gpu.rs Cargo.toml v3-convert.rs
+  (empty)  -> v3/F16 plumbing outside serve-500k.rs is untouched
+
+## preservation 2: every line master added to serve-500k.rs since the fork (8c1363e)
+   is present in HEAD, except the 17 explained below.
+   commit    added  absent  subject
+   2aebba7      3       0  F16 control GEMV: opt-in patch (144 F32->F16 tensors, 
+   2f2fc58     24       0  v3 16K container: 24 slots (40.4 MB), V exact-fit join
+   ef6829d      6       0  v3 SWA window indexing + O2 build guard committed; equ
+   8a7ed31     12       0  bug test: early-EOS reported decode 0/inf and invalid 
+   c247255    237       3  v3: 49.8 B V container builds and reproduces the probe
+   2fea2c9      2       0  pass2-skip: QA 4/10 - the third core pass is load-bear
+   5275747     12       2  bar-scratch: --ctrl-diff loads --ckpt-tag/--ctx, not t
+   4b20d50    217      12  serve: per-j control scratch, -240 barriers (j=0,1,2 s
+   TOTAL       513      17
+
+   Explanation of the 17 absent:
+   - 10 are superseded by master itself (a later master commit changed them), e.g.
+     V3_VSUM_SPV 5,36 -> 5,40 and V3_FUSED_SPV 9,56 -> 9,60 in ef6829d, and the
+     ctrl-diff load_ckpt call shape. They are absent from master's own file too.
+   - 7 are the six conflict-resolution lines, present in HEAD in union form:
+     Some\(&cd\), None, 0\);                                              1
+     cd: Option<&CtrlDiff>, dump: Option<&StageDump>, dump_row: usize     2
+     None, dump, dump_row\);                                              1
+     cd, dump, dump_row\);                                                1
+     None, None, None, None, None, 0\);                                   1
+     16384, 0, mode, None, None, 0\);                                     1
+
+## symbol presence in the merged serve-500k.rs
+  F16_GEMV_SPV                                         3
+  row == k as u64 \* 2                                 2
+  v3_keycap: u32, v3_noff: u32, window: u32            3
+  V3_VSUM_SPV, 5, 40                                   1
+  V3_FUSED_SPV, 9, 60                                  1
+  window: if self.swa \{ 1 \} else \{ 0 \}             3
+  if step >= q.ids.len\(\) - 1 && dec_wall == 0.0      1
+  let dec_s = if dec_wall.is_finite                    1
+  append_grid\(v3_serve                                2
+  INKLING_SWA_LEGACY                                   2
+  --spec-exact                                         3
+  record_visit_spec                                    2
+  SpecScratch                                          10
+
+## main's merge surface (checked read-only, no write)
+  main HEAD 2f2405f == the master merged here. serve-500k.rs is clean in main.
+  main's dirty files are results/ and untracked v3 shaders; the spec branch
+  tracks none of them, so nothing collides. The 4 untracked v3 shaders stay
+  untracked (see caveat).
+
+## build (O2, merged tree)
+  CARGO_TARGET_DIR=target-sub-a2 CARGO_PROFILE_RELEASE_OPT_LEVEL=2 cargo build --release --bin serve-500k
+  Finished release ... in 21.41s; 0 errors; 94 warnings (the same classes as master)
+  exe sha256 F98F63BEBA03621C0E52962338B326CE6DCD9CEBC77B72BB83199AEA1EA39AB4  (2866176 B)
+  src sha256 EA56A71D5AF78BDE4723D51FD4F80DA8823AF5C7B10D034DF57B80EA44480305
+  log: results/raw/swa-unify/build-merged.log
+
+## caveat: master references v3 shaders it does not track
+  attn_vsum_v3.{comp,spv}, v3_append.{comp,spv}, v3_capture.{comp,spv},
+  window_copy_v3.{comp,spv} exist only as untracked files in main's worktree.
+  Copied here for the build and NOT committed: tracked copies would make a
+  merge into main abort on "untracked working tree files would be overwritten".

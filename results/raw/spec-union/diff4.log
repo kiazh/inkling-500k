@@ -1,0 +1,24 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 4.08 GB; host-visible 0.27 GB
+  chain ready 2.9 s, allocated 4.35 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 4 s
+  bank: 8 / 24 layers, host store 1.14 GB, 6 s
+  bank: 12 / 24 layers, host store 1.85 GB, 9 s
+  bank: 16 / 24 layers, host store 2.39 GB, 11 s
+  bank: 20 / 24 layers, host store 3.21 GB, 13 s
+  bank: 24 / 24 layers, host store 4.00 GB, 16 s
+  bank ready: 4.00 GB host store written, 16 s
+Error: allocate 48030432 B (45 MiB) on type 0 (in use 13.44 GB, 1503 live) failed: A device memory allocation has failed

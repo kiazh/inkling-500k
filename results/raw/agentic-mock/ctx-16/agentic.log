@@ -1,0 +1,57 @@
+{
+  "ctx": 16,
+  "ckpt": "mock",
+  "cold_start_ms": -61.7,
+  "warm_total_ms": 258.5,
+  "cold_total_ms": null,
+  "setup_s": 0.01,
+  "checkpoint_load_s": 0.01,
+  "decode_n": 48,
+  "think_budget": 16,
+  "contended": true,
+  "pids": [
+    8000
+  ],
+  "checkpoint_reads": 1,
+  "bug_named": false,
+  "pass_said": false,
+  "turn_text": [
+    "mock answer for turn 1",
+    "mock answer for turn 2",
+    "mock answer for turn 3"
+  ],
+  "turns": [
+    {
+      "id": "read",
+      "turn_ms": 123.4,
+      "wall_ms": 11.7,
+      "ttft_ms": 50.0,
+      "ntok": 3,
+      "tok_s": 20.0,
+      "prompt_tok": 4,
+      "pos": 1001
+    },
+    {
+      "id": "edit",
+      "turn_ms": 123.4,
+      "wall_ms": 0.4,
+      "ttft_ms": 50.0,
+      "ntok": 3,
+      "tok_s": 20.0,
+      "prompt_tok": 4,
+      "pos": 1002
+    },
+    {
+      "id": "test",
+      "turn_ms": 123.4,
+      "wall_ms": 0.4,
+      "ttft_ms": 50.0,
+      "ntok": 3,
+      "tok_s": 20.0,
+      "prompt_tok": 4,
+      "pos": 1003
+    }
+  ],
+  "qa": [],
+  "cold": []
+}

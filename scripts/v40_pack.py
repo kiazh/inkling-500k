@@ -139,6 +139,97 @@ def decode_container(blob):
     return Vs, info
 
 
+# ------------------------------------------------------------- slot converter
+def convert_slots(args):
+    """Fit + encode the global slots of a checkpoint from its f32 V capture.
+
+    Capture `v3-<cap_tag>-sNN.f32`: 40 B header ("V3F32001", u32 nk at 16, u32
+    maxk at 20), then 8 * nk * 128 f32 head-major (h, key, dim).  Verified
+    against the q4 checkpoint row by row: the engine's q4_0 formula reproduces
+    it to f16 rounding (cos 1.000000), so it is the pre-quantisation V.
+
+    Writes `kv48-<tag>-sNN.v40` (the V40C0001 container) for the slots named.
+    The slot with a query dump (--qslot, default 5) is fitted with the measured
+    w1 + output-anchored decoder; the others have no query dump and use the
+    per-key least-squares decoder (uniform weights), the only available
+    calibration there.  Both run the same 3-round CD and the same replay encoder
+    the append kernel runs.
+    """
+    import gc
+    from kwriter_probe import Probe
+    pr = Probe(args.dump)
+    even = (np.arange(pr.nt) % 2) == 0
+    rm_even = rows_of(even)
+    os.makedirs(args.out_dir, exist_ok=True)
+    for slot in [int(s) for s in args.slots.split(",")]:
+        cap_path = os.path.join(args.cap_dir, f"v3-{args.cap_tag}-s{slot:02}.f32")
+        raw = open(cap_path, "rb").read()
+        assert raw[:8] == b"V3F32001", raw[:8]
+        nk, maxk = struct.unpack_from("<II", raw, 16)
+        cap = np.frombuffer(raw, "<f4", NKV * nk * NQ, 40).reshape(NKV, nk, NQ)
+        anchor = slot == args.qslot
+        print(f"\nslot {slot:02}: {cap_path} nk {nk} maxk {maxk} "
+              f"anchor {'w1+mu %.2f' % MU if anchor else 'per-key LS'}", flush=True)
+        tables, codes = {}, {}
+        for h in range(NKV):
+            V = cap[h].astype(np.float64)
+            nfit = min(nk, pr.nmax) if anchor else nk
+            Vfit = V[:nfit]
+            R = wht_R(h + 1)
+            Y = V @ R.T
+            bits = VBITS[h]
+            L = fit_lev(Y.astype(np.float32), 1 << bits, iters=10)
+            Ln = L / np.maximum(np.abs(L).max(1, keepdims=True), 1e-30)
+            c = code_of(Y.astype(np.float32), L)[:nfit]
+            if anchor:
+                Wq = pr.weights_h(h).transpose(1, 0, 2).reshape(3 * pr.nt, pr.nmax)
+                O = Wq @ Vfit
+                nrm = np.linalg.norm(O, axis=1)
+                s = key_weights(dict(Wq=Wq, nrm=nrm, V=Vfit), rm_even, "w1")
+            else:
+                s = np.ones(nfit)
+            ths = []
+            for _ in range(args.rounds):
+                U = u_of(c, Ln)
+                tk = fit_dec_key(U, Vfit, s)
+                th = (fit_dec_anchor(U, Vfit, Wq[rm_even], O[rm_even], nrm[rm_even], MU, tk)
+                      if anchor else tk)
+                ths.append(th.copy())
+                c = encode_cd(Vfit, th, c, Ln, args.sweeps)
+            U = u_of(c, Ln)
+            tk = fit_dec_key(U, Vfit, s)
+            th = (fit_dec_anchor(U, Vfit, Wq[rm_even], O[rm_even], nrm[rm_even], MU, tk)
+                  if anchor else tk)
+            # the append kernel's encoder, replayed over the whole capture
+            ch = code_of(Y.astype(np.float32), L)
+            for tr in ths:
+                ch = encode_cd(V, tr, ch, Ln, args.sweeps)
+            assert np.array_equal(ch[:nfit], c), f"slot {slot} kv{h}: replay != fit"
+            tables[h] = dict(b=th[0].astype(np.float16),
+                             A=np.ascontiguousarray(th[1:].T).astype(np.float16),
+                             lv=Ln.astype(np.float16),
+                             pre=[(t[0].astype(np.float16),
+                                   np.ascontiguousarray(t[1:].T).astype(np.float16))
+                                  for t in ths])
+            codes[h] = ch
+            Vh = vhat_of(th, u_of(ch, Ln))
+            e = np.linalg.norm(Vh - V, axis=1) / np.sqrt(NQ)
+            print(f"  kv{h} {bits}bit  recon {100*e.mean():6.3f}%  "
+                  f"cond(A) {np.linalg.cond(th[1:]):5.2f}", flush=True)
+            del V, Vfit, Y, L, Ln, c, ch, U, th, tk, ths
+            gc.collect()
+        blob, _ = build_container(tables, codes, nk)
+        out = os.path.join(args.out_dir, f"kv48-{args.tag}-s{slot:02}.v40")
+        with open(out, "wb") as fh:
+            fh.write(blob)
+        print(f"  wrote {out}  {len(blob)} B = {nk} rows x 320 B + "
+              f"{NKV * 16 + 64} hdr + tables {NKV * (256 + 32768 + 2048 + 3 * 33024)} B "
+              f"({len(blob) / 1e6:.2f} MB)", flush=True)
+        del cap, tables, codes
+        gc.collect()
+    return 0
+
+
 # ------------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser()
@@ -148,7 +239,15 @@ def main():
     ap.add_argument("--sweeps", type=int, default=4)
     ap.add_argument("--tag", default="v40")
     ap.add_argument("--quick", action="store_true", help="skip the nearest-code arm")
+    ap.add_argument("--convert", action="store_true", help="fit+encode slots from f32 captures")
+    ap.add_argument("--cap-dir", default="results/raw/prefill-chain")
+    ap.add_argument("--cap-tag", default="v3-16k")
+    ap.add_argument("--slots", default="5,11,17,23")
+    ap.add_argument("--qslot", type=int, default=5, help="slot with a query dump")
+    ap.add_argument("--out-dir", default="results/raw/v40/ckpt16k")
     args = ap.parse_args()
+    if args.convert:
+        return convert_slots(args)
     assert args.rounds == NPRE, f"the side layout stores {NPRE} replay decoders"
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()

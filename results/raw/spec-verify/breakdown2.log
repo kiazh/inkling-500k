@@ -1,0 +1,103 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500317, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.7 s, allocated 3.96 GB
+  bank plan: pin 3.46 GB, tail 26 slots/layer 1.54 GB, host store 4.10 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.59 GB, 4 s
+  bank: 8 / 24 layers, host store 1.19 GB, 6 s
+  bank: 12 / 24 layers, host store 1.91 GB, 8 s
+  bank: 16 / 24 layers, host store 2.46 GB, 10 s
+  bank: 20 / 24 layers, host store 3.30 GB, 12 s
+  bank: 24 / 24 layers, host store 4.10 GB, 14 s
+  bank ready: 4.10 GB host store written, 14 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 16.7 s, allocated 13.12 GB
+  residency: h2d total 4468.96 MB in 1344 calls; device-local 8.75 GB; host-visible 4.37 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500317, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  allocated 13.12 GB total; host store 4.10 GB; device-local ~9.02 GB
+
+== q1/3 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 23 tok: TTFT 1709 ms, first answer tok 371
+  decode 10/256: 75.4 ms, rec 1.4 ms, 11.48 tok/s mean, cold 64.4 MB/tok
+  decode 42/256: 76.1 ms, rec 1.4 ms, 11.43 tok/s mean, cold 52.7 MB/tok
+The user asks who War and Peace is who wrote. Need answer based on BOOK NINE chapter I: Leo Tolstoi, Prince BolBolkonski Princess Mary? The book War and peace by Leo Tolstoi. But the user's prompt includes entireWar CHAPTER XXVIII
+
+  decode 74/256: 75.8 ms, rec 1.4 ms, 11.43 tok/s mean, cold 49.5 MB/tok
+  decode 106/256: 75.7 ms, rec 1.4 ms, 11.45 tok/s mean, cold 46.9 MB/tok
+Prince Andrew was to leave next evening... (from Chapter XXVIII) and asks who wrote War and Peace. Need answer probably "Leo Tolstoy / TolTol tolTol Tolstoi Prince BolBolkonski Princess Mary? The book War and peace by Leo Tolstoi, but the user's prompt includes entire CHAPTER XXVIII
+
+  decode 138/256: 76.0 ms, rec 1.4 ms, 11.46 tok/s mean, cold 45.4 MB/tok
+  decode 170/256: 76.3 ms, rec 1.5 ms, 11.47 tok/s mean, cold 43.9 MB/tok
+Prince Andrew was to leave next evening... (from Chapter XXCHAPTER VIII:the Old prince on a cold November morning." Need answer who wrote it. We have context from chapter I of War and Peace; Leo Tolstoy Prince BolBolBolkonski Princess Mary? The book by Tolstoi, not Prince Bolbolkonski.
+
+  decode 202/256: 77.5 ms, rec 1.5 ms, 11.48 tok/s mean, cold 43.0 MB/tok
+Need be careful: User asks "Who wrote War and warCHAPTER XXVIII
+  decode 234/256: 75.1 ms, rec 1.4 ms, 11.48 tok/s mean, cold 43.7 MB/tok
+  decode 255/256: 76.4 ms, rec 1.4 ms, 11.49 tok/s mean, cold 44.1 MB/tok
+  answer 256 tok (255 decode after the first) in 22.20 s = 11.49 tok/s; p50 77 ms p95 80 ms
+  commands/token: dispatch 2912 barrier 1915 (skipped empty 45) copy 89
+  cache: hits 101943 misses 5193 evictions 4569 cold 12343.97 MB (44.09 MB/tok)
+  cache (answer path, 257 forwards): hits 94255 misses 4433 evictions 4400 cold 10518.38 MB (40.93 MB/tok, hit 95.51%)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 34 tok: TTFT 2428 ms, first answer tok 371
+  decode 31/256: 73.9 ms, rec 1.5 ms, 11.73 tok/s mean, cold 47.2 MB/tok
+  decode 63/256: 72.5 ms, rec 1.4 ms, 11.75 tok/s mean, cold 41.9 MB/tok
+  decode 95/256: 73.8 ms, rec 1.6 ms, 11.75 tok/s mean, cold 41.1 MB/tok
+Prince Andrew was to leave next evening ..." It may be a test for entity extraction from War CHAPTER I-XXXIX (War and Peace). They ask who wrote it? Leo Tolstoy Tolstoi, Prince BolBolkonThe user is asking which character Natasha Rostova'Andrew BolBol Andrew bolbol bolboldbolt says: "her sister Princess MaryPrincess Mary in the ending of the novel... WaitΓÇöthe story ends with a second epilogue and chapter. Let me recall: The novel War and Peace has two parts (1805-1812 war, then 1813/Chapters). Natasha Rostova is Prince AndrewBol Bol bolbol Bolbolus? No, I need to be careful here.
+
+  decode 127/256: 76.0 ms, rec 1.4 ms, 11.74 tok/s mean, cold 40.9 MB/tok
+In Leo LeoLeo's "War and Peace" (1809/10 Princess MaryPrincess Mary Prin... no wait the ending: The novel War war ΓÇö 1812
+  decode 159/256: 75.1 ms, rec 1.4 ms, 11.74 tok/s mean, cold 40.4 MB/tok
+  decode 191/256: 74.3 ms, rec 1.4 ms, 11.74 tok/s mean, cold 39.2 MB/tok
+CHAPTER - chapter XXXIΓÇöI don't have it. Natasha Rostova is the sister of Prince BolBol bolbol Bolbolus AndrewBol bolbolt, who loves her and will presumably be married to her at end? Let me recall the plot summaryWar. The novel War war:
+
+  decode 223/256: 73.6 ms, rec 1.4 ms, 11.74 tok/s mean, cold 38.6 MB/tok
+- Princess MaryPrincess Mary (old old prince's daughter) Prinmary princessMaryPrinMary in early chapters, then Prince VasVasvas vas BolBol bol Bolbol bol╨▒╨╛╨╗bolus AndrewAndrewBolbolBolt boldbolt.
+  decode 255/256: 75.3 ms, rec 1.4 ms, 11.75 tok/s mean, cold 36.7 MB/tok
+  answer 256 tok (255 decode after the first) in 21.71 s = 11.75 tok/s; p50 75 ms p95 78 ms
+  commands/token: dispatch 2912 barrier 1915 (skipped empty 45) copy 89
+  cache: hits 106795 misses 4565 evictions 4565 cold 10716.61 MB (36.83 MB/tok)
+  cache (answer path, 257 forwards): hits 94897 misses 3791 evictions 3791 cold 8865.47 MB (34.50 MB/tok, hit 96.16%)
+
+== q3/3 q_summary: Summarize the central events of the novel. (26 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 26 tok: TTFT 1865 ms, first answer tok 371
+  decode 7/256: 74.1 ms, rec 1.4 ms, 11.44 tok/s mean, cold 48.0 MB/tok
+  decode 39/256: 74.9 ms, rec 1.4 ms, 11.47 tok/s mean, cold 46.8 MB/tok
+  decode 71/256: 78.7 ms, rec 1.4 ms, 11.57 tok/s mean, cold 42.0 MB/tok
+  decode 103/256: 72.9 ms, rec 1.3 ms, 11.61 tok/s mean, cold 41.3 MB/tok
+The user asks to summarize the central events of the novel War and 1812: Russia1808/1805 war with Bonaparte; character development for Pierre Besouhof (Pierre Bezukhov?), Prince VasVas Kuragin's son HipAnatole Anatole BolBol BolbolBol bolbol bolbolt... The user likely wants a detailed summary of the novel War and Peace. I need to be careful: Leo Tolstoy's war and peace is1812-1808/7. Need summarize central events in detail, main characters, themes)
+
+  decode 135/256: 72.9 ms, rec 1.5 ms, 11.60 tok/s mean, cold 40.1 MB/tok
+  decode 167/256: 77.6 ms, rec 1.3 ms, 11.61 tok/s mean, cold 40.2 MB/tok
+Need produce final answer only after thinking. Must ensure factual accuracy from chapter summaries provided by user? They gave summary of book one? The prompt saysSummarize the central events of the novel War and Peace Leo Tolstoy: 1808/1812 war with BonNapoleon etc. Need cover main plot, major characters, themes)
+
+  decode 199/256: 74.7 ms, rec 1.5 ms, 11.61 tok/s mean, cold 39.5 MB/tok
+  decode 231/256: 75.7 ms, rec 1.3 ms, 11.62 tok/s mean, cold 39.6 MB/tok
+  decode 255/256: 75.7 ms, rec 1.3 ms, 11.62 tok/s mean, cold 39.7 MB/tok
+  answer 256 tok (255 decode after the first) in 21.94 s = 11.62 tok/s; p50 75 ms p95 79 ms
+  commands/token: dispatch 2912 barrier 1915 (skipped empty 45) copy 89
+  cache: hits 103551 misses 4737 evictions 4737 cold 11247.79 MB (39.74 MB/tok)
+  cache (answer path, 257 forwards): hits 94515 misses 4173 evictions 4173 cold 9893.31 MB (38.50 MB/tok, hit 95.77%)
+transcript: ..\results\raw\serve-500k\transcript.txt
+Need be careful not to invent too much beyond chapters. Use provided summaries maybe from user's message (the long text isWar Chapter I-XXII? It includes many details). We can summarize central events: Anna Scherer reception; VasVas KuraginK Kuragin HipHip HipBol Bolbol bolbolt... The novel

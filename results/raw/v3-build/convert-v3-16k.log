@@ -1,0 +1,241 @@
+slot 00: v3-v3-16k-s00.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.4 s
+  head 4: 54 selected, 0.5 s
+  head 5: 54 selected, 0.6 s
+  head 6: 54 selected, 0.7 s
+  head 7: 54 selected, 0.9 s
+  wrote kv48-v3-16k-s00.v3 0.74 MB  [0.9 s]
+slot 01: v3-v3-16k-s01.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.4 s
+  head 4: 54 selected, 0.5 s
+  head 5: 54 selected, 0.6 s
+  head 6: 54 selected, 0.7 s
+  head 7: 54 selected, 0.8 s
+  wrote kv48-v3-16k-s01.v3 0.74 MB  [0.8 s]
+slot 02: v3-v3-16k-s02.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.4 s
+  head 4: 54 selected, 0.5 s
+  head 5: 54 selected, 0.6 s
+  head 6: 54 selected, 0.7 s
+  head 7: 54 selected, 0.7 s
+  wrote kv48-v3-16k-s02.v3 0.74 MB  [0.7 s]
+slot 03: v3-v3-16k-s03.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.4 s
+  head 4: 54 selected, 0.5 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.6 s
+  head 7: 54 selected, 0.7 s
+  wrote kv48-v3-16k-s03.v3 0.74 MB  [0.7 s]
+slot 04: v3-v3-16k-s04.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.4 s
+  head 3: 54 selected, 0.6 s
+  head 4: 54 selected, 0.7 s
+  head 5: 54 selected, 0.9 s
+  head 6: 54 selected, 1.0 s
+  head 7: 54 selected, 1.1 s
+  wrote kv48-v3-16k-s04.v3 0.74 MB  [1.1 s]
+slot 05: v3-v3-16k-s05.f32 f32 capture n_keys 16384 max_keys 32768
+  head 0: 819 selected, 0.7 s
+  head 1: 819 selected, 1.4 s
+  head 2: 819 selected, 2.3 s
+  head 3: 819 selected, 3.1 s
+  head 4: 819 selected, 4.0 s
+  head 5: 819 selected, 4.7 s
+  head 6: 819 selected, 5.3 s
+  head 7: 819 selected, 5.8 s
+  wrote kv48-v3-16k-s05.v3 6.89 MB  [5.8 s]
+slot 06: v3-v3-16k-s06.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.6 s
+  head 7: 54 selected, 0.7 s
+  wrote kv48-v3-16k-s06.v3 0.74 MB  [0.7 s]
+slot 07: v3-v3-16k-s07.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.4 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.6 s
+  head 7: 54 selected, 0.7 s
+  wrote kv48-v3-16k-s07.v3 0.74 MB  [0.7 s]
+slot 08: v3-v3-16k-s08.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.4 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.6 s
+  head 7: 54 selected, 0.7 s
+  wrote kv48-v3-16k-s08.v3 0.74 MB  [0.7 s]
+slot 09: v3-v3-16k-s09.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.3 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.6 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s09.v3 0.74 MB  [0.6 s]
+slot 10: v3-v3-16k-s10.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s10.v3 0.74 MB  [0.6 s]
+slot 11: v3-v3-16k-s11.f32 f32 capture n_keys 16384 max_keys 32768
+  head 0: 819 selected, 0.6 s
+  head 1: 819 selected, 1.1 s
+  head 2: 819 selected, 1.6 s
+  head 3: 819 selected, 2.1 s
+  head 4: 819 selected, 2.7 s
+  head 5: 819 selected, 3.2 s
+  head 6: 819 selected, 3.7 s
+  head 7: 819 selected, 4.2 s
+  wrote kv48-v3-16k-s11.v3 6.89 MB  [4.2 s]
+slot 12: v3-v3-16k-s12.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s12.v3 0.74 MB  [0.6 s]
+slot 13: v3-v3-16k-s13.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s13.v3 0.74 MB  [0.6 s]
+slot 14: v3-v3-16k-s14.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s14.v3 0.74 MB  [0.6 s]
+slot 15: v3-v3-16k-s15.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.1 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.4 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s15.v3 0.74 MB  [0.6 s]
+slot 16: v3-v3-16k-s16.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s16.v3 0.74 MB  [0.6 s]
+slot 17: v3-v3-16k-s17.f32 f32 capture n_keys 16384 max_keys 32768
+  head 0: 819 selected, 0.5 s
+  head 1: 819 selected, 1.0 s
+  head 2: 819 selected, 1.5 s
+  head 3: 819 selected, 2.0 s
+  head 4: 819 selected, 2.5 s
+  head 5: 819 selected, 3.0 s
+  head 6: 819 selected, 3.5 s
+  head 7: 819 selected, 4.0 s
+  wrote kv48-v3-16k-s17.v3 6.89 MB  [4.0 s]
+slot 18: v3-v3-16k-s18.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.4 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s18.v3 0.74 MB  [0.6 s]
+slot 19: v3-v3-16k-s19.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.1 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.4 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s19.v3 0.74 MB  [0.6 s]
+slot 20: v3-v3-16k-s20.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.5 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s20.v3 0.74 MB  [0.6 s]
+slot 21: v3-v3-16k-s21.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.4 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s21.v3 0.74 MB  [0.6 s]
+slot 22: v3-v3-16k-s22.f32 f32 capture n_keys 1088 max_keys 1088
+  head 0: 54 selected, 0.1 s
+  head 1: 54 selected, 0.2 s
+  head 2: 54 selected, 0.2 s
+  head 3: 54 selected, 0.3 s
+  head 4: 54 selected, 0.4 s
+  head 5: 54 selected, 0.4 s
+  head 6: 54 selected, 0.5 s
+  head 7: 54 selected, 0.6 s
+  wrote kv48-v3-16k-s22.v3 0.74 MB  [0.6 s]
+slot 23: v3-v3-16k-s23.f32 f32 capture n_keys 16384 max_keys 32768
+  head 0: 819 selected, 0.5 s
+  head 1: 819 selected, 1.0 s
+  head 2: 819 selected, 1.5 s
+  head 3: 819 selected, 2.0 s
+  head 4: 819 selected, 2.5 s
+  head 5: 819 selected, 3.0 s
+  head 6: 819 selected, 3.5 s
+  head 7: 819 selected, 4.0 s
+  wrote kv48-v3-16k-s23.v3 6.89 MB  [4.0 s]
+total 31.6 s

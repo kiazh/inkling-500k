@@ -225,6 +225,7 @@ fn tail_slots() -> usize {
     struct ScorePush {
         n_keys: u32, max_keys: u32, n_heads: u32, n_kv_heads: u32, hd: u32,
         extent: u32, scale: f32, tau: f32, query_pos: u32, n_rep: u32,
+        sink_keys: u32,
     }
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -234,7 +235,7 @@ fn tail_slots() -> usize {
     struct StatsRedPush { n_blocks: u32, n_heads: u32 }
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-    struct VSumPush { n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32, chunk_keys: u32, n_chunks: u32 }
+    struct VSumPush { n_keys: u32, max_keys: u32, n_kv_heads: u32, hd: u32, chunk_keys: u32, n_chunks: u32, sink_keys: u32 }
     #[repr(C)]
     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
     struct VRedPush { n_chunks: u32, n_kv_heads: u32, hd: u32 }
@@ -684,6 +685,36 @@ fn tail_slots() -> usize {
         else { load_ckpt(gpu, chain, dir, tag, n_keys) }
     }
 
+    /// SealKV sink sidecar: first P keys in f32 (from the f16 pre-quant K/V).
+    /// `INKLING_SINK=1` enables it; `INKLING_SINK_DIR` / `INKLING_SINK_P` select
+    /// the file.  No file or sink off -> (None, None, 0), the shipped path.
+    fn load_sink(gpu: &Gpu, li: usize) -> Result<(Option<Buf>, Option<Buf>, u32)> {
+        if std::env::var("INKLING_SINK").is_err() { return Ok((None, None, 0)); }
+        let dir = std::env::var("INKLING_SINK_DIR")
+            .unwrap_or_else(|_| r"..\results\raw\quality-sink".to_string());
+        let p: usize = std::env::var("INKLING_SINK_P").ok()
+            .and_then(|s| s.parse().ok()).unwrap_or(128);
+        let path = Path::new(&dir).join(format!("sink-l{li}-p{p}.bin"));
+        if !path.exists() { return Ok((None, None, 0)); }
+        let b = std::fs::read(&path)?;
+        if b.len() < 24 || &b[0..8] != b"SINK1\x00\x00\x00" {
+            bail!("bad sink sidecar {}", path.display());
+        }
+        let pp = u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize;
+        let nkv = u32::from_le_bytes(b[12..16].try_into().unwrap()) as usize;
+        let hd = u32::from_le_bytes(b[16..20].try_into().unwrap()) as usize;
+        if nkv != NKV || hd != HD || pp == 0 || b.len() < 24 + 2 * pp * nkv * hd * 4 {
+            bail!("sink sidecar {}: p={pp} nkv={nkv} hd={hd} bytes={}", path.display(), b.len());
+        }
+        let n = pp * nkv * hd;
+        let kb = buf(gpu, (n * 4) as u64)?;
+        gpu.upload(&kb, &b[24..24 + n * 4])?;
+        let vb = buf(gpu, (n * 4) as u64)?;
+        gpu.upload(&vb, &b[24 + n * 4..24 + 2 * n * 4])?;
+        eprintln!("  sink L{li}: {pp} keys f32 K/V from {}", path.display());
+        Ok((Some(kb), Some(vb), pp as u32))
+    }
+
     // ---------------------------------------------------------------- two-pass attention
 
     struct Attn2 {
@@ -707,6 +738,10 @@ fn tail_slots() -> usize {
         wsel: Option<Buf>,
         swa: bool,
         win: Option<Box<Attn2>>,
+        sink_k: Vec<Option<Buf>>,
+        sink_v: Vec<Option<Buf>>,
+        sink_p: Vec<u32>,
+        sink_dummy: Buf,
         max_keys: usize,
         n_blocks_max: usize,
         n_chunks_max: usize,
@@ -740,15 +775,23 @@ fn tail_slots() -> usize {
             let mut v3_vred = Vec::new();
             let mut v3_fred = Vec::new();
             let mut v3_plane = Vec::new();
-            for l in &chain.layers {
+            let mut sink_k = Vec::new();
+            let mut sink_v = Vec::new();
+            let mut sink_p = Vec::new();
+            let sink_dummy = buf(gpu, 4)?;
+            for (li, l) in chain.layers.iter().enumerate() {
                 if l.is_swa != swa {
                     per_layer.push(None); fused_layer.push(None); v3_vred.push(None); v3_fred.push(None);
                     v3_plane.push(None);
+                    sink_k.push(None); sink_v.push(None); sink_p.push(0);
                     continue;
                 }
+                let (sk, sv, sp) = if !swa { load_sink(gpu, li)? } else { (None, None, 0) };
+                let skr = sk.as_ref().unwrap_or(&sink_dummy);
+                let svr = sv.as_ref().unwrap_or(&sink_dummy);
                 let (kb, vb) = if swa { (&acts.wck, &acts.wcv) } else { (&l.kcache, &l.vcache) };
-                let ps = gpu.pipe(SCORES_SPV, 6, 40)?;
-                gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part]);
+                let ps = gpu.pipe(SCORES_SPV, 7, 44)?;
+                gpu.bind(&ps, &[&acts.dqc, kb, &acts.drc, &l.rel_bias, &scores, &part, skr]);
                 let (pv, pf) = if v3 {
                     let side = l.v3data.as_ref().expect("v3 side");
                     let pv = gpu.pipe(V3_VSUM_SPV, 5, 40)?;
@@ -758,8 +801,8 @@ fn tail_slots() -> usize {
                         side, wsel.as_ref().unwrap()]);
                     (pv, pf)
                 } else {
-                    let pv = gpu.pipe(VSUM_SPV, 4, 24)?;
-                    gpu.bind(&pv, &[&scores, vb, &stats, &vpart]);
+                    let pv = gpu.pipe(VSUM_SPV, 5, 28)?;
+                    gpu.bind(&pv, &[&scores, vb, &stats, &vpart, svr]);
                     let pf = gpu.pipe(FUSED_SPV, 7, 44)?;
                     gpu.bind(&pf, &[&acts.dqc, kb, vb, &acts.drc, &l.rel_bias, &vpart, &cstat]);
                     (pv, pf)
@@ -782,13 +825,15 @@ fn tail_slots() -> usize {
                 }
                 per_layer.push(Some((ps, pv)));
                 fused_layer.push(Some(pf));
+                sink_k.push(sk); sink_v.push(sv); sink_p.push(if v3 { 0 } else { sp });
             }
             eprintln!("  two-pass attention{}: scores {:.1} MB, blocks {}, chunks {}, v3 {}",
                 if swa { " (swa window)" } else { "" },
                 (NH * max_keys * 4) as f64 / 1e6, n_blocks_max, n_chunks_max, v3);
             Ok(Self { scores, part, stats, vpart, cstat, p_stats, p_sred, p_vred, p_fred,
                 swa, win: None, per_layer, fused_layer, v3_vred, v3_fred, v3_plane,
-                v3, v3_keycap, v3_noff, wsel, max_keys, n_blocks_max, n_chunks_max })
+                v3, v3_keycap, v3_noff, wsel, sink_k, sink_v, sink_p, sink_dummy,
+                max_keys, n_blocks_max, n_chunks_max })
         }
 
         fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, li: usize, q0: usize, n_keys: usize) {
@@ -805,7 +850,7 @@ fn tail_slots() -> usize {
                 n_keys: n_keys as u32, max_keys: self.max_keys as u32,
                 n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
                 extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
-                tau, query_pos: qpos, n_rep: 3,
+                tau, query_pos: qpos, n_rep: 3, sink_keys: self.sink_p[li],
             };
             gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((n_keys + 255) / 256) as u32, NKV as u32, 1));
             gpu.barrier(cmd);
@@ -815,7 +860,8 @@ fn tail_slots() -> usize {
             gpu.barrier(cmd);
             let kb_abs = if self.swa { (q0 + 1).saturating_sub(n_keys) as u32 } else { 0 };
             let vs = VSumPush { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
-                n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
+                n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+                sink_keys: self.sink_p[li] };
             let vs3 = VSumV3Push { n_keys: n_keys as u32, max_keys: self.max_keys as u32,
                 n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32,
                 n_chunks: n_chunks as u32, key_base_abs: kb_abs,
@@ -850,6 +896,8 @@ fn tail_slots() -> usize {
             // The two-pass path carries the sparse key plane in v3_plane; the
             // fused in-kernel copy is not used until it is A/B-validated.
             if self.v3 { self.dispatch(gpu, cmd, li, q0, n_keys); return; }
+            // The sink sidecar is wired into the two-pass kernels only.
+            if self.sink_p.iter().any(|&p| p > 0) { self.dispatch(gpu, cmd, li, q0, n_keys); return; }
             let Some(pf) = self.fused_layer[li].as_ref() else { return };
             let n_keys = if self.swa { n_keys.min(1024) } else { n_keys };
             let (qpos, tau) = if self.swa {
@@ -5452,10 +5500,11 @@ fn tail_slots() -> usize {
         let sp = ScorePush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
             n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(q0, TAU_ALPHA) as f32,
-            query_pos: q0 as u32, n_rep: 3 };
+            query_pos: q0 as u32, n_rep: 3, sink_keys: 0 };
         let sr = StatsRedPush { n_blocks: n_blocks as u32, n_heads: NH as u32 };
         let vs = VSumPush { n_keys: n_keys as u32, max_keys: attn2.max_keys as u32,
-            n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32 };
+            n_kv_heads: NKV as u32, hd: HD as u32, chunk_keys: ATTN_CHUNK as u32, n_chunks: n_chunks as u32,
+            sink_keys: 0 };
         let vr = VRedPush { n_chunks: n_chunks as u32, n_kv_heads: NKV as u32, hd: HD as u32 };
         let pf = attn2.fused_layer[li].as_ref().unwrap();
         let fp = FusedPush {
@@ -5597,6 +5646,222 @@ fn tail_slots() -> usize {
                 c as f64 / (n + 2) as f64);
         }
         ABL.store(0, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }
+
+    // ------------------------------------------------------- multi-lane decode
+    //
+    // Weight-amortized multi-request decode: N independent sequences decoded in
+    // lockstep against ONE resident expert bank. Each lane owns its own Chain
+    // (KV caches, conv history, activation planes), its own visit pipes, its own
+    // attention scratch and its own head scratch. Nothing about the m=1 kernels
+    // changes: a lane's dispatch sequence is exactly the single-sequence token,
+    // so its arithmetic is bit-identical to a solo run by construction. The
+    // interleaved arm only changes the *order between* lanes (visit v of lane 0,
+    // then visit v of lane 1, ...), which is what lets one weight read serve all
+    // lanes out of the 96 MB Infinity Cache.
+    //
+    // VRAM: lanes 1..N re-upload the dense + head weights (1.48 GB/lane) because
+    // the weight buffers live inside Chain. That is the measured cost of not
+    // aliasing them; the expert bank (5.1 GB) is shared.
+    struct Lane<'a> {
+        chain: Chain<'a>,
+        attn2: Attn2,
+        vps: Vec<VisitPipes>,
+        p_fast: Vec<Option<Pipe>>,
+        p_comb: Pipe,
+        head: HeadStatic,
+        x0h: Buf,
+        idxh: Buf,
+        cnth: Buf,
+        logitsh: Buf,
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_lane<'a>(gpu: &Gpu, g: &'a Gguf, ckpt_dir: &Path, tag: &str, ctx: usize,
+        max_keys: usize, eps: f32, cap_q: f32, cap_r: f32, prebuilt: Option<Chain<'a>>)
+        -> Result<Lane<'a>> {
+        let t = Instant::now();
+        let chain = match prebuilt {
+            Some(c) => c,
+            None => Chain::new(gpu, g, 24, 1, max_keys, eps, cap_q, cap_r, true, true, false, true)?,
+        };
+        load_any(gpu, &chain, ckpt_dir, tag, ctx)?;
+        let mut attn2 = Attn2::new(gpu, &chain, max_keys, false)?;
+        attn2.win = Some(Box::new(Attn2::new(gpu, &chain, WINDOW_CAP, true)?));
+        let dvs = build_dense(gpu, &chain)?;
+        let scr = if ctrl_scratch_on() { Some(build_ctrl_scratch(gpu, 1)?) } else { None };
+        let vps = build_visit_pipes(gpu, &chain, &dvs, scr.as_ref())?;
+        let acts = &chain.acts;
+        let fa_part = buf(gpu, (NH * ((max_keys + FCHUNK - 1) / FCHUNK) * 4 * 130 * 4) as u64)?;
+        let p_comb = gpu.pipe(FAST_COMBINE_SPV, 3, 12)?;
+        gpu.bind(&p_comb, &[&fa_part, &acts.dsink, &acts.dattn]);
+        let mut p_fast: Vec<Option<Pipe>> = Vec::new();
+        for l in &chain.layers {
+            if l.is_swa { p_fast.push(None); }
+            else {
+                let p = gpu.pipe(FAST_SPV, 6, 52)?;
+                gpu.bind(&p, &[&acts.dqc, &l.kcache, &l.vcache, &acts.drc, &l.rel_bias, &fa_part]);
+                p_fast.push(Some(p));
+            }
+        }
+        let h = chain.head.as_ref().unwrap();
+        let head_states = buf(gpu, (5 * 2304 * 4) as u64)?;
+        let head_mix = gpu.pipe(DEPTH_MIX_SPV, 3, 20)?;
+        gpu.bind(&head_mix, &[&head_states, &h.resq, &h.outmix]);
+        let head = HeadStatic { mix: head_mix, states: head_states, vis_prev: head_states };
+        let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER
+            | ash::vk::BufferUsageFlags::TRANSFER_SRC | ash::vk::BufferUsageFlags::TRANSFER_DST;
+        let x0h = gpu.create_buffer(9216, usage, true)?;
+        let idxh = gpu.create_buffer(4, usage, true)?;
+        let cnth = gpu.create_buffer(16, usage, true)?;
+        let logitsh = gpu.create_buffer((h.n_unpadded * 4) as u64, usage, true)?;
+        eprintln!("  lane: chain+KV+head {:.1} s", t.elapsed().as_secs_f64());
+        Ok(Lane { chain, attn2, vps, p_fast, p_comb, head, x0h, idxh, cnth, logitsh })
+    }
+
+    /// One pass over N lanes. `interleave` orders the visits lane-minor (v of
+    /// lane 0, v of lane 1, ...) so the visit's weight pages are read once and
+    /// hit for the other lanes; otherwise each lane's whole token runs in turn.
+    fn record_token_lanes(gpu: &Gpu, cmd: vk::CommandBuffer, ls: &[Lane], bank: &Bank,
+        q0s: &[usize], token_idx: usize, attn_mode: u8, interleave: bool) {
+        gpu.cmd_fill(cmd, &bank.counters, 0, 16, 0);
+        for l in ls.iter() {
+            let a = &l.chain.acts;
+            gpu.cmd_fill(cmd, &a.prev, 0, a.prev.size, 0);
+            for b2 in &a.blocks { gpu.cmd_fill(cmd, b2, 0, b2.size, 0); }
+            gpu.cmd_copy(cmd, &l.x0h, 0, &a.x0, 0, 9216);
+        }
+        gpu.barrier(cmd);
+        let nvi = ls[0].chain.visits.len();
+        if interleave {
+            for vi in 0..nvi {
+                for (i, l) in ls.iter().enumerate() {
+                    let li = l.chain.visits[vi].phys;
+                    let clock = 1 + (token_idx as u32 * 64) + vi as u32 + (i as u32) * 4096;
+                    record_visit(gpu, cmd, &l.chain, &bank.layers[li], &l.vps[vi], vi,
+                        q0s[i], clock, attn_mode, &l.p_fast, &l.p_comb, &l.attn2,
+                        None, None, None, None, None, 0);
+                }
+            }
+        } else {
+            for (i, l) in ls.iter().enumerate() {
+                for vi in 0..nvi {
+                    let li = l.chain.visits[vi].phys;
+                    let clock = 1 + (token_idx as u32 * 64) + vi as u32 + (i as u32) * 4096;
+                    record_visit(gpu, cmd, &l.chain, &bank.layers[li], &l.vps[vi], vi,
+                        q0s[i], clock, attn_mode, &l.p_fast, &l.p_comb, &l.attn2,
+                        None, None, None, None, None, 0);
+                }
+            }
+        }
+        // Pass-0 shortconv restore, then the head, per lane.
+        for l in ls.iter() {
+            let chain = &l.chain;
+            for li in 6..18usize {
+                if !chain.pass0_on || li == 11 || li == 17 { continue; }
+                if let Some(p) = &chain.pass0[li] {
+                    let lay = &chain.layers[li];
+                    for _ in 0..rn(R_PASS0) {
+                        gpu.cmd_copy(cmd, &p.hk, 0, &lay.hist_k, 0, (3 * NKV_ROWS * 4) as u64);
+                        gpu.cmd_copy(cmd, &p.hv, 0, &lay.hist_v, 0, (3 * NKV_ROWS * 4) as u64);
+                        gpu.cmd_copy(cmd, &p.hp, 0, &lay.hist_post, 0, (3 * 2304 * 4) as u64);
+                        gpu.cmd_copy(cmd, &p.hf, 0, &lay.hist_ffn, 0, (3 * 2304 * 4) as u64);
+                    }
+                }
+            }
+            gpu.barrier(cmd);
+            let h = chain.head.as_ref().unwrap();
+            let acts = &chain.acts;
+            let hs = &l.head.states;
+            for _ in 0..rn(R_HEAD) {
+                for (i, src) in [&acts.x0, &acts.blocks[0], &acts.blocks[1], &acts.blocks[2], &acts.prev].iter().enumerate() {
+                    gpu.cmd_copy(cmd, src, 0, hs, (i * 9216) as u64, 9216);
+                }
+                gpu.barrier(cmd);
+                let eps = chain.layers[0].eps;
+                gpu.dispatch(cmd, &l.head.mix,
+                    bytemuck::bytes_of(&MixPush5 { n: 2304, n_states: 5, n_queries: 1, eps, scale: 1.0 / (2304.0f32).sqrt() }),
+                    (1, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_norm, bytemuck::bytes_of(&RmsPush { n: 2304, eps, row0: 0 }), (1, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_head,
+                    bytemuck::bytes_of(&HeadPush2 { n_rows: h.n_vocab, n_blocks: 9 }), ((h.n_vocab + 7) / 8, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_soft,
+                    bytemuck::bytes_of(&SoftPush { n: h.n_unpadded, cap: h.softcap }), ((h.n_unpadded + 255) / 256, 1, 1));
+                gpu.barrier(cmd);
+                gpu.dispatch(cmd, &h.p_arg, bytemuck::bytes_of(&StorePush { n: h.n_unpadded }), (1, 1, 1));
+                gpu.barrier(cmd);
+                gpu.cmd_copy(cmd, &h.idx, 0, &l.idxh, 0, 4);
+                gpu.cmd_copy(cmd, &h.capped, 0, &l.logitsh, 0, (h.n_unpadded * 4) as u64);
+                gpu.cmd_copy(cmd, &bank.counters, 0, &l.cnth, 0, 16);
+                gpu.barrier(cmd);
+            }
+        }
+    }
+
+    fn logits_hash(lg: &[f32]) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for &x in lg { h ^= x.to_bits() as u64; h = h.wrapping_mul(0x100_0000_01b3); }
+        h
+    }
+
+    /// `--lanes N`: N independent greedy sequences, one command buffer per
+    /// lockstep pass. `--lane-check` hashes every lane's 200,058 logits per step
+    /// so a solo transcript and a dual transcript can be compared bit for bit.
+    #[allow(clippy::too_many_arguments)]
+    fn lane_bench(gpu: &Gpu, g: &Gguf, chain0: Chain, bank: &Bank, ckpt_dir: &Path, tag: &str,
+        ctx: usize, doc: &[u32], t_embd: &gguf::TensorInfo, tok_norm: &[f32], eps: f32,
+        cap_q: f32, cap_r: f32, n_lanes: usize, steps: usize, interleave: bool, check: bool,
+        starts: &[u32], attn_mode: u8) -> Result<()> {
+        let max_keys = chain0.max_keys;
+        let t_setup = Instant::now();
+        let mut ls: Vec<Lane> = Vec::new();
+        ls.push(build_lane(gpu, g, ckpt_dir, tag, ctx, max_keys, eps, cap_q, cap_r, Some(chain0))?);
+        for _ in 1..n_lanes {
+            ls.push(build_lane(gpu, g, ckpt_dir, tag, ctx, max_keys, eps, cap_q, cap_r, None)?);
+        }
+        {
+            let (dl, hv) = gpu::mem_class();
+            eprintln!("lanes: {n_lanes} built in {:.1} s; device-local {:.2} GB; host-visible {:.2} GB",
+                t_setup.elapsed().as_secs_f64(), dl as f64 / 1e9, hv as f64 / 1e9);
+        }
+        let mut cur: Vec<u32> = (0..n_lanes).map(|i| starts[i % starts.len()]).collect();
+        let q0s: Vec<usize> = (0..n_lanes).map(|_| ctx).collect();
+        let mut walls: Vec<f64> = Vec::new();
+        for step in 0..steps {
+            for (i, l) in ls.iter().enumerate() {
+                let xs = load_x_ids(g, t_embd, tok_norm, &[cur[i]], eps)?;
+                map_write(gpu, &l.x0h, &f32_bytes(&xs))?;
+            }
+            let qs: Vec<usize> = q0s.iter().map(|q| q + step).collect();
+            let (rec, ms) = gpu.run_timed(|cmd| {
+                record_token_lanes(gpu, cmd, &ls, bank, &qs, step, attn_mode, interleave);
+            })?;
+            walls.push(ms);
+            let _ = rec;
+            let mut line = String::new();
+            for (i, l) in ls.iter().enumerate() {
+                let idx = u32::from_le_bytes(map_read(gpu, &l.idxh, 4)?.try_into().unwrap());
+                cur[i] = idx;
+                if check {
+                    let lg = bytes_to_f32(&map_read(gpu, &l.logitsh, l.logitsh.size as usize)?);
+                    line.push_str(&format!(" {}:{:016x}", idx, logits_hash(&lg)));
+                } else {
+                    line.push_str(&format!(" {idx}"));
+                }
+            }
+            eprintln!("lane-step {step} {ms:8.2} ms{line}");
+        }
+        let mut s = walls.clone();
+        s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let p50 = s[s.len() / 2];
+        let mean = walls.iter().sum::<f64>() / walls.len() as f64;
+        let d = gpu::DISPATCHES.load(std::sync::atomic::Ordering::Relaxed);
+        eprintln!("lane-bench lanes={n_lanes} interleave={interleave} steps={} p50 {p50:.2} ms mean {mean:.2} ms  agg {:.2} tok/s  per-lane {:.2} tok/s  {:.2} ms/token/lane  total dispatch {d}",
+            walls.len(), n_lanes as f64 * 1e3 / p50, 1e3 / p50, p50 / n_lanes as f64);
         Ok(())
     }
 
@@ -6335,7 +6600,7 @@ fn tail_slots() -> usize {
         let sp = ScorePush { n_keys: nk as u32, max_keys: attn2.max_keys as u32,
             n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32, extent: EXTENT,
             scale: 1.0 / (HD as f32).sqrt(), tau: tau_of(ctx, TAU_ALPHA) as f32,
-            query_pos: ctx as u32, n_rep: 3 };
+            query_pos: ctx as u32, n_rep: 3, sink_keys: 0 };
         gpu.run(|cmd| {
             gpu.dispatch(cmd, ps, bytemuck::bytes_of(&sp), (((nk + 255) / 256) as u32, NKV as u32, 1));
             gpu.barrier(cmd);
@@ -6464,7 +6729,20 @@ fn tail_slots() -> usize {
         // (docs/plan-50.md). --seed only changes it deliberately.
         let seed: u64 = arg_val(&args, "--seed").and_then(|v| v.parse().ok())
             .unwrap_or(0x9e37_79b9_7f4a_7c15);
-        let qpath = arg_val(&args, "--questions").ok_or_else(|| anyhow::anyhow!("--questions <tsv> required"))?;
+        // Persistent-session mode: one process, one loaded checkpoint, one KV
+        // that grows across turns. The outer harness speaks a tiny line
+        // protocol on stdin (TURN id decode_n nbytes + raw UTF-8) and reads
+        // BEGIN/END/APPEND/METRICS on stdout. No reload and no re-prefill of
+        // the document between turns.
+        let session_mode = flag(&args, "--session");
+        let ids_as_is = flag(&args, "--ids-as-is");
+        let session_max: usize = arg_val(&args, "--session-max")
+            .map(|v| v.parse::<usize>()).transpose()?.unwrap_or(4096);
+        let qpath = if session_mode {
+            arg_val(&args, "--questions").unwrap_or_default()
+        } else {
+            arg_val(&args, "--questions").ok_or_else(|| anyhow::anyhow!("--questions <tsv> required"))?
+        };
         let plan_path = PathBuf::from(arg_val(&args, "--plan").unwrap_or_else(|| r"..\fixtures\serve-500k-expert-plan.txt".into()));
         let out_path = PathBuf::from(arg_val(&args, "--out").unwrap_or_else(|| r"..\results\raw\serve-500k\transcript.txt".into()));
         let jsonl_path = PathBuf::from(arg_val(&args, "--jsonl").unwrap_or_else(|| r"..\results\raw\serve-500k\run.jsonl".into()));
@@ -6480,7 +6758,7 @@ fn tail_slots() -> usize {
             .and_then(|v| v.parse().ok()).unwrap_or(1);
         let save_tag = arg_val(&args, "--save-tag");
 
-        let questions = load_questions(Path::new(&qpath))?;
+        let questions = if session_mode { Vec::new() } else { load_questions(Path::new(&qpath))? };
         let plan = load_plan(&plan_path)?;
         let effort = arg_val(&args, "--effort")
             .map(|e| chat::ReasoningEffort::parse(&e).map_err(|x| anyhow::anyhow!(x)))
@@ -6498,6 +6776,7 @@ fn tail_slots() -> usize {
             force3 = st.force_end_of_thinking();
             eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p} seed {seed:#x} doc_turn {doc_turn}",
                 cc.effort, force3);
+            if !ids_as_is {
             for q in questions.iter_mut() {
                 // Segments with special ids inserted directly: the markers must
                 // be control tokens, never spelled text (chat-plan's 29-id France
@@ -6533,8 +6812,13 @@ fn tail_slots() -> usize {
                 }
                 q.ids = ids;
             }
+            }
         }
-        let max_keys = ctx + questions.iter().map(|q| q.ids.len() + decode_n).max().unwrap_or(0) + 32;
+        let max_keys = if session_mode {
+            ctx + session_max + 32
+        } else {
+            ctx + questions.iter().map(|q| q.ids.len() + decode_n).max().unwrap_or(0) + 32
+        };
         eprintln!("== serve-500k: {} questions, doc {ctx}, max_keys {max_keys}, decode {decode_n} ==", questions.len());
 
         let gpu = Gpu::new()?;
@@ -6869,6 +7153,21 @@ fn tail_slots() -> usize {
             attn_mode = if flag(&args, "--fused") { 3 } else { 2 };
             eprintln!("v3: attention mode {attn_mode}; the q4 kernel A/B at 16K is skipped");
         }
+        // Multi-lane (weight-amortized multi-request) bench. Runs before the
+        // single-sequence question loop; shares the resident expert bank.
+        if let Some(nl) = arg_val(&args, "--lanes").and_then(|v| v.parse::<usize>().ok()) {
+            let steps = arg_val(&args, "--lane-steps").and_then(|v| v.parse().ok()).unwrap_or(24);
+            let interleave = flag(&args, "--lane-interleave");
+            let check = flag(&args, "--lane-check");
+            let starts: Vec<u32> = arg_val(&args, "--lane-start")
+                .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+                .unwrap_or_default();
+            let starts = if starts.is_empty() { vec![doc_ids[ctx - 1]] } else { starts };
+            lane_bench(&gpu, &g, chain, &bank, &ckpt_dir, &ckpt_tag, ctx, &doc_ids, t_embd,
+                &tok_norm, eps, cap_q, cap_r, nl.max(1), steps, interleave, check, &starts,
+                attn_mode)?;
+            return Ok(());
+        }
         let mut fast_report = String::from("not checked");
         if flag(&args, "--ctrl-diff") {
             // One real token at the end of the checkpoint the run selected via
@@ -7194,6 +7493,219 @@ fn tail_slots() -> usize {
         let alloc = gpu::ALLOCATED.load(std::sync::atomic::Ordering::Relaxed) as f64;
         eprintln!("  allocated {:.2} GB total; host store {:.2} GB; device-local ~{:.2} GB",
             alloc / 1e9, bank.host_bytes as f64 / 1e9, (alloc - bank.host_bytes as f64) / 1e9);
+
+        if session_mode {
+            // ---------------------------------------------------------------
+            // Persistent session: the checkpoint and the KV stay resident; each
+            // turn appends only its prompt + answer tokens. Protocol:
+            //   TURN <id> <decode_n> <nbytes>\n<utf8 prompt bytes>\n
+            //   QUIT\n
+            // stdout: BEGIN <id> / text / END <id> / APPEND <id> <ids> /
+            //         METRICS <id> turn_ms=... ttft_ms=... ...
+            // ---------------------------------------------------------------
+            use std::io::{BufRead as _, Read as _, Write as _};
+            let cv = chat::Vocab::load(&path)?;
+            let st = chat::SpecialTokens::from_vocab(&cv).map_err(|x| anyhow::anyhow!(x))?;
+            let mut pos = ctx;
+            let mut tp = TokPipe::new(&gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
+            let mut rng = seed;
+            let mut recent: Vec<u32> = Vec::new();
+            let mut stream = detok.take();
+            let mut turn_no = 0usize;
+            let mut transcript = String::new();
+            transcript.push_str("# serve-500k session transcript\n\n");
+            transcript.push_str(&format!("- checkpoint `{}` tag `{}`, document {ctx} tokens\n", ckpt_dir.display(), ckpt_tag));
+            transcript.push_str(&format!("- max_keys {max_keys}, sampler: {}\n\n",
+                if temp > 0.0 { format!("temp {temp} top_p {top_p} seed {seed:#x}") } else { "greedy (temp 0)".to_string() }));
+            let mut jsonl = String::new();
+            let stdin = std::io::stdin();
+            let mut sin = std::io::BufReader::new(stdin.lock());
+            let stdout = std::io::stdout();
+            let mut sout = std::io::BufWriter::new(stdout.lock());
+            loop {
+                let mut header = String::new();
+                if sin.read_line(&mut header)? == 0 { break; }
+                let header = header.trim();
+                if header.is_empty() { continue; }
+                if header == "QUIT" { break; }
+                let parts: Vec<&str> = header.split_whitespace().collect();
+                if parts.len() < 4 || parts[0] != "TURN" {
+                    bail!("session: bad header {header:?} (want TURN id decode_n nbytes)");
+                }
+                let id = parts[1].to_string();
+                let turn_decode: usize = parts[2].parse()
+                    .map_err(|e| anyhow::anyhow!("session decode_n: {e}"))?;
+                let nbytes: usize = parts[3].parse()
+                    .map_err(|e| anyhow::anyhow!("session nbytes: {e}"))?;
+                let mut buf = vec![0u8; nbytes];
+                sin.read_exact(&mut buf)?;
+                let mut nl = [0u8; 1];
+                let _ = sin.read_exact(&mut nl);
+                let text = String::from_utf8(buf).map_err(|e| anyhow::anyhow!("session utf8: {e}"))?;
+
+                // The first turn closes the document's open user message. Later
+                // turns follow the assistant's <|content_model_end_sampling|>.
+                let mut ids: Vec<u32> = Vec::new();
+                if turn_no == 0 { ids.push(st.end_message); }
+                ids.push(st.message_user);
+                ids.push(st.content_text);
+                ids.extend(cv.encode(&text));
+                ids.push(st.end_message);
+                ids.push(st.message_model);
+                ids.push(st.content_thinking);
+
+                let base_pos = pos;
+                let total_steps = ids.len() + turn_decode;
+                eprintln!("\n== session turn {n}: id {id}, {} prompt tok, pos {base_pos}, decode {turn_decode} ==",
+                    ids.len(), n = turn_no + 1);
+                writeln!(sout, "PROMPT {id} {}", ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))?;
+                sout.flush()?;
+                let t_start = Instant::now();
+                let mut kv_end = base_pos;
+                let xs = load_x_ids(&g, t_embd, &tok_norm, &[ids[0]], eps)?;
+                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
+                    base_pos, base_pos, attn_mode, None, 0)?;
+                tp.commit(&gpu, &xs)?;
+                kv_end += 1;
+                let mut out_ids: Vec<u32> = Vec::new();
+                let mut append_ids: Vec<u32> = Vec::new();
+                let mut text_out = String::new();
+                let mut dec_ms: Vec<f64> = Vec::new();
+                let mut ttft = 0.0f64;
+                let mut t_dec = Instant::now();
+                let mut answer_started = think_budget == 0;
+                let mut last_out = 0u32;
+                let mut stopped = false;
+                for step in 0..total_steps {
+                    let next = step + 1;
+                    if next < total_steps {
+                        tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
+                            base_pos + next, base_pos + next, attn_mode, None, 0)?;
+                    }
+                    let (argmax, lg, _cnt, _rec, wall) = tp.wait(&gpu)?;
+                    let mut out = if temp > 0.0 && step >= ids.len() - 1 {
+                        sample_logits(&lg, &mut rng, &mut recent, temp, top_p)
+                    } else { argmax };
+                    if think_budget > 0 && step >= ids.len() - 1 {
+                        let k = step - (ids.len() - 1);
+                        if k >= think_budget && k < think_budget + 3 {
+                            out = force3[k - think_budget];
+                            if k == think_budget + 2 { answer_started = true; }
+                        }
+                    }
+                    last_out = out;
+                    if step == ids.len() - 1 {
+                        ttft = t_start.elapsed().as_secs_f64() * 1e3;
+                        out_ids.push(out);
+                        if let Some(d) = stream.as_mut() { text_out.push_str(&d.push(out)); }
+                        t_dec = Instant::now();
+                    } else if step > ids.len() - 1 {
+                        if step < total_steps - 1 {
+                            out_ids.push(out);
+                            dec_ms.push(wall);
+                            if let Some(d) = stream.as_mut() { text_out.push_str(&d.push(out)); }
+                        }
+                    }
+                    let is_stop = out == st.model_end_sampling
+                        || (out == st.end_message && answer_started);
+                    if is_stop {
+                        // The stop token was sampled but not committed yet. It
+                        // is part of this turn's KV; close the assistant turn
+                        // with <|content_model_end_sampling|> if the model did
+                        // not emit it itself.
+                        let xs = load_x_ids(&g, t_embd, &tok_norm, &[out], eps)?;
+                        if next < total_steps {
+                            tp.commit(&gpu, &xs)?;
+                        } else {
+                            tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
+                                kv_end, kv_end, attn_mode, None, 0)?;
+                            tp.commit(&gpu, &xs)?;
+                        }
+                        kv_end += 1;
+                        append_ids.push(out);
+                        let already_pushed = step < total_steps - 1;
+                        if out != st.model_end_sampling && !already_pushed {
+                            out_ids.push(out);
+                            if let Some(d) = stream.as_mut() { text_out.push_str(&d.push(out)); }
+                        }
+                        if out != st.model_end_sampling {
+                            let xs2 = load_x_ids(&g, t_embd, &tok_norm, &[st.model_end_sampling], eps)?;
+                            tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
+                                kv_end, kv_end, attn_mode, None, 0)?;
+                            tp.commit(&gpu, &xs2)?;
+                            kv_end += 1;
+                            append_ids.push(st.model_end_sampling);
+                        }
+                        let _ = tp.wait(&gpu)?;
+                        stopped = true;
+                        break;
+                    }
+                    if next < total_steps {
+                        let next_in = if next < ids.len() { ids[next] } else { out };
+                        if next >= ids.len() { append_ids.push(out); }
+                        let xs = load_x_ids(&g, t_embd, &tok_norm, &[next_in], eps)?;
+                        tp.commit(&gpu, &xs)?;
+                        kv_end += 1;
+                    }
+                }
+                if !stopped {
+                    // Budget exhausted: the last sampled token is still the
+                    // model's next token, so commit it and force a clean close.
+                    let xs = load_x_ids(&g, t_embd, &tok_norm, &[last_out], eps)?;
+                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
+                        kv_end, kv_end, attn_mode, None, 0)?;
+                    tp.commit(&gpu, &xs)?;
+                    kv_end += 1;
+                    append_ids.push(last_out);
+                    // Drain before the third commit reuses this x0h buffer.
+                    let _ = tp.wait(&gpu)?;
+                    for &t in &[st.end_message, st.model_end_sampling] {
+                        let xs = load_x_ids(&g, t_embd, &tok_norm, &[t], eps)?;
+                        tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
+                            kv_end, kv_end, attn_mode, None, 0)?;
+                        tp.commit(&gpu, &xs)?;
+                        kv_end += 1;
+                        append_ids.push(t);
+                    }
+                    let _ = tp.wait(&gpu)?;
+                }
+                if let Some(d) = stream.as_mut() {
+                    text_out.push_str(&d.flush());
+                }
+                let turn_ms = t_start.elapsed().as_secs_f64() * 1e3;
+                let dec_s = t_dec.elapsed().as_secs_f64();
+                let ntok = out_ids.len();
+                let tok_s = if ntok > 1 && dec_s > 1e-9 { (ntok - 1) as f64 / dec_s } else { 0.0 };
+                pos = kv_end;
+                eprintln!("  session turn {id}: turn {turn_ms:.0} ms, TTFT {ttft:.0} ms, {ntok} tok, {tok_s:.2} tok/s, pos {pos}");
+
+                writeln!(sout, "BEGIN {id}")?;
+                write!(sout, "{text_out}")?;
+                if !text_out.ends_with('\n') { writeln!(sout)?; }
+                writeln!(sout, "END {id}")?;
+                writeln!(sout, "APPEND {id} {}", append_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))?;
+                writeln!(sout, "ANSWER {id} {}", out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))?;
+                writeln!(sout, "METRICS {id} turn_ms={turn_ms:.1} ttft_ms={ttft:.1} decode_s={dec_s:.3} tok_s={tok_s:.3} ntok={ntok} prompt_tok={} pos={pos}",
+                    ids.len())?;
+                sout.flush()?;
+
+                transcript.push_str(&format!("## {id}\n\n```\n{}\n```\n\n", text_out.trim()));
+                transcript.push_str(&format!("- prompt {} tok, answer {ntok}; TTFT {ttft:.0} ms, turn {turn_ms:.0} ms\n", ids.len()));
+                transcript.push_str(&format!("- decode {dec_s:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms; KV end {pos}\n\n",
+                    pct(&dec_ms, 0.5), pct(&dec_ms, 0.95)));
+                jsonl.push_str(&format!(
+                    "{{\"q\":\"{}\",\"answer_ids\":[{}],\"append_ids\":[{}],\"prompt_tokens\":{},\"answer_tokens\":{},\"ttft_ms\":{:.1},\"turn_ms\":{:.1},\"decode_s\":{:.3},\"tok_s\":{:.3},\"p50_ms\":{:.1},\"p95_ms\":{:.1},\"pos\":{}}}\n",
+                    id, out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
+                    append_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
+                    ids.len(), ntok, ttft, turn_ms, dec_s, tok_s,
+                    pct(&dec_ms, 0.5), pct(&dec_ms, 0.95), pos));
+                turn_no += 1;
+            }
+            fs::write(&out_path, transcript)?;
+            fs::write(&jsonl_path, jsonl)?;
+            eprintln!("session transcript: {}", out_path.display());
+            return Ok(());
+        }
 
         if let Some(p) = out_path.parent() { fs::create_dir_all(p)?; }
         if let Some(p) = jsonl_path.parent() { fs::create_dir_all(p)?; }

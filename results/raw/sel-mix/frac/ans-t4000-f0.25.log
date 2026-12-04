@@ -1,0 +1,58 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 10 questions, doc 499995, max_keys 500322, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 4.7 s, allocated 3.96 GB
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  checkpoint c30: source stride 500507, target stride 500322, n_keys 499995
+  checkpoint c30: 2621.82 MB in 5.8 s
+  sel qdump C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin: 1601 tokens x 8 global visits, 3 rows per KV head per visit
+  sel L5: fit metric Sigma_q, 4803 query rows per KV head (holds excluded)
+  sel L5: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L11: fit metric Sigma_q, 14409 query rows per KV head (holds excluded)
+  sel L11: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L17: fit metric Sigma_q, 14409 query rows per KV head (holds excluded)
+  sel L17: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel L23: fit metric Sigma_q, 4803 query rows per KV head (holds excluded)
+  sel L23: fit cache (32.00 MB codes), kt/vt rowsum over 499995 keys
+  sel setup 8.0 s (4 fit cache hits), frac 0.25 lambda 1.4
+== sel-audit: layer 5, 499995 keys, one visit, q0 499994 ==
+sel-audit: query from C:\Users\kiash\inkling-500k\results\raw\sel-fit\mix2\q\ans-t4000\q.bin token 0 (real 24x128)
+sel-audit: r fitted from C:\Users\kiash\inkling-500k\results\raw\sel-fit\mix2\q\ans-t4000\bias.bin (rank-16 bias), sink 0
+  diag h0 (kv0 j0): pq-vs-true corr 0.5151, pq top-124741 captures 0.377 of the mass, overlap 0.472
+  diag h1 (kv0 j1): pq-vs-true corr 0.6435, pq top-124741 captures 0.857 of the mass, overlap 0.547
+  diag h2 (kv0 j2): pq-vs-true corr 0.6077, pq top-124741 captures 0.721 of the mass, overlap 0.565
+  diag h3 (kv1 j0): pq-vs-true corr 0.4411, pq top-124741 captures 0.493 of the mass, overlap 0.466
+  diag h4 (kv1 j1): pq-vs-true corr 0.4922, pq top-124741 captures 0.628 of the mass, overlap 0.488
+  diag h5 (kv1 j2): pq-vs-true corr 0.5451, pq top-124741 captures 0.752 of the mass, overlap 0.522
+  diag h6 (kv2 j0): pq-vs-true corr 0.6388, pq top-124741 captures 0.722 of the mass, overlap 0.559
+  diag h7 (kv2 j1): pq-vs-true corr 0.7586, pq top-124741 captures 0.469 of the mass, overlap 0.687
+  diag h8 (kv2 j2): pq-vs-true corr 0.4569, pq top-124741 captures 0.370 of the mass, overlap 0.450
+  diag h9 (kv3 j0): pq-vs-true corr 0.6861, pq top-124741 captures 0.593 of the mass, overlap 0.583
+  diag h10 (kv3 j1): pq-vs-true corr 0.5480, pq top-124741 captures 0.682 of the mass, overlap 0.498
+  diag h11 (kv3 j2): pq-vs-true corr 0.7019, pq top-124741 captures 0.634 of the mass, overlap 0.602
+  diag h12 (kv4 j0): pq-vs-true corr 0.3766, pq top-124741 captures 0.378 of the mass, overlap 0.428
+  diag h13 (kv4 j1): pq-vs-true corr 0.5322, pq top-124741 captures 0.844 of the mass, overlap 0.509
+  diag h14 (kv4 j2): pq-vs-true corr 0.6126, pq top-124741 captures 0.684 of the mass, overlap 0.550
+  diag h15 (kv5 j0): pq-vs-true corr 0.7677, pq top-124741 captures 0.916 of the mass, overlap 0.691
+  diag h16 (kv5 j1): pq-vs-true corr 0.8249, pq top-124741 captures 0.956 of the mass, overlap 0.725
+  diag h17 (kv5 j2): pq-vs-true corr 0.6874, pq top-124741 captures 0.870 of the mass, overlap 0.617
+  diag h18 (kv6 j0): pq-vs-true corr 0.6011, pq top-124741 captures 0.696 of the mass, overlap 0.534
+  diag h19 (kv6 j1): pq-vs-true corr 0.6497, pq top-124741 captures 0.795 of the mass, overlap 0.585
+  diag h20 (kv6 j2): pq-vs-true corr 0.5862, pq top-124741 captures 0.429 of the mass, overlap 0.513
+  diag h21 (kv7 j0): pq-vs-true corr 0.6630, pq top-124741 captures 0.589 of the mass, overlap 0.606
+  diag h22 (kv7 j1): pq-vs-true corr 0.6301, pq top-124741 captures 0.285 of the mass, overlap 0.562
+  diag h23 (kv7 j2): pq-vs-true corr 0.7338, pq top-124741 captures 0.704 of the mass, overlap 0.638
+sel-audit: union 47.65% of the pool, 47.76% of all keys incl. 1028 forced
+sel-audit: out err 2.961%  cos 0.999563  p_tail 0.0544
+sel-audit: margin dense 0.0682 sparse 0.1146 ratio 1.6808
+sel-audit: maxp dense 0.0917 sparse 0.1402 | top10 dense 0.1793 sparse 0.2414
+sel-audit: CPU dense reference vs dense kernel: err 0.001%, cos 1.000000
+sel-audit: kernel vs CPU reference err 0.000%, kernel-vs-dense cos 0.999563
+sel-audit: dense 4.399 ms/visit (rec 3.995), sparse 6.567 ms/visit (rec 6.348)
+sel-audit: x8 visits  dense 35.20 ms  sparse 52.54 ms
+sel-audit: total 10.0 s
+2026-11-30T10:57:37.6131004-05:00 RESULT frac=0.25 ans-t4000 union 47.65% err 2.961% cos 0.999563 p_tail 0.0544 (30.2s)
+2026-11-30T10:57:37.6191329-05:00 frac sweep complete

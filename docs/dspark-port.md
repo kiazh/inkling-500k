@@ -95,7 +95,8 @@ Adaptive verification cannot be used on this checkpoint.
 
 ### 2.2 GGUF 58-tensor form (the fold is precomputed)
 
-The conversion rewrites the head into a directly usable form:
+The conversion rewrites the head into a directly usable form (shapes below are GGUF
+`ne` order, i.e. fastest-varying first):
 
 | HF | GGUF | relation |
 |---|---|---|

@@ -1,0 +1,71 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 6.4 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 6 s
+  bank: 8 / 24 layers, host store 1.14 GB, 9 s
+Error: allocate 140258304 B (133 MiB) on type 0 (in use 9.62 GB, 1469 live) failed: A device memory allocation has failed
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500306, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 6.3 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 4 s
+  bank: 8 / 24 layers, host store 1.14 GB, 7 s
+  bank: 12 / 24 layers, host store 1.85 GB, 10 s
+  bank: 16 / 24 layers, host store 2.39 GB, 13 s
+  bank: 20 / 24 layers, host store 3.21 GB, 16 s
+  bank: 24 / 24 layers, host store 4.00 GB, 19 s
+  bank ready: 4.00 GB host store written, 19 s
+  two-pass attention: scores 48.0 MB, blocks 1955, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 25.3 s, allocated 13.12 GB
+  residency: h2d total 4569.32 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500306, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 9.0 s
+  checkpoint h2d +2619.19 MB in 320 calls
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+visit-bench baseline     82.04 ms/token  (1.71 ms/visit)  dispatch 2912.0/tok 60.67/visit  barrier 1915.0/tok 39.90/visit  copy 89.0/tok
+visit-bench copies       78.01 ms/token  (1.63 ms/visit)  dispatch 2884.0/tok 60.08/visit  barrier 1887.0/tok 39.31/visit  copy 89.0/tok
+visit-bench mix          75.98 ms/token  (1.58 ms/visit)  dispatch 2865.0/tok 59.69/visit  barrier 1868.0/tok 38.92/visit  copy 89.0/tok
+visit-bench ctrl         75.55 ms/token  (1.57 ms/visit)  dispatch 2336.0/tok 48.67/visit  barrier 1555.0/tok 32.40/visit  copy 17.0/tok
+visit-bench ffnctrl      67.36 ms/token  (1.40 ms/visit)  dispatch 2720.0/tok 56.67/visit  barrier 1771.0/tok 36.90/visit  copy 89.0/tok
+visit-bench pass0        78.49 ms/token  (1.64 ms/visit)  dispatch 2912.0/tok 60.67/visit  barrier 1915.0/tok 39.90/visit  copy 89.0/tok
+visit-bench norms        81.13 ms/token  (1.69 ms/visit)  dispatch 2776.0/tok 57.83/visit  barrier 1867.0/tok 38.90/visit  copy 89.0/tok
+visit-bench pre          68.20 ms/token  (1.42 ms/visit)  dispatch 2088.0/tok 43.50/visit  barrier 1643.0/tok 34.23/visit  copy 89.0/tok
+visit-bench attn         52.06 ms/token  (1.08 ms/visit)  dispatch 2720.0/tok 56.67/visit  barrier 1723.0/tok 35.90/visit  copy 89.0/tok
+visit-bench post         83.40 ms/token  (1.74 ms/visit)  dispatch 2728.0/tok 56.83/visit  barrier 1723.0/tok 35.90/visit  copy 81.0/tok
+visit-bench ffnmix       84.48 ms/token  (1.76 ms/visit)  dispatch 2672.0/tok 55.67/visit  barrier 1723.0/tok 35.90/visit  copy 89.0/tok
+visit-bench router       85.17 ms/token  (1.77 ms/visit)  dispatch 2768.0/tok 57.67/visit  barrier 1771.0/tok 36.90/visit  copy 89.0/tok
+visit-bench lookup       79.51 ms/token  (1.66 ms/visit)  dispatch 2768.0/tok 57.67/visit  barrier 1819.0/tok 37.90/visit  copy 89.0/tok
+visit-bench gu           77.97 ms/token  (1.62 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1867.0/tok 38.90/visit  copy 89.0/tok
+visit-bench situ         82.77 ms/token  (1.72 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1867.0/tok 38.90/visit  copy 89.0/tok
+visit-bench dn           84.61 ms/token  (1.76 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1867.0/tok 38.90/visit  copy 89.0/tok
+visit-bench wsum         82.54 ms/token  (1.72 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1867.0/tok 38.90/visit  copy 89.0/tok
+visit-bench ffnpost      83.86 ms/token  (1.75 ms/visit)  dispatch 2816.0/tok 58.67/visit  barrier 1819.0/tok 37.90/visit  copy 89.0/tok
+visit-bench hist         86.47 ms/token  (1.80 ms/visit)  dispatch 2672.0/tok 55.67/visit  barrier 1819.0/tok 37.90/visit  copy 89.0/tok

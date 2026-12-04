@@ -1,0 +1,60 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 3 questions, doc 499995, max_keys 500125, decode 64 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.5 s, allocated 3.96 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.57 GB, 2 s
+  bank: 8 / 24 layers, host store 1.14 GB, 4 s
+  bank: 12 / 24 layers, host store 1.85 GB, 6 s
+  bank: 16 / 24 layers, host store 2.39 GB, 8 s
+  bank: 20 / 24 layers, host store 3.21 GB, 10 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 14.8 s, allocated 13.11 GB
+  residency: h2d total 4569.32 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500125, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2619.19 MB in 320 calls
+  allocated 13.11 GB total; host store 4.00 GB; device-local ~9.12 GB
+
+== q1/3 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 23 tok: TTFT 1971 ms, first answer tok 371
+  decode 10/64: 77.6 ms, rec 1.4 ms, 12.27 tok/s mean, cold 62.6 MB/tok
+  decode 42/64: 76.6 ms, rec 1.3 ms, 12.38 tok/s mean, cold 44.3 MB/tok
+  decode 63/64: 78.3 ms, rec 1.4 ms, 12.34 tok/s mean, cold 42.2 MB/tok
+  answer 64 tok (63 decode after the first) in 5.11 s = 12.33 tok/s; p50 78 ms p95 81 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 31879 misses 1529 evictions 905 cold 3687.11 MB (41.90 MB/tok)
+  cache (answer path, 65 forwards): hits 24153 misses 807 evictions 768 cold 1948.60 MB (29.98 MB/tok, hit 96.77%)
+
+== q2/3 q_natasha: Which character marries Natasha Rostova at the end of the novel? (34 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=62
+  question prefill 34 tok: TTFT 2823 ms, first answer tok 371
+  decode 31/64: 75.7 ms, rec 1.4 ms, 12.54 tok/s mean, cold 36.1 MB/tok
+  decode 63/64: 76.2 ms, rec 1.4 ms, 12.67 tok/s mean, cold 25.7 MB/tok
+  answer 64 tok (63 decode after the first) in 4.97 s = 12.67 tok/s; p50 76 ms p95 80 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 36582 misses 1050 evictions 1050 cold 2525.48 MB (25.51 MB/tok)
+  cache (answer path, 65 forwards): hits 24607 misses 353 evictions 353 cold 846.78 MB (13.03 MB/tok, hit 98.59%)
+
+== q3/3 q_summary: Summarize the central events of the novel. (26 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 26 tok: TTFT 2154 ms, first answer tok 371
+  decode 7/64: 78.8 ms, rec 1.5 ms, 12.13 tok/s mean, cold 45.0 MB/tok
+  decode 39/64: 78.2 ms, rec 1.4 ms, 12.37 tok/s mean, cold 36.8 MB/tok
+  decode 63/64: 75.9 ms, rec 1.3 ms, 12.44 tok/s mean, cold 32.3 MB/tok
+  answer 64 tok (63 decode after the first) in 5.07 s = 12.43 tok/s; p50 77 ms p95 82 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 33352 misses 1208 evictions 1208 cold 2913.49 MB (32.02 MB/tok)
+  cache (answer path, 65 forwards): hits 24243 misses 717 evictions 717 cold 1729.13 MB (26.60 MB/tok, hit 97.13%)
+transcript: ..\results\raw\sel-ab\dense-500k.md

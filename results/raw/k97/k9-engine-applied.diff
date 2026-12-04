@@ -1,0 +1,1201 @@
+diff --git a/rust-engine/Cargo.toml b/rust-engine/Cargo.toml
+index 05bfc95..a7c2e51 100644
+--- a/rust-engine/Cargo.toml
++++ b/rust-engine/Cargo.toml
+@@ -131,3 +131,7 @@ path = "src/bin/ffn-lut-bench.rs"
+ [profile.release]
+ opt-level = 2
+ 
++
++[[bin]]
++name = "k9-convert"
++path = "src/bin/k9-convert.rs"
+diff --git a/rust-engine/shaders/attn_fast_k9.comp b/rust-engine/shaders/attn_fast_k9.comp
+new file mode 100644
+index 0000000..be39df6
+--- /dev/null
++++ b/rust-engine/shaders/attn_fast_k9.comp
+@@ -0,0 +1,123 @@
++#version 450
++
++#extension GL_KHR_shader_subgroup_basic : require
++#extension GL_KHR_shader_subgroup_clustered : require
++
++// K9 attention partial: K base (per-channel 0-5 bit, PCA basis) + RaBitQ
++// sketch + V 2/3-bit codes. 128 threads = 4 clusters of 32 lanes; lane l owns
++// base dims 4l..4l+3, sketch dim l, and V dims 4l..4l+3.
++layout(local_size_x = 128) in;
++
++layout(binding = 0) readonly buffer QP { float qp[]; };   // 24 x (128+32)
++layout(binding = 1) readonly buffer KC { uint kc[]; };
++layout(binding = 2) readonly buffer KL { float kl[]; };
++layout(binding = 3) readonly buffer KG { uint kg[]; };
++layout(binding = 4) readonly buffer KO { uint ko[]; };
++layout(binding = 5) readonly buffer KS { uint ks[]; };
++layout(binding = 6) readonly buffer KN { uint kn[]; };
++layout(binding = 7) readonly buffer KQ { float kq[]; };
++layout(binding = 8) readonly buffer VC { uint vc[]; };
++layout(binding = 9) readonly buffer VL { float vl[]; };
++layout(binding = 10) readonly buffer R { float r[]; };
++layout(binding = 11) readonly buffer RB { float rb[]; };
++layout(binding = 12) writeonly buffer P { float part[]; };
++
++layout(push_constant) uniform PC {
++    uint n_keys; uint max_keys; uint n_heads; uint n_kv_heads; uint hd;
++    uint window; uint extent; float scale; uint query_pos; float tau;
++    uint chunk_start; uint chunk_keys; uint n_chunks; uint pad0;
++    float nscale[8];
++    uint vbits[8];
++} p;                                  // 14*4 + 32 + 32 = 120 B
++
++float kbit(uint key, uint off, uint b) {
++    uint w = (off >> 5u) + key * 96u;
++    uint sh = off & 31u;
++    uint v = kc[w] >> sh;
++    if (sh + b > 32u) { v |= kc[w + 1u] << (32u - sh); }
++    return float(v & ((1u << b) - 1u));
++}
++float vbit(uint key, uint vofs, uint c, uint b) {
++    uint abs_bit = key * 2560u + vofs + c * b;
++    uint w = abs_bit >> 5u;
++    uint sh = abs_bit & 31u;
++    uint v = vc[w] >> sh;
++    if (sh + b > 32u) { v |= vc[w + 1u] << (32u - sh); }
++    return float(v & ((1u << b) - 1u));
++}
++
++void main() {
++    uint wg = gl_WorkGroupID.x;
++    uint chunk = wg % p.n_chunks;
++    uint h = wg / p.n_chunks;
++    uint lane = gl_LocalInvocationID.x % 32u;
++    uint cluster = gl_LocalInvocationID.x / 32u;
++    uint n_keys = min(p.n_keys, p.max_keys);
++    uint start = p.chunk_start + chunk * p.chunk_keys;
++    uint end = min(start + p.chunk_keys, n_keys);
++    uint n_rep = p.n_heads / p.n_kv_heads;
++    uint kv = h / n_rep;
++    uint c0 = lane * 4u;
++    uint qb = h * 160u;
++    float q0 = qp[qb + c0 + 0u];
++    float q1 = qp[qb + c0 + 1u];
++    float q2 = qp[qb + c0 + 2u];
++    float q3 = qp[qb + c0 + 3u];
++    float qsk = qp[qb + 128u + lane];
++    uint lvo = ko[kv];
++    uint vofs = 0u;
++    for (uint i = 0u; i < kv; ++i) { vofs += p.vbits[i] * 128u; }
++    uint vb = p.vbits[kv];
++    float m = -1.0e30;
++    float l = 0.0;
++    float a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
++
++    for (uint s = start + cluster; s < end; s += 4u) {
++        uint d = p.query_pos - s;
++        if (p.window != 0u && d >= p.window) { continue; }
++        uint g0 = kg[kv * 128u + c0 + 0u];
++        uint g1 = kg[kv * 128u + c0 + 1u];
++        uint g2 = kg[kv * 128u + c0 + 2u];
++        uint g3 = kg[kv * 128u + c0 + 3u];
++        float k0 = kl[lvo + (g0 >> 17u) + uint(kbit(s, g0 & 0xFFFu, (g0 >> 12u) & 7u))];
++        float k1 = kl[lvo + (g1 >> 17u) + uint(kbit(s, g1 & 0xFFFu, (g1 >> 12u) & 7u))];
++        float k2 = kl[lvo + (g2 >> 17u) + uint(kbit(s, g2 & 0xFFFu, (g2 >> 12u) & 7u))];
++        float k3 = kl[lvo + (g3 >> 17u) + uint(kbit(s, g3 & 0xFFFu, (g3 >> 12u) & 7u))];
++        float dot = q0 * k0 + q1 * k1 + q2 * k2 + q3 * k3;
++        uint sn = ks[s * 64u + kv * 8u + (lane >> 2u)];
++        float y2 = kq[kv * 128u + lane * 4u + ((sn >> (2u * (lane & 3u))) & 3u)];
++        float n = float(kn[s * 8u + kv]) * p.nscale[kv];
++        dot += qsk * (n * y2);
++        float dotb = dot;
++        if (lane == 0u) {
++            uint dd = min(d, p.extent);
++            if (dd < p.extent) {
++                float bias = 0.0;
++                for (uint j = 0u; j < 16u; ++j) { bias += rb[j + 16u * dd] * r[h * 16u + j]; }
++                dotb += bias / p.scale;
++            }
++        }
++        float sum = subgroupClusteredAdd(dotb, 32u);
++        float score = sum * p.scale * p.tau;
++        if (score > m) {
++            float corr = exp(m - score);
++            l = l * corr + 1.0;
++            a0 *= corr; a1 *= corr; a2 *= corr; a3 *= corr;
++            m = score;
++        } else {
++            l += exp(score - m);
++        }
++        float pv = exp(score - m);
++        float v0 = vl[kv * 1024u + (c0 + 0u) * 8u + uint(vbit(s, vofs, c0 + 0u, vb))];
++        float v1 = vl[kv * 1024u + (c0 + 1u) * 8u + uint(vbit(s, vofs, c0 + 1u, vb))];
++        float v2 = vl[kv * 1024u + (c0 + 2u) * 8u + uint(vbit(s, vofs, c0 + 2u, vb))];
++        float v3 = vl[kv * 1024u + (c0 + 3u) * 8u + uint(vbit(s, vofs, c0 + 3u, vb))];
++        a0 += pv * v0; a1 += pv * v1; a2 += pv * v2; a3 += pv * v3;
++    }
++    uint pbase = ((h * p.n_chunks + chunk) * 4u + cluster) * 130u;
++    if (lane == 0u) { part[pbase + 0u] = m; part[pbase + 1u] = l; }
++    part[pbase + 2u + c0 + 0u] = a0;
++    part[pbase + 2u + c0 + 1u] = a1;
++    part[pbase + 2u + c0 + 2u] = a2;
++    part[pbase + 2u + c0 + 3u] = a3;
++}
+diff --git a/rust-engine/shaders/attn_fast_k9.spv b/rust-engine/shaders/attn_fast_k9.spv
+new file mode 100644
+index 0000000..fc56581
+Binary files /dev/null and b/rust-engine/shaders/attn_fast_k9.spv differ
+diff --git a/rust-engine/shaders/k9_qproj.comp b/rust-engine/shaders/k9_qproj.comp
+new file mode 100644
+index 0000000..7c58492
+--- /dev/null
++++ b/rust-engine/shaders/k9_qproj.comp
+@@ -0,0 +1,37 @@
++#version 450
++
++// K9 q-side projection, one workgroup of 128 threads per query head.
++//   qp[h][0..127]  = (P_kv q_h)
++//   qp[h][128..159]= S_kv (P_kv q_h)[top_kv]
++layout(local_size_x = 128) in;
++
++layout(binding = 0) readonly buffer Q { float q[]; };     // 24 * 128 (R-rotated)
++layout(binding = 1) readonly buffer P { float p[]; };     // 8 * 128 * 128
++layout(binding = 2) readonly buffer T { uint t[]; };      // 8 * 32
++layout(binding = 3) readonly buffer S { float s[]; };     // 8 * 32 * 32
++layout(binding = 4) writeonly buffer QP { float qp[]; };  // 24 * 160
++
++layout(push_constant) uniform PC { uint q0; } pc;
++
++shared float sh[128];
++
++void main() {
++    uint h = gl_WorkGroupID.x;
++    uint kv = h / 3u;
++    uint lane = gl_LocalInvocationID.x;
++    float acc = 0.0;
++    for (uint d = 0u; d < 128u; ++d) {
++        acc += p[(kv * 128u + lane) * 128u + d] * q[h * 128u + d];
++    }
++    sh[lane] = acc;
++    barrier();
++    if (lane < 32u) {
++        float y = 0.0;
++        for (uint c = 0u; c < 32u; ++c) {
++            y += s[(kv * 32u + lane) * 32u + c] * sh[t[kv * 32u + c]];
++        }
++        qp[h * 160u + 128u + lane] = y;
++    }
++    qp[h * 160u + lane] = acc;
++
++}
+diff --git a/rust-engine/shaders/k9_qproj.spv b/rust-engine/shaders/k9_qproj.spv
+new file mode 100644
+index 0000000..07b7654
+Binary files /dev/null and b/rust-engine/shaders/k9_qproj.spv differ
+diff --git a/rust-engine/shaders/k9_vdec.comp b/rust-engine/shaders/k9_vdec.comp
+new file mode 100644
+index 0000000..9f7dfab
+--- /dev/null
++++ b/rust-engine/shaders/k9_vdec.comp
+@@ -0,0 +1,29 @@
++#version 450
++
++// K9 V decoder, one workgroup of 128 threads per query head, in place with a
++// shared snapshot so the 128 reads happen before the write.
++//   dattn[h] = bias_kv + A_kv dattn[h]
++layout(local_size_x = 128) in;
++
++layout(binding = 0) buffer D { float d[]; };          // 24 * 128
++layout(binding = 1) readonly buffer A { float a[]; }; // 8 * 128 * 128
++layout(binding = 2) readonly buffer B { float b[]; }; // 8 * 128
++
++layout(push_constant) uniform PC { uint n_heads; } pc;
++
++shared float sh[128];
++
++void main() {
++    uint h = gl_WorkGroupID.x;
++    uint kv = h / 3u;
++    uint c = gl_LocalInvocationID.x;
++    sh[c] = d[h * 128u + c];
++    barrier();
++    float acc = b[kv * 128u + c];
++    for (uint i = 0u; i < 128u; ++i) {
++        acc += a[(kv * 128u + c) * 128u + i] * sh[i];
++    }
++    barrier();
++    d[h * 128u + c] = acc;
++
++}
+diff --git a/rust-engine/shaders/k9_vdec.spv b/rust-engine/shaders/k9_vdec.spv
+new file mode 100644
+index 0000000..cc3df13
+Binary files /dev/null and b/rust-engine/shaders/k9_vdec.spv differ
+diff --git a/rust-engine/src/bin/k9-convert.rs b/rust-engine/src/bin/k9-convert.rs
+new file mode 100644
+index 0000000..5f9c6e9
+--- /dev/null
++++ b/rust-engine/src/bin/k9-convert.rs
+@@ -0,0 +1,712 @@
++// k9-convert: pack an engine q4 KV checkpoint slot into the K9 container.
++//
++//   K: 48 B variable-rate base (per-channel 0-5 bit, 3072-bit stream/key)
++//    + 8 B RaBitQ signs + 1 B u8 norm = 57.194 B/key/head
++//   V: 40 B per-head 2/3-bit 33233222 codes (48/48/32/48/48/32/32/32 B)
++//   => 97.257 B/key/head payload, the docs/kwriter.md 11.4 cell bytes.
++//
++// CPU only, std only.  --pack converts a global (16K-scale) slot; --verify
++// decodes every key from the written file and reports max|Kbase-q4|,
++// max|Keff-q4|, max|Vbase-q4|.  Calibration is per layer and self-contained
++// (K PCA basis + residual RaBitQ; V per-channel Lloyd + per-key decoder); the
++// probe's query-weighted map needs a query capture and is not transferred [A].
++use std::fs;
++use std::io::{Read, Write};
++use std::path::{Path, PathBuf};
++
++const NKV: usize = 8;
++const HD: usize = 128;
++const VBITS: [u32; NKV] = [3, 3, 2, 3, 3, 2, 2, 2];
++const VOFF: [usize; 9] = [0, 48, 96, 128, 176, 224, 256, 288, 320];
++
++fn f16(v: f32) -> u16 {
++    let b = v.to_bits();
++    let s = ((b >> 16) & 0x8000) as u16;
++    let e = ((b >> 23) & 0xFF) as i32;
++    let m = b & 0x7F_FFFF;
++    if e == 255 { return s | 0x7C00 | if m != 0 { 0x200 } else { 0 }; }
++    let ee = e - 127 + 15;
++    if ee >= 31 { return s | 0x7C00; }
++    if ee <= 0 {
++        if ee < -10 { return s; }
++        let mm = (m | 0x80_0000) >> (1 - ee) as u32;
++        let mut h = (mm >> 13) as u16;
++        let rem = mm & 0x1FFF;
++        if rem > 0x1000 || (rem == 0x1000 && (h & 1) == 1) { h += 1; }
++        return s | h;
++    }
++    let mut h = ((ee as u32) << 10) as u16 | (m >> 13) as u16;
++    let rem = m & 0x1FFF;
++    if rem > 0x1000 || (rem == 0x1000 && (h & 1) == 1) { h += 1; }
++    s | h
++}
++fn h16(h: u16) -> f32 {
++    let s = ((h & 0x8000) as u32) << 16;
++    let e = ((h >> 10) & 0x1F) as u32;
++    let m = (h & 0x3FF) as u32;
++    let bits = if e == 0 {
++        if m == 0 { s } else {
++            let mut e = 127 - 15 + 1; let mut m = m;
++            while m & 0x400 == 0 { m <<= 1; e -= 1; }
++            s | ((e as u32) << 23) | ((m & 0x3FF) << 13)
++        }
++    } else if e == 31 { s | 0x7F80_0000 | (m << 13) } else { s | ((e + 127 - 15) << 23) | (m << 13) };
++    f32::from_bits(bits)
++}
++
++fn q4_decode(row: &[u8], out: &mut [f32]) {
++    for blk in 0..4 {
++        let b = &row[blk * 20..blk * 20 + 20];
++        let d = h16(u16::from_le_bytes([b[0], b[1]]));
++        for j in 0..16 {
++            let q = b[2 + j];
++            out[blk * 32 + j] = d * ((q & 0xF) as i32 - 8) as f32;
++            out[blk * 32 + 16 + j] = d * ((q >> 4) as i32 - 8) as f32;
++        }
++    }
++}
++
++fn eig_sym(a: &[f64], n: usize) -> (Vec<f64>, Vec<Vec<f64>>) {
++    let mut m = vec![vec![0.0f64; n]; n];
++    for i in 0..n { for j in 0..n { m[i][j] = a[i * n + j]; } }
++    let mut v = vec![vec![0.0f64; n]; n];
++    for i in 0..n { v[i][i] = 1.0; }
++    for _ in 0..10 {
++        let mut off = 0.0f64;
++        for p in 0..n - 1 { for q in p + 1..n { off += m[p][q] * m[p][q]; } }
++        if off < 1e-16 { break; }
++        for p in 0..n - 1 {
++            for q in p + 1..n {
++                let apq = m[p][q];
++                if apq.abs() < 1e-24 { continue; }
++                let theta = (m[q][q] - m[p][p]) / (2.0 * apq);
++                let t = if theta >= 0.0 { 1.0 / (theta + (theta * theta + 1.0).sqrt()) }
++                        else { -1.0 / (-theta + (theta * theta + 1.0).sqrt()) };
++                let c = 1.0 / (t * t + 1.0).sqrt();
++                let s = t * c;
++                for k in 0..n {
++                    let mkp = m[k][p]; let mkq = m[k][q];
++                    m[k][p] = c * mkp - s * mkq; m[k][q] = s * mkp + c * mkq;
++                }
++                for k in 0..n {
++                    let mpk = m[p][k]; let mqk = m[q][k];
++                    m[p][k] = c * mpk - s * mqk; m[q][k] = s * mpk + c * mqk;
++                }
++                for k in 0..n {
++                    let vkp = v[k][p]; let vkq = v[k][q];
++                    v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq;
++                }
++            }
++        }
++    }
++    let mut vals: Vec<f64> = (0..n).map(|i| m[i][i]).collect();
++    let mut order: Vec<usize> = (0..n).collect();
++    order.sort_by(|&i, &j| vals[i].partial_cmp(&vals[j]).unwrap());
++    vals = order.iter().map(|&i| vals[i]).collect();
++    let vecs: Vec<Vec<f64>> = (0..n).map(|r| order.iter().map(|&c| v[r][c]).collect()).collect();
++    (vals, vecs)
++}
++
++fn lloyd(vals: &[f32], nlev: usize, iters: usize) -> Vec<f32> {
++    let mut s = vals.to_vec();
++    s.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    let mut l: Vec<f32> = (0..nlev)
++        .map(|k| { let q = (k as f32 + 0.5) / nlev as f32; s[((s.len() - 1) as f32 * q) as usize] })
++        .collect();
++    for _ in 0..iters {
++        let mut sum = vec![0.0f64; nlev];
++        let mut cnt = vec![0usize; nlev];
++        for &v in vals {
++            let mut bi = 0; let mut bd = f32::INFINITY;
++            for (i, &lv) in l.iter().enumerate() {
++                let d = (v - lv).abs();
++                if d < bd { bd = d; bi = i; }
++            }
++            sum[bi] += v as f64; cnt[bi] += 1;
++        }
++        for i in 0..nlev { if cnt[i] > 0 { l[i] = (sum[i] / cnt[i] as f64) as f32; } }
++    }
++    l.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    l
++}
++
++fn code_of(v: f32, l: &[f32]) -> usize {
++    let mut bi = 0; let mut bd = f32::INFINITY;
++    for (i, &lv) in l.iter().enumerate() {
++        let d = (v - lv).abs();
++        if d < bd { bd = d; bi = i; }
++    }
++    bi
++}
++
++fn jacobi_rot(seed: u64, n: usize) -> Vec<f32> {
++    let mut base = vec![vec![1.0f32]];
++    while base.len() < n {
++        let m = base.len();
++        let mut nb = vec![vec![0.0f32; 2 * m]; 2 * m];
++        for i in 0..m { for j in 0..m {
++            nb[i][j] = base[i][j]; nb[i][j + m] = base[i][j];
++            nb[i + m][j] = base[i][j]; nb[i + m][j + m] = -base[i][j];
++        } }
++        base = nb;
++    }
++    let mut x = seed | 1;
++    let mut signs = vec![1.0f32; n];
++    for i in 0..n {
++        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
++        signs[i] = if x & 1 == 0 { 1.0 } else { -1.0 };
++    }
++    let sc = 1.0 / (n as f32).sqrt();
++    let mut s = vec![0.0f32; n * n];
++    for i in 0..n { for j in 0..n { s[i * n + j] = base[i][j] * sc * signs[i] * signs[j]; } }
++    s
++}
++
++struct K9 {
++    n_keys: usize,
++    geom: Vec<u32>,
++    ps: Vec<Vec<f32>>,
++    levels: Vec<Vec<f32>>,
++    codes: Vec<u8>,
++    signs: Vec<u8>,
++    norms: Vec<u8>,
++    nscale: [f32; 8],
++    top: Vec<Vec<usize>>,
++    s: Vec<Vec<f32>>,
++    sq: Vec<Vec<f32>>,
++    vlevels: Vec<Vec<f32>>,
++    vcodes: Vec<u8>,
++    vdec: Vec<Vec<f32>>,
++    vbias: Vec<Vec<f32>>,
++}
++
++fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let args: Vec<String> = std::env::args().collect();
++    let mut dir = PathBuf::from(r"..\results\raw\prefill-chain");
++    let mut tag = String::from("q16d1");
++    let mut out_tag = String::from("q16d1-k9");
++    let mut out_dir = PathBuf::from(r"..\results\raw\prefill-chain");
++    let mut verify = false;
++    let mut only: Option<usize> = None;
++    let mut i = 1;
++    while i < args.len() {
++        match args[i].as_str() {
++            "--dir" => { dir = PathBuf::from(&args[i + 1]); i += 2; }
++            "--tag" => { tag = args[i + 1].clone(); i += 2; }
++            "--out-tag" => { out_tag = args[i + 1].clone(); i += 2; }
++            "--out-dir" => { out_dir = PathBuf::from(&args[i + 1]); i += 2; }
++            "--slot" => { only = Some(args[i + 1].parse()?); i += 2; }
++            "--verify" => { verify = true; i += 1; }
++            _ => return Err(format!("unknown arg {}", args[i]).into()),
++        }
++    }
++    fs::create_dir_all(&out_dir)?;
++    for slot in 0..48usize {
++        if let Some(o) = only { if slot != o { continue; } }
++        let src = dir.join(format!("kv48-{tag}-s{slot:02}.bin"));
++        if !src.exists() { continue; }
++        let mut all = Vec::new();
++        fs::File::open(&src)?.read_to_end(&mut all)?;
++        if all.len() < 32 || &all[0..8] != b"INKP48\0\0" { continue; }
++        let payload = &all[32..];
++        let hist = 12_288 + 12_288 + 27_648 + 27_648;
++        let kv = if payload.len() > hist && (payload.len() - hist) % (2 * NKV * 80) == 0 { (payload.len() - hist) / 2 }
++                 else if payload.len() % (2 * NKV * 80) == 0 { payload.len() / 2 } else { continue };
++        let max_keys = kv / (NKV * 80);
++        if max_keys < 16_000 { continue; }               // SWA slot: keep q4
++        println!("slot {slot:02}: {max_keys} keys");
++
++        let mut kh: Vec<Vec<f32>> = (0..NKV).map(|_| vec![0.0f32; max_keys * HD]).collect();
++        let mut vh: Vec<Vec<f32>> = (0..NKV).map(|_| vec![0.0f32; max_keys * HD]).collect();
++        for h in 0..NKV {
++            for t in 0..max_keys {
++                q4_decode(&payload[(h * max_keys + t) * 80..(h * max_keys + t + 1) * 80],
++                          &mut kh[h][t * HD..(t + 1) * HD]);
++                q4_decode(&payload[kv + (h * max_keys + t) * 80..kv + (h * max_keys + t + 1) * 80],
++                          &mut vh[h][t * HD..(t + 1) * HD]);
++            }
++        }
++        // ---------------- K: PCA basis, allocation, levels, codes, sketch
++        let mut geom = vec![0u32; NKV * HD];
++        let mut levels = vec![Vec::new(); NKV];
++        let mut codes_h: Vec<Vec<u8>> = (0..NKV).map(|_| vec![0u8; max_keys * HD]).collect();
++        let mut kbase = vec![vec![0.0f32; max_keys * HD]; NKV];
++        let mut pca_h = vec![Vec::new(); NKV];
++        let mut top = vec![Vec::new(); NKV];
++        let mut srot = vec![Vec::new(); NKV];
++        let mut sqv = vec![Vec::new(); NKV];
++        let mut signs = vec![0u8; max_keys * 64];
++        let mut norms = vec![0u8; max_keys * 8];
++        let mut nscale = [0.0f32; 8];
++        let mut head_bits = vec![0usize; NKV];
++        let mut all_bits = vec![0u32; NKV * HD];
++        {
++            // pass 1: covariance, PCA, per-channel MSE/lambda
++            let sub = 4;
++            let ns = (max_keys + sub - 1) / sub;
++            let mut pcs = vec![Vec::new(); NKV];
++            let mut mse = vec![vec![0.0f32; 6]; NKV * HD];
++            let mut lam = vec![0.0f64; NKV * HD];
++            for h in 0..NKV {
++                let mut mean = vec![0.0f64; HD];
++                for t in 0..max_keys { for d in 0..HD { mean[d] += kh[h][t * HD + d] as f64; } }
++                for d in 0..HD { mean[d] /= max_keys as f64; }
++                let mut cov = vec![0.0f64; HD * HD];
++                for t in (0..max_keys).step_by(sub) {
++                    let row = &kh[h][t * HD..(t + 1) * HD];
++                    for a in 0..HD {
++                        let va = row[a] as f64 - mean[a];
++                        for b in a..HD { cov[a * HD + b] += va * (row[b] as f64 - mean[b]); }
++                    }
++                }
++                for a in 0..HD { for b in a..HD { cov[a * HD + b] /= ns as f64; cov[b * HD + a] = cov[a * HD + b]; } }
++                let (_val, vecs) = eig_sym(&cov, HD);
++                let mut pc = vec![0.0f32; HD * HD];
++                for d in 0..HD { for c in 0..HD { pc[d * HD + c] = vecs[c][HD - 1 - d] as f32; } }
++                pcs[h] = pc.clone();
++                pca_h[h] = pc.clone();
++                let mut ys = vec![0.0f32; max_keys * HD];
++                for t in 0..max_keys {
++                    for d in 0..HD {
++                        let mut acc = 0.0f64;
++                        for c in 0..HD { acc += pc[d * HD + c] as f64 * kh[h][t * HD + c] as f64; }
++                        ys[t * HD + d] = acc as f32;
++                    }
++                }
++                for d in 0..HD {
++                    let vals: Vec<f32> = (0..max_keys).step_by(8).map(|t| ys[t * HD + d]).collect();
++                    let mu = vals.iter().map(|&x| x as f64).sum::<f64>() / vals.len() as f64;
++                    let mut var = 0.0f64;
++                    for &x in &vals { var += (x as f64 - mu) * (x as f64 - mu); }
++                    mse[h * HD + d][0] = (var / vals.len() as f64) as f32;
++                    for b in 1..6 {
++                        let l = lloyd(&vals, 1 << b, 5);
++                        let mut e = 0.0f64;
++                        for &x in &vals { let q = l[code_of(x, &l)]; e += (x as f64 - q as f64).powi(2); }
++                        mse[h * HD + d][b] = (e / vals.len() as f64) as f32;
++                    }
++                    lam[h * HD + d] = (0..max_keys).step_by(16)
++                        .map(|t| (ys[t * HD + d] as f64).powi(2)).sum::<f64>();
++                }
++                // keep ys by recomputing later? store it to avoid a second 128x128 pass
++                // ys is large (16 MB/head); recompute in pass 2 instead and free.
++                drop(ys);
++            }
++            // greedy 384 bits/head, global
++            let mut left = (384 - HD) * NKV;      // min 1 bit/channel
++            let mut cur = vec![1usize; NKV * HD];
++            loop {
++                let mut best = f64::NEG_INFINITY; let mut bi = 0;
++                for d in 0..NKV * HD {
++                    if cur[d] >= 5 { continue; }
++                    let g = (mse[d][cur[d]] - mse[d][cur[d] + 1]) as f64 * lam[d];
++                    if g > best { best = g; bi = d; }
++                }
++                if best <= 0.0 || left == 0 { break; }
++                cur[bi] += 1; left -= 1;
++            }
++            all_bits = cur.iter().map(|&b| b as u32).collect();
++            // pass 2: levels, codes, Kb, geom
++            let mut hoff = 0usize;                      // absolute bit offset of this head
++            for h in 0..NKV {
++                let pc = &pcs[h];
++                let mut ys = vec![0.0f32; max_keys * HD];
++                for t in 0..max_keys {
++                    for d in 0..HD {
++                        let mut acc = 0.0f64;
++                        for c in 0..HD { acc += pc[d * HD + c] as f64 * kh[h][t * HD + c] as f64; }
++                        ys[t * HD + d] = acc as f32;
++                    }
++                }
++                let mut lv = Vec::new();
++                let mut lv_off = 0usize;
++                let mut bit_off = 0usize;               // within this head
++                for d in 0..HD {
++                    let b = all_bits[h * HD + d] as usize;
++                    let vals: Vec<f32> = (0..max_keys).step_by(8).map(|t| ys[t * HD + d]).collect();
++                    let l = if b == 0 { vec![vals.iter().sum::<f32>() / vals.len() as f32] }
++                            else { lloyd(&vals, 1 << b, 6) };
++                    for x in &l { lv.push(h16(f16(*x))); }
++                    geom[h * HD + d] = ((hoff + bit_off) as u32) | ((b as u32) << 12) | ((lv_off as u32) << 17);
++                    bit_off += b;
++                    lv_off += 1 << b;
++                }
++                levels[h] = lv;
++                head_bits[h] = bit_off;                 // bits used by this head
++                // codes + Kb
++                let mut yh = vec![0.0f32; max_keys * HD];
++                let mut lv_off = 0usize;
++                for d in 0..HD {
++                    let b = all_bits[h * HD + d] as usize;
++                    let l = &levels[h][lv_off..lv_off + (1 << b)];
++                    for t in 0..max_keys { codes_h[h][t * HD + d] = code_of(ys[t * HD + d], l) as u8; }
++                    lv_off += 1 << b;
++                }
++                for t in 0..max_keys {
++                    for d in 0..HD {
++                        let b = all_bits[h * HD + d] as usize;
++                        let off: usize = (0..d).map(|dd| 1usize << all_bits[h * HD + dd]).sum();
++                        let l = &levels[h][off..off + (1 << b)];
++                        yh[t * HD + d] = l[codes_h[h][t * HD + d] as usize];
++                    }
++                }
++                for t in 0..max_keys {
++                    for d in 0..HD {
++                        let mut acc = 0.0f64;
++                        for c in 0..HD { acc += yh[t * HD + c] as f64 * pc[c * HD + d] as f64; }
++                        kbase[h][t * HD + d] = acc as f32;
++                    }
++                }
++                hoff += bit_off;
++                drop(ys);
++                drop(yh);
++            }
++        }
++        // ---------------- K sketch (PCA basis; top-32 residual channels)
++        for h in 0..NKV {
++            let pc = &pca_h[h];
++            let mut ys = vec![0.0f32; max_keys * HD];
++            for t in 0..max_keys {
++                for d in 0..HD {
++                    let mut acc = 0.0f64;
++                    for c in 0..HD { acc += pc[d * HD + c] as f64 * kh[h][t * HD + c] as f64; }
++                    ys[t * HD + d] = acc as f32;
++                }
++            }
++            let mut yh = vec![0.0f32; max_keys * HD];
++            for t in 0..max_keys {
++                for d in 0..HD {
++                    let b = all_bits[h * HD + d] as usize;
++                    let off: usize = (0..d).map(|dd| 1usize << all_bits[h * HD + dd]).sum();
++                    yh[t * HD + d] = levels[h][off + codes_h[h][t * HD + d] as usize];
++                }
++            }
++            let mut er = vec![0.0f64; HD];
++            for t in (0..max_keys).step_by(4) {
++                for d in 0..HD {
++                    let rd = ys[t * HD + d] as f64 - yh[t * HD + d] as f64;
++                    er[d] += rd * rd;
++                }
++            }
++            let mut order: Vec<usize> = (0..HD).collect();
++            order.sort_by(|&a, &b| er[b].partial_cmp(&er[a]).unwrap());
++            let tl = order[..32].to_vec();
++            let mut z = vec![0.0f32; max_keys * 32];
++            let mut nv = vec![0.0f32; max_keys];
++            for t in 0..max_keys {
++                let mut a = 0.0f64;
++                for k in 0..32 { let v = ys[t * HD + tl[k]] - yh[t * HD + tl[k]]; z[t * 32 + k] = v; a += (v as f64).powi(2); }
++                nv[t] = a.sqrt() as f32;
++            }
++            let mut sorted = nv.clone();
++            sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
++            let ns = sorted[(sorted.len() - 1) * 999 / 1000].max(1e-30);  // p99.9, robust
++            nscale[h] = ns;
++            let s = jacobi_rot(9000 + (h as u64) * 131 + 7, 32);
++            let mut yq = vec![0.0f32; max_keys * 32];
++            for t in 0..max_keys {
++                let nd = (nv[t] / ns * 255.0).round().clamp(0.0, 255.0) / 255.0 * ns;
++                for k in 0..32 {
++                    let mut acc = 0.0f64;
++                    for c in 0..32 { acc += s[c * 32 + k] as f64 * (z[t * 32 + c] as f64 / nd as f64); }
++                    yq[t * 32 + k] = acc as f32;
++                }
++            }
++            let mut lvq = vec![0.0f32; 32 * 4];
++            for k in 0..32 {
++                let vals: Vec<f32> = (0..max_keys).step_by(8).map(|t| yq[t * 32 + k]).collect();
++                let l = lloyd(&vals, 4, 8);
++                for j in 0..4 { lvq[k * 4 + j] = h16(f16(l[j])); }
++            }
++            sqv[h] = lvq.clone();
++            for t in 0..max_keys {
++                let u8 = ((nv[t] / ns) * 255.0).round().clamp(0.0, 255.0) as u8;
++                norms[t * 8 + h] = u8;
++                let mut sgn = [0u8; 8];
++                for k in 0..32 {
++                    let c = code_of(yq[t * 32 + k], &lvq[k * 4..k * 4 + 4]);
++                    sgn[k / 4] |= (c as u8 & 3) << (2 * (k % 4));
++                }
++                signs[t * 64 + h * 8..t * 64 + h * 8 + 8].copy_from_slice(&sgn);
++            }
++            top[h] = tl;
++            srot[h] = s;
++        }
++        // ---------------- V: per-channel levels, codes, decoder
++        let mut vlevels = vec![Vec::new(); NKV];
++        let mut vcodes = vec![0u8; max_keys * 320];
++        let mut vdec = vec![vec![0.0f32; HD * HD]; NKV];
++        let mut vbias = vec![vec![0.0f32; HD]; NKV];
++        for h in 0..NKV {
++            let b = VBITS[h] as usize;
++            let mut lv = vec![0.0f32; HD * 8];
++            let mut u = vec![0.0f32; max_keys * HD];
++            for d in 0..HD {
++                let vals: Vec<f32> = (0..max_keys).step_by(8).map(|t| vh[h][t * HD + d]).collect();
++                let l = lloyd(&vals, 1 << b, 8);
++                for j in 0..(1 << b) { lv[d * 8 + j] = h16(f16(l[j])); }
++                for t in 0..max_keys {
++                    u[t * HD + d] = l[code_of(vh[h][t * HD + d], &l)];
++                }
++            }
++            vlevels[h] = lv.clone();
++            for t in 0..max_keys {
++                let mut by = vec![0u8; b * HD / 8];
++                for d in 0..HD {
++                    let c = code_of(vh[h][t * HD + d], &lv[d * 8..d * 8 + (1 << b)]);
++                    let bit = d * b;
++                    for j in 0..b {
++                        if (c >> j) & 1 == 1 { by[(bit + j) / 8] |= 1 << ((bit + j) % 8); }
++                    }
++                }
++                let base = t * 320 + VOFF[h];
++                vcodes[base..base + by.len()].copy_from_slice(&by);
++            }
++            // decoder A (129x128), ridge normal equations
++            let mut gram = vec![0.0f64; 129 * 129];
++            let mut rhs = vec![0.0f64; 129 * HD];
++            for t in 0..max_keys {
++                let mut feats = [0.0f64; 129];
++                feats[0] = 1.0;
++                for i in 1..129 { feats[i] = u[t * HD + i - 1] as f64; }
++                for i in 0..129 {
++                    if feats[i] == 0.0 { continue; }
++                    for j in 0..129 { gram[i * 129 + j] += feats[i] * feats[j]; }
++                    for c in 0..HD { rhs[i * HD + c] += feats[i] * vh[h][t * HD + c] as f64; }
++                }
++            }
++            for i in 0..129 { gram[i * 129 + i] += 1e-3; }
++            for col in 0..129 {
++                let mut piv = col;
++                for r in col + 1..129 { if gram[r * 129 + col].abs() > gram[piv * 129 + col].abs() { piv = r; } }
++                if piv != col {
++                    for j in 0..129 { gram.swap(col * 129 + j, piv * 129 + j); }
++                    for j in 0..HD { rhs.swap(col * HD + j, piv * HD + j); }
++                }
++                let d = gram[col * 129 + col];
++                if d.abs() < 1e-12 { continue; }
++                for j in col..129 { gram[col * 129 + j] /= d; }
++                for j in 0..HD { rhs[col * HD + j] /= d; }
++                for r in 0..129 {
++                    if r == col { continue; }
++                    let f = gram[r * 129 + col];
++                    if f == 0.0 { continue; }
++                    for j in col..129 { gram[r * 129 + j] -= f * gram[col * 129 + j]; }
++                    for j in 0..HD { rhs[r * HD + j] -= f * rhs[col * HD + j]; }
++                }
++            }
++            for c in 0..HD { vbias[h][c] = rhs[c] as f32; }
++            for i in 1..129 { for c in 0..HD { vdec[h][(i - 1) * HD + c] = rhs[i * HD + c] as f32; } }
++        }
++        // ---------------- pack + write
++        let codes = pack_bits(&geom, &codes_h, max_keys);
++        let k9 = K9 { n_keys: max_keys, geom, ps: pca_h, levels, codes, signs, norms, nscale,
++            top, s: srot, sq: sqv, vlevels, vcodes, vdec, vbias };
++        let stem = out_dir.join(format!("k9-{out_tag}-s{slot:02}"));
++        write_k9(&stem, &k9)?;
++        println!("  wrote {}", stem.display());
++        if verify { verify_k9(&stem, &k9, &kh, &vh)?; }
++        // free
++        drop(kh); drop(vh);
++    }
++    Ok(())
++}
++
++fn pack_bits(geom: &[u32], codes: &[Vec<u8>], n: usize) -> Vec<u8> {
++    let mut out = vec![0u8; n * 384];
++    for k in 0..n {
++        for head in 0..NKV {
++            for c in 0..HD {
++                let g = geom[head * HD + c];
++                let off = (g & 0xFFF) as usize;
++                let b = ((g >> 12) & 7) as usize;
++                let code = codes[head][k * HD + c] as u32;
++                for j in 0..b {
++                    let bit = off + j;
++                    if (code >> j) & 1 == 1 { out[k * 384 + bit / 8] |= 1 << (bit % 8); }
++                }
++            }
++        }
++    }
++    out
++}
++
++fn write_k9(stem: &Path, k: &K9) -> std::io::Result<()> {
++    let mut f = fs::File::create(stem.with_extension("k9"))?;
++    f.write_all(b"K9C1\0\0\0\0")?;
++    f.write_all(&(k.n_keys as u32).to_le_bytes())?;
++    f.write_all(&(NKV as u32).to_le_bytes())?;
++    f.write_all(&(HD as u32).to_le_bytes())?;
++    for g in &k.geom { f.write_all(&g.to_le_bytes())?; }
++    for h in 0..NKV { for x in &k.ps[h] { f.write_all(&f16(*x).to_le_bytes())?; } }
++    for h in 0..NKV {
++        f.write_all(&(k.levels[h].len() as u32).to_le_bytes())?;
++        for x in &k.levels[h] { f.write_all(&f16(*x).to_le_bytes())?; }
++    }
++    f.write_all(&k.codes)?;
++    f.write_all(&k.signs)?;
++    f.write_all(&k.norms)?;
++    for h in 0..NKV { f.write_all(&k.nscale[h].to_le_bytes())?; }
++    for h in 0..NKV {
++        f.write_all(&(k.top[h].len() as u32).to_le_bytes())?;
++        for &x in &k.top[h] { f.write_all(&(x as u32).to_le_bytes())?; }
++        for x in &k.s[h] { f.write_all(&f16(*x).to_le_bytes())?; }
++        for x in &k.sq[h] { f.write_all(&f16(*x).to_le_bytes())?; }
++    }
++    for h in 0..NKV {
++        for x in &k.vlevels[h] { f.write_all(&f16(*x).to_le_bytes())?; }
++        for x in &k.vdec[h] { f.write_all(&f16(*x).to_le_bytes())?; }
++        for x in &k.vbias[h] { f.write_all(&x.to_le_bytes())?; }
++    }
++    f.write_all(&k.vcodes)?;
++    Ok(())
++}
++
++fn verify_k9(stem: &Path, k: &K9, kh: &[Vec<f32>], vh: &[Vec<f32>]) -> std::io::Result<()> {
++    // decode from the written file, not from the in-memory arrays
++    let mut all = Vec::new();
++    fs::File::open(stem.with_extension("k9"))?.read_to_end(&mut all)?;
++    let mut off = 8 + 12;
++    let n = u32::from_le_bytes(all[8..12].try_into().unwrap()) as usize;
++    assert_eq!(n, k.n_keys);
++    let geom: Vec<u32> = (0..NKV * HD)
++        .map(|i| { let g = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; g })
++        .collect();
++    let mut ps = vec![Vec::new(); NKV];
++    for h in 0..NKV {
++        ps[h] = (0..HD * HD).map(|_| { let x = h16(u16::from_le_bytes(all[off..off + 2].try_into().unwrap())); off += 2; x }).collect();
++    }
++    let mut levels = vec![Vec::new(); NKV];
++    for h in 0..NKV {
++        let ln = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()) as usize;
++        off += 4;
++        levels[h] = (0..ln).map(|_| { let x = h16(u16::from_le_bytes(all[off..off + 2].try_into().unwrap())); off += 2; x }).collect();
++    }
++    let codes = &all[off..off + n * 384]; off += n * 384;
++    let signs = &all[off..off + n * 64]; off += n * 64;
++    let norms = &all[off..off + n * 8]; off += n * 8;
++    let mut nscale = [0.0f32; 8];
++    for h in 0..NKV { nscale[h] = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; }
++    let mut top = vec![Vec::new(); NKV];
++    let mut srot = vec![Vec::new(); NKV];
++    let mut sq = vec![Vec::new(); NKV];
++    for h in 0..NKV {
++        let ln = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()) as usize; off += 4;
++        top[h] = (0..ln).map(|_| { let x = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()) as usize; off += 4; x }).collect();
++        srot[h] = (0..1024).map(|_| { let x = h16(u16::from_le_bytes(all[off..off + 2].try_into().unwrap())); off += 2; x }).collect();
++        sq[h] = (0..128).map(|_| { let x = h16(u16::from_le_bytes(all[off..off + 2].try_into().unwrap())); off += 2; x }).collect();
++    }
++    let mut vlevels = vec![Vec::new(); NKV];
++    let mut vdec = vec![Vec::new(); NKV];
++    let mut vbias = vec![Vec::new(); NKV];
++    for h in 0..NKV {
++        vlevels[h] = (0..HD * 8).map(|_| { let x = h16(u16::from_le_bytes(all[off..off + 2].try_into().unwrap())); off += 2; x }).collect();
++        vdec[h] = (0..HD * HD).map(|_| { let x = h16(u16::from_le_bytes(all[off..off + 2].try_into().unwrap())); off += 2; x }).collect();
++        vbias[h] = (0..HD).map(|_| { let x = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; x }).collect();
++    }
++    let vcodes = &all[off..off + n * 320];
++    // decode every key
++    let mut max_kb = 0.0f32; let mut max_ke = 0.0f32; let mut max_v = 0.0f32;
++    let mut sum_kb = 0.0f64; let mut sum_ke = 0.0f64; let mut sum_v = 0.0f64; let mut cnt = 0.0f64;
++    let mut hist = [0usize; 6];
++    for h in 0..NKV { for d in 0..HD { let b = ((geom[h * HD + d] >> 12) & 7) as usize; hist[b] += 1; } }
++    let mut loc = (0usize, 0usize, 0usize);
++    let mut hsum = [0.0f64; 8];
++    let mut max_code_b = 0u32;
++    for t in 0..n {
++        for h in 0..NKV {
++            let mut kb = [0.0f32; HD];
++            for d in 0..HD {
++                let g = geom[h * HD + d];
++                let bo = (g & 0xFFF) as usize;
++                let b = ((g >> 12) & 7) as usize;
++                let lv = (g >> 17) as usize;
++                let mut code = 0u32;
++                for j in 0..b {
++                    let bit = t * 384 * 8 + bo + j;
++                    let v = (codes[bit / 8] >> (bit % 8)) & 1;
++                    code |= (v as u32) << j;
++                }
++                if b > 0 { max_code_b = max_code_b.max(code); }
++                kb[d] = levels[h][lv + code as usize];
++            }
++            // sketch: z from the top-32 residual dims is not available from the file
++            // (the decoder is Kb + placed delta); compute delta from the signs/norm
++            let mut delta = [0.0f32; HD];
++            let nd = (norms[t * 8 + h] as f32) / 255.0 * nscale[h];
++            let mut y2 = [0.0f32; 32];
++            for k in 0..32 {
++                let c = ((signs[t * 64 + h * 8 + k / 4] >> (2 * (k % 4))) & 3) as usize;
++                y2[k] = sq[h][k * 4 + c];
++            }
++            let mut yv = [0.0f32; 32];
++            for k in 0..32 {
++                let mut acc = 0.0f32;
++                for c in 0..32 { acc += srot[h][c * 32 + k] * y2[c]; }
++                yv[k] = acc * nd;
++            }
++            for k in 0..32 { delta[top[h][k]] = yv[k]; }
++            // un-rotate the PCA-basis (base + sketch) into the stored basis
++            let mut kb_s = [0.0f32; HD];
++            let mut ke_s = [0.0f32; HD];
++            for d in 0..HD {
++                let mut a = 0.0f32; let mut b = 0.0f32;
++                for c in 0..HD {
++                    let pc = ps[h][c * HD + d];
++                    a += kb[c] * pc;
++                    b += (kb[c] + delta[c]) * pc;
++                }
++                kb_s[d] = a; ke_s[d] = b;
++            }
++            if t == 0 && h == 0 {
++                let mut zt = 0.0f64; let mut dt = 0.0f64; let mut zd = 0.0f64;
++                for k in 0..32 {
++                    let mut ysrc = 0.0f32;
++                    for c in 0..HD { ysrc += kh[h][t * HD + c] * ps[h][top[h][k] * HD + c]; }
++                    let z = ysrc - kb[top[h][k]];
++                    zt += (z as f64).powi(2); dt += (delta[top[h][k]] as f64).powi(2);
++                    zd += z as f64 * delta[top[h][k]] as f64;
++                }
++                println!("  diag t0 h0: |z| {:.3} |delta| {:.3} cos {:.3} nd {:.3}",
++                         zt.sqrt(), dt.sqrt(), zd / (zt.sqrt() * dt.sqrt()).max(1e-30),
++                         (norms[t * 8 + h] as f32) / 255.0 * nscale[h]);
++            }
++            for d in 0..HD {
++                let e = (ke_s[d] - kh[h][t * HD + d]).abs();
++                let eb = (kb_s[d] - kh[h][t * HD + d]).abs();
++                if e > max_ke { max_ke = e; } sum_ke += e as f64;
++                if eb > max_kb { max_kb = eb; loc = (h, d, t); } sum_kb += eb as f64;
++                hsum[h] += eb as f64;
++            }
++            // V
++            let b = VBITS[h] as usize;
++            let mut u = [0.0f32; HD];
++            for d in 0..HD {
++                let bit = d * b;
++                let mut c = 0u32;
++                for j in 0..b {
++                    let pos = t * 320 * 8 + VOFF[h] * 8 + bit + j;
++                    let v = (vcodes[pos / 8] >> (pos % 8)) & 1;
++                    c |= (v as u32) << j;
++                }
++                u[d] = vlevels[h][d * 8 + c as usize];
++            }
++            for d in 0..HD {
++                let mut acc = vbias[h][d];
++                for c in 0..HD { acc += vdec[h][c * HD + d] * u[c]; }
++                let e = (acc - vh[h][t * HD + d]).abs();
++                if e > max_v { max_v = e; } sum_v += e as f64;
++            }
++        }
++    }
++    let lv_bytes: usize = levels.iter().map(|l| l.len() * 2).sum();
++    let kbytes = (n * 384 + n * 64 + n * 8 + lv_bytes) as f64 / n as f64 / NKV as f64;
++    let vbytes = (n * 320) as f64 / n as f64 / NKV as f64;
++    let cnt = (n * NKV * HD) as f64;
++    println!("  verify: Kbase mean {:.4} max {:.4} | Keff mean {:.4} max {:.4} | V mean {:.4} max {:.4}", sum_kb / cnt, max_kb, sum_ke / cnt, max_ke, sum_v / cnt, max_v);
++    println!("  bits {hist:?}  max at h{} d{} t{}  per-head mean {:?}", loc.0, loc.1, loc.2,
++             (0..8).map(|h| (hsum[h] / (n * HD) as f64 * 1e4).round() / 1e4).collect::<Vec<_>>());
++    println!("  verify: K {kbytes:.3} B/key/head, V {vbytes:.3} B/key/head, total {:.3}",
++             kbytes + vbytes);
++    Ok(())
++}
+diff --git a/rust-engine/src/bin/prefill-chain.rs b/rust-engine/src/bin/prefill-chain.rs
+index f279064..2de2235 100644
+--- a/rust-engine/src/bin/prefill-chain.rs
++++ b/rust-engine/src/bin/prefill-chain.rs
+@@ -1769,6 +1769,67 @@ fn ensure_top8(gpu: &Gpu, sf: &mut StreamFfn, g: &Gguf, f: &FfnSpec, li: usize,
+     Ok(())
+ }
+ 
++const K9_FAST_SPV: &[u8] = include_bytes!("../../shaders/attn_fast_k9.spv");
++const K9_QPROJ_SPV: &[u8] = include_bytes!("../../shaders/k9_qproj.spv");
++const K9_VDEC_SPV: &[u8] = include_bytes!("../../shaders/k9_vdec.spv");
++
++fn k9_serve() -> bool {
++    std::env::var("INKLING_K9").map(|v| v != "0").unwrap_or(false)
++}
++
++/// K9 sidecar buffers + the four pipes for one layer.  Bindings are fixed per
++/// layer (they include the layer's rel_bias and the layer's dattn), so the
++/// pipes live here and record_visit just dispatches them.
++struct K9Bufs {
++    codes: Buf, signs: Buf, norms: Buf,
++    levels: Buf, geom: Buf, lvoff: Buf, sq: Buf,
++    pca: Buf, srot: Buf, top: Buf, qp: Buf,
++    vcodes: Buf, vlevels: Buf, vdec: Buf, vbias: Buf,
++    part: Buf,
++    nscale: [f32; 8],
++    vbits: [u32; 8],
++    n_keys: usize,
++    p_attn: Pipe,
++    p_comb: Pipe,
++    p_qproj: Pipe,
++    p_vdec: Pipe,
++}
++
++impl K9Bufs {
++    fn new(gpu: &Gpu, max_keys: usize, acts: &Acts, rel_bias: &Buf) -> Result<Self> {
++        let codes = buf(gpu, (max_keys * 384) as u64)?;
++        let signs = buf(gpu, (max_keys * 64) as u64)?;
++        let norms = buf(gpu, (max_keys * 8) as u64)?;
++        let levels = buf(gpu, (NKV * 2048 * 4) as u64)?;
++        let geom = buf(gpu, (NKV * HD * 4) as u64)?;
++        let lvoff = buf(gpu, (NKV * 4) as u64)?;
++        let sq = buf(gpu, (NKV * 32 * 4 * 4) as u64)?;
++        let pca = buf(gpu, (NKV * HD * HD * 4) as u64)?;
++        let srot = buf(gpu, (NKV * 32 * 32 * 4) as u64)?;
++        let top = buf(gpu, (NKV * 32 * 4) as u64)?;
++        let qp = buf(gpu, (24 * 160 * 4) as u64)?;
++        let vcodes = buf(gpu, (max_keys * 320) as u64)?;
++        let vlevels = buf(gpu, (NKV * HD * 8 * 4) as u64)?;
++        let vdec = buf(gpu, (NKV * HD * HD * 4) as u64)?;
++        let vbias = buf(gpu, (NKV * HD * 4) as u64)?;
++        let n_chunks = (max_keys + 2047) / 2048;
++        let part = buf(gpu, (24 * n_chunks * 4 * 130 * 4) as u64)?;
++        let p_attn = gpu.pipe(K9_FAST_SPV, 13, 120)?;
++        gpu.bind(&p_attn, &[&qp, &codes, &levels, &geom, &lvoff, &signs, &norms, &sq,
++                            &vcodes, &vlevels, &acts.drc, rel_bias, &part]);
++        let p_comb = gpu.pipe(FAST_COMBINE_SPV, 3, 12)?;
++        gpu.bind(&p_comb, &[&part, &acts.dsink, &acts.dattn]);
++        let p_qproj = gpu.pipe(K9_QPROJ_SPV, 5, 4)?;
++        gpu.bind(&p_qproj, &[&acts.dqc, &pca, &top, &srot, &qp]);
++        let p_vdec = gpu.pipe(K9_VDEC_SPV, 3, 4)?;
++        gpu.bind(&p_vdec, &[&acts.dattn, &vdec, &vbias]);
++        Ok(Self { codes, signs, norms, levels, geom, lvoff, sq, pca, srot, top, qp,
++                  vcodes, vlevels, vdec, vbias, part,
++                  nscale: [0.0; 8], vbits: [3, 3, 2, 3, 3, 2, 2, 2],
++                  n_keys: max_keys, p_attn, p_comb, p_qproj, p_vdec })
++    }
++}
++
+ struct LayerGpu {
+     il: usize,
+     is_swa: bool,
+@@ -1823,6 +1884,7 @@ struct LayerGpu {
+     hist_ffn: Buf,
+     kcache: Buf,
+     vcache: Buf,
++    k9: Option<K9Bufs>,
+     v3data: Option<Buf>,
+     v3cap: Option<Buf>,
+     p_capture: Option<Pipe>,
+@@ -1909,6 +1971,7 @@ impl LayerGpu {
+         gpu.bind(&p_head_v, &[&acts.dvr, &ones, &acts.dvr]);
+ 
+         let kcache = buf(gpu, (NKV * cache_keys * 80) as u64)?;
++        let k9 = if k9_serve() { Some(K9Bufs::new(gpu, cache_keys, acts, &rel_bias)?) } else { None };
+         let v3 = v3_serve();
+         let store = v3_store();
+         let vstride = if v3 { V3_ROW } else { 80 };
+@@ -2134,7 +2197,7 @@ impl LayerGpu {
+             gu_words: spec.ffn.as_ref().map(|f| (f.gu_expert_bytes / 4) as u32).unwrap_or(0),
+             dn_words: spec.ffn.as_ref().map(|f| (f.down_expert_bytes / 4) as u32).unwrap_or(0),
+             hist_ffn,
+-            kcache, vcache, hist_k, hist_v, hist_post, rel_bias,
++            kcache, vcache, k9, hist_k, hist_v, hist_post, rel_bias,
+             v3data, v3cap, p_capture, v3_keycap, v3_noff, v3,
+             mix_q, ffn_q,
+             cap_q, cap_r, eps, nq: spec.nq,
+diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
+index bcb80ce..7d7e1a6 100644
+--- a/rust-engine/src/bin/serve-500k.rs
++++ b/rust-engine/src/bin/serve-500k.rs
+@@ -195,6 +195,23 @@ fn tail_slots() -> usize {
+         chunk_keys: u32,
+         n_chunks: u32,
+     }
++    /// K9 attention push: FastPush + the 8 norm scales + the 8 V bit widths.
++    #[repr(C)]
++    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
++    struct FastPushK9 {
++        n_keys: u32, max_keys: u32, n_heads: u32, n_kv_heads: u32,
++        hd: u32, window: u32, extent: u32, scale: f32,
++        query_pos: u32, tau: f32, chunk_start: u32, chunk_keys: u32,
++        n_chunks: u32, pad0: u32,
++        nscale: [f32; 8],
++        vbits: [u32; 8],
++    }
++    #[repr(C)]
++    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
++    struct VDecPush { pad: u32 }
++    #[repr(C)]
++    #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
++    struct QProjPush { q0: u32 }
+ 
+     #[repr(C)]
+     #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+@@ -643,6 +660,76 @@ fn tail_slots() -> usize {
+         else { load_ckpt(gpu, chain, dir, tag, n_keys) }
+     }
+ 
++    fn k9_load(gpu: &Gpu, chain: &mut Chain, dir: &Path, tag: &str) -> Result<()> {
++        for (li, l) in chain.layers.iter_mut().enumerate() {
++            let k9 = match &mut l.k9 { Some(k) => k, None => continue };
++            let path = dir.join(format!("k9-{tag}-s{li:02}.k9"));
++            let mut all = Vec::new();
++            fs::File::open(&path)?.read_to_end(&mut all)?;
++            if all.len() < 20 || &all[0..4] != b"K9C1" { bail!("bad k9 header {}", path.display()); }
++            let n = u32::from_le_bytes(all[8..12].try_into().unwrap()) as usize;
++            let mut off = 20usize;
++            let geom: Vec<u32> = (0..NKV * HD).map(|_| {
++                let g = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; g
++            }).collect();
++            gpu.upload(&k9.geom, bytemuck::cast_slice(&geom))?;
++            let pca: Vec<f32> = (0..NKV * HD * HD).map(|_| {
++                let h = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; half_to_f32(h)
++            }).collect();
++            gpu.upload(&k9.pca, bytemuck::cast_slice(&pca))?;
++            let mut hlen = [0usize; NKV];
++            let mut levels: Vec<f32> = Vec::new();
++            for h in 0..NKV {
++                let ln = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()) as usize;
++                off += 4; hlen[h] = ln;
++                for _ in 0..ln {
++                    let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2;
++                    levels.push(half_to_f32(hv));
++                }
++            }
++            let mut lvoff = [0u32; NKV];
++            let mut base = 0u32;
++            for h in 0..NKV { lvoff[h] = base; base += hlen[h] as u32; }
++            gpu.upload(&k9.levels, bytemuck::cast_slice(&levels))?;
++            gpu.upload(&k9.lvoff, bytemuck::cast_slice(&lvoff))?;
++            gpu.upload(&k9.codes, &all[off..off + n * 384])?; off += n * 384;
++            gpu.upload(&k9.signs, &all[off..off + n * 64])?; off += n * 64;
++            gpu.upload(&k9.norms, &all[off..off + n * 8])?; off += n * 8;
++            for h in 0..NKV {
++                k9.nscale[h] = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4;
++            }
++            let mut tops: Vec<u32> = Vec::new();
++            let mut srot = Vec::new();
++            let mut sq = Vec::new();
++            for _h in 0..NKV {
++                let ln = u32::from_le_bytes(all[off..off + 4].try_into().unwrap()) as usize;
++                off += 4;
++                for _ in 0..ln { tops.push(u32::from_le_bytes(all[off..off + 4].try_into().unwrap())); off += 4; }
++                for _ in 0..1024 { let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; srot.push(half_to_f32(hv)); }
++                for _ in 0..128 { let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; sq.push(half_to_f32(hv)); }
++            }
++            gpu.upload(&k9.top, bytemuck::cast_slice(&tops))?;
++            gpu.upload(&k9.srot, bytemuck::cast_slice(&srot))?;
++            gpu.upload(&k9.sq, bytemuck::cast_slice(&sq))?;
++            let vlev: Vec<f32> = (0..NKV * HD * 8).map(|_| {
++                let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; half_to_f32(hv)
++            }).collect();
++            gpu.upload(&k9.vlevels, bytemuck::cast_slice(&vlev))?;
++            let vdec: Vec<f32> = (0..NKV * HD * HD).map(|_| {
++                let hv = u16::from_le_bytes([all[off], all[off + 1]]); off += 2; half_to_f32(hv)
++            }).collect();
++            gpu.upload(&k9.vdec, bytemuck::cast_slice(&vdec))?;
++            let vbias: Vec<f32> = (0..NKV * HD).map(|_| {
++                let v = f32::from_le_bytes(all[off..off + 4].try_into().unwrap()); off += 4; v
++            }).collect();
++            gpu.upload(&k9.vbias, bytemuck::cast_slice(&vbias))?;
++            gpu.upload(&k9.vcodes, &all[off..off + n * 320])?; off += n * 320;
++            k9.n_keys = n;
++            println!("  k9 layer {li}: {n} keys, {} B", all.len());
++        }
++        Ok(())
++    }
++
+     // ---------------------------------------------------------------- two-pass attention
+ 
+     struct Attn2 {
+@@ -3033,6 +3120,30 @@ fn tail_slots() -> usize {
+                 l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
+             }
+         } else if attn_mode == 1 {
++            if let Some(k9) = &l.k9 {
++                let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
++                gpu.dispatch(cmd, &k9.p_qproj,
++                    bytemuck::bytes_of(&QProjPush { q0: q0 as u32 }), (NH as u32, 1, 1));
++                gpu.barrier(cmd);
++                let fp = FastPushK9 {
++                    n_keys: n_keys as u32, max_keys: k9.n_keys as u32,
++                    n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
++                    window: 0, extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
++                    query_pos: q0 as u32, tau: tau_of(q0, TAU_ALPHA) as f32,
++                    chunk_start: 0, chunk_keys: FCHUNK as u32, n_chunks,
++                    pad0: 0, nscale: k9.nscale, vbits: k9.vbits,
++                };
++                gpu.dispatch(cmd, &k9.p_attn, bytemuck::bytes_of(&fp),
++                             (NH as u32 * n_chunks, 1, 1));
++                gpu.barrier(cmd);
++                gpu.dispatch(cmd, &k9.p_comb,
++                    bytemuck::bytes_of(&CombPush { n_chunks, n_heads: NH as u32, hd: HD as u32 }),
++                    (NH as u32, 1, 1));
++                gpu.barrier(cmd);
++                gpu.dispatch(cmd, &k9.p_vdec,
++                    bytemuck::bytes_of(&VDecPush { pad: 0 }), (NH as u32, 1, 1));
++                gpu.barrier(cmd);
++            } else {
+             let p = p_fast[li].as_ref().expect("fast pipe");
+             let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
+             let fp = FastPush {
+@@ -3048,6 +3159,7 @@ fn tail_slots() -> usize {
+                 bytemuck::bytes_of(&CombPush { n_chunks, n_heads: NH as u32, hd: HD as u32 }),
+                 (NH as u32, 1, 1));
+             gpu.barrier(cmd);
++            }
+         } else {
+             l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
+         }
+@@ -6714,7 +6826,9 @@ fn tail_slots() -> usize {
+                     gpu.cmd_fill(cmd, &l.vcache, 0, l.vcache.size, 0x3C00_3C00);
+                 })?;
+             } else {
+-                load_any(&gpu, &chain, &ckpt_dir, &ckpt_tag, ctx)?;
++                let q4_tag = ckpt_tag.strip_suffix("-k9").unwrap_or(ckpt_tag.as_str());
++                load_any(&gpu, &chain, &ckpt_dir, q4_tag, ctx)?;
++                if k9_serve() { k9_load(&gpu, &mut chain, &ckpt_dir, &ckpt_tag)?; }
+             }
+             bench_attn2(&gpu, &chain, &attn2, ctx)?;
+             return Ok(());

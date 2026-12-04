@@ -1,0 +1,19 @@
+{
+ "seed": 20261203,
+ "cases": [
+  "A",
+  "B"
+ ],
+ "stage_order": [
+  "embed",
+  "layer0",
+  "layer1",
+  "layer2",
+  "layer3",
+  "layer4",
+  "final"
+ ],
+ "vocab": 200058,
+ "block": 8,
+ "mask_id": 200056
+}

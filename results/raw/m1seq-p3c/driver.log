@@ -1,0 +1,41 @@
+2026-11-30T11:22:00.7010658-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:22:05.7743088-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:22:10.9474490-05:00 wait: owners=serve-500k commit=10.9 phys=5.6
+2026-11-30T11:22:16.0114585-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:22:21.0685590-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:22:26.1225245-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:22:31.1847125-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:22:36.2560627-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:22:41.3141205-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:22:46.3775567-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:22:51.4474978-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:22:56.4993634-05:00 wait: owners=serve-500k commit=11.3 phys=5.8
+2026-11-30T11:23:01.5738471-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:23:06.6316813-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:23:11.6913510-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:23:16.7500967-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:23:21.8040633-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:26.8660455-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:31.9270175-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:36.9802931-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:42.0435473-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:47.0938741-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:52.1452154-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:23:57.2065231-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:24:02.2642643-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:24:07.3214832-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:24:12.3693801-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:24:17.4267910-05:00 wait: owners=serve-500k commit=11.6 phys=5.8
+2026-11-30T11:24:22.4858825-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:24:27.5444020-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:24:32.6098023-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:24:37.6644507-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:24:42.7261825-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:24:47.7848419-05:00 wait: owners=serve-500k commit=11.7 phys=5.8
+2026-11-30T11:24:52.8394783-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:24:57.8926516-05:00 wait: owners=serve-500k commit=11.7 phys=5.9
+2026-11-30T11:25:02.9473194-05:00 wait: owners=serve-500k commit=17.9 phys=7.9
+2026-11-30T11:25:56.4549949-05:00 G1 exit=0 pass=True
+2026-11-30T11:26:26.5630260-05:00 G3b p50=72 ms identical=True exit=0 in 30.1s
+2026-11-30T11:26:26.5699811-05:00 STOP: G3b did not pass (p50 or text); no QA spent
+2026-11-30T11:26:26.5784742-05:00 p3c gates complete

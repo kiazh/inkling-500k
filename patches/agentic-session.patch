@@ -1,0 +1,278 @@
+diff --git a/rust-engine/src/bin/serve-500k.rs b/rust-engine/src/bin/serve-500k.rs
+index 4a28503..7de46c2 100644
+--- a/rust-engine/src/bin/serve-500k.rs
++++ b/rust-engine/src/bin/serve-500k.rs
+@@ -6464,7 +6680,20 @@ fn tail_slots() -> usize {
+         // (docs/plan-50.md). --seed only changes it deliberately.
+         let seed: u64 = arg_val(&args, "--seed").and_then(|v| v.parse().ok())
+             .unwrap_or(0x9e37_79b9_7f4a_7c15);
+-        let qpath = arg_val(&args, "--questions").ok_or_else(|| anyhow::anyhow!("--questions <tsv> required"))?;
++        // Persistent-session mode: one process, one loaded checkpoint, one KV
++        // that grows across turns. The outer harness speaks a tiny line
++        // protocol on stdin (TURN id decode_n nbytes + raw UTF-8) and reads
++        // BEGIN/END/APPEND/METRICS on stdout. No reload and no re-prefill of
++        // the document between turns.
++        let session_mode = flag(&args, "--session");
++        let ids_as_is = flag(&args, "--ids-as-is");
++        let session_max: usize = arg_val(&args, "--session-max")
++            .map(|v| v.parse::<usize>()).transpose()?.unwrap_or(4096);
++        let qpath = if session_mode {
++            arg_val(&args, "--questions").unwrap_or_default()
++        } else {
++            arg_val(&args, "--questions").ok_or_else(|| anyhow::anyhow!("--questions <tsv> required"))?
++        };
+         let plan_path = PathBuf::from(arg_val(&args, "--plan").unwrap_or_else(|| r"..\fixtures\serve-500k-expert-plan.txt".into()));
+         let out_path = PathBuf::from(arg_val(&args, "--out").unwrap_or_else(|| r"..\results\raw\serve-500k\transcript.txt".into()));
+         let jsonl_path = PathBuf::from(arg_val(&args, "--jsonl").unwrap_or_else(|| r"..\results\raw\serve-500k\run.jsonl".into()));
+@@ -6480,7 +6709,7 @@ fn tail_slots() -> usize {
+             .and_then(|v| v.parse().ok()).unwrap_or(1);
+         let save_tag = arg_val(&args, "--save-tag");
+ 
+-        let questions = load_questions(Path::new(&qpath))?;
++        let questions = if session_mode { Vec::new() } else { load_questions(Path::new(&qpath))? };
+         let plan = load_plan(&plan_path)?;
+         let effort = arg_val(&args, "--effort")
+             .map(|e| chat::ReasoningEffort::parse(&e).map_err(|x| anyhow::anyhow!(x)))
+@@ -6498,6 +6727,7 @@ fn tail_slots() -> usize {
+             force3 = st.force_end_of_thinking();
+             eprintln!("answer path: effort {:?} think_budget {think_budget} force_end {:?} temp {temp} top_p {top_p} seed {seed:#x} doc_turn {doc_turn}",
+                 cc.effort, force3);
++            if !ids_as_is {
+             for q in questions.iter_mut() {
+                 // Segments with special ids inserted directly: the markers must
+                 // be control tokens, never spelled text (chat-plan's 29-id France
+@@ -6533,8 +6763,13 @@ fn tail_slots() -> usize {
+                 }
+                 q.ids = ids;
+             }
++            }
+         }
+-        let max_keys = ctx + questions.iter().map(|q| q.ids.len() + decode_n).max().unwrap_or(0) + 32;
++        let max_keys = if session_mode {
++            ctx + session_max + 32
++        } else {
++            ctx + questions.iter().map(|q| q.ids.len() + decode_n).max().unwrap_or(0) + 32
++        };
+         eprintln!("== serve-500k: {} questions, doc {ctx}, max_keys {max_keys}, decode {decode_n} ==", questions.len());
+ 
+         let gpu = Gpu::new()?;
+@@ -7195,6 +7445,219 @@ fn tail_slots() -> usize {
+         eprintln!("  allocated {:.2} GB total; host store {:.2} GB; device-local ~{:.2} GB",
+             alloc / 1e9, bank.host_bytes as f64 / 1e9, (alloc - bank.host_bytes as f64) / 1e9);
+ 
++        if session_mode {
++            // ---------------------------------------------------------------
++            // Persistent session: the checkpoint and the KV stay resident; each
++            // turn appends only its prompt + answer tokens. Protocol:
++            //   TURN <id> <decode_n> <nbytes>\n<utf8 prompt bytes>\n
++            //   QUIT\n
++            // stdout: BEGIN <id> / text / END <id> / APPEND <id> <ids> /
++            //         METRICS <id> turn_ms=... ttft_ms=... ...
++            // ---------------------------------------------------------------
++            use std::io::{BufRead as _, Read as _, Write as _};
++            let cv = chat::Vocab::load(&path)?;
++            let st = chat::SpecialTokens::from_vocab(&cv).map_err(|x| anyhow::anyhow!(x))?;
++            let mut pos = ctx;
++            let mut tp = TokPipe::new(&gpu, chain.head.as_ref().unwrap().n_unpadded as usize)?;
++            let mut rng = seed;
++            let mut recent: Vec<u32> = Vec::new();
++            let mut stream = detok.take();
++            let mut turn_no = 0usize;
++            let mut transcript = String::new();
++            transcript.push_str("# serve-500k session transcript\n\n");
++            transcript.push_str(&format!("- checkpoint `{}` tag `{}`, document {ctx} tokens\n", ckpt_dir.display(), ckpt_tag));
++            transcript.push_str(&format!("- max_keys {max_keys}, sampler: {}\n\n",
++                if temp > 0.0 { format!("temp {temp} top_p {top_p} seed {seed:#x}") } else { "greedy (temp 0)".to_string() }));
++            let mut jsonl = String::new();
++            let stdin = std::io::stdin();
++            let mut sin = std::io::BufReader::new(stdin.lock());
++            let stdout = std::io::stdout();
++            let mut sout = std::io::BufWriter::new(stdout.lock());
++            loop {
++                let mut header = String::new();
++                if sin.read_line(&mut header)? == 0 { break; }
++                let header = header.trim();
++                if header.is_empty() { continue; }
++                if header == "QUIT" { break; }
++                let parts: Vec<&str> = header.split_whitespace().collect();
++                if parts.len() < 4 || parts[0] != "TURN" {
++                    bail!("session: bad header {header:?} (want TURN id decode_n nbytes)");
++                }
++                let id = parts[1].to_string();
++                let turn_decode: usize = parts[2].parse()
++                    .map_err(|e| anyhow::anyhow!("session decode_n: {e}"))?;
++                let nbytes: usize = parts[3].parse()
++                    .map_err(|e| anyhow::anyhow!("session nbytes: {e}"))?;
++                let mut buf = vec![0u8; nbytes];
++                sin.read_exact(&mut buf)?;
++                let mut nl = [0u8; 1];
++                let _ = sin.read_exact(&mut nl);
++                let text = String::from_utf8(buf).map_err(|e| anyhow::anyhow!("session utf8: {e}"))?;
++
++                // The first turn closes the document's open user message. Later
++                // turns follow the assistant's <|content_model_end_sampling|>.
++                let mut ids: Vec<u32> = Vec::new();
++                if turn_no == 0 { ids.push(st.end_message); }
++                ids.push(st.message_user);
++                ids.push(st.content_text);
++                ids.extend(cv.encode(&text));
++                ids.push(st.end_message);
++                ids.push(st.message_model);
++                ids.push(st.content_thinking);
++
++                let base_pos = pos;
++                let total_steps = ids.len() + turn_decode;
++                eprintln!("\n== session turn {n}: id {id}, {} prompt tok, pos {base_pos}, decode {turn_decode} ==",
++                    ids.len(), n = turn_no + 1);
++                writeln!(sout, "PROMPT {id} {}", ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))?;
++                sout.flush()?;
++                let t_start = Instant::now();
++                let mut kv_end = base_pos;
++                let xs = load_x_ids(&g, t_embd, &tok_norm, &[ids[0]], eps)?;
++                tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
++                    base_pos, base_pos, attn_mode, None, 0)?;
++                tp.commit(&gpu, &xs)?;
++                kv_end += 1;
++                let mut out_ids: Vec<u32> = Vec::new();
++                let mut append_ids: Vec<u32> = Vec::new();
++                let mut text_out = String::new();
++                let mut dec_ms: Vec<f64> = Vec::new();
++                let mut ttft = 0.0f64;
++                let mut t_dec = Instant::now();
++                let mut answer_started = think_budget == 0;
++                let mut last_out = 0u32;
++                let mut stopped = false;
++                for step in 0..total_steps {
++                    let next = step + 1;
++                    if next < total_steps {
++                        tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
++                            base_pos + next, base_pos + next, attn_mode, None, 0)?;
++                    }
++                    let (argmax, lg, _cnt, _rec, wall) = tp.wait(&gpu)?;
++                    let mut out = if temp > 0.0 && step >= ids.len() - 1 {
++                        sample_logits(&lg, &mut rng, &mut recent, temp, top_p)
++                    } else { argmax };
++                    if think_budget > 0 && step >= ids.len() - 1 {
++                        let k = step - (ids.len() - 1);
++                        if k >= think_budget && k < think_budget + 3 {
++                            out = force3[k - think_budget];
++                            if k == think_budget + 2 { answer_started = true; }
++                        }
++                    }
++                    last_out = out;
++                    if step == ids.len() - 1 {
++                        ttft = t_start.elapsed().as_secs_f64() * 1e3;
++                        out_ids.push(out);
++                        if let Some(d) = stream.as_mut() { text_out.push_str(&d.push(out)); }
++                        t_dec = Instant::now();
++                    } else if step > ids.len() - 1 {
++                        if step < total_steps - 1 {
++                            out_ids.push(out);
++                            dec_ms.push(wall);
++                            if let Some(d) = stream.as_mut() { text_out.push_str(&d.push(out)); }
++                        }
++                    }
++                    let is_stop = out == st.model_end_sampling
++                        || (out == st.end_message && answer_started);
++                    if is_stop {
++                        // The stop token was sampled but not committed yet. It
++                        // is part of this turn's KV; close the assistant turn
++                        // with <|content_model_end_sampling|> if the model did
++                        // not emit it itself.
++                        let xs = load_x_ids(&g, t_embd, &tok_norm, &[out], eps)?;
++                        if next < total_steps {
++                            tp.commit(&gpu, &xs)?;
++                        } else {
++                            tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
++                                kv_end, kv_end, attn_mode, None, 0)?;
++                            tp.commit(&gpu, &xs)?;
++                        }
++                        kv_end += 1;
++                        append_ids.push(out);
++                        let already_pushed = step < total_steps - 1;
++                        if out != st.model_end_sampling && !already_pushed {
++                            out_ids.push(out);
++                            if let Some(d) = stream.as_mut() { text_out.push_str(&d.push(out)); }
++                        }
++                        if out != st.model_end_sampling {
++                            let xs2 = load_x_ids(&g, t_embd, &tok_norm, &[st.model_end_sampling], eps)?;
++                            tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
++                                kv_end, kv_end, attn_mode, None, 0)?;
++                            tp.commit(&gpu, &xs2)?;
++                            kv_end += 1;
++                            append_ids.push(st.model_end_sampling);
++                        }
++                        let _ = tp.wait(&gpu)?;
++                        stopped = true;
++                        break;
++                    }
++                    if next < total_steps {
++                        let next_in = if next < ids.len() { ids[next] } else { out };
++                        if next >= ids.len() { append_ids.push(out); }
++                        let xs = load_x_ids(&g, t_embd, &tok_norm, &[next_in], eps)?;
++                        tp.commit(&gpu, &xs)?;
++                        kv_end += 1;
++                    }
++                }
++                if !stopped {
++                    // Budget exhausted: the last sampled token is still the
++                    // model's next token, so commit it and force a clean close.
++                    let xs = load_x_ids(&g, t_embd, &tok_norm, &[last_out], eps)?;
++                    tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
++                        kv_end, kv_end, attn_mode, None, 0)?;
++                    tp.commit(&gpu, &xs)?;
++                    kv_end += 1;
++                    append_ids.push(last_out);
++                    // Drain before the third commit reuses this x0h buffer.
++                    let _ = tp.wait(&gpu)?;
++                    for &t in &[st.end_message, st.model_end_sampling] {
++                        let xs = load_x_ids(&g, t_embd, &tok_norm, &[t], eps)?;
++                        tp.prepare(&gpu, &chain, &bank, &vps, &p_fast, &p_comb, &attn2, None, None, &head,
++                            kv_end, kv_end, attn_mode, None, 0)?;
++                        tp.commit(&gpu, &xs)?;
++                        kv_end += 1;
++                        append_ids.push(t);
++                    }
++                    let _ = tp.wait(&gpu)?;
++                }
++                if let Some(d) = stream.as_mut() {
++                    text_out.push_str(&d.flush());
++                }
++                let turn_ms = t_start.elapsed().as_secs_f64() * 1e3;
++                let dec_s = t_dec.elapsed().as_secs_f64();
++                let ntok = out_ids.len();
++                let tok_s = if ntok > 1 && dec_s > 1e-9 { (ntok - 1) as f64 / dec_s } else { 0.0 };
++                pos = kv_end;
++                eprintln!("  session turn {id}: turn {turn_ms:.0} ms, TTFT {ttft:.0} ms, {ntok} tok, {tok_s:.2} tok/s, pos {pos}");
++
++                writeln!(sout, "BEGIN {id}")?;
++                write!(sout, "{text_out}")?;
++                if !text_out.ends_with('\n') { writeln!(sout)?; }
++                writeln!(sout, "END {id}")?;
++                writeln!(sout, "APPEND {id} {}", append_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))?;
++                writeln!(sout, "ANSWER {id} {}", out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))?;
++                writeln!(sout, "METRICS {id} turn_ms={turn_ms:.1} ttft_ms={ttft:.1} decode_s={dec_s:.3} tok_s={tok_s:.3} ntok={ntok} prompt_tok={} pos={pos}",
++                    ids.len())?;
++                sout.flush()?;
++
++                transcript.push_str(&format!("## {id}\n\n```\n{}\n```\n\n", text_out.trim()));
++                transcript.push_str(&format!("- prompt {} tok, answer {ntok}; TTFT {ttft:.0} ms, turn {turn_ms:.0} ms\n", ids.len()));
++                transcript.push_str(&format!("- decode {dec_s:.2} s = {tok_s:.2} tok/s; p50 {:.0} ms, p95 {:.0} ms; KV end {pos}\n\n",
++                    pct(&dec_ms, 0.5), pct(&dec_ms, 0.95)));
++                jsonl.push_str(&format!(
++                    "{{\"q\":\"{}\",\"answer_ids\":[{}],\"append_ids\":[{}],\"prompt_tokens\":{},\"answer_tokens\":{},\"ttft_ms\":{:.1},\"turn_ms\":{:.1},\"decode_s\":{:.3},\"tok_s\":{:.3},\"p50_ms\":{:.1},\"p95_ms\":{:.1},\"pos\":{}}}\n",
++                    id, out_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
++                    append_ids.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
++                    ids.len(), ntok, ttft, turn_ms, dec_s, tok_s,
++                    pct(&dec_ms, 0.5), pct(&dec_ms, 0.95), pos));
++                turn_no += 1;
++            }
++            fs::write(&out_path, transcript)?;
++            fs::write(&jsonl_path, jsonl)?;
++            eprintln!("session transcript: {}", out_path.display());
++            return Ok(());
++        }
++
+         if let Some(p) = out_path.parent() { fs::create_dir_all(p)?; }
+         if let Some(p) = jsonl_path.parent() { fs::create_dir_all(p)?; }
+         let mut transcript = String::new();

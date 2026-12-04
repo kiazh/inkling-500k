@@ -1,0 +1,18 @@
+2026-11-30T10:26:06.7416170-05:00 chain start: waiting for the mixture sweep
+2026-11-30T10:26:07.2452272-05:00   sweep still running
+2026-11-30T10:28:08.1332861-05:00   sweep still running
+2026-11-30T10:30:09.0137307-05:00   sweep still running
+2026-11-30T10:32:09.8448953-05:00   sweep still running
+2026-11-30T10:34:10.7453815-05:00   sweep still running
+2026-11-30T10:36:11.1913641-05:00   sweep still running
+2026-11-30T10:38:11.6435771-05:00   sweep still running
+2026-11-30T10:40:12.2247542-05:00   sweep still running
+2026-11-30T10:42:12.7396275-05:00   sweep still running
+2026-11-30T10:44:13.1071319-05:00 sweep finished; starting the 500K chain
+2026-11-30T10:46:28.3234497-05:00 m1seq gate2 exit 125 (0 = 10/10)
+2026-11-30T10:57:37.6510170-05:00 frac sweep exit 0
+2026-11-30T10:57:37.7376118-05:00 frac 0.055: mean 11.481% worst 20.218% n=4
+2026-11-30T10:57:37.7468658-05:00 frac 0.1: mean 9.427% worst 20.990% n=4
+2026-11-30T10:57:37.7550818-05:00 frac 0.16: mean 8.495% worst 22.825% n=4
+2026-11-30T10:57:37.7619385-05:00 frac 0.25: mean 2.149% worst 2.961% n=4
+2026-11-30T10:57:37.7707106-05:00 chosen frac 0.25; running the 500K gate

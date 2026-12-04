@@ -1,0 +1,34 @@
+quality500 serve pid=11544 at 2026-12-03T22:50:33.4295942-05:00
+quality500 exit=1 wall=1s
+2026-12-03T22:52:24.4588196-05:00 ctxsweep 16k-q16d3 exit=0 wall=35s
+2026-12-03T22:52:59.5462347-05:00 ctxsweep 32k-c7 exit=0 wall=35s
+2026-12-03T22:53:34.8791218-05:00 ctxsweep 64k-c7 exit=0 wall=35s
+2026-12-03T22:54:10.2646188-05:00 ctxsweep 128k-c7 exit=0 wall=35s
+2026-12-03T22:54:55.3569106-05:00 ctxsweep 500k-srv30 exit=0 wall=45s
+sweep complete 2026-12-03T22:54:55.9385140-05:00
+2026-12-03T23:02:34.4285977-05:00 ab A-mode2-slow exit=-1 wall=42s
+2026-12-03T23:03:24.5465868-05:00 ab B-fused-slow exit=-1 wall=50s
+2026-12-03T23:03:54.6179212-05:00 ab C-mode2-fast exit=-1 wall=30s
+2026-12-03T23:04:25.6939479-05:00 ab D-fused-fast exit=-1 wall=31s
+2026-12-03T23:04:51.0641229-05:00 ab E-old1141-mode2-fast exit=1 wall=25s
+2026-12-03T23:05:16.2606980-05:00 ab F-old0922-mode2-fast exit=-1 wall=25s
+matrix complete 2026-12-03T23:05:17.1593701-05:00
+2026-12-03T23:08:57.6479245-05:00 ab A-mode2-slow exit=0 wall=26s
+2026-12-03T23:09:23.0714443-05:00 ab B-fused-slow exit=0 wall=25s
+2026-12-03T23:09:53.1226941-05:00 ab C-mode2-fast exit=0 wall=30s
+2026-12-03T23:10:18.1764668-05:00 ab D-fused-fast exit=0 wall=25s
+2026-12-03T23:10:48.2369619-05:00 ab E-old1141-mode2-fast exit=0 wall=30s
+2026-12-03T23:11:13.3123257-05:00 ab F-old0922-mode2-fast exit=0 wall=25s
+matrix complete 2026-12-03T23:11:13.9868049-05:00
+ab serve pid=8524 at 2026-12-03T23:13:24.1430213-05:00
+ab exit=0 wall=31s
+ab serve pid=10480 at 2026-12-03T23:15:03.3896465-05:00
+ab exit=0 wall=36s
+ab serve pid=16592 at 2026-12-03T23:16:52.2048514-05:00
+ab exit=0 wall=31s
+decv serve pid=13940 at 2026-12-03T23:26:54.0651535-05:00
+decv exit=0 wall=507s
+ab serve pid=4076 at 2026-12-03T23:35:28.5399371-05:00
+ab exit=0 wall=26s
+ab serve pid=3248 at 2026-12-03T23:36:05.8503644-05:00
+ab exit=0 wall=26s

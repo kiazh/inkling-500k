@@ -1,4 +1,4 @@
-id    category       result details
+﻿id    category       result details
 k01   named-action   PASS   
 k02   named-action   FAIL   missing hippolyte
 k03   place          PASS   

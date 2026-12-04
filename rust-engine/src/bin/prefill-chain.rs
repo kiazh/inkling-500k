@@ -3043,6 +3043,20 @@ impl<'a> Chain<'a> {
             if wht_on() { wht_rows(&mut dk); }
             std::fs::write(format!("{pref}.v{vi:02}.dkc.f32"),
                 f32_bytes(&dk[r * NKV_ROWS..]))?;
+            // SealKV sidecar: first P post-norm K/V rows (the f16-source values
+            // the q4 writer sees), for a short prefill of the document prefix.
+            if let Ok(ps) = std::env::var("INKLING_SINKROWS") {
+                let ps: usize = ps.parse().unwrap_or(0).min(m);
+                if ps > 0 {
+                    let mut dks = dl_f32(gpu, &self.acts.dkc, m * NKV_ROWS)?;
+                    let mut dvs = dl_f32(gpu, &self.acts.dvr, m * NKV_ROWS)?;
+                    if wht_on() { wht_rows(&mut dks); wht_rows(&mut dvs); }
+                    std::fs::write(format!("{pref}.v{vi:02}.sink_k.f32"),
+                        f32_bytes(&dks[0..ps * NKV_ROWS]))?;
+                    std::fs::write(format!("{pref}.v{vi:02}.sink_v.f32"),
+                        f32_bytes(&dvs[0..ps * NKV_ROWS]))?;
+                }
+            }
             let kb = gpu.download(&l.kcache, l.kcache.size)?;
             let kcap = (l.kcache.size / (NKV as u64 * 80)) as usize;
             let mut slots = Vec::new();

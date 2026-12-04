@@ -1,0 +1,39 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 16384, max_keys 16487, decode 48 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.21 GB; host-visible 0.27 GB
+  chain ready 4.3 s, allocated 1.48 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 5 s
+  bank: 8 / 24 layers, host store 0.81 GB, 8 s
+  bank: 12 / 24 layers, host store 1.51 GB, 13 s
+  bank: 16 / 24 layers, host store 2.07 GB, 16 s
+  bank: 20 / 24 layers, host store 3.16 GB, 19 s
+  bank: 24 / 24 layers, host store 4.00 GB, 22 s
+  bank ready: 4.00 GB host store written, 22 s
+  two-pass attention: scores 1.6 MB, blocks 65, chunks 3, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 26.2 s, allocated 10.58 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.31 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading q16d3 (16384 tokens) ==
+  checkpoint q16d3: source stride 32768, target stride 16487, n_keys 16384
+  checkpoint q16d3: 226.99 MB in 3.1 s
+  checkpoint h2d +143.11 MB in 320 calls
+  allocated 10.58 GB total; host store 4.00 GB; device-local ~6.58 GB
+
+== q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 16384) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 23 tok: TTFT 1767 ms, first answer tok 371
+  decode 10/48: 70.3 ms, rec 1.5 ms, 15.62 tok/s mean, cold 40.9 MB/tok
+  decode 42/48: 59.1 ms, rec 3.4 ms, 15.15 tok/s mean, cold 28.9 MB/tok
+  decode 47/48: 68.4 ms, rec 2.3 ms, 14.99 tok/s mean, cold 27.7 MB/tok
+  answer 48 tok (47 decode after the first) in 3.14 s = 14.98 tok/s; p50 57 ms p95 83 ms
+  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
+  cache: hits 26479 misses 785 evictions 186 cold 1980.79 MB (27.51 MB/tok)
+  cache (answer path, 49 forwards): hits 18497 misses 319 evictions 170 cold 797.84 MB (16.28 MB/tok, hit 98.30%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\dual\solo64.txt

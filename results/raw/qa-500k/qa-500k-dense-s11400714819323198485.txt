@@ -1,0 +1,153 @@
+# serve-500k transcript — 4 GiB GPU expert bank
+
+- model: `C:\Users\kiash\inkling-500k\models\Inkling-2-Mini-UD-IQ2_XXS.gguf`
+- checkpoint: `C:\Users\kiash\inkling-500k\results\raw\prefill-chain` tag `srv30`, document 499995 tokens
+- max_keys 500390, decode 320, sampler: temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 (sampled)
+- fast attention: not checked
+
+## n01 — Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov?
+
+```
+The user is asking a specific factual question about the text. I need to find DoDolokhov's duel with Pierre BezukBe be careful<|end_message|><|message_model|><|content_text|>According to the text, NesNesvitski agreed to do for DoLokhov in his Duel with Pierre BesPierre BolBol BolBolbolbol bolbolt be an unpleasant expression on his face and flushed. He asked, "I don't know what is happening underneath the surface of this drawing room... What are you about?" Then he said a few words to Prince Andrew in French.
+
+Prince Vasili Kuragin Princess Mary Natasha SonSonya Petya Anna Mikhaylovna VerVerVer Ver Dron AlAl AlAl al alPetya DenDenis Denis Denis I'll go on, and the reader can follow along for details of how the story unfolds. The user is asking who agreed to be DoDoLokhov's second in his duel with Pierre BesBes BezukBeazered: "I have heard that they are being sold at a public auction... I knew it all too well, and Prince Vasili Kuragin Princess Mary SonNatasha Petya Anna Mikhaylovna VerVerDron AlAl alPetya DenDenis Denis Denis
+
+Wait — the user's question: "Who agreed to NesNesvitski as DoLokhov's second in his duel with Pierre BesBezuk Be be?" Let me check text. In chapter, afterPierre went home and Rostov
+```
+
+- question 37 tokens, answer 320; TTFT 2617 ms
+- decode 27.78 s = 11.48 tok/s; p50 75 ms, p95 79 ms
+- cache: hits 134821, misses 2267, evictions 1643, cold 5667.98 MB (15.83 MB/tok)
+- KV +0.91 MB, end pos 500352; allocated 13.12 GB
+
+## n02 — Who comes to Princess Mary in a black dress and weepers and kisses her head?
+
+```
+The Princess MaryPrincess Mary was Princess BolBolkonsky of the Bol bolbol Prince Andrew's sisterPrin Princess Mary is a characterprincess<|end_message|><|message_model|><|content_text|>AMademoiselle Bourienne in black dress and weepers kisses her head.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 37 tokens, answer 54; TTFT 2560 ms
+- decode 4.51 s = 11.74 tok/s; p50 74 ms, p95 76 ms
+- cache: hits 33902, misses 658, evictions 658, cold 1661.70 MB (18.06 MB/tok)
+- KV +0.91 MB, end pos 500352; allocated 13.12 GB
+
+## n03 — Who had hung the little gold icon round Prince Andrew's neck?
+
+```
+The user asks: "Who had hung little gold icon round PrinceAndrew's neck?" Need answer based on text. We have full previous context but not<|end_message|><|message_model|><|content_text|>Prin Princess Mary — Princess BolBol BolBolmski, the little girl who was later referred to as “Natasha’s sister and the old princess’s daughter," had hung it round Prince Andrew's neck—Princess Mary (the little boldest-faced child in her family) gave him that small dark gold icon on a thin chain Princess Mary PrincessMary.
+
+Princess BolBolmski said "Andrew Andrew you must never take this Icon off and kiss me," and he kissed it the first time Prince Andrew was outdoors at Bald Hills; later in the text she says: "I love I have given him...') The little gold icon round Prince Andrew’s neck Princess Mary had put on his collarPrincessMary.
+
+(The exact wording is Princess BolBolmski/Prin Bolbol bolbolsPrince VasVasVas Vas vasVasilvas vasovasoVasileva, and her daughter the old princeBolbolt?)<|end_message|><|message_model|><|content_text|>I can't honestly identify a specific named person from Prince Andrew’s diary alone. The text says that the little dark gold icon on a thin chain round Prince Andrew's neckPrincess Mary Prin Bolbol bolbolsPrince VasVas vasVasilvas vasovasoVasileva, and her daughter the old princeBolbolt?)
+
+I can say one thing clearly: it
+```
+
+- question 31 tokens, answer 320; TTFT 2145 ms
+- decode 27.35 s = 11.67 tok/s; p50 75 ms, p95 77 ms
+- cache: hits 133054, misses 1730, evictions 1730, cold 4376.95 MB (12.43 MB/tok)
+- KV +0.90 MB, end pos 500346; allocated 13.12 GB
+
+## p01 — In which place did Pierre and Dolokhov fight their duel?
+
+```
+The user asks: "In which place did Pierre Dolokhov fight their 1812 war chronologically in Moscow or Petersburg." Need answer from<|end_message|><|message_model|><|content_text|>They duel at a spot near Ostrovna, but I do not have explicit confirmation of the exact town and date from the text; it says they left for Tilsit afterward and then Pierre went to Marya Marya's roomMary is named as son Dolokhov. The story does not clearly state Moscow or Petersburg on this point alone: it implies aSokolniki duel, but I can’t responsibly invent an exact town name from the provided excerpt.<|end_message|><|content_model_end_sampling|>
+```
+
+- question 31 tokens, answer 135; TTFT 2164 ms
+- decode 11.58 s = 11.58 tok/s; p50 75 ms, p95 78 ms
+- cache: hits 62251, misses 1109, evictions 1109, cold 2833.45 MB (16.97 MB/tok)
+- KV +0.90 MB, end pos 500346; allocated 13.12 GB
+
+## p02 — On which street was the Rostovs' Moscow house?
+
+```
+The user asks: "On which street was the Ro KonRostovs' Moscow house?" Need answer based on chapter in book. We need recall text<|end_message|><|message_model|><|content_text|>Based on the passage, it is not explicitly stated as a single named street; however, Marya Countess BezukhovaMarya Dmitrievna's household servants and guests were described as coming to the Rostovs' Moscow house from “dogs’ square." The most specific location mentioned in connection with their home was the **Dog Arbat Square area/Arbat Arbat (the street called "Dog...”), but more importantly: on Marya Countess BezukhovaMarya Dmitrievna Mary Russian Rostovs; Sloboda?" Let's be precise.
+
+The text says:
+- “Rostov Count and the old count went to see him ... 'the little countess was coming here at Otrad Otradnoe...” "No, I will not mention any names.
+
+Need answer exact street maybe from chapter Rostovs' Moscow house Mary DmitrievnaMarya Bezukhova? Let's recall: In the chapter «1812 1811-12 CHAPTER XXII" etc. The user specifically asks "On which street was the Rostovs’Moscow house?”
+
+Need inspect book text mentally. Chapter I maybeRostovs Moscow house Marya DmitrievnaMaryDmitri evoked, and there's mention:
+Rostov Count RostopRostov count to Otradnoe with his son
+```
+
+- question 29 tokens, answer 320; TTFT 2032 ms
+- decode 27.59 s = 11.56 tok/s; p50 75 ms, p95 78 ms
+- cache: hits 131979, misses 2037, evictions 2037, cold 5178.94 MB (14.80 MB/tok)
+- KV +0.89 MB, end pos 500344; allocated 13.12 GB
+
+## p03 — What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809?
+
+```
+The user is asking a factual question based on the provided document (Leo Leo Tolstoi’s War and Peace). Need answer name of the Ro O<|end_message|><|message_model|><|content_text|>According to the text in *War and 1812-10/1809 RyRy?"> 1809, Prince Andrew visited CountIlyaRostov at hisRy Ry ry -the "Otradnoe estate (Bald Hills is baldHillbald hillhills? No: they went to). The relevant passage says he wasPrince VasVasvasili vasVasil VasvasoVas vaso...—no, the exact sentence in the prompt only references "Bald HillskBald Hairy OtraOtradnoe." Let's parse carefully from user text and standard War Peace war and peace: Prince Andrew BolBol bolBolbolAndrew Bolboluson of old princeNicholas BolkBolshevik? The passage says “Old CountIlyaRostov, whose... [was Marshal RyRy ry ...] was the Rostovs' country estate where he visited count Ilyroily." Let me recall actual War Tolwar and war: Prince Andrew Bolkon bolBolbolAndrew) Andrew, after his father old Nicholas BolbolusonBolbols bolbolbolt BolkBolshevik? Princess Mary. The user asks name oftheRo RoRo the
+Rostov's country estate where Prince Andrew visitedCountIlya CountIlya "Ilyroily" in 1809 — likely “Otradnoe.
+
+Let's verify by war and peace War Tolwar/Tolstoi: In CHAPTER XXXI? Let’s recall exact
+```
+
+- question 43 tokens, answer 320; TTFT 2959 ms
+- decode 27.26 s = 11.70 tok/s; p50 74 ms, p95 77 ms
+- cache: hits 137339, misses 2053, evictions 2053, cold 5188.06 MB (14.25 MB/tok)
+- KV +0.93 MB, end pos 500358; allocated 13.13 GB
+
+## num01 — How many children had Countess Rostova had?
+
+```
+The countess was old, but Princess Mary Princess BolPrinBolPrinbol bol bolbols... Need answer from chapter.Countess Rostova (<|end_message|><|message_model|><|content_text|>According to the story, Countess Rostova had five children: Prince Andrew Bolkonski's daughter? No—countess is aRoRostov count CountCount counc coun Natasha and SonSon son Sonson, old counts and no son Count S count rocount rocountro. Let's recall exact text: "The elCoun c Rostova had four children (old Nicholas Petya VerVer?)" Need accurately answer from chapter. In the story, RoRoRostov counccountess of OtradOtradOtraCount old Count counts his son and daughter: PetyPetya SonSon Sonsons beshilding... Princess Mary Prin BolPrinBolbol bolbols Coun c Rostova's husband count Count rocountro COUNTCOUNTRO count counts old counccountess of OtradOtradOtraCount. Inthe text, "old Prince Bolboltbol boldboldBoldbolsPrince Andrew and his daughter, the little Princess Mary (a son BolBol bolbolus bolbollBoltboloBolbol Nicholas)"? Let's recall exact from chapter: RoRoCoun councountess of OtradOtrad count Count rocountro. The old prince is Prince Bolbolt boldboldBoldbolsPrince Andrew and his daughter, the little Princess Mary (a son BolBol bolbolus bolbollBoltboloBolbol
+```
+
+- question 29 tokens, answer 320; TTFT 2035 ms
+- decode 27.24 s = 11.71 tok/s; p50 74 ms, p95 77 ms
+- cache: hits 132544, misses 1472, evictions 1472, cold 3701.79 MB (10.58 MB/tok)
+- KV +0.89 MB, end pos 500344; allocated 13.13 GB
+
+## num02 — How old was Natasha when her mother said, 'At your age I was married'?
+
+```
+The user asks a specificNatasha's age at a quoted line: "At your age ICountess countess said to her... 'At yourNatasha was<|end_message|><|message_model|><|content_text|>I can’t verify that exact sentence or give an exact number from the text provided. The clue is Princess Mary's old, practical Petersburg-countess habit of Natasha being told she has grown up and been educated in society; Princess Mary said this when the marriage Prince Andrew BolBolkonski was considering as a serious matter for her daughter.
+
+If you want an approximate reading from the passage: Princess Mary isPrincesMary's maid, so "at your age I was married at sixteen or thereabouts in old Petersburg society and ruNatasha had been educated like this family’s eldest RoRostovs. The exact year Prince Andrew BolKonBolkonskianes to the war under KutuzKutRostov hussars regiment, Anna Mikhaylovna DruDruDrubetskaya's daughter Marya Narishova marries her cousin?)...
+
+Natasha was sixteen Princess Mary’s countess countess said at a RoRostovs dinner and remarks old-fashioned Petersburg society: "At your age I was married to the Count BezooBezukhov." Anna Mikhaylovna's maid, etc. But this is not exact from text provided in prompt (no full excerpt): “Natasha Princess Mary’s countess said to her...at sixteen or there
+```
+
+- question 36 tokens, answer 320; TTFT 2506 ms
+- decode 27.89 s = 11.44 tok/s; p50 75 ms, p95 79 ms
+- cache: hits 134849, misses 1855, evictions 1855, cold 4672.48 MB (13.09 MB/tok)
+- KV +0.91 MB, end pos 500351; allocated 13.13 GB
+
+## r01 — Which of the Rostov daughters was the elder?
+
+```
+The Princess MaryPrincessionMary? The user asks "Rostov daughters the elder." Need infer RoRostovs' children, CounCountess<|end_message|><|message_model|><|content_text|>Princess Mary was the eldestRostovdaughter of Count и count **Ilya Rostov oldCount BeBezukhov lineage? Wait: In this novel’s RoRoRo Rostova family roles Princess Mary BolBol bol Bol bol, Prince Andrew AndrewAndrewbolboltbolboltBolBolt. The "childrens' mother countess and the younger daughter Sonya were mentioned as sisters; there is also VerVera Rostov (first cousin?) Need identify: In CHAPTER XXVIII DuPrincessMary Princes Princess MaryPrinmary RoRostova, not prince Bol bol Andrew BolboltBolBolt. The user asks "Rostov daughters the elder." Likely refers to countess's eldest daughter VerVera Countess RoRostos? Let's inspectCHAPTER XXXX: oldCount BeBezukhov? In CHAPTER V Anna MikMikMikorAnna Mik
+The textCHAPTER VI shows Princess Mary at Count beBezukhov BebePrinceBolboltbol bol BolBolt.
+
+From the user’s previous chapters, Coun RoRostovs had daughter VerVera and little PetyPety Sonya; also oldCount hinspouse countess councountess Anna MikMikorAnna mikmik orcount? CHAPTER XXXXVI: Princess MaryPrinmaryMary Princess MaryMary.
+
+Could be referring to "Rostov daughters the elder"
+```
+
+- question 28 tokens, answer 320; TTFT 1943 ms
+- decode 27.31 s = 11.68 tok/s; p50 75 ms, p95 77 ms
+- cache: hits 131906, misses 1726, evictions 1726, cold 4309.94 MB (12.35 MB/tok)
+- KV +0.89 MB, end pos 500343; allocated 13.13 GB
+
+## s01 — Summarize what happens to Prince Andrew at the battle of Austerlitz.
+
+```
+The user asks summary of what happens atAusterAuster auster austauster AustAustaustAU austaust AU-auAust AUAustri AustaustrAustr AustrAustria Austria<|end_message|><|message_model|><|content_text|>Prince BolBol Andrew and Prince Kuragin are aide adjutants KutuzKut KutKut kutkutsut. The narrative shows the battle field aftermath:
+
+- He is a companion of NesNes NesNes nes Rostov husshussHussars... 
+
+Wait — Prince Andrew Bolbol bolAndrew, not Natasha? Let's be careful and accurate to the text rather than inventing details.<|end_message|><|message_model|><|content_thinking|>The user asks for a summary of what happens atAusterauster aust AustAustaust AUAustri AustrAustr Austraustr AustriaaustriaAustriaAustroAU austAustrauAusterAusteraustrAuAustAUAustri Au Austoaust AU-au
+
+I need answer based on chapter 1805/1812 narrative Prince Andrew BolbolBolAndrew. Wait user says "at the battle of austerauster," likely referring to Prince Andrew at the Battle ofAusterlitz (in LeoTolstoy's War and KutuzKutkut kut Kuttutustaust aust AustAUAustri AustrAustraustr Austria). Need summarize what happens: He is aide adjutant? Let's recall chapter details from provided text in prompt. I need be accurate based on prompt CHAPTERS 1805/1812 Prince Andrew BolBolbol bolAndrew atAusterauster AusterAustAU AUAustria austaust AustauAUAustri AustrAustraustr Austriaaustria (the user's phrase "at the battle of the Battle of..."?
+```
+
+- question 32 tokens, answer 320; TTFT 2202 ms
+- decode 27.18 s = 11.74 tok/s; p50 74 ms, p95 77 ms
+- cache: hits 133121, misses 2047, evictions 2047, cold 5162.02 MB (14.62 MB/tok)
+- KV +0.90 MB, end pos 500347; allocated 13.13 GB
+

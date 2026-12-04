@@ -4,6 +4,39 @@ answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
   chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.30 GB; host-visible 0.27 GB
-  chain ready 1.8 s, allocated 1.56 GB
+  chain ready 2.3 s, allocated 1.56 GB
   bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
   bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 2 s
+  bank: 8 / 24 layers, host store 0.81 GB, 4 s
+  bank: 12 / 24 layers, host store 1.51 GB, 7 s
+  bank: 16 / 24 layers, host store 2.07 GB, 8 s
+  bank: 20 / 24 layers, host store 3.16 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 12 s
+  bank ready: 4.00 GB host store written, 12 s
+  two-pass attention: scores 3.2 MB, blocks 129, chunks 5, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 15.0 s, allocated 10.66 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.39 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading c7 (32768 tokens) ==
+  checkpoint c7: source stride 131072, target stride 32964, n_keys 32768
+  checkpoint c7: 730.31 MB in 1.8 s
+  checkpoint h2d +228.00 MB in 384 calls
+  allocated 10.66 GB total; host store 4.00 GB; device-local ~6.66 GB
+
+== q1/1 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 32768) ==
+m1-audit: ALARM 8 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 36 tok: TTFT 3932 ms, first answer tok 371
+  decode 29/128: 102.1 ms, rec 1.3 ms, 9.43 tok/s mean, cold 33.6 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 61/128: 101.3 ms, rec 1.4 ms, 9.47 tok/s mean, cold 26.2 MB/tok
+  decode 93/128: 101.7 ms, rec 1.4 ms, 9.50 tok/s mean, cold 21.3 MB/tok
+  decode 125/128: 101.5 ms, rec 1.3 ms, 9.52 tok/s mean, cold 17.8 MB/tok
+  decode 127/128: 102.4 ms, rec 1.4 ms, 9.52 tok/s mean, cold 17.6 MB/tok
+  answer 128 tok (127 decode after the first) in 13.34 s = 9.52 tok/s; p50 102 ms p95 105 ms
+  commands/token: dispatch 2776 barrier 1515 (skipped empty 45) copy 89
+  cache: hits 61833 misses 1143 evictions 521 cold 2890.68 MB (17.52 MB/tok)
+  cache (answer path, 129 forwards): hits 49037 misses 499 evictions 429 cold 1262.82 MB (9.79 MB/tok, hit 98.99%)
+transcript: ..\results\raw\quality-500k\ctx32k-c7-k01.md

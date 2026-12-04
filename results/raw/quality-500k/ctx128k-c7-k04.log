@@ -1,0 +1,40 @@
+KV basis: 0 (none, default q4)
+answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 131072, max_keys 131265, decode 128 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.80 GB; host-visible 0.27 GB
+  chain ready 2.7 s, allocated 2.07 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 3 s
+  bank: 8 / 24 layers, host store 0.81 GB, 5 s
+  bank: 12 / 24 layers, host store 1.51 GB, 8 s
+  bank: 16 / 24 layers, host store 2.07 GB, 9 s
+  bank: 20 / 24 layers, host store 3.16 GB, 11 s
+  bank: 24 / 24 layers, host store 4.00 GB, 13 s
+  bank ready: 4.00 GB host store written, 13 s
+  two-pass attention: scores 12.6 MB, blocks 513, chunks 17, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 16.0 s, allocated 11.18 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.91 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading c7 (131072 tokens) ==
+  checkpoint c7: source stride 131072, target stride 131265, n_keys 131072
+  checkpoint c7: 730.31 MB in 1.9 s
+  checkpoint h2d +731.30 MB in 384 calls
+  allocated 11.18 GB total; host store 4.00 GB; device-local ~7.18 GB
+
+== q1/1 k04: In which city did Anna Pavlovna's opening soiree take place? (33 tokens, pos 131072) ==
+m1-audit: ALARM 8 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=198
+  question prefill 33 tok: TTFT 3926 ms, first answer tok 371
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 32/128: 112.4 ms, rec 1.4 ms, 8.68 tok/s mean, cold 32.4 MB/tok
+  decode 64/128: 112.0 ms, rec 1.3 ms, 8.68 tok/s mean, cold 26.6 MB/tok
+  decode 96/128: 111.6 ms, rec 1.4 ms, 8.69 tok/s mean, cold 23.0 MB/tok
+  answer 111 tok (110 decode after the first) in 12.66 s = 8.69 tok/s; p50 112 ms p95 114 ms
+  commands/token: dispatch 2776 barrier 1515 (skipped empty 45) copy 89
+  cache: hits 53646 misses 1266 evictions 642 cold 3213.08 MB (22.16 MB/tok)
+  cache (answer path, 111 forwards): hits 42006 misses 618 evictions 540 cold 1557.19 MB (14.03 MB/tok, hit 98.55%)
+transcript: ..\results\raw\quality-500k\ctx128k-c7-k04.md
