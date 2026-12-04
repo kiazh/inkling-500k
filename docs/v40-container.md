@@ -642,3 +642,55 @@ Caveat: `--cap-tag srv30v3` reproduces the `v3-<tag>-sNN.f32` name, and `--qslot
 decoder. Predicted m=1 effect of the cell at 500K: **-4 ms/token, 17.0 -> 18.9 tok/s** `[P]`
 (V bytes 80 -> 40.06 B/key/head; the byte basis is §6's 1.136-1.278 GB/token saving).
 
+
+## 14. The 72 B q4 repack: bit-exact on 8,008,112 rows; 0.518 GB (K+V) or 0.256 GB in the V40 cell
+
+**Layout proof (CPU, 2026-12-04).** The 80 B row is `4 x 5 u32`; block b is
+`w0 = [f16 scale | 2 B nibbles]`, `w1..w4` = nibbles, and `w4`'s high 2 B are never read
+(`attn_scores.comp:53`, `attn_vsum.comp:77`) — 8 B of padding per row. The packed 72 B row is
+18 u32: `u32[0]=f16(s0)|f16(s1)<<16`, `u32[1]=f16(s2)|f16(s3)<<16`, `u32[2+4b..]=` the
+block's 16 nibble bytes **in the same order**. `scripts/q4_repack72.py` packs and unpacks
+every row of the real 500K slot `kv48-srv30-s05.bin` (maxk 500,507, K and V):
+
+| rows | differing bytes |
+|---|---:|
+| 8,008,112 (K+V, all 8 heads) | **0** |
+
+So the layout is bit-exact and the shader arithmetic (same scale bits, same nibble bytes,
+same dot order) is unchanged; only the address changes (`base = key*18`, scales at
+`base + (b>>1)` half, nibbles at `base + 2 + b*4`). `results/raw/decv/q4_repack72.log`.
+
+**Bytes.** 1 B/key/head at 500K (8 global visits x 8 KV heads x 500,507 keys) = 0.03203 GB.
+
+| saving | bytes/key/head | GB/token at 500K | ms at 237 GB/s | ms at 195 GB/s |
+|---|---:|---:|---:|---:|
+| K + V (q4 cell) | 16 | **0.518** | 2.18 | 2.66 |
+| K only (V is V40) | 8 | **0.256** | 1.08 | 1.31 |
+
+**Composition (the part the plan must not double-count).** V40 replaces the V row (80 -> 40 B)
+so the repack's V half no longer exists in that cell. The passing cell is
+`q4 K 72 + V40 40 = 112.06 B`:
+
+| cell | B/key/head | KV GB/token | m=1 token GB (from 8.70) |
+|---|---:|---:|---:|
+| q4 K+V (today) | 160.00 | 5.125 | 8.70 |
+| q4 K + V40 | 120.06 | 3.844 | 7.42 |
+| **q4 K 72 + V40** | **112.06** | **3.590** | **7.16** |
+| K9 57.19 + V40 (fails quality, §9 k9-apply) | 97.26 | 3.115 | 6.69 |
+
+The 0.518 GB figure is the **q4 K+V** repack. In the V40 cell the repack is worth **0.256 GB**
+(K only), and the cell's own saving is 1.281 GB (V) + 0.256 (K) = 1.537 GB. At the measured
+m=1 rate (8.70 GB / 57 ms = 152.6 GB/s) 7.16 GB is **46.9 ms / 21.3 tok/s**; at 195 GB/s
+**36.7 ms / 27.2 tok/s**. The "~6.0 GB / 31 tok/s" is the 97.26 B cell plus a double-counted
+repack; it is not reachable with the passing 112.06 B cell.
+
+**Status: not landed.** The row is read by 17 kernels in `serve-500k` (`attn_scores`,
+`attn_vsum`, `attn_fused4`, `attn_scores4`, `attn_vsum4`, `attn_fast*`, `attn_sel`,
+`attn_vsum_ones`, `q4_append`, `window_copy`, the prefill kernels), and the file format is
+also read by `prefill-chain`. A partial change corrupts every unchanged kernel's cache read.
+The scoped next job is the 5-kernel serve path with an explicit guard: `attn_scores`,
+`attn_vsum`, `attn_fused4`, `q4_append`, `window_copy` + the loader repack + `*18` sizing in
+`serve-500k.rs`; bail on `--fast1`/m=4/`--sel` until those are converted. Gate: `dattn`
+`max_abs = 0` on a 16K decode, then 16K QA token-identical, then p50. The V40 half of the
+cell is merge-ready now (`decv-engine` `caf4940`); it lands 120.06 B (7.42 GB token) without
+the repack.

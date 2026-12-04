@@ -1,0 +1,8 @@
+slot results\raw\prefill-chain\kv48-srv30-s05.bin: maxk 500507 wht 0 K 320324480 B V 320324480 B
+  K: 4004056 rows, 72 B = 72 B, packing 2.0s, differing bytes 0
+  V: 4004056 rows, 72 B = 72 B, packing 2.1s, differing bytes 0
+total differing bytes 0 over 8008112 rows
+  ctx 500114: global 0.513 + swa 0.005 = 0.518 GB/token saved; 2.18 ms at 237 GB/s
+  ctx 131072: global 0.134 + swa 0.005 = 0.139 GB/token saved; 0.59 ms at 237 GB/s
+  ctx  16384: global 0.017 + swa 0.005 = 0.022 GB/token saved; 0.09 ms at 237 GB/s
+done [5s]

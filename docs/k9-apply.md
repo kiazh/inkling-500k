@@ -242,3 +242,35 @@ interleaved levels, Viterbi, per-channel even-key fit; same 70 B.
   The 2.125-bit K is at its R-D floor; next is the 3-bit **57 B K9 + V40**, not
   another 2-bit trellis. No engine shader/QA; 70 B has no quality claim.
 
+
+## 9. The 97.26 B engine cell fails on quality: the K9 K is a double quantization (2026-12-04)
+
+**Measured on the layer-5 dump, 8 KV heads, odd 1152 rows, `Probe.err`; K9 K and V40 V
+decoded from their committed container bytes** (`scripts/decv_cell.py`,
+`results/raw/decv/cell9726.log`). Gate, stated before: mean/p99/worst <= 6.179/21.20/41.74
+and <= the q4 cell.
+
+| cell | mean | p90 | p99 | worst | cos | bytes/key/head |
+|---|---:|---:|---:|---:|---:|---:|
+| q4 K 72 + q4 V (control) | 8.121 | 13.19 | 20.02 | 40.49 | 0.996661 | 144.00 |
+| **q4 K 72 + V40 40** | **6.402** | 14.13 | **21.02** | **39.86** | 0.996778 | **112.06** |
+| **K9 K 57.19 + V40 40** | **9.269** | 18.13 | **34.69** | **60.94** | 0.993532 | 97.26 |
+| K9 K only (V exact) | 6.596 | 13.65 | 29.37 | 57.98 | 0.996173 | 57.19 |
+
+The 97.26 B cell **fails all three terms**, and it is worse than the 144 B q4 cell on the
+mean (+1.15) and the p99 (+14.67). The cause is the K, not the V: the engine's `K9C2`
+container was fitted on the **q4-decoded rows** (`k9-convert` packs `kv48-q16d3-s05.bin`),
+so its K is a double quantization; its K-only is **6.596** vs the probe's q4 K **4.304**
+(72 B) / 5.222 (80 B engine rows). The probe's 5.501 cell uses the K9 K fitted on the
+**f16 dump K** (K-only 3.484), which is a different object. K 57.19 B is 1.37 points worse
+K-only than q4's 72 B and buys 14.7 B/key/head: a bad trade at this quality.
+
+**Consequence.** Do not ship the 97.26 B engine cell. The passing cell is **112.06 B**:
+q4 K (72 B) + V40 V (40 B) = 6.402/21.02/39.86 (p99 and worst pass the gate; mean +0.22
+vs the leak-inflated 6.179, and it wins all three terms vs the 144 B q4 cell). To retry the
+K9 path it must be fitted on an **f16/f32 K capture** at write time, exactly the lesson
+already recorded for V (§12.4 of `v40-container.md`); the q4-derived K9 is not that.
+
+**Per-head 97.26 mean (odd):** 5.64 / 13.09 / 7.10 / 16.94 / 8.77 / 7.39 / 10.17 / 5.06.
+The regression is on every head; kv1/kv3 are the worst (13.1/16.9) — the same heads that
+carry the V40 cell's tail.
