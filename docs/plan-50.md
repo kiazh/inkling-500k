@@ -820,3 +820,63 @@ at token 29. The fresh p50 is 2x the given 55-59 even with flat p95 -> machine s
 the loader; the 32K->64K delta is -7 ms, so the context term is still ~0. Next: finish the
 resumable per-question QA (`scripts/m1_one_qa.ps1`) on an idle card; make the fast control
 path the default; then 32K-128K is one artifact.
+
+### Wake 11 - 500K at 50: two configurations, four conditions, the order (2026-12-03 22:55)
+
+**The law.** `tok/s = A / (pass_ms + draft_ms)`, `pass_ms = pass_bytes / rate`. Everything
+below is that equation. Labels [M] measured, [P] projected, [A] arithmetic.
+
+**Measured state.** m=1 **17.0** (57 ms, 8.70 GB/token, 152 GB/s [M]). Verify pass **221.5 ms p50,
+12.8 GB/pass = 3.2 GB/token, 58 GB/s** [M], 2,504 dispatches, copies+barriers 2.5 ms. Acceptance
+**2.5435** k=4 (552 pos/10Q, CPU) [M]; **2.44** on the official GPU drafter [M]. Drafter
+**20.83 ms** GPU [M] (the 0.95 was a byte-floor projection, 22x off). Exactness **17/256** at 500K
+(76 was mostly a harness bug; layer 6 fixed by the conv barrier, residual now the post conv)
+[M]. Quality: 500K **6/10 is stale** (re-read of pre-V40 transcripts with the corrected scorer:
+6/10 machine, 5/10 quote-verified, 22/24 losses model-wrong, 0 truncation) [M]; **128K 9/10** and
+16K 8/10 (high effort) are the fresh numbers [M]. V40 output-fitted cell: **6.402/21.02/39.86 at
+112 B** vs q4 **8.143/27.22/41.81 at 144 B** - wins all three terms at 22% fewer bytes [M].
+
+**The four conditions.**
+
+| condition | now | target | lever |
+|---|---:|---:|---|
+| pass bytes | 12.8 GB | <=9.5 GB (config B) | K9 57 B K + V40 112 B V |
+| pass rate | 58 GB/s | >=150 GB/s | row-split attention (m=1 proves 152 on this card) |
+| acceptance A | 2.54 (k4) | >=4.2 (k6/8) | slot-0 head + k schedule |
+| draft cost | 20.8 ms | <=7 ms | shared-weight m=8 GEMV, head fused, q4 markov |
+
+**Config A (no quality spent):** q4 bytes 12.8 GB at 152 GB/s = 84 ms; A=4.8, draft 7 ->
+**52.7 tok/s [A]**.
+**Config B (measured V40/K9 cells):** 9.5 GB at 150 = 63 ms; A=4.0, draft 7 -> **57.1 tok/s [A]**.
+Both need the 2.6x rate. Config A additionally needs A>=4.8 (vendor k=7 is 4.8 [L], ours unknown);
+Config B needs A>=4.0 but spends quality on K9.
+
+**Order (one GPU job, watchdog + lock enforced):**
+1. **Exactness 0/256** (union2): per-row post conv. Gate 0 mismatches TP4W on/off, x3 identical.
+2. **Pass rate** (persist): row-split kernels at 500K. Gate p50 <=105 ms (22 tok/s), then <=85.
+3. **A(k)** (taps, CPU): full 10Q k=4/6/8 + slot-0 arms. Gate A>=4.2. **This decides A vs B.**
+4. **Drafter** (taps): 20.8 -> <=7 ms.
+5. **V40 at 500K** (decv): 110-min f32 capture -> pack -> m=1 token vs 57 ms control (17.0 ->
+   ~18.9 [P]) and the quality delta. Quality-neutral-to-positive; queue after the pass work.
+6. **Fresh 500K QA** (product) on the final binary, exe hash stamped, corrected adjudication.
+   Gate: say stale/reproduced/worse against 6/10.
+7. **Compose**: measure A/(pass+draft) on the 500K checkpoint and report tokens/s. No projection
+   is a result.
+
+**Kill criteria (stated now, so a stall is a decision and not a drift).**
+- Rate stalls <100 GB/s at 500K: Config A needs A>=6 (not reachable) -> bytes become mandatory
+  (Config B, with the K9 quality risk).
+- A(8) <3.5: 500K@50 is out with this KV; the honest max is ~38 tok/s, and the product
+  recommendation becomes 128K (9/10, 14.5 tok/s measured).
+- Fresh 500K QA <6: quality is binding; no byte cuts until it moves.
+
+**Closed, do not retry without new data.** 2-bit KV (SRFT 70 B, TCQ, BMS) all fail the output-error
+gate; block-mean V 44-52%, sparse V needs 83% of blocks; per-loop cells give no discount;
+persistent mega-kernel premise falsified (marginal dispatch 1.2 us); lookup drafter 1.27/1.68/2.25
+vs 2.59; dual-request unmeasured; random-access packed KV dies at chunk granularity.
+
+**Ops.** Watchdog (15 s: duplicate model procs, free<1.5 GB, commit>90/96%, stale lock, harness
+errors) + gpu-lock (sweeps orphans, refuses <2.5 GB free) + long runs detached. The three crash
+sources were orphaned 5 GB serve processes, session-DB pressure under many sessions, and provider
+rejections (usage cap / region). Watcher automation paused; scout every 3 h.
+

@@ -8495,3 +8495,4 @@ missing f32 capture and the same host limit.
   docs/quality-500k.md 12, docs/plan-50.md Wake 10.
 - Next: finish 32K/64K QA on an idle card (resume the runner); default the fast control
   path; if 32K >= 6/10, 32K-128K is one c7 artifact.
+## 2026-12-03 22:55 - plan-50 wake 11: 500K@50 as four conditions and two configurations (A: q4 bytes + A=4.8 -> 52.7; B: K9/V40 + A=4.0 -> 57.1); order, kill criteria, closed list, ops.
