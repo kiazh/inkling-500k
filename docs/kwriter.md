@@ -62,6 +62,9 @@ All values `[M]`; p90 is the odd p90.
 | SRFT 2.125 K only (fixed Gaussian) | 36.000 | 0.000 | 36.000 | 13.711 | 0.983766 | — | 55.59 | 92.76 | FAIL |
 | SRFT 2.125 K + SRFT 2.0 V | 36.000 | 34.000 | 70.000 | 22.701 | 0.973551 | — | 57.84 | 93.64 | FAIL |
 | SRFT K + V 33233222 (76 B) | 36.000 | 40.063 | 76.063 | 14.771 | 0.982506 | — | 55.92 | 93.20 | FAIL |
+| SRFT-TCQ K only (4-state) | 36.000 | 0.000 | 36.000 | 10.145 | 0.990613 | — | 52.60 | 83.84 | FAIL |
+| SRFT-TCQ K + TCQ V | 36.000 | 34.000 | 70.000 | 14.863 | 0.983923 | — | 54.67 | 84.53 | FAIL |
+| SRFT-TCQ K + V 33233222 | 36.000 | 40.063 | 76.063 | 11.398 | 0.989364 | — | 53.25 | 84.75 | FAIL |
 
 Reference all-96 means for the same arms: 8.139 / 5.957 / 6.733 / 6.279 / 6.082 `[M]`
 (the odd test is the conservative number).
@@ -88,6 +91,25 @@ this arm.
   adaptation**; the 256-entry half4 LUT / block-8 lazy exp2 is a kernel detail, not
   the error. The measured K requirement remains **57 B** for this metric (3.56
   bits/dim), docs/kwriter.md §11.4.
+
+#### TCQ result (4-state rate-1/2, 16 interleaved levels) `[M]`
+
+The requested TCQ is implemented in `tcq_quant`/`viterbi_tcq`: a 4-state
+rate-1/2 trellis over the 2-bit code, 16 interleaved levels, Viterbi encode,
+per-channel even-key fit, same 34+2 B K / 32+2 B V = **70 B**. The odd-test
+numbers (q4 K control 4.298 / 18.09 / 41.89; K q4+V40 6.179 / 21.20 / 41.74
+reproduced):
+
+- TCQ K-only 36 B: **10.145 / 52.60 / 83.84** (even 9.697, cos 0.990613),
+  gain **3.57 points** mean over the fixed scalar SRFT (13.711).
+- TCQ K + TCQ V 70 B: **14.863 / 54.67 / 84.53**; TCQ K + V40 76.06 B:
+  **11.398 / 53.25 / 84.75**; TCQ K + q4 V 108 B is higher.
+- Gates still **FAIL** (K-only 4.338/12.46/42.99; joint 6.179/21.20/41.74).
+  The 57 B K9 K-only **3.484 / 17.00 / 27.40** passes mean/worst but not the
+  12.46 p99; the **97 B K9 joint 5.501 / 20.36 / 27.34** passes the joint gate.
+  The 2.125-bit K is at its rate-distortion floor; the next is the 3-bit
+  **57 B K9 + V40**, not another 2-bit trellis. The 70 B cell has no quality
+  claim.
 
 ## 3. V-exact floor (V replaced by exact) and the V contribution
 

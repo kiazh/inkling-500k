@@ -1,0 +1,21 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [1.4s]
+
+== SRFT arm (calibration-free fixed Gaussian Lloyd) ==
+  K bits 2.125 (16x3 + 112x2 = 34 B) + 2 B norm; V 2.000 (32 B) + 2 B norm; joint 70 B
+  levels 2-bit [-1.5228999853134155, -0.45719999074935913, 0.4528000056743622, 1.5126999616622925]  3-bit [-2.1558001041412354, -1.3411999940872192, -0.748199999332428, -0.23829999566078186, 0.23960000276565552, 0.7321000099182129, 1.3187999725341797, 2.114500045776367]
+  q4 blk32 K control (72 B)            odd   4.298%  p99  18.09  worst  41.89  even  4.379%  cos 0.998319   72.00 B  [4s]
+  SRFT K-only (34+2 B)                 odd  13.711%  p99  55.59  worst  92.76  even 13.102%  cos 0.983766   36.00 B  [7s]
+  SRFT K + SRFT V (70 B)               odd  22.701%  p99  57.84  worst  93.64  even 21.953%  cos 0.973551   70.00 B  [9s]
+  TCQ K-only (34+2 B)                  odd  10.145%  p99  52.60  worst  83.84  even  9.697%  cos 0.990613   36.00 B  [34s]
+  TCQ K + TCQ V (70 B)                 odd  14.863%  p99  54.67  worst  84.53  even 14.349%  cos 0.983923   70.00 B  [58s]
+  TCQ K + V40 (76 B)                   odd  11.398%  p99  53.25  worst  84.75  even 10.591%  cos 0.989364   76.06 B  [59s]
+
+  TCQ gate K-only: mean<=4.338 p99<=12.46 worst<=42.99 -> FAIL
+  TCQ gate joint 70 B: mean<=6.179 p99<=21.20 worst<=41.74 -> FAIL
+  57 B K9 reference: K-only 3.484/17.00/27.40; 97 B joint 5.501/20.36/27.34 [M, k9_pack]
+  SRFT K + q4 V (108 B)                odd  16.014%  p99  55.81  worst  92.86  even 15.312%  cos 0.982340  108.00 B  [60s]
+  SRFT K + V40 33233222 (76 B)         odd  14.771%  p99  55.92  worst  93.20  even 13.793%  cos 0.982506   76.06 B  [61s]
+  K q4 + V40 control (112 B)           odd   6.179%  p99  21.20  worst  41.74  even  5.734%  cos 0.997064  112.06 B  [62s]
+
+  gate K-only: mean<=4.338 p99<=12.46 worst<=42.99 -> FAIL
+  gate joint: mean<=6.179 p99<=21.20 worst<=41.74 -> FAIL
