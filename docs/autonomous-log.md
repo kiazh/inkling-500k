@@ -8353,3 +8353,15 @@ residual left under `Tp4w` off is the SWA `attn_window` n_q=1/4 reassociation
   below uses `--fused`.
 ## 2026-12-03 22:00 - embedding gather: 216 us -> 5.7 us per token (retained GGUF handle + pread)
 The head/dense audit found the token-embedding gather reopened the 8.5 GB GGUF on every token (216 us/token, measured in results/raw/head-audit/embed-bench3.exe). Fixed in rust-engine/src/gguf.rs: one retained File + positional seek_read, same bytes. Measured 5.7 us. 32 lines, cargo check --bin serve-500k clean. A 0.4% m=1 win, landed because it is free and correctness-neutral.
+## union2: dmix-row suspect cleared; the layer-11 residual is the post conv rows 1-3 [M]
+
+- Layer 11 is **global**: `is_swa = il % 6 != 5`, 11%6==5. The m=1 `record_ctrl_v` uses the same
+  `row = if l.is_swa {0} else {j}` as the m=4 path; SWA's one-plane mix is the llama inkling2.cpp:326
+  convention, not a batch bug. So the dmix row is not the defect.
+- First differing buffer at visit 11 is `dpost` rows 1-3 (0.761/0.649/0.714); `dattn`, `do_`,
+  `dnorm/dq/dk/dv` are <=1e-5, row 0 exact. dmix/dfin feed the FFN control after dpost, so they are
+  downstream, not the cause.
+- The residual is the post conv (`do_ -> dpost`, hist_post) rows 1-3: same intra-batch conv signature
+  as the layer-6 K/V conv, one stage later. Next: per-row post conv (n_tokens=1 temp + hist shift).
+- Measured: 17 row mismatches in 44 passes under TP4W (r1, killed by the harness crash); default 76 at
+  329.9 ms / 2,504. Not 0/256.
