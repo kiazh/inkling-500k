@@ -406,3 +406,69 @@ Vulkan run. The audited claims: 6/10 vs 6/10 by machine, 6/10 vs 5/10
 adjudicated; 4/20 by machine and by adjudication with n01/r01 swapped; no
 truncation; (a)=0, (b)=2, (c)=22, (d)=0 across 24 machine loss-events; the
 16K 10/10 is a historical binary, and today's same-binary 16K is 6-8/10 [M].
+
+## 12. The coding context: one 128K checkpoint served at 32K/64K/128K
+
+### 12.1 The slot/ctx contract, measured `[M]`
+
+A checkpoint slot file is `INKP48` header + `2 * NKV * stride * 80` B of q4 K/V +
+`79,872` B of conv history (`s05` layout). `stride` is the document length the
+slot was written with; the served `--ctx` may be **shorter** (resize down) and
+must never be longer. Sizes read from disk (`results/raw/quality-500k/ckpt_contract.txt`):
+
+| tag | `s05` bytes | stride keys | `s11` bytes | SWA slot keys |
+|---|---:|---:|---:|---:|
+| `q16d3` | 42,022,944 | 32,768 | 41,943,072 | 1,088 |
+| `c7` | 167,852,064 | **131,072** | 167,772,192 | 1,088 |
+| `c30` | 640,073,504 | 499,995 | 639,993,632 | 1,088 |
+| `c0` | 1,390,624 | **1,024** | 1,310,752 | 1,088 |
+
+`c7` is a complete 128K old-prefill checkpoint (131,072 valid keys); `c0` is a
+1,024-key prefix, not a 16K checkpoint. Serving `c7` at 32K/64K/128K is a resize
+down and needs `--ctx <= 131,072`; the 10-question envelope adds 167 rows
+(question 39 + 128 decode), so the target stride is `ctx + 167 + 32`.
+
+### 12.2 Three failure modes, one missing check `[M]`
+
+1. **Slice panic.** `load_slot_resized` copied `n_keys * 80` B from
+   `p[kvh * old_max * 80 ..]`; when `n_keys > old_max` the range end ran past the
+   payload (the spec A/B hit this at range end 1,966,080 on the 1,024-key `c0`).
+   Now `check_slot_span` bails with the file name and the allowed `--ctx`.
+2. **Uninitialised tail.** The target stride is `max_keys = ctx + envelope`, so
+   rows `[ctx, max_keys)` were never written by the load. They are only read if a
+   ring append lands past `ctx`; the loader now zeroes that tail for K, V and the
+   v3 V (cost: 76-199 rows per head at these contexts, < 0.5 MB of upload).
+3. **`--load-only` never loaded.** The flag returned before `load_any`, so a
+   "load passes" probe proved only the bank. It now runs the checkpoint load and
+   prints the stride, and the stale 16K fast-attention A/B probes `c0`'s real
+   1,024-key stride and skips instead of aborting the run.
+
+Measured with the fixed binary: `c7` at 32,768 loads
+`source stride 131072, target stride 32844, n_keys 32768` in 2.2 s, 730.31 MB;
+`c0` at 16,384 now prints
+`checkpoint c0: ctx 16384 > checkpoint stride 1024 ... use --ctx <= 1024` and
+exits 1 without a panic. Commit `95f01f9`.
+
+### 12.3 Why the context is nearly free up to 128K `[A/M]`
+
+Global KV read per token is `8 visits x ctx x 8 KV heads x (80 B K + 80 B V)`:
+
+| ctx | global KV / token | ms at 320 GB/s | measured p50 (given) |
+|---|---:|---:|---:|
+| 16K | 167.8 MB | 0.52 | 55 ms |
+| 32K | 335.5 MB | 1.05 | - |
+| 64K | 671.0 MB | 2.10 | - |
+| 128K | 1.342 GB | 4.19 | 59 ms |
+| 500K | 5.243 GB | 16.4 | 57 ms |
+
+The 16K -> 128K delta is 1.174 GB, **3.7 ms at 320 GB/s**; the measured
+delta is **+4 ms** (55 -> 59 in the given table). The token is dominated by the
+7.56 GB of expert weights and the dense/head path, not by attention, so the
+128K product is not a slower product: it is the same token plus one KV sweep.
+The 500K 57 ms in the same table is consistent with flatness (it is lower than
+128K only because it is a different run/mode, not because 500K is cheaper).
+
+The checkpoint resize is what makes 32K/64K possible from one 128K artifact:
+`c7` loads `source stride 131072` into target strides 33,092 / 65,860 / 131,396
+at 32K/64K/128K (`results/raw/quality-500k/load{32,64,128}k-attn2.log`), 730.31 MB
+each, 6-16 s. One artifact, three products.
