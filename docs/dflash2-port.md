@@ -509,3 +509,71 @@ python scripts/dflash2_q8check.py
 
 Artifacts: `models/dflash2/{config.json, model.safetensors, ref_dflash_model.py,
 ref_dflash2.cpp, tensor_map.json, ref_run.txt, ref_verify.txt, target_gguf_inv.json}`.
+
+---
+
+## 7. Real-tap probe (Dec 3, worktree `inkling-500k-wt/taps`)
+
+Status: **taps captured, incremental draft selftested exact, acceptance measured
+on the 10-question 16K fixture.** No GPU draft kernel; the probe is CPU f32.
+
+### 7.1 Capture
+
+`serve-500k --dump-taps <dir>` writes, per decode step:
+`qNN.taps` = 4 x 2304 f32 (visits 5/23/41 post-residual + the post-final-norm
+row), `qNN.ids` = the step's argmax, `qNN.meta` = qlen/ctx/base_pos/decode_n.
+The visit buffer is the existing `INKLING_VISDUMP` path; no new shader.
+
+Real q16d3 16K taps (q00): visit-5 rms **7.91** max 345.5; visit-23 rms
+**3.78** max 140.6; visit-41 rms **3.74** max 194.8; final-norm rms **3.50**
+max 61.4. All finite. The synthetic case's 1e5 residual bound is not real:
+fp16 staging would have been safe, fp32 is used anyway.
+
+### 7.2 Incremental port
+
+`rust-engine/src/bin/dflash2-accept.rs` runs the draft as the engine would:
+fc+hidden_norm on each new tap row, per-layer context K/V in a 2048-slot ring,
+then the 8-row block, the head and the selector walk. The selftest reproduces
+both numpy oracle id sequences exactly (A `[25,198,58,59,58,79,169444]`,
+B `[196976,1,196976,263,149876,196986,196980]`).
+
+### 7.3 Acceptance, greedy target (q16d3, think-budget 32, temp 0)
+
+| drafter | positions | k=4 | k=8 | pos-0 | propose |
+|---|---:|---:|---:|---:|---:|
+| DFlash 2 | 30 (q00) | **2.90** | **3.40** | 0.90 | 1,241 ms [M] |
+| MTP (DSpark) | 552 (10 q) | 2.5435 | (k=7 run) | 0.7029 | 776 ms [M] |
+
+The DFlash 2 full 10-question greedy run was not completed; the 2.90/3.40 is
+q00's first 30 positions. The MTP is documented in `docs/mtp-port.md`.
+
+### 7.4 Product path (temp 0.6, greedy draft vs sampled target)
+
+DFlash 2, 554 positions: **1.6805 k=4 / 1.8267 k=8**, pos-0 **0.388**, stub
+1.007. The target's temp-0.6 top-1 is only ~39% of its draws on this flat
+distribution, so a greedy draft cannot match the sampled token. This is the
+accept-rule mismatch, not a drafter failure; the 2.90 control is a greedy
+number. A distribution-preserving draft sample + rejection verify is the
+correct product rule and is the next engine change.
+
+### 7.5 Gate
+
+1. **0 mismatches / 256**: RED. 16K `--spec-exact 256` = **36 mismatches**
+(`results/raw/dflash2-taps/spec16k.stderr.txt`); 500K = **76** (union2).
+2. **Acceptance >= 2.59**: DFlash 2 greedy 2.90 passes on q00; the product
+   temp-0.6 path is 1.68 and fails. The MTP is 2.5435 and fails by 0.046.
+3. **Propose <= 7 ms**: GPU projection ~0.95-1.02 ms incremental [P]; CPU
+   probe is 0.6-1.2 s [M].
+
+### 7.6 Reproduce
+
+```powershell
+# capture (one GPU job): 10 questions, 128 greedy tokens
+scripts\dflash2-taps.ps1 -Tag q16d3 -Decode 128 -Temp 0 -Questions
+
+# acceptance (CPU)
+rust-engine\target\release\dflash2-accept.exe --dir results\raw\dflash2-taps-think --skip-forced --stride 2
+```
+
+Raw: `results/raw/dflash2-taps-think/{accept-full.log,accept.jsonl}`,
+`results/raw/dflash2-taps-t06/`, `results/raw/dflash2-taps/`.
