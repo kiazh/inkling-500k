@@ -946,3 +946,19 @@ Exactness remains the only gate on the verify path: 0/256 has never been reached
 mismatches at 16K (H1 build) and 17 at 500K. The default path is 76 mismatches / 329.9 ms / 2,504
 dispatch; TP4W is 522.8 ms with staging.
 
+
+## Pass blocker: the "host store" was in VRAM; card put on rails (2026-12-04 00:00)
+
+persist: the 1.33 GB failure was pin + 32 tail slots, not the tail; INKLING_SLOT_CAP_MB=640
+trims the pin and the largest layer block is 0.28 GB now [M]. The remaining blocker is that the
+per-layer **expert host store (4.95 GB) is allocated DEVICE_LOCAL|HOST_VISIBLE**, so it lands in
+VRAM and collides with the bank on the 9.88 GB budget (llocate 272 MiB ... in use 5.79 GB) [M].
+Fix named: <=64 MB buffers at the existing 8-expert packing granularity, HOST_VISIBLE only, indexed
+by xpert/8 in xpert_gather's off_* push - no arithmetic change.
+
+Card discipline: the integrator owns the GPU until the composed 500K run is done; other tracks are
+code-only (persist: the chunking; union2: the oracle diff; decv: merge-ready; taps: CPU A(k)).
+
+Standing terms unchanged: pass 221.5 ms / 12.8 GB / 58 GB/s, SWA term 49.3 ms (33% of the 145 ms
+gate), scores+vsum 65% of the bytes; 11.5 tok/s at 221.5, 17.5 at the 145 gate, 48.9 at 52.
+
