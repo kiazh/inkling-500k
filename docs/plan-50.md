@@ -1198,3 +1198,21 @@ expert layout/reorder and the weight term goes 20.2 -> 11.2 ms (m=1 -9 ms).
 This also withdraws the "R=4 divides an instruction budget" premise: if the box is bytes-bound at 139,
 R=4 row sharing still helps (fewer bytes per output) but the ISA ceiling framing does not apply.
 
+
+## Quality: the 6/10 was sampled; greedy collapses. No merge regression (2026-12-04 02:45)
+
+The stale 6/10 transcript header is decode 320, temp 0.6, top_p 1, seed 0x9e3779b97f4a7c15
+(sampled) - it is **sampled, not greedy**, and records no binary hash [M]. In the same window, the
+composed build and a no-merges build both score **2/10 greedy**, and both first-token 371; so
+**union2/persist/decv/specfast/k9 never regressed quality** - the sampler did.
+
+The loop is **mode collapse**, not an n-gram cycle: under a 4-gram ban the stream varies case and
+punctuation (Anna Anna Anna:Anna ... annAnna), so an exact 4-gram never repeats and the ban does
+nothing [M]. A normalised-family ban (lowercase, punctuation stripped) is the right instrument.
+
+Consequence: every quality comparison we have made at greedy is measuring mode collapse, not the
+model. The reference protocol is temp 0.6 sampled; the composed build is being re-run on it now.
+Shipping config currently: composed default, greedy = 2/10 (not shippable). p50 in today's window is
+94 ms / 10.6 tok/s; the same binary reads 52.2 ms / 18.3 in a good window, so machine state carries a
+2x spread that must be recorded per cell.
+
