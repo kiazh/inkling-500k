@@ -578,3 +578,33 @@ speed path.
 State: 0/256 is not reached. The m=4 exact path remains open with a cleaner
 statement: the history handoff is exonerated by the oracle; the first flip is
 inside the four-row pass at pass 1.
+
+---
+
+## 13. m=2 verify: the bug is row-1 indexing, not the tile width (2026-12-04 00:30)
+
+`SPEC_ROWS=2` was built (same kernels, same flags, union **off** because the
+union shaders hardcode the 4-row cell stride) and run with `--spec-exact 64`.
+
+| context | result | first mismatch | p50 | dispatch |
+|---|---|---|---|---|
+| 16K q16d3 | **9 row mismatches** [M, `m2-exact64-16k.log`] | pass 2 row 0 | **155.5 ms** | 2,936 |
+| 500K srv30 | **39 mismatches (20 row + 19 emit)** [M, `m2-exact64-500k.log`] | **pass 2 row 1, 153006 vs 152578** | **239.3 ms** | 2,936 |
+
+The gate was 0/64 at both contexts and **fails at both**. m=2 is not exact.
+
+**First divergent buffer at row 1** (500K, `--spec-exact 2 --spec-stage`, m=2)
+[M, `m2-stage2.log`]: **visit 11 (layer 11 pass 0) `dpost` row 1 = 8.069e-1**.
+That is the same buffer, layer and row as the m=4 run (7.612e-1), so the
+defect is **row-1 indexing**, independent of the tile width. It is not the
+union (off in this run), not the tile (2 vs 4), and not the history handoff
+(the oracle exonerated it).
+
+**Acceptance and speed at k=2:** A2 = 1 + P(slot0) + P(slot1) = 1 + 0.70 +
+0.52 = **2.22 [A]** (hazards measured 0.70/0.52). tok/s =
+2.22 / (0.2393 + 0.0208) = **8.5 tok/s [A]**, below the composed build's
+measured m=1 **15.8 tok/s**; the m=2 verify is not a speed path even if it
+were exact.
+
+Per the task, the hunt stops here: the next target is the row-1 index at
+layer 11 (`dpost`), in the per-row path that feeds it.

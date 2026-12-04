@@ -8667,3 +8667,14 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
   questions), a like-for-like DFlash 2 stride-2 A(k), and the T=0.6
   distribution-preserving accept rule.  0/256 unchanged RED (36/16K, 76/500K).
 
+## union2 m=2 verify: row-1 indexing is the bug, not the tile width [M]
+
+- Built SPEC_ROWS=2 (union off: its shaders hardcode the 4-row stride) and ran `--spec-exact 64`:
+  16K q16d3 **9 row mismatches** (first pass 2 row 0, p50 155.5 ms, dispatch 2,936); 500K srv30
+  **39 mismatches (20 row + 19 emit)**, first **pass 2 row 1 (153006 vs 152578)**, p50 **239.3 ms**,
+  dispatch 2,936. Gate 0/64 fails at both.
+- First divergent buffer at row 1 (m=2, 500K): visit 11 layer 11 **dpost row 1 = 8.069e-1** - same
+  buffer/layer/row as m=4 (7.612e-1). The union was off, so this is row-indexing, not tile width,
+  not the union, not the history handoff (oracle).
+- k=2 acceptance A2 = 1+0.70+0.52 = 2.22 [A]; tok/s = 2.22/(0.2393+0.0208) = 8.5 [A] vs m=1 15.8
+  measured -> not a speed path. Hunt stops here per the time-box; next is the row-1 index at layer 11.
