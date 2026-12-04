@@ -13,7 +13,7 @@ $lock = Join-Path $Root 'results\raw\gpu.lock'
 $oclog = "$env:USERPROFILE\.local\share\opencode\log\opencode.log"
 New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 if ((Test-Path $log) -and ((Get-Item $log).Length -gt 5MB)) { Move-Item $log "$log.1" -Force }
-$state = @{ lastOcPos = 0; lastBeat = Get-Date; kills = 0 }
+$state = @{ lastOcPos = $(if (Test-Path $oclog) { (Get-Item $oclog).Length } else { 0 }); lastBeat = Get-Date; kills = 0 }
 
 function Say($m) { "$(Get-Date -Format 'HH:mm:ss') $m" | Out-File $log -Append -Encoding utf8 }
 function GpuProcs {
@@ -26,6 +26,10 @@ function LockOwner {
 }
 function FreeGB {
   (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+}
+function CommitPct {
+  $os = Get-CimInstance Win32_OperatingSystem
+  100.0 * (($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / $os.TotalVirtualMemorySize)
 }
 
 Say "watchdog start pid=$PID every=${EverySeconds}s"
@@ -57,7 +61,25 @@ while ($true) {
       $free = FreeGB
     }
 
-    # 2/3. RAM pressure
+    # 2/3. RAM pressure. Commit charge kills the process before physical RAM does:
+    # the V40 QA died at 10.58 GB committed with pages free.
+    $commit = CommitPct
+    if ($commit -ge 96) {
+      foreach ($p in @(GpuProcs)) {
+        Say "COMMIT EMERGENCY $([math]::Round($commit,1))% -> kill $($p.ProcessName):$($p.Id)"
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        $state.kills++
+      }
+      Remove-Item $lock -Force -ErrorAction SilentlyContinue
+    } elseif ($commit -ge 90) {
+      foreach ($p in @(GpuProcs)) {
+        if ($p.Id -ne $ownerPid) {
+          Say "COMMIT $([math]::Round($commit,1))% -> kill non-owner $($p.ProcessName):$($p.Id)"
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          $state.kills++
+        }
+      }
+    }
     if ($free -lt 1.5) {
       if ($free -lt 0.7) {
         foreach ($p in @(GpuProcs)) {
