@@ -8040,3 +8040,17 @@ two-pass rerun.
 - K-only 36 B odd **13.711/55.59/92.76** (cos 0.983766); q4 K control 4.298/18.09/41.89. Joint 70 B **22.701/57.84/93.64**; K+V40 76.06 B **14.771/55.92/93.20**; K+q4V 108 B 16.014/55.81/92.86. The K q4+V40 112.06 B control reproduces **6.179/21.20/41.74** exactly.
 - Gates K-only 4.338/12.46/42.99 and joint 6.179/21.20/41.74 both **FAIL**; cos 0.9838 vs 0.99999. No engine shader (dump gate failed). Next: trellis state (TCQ) + per-channel even-fit adaptation; the measured K requirement for this metric remains 57 B (3.56 bits/dim), docs/kwriter.md §11.4.
 - Raw log `results/raw/k9-apply/srft.log`; docs/kwriter.md §2 updated; no GPU used (card on another job).
+## union2 barriers + patch A: attention now exact at visit 0, token residual moves to the conv history [M]
+
+- Barriers after every history snapshot/restore/capture/repair transfer: first mismatch unchanged (pass 1
+  row 3, 153006 vs 152578). Kept for ordering safety; not the residual.
+- Patch A implemented in the *unified* form: `window_copy` bq field, one row-aligned 1024-key plane per
+  spec row (bq=1), `attn_window` with the m=1 shape and a `qrow0` row offset; push blocks 64->68 and
+  28->32. `INKLING_TP4W=1`, default off.
+- TP4W result: pass-1 visit-0 table **all 0.00e0** (16 buffers x 4 rows) — the SWA four-row substitution
+  is gone. First dump divergence moves to visit 6 layer 6 `dattn` row 1 = **1.141e0**, with dnorm/dq/dk/dv
+  at that visit 0 -> the appended KV (conv history) is the suspect, not attention.
+- Token gate unchanged: first mismatch still pass 1 row 3; 74 counts vs 76 (TP4W vs default). p50 537.2 ms /
+  dispatch 2,744 with TP4W; 329.9 ms / 2,504 default (298.4 ms in the a820375 run; machine state).
+- Next: compare `kvk/kvv` at visit 6 rows 0-3; if row 1 differs, instrument `SpecHist::capture` for layer 6
+  (caps site list, four-row copy length for rows=1024 vs 2304) and the intra-batch conv history.

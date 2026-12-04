@@ -428,3 +428,46 @@ the attention term, not the union.
 Raw: `g1-spec-exact-256.log`, `g1-stage-pass1.log`, `g-u2-uniondiff.log`,
 `g-u4-pass-union.log`, `g-u4-pass-perrow.log`, `g2-ab-layer0.log`,
 `g2-ab-layer5.log`, `build-final.log`, `debug-bank47.log`, `gates.ps1`.
+
+---
+
+## 8. Barriers and patch A (`TP4W`), measured 20:00-20:45
+
+1. **History barriers (no change to the token).** A barrier now follows every
+   `SpecHist` snapshot/restore/capture/repair transfer (and the `StageDump`
+   capture). The 256 gate still fails at the same first row: **pass 1 row 3,
+   153006 vs 152578** [M]. The barriers are kept because they remove the
+   ordering risk class the union-diff race exposed, but they are not the
+   residual.
+2. **Patch A, unified form.** `window_copy` gained a `bq` push field (64 at
+   every existing call site), and the spec SWA visit now builds **one
+   row-aligned 1024-key plane per row** (`bq=1`, `n_q=1`, `b0=0`) and runs
+   `attn_window` with the m=1 launch shape plus a `qrow0` row offset; the old
+   four-row `record_attn` is skipped. Shader push blocks grew 64 -> 68
+   (`attn_window`) and 28 -> 32 (`window_copy`). `INKLING_TP4W=1` selects it;
+   default is off.
+3. **What it fixed.** With `TP4W` the pass-1 **visit-0 table is all 0.00e0**
+   for all 16 buffers and all four rows [M, `g1-stage-pass1-tp4w2.log`]. The
+   SWA four-row substitution is gone.
+4. **What it did not fix.** The token gate is unchanged: first mismatch still
+   **pass 1 row 3 (153006 vs 152578)**; 74 counts vs 76 (40 row + 34 emit vs
+   44 + 32) [M, `g1-tp4w3.stdout.txt`]. The first dump divergence moves to
+   **visit 6, layer 6, `dattn` row 1 = 1.141e0**, with `dnorm/dq/dk/dv` at that
+   visit exactly 0 [M, `g1-stage-pass1-tp4w2.log`]. Since the attention inputs
+   are exact, the difference is in the KV rows *appended* at that visit: the
+   three-tap conv history for layer 6 row 1 is the remaining suspect, not the
+   attention kernels.
+5. **Cost.** `TP4W`: **p50 537.2 ms**, dispatch 2,744 [M]. Default (TP4W off,
+   with the history barriers): **p50 329.9 ms**, dispatch 2,504 [M]; the same
+   build measured 298.4 ms in the `a820375` run, so 330 vs 298 is machine
+   state, not the barriers (dispatch is identical). `TP4W` stays opt-in: it
+   doubles the pass for no token-gate gain.
+
+**Next method (stated before the run):** the stage dump already captures
+`kvk/kvv`; compare them at visit 6 rows 0-3. If row 1 differs, instrument
+`SpecHist::capture` for layer 6 (`caps[vi]` site list, the four-row copy length
+for `rows=1024` vs `2304`) and the intra-batch conv history; the repair math is
+already proven exact at visit 0. Attention is no longer on the list.
+
+Raw: `g1-stage-pass1-tp4w2.log`, `g1-tp4w3.stdout.txt`, `g1-final2.stdout.txt`,
+`build-tp4w3.log`, `build-final2.log`, `g1-spec-exact-256.log` (TP4W off).
