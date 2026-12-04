@@ -581,3 +581,47 @@ two surviving 500K Q dumps (c30, srv30) x the matching q4 K. Full tables:
   (9.8% on 0.026% of keys, 41% top-1) is the one reason to run the 500K arm in
   a quiet window. Next: 500K layer-5 sink on a matched checkpoint, then the
   prefill state/head, not the sink.
+
+### 12.7 The 2x base-term regression: `attn_window` as the m=1 SWA default `[M]`
+
+Every 16K-500K cell in 12.6 was 101-118 ms. A same-window flag matrix at 128K,
+decode 32, one prompt (first answer token **371** everywhere), same binary
+`AF3D9E42...F298D`:
+
+| cell | flags | p50 | p95 |
+|---|---|---:|---:|
+| A | mode2, slow ctrl | 144 | 147 |
+| B | `--fused`, slow ctrl | 122 | 133 |
+| C | mode2, fast ctrl | 133 | 134 |
+| D | `--fused`, fast ctrl (the 12.6 config) | 112 | 114 |
+| J | mode2, fast ctrl, `INKLING_SWA_LEGACY=1` | 61 | 63 |
+| K | `--fused`, fast ctrl, `INKLING_SWA_LEGACY=1` | **45** | **47** |
+
+No flag pair without `INKLING_SWA_LEGACY` recovers the record; with it, the fast
+path is back (45 ms, TTFT 1.81 s, 21.0 tok/s). The matrix is not a machine-state
+story: the same window ran old binaries at 128K/decode 32:
+
+| binary | built | SHA-256 | p50 |
+|---|---|---|---:|
+| target-sub-b2 (09:22) | 09:22 | `3E7F8926BD10...` | **44** |
+| target-merged (11:41) | 11:41 | `D400CBAEF3E4...` | 114 |
+| bisect 2aebba7 (09:28) | 23:15 | `C9C8C06B...` | **44** |
+| bisect 1de6070 (09:41) | 23:14 | `C3C1A75B...` | 114 |
+| bisect e209a2b (09:52) | 23:13 | `D0E70155...` | 114 |
+| current AF3D9E42 | 22:45 | `AF3D9E42...` | 112-144 (45 with legacy) |
+
+The culprit is **`21cc538` "spec: patch B unifies the m=1 SWA decode on
+attn_window"**, merged to main at `e209a2b` (09:52): it replaced the m=1 SWA
+decode (`attn2.win`, two-pass window) with `LayerGpu::record_attn`
+(`attn_window`, built for the m=4 verify pass) **by default**, keeping the old
+path behind `INKLING_SWA_LEGACY=1`. The 2aebba7 build (09:28, before patch B) is
+44 ms; 1de6070 (09:41, patch B's first parent merge) is 114. The two arms differ
+only by that kernel.
+
+**Corrected product number [M]**: 128K = **45 ms / 21.0 tok/s**, TTFT 1.8 s,
+p95 47, with `INKLING_SWA_LEGACY=1 INKLING_FAST_FFNCTRL=1 --fused`; the default
+`attn_window` path is 112 ms. The 56-59 ms record was this legacy path (the
+sweep's 102-118 was the regressed default). 500K with the legacy path is
+projected at **~60 ms** [P] (45 + 15.5 ms KV slope); the confirm cell was
+blocked by the `integrate` lock. The 32K/64K legacy cells are projected 46/48
+[P]; only 128K is measured on the fast path.

@@ -8565,3 +8565,26 @@ two surviving 500K Q dumps (c30, srv30) x the matching q4 K. Full tables:
 - Fit/spill: existing 5.0 GiB bank is 5.363 GB; measured chain 3.69 GB includes 2.62 GB KV; score plane ~0.05 GB. Estimated device-local total ~9.10 GB vs ~9.4 GB usable (~0.30 GB margin). The 5.0-GiB/26-tail bank was built and ran at 500K; unpinned 3.73 GB expert store is host RAM. It fits; no heap spill reported. Keep 5 GiB and LRU tail; no size cut or prefetch. Current hybrid residency track closes at 11.245 MB/token; this CPU replay makes no GPU speed claim.
 - Honest comparators retained: context-sweep cold ~10.2-16.0 MB/token; four-row union 88.7 MB/pass is a different forward shape (22.175 MB/row only under even attribution).
 - Raw: `results/raw/expert-residency/replay.log`, `replay.json`; reproducible with `python scripts/expert_residency_replay.py --trace results/raw/expert-pin/baseline-sampled.trace --per-bytes-log results/raw/expert-pin/baseline-sampled.err --holdout-questions 2 --out results/raw/expert-residency/replay.json`.
+
+## 2026-12-03 23:35 - the 2x base term is `attn_window` as the m=1 SWA default (patch B, 21cc538); `INKLING_SWA_LEGACY=1` restores 45 ms at 128K `[M]`
+
+- Same-window flag matrix, 128K/decode 32, first token 371 everywhere, binary AF3D9E42:
+  mode2+slow 144; fused+slow 122; mode2+fast 133; fused+fast 112; **mode2+fast+legacy 61;
+  fused+fast+legacy 45** (TTFT 1.81 s, p95 47, 21.0 tok/s).
+- Binary pair in the same window: 09:22 target-sub-b2 **44 ms** (`3E7F8926BD10...`); 11:41
+  target-merged 114 (`D400CBAEF3E4...`); bisect 2aebba7 09:28 44 (`C9C8C06B...`); 1de6070
+  09:41 114 (`C3C1A75B...`); e209a2b 09:52 114 (`D0E70155...`). The machine is not the
+  problem: a pre-patch binary does 44 ms now.
+- Culprit: **21cc538** "spec: patch B unifies the m=1 SWA decode on attn_window", merged to
+  main at e209a2b. It made the m=1 SWA decode run `LayerGpu::record_attn` (attn_window,
+  built for m=4) by default and left the two-pass `attn2.win` behind
+  `INKLING_SWA_LEGACY=1`. 2aebba7 (before) 44, 1de6070 (after) 114; the kernel is the only
+  difference.
+- Corrected product number: **128K 45 ms / 21.0 tok/s**, TTFT 1.8 s, QA path 9/10 (the
+  legacy two-pass SWA is the path the 9/10 was measured on). The 56-59 record was this
+  path; the 12.6 sweep's 102-118 was the regressed default. README 128K row updated to
+  45 ms; 500K stays 56-57 (pre-patch-B).
+- 500K legacy confirm cell blocked by the `integrate` lock; projected ~60 ms [P] (45 +
+  15.5). 32K/64K legacy projected 46/48 [P].
+- Next: flip the default (or fix attn_window for m=1), re-run the five-cell sweep on the
+  fixed binary, then the fresh 500K 10Q QA on that binary.
