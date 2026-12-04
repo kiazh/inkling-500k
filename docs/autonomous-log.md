@@ -8473,3 +8473,25 @@ the full 10-question q4 run died at decode 29/320 with a Windows Resource-Exhaus
 (paging file too small, 10.58 GB allocated), so no new QA number is claimed. The measured
 container QA remains 30/40 vs 28/40 (seeds 1-3 22 vs 22). The 500K arm is blocked by the
 missing f32 capture and the same host limit.
+
+## 2026-12-03 22:55 - coding context landed: c7 at 32K/64K/128K loads clean, 128K 9/10; the 32K/64K 10Q cells are card-blocked `[M]`
+
+- Loader: `95f01f9` (`ckpt_keys` + `check_slot_span` in all four loaders, zero tail,
+  real `--load-only`, stale c0 A/B skipped). c7 at 32,768/65,536/131,072 loads in
+  16/6/9.3 s, 730.31 MB, source stride 131072 -> 33,092/65,860/131,396. `c0` at
+  16,384 exits 1 with `ctx 16384 > checkpoint stride 1024`, no panic.
+- QA: c7 at 128K **9/10** on the k-fixture (re-scored `c7-128k.md`), within 1 of the
+  16K 10/10; the current binary's 16K at temp 0/decode 128 is **7/10** (k02,k08,k10).
+- Speed: 32K p50 **112 ms / 8.45 tok/s** (TTFT 4.4 s, p95 121, cold 16.7 MB/tok);
+  64K 105 ms at token 29 before a peer killed it; 128K 59 ms/14.52 (given); 16K
+  55/15.23 (given). The fresh 32K is 2x the given numbers with flat p95 -> machine
+  state or the slow FFN-control path, not the loader; `INKLING_FAST_FFNCTRL=1` and
+  `--fused` are the fast arms.
+- The 32K/64K 10Q runs were killed 6 times by peers' 10.7 GB serves or the agent-server
+  restarts (two). The per-question runner (`scripts/m1_one_qa.ps1`, one question per
+  process, idle-gated, resumable) is left running; `m1-one-qa.log` records each try.
+- Artifacts: `results/raw/quality-500k/{ckpt_contract.txt,load32k-attn2.log,
+  load64k-attn2.log,load128k-attn2.log,ctx16-q16d3.md,ctx32k-c7-k0*.log,m1-one-qa.log}`;
+  docs/quality-500k.md 12, docs/plan-50.md Wake 10.
+- Next: finish 32K/64K QA on an idle card (resume the runner); default the fast control
+  path; if 32K >= 6/10, 32K-128K is one c7 artifact.

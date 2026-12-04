@@ -1,0 +1,33 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 32768, max_keys 33092, decode 256 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.49 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.30 GB; host-visible 0.27 GB
+  chain ready 10.8 s, allocated 1.56 GB
+  two-pass attention: scores 3.2 MB, blocks 130, chunks 5, v3 false
+  checkpoint c7: source stride 131072, target stride 33092, n_keys 32768
+  checkpoint c7: 730.31 MB in 1.9 s
+  worst element 312 fused -6.938198 scoreplane -6.938189 | |fused| 28.224 |old| 28.224
+bench-attn2 (n_keys 32768, one visit, best of 5):
+  pass A scores+stats    0.14 ms
+  pass B stats reduce    0.07 ms
+  pass B V sum           0.50 ms
+  pass B V reduce        0.08 ms
+  pass B total           0.64 ms
+  one visit              0.79 ms; 8 visits 6.3 ms
+  fused pass             0.31 ms
+  fused dot-only         0.20 ms
+  fused V-only           0.22 ms
+  old V, no score read   0.44 ms
+  fused reduce           0.08 ms
+  fused one visit        0.39 ms; 8 visits 3.1 ms
+  fused vs score-plane dattn: max_abs 8.583e-6 cos 1.000000000 nonfinite 0
+  score plane removed: 3.1 MB write + 3.1 MB read per visit, 50 MB/token

@@ -472,3 +472,49 @@ The checkpoint resize is what makes 32K/64K possible from one 128K artifact:
 `c7` loads `source stride 131072` into target strides 33,092 / 65,860 / 131,396
 at 32K/64K/128K (`results/raw/quality-500k/load{32,64,128}k-attn2.log`), 730.31 MB
 each, 6-16 s. One artifact, three products.
+
+### 12.4 The m=1 table (10 k-questions, decode 128, temp 0, effort high) `[M]`
+
+Two columns are needed: the *given/gate* numbers were taken with decode 320 on
+an idle card; the fresh column is this session's binary
+(`67F5124B...865E`, 2,913,280 B, built 21:22) on a card shared with 1-3 other
+agents, so its absolute speed is an upper bound.
+
+| ctx | ckpt | p50 (gate/decode 320) | p50 (fresh) | TTFT | QA (10Q) | loader |
+|---|---:|---:|---:|---:|---:|---|
+| 16K | q16d3 | 55 ms / 15.23 tok/s | 150 ms / 6.4 (contended) | 5.1 s | **7/10** (k02,k08,k10) | 32768->16583 |
+| 32K | c7 | - | **112 ms / 8.45 tok/s**, p95 121 | 4.4 s | partial 1/2 (k02 fail) | 131072->32964 |
+| 64K | c7 | - | 105 ms at tok 29 (run killed) | 3.9 s | not run | 131072->65860 |
+| 128K | c7 | **59 ms / 14.52 tok/s** | - | 1.9 s | **9/10** (k10) | 131072->131396 |
+| 500K | c30/srv30 | 57 ms / 17.0 tok/s | - | - | 6/10 | 499995->500386 |
+
+The 128K 9/10 is `c7-128k.md` re-scored on the k-fixture; the 16K 10/10 is the
+same-era historical binary (the current binary is 7/10 at temp 0/decode 128), so
+the same-protocol 128K cell is still missing. The 32K/64K 10Q runs were killed
+by peers' full-bank serves (each 10.7 GB; the box holds one) or by the agent
+server restarting (twice); the per-question runner is left resumable.
+`results/raw/quality-500k/m1-one-qa.log`.
+
+The fresh p50 is **2x the given numbers even when p95 is flat** (32K: p50 112,
+p95 121; cold 16.7 MB/tok), so it is machine state (clocks / a shared card), not
+jitter. The 32K->64K delta is -7 ms, i.e. no context growth: the 1.0 GB extra KV
+is 3 ms at 320 GB/s. What is usable is decided by the QA, not by the byte model.
+
+### 12.5 Where the product is usable
+
+- **16K is below the coding floor.** A 7/10 retrieval score and a 30-40 token
+  question already consume the whole allowance of a small agent turn.
+- **32K is the floor**: one 128K artifact resizes to 32K, loads in 16 s, and the
+  token is context-flat. The 32K QA cell is the only open gate.
+- **64K is comfortable** for a file + diff + tool output.
+- **128K is the product context**: the complete c7 scores 9/10 (within 1 of the
+  16K 10/10) at 59 ms/given, and the token's KV term is +4 ms over 16K. The
+  device-local budget is ~7.3 GB (chain 2.07 + bank 5.1 + scores), inside the
+  9.88 GB heap; the 11.18 GB "allocated" includes the 4 GB host-visible store.
+- **500K is not the coding product**: 6/10 and a 5.2 GB KV sweep; it stays a
+  research cell.
+
+Next, in order: (1) finish the 32K/64K 10Q QA on an idle card (the runner is
+resumable); (2) make the fast control path (`INKLING_FAST_FFNCTRL=1` or fused at
+<=128K) the default, because the fresh 105-112 ms is the slow control path; (3)
+if the 32K QA is >=6/10, ship 32K-128K on one c7 artifact.
