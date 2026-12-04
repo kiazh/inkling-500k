@@ -1,0 +1,22 @@
+{
+  "schema": "inkling-500k/spec-screen/v1",
+  "note": "Pruned draft LM head: Q4 baseline vs hot 64k/32k blocks (d2t), same 4.6K greedy screen.",
+  "base": {
+    "ctx": 4608,
+    "ngl": 99,
+    "batch": 2048,
+    "ubatch": 256,
+    "threads": 8,
+    "n_cpu_moe": 0,
+    "moe_cache_mib": 0,
+    "graphics_queue": "1"
+  },
+  "runs": [
+    { "tag": "vocab-base-q4", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q4_K_M.gguf", "--spec-draft-n-max", "3", "-ngld", "99"] },
+    { "tag": "vocab-hot64", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q4_K_M-hot65536.gguf", "--spec-draft-n-max", "3", "-ngld", "99"] },
+    { "tag": "vocab-hot32", "n_cpu_moe": 0,
+      "extra_args": ["--spec-type", "draft-dspark", "-md", "models/atomic/dspark-Inkling-2-Mini-Q4_K_M-hot32768.gguf", "--spec-draft-n-max", "3", "-ngld", "99"] }
+  ]
+}
