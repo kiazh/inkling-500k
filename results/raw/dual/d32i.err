@@ -1,0 +1,65 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 131072, max_keys 131159, decode 32 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.80 GB; host-visible 0.27 GB
+  chain ready 2.2 s, allocated 2.07 GB
+  bank plan: pin 2.53 GB, tail 8 slots/layer 0.47 GB, host store 5.04 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.56 GB, 2 s
+  bank: 8 / 24 layers, host store 1.16 GB, 3 s
+  bank: 12 / 24 layers, host store 2.00 GB, 5 s
+  bank: 16 / 24 layers, host store 2.70 GB, 7 s
+  bank: 20 / 24 layers, host store 3.99 GB, 8 s
+  bank: 24 / 24 layers, host store 5.04 GB, 10 s
+  bank ready: 5.04 GB host store written, 10 s
+  two-pass attention: scores 12.6 MB, blocks 513, chunks 17, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 12.2 s, allocated 10.12 GB
+  residency: h2d total 3531.93 MB in 1344 calls; device-local 4.81 GB; host-visible 5.30 GB; d2h 0.00 MB
+  checkpoint c7: source stride 131072, target stride 131159, n_keys 131072
+  checkpoint c7: 730.31 MB in 1.8 s
+  two-pass attention: scores 12.6 MB, blocks 513, chunks 17, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  lane: chain+KV+head 2.0 s
+  checkpoint c7: source stride 131072, target stride 131159, n_keys 131072
+  checkpoint c7: 730.31 MB in 1.4 s
+  two-pass attention: scores 12.6 MB, blocks 513, chunks 17, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  lane: chain+KV+head 3.9 s
+lanes: 2 built in 5.9 s; device-local 6.64 GB; host-visible 5.31 GB
+lane-step 0   292.53 ms 150354:0b22bfa3ec5f80fa 220:53514a2f9d30d4f0
+lane-step 1   286.73 ms 149879:bae6dbe7a4d458a1 149880:0b99cb737ed8f277
+lane-step 2   285.05 ms 149876:a8ee77b5ab30b478 11:1d4089ce41f23cb6
+lane-step 3   275.08 ms 177966:6159a3cb175d1f6d 149880:c90f08a76644eb2c
+lane-step 4   284.67 ms 6:c3c4746d95e7deb2 14:5f6e9e375a5494f6
+lane-step 5   290.13 ms 82:4b2d6af9e8dd5933 149880:8eac23be3cbb1a82
+lane-step 6   294.02 ms 220:143cd3894d8dfcdb 14:1313d08e8f453326
+lane-step 7   287.29 ms 35200:997847725fd02341 149880:e8f5ccb7672104b9
+lane-step 8   292.67 ms 2087:3e70aa02842b761d 14:c9ba10b6b173da4c
+lane-step 9   289.47 ms 11:5fec49aea481edc4 149880:b292e19e85122e77
+lane-step 10   287.31 ms 165373:39f4cb0289418c3f 14:4a5c6c292e3e8fc0
+lane-step 11   284.55 ms 166190:31fdd7156b1e0fc8 149880:969d63eee6cd0c99
+lane-step 12   280.12 ms 173184:b5eba7ae8b338ebc 14:5d43fc854621e5b2
+lane-step 13   290.05 ms 150069:8b0b069190b79bbe 149880:1533cc6806b09610
+lane-step 14   286.56 ms 149882:94ad8f122836e989 14:cb04fd65641c7232
+lane-step 15   284.57 ms 149876:d8aafed683825051 149880:0256a723d344de36
+lane-step 16   283.34 ms 220:a7186e8065e5629b 14:d00e447e309cf026
+lane-step 17   282.45 ms 52199:2972f8872e14841c 149880:aa0c1d21c382f245
+lane-step 18   282.26 ms 266:f2c2fece0efeb761 14:b0a18314d1bf7f76
+lane-step 19   287.74 ms 184744:27c026cbd9d21e9d 149880:c6029945bbb94373
+lane-step 20   279.12 ms 13:8d0218ff4c3cba50 14:25cd7ec7717d8449
+lane-step 21   284.03 ms 68014:8ce44477964b369f 149880:ea310529a303faae
+lane-step 22   280.47 ms 1:9af80e21d32910e5 14:f4aeb5233d82293e
+lane-step 23   281.74 ms 4703:2cb694b0ae115ee0 149880:aeedc0777a8bc71b
+lane-step 24   280.45 ms 11:bff833c26710e56c 14:4098d380d818cf93
+lane-step 25   280.53 ms 165373:ed8dd59fc38a4532 149880:60c1f572c475555a
+lane-step 26   272.07 ms 11:46dae40ede190755 14:944fa2540bd67808
+lane-step 27   274.26 ms 1:37618a6206848db2 149880:0230d7178d340d2d
+lane-step 28   275.55 ms 150330:bd410be9a09154d3 14:981bf39aa55d4f4a
+lane-step 29   276.42 ms 149876:1a4721222f5c8efe 149880:c0ae5339849a78fa
+lane-step 30   283.11 ms 151346:d55492eb0f228612 14:f34f5d7919f86770
+lane-step 31   281.27 ms 150092:566c3c5591a9ee32 149880:b1559adbe2808e4c
+lane-bench lanes=2 interleave=true steps=32 p50 284.03 ms mean 283.61 ms  agg 7.04 tok/s  per-lane 3.52 tok/s  142.02 ms/token/lane  total dispatch 178688
