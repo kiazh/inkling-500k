@@ -1101,3 +1101,23 @@ Product standing: composed 500K **52.2 ms / 18.3 tok/s but QA 1/10** on the veri
 flag attribution (pure default / fused / fast control / TP4W / SCORES_R+VSUM) is running and the
 shipping config is the highest-scoring cell. Lock now needs 5.5 GB free.
 
+
+## Verify track closed: the residual add, not the conv (2026-12-04 01:25)
+
+The per-row recompute bypass is falsified: INKLING_CONV_ROW=1 *is* the per-row m=1 conv and it
+still leaves 9 row mismatches, first pass 1 rows 2/3 [M]. Then the decisive logical point:
+
+dpost[1] = conv_post(do_[1*2304*4], hist_post) with do_ row 1 bit-equal and the m=1 conv already
+running means the conv **cannot** be the source - a deterministic function of equal inputs is equal.
+So something else writes into dpost after that conv: the residual / prev add path. That is the
+next session's starting point, not another round tonight.
+
+Verdict: **0/256 has never been reached** (76 default, 37 TP4W+conv-row, 36 oracle, 39 m=2, 9 after
+the barrier fix at 64). The verify path is not shippable on this engine; the sequential replay is
+exact at 536 ms/pass (4.7 tok/s) and serves only as the drafter oracle. A(8)=3.21 against a 4.2 gate.
+
+**Product path for the rest of the window:** the m=1 composed build. 500K 52.2-60 ms (15.8-18.3
+tok/s) pending the 1/10 flag attribution, 128K 45 ms / 21.0 tok/s / 9-10. The 500K@50 target needs a
+verify pass that does not exist yet; the honest near-term 500K cell is 15.8-18.3, and the 50 cell is
+128K.
+
