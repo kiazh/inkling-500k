@@ -44,6 +44,63 @@ bank already reaches 98.51% held-out hit rate at 5 GiB; the realistic upside at
 that size is ~1–2 ms, not the old multi-ms assumption. Larger gains require a
 different representation/schedule, not claiming a capacity result as speed.
 
+## CPU-only held-out residency replay (2026-12-04)
+
+**Pre-registered gate, before observing this replay:** cold traffic <=15 MB per
+decode token at a cache size that fits alongside the 2.62 GB 500K KV on the
+10 GB card, with no device-heap spill. This is a residency/traffic gate, not an
+end-to-end speed claim.
+
+**Data and method [M].** Replayed the real 500K top-8 route trace
+`results/raw/expert-pin/baseline-sampled.trace` (checkpoint c30, sampled
+temperature 0.6): 1,273 forwards, 1,032 decode forwards, 48 visits × 8 routes
+per decode token. Fit questions 0–5 (774 decode tokens); held out whole
+questions 6–7 (258 decode tokens). LRU is byte-capacity, global over
+(physical-layer, expert), warmed by fit routes in order. Static pin ranks those
+same fit routes by total selected mass, then pins entries until the same byte
+capacity; no LRU tail. Each miss is charged the exact per-layer expert bytes in
+`baseline-sampled.err`. Trace SHA-256:
+`133c2cad1dcb871d01f3099b4b5f6cbdb08240e7cb06bf73c5ba9a42721e2129`.
+Reproduction: `python scripts/expert_residency_replay.py --trace
+results/raw/expert-pin/baseline-sampled.trace --per-bytes-log
+results/raw/expert-pin/baseline-sampled.err --holdout-questions 2 --out
+results/raw/expert-residency/replay.json`.
+
+| Cache capacity | Policy | Held-out hit rate | Cold MB/decode token | Gate |
+|---:|---|---:|---:|---|
+| 2 GiB | Global LRU, warmed on fit | 83.21% | 154.451 | Fail |
+| 2 GiB | Highest-mass static pin | 79.31% | 189.692 | Fail |
+| 3 GiB | Global LRU, warmed on fit | 90.80% | 84.221 | Fail |
+| 3 GiB | Highest-mass static pin | 89.51% | 97.538 | Fail |
+| 4 GiB | Global LRU, warmed on fit | 95.90% | 37.801 | Fail |
+| 4 GiB | Highest-mass static pin | 95.51% | 42.412 | Fail |
+| 5 GiB | Global LRU, warmed on fit | **98.80%** | **11.245** | **Pass** |
+| 5 GiB | Highest-mass static pin | 98.40% | 15.633 | Fail |
+
+The static-mass-only policy is 4.388 MB/token worse than LRU at 5 GiB;
+retain an LRU tail instead of pinning the entire capacity by popularity.
+For context, the project’s measured cold traffic in the context sweep is about
+10.2–16.0 MB/token [M, supplied project comparison], and the 4-row expert-union
+reference is 88.7 MB/pass [M, supplied project comparison]. They have different
+forward shapes/units; the latter is 22.175 MB per row if evenly attributed,
+not a single-token baseline. The held-out 5 GiB LRU result meets the 15 MB gate
+and is within the context-sweep range.
+
+**Fit / spill verdict [M/A].** The current 5.0 GiB expert bank is 5.363 GB
+device-local; the measured 500K chain is 3.69 GB (including 2.62 GB KV) and the
+score plane is about 0.05 GB. Estimated device-local total is therefore about
+9.10 GB against approximately 9.4 GB usable, leaving roughly 0.30 GB. The
+5.0-GiB/26-tail configuration was built and ran at 500K, with the 3.73 GB
+unpinned expert store on system RAM (`docs/expert-pin.md`). **It fits; no heap
+spill was reported at this configuration.** The 5 GiB replay capacity is the
+closest tested point and passes under LRU. Keep the 5 GiB bank and LRU tail;
+do not add a larger pin or prefetch. This closes the current hybrid-residency
+track at 11.245 MB/token, without claiming that CPU replay proves GPU speed.
+
+Only the sampled 500K route trace has the full top-8/48-visit format needed for
+this exact replay. The old 32K MCT1 trace and logits/taps are not substituted:
+they do not represent the 500K served routing sequence.
+
 ## Evidence ledger (15 distinct systems/sources)
 
 Rates below retain the source metric and workload. “Capacity” means VRAM use
