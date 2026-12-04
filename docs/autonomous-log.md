@@ -8633,3 +8633,37 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
 - Top ports `[A]`: (1) path-local conv snapshots + batched set_rows, zero mismatch over 256 serial-checked positions, then <=52 ms / <=800 dispatches; (2) acceptance-targeted lightweight drafter with exact sampling, mean accepted prefix >=2.59 and proposal p50 <=7 ms; (3) per-key attention-output-fitted V codec, even/odd holdout, <=1% mean / <=3% p99 / <=5% worst-head error at equal bytes, margin loss <=2%. Quality track: sparse/length-aware attention must reach >=7/10 on fixed 500K QA with <=25% KV reads and preserve short-context control.
 - Closures: correctness before verify timing; acceptance alone is not enough without proposal/verify phase time; raw V MSE/mass is not enough under cancellation; sparse quality and total byte accounting (including selector/scratch) remain unmeasured. No port is claimed successful locally.
 - Full report and per-source gates/commands: `docs/methodology-sweep-6.md`, `results/raw/research/sweep6.jsonl`. Next queries recorded in report.
+
+## Full A(k) on the 552 greedy positions: A4 2.5326 / A6 2.9221 / A8 3.2138; the 4.2 gate is red [M]
+
+- **Measurement.** Same 10-question / 552-position / stride-2 / skip-forced
+  greedy set as the 2.5435 k=4 number, CPU only. The probe now streams one
+  layer at a time (peak ~0.7 GB), uses the HF layers as BF16, the vendor
+  pre-folded `markov_w2` (BF16 [200058,256]) and the target head as IQ4_XS.
+  A(4) **2.5326** [2.4285, 2.6367], A(6) **2.9221** [2.7706, 3.0736], A(8)
+  **3.2138** [3.0168, 3.4107]. The fold swap is neutral (2.5435 -> 2.5326).
+  Raw: `results/raw/dflash2-taps-think/mtp-k7-q*.log`, `mtp-agg.txt`.
+- **Hazard (conditional).** p0 **0.6993**, p1 0.6865, p2 0.7358, p3 0.5949,
+  p4 0.8534, p5 0.8586, p6 0.8941. Prefix histogram
+  `[166,121,70,79,17,14,9,76]`; the 76 perfect-7 positions are the q04/q09
+  loops (A8 5.37/6.51). Non-loop questions are 1.82-2.91. Stub A(4) 1.4348.
+- **Slot-0 arm (a).** T=0.6 exact-rejection mass q0 **0.6848** < p0 0.6993;
+  the exact-rejection A(8) projection is **3.168** (a small loss). Candidate
+  recall@256 **0.9692**; the tree-verify upper A(8) is **4.068** at top-256 and
+  **4.166 with a perfect slot-0** - still below 4.2. A slot-0-only fix cannot
+  reach the gate.
+- **Slot-0 arm (b).** DFlash 2 slot 0 + MTP slots 1+ on q00's 30 stride-2
+  positions: **A(4) 2.600 / A(6) 2.767 / A(8) 2.800** [2.266, 3.334]; the
+  DFlash 2 alone on those positions is 2.567/2.999, the MTP alone 3.158/3.439.
+  The hybrid loses because the MTP's Markov chain is conditioned on its own
+  slot-0 (p1/p2 fall 0.85/0.90 -> 0.63/0.60).
+- **Gate.** A(6) or A(8) >= 4.2: **RED**.  The 95% upper bounds are 3.074 and
+  3.411.  At A(8)=3.214 the task's 12.8 GB / 133 GB/s (96 ms) pass gives
+  **33.5 tok/s**, not 50; 50 would need A=4.8 [L] or a 64 ms pass at 3.21.
+- **Control caveat.** The 2.90/3.40 DFlash 2 number is q00's **consecutive**
+  30 positions; on q00's stride-2 30 the DFlash 2 is **2.567/2.999** [M].  A
+  like-for-like 552-position DFlash 2 A(k) is the next measurement.
+- **Next.** A trained later-slot head (slot 3 p3 0.595, and the non-loop
+  questions), a like-for-like DFlash 2 stride-2 A(k), and the T=0.6
+  distribution-preserving accept rule.  0/256 unchanged RED (36/16K, 76/500K).
+
