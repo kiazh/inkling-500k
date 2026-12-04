@@ -1,0 +1,55 @@
+V container: v40 dense 40.063 B/key/head (K q4 80 B + V 40.063 B), fused, global layers
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x1 doc_turn false
+== serve-500k: 2 questions, doc 16384, max_keys 16462, decode 8 ==
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  FFN weights: 7.56 GB, streamed per layer mode
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 1.20 GB; host-visible 0.27 GB
+  chain ready 2.5 s, allocated 1.46 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 6 s
+  bank: 8 / 24 layers, host store 0.81 GB, 9 s
+  bank: 12 / 24 layers, host store 1.51 GB, 13 s
+  bank: 16 / 24 layers, host store 2.07 GB, 21 s
+  bank: 20 / 24 layers, host store 3.16 GB, 45 s
+  bank: 24 / 24 layers, host store 4.00 GB, 79 s
+  bank ready: 4.00 GB host store written, 79 s
+  two-pass attention: scores 1.6 MB, blocks 65, chunks 3, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 97.0 s, allocated 10.56 GB
+  residency: h2d total 4567.83 MB in 1344 calls; device-local 6.29 GB; host-visible 4.27 GB; d2h 0.00 MB
+== loading q16d3 (16384 tokens) ==
+  v40 checkpoint q16d3: source stride 32768, n_keys 16384
+  v40 checkpoint q16d3: 197.54 MB in 38.5 s
+  checkpoint h2d +99.62 MB in 564 calls
+  allocated 10.56 GB total; host store 4.00 GB; device-local ~6.56 GB
+
+== q1/2 k01: Who suggested to Prince Vasili that Anatole should marry Princess Mary Bolkonskaya? (36 tokens, pos 16384) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=11
+  question prefill 36 tok: TTFT 12169 ms, first answer tok 371
+  decode 7/8: 148.8 ms, rec 2.1 ms, 5.89 tok/s mean, cold 38.8 MB/tok
+  answer 8 tok (7 decode after the first) in 1.19 s = 5.89 tok/s; p50 153 ms p95 157 ms
+  commands/token: dispatch 2776 barrier 1539 (skipped empty 45) copy 89
+  cache: hits 16209 misses 687 evictions 111 cold 1738.42 MB (38.63 MB/tok)
+  cache (answer path, 9 forwards): hits 3384 misses 72 evictions 48 cold 182.31 MB (20.26 MB/tok, hit 97.92%)
+
+== q2/2 k02: Who fetched the little princess's workbag at Anna Pavlovna's soiree? (38 tokens, pos 16384) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=149879
+  question prefill 38 tok: TTFT 4819 ms, first answer tok 1003
+  decode 7/8: 156.4 ms, rec 2.3 ms, 6.14 tok/s mean, cold 23.3 MB/tok
+  answer 8 tok (7 decode after the first) in 1.14 s = 6.14 tok/s; p50 146 ms p95 156 ms
+  commands/token: dispatch 2776 barrier 1539 (skipped empty 45) copy 89
+  cache: hits 17233 misses 431 evictions 390 cold 1097.10 MB (23.34 MB/tok)
+  cache (answer path, 9 forwards): hits 3391 misses 65 evictions 60 cold 160.50 MB (17.83 MB/tok, hit 98.12%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\decv\qa16k\v40-smoke.md
+The user asks: "On the assumptionWe Prince HipHippolyte? No

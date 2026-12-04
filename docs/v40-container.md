@@ -537,12 +537,32 @@ f32 = 33,280 B/head **replace** the container's existing `A`/`b`; no new bytes, 
 change, no dispatch. The A/b are layer weights read once per token (18.6 MB/token over 72
 layers, §7.1).
 
-### 13.4 Engine status at write time
+### 13.4 Engine rebuild and the 16K QA attempt (2026-12-03 22:27-22:40)
 
-The V40 worktree (`...-wt\v40`) and `target-sub-v40\serve-500k.exe` no longer exist; the
-16K QA of §12.2 stands as the measured QA for the container (**30/40 vs 28/40**, tie inside
-the noise) and it used the §12 (leaky) `A`/`b`, not 13.2. Re-testing 13.2 needs a fresh
-16K prefill with `--v3` f32 capture and a repack (the dump is 16,160 keys, the slot is
-16,384, and no `v3-*s05*.f32` survives on disk), i.e. the §12.4 route; the 500K arm remains
-blocked for the same reason (`srv30` stores q4 V only; the post-hoc q4->container route was
-measured 10.208 joint vs 8.139, §12.4). No new GPU QA is claimed in this section.
+The old `-wt\v40` worktree and binary were gone, so the fold was rebuilt from scratch in a
+fresh worktree `-wt\decv-engine` (branch `decv-engine`, from `a91c366`, no main-source edit):
+`git apply results/raw/v40/v40.patch` **exit 0**, the three shaders compile with glslc
+(44,624 / 4,408 / 7,944 B), `cargo build --release --bin serve-500k` **35.8 s**, binary
+2,959,872 B `[M]`. The patch is unchanged from §8 — the fold `b + A z` was already in
+`attn_fused_reduce_v40.comp`; 13.2 only changes the fitted `A`/`b` values.
+
+Both arms run: a 2-question smoke at `--decode 8` gives q4 p50 **121 ms/token** and V40
+p50 **146 ms/token** (7-token sample; §12.3's +5-7 ms is the same direction, this sample is
+too short to be a speed number) `[M]`, logs `results/raw/decv/qa16k/{q4,v40}-smoke.log`.
+
+The full 10-question 16K run does **not** complete on this box: q4 died at **decode
+29/320** with a Windows `Resource-Exhaustion-Detector` event ("a low virtual memory
+condition ... paging file is too small"; top consumer `serve-500k.exe`), after allocating
+10.58 GB `[M]`. The binary loaded the model and decoded correctly up to that point
+(`q4-s1.log`). This is the 16 GB-pagefile host limit, not the kernel: the V40 code path and
+the q4 control both start and decode. Consequence: **no new QA number is claimed in this
+section**. The measured QA for the container remains §12.2 (`30/40` vs `28/40` over 4
+seeds; seeds 1-3 `22/30` vs `22/30`, a tie inside the noise), and it used the §12 (leaky)
+`A`/`b`, not 13.2.
+
+Re-testing 13.2 end-to-end needs (a) a fresh 16K prefill with `--v3` f32 capture and a
+repack — the dump is 16,160 keys vs the slot's 16,384 and no `v3-*s05*.f32` survives on
+disk — and (b) a box with more commit than a 16 GB pagefile provides. The 500K arm is
+blocked twice over for the same reasons (`srv30` has q4 V only; the post-hoc q4->container
+route measured 10.208 joint vs 8.139, §12.4). No 16K or 500K QA delta is claimed.
+

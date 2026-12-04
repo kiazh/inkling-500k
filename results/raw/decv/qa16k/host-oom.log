@@ -1,0 +1,52 @@
+
+TimeCreated  : 2026-12-03 10:28:56 PM
+ProviderName : Microsoft-Windows-Resource-Exhaustion-Detector
+Msg          : Windows successfully diagnosed a low virtual memory condition. The following programs consumed the most virtual memory: serve-500k.exe (2072) consumed 14026809344 bytes, serve-500k.exe (13736) consumed 8547737600 bytes, and opencode.exe (16004) consumed 736436224 bytes.
+
+TimeCreated  : 2026-12-03 10:28:21 PM
+ProviderName : Microsoft-Windows-Resource-Exhaustion-Detector
+Msg          : Windows successfully diagnosed a low virtual memory condition. The following programs consumed the most virtual memory: serve-500k-histfix.exe (13532) consumed 13883588608 bytes, serve-500k.exe (2056) consumed 11289284608 bytes, and python.exe (15160) consumed 849936384 bytes.
+
+TimeCreated  : 2026-12-03 10:28:20 PM
+ProviderName : Service Control Manager
+Msg          : The Group Policy Client service failed to start due to the following error: 
+               The paging file is too small for this operation to complete.
+
+TimeCreated  : 2026-12-03 10:20:09 PM
+ProviderName : Service Control Manager
+Msg          : The start type of the Background Intelligent Transfer Service service was changed from auto start to demand start.
+
+TimeCreated  : 2026-12-03 10:18:02 PM
+ProviderName : Service Control Manager
+Msg          : The following boot-start or system-start driver(s) did not load: 
+               dam
+               wesp
+
+TimeCreated  : 2026-12-03 10:17:09 PM
+ProviderName : Microsoft-Windows-Resource-Exhaustion-Detector
+Msg          : Windows successfully diagnosed a low virtual memory condition. The following programs consumed the most virtual memory: serve-500k.exe (14408) consumed 15917387776 bytes, serve-500k.exe (10968) consumed 8381997056 bytes, and python.exe (13696) consumed 810299392 bytes.
+
+TimeCreated  : 2026-12-03 10:16:58 PM
+ProviderName : Service Control Manager
+Msg          : The start type of the Background Intelligent Transfer Service service was changed from auto start to demand start.
+
+TimeCreated  : 2026-12-03 10:16:47 PM
+ProviderName : Service Control Manager
+Msg          : The Microsoft PC Manager Service service terminated unexpectedly.  It has done this 1 time(s).  The following corrective action will be taken in 5000 milliseconds: Restart the service.
+
+TimeCreated  : 2026-12-03 10:16:47 PM
+ProviderName : Service Control Manager
+Msg          : The Gaming Services service terminated unexpectedly.  It has done this 1 time(s).
+
+TimeCreated  : 2026-12-03 10:16:47 PM
+ProviderName : Service Control Manager
+Msg          : The Web Threat Defense Service service terminated unexpectedly.  It has done this 1 time(s).  The following corrective action will be taken in 60000 milliseconds: Restart the service.
+
+TimeCreated  : 2026-12-03 10:14:28 PM
+ProviderName : Microsoft-Windows-Resource-Exhaustion-Detector
+Msg          : Windows successfully diagnosed a low virtual memory condition. The following programs consumed the most virtual memory: serve-500k.exe (14408) consumed 13724577792 bytes, serve-500k.exe (15428) consumed 11272929280 bytes, and opencode.exe (5628) consumed 682831872 bytes.
+
+TimeCreated  : 2026-12-03 10:14:15 PM
+ProviderName : Service Control Manager
+Msg          : The start type of the Background Intelligent Transfer Service service was changed from demand start to auto start.
+

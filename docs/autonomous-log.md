@@ -8465,3 +8465,11 @@ Artifacts: `results/raw/decv/` (`decv_run.log`, `decv.csv`, `extra/decv.csv`, `d
   card/binary. The in-pass Rust port and the 552/552 token comparison are the
   next kernel step.
 
+
+**Addendum 22:40 — engine rebuilt, 16K QA blocked by host commit [M].** Fresh worktree
+`-wt\decv-engine` from `a91c366`: `v40.patch` applies (exit 0), three shaders compile, cargo
+35.8 s, binary 2.96 MB. Both arms smoke at 16K (q4 121 ms/tok, V40 146 ms/tok p50, decode 8);
+the full 10-question q4 run died at decode 29/320 with a Windows Resource-Exhaustion event
+(paging file too small, 10.58 GB allocated), so no new QA number is claimed. The measured
+container QA remains 30/40 vs 28/40 (seeds 1-3 22 vs 22). The 500K arm is blocked by the
+missing f32 capture and the same host limit.
