@@ -22,7 +22,7 @@ measured inputs, **[P]** projection from a measured rate, **[?]** unverified.
 | 1 | qkv dense GEMV | 68.7 ms (0.40 GB) | **5.8 GB/s** | 16 lanes per 256-block, m in registers; 16-B-aligned blocks | **15-20 ms** | -50 |
 | 2 | SWA window | 106.4-110.3 ms (1 MB × 40) | **0.4 GB/s** | split-K over keys + partial-softmax combine, one copy per visit | **35-40 ms** | -70 |
 | 3 | vsum | 81.9 ms (4.19 GB) | **51 GB/s** | double-buffered weight tile, exp issued under the FMA | **55 ms** | -27 |
-| 4 | draft propose | 20.83 ms | **3.5x byte floor** | q4 draft + 8-row block sharing + one command buffer | **8-9 ms** | -12 |
+| 4 | draft propose | 20.83 ms | **3.5x byte floor** | 8-row block sharing + fold-in-register; q4 pack (in flight) | **8-9 ms** | -12 |
 | 5 | acceptance | A(8) 3.2138 | cap 4.17 | fine-tune the 56 M Markov head with TTT + temp-matched KL | **3.8-4.0** | — |
 
 Sum of the four time deltas: -159 ms, i.e. **338.9 -> ~180 ms**. At A=3.21 that is
@@ -375,7 +375,16 @@ At 0.318 B and 4 bits the draft is 0.16 GB; on our card at 141 GB/s that is
 
 ### 4.4 What it changes in our number
 
-- q4 the draft (Q4_K on the 3 layers, Q8 or q4 on the fold): floor 6.0 -> **~3.0 ms**.
+**Amendment (same day, co-tenant work in the tree).** The q4 draft is no longer
+untried: `results/raw/mtp-gpu/quantize-q4.log` packs the drafter to **204.23 MiB /
+4.65 bpw** (a mixed q4_K/q6_K recipe, 6.2 s) and `results/raw/mtp-gpu/spec-q4/
+summary.md` measures the composed 4.6K cell at **33.9 decode tok/s vs 30.54** before
+[? untracked, single cell, no propose_ms line]. So the q4 half of the item below is in
+flight and its e2e delta is +11%. What is still untried is the R=8 row sharing and
+the fold-in-register Markov chain.
+
+- q4 the draft (Q4_K on the 3 layers, Q8 or q4 on the fold): floor 6.0 -> **~3.0 ms**
+  [P; the co-tenant pack is 4.65 bpw, so 6.0 × 4.65/8.25 ≈ 3.4 ms].
 - Use the **block-8 rows as the m dimension** in one GEMV pass (R=8, not R=4): the
   weight bytes are read once for 8 rows instead of twice for 4+4, halving the weight
   term again. This is `ffn_r4`'s mechanism at R=8; the 8 rows already exist.
@@ -386,11 +395,10 @@ At 0.318 B and 4 bits the draft is 0.16 GB; on our card at 141 GB/s that is
 
 ### 4.5 The concrete change we have not tried
 
-`draft_r8.comp` (a q4_K GEMV with 8 row accumulators and the 16-lane/block map from
-§1.4) plus a `--draft-q4` repack of the 3 layers and the fold, dispatched as one
-`vkCmd` sequence per propose (no host round trip between the 3 layers, the 7 Markov
-steps fused into one kernel with an in-register state carry). Not tried: the draft has
-only ever run at 4 rows and Q8.
+`draft_r8.comp` — a q4_K GEMV with 8 row accumulators and the 16-lane/block map from
+§1.4, plus the 7 Markov steps fused into one kernel with the rank-256 state carried in
+registers (today each step re-reads the `[vocab, 256]` fold). The q4 repack itself is
+being run by a co-tenant; R=8 and the fused Markov chain are not.
 
 ### 4.6 Gate
 
@@ -524,7 +532,9 @@ round does not mistake the five for the whole equation.
    lever left on the scan (11.18 already proved row-parallel is a dead end).
 3. **vsum double-buffered 128-key f16 tile**: 81.9 -> 55 ms; also run the exp-free
    control to settle whether the SFU is the term or the barrier is.
-4. **draft q4 + R=8**: 20.83 -> 8-9 ms; fusion is worth 2%, do not spend a week on it.
+4. **draft R=8 + fused Markov chain**: 20.83 -> 8-9 ms; the q4 pack is already in the
+   tree (co-tenant, 33.9 vs 30.54 e2e at 4.6K), fusion is worth 2%, so do not spend a
+   week on the graph.
 5. **TTT + temp-0.6 fine-tune of the 56 M Markov head**: A 3.21 -> 3.8-4.0, 4-8 h on
    one card, the largest tok/s per engineering hour of the five.
 
