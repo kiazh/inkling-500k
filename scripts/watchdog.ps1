@@ -64,14 +64,14 @@ while ($true) {
     # 2/3. RAM pressure. Commit charge kills the process before physical RAM does:
     # the V40 QA died at 10.58 GB committed with pages free.
     $commit = CommitPct
-    if ($commit -ge 96) {
+    if ($commit -ge 92) {
       foreach ($p in @(GpuProcs)) {
         Say "COMMIT EMERGENCY $([math]::Round($commit,1))% -> kill $($p.ProcessName):$($p.Id)"
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
         $state.kills++
       }
       Remove-Item $lock -Force -ErrorAction SilentlyContinue
-    } elseif ($commit -ge 90) {
+    } elseif ($commit -ge 85) {
       foreach ($p in @(GpuProcs)) {
         if ($p.Id -ne $ownerPid) {
           Say "COMMIT $([math]::Round($commit,1))% -> kill non-owner $($p.ProcessName):$($p.Id)"
@@ -128,4 +128,5 @@ while ($true) {
   }
   Start-Sleep -Seconds $EverySeconds
 }
+
 
