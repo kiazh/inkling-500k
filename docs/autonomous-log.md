@@ -8159,3 +8159,45 @@ Pre-registered gates: G1 serial parity over 256 positions, 0 mismatches, then <=
   acceptance lever is a trained first-slot head (or DFlash 2 -> MTP
   distillation), and the product lever is distribution-preserving drafting at
   temp 0.6. The 52 ms pass is still blocked by the exactness gate (36/76).
+
+## 2026-12-03 21:25 - DSpark is the native MTP: contract, k=7 schedule, accept rule [M]
+
+- **Located the drafter in four places, all agreeing.** HF `thinkingmachines/Inkling-2-Mini`
+  `mtp.safetensors` (54 BF16, 317,897,872 params, 635.8 MB); the shipped
+  `models/atomic/dspark-Inkling-2-Mini-Q8_0.gguf` (58 tensors, `dflash.block_size=8`,
+  `sliding_window_pattern=[T,F,T]`, `sample_from_anchor=false`, `has_confidence_head=false`,
+  `has_markov_context=true`, softcap 30, `target_layers=[5,23,41,48]`); llama.cpp
+  `build/atomic-src/src/models/dflash.cpp` `build_dspark_markov_head` +
+  `common/speculative.cpp` `draft-dspark`; DeepSpec `RNNHead` + `verify_draft_tokens`.
+  **The "native MTP" at 2.175 and the DSpark are the same checkpoint**; there is no second
+  head. The 2.175 is this drafter at a k=4 cap (3 drafts + bonus) on q00.
+- **Contract.** 3 layers x (2304, 24 q / 8 kv x 128, MLP 9216 SwiGLU, RoPE 1e6, local
+  layers 0/2 window 1024, layer 1 global); 4 taps at visits 5/23/41 (post-residual) + 48
+  (post-final-norm); `fuse_weight` [4,4] softmax rows = 3 layers + head; 8-row block =
+  normalized anchor embedding + 7 `mask_embed` rows; rank-256 RNN head with joint input
+  `[state, markov_w1[prev], h_i, f_rnn]` = 2x256 + 2x2304 = 5120, GRU update, `latent`, and
+  the target LM head pre-folded into `markov_w2` [200058,256] + bias. No confidence head,
+  no selector, no convs.
+- **k=7 schedule.** 8 block rows -> predictions from rows 1..7 -> verify `[anchor, 7 drafts]`
+  = 8 tokens in one target pass, max 8 tokens/pass. vLLM enforces
+  `num_speculative_tokens=7` (`block_size - 1`); `sample_from_anchor=false` is the 1+N
+  layout, not the anchor-as-first-draft layout used by Qwen3/Kimi DSpark.
+- **Accept rule.** Reference (DeepSpec/vLLM, `draft_sample_method: probabilistic`): sample
+  drafts at T, accept `Bernoulli(min(1, p_t/p_d))`, take the prefix, residual-sample the
+  first rejection, bonus from the last row; `mean_acceptance_length = 1 + accepted/steps`,
+  max 8. Our CPU probe is the T=0 greedy prefix rule, a different metric. vLLM block-7
+  references at T=1 on GSM8K: Qwen3-4B **3.994**, Gemma-4-12B **5.0**; DGX Spark measured
+  **3.0** tokens/step (28.9%) on SPEED-Bench, 2.2 on random tokens.
+- **Vendor 4.8 / 333 tok/s / 13.7 ms is [L].** `recipes.vllm.ai` has no `rtx_3090`
+  configuration (it falls back to `gb200`), so the 2x3090 row cannot be rerun from the
+  published recipe. The 4.8 (3.8/7 drafts = 54%) sits between the Qwen3-4B and Gemma-4-12B
+  references and is plausible on realistic text, not a measured local result.
+- **Gate status.** Acceptance: 10-question 16K k=7 run in flight (raw
+  `results/raw/dflash2-taps-think/mtp-k7-full.log`). 0/256 vs m=1: **RED, unchanged** -
+  36 mismatches over 256 emitted tokens on the 16K `--spec-exact 256` run
+  (`results/raw/dflash2-taps/spec16k.stderr.txt`), 76 at 500K; this is the verify path, not
+  the drafter.
+- **Next.** Port the probabilistic accept (gate: T=0 256/256 exact; T>0 commitment
+  probability equals the target's), train/distill a first-slot correction (pos-0 hazard
+  0.65 vs DFlash2 0.90 is the binding term), and run the 8-token verify in the target's
+  command buffer. Docs `docs/dspark-port.md`.
