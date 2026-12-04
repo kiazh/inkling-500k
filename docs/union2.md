@@ -704,3 +704,24 @@ covered the dependency).
 0/64 is not reached; 256 and the 16K run were not attempted. Per the rule,
 this is the stop: the sequential 4-row verify remains the exact baseline
 (536 ms/pass [P], 4.7 tok/s at 2.5435 [A]).
+
+---
+
+## 18. Bind trace: there are no per-row descriptor bindings (2026-12-04 01:30)
+
+`Gpu::bind` (`gpu.rs`) always binds each descriptor with `offset = 0` and
+`range = WHOLE_SIZE`, and a pipe is bound once at creation. Every row slice
+in this engine is addressed inside the shader (`gl_WorkGroupID`,
+`x_stride`/`y_stride` push) or by `cmd_copy` offsets, never by a per-dispatch
+descriptor offset. **A handle/offset diff between rows cannot exist**, so the
+bind-trace instrument has nothing to report by construction [M, code].
+
+The remaining class from the task (a stale write) was tested with a full
+`ALL_COMMANDS` / `MEMORY_READ|WRITE` pipeline barrier behind
+`INKLING_FULL_BARRIER=1` (in addition to the per-j msg barrier). The 64-token
+500K run could not complete: **9 attempts, all killed by co-tenant
+allocation failures** (145 MiB / 1,114 MiB allocations at 10.59 / 6.61 GB in
+use) [M, `fullbar-exact64-500k.log`]. No 0/64 result is claimed.
+
+Stop: the exactness path remains open at the layer-11 `dpost` row-1 write;
+the sequential 4-row verify is the exact baseline.

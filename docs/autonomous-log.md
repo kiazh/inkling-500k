@@ -8725,3 +8725,9 @@ no serve-500k of this track survives. Predicted 500K m=1 effect of the cell: **-
 - Separates external [L], historical project [M], and proposed [A] claims; preserves paper hardware context and proposes no GPU work during research.
 - Immediate gates: inspect the two `dpost` writers/read edge and reach 0/64 then 0/256; benchmark m=2/4/8 attention with fixed-tree combine toward >=150 GB/s; measure tap head on the full 552-position protocol.
 - Research references include SpecLA, FlashDecoding++, AMD MI450 decode guidance, CCCL determinism, Medusa/EAGLE, and explicitly limited runtime source audits. No new measurement is claimed.
+## union2 bind trace: no per-row descriptor bindings exist; full-barrier test blocked [M]
+
+- Gpu::bind always uses offset 0 / WHOLE_SIZE and pipes bind once; row slices live in push constants
+  and gl_WorkGroupID, so a per-row handle/offset diff cannot exist by construction.
+- Added INKLING_FULL_BARRIER (ALL_COMMANDS/MEMORY) to test the stale-write class; the 64-token 500K run
+  failed 9 allocation attempts against co-tenants (no summary). No 0/64 claim. Stop.
