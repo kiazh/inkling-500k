@@ -1,0 +1,27 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [2.2s]
+  q4 K control (72 B)                  odd   4.298%  p99  18.09  worst  41.89  even  4.379%  cos 0.998319   72.00 B  [6s]
+  q4 K + q4 V control (136 B)          odd   8.118%  p99  20.02  worst  40.49  even  8.161%  cos 0.996664  136.00 B  [7s]
+  BMS K b2 B32 sink16 (16B tokens)     odd  11.380%  p99  44.61  worst  65.10  even 11.242%  cos 0.989688   42.00 B  [12s]
+  BMS K + BMS V b2 B32                 odd  19.629%  p99  54.41  worst  66.54  even 19.296%  cos 0.974287   84.00 B  [15s]
+  BMS K b2 B32 + V40 (K+40.1 B)        odd  12.638%  p99  44.74  worst  64.53  even 12.085%  cos 0.988409   82.06 B  [17s]
+    gate K-only <=4.338/12.46/42.99 -> FAIL; joint <=6.179/21.20/41.74 -> FAIL
+  BMS K b3 B32 sink16 (16B tokens)     odd   6.685%  p99  32.84  worst  69.21  even  6.598%  cos 0.995762   58.00 B  [21s]
+  BMS K + BMS V b3 B32                 odd  11.784%  p99  41.51  worst  73.16  even 11.532%  cos 0.990192  116.00 B  [24s]
+  BMS K b3 B32 + V40 (K+40.1 B)        odd   8.269%  p99  32.98  worst  68.70  even  7.751%  cos 0.994503   98.06 B  [26s]
+    gate K-only <=4.338/12.46/42.99 -> FAIL; joint <=6.179/21.20/41.74 -> FAIL
+  BMS K b2 B64 sink16 (16B tokens)     odd  12.130%  p99  48.17  worst  71.48  even 11.876%  cos 0.988331   38.00 B  [29s]
+  BMS K + BMS V b2 B64                 odd  20.422%  p99  58.38  worst  72.19  even 19.976%  cos 0.972235   76.00 B  [32s]
+  BMS K b2 B64 + V40 (K+40.1 B)        odd  13.309%  p99  48.63  worst  70.42  even 12.677%  cos 0.987078   78.06 B  [34s]
+    gate K-only <=4.338/12.46/42.99 -> FAIL; joint <=6.179/21.20/41.74 -> FAIL
+  BMS K b3 B64 sink16 (16B tokens)     odd   6.799%  p99  30.91  worst  54.31  even  6.851%  cos 0.995961   54.00 B  [37s]
+  BMS K + BMS V b3 B64                 odd  12.016%  p99  38.86  worst  60.57  even 11.868%  cos 0.990209  108.00 B  [40s]
+  BMS K b3 B64 + V40 (K+40.1 B)        odd   8.374%  p99  31.30  worst  53.34  even  7.981%  cos 0.994699   94.06 B  [42s]
+    gate K-only <=4.338/12.46/42.99 -> FAIL; joint <=6.179/21.20/41.74 -> FAIL
+  BMS K b2 B128 sink16 (16B tokens)    odd  12.270%  p99  47.11  worst  93.62  even 11.911%  cos 0.987942   36.00 B  [45s]
+  BMS K + BMS V b2 B128                odd  20.798%  p99  57.35  worst  91.31  even 20.268%  cos 0.971135   72.00 B  [48s]
+  BMS K b2 B128 + V40 (K+40.1 B)       odd  13.460%  p99  47.05  worst  92.43  even 12.721%  cos 0.986679   76.06 B  [49s]
+    gate K-only <=4.338/12.46/42.99 -> FAIL; joint <=6.179/21.20/41.74 -> FAIL
+  BMS K b3 B128 sink16 (16B tokens)    odd   6.989%  p99  37.30  worst  48.86  even  6.889%  cos 0.995532   52.00 B  [52s]
+  BMS K + BMS V b3 B128                odd  12.311%  p99  43.24  worst  60.30  even 12.014%  cos 0.989573  104.00 B  [56s]
+  BMS K b3 B128 + V40 (K+40.1 B)       odd   8.570%  p99  37.38  worst  48.82  even  8.017%  cos 0.994281   92.06 B  [57s]
+    gate K-only <=4.338/12.46/42.99 -> FAIL; joint <=6.179/21.20/41.74 -> FAIL

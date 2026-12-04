@@ -8201,3 +8201,30 @@ Pre-registered gates: G1 serial parity over 256 positions, 0 mismatches, then <=
   probability equals the target's), train/distill a first-slot correction (pos-0 hazard
   0.65 vs DFlash2 0.90 is the binding term), and run the 8-token verify in the target's
   command buffer. Docs `docs/dspark-port.md`.
+
+## 2026-12-03 21:35 - SealKV (arXiv 2612.02036) ported: BMS measured, sink is the transferable part
+
+Source: SealKV, 2026-12-01, trellis KV at 2.41 bits/value calibration-free. Ported its
+block-mean subtraction (BMS) to the 16K dump: per-channel mean over B consecutive tokens,
+stored as one record, subtracted, residual coded per token with a per-token scale and a
+fixed unit-variance Gaussian Lloyd codebook, mean added back as one rank-1 term per block.
+Stage `bms` in scripts/kwriter_probe.py, raw results/raw/kwriter/bms.log.
+
+- Controls reproduced: q4 K 4.298/18.09/41.89 at 72 B; q4 K + q4 V 8.118/20.02/40.49 at 136 B.
+- **BMS does help 2 bits, but not enough [M]:** BMS q2 B32 (16-token sink) is 11.380% mean at
+  42 B vs plain q2 16.959% at 40 B (-5.6 points); BMS q2 B64 12.130, B128 12.270. Gate is 4.338.
+- **BMS is dominated at 3 bits [M]:** BMS q3 B32 6.685% at 58 B vs plain per-channel q3 6.895%
+  at 48 B and WHT q3 6.344% at 48 B; BMS q3 B64 6.799 (54 B), B128 6.989 (52 B).
+- Joint: BMS q2 K + BMS q2 V 19.6% (84 B), BMS q3 K + BMS q3 V 11.8% (116 B), both vs the
+  6.179/21.20/41.74 gate and the q4+q4 8.118 at 136 B.
+- **Term [M]:** the block mean removes only the cross-token offset; the residual per-key
+  variance is the dominant term on this model, so BMS alone cannot close 11.4 -> 4.3. The
+  paper's edge is CPTC's L=10 trellis plus per-token scale (we approximated with a scalar
+  Lloyd code), and its quality bar is benchmark points, not our 4.3% output-error gate.
+- **The transferable finding is the sink [L->A]:** the paper measures the first 16 tokens as
+  1.5% of the cache but **38% of the attention-output error** under low-bit K, and keeps a
+  BF16 sink (first P) plus a BF16 recent window W, quantising only the middle. Our engine
+  quantises the whole cache, including position 0 (the system prompt in agentic use). Next:
+  a BF16 sink of the first 16-128 keys + the existing recent window, 16K and 500K QA, no
+  byte increase in practice (128 keys x 2048 B = 256 KB at 500K).
+
