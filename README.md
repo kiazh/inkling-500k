@@ -4,15 +4,16 @@ A from-scratch Rust + Vulkan inference engine for Thinking Machines' **Inkling 2
 (26B MoE, 128 experts, 24 blocks in a 3-pass loop), built to answer questions about a
 half-million-token document on a single consumer GPU.
 
-**Status 2026-12-03.** The 500K run works. Decode is **56-57 ms = 17.0 tok/s** at 500K,
-and **59 ms = 14.5 tok/s at 128K with 9/10 QA** - the best measured quality/speed point.
+**Status 2026-12-03.** The 500K run works. Decode is **56-57 ms = 17.0 tok/s** at 500K
+(pre-patch-B measurement), and **45 ms = 21.0 tok/s at 128K with 9/10 QA** - the best
+measured quality/speed point, with `INKLING_SWA_LEGACY=1 INKLING_FAST_FFNCTRL=1 --fused`.
 50 tok/s is not reached, but it now has a measured plan instead of a hope (below).
 
 | | Measured |
 |---|---|
-| **500K decode** | **56-57 ms p50 = 17.0 tok/s**, 8.70 GB/token, 152 GB/s |
-| **128K decode** | **59 ms = 14.5 tok/s**, TTFT 1.9 s, **QA 9/10** |
-| 32K / 64K decode | 112 ms / 105 ms, TTFT 4.4 / 3.9 s (contended window) |
+| **500K decode** | **56-57 ms p50 = 17.0 tok/s**, 8.70 GB/token, 152 GB/s (pre-patch-B) |
+| **128K decode** | **45 ms = 21.0 tok/s**, TTFT 1.8 s, **QA 9/10** (legacy SWA + fast ctrl + fused; the `attn_window` default is 112 ms) |
+| 32K / 64K decode | 102 / 103 ms on the slow `attn_window` path; the same legacy flag applies (projected 46 / 48 ms [P]) |
 | **500K prefill** | **9,103 s = 151.7 min, 54.9 tok/s**, 8.63 GB device |
 | KV footprint / read per token | 2.62 GB (48 slots, pass-0 sharing) / **5.12 GB read** (8 global visits, 160 B/key) |
 | 16K QA (current binaries) | 6-8/10 (the historical 10/10 was a binary that no longer builds) |
