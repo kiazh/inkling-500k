@@ -910,3 +910,21 @@ per-loop cells, sink as a quality lever, the persistent mega-kernel, the lookup 
 per-row conv as a kernel bug (it was a harness bug). Each is closed with a number in
 docs/autonomous-log.md.
 
+
+## 2x regression resolved: one commit, recovered (2026-12-03 23:40)
+
+**Culprit [M]:** 21cc538 "patch B: m=1 SWA decode on ttn_window" (merged to main at 209a2b)
+made the m=4 ttn_window/ecord_attn kernel the default for m=1 SWA decode and left the
+two-pass ttn2.win behind INKLING_SWA_LEGACY=1. Same window, same prompt, same card:
+pre-patch binary **44 ms**, post-patch **114 ms**, the flag **45 ms**. Not machine state, not a
+flag combination.
+
+**Corrected product [M]:** 128K = **45 ms p50 / 47 p95 / 21.0 tok/s / TTFT 1.81 s** with
+INKLING_SWA_LEGACY=1 INKLING_FAST_FFNCTRL=1 --fused (default path 112 ms). 500K is projected at
+**~60 ms** by the measured 15.5 ms KV slope; the confirm cell was blocked by the integrate lock.
+The 12.6 sweep's 102-118 ms was the regressed default, not the machine.
+
+**Implication:** the rate reference in Wake 11 (152 GB/s) is intact - 500K ~60 ms for 8.70 GB is
+~145 GB/s. The m=1 product is 21 tok/s at 128K and ~17 at 500K on the fast path, before V40's
+-4 ms. The pass's SWA term (49.3 ms) uses the same kernel and is being A/B'd now.
+
