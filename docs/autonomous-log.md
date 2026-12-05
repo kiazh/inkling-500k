@@ -9243,3 +9243,22 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - The absolute p50 is higher than the 63-95 ms prior (3.0 GB bank/tail 8 and a fresh checkpoint session); the same-window ratio is the gate.
 - **Verdict: stop the 66 B KV container.** The measured KV share is 18-29%, not >=51%; the clamp gate fails by 3x. Next speed work returns to the weights/ffnctrl/lane map, not the KV codec.
 
+## 2026-12-04 (late) — 500K V40 capture DONE (160.9 min, four 500,507-key captures); the 72 B KV72 engine path FAILS bit-identity (not landed)
+
+**Labels** [M] measured, [P] projected, [A] arithmetic.
+
+- **500K V40 capture finished [M].** `srv30v3`, 62 chunks of 8192, wall **9,655,874 ms =
+  160.9 min = 51.8 tok/s**; the four global captures `v3-srv30v3-s{05,11,17,23}.f32` are
+  **500,507 keys x 8 heads** (1955 MB each) and the slot-5 checkpoint is 611 MB. Lock free,
+  no process. The 500K V40 cell is unblocked: move + `v40_pack.py --convert --cap-tag srv30v3
+  --tag srv30v3`, then the IQ4_XS+V40 10Q A/B (gate >=6/10, <=7.4 GB).
+- **72 B KV72 engine path: FAIL [M].** 128K, same binary, `srv30`: control answer ids valid;
+  `INKLING_KV72=1` gives `serve step0: logits nan=200058/200058 finaln nan=2304/2304`, ids all
+  0; the fused/16K variants exit -1. The default 80 B path is untouched (flag-selected
+  kernels). The CPU layout is still bit-exact (8,008,112 rows, 0 differing bytes), so the bug
+  is in the conversion (scale/nibble address in the repack or a reader, or an append/OOB), not
+  the packing. Branch `kv72` @ `b9b8f4a` is WIP; not merge-ready. No p50/QA claim; the
+  -0.512 GB is [A].
+- **Next.** (1) Debug KV72: dump one loaded K row vs `repack72`, check `p.max_keys` vs the
+  buffer stride, 16K no-resize. (2) Convert the finished capture to `.v40` and run the 500K
+  V40 A/B (the independent, measured-sign lever).

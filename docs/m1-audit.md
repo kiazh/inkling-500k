@@ -836,3 +836,10 @@ unchanged by default; on-load 80->72 repack, flag-selected scores/vsum/fused4/ap
 readers, the remaining readers guarded. Gate: bit-identical token ids + `dattn max_abs = 0`,
 p50 <= control, then 500K 10Q >= 6/10. **Status: code compiles and is committed; the GPU
 tests are queued behind the 500K V40 capture (v40c).**
+
+**Test result (22:00): FAIL.** The 72 B path is not landed: at 128K the control's answer ids
+are valid and the `INKLING_KV72=1` arm is `logits nan=200058/200058` (all-zero ids); the fused
+and 16K variants hard-crash. The default 80 B path is untouched. The CPU layout proof
+(0/8,008,112 rows) stands; the bug is in the engine conversion (scale/nibble address or an
+append/OOB). The -0.512 GB figure is not realized; no p50/QA claim. Debug next: dump one
+loaded K row vs `repack72`, check the 72 dispatch's `max_keys`, then 16K no-resize.

@@ -304,3 +304,25 @@ K-only repack is **0.256 GB**.
 **Tests queued [P].** The card is held by the 500K V40 capture (`v40c`, ETA ~21:30). Then:
 128K window gate ADMISSIBLE, token ids and `dattn max_abs = 0` vs the 80 B path, bytes
 -0.512 GB, p50 <= control; then the 500K 10Q QA >= 6/10, revert if <= 5/10.
+
+### 10.1 Test result (2026-12-04 22:00): FAIL, the 72 B path is not landed
+
+Same binary, `srv30`, ctx 131072, greedy 32, `--questions serve-500k-q1.tsv`:
+
+| arm | answer ids | step 0 |
+|---|---|---|
+| 80 B control | valid (33 ids) | finite |
+| `INKLING_KV72=1` | all 0 | **`logits nan=200058/200058 finaln nan=2304/2304`** |
+
+The fused variant at 128K and the 16K two-pass variant exit -1 (hard device failure). The
+default 80 B path is untouched (the 72 B kernels are flag-selected; the originals are the
+default SPVs). The CPU layout remains bit-exact (8,008,112 rows, 0 differing bytes), so the
+bug is in the engine conversion, not the packing. Most likely: a scale/nibble address in the
+on-load repack or a reader, or an append/OOB on the ring. **Do not land the branch.** The
+measured gate (bit-identical token ids + `dattn max_abs = 0`) is **not met**; the -0.512 GB
+figure is [A] only.
+
+Next debug: dump one K row from the loaded cache and compare with `repack72`'s output; check
+`p.max_keys` vs the buffer stride in the 72 dispatch; test 16K with a slot whose keys == ctx
+(no resize). The 500K V40 capture finished independently (62 chunks, 160.9 min, 51.8 tok/s,
+four 500,507-key f32 captures), so the V40 500K cell can proceed while this is fixed.
