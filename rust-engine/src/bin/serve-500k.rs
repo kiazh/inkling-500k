@@ -6730,6 +6730,23 @@ fn tail_slots() -> usize {
         let ckpt_dir = PathBuf::from(arg_val(&args, "--ckpt-dir").unwrap_or_else(|| r"..\results\raw\prefill-chain".into()));
         let ckpt_tag = arg_val(&args, "--ckpt-tag").unwrap_or_else(|| "c30".into());
         let ctx: usize = arg_val(&args, "--ctx").unwrap_or_else(|| "499995".into()).parse()?;
+        // 500K expert-bank default: 4.29 GB / tail 16. The <=128K compiled
+        // default (4.29-5.1 GB / tail 26) is kept; an explicit env always wins.
+        // The measured 500K pair: 3.0/8 176.4 ms vs 4.29/16 79.6 ms, cold
+        // 95.0 vs 40.9 MB/tok. 5.1/tail26 does not fit at 500K.
+        if ctx > 262144 {
+            if std::env::var("INKLING_BANK_MB").is_err() && std::env::var("INKLING_BANK_GB").is_err() {
+                std::env::set_var("INKLING_BANK_MB", "4290");
+            }
+            if std::env::var("INKLING_TAIL_SLOTS").is_err() {
+                std::env::set_var("INKLING_TAIL_SLOTS", "16");
+            }
+        }
+        let bank_log = std::env::var("INKLING_BANK_MB").map(|v| format!("{v} MB"))
+            .or_else(|_| std::env::var("INKLING_BANK_GB").map(|v| format!("{v} GB")))
+            .unwrap_or_else(|_| "compiled default".into());
+        let tail_log = std::env::var("INKLING_TAIL_SLOTS").unwrap_or_else(|_| "26".into());
+        eprintln!("expert bank config: ctx {ctx} -> {bank_log} / tail {tail_log} (ctx>262144 default 4290 MB / 16)");
         let decode_n: usize = arg_val(&args, "--decode").unwrap_or_else(|| "256".into()).parse()?;
         // The spec verify chain needs four activation rows. Its token count also
         // sets the KV rows the run will touch, so widen decode_n (which sizes

@@ -1,0 +1,10 @@
+2026-12-04T22:08:28.2852194-05:00 bankdef run bankdef start
+2026-12-04T22:08:59.3420066-05:00 control_3_0_8: p50 177 tok/s 5.577 cold 95 MB/tok hit 90.579% alloc 12.05 GB exit 0 | expert bank config: ctx 499995 -> 3000 MB / tail 8 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:09:37.1489030-05:00 default_4_29_16: p50 169.4 tok/s 5.798 cold 23.6 MB/tok hit 97.518% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 4290 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:09:37.1589451-05:00 A/B ratio (3.0/tail8 / 4.29/tail16) = 1.04486422668241
+2026-12-04T22:10:03.2522350-05:00 fit_4500: p50 170.3 tok/s 5.776 cold 26.24 MB/tok hit 97.251% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 4500 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:10:34.5419926-05:00 fit_5000: p50 168.2 tok/s 5.837 cold 19.69 MB/tok hit 97.888% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 5000 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:11:06.1114922-05:00 fit_4096: p50 170.7 tok/s 5.765 cold 33.44 MB/tok hit 96.528% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 4096 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:11:11.1265670-05:00 QA 10Q start (default bank, shipping sampler)
+2026-12-04T22:21:55.4699935-05:00 QA score 5/10
+2026-12-04T22:21:55.5239235-05:00 bankdef run bankdef done

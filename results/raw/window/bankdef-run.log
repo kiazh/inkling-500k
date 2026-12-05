@@ -1,0 +1,128 @@
+2026-12-04T22:08:28.2852194-05:00 bankdef run bankdef start
+2026-12-04T22:08:59.3420066-05:00 control_3_0_8: p50 177 tok/s 5.577 cold 95 MB/tok hit 90.579% alloc 12.05 GB exit 0 | expert bank config: ctx 499995 -> 3000 MB / tail 8 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:09:37.1489030-05:00 default_4_29_16: p50 169.4 tok/s 5.798 cold 23.6 MB/tok hit 97.518% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 4290 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:09:37.1589451-05:00 A/B ratio (3.0/tail8 / 4.29/tail16) = 1.04486422668241
+2026-12-04T22:10:03.2522350-05:00 fit_4500: p50 170.3 tok/s 5.776 cold 26.24 MB/tok hit 97.251% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 4500 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:10:34.5419926-05:00 fit_5000: p50 168.2 tok/s 5.837 cold 19.69 MB/tok hit 97.888% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 5000 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:11:06.1114922-05:00 fit_4096: p50 170.7 tok/s 5.765 cold 33.44 MB/tok hit 96.528% alloc 12.52 GB exit 0 | expert bank config: ctx 499995 -> 4096 MB / tail 16 (ctx>262144 default 4290 MB / 16)
+2026-12-04T22:11:11.1265670-05:00 QA 10Q start (default bank, shipping sampler)
+2026-12-04T22:11:11.6516279-05:00 run dense-srv30-s11400714819323198485 try 1
+2026-12-04T22:21:54.9299370-05:00   exit 0 in 643.2 s
+2026-12-04T22:21:55.3970399-05:00 SCORE dense-srv30-s11400714819323198485 5/10 fail=n01
+2026-12-04T22:21:55.4086053-05:00 SEED 11400714819323198485 dense=5 sel=
+2026-12-04T22:21:55.4165759-05:00 STOP: dense below 6/10, fixture or checkpoint wrong
+2026-12-04T22:21:55.4247279-05:00 qa-500k-ab complete
+2026-12-04T22:21:55.4699935-05:00 QA score 5/10
+{
+  "tag": "bankdef",
+  "ctx": 499995,
+  "control": {
+    "name": "control_3_0_8",
+    "tail": 8,
+    "bank_mb": 3000,
+    "decode": 16,
+    "p50": 177.0,
+    "tok_s": 5.577,
+    "cold_mb_tok": 95.0,
+    "hit_pct": 90.579,
+    "dispatch": 2792,
+    "barrier": 1555,
+    "allocated_gb": 12.05,
+    "exit": 0,
+    "plan": "bank plan: pin 2.53 GB, tail 8 slots/layer 0.47 GB, host store 5.04 GB",
+    "bank_config": "expert bank config: ctx 499995 -> 3000 MB / tail 8 (ctx>262144 default 4290 MB / 16)",
+    "wall_ms": 30989.2
+  },
+  "default": {
+    "name": "default_4_29_16",
+    "tail": null,
+    "bank_mb": null,
+    "decode": 16,
+    "p50": 169.4,
+    "tok_s": 5.798,
+    "cold_mb_tok": 23.6,
+    "hit_pct": 97.518,
+    "dispatch": 2792,
+    "barrier": 1555,
+    "allocated_gb": 12.52,
+    "exit": 0,
+    "plan": "bank plan: pin 3.34 GB, tail 16 slots/layer 0.94 GB, host store 4.22 GB",
+    "bank_config": "expert bank config: ctx 499995 -> 4290 MB / tail 16 (ctx>262144 default 4290 MB / 16)",
+    "wall_ms": 27789.3
+  },
+  "ratio_control_over_default": 1.045,
+  "gate_1_5x": "FAIL",
+  "fits": [
+    {
+      "name": "fit_4500",
+      "tail": 16,
+      "bank_mb": 4500,
+      "decode": 8,
+      "p50": 170.3,
+      "tok_s": 5.776,
+      "cold_mb_tok": 26.24,
+      "hit_pct": 97.251,
+      "dispatch": 2792,
+      "barrier": 1555,
+      "allocated_gb": 12.52,
+      "exit": 0,
+      "plan": "bank plan: pin 3.55 GB, tail 16 slots/layer 0.94 GB, host store 4.01 GB",
+      "bank_config": "expert bank config: ctx 499995 -> 4500 MB / tail 16 (ctx>262144 default 4290 MB / 16)",
+      "wall_ms": 26078.5
+    },
+    {
+      "name": "fit_5000",
+      "tail": 16,
+      "bank_mb": 5000,
+      "decode": 8,
+      "p50": 168.2,
+      "tok_s": 5.837,
+      "cold_mb_tok": 19.69,
+      "hit_pct": 97.888,
+      "dispatch": 2792,
+      "barrier": 1555,
+      "allocated_gb": 12.52,
+      "exit": 0,
+      "plan": "bank plan: pin 4.05 GB, tail 16 slots/layer 0.94 GB, host store 3.51 GB",
+      "bank_config": "expert bank config: ctx 499995 -> 5000 MB / tail 16 (ctx>262144 default 4290 MB / 16)",
+      "wall_ms": 26268.6
+    },
+    {
+      "name": "fit_4096",
+      "tail": 16,
+      "bank_mb": 4096,
+      "decode": 8,
+      "p50": 170.7,
+      "tok_s": 5.765,
+      "cold_mb_tok": 33.44,
+      "hit_pct": 96.528,
+      "dispatch": 2792,
+      "barrier": 1555,
+      "allocated_gb": 12.52,
+      "exit": 0,
+      "plan": "bank plan: pin 3.15 GB, tail 16 slots/layer 0.94 GB, host store 4.41 GB",
+      "bank_config": "expert bank config: ctx 499995 -> 4096 MB / tail 16 (ctx>262144 default 4290 MB / 16)",
+      "wall_ms": 26555.5
+    }
+  ],
+  "largest_le_12_5": {
+    "name": "control_3_0_8",
+    "tail": 8,
+    "bank_mb": 3000,
+    "decode": 16,
+    "p50": 177.0,
+    "tok_s": 5.577,
+    "cold_mb_tok": 95.0,
+    "hit_pct": 90.579,
+    "dispatch": 2792,
+    "barrier": 1555,
+    "allocated_gb": 12.05,
+    "exit": 0,
+    "plan": "bank plan: pin 2.53 GB, tail 8 slots/layer 0.47 GB, host store 5.04 GB",
+    "bank_config": "expert bank config: ctx 499995 -> 3000 MB / tail 8 (ctx>262144 default 4290 MB / 16)",
+    "wall_ms": 30989.2
+  },
+  "qa_10q": 5,
+  "qa_gate": "FAIL"
+}
+2026-12-04T22:21:55.5239235-05:00 bankdef run bankdef done

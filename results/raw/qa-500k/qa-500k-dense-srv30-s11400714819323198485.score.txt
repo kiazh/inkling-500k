@@ -1,23 +1,13 @@
-﻿id    category       result details
-n01   named-action   PASS   
+id    category       result details
+n01   named-action   FAIL   missing rostov
 n02   named-action   PASS   
 n03   named-action   PASS   
-n04   named-action   FAIL   missing daniel
-n05   named-action   FAIL   missing marya dmitrievna|mary dmitrievna|akhrosimova
-p01   place          FAIL   missing sokolniki; forbidden otradnoe, bald hills
-p02   place          FAIL   missing povarskaya
-p03   place          FAIL   missing otradnoe; forbidden bald hills
-p04   place          FAIL   missing bald hills
-p05   place          FAIL   missing torzhok
-num01 numeric        FAIL   missing 12; numbers 1809, 1810
-num02 numeric        FAIL   missing 16
-num03 numeric        FAIL   missing 3
-num04 numeric        FAIL   missing 43000
-r01   relationship   FAIL   missing vera
-r02   relationship   FAIL   missing niece|cousin
-r03   relationship   PASS   
-s01   summary        FAIL   missing austerlitz, standard|flag|banner|colors|colours, sky|heavens
-s02   summary        FAIL   missing sokolniki, pistol|pistols|firearm|firearms|gun|guns|shot, blood|bloody|bleeding|bled|wound|wounded|wounds|wounding|hit|injured|injury
-s03   summary        FAIL   missing opera|theatre|theater, letter|note, marya dmitrievna|mary dmitrievna|akhrosimova
+p01   place          PASS   
+p02   place          FAIL   missing povarskaya; forbidden otradnoe
+p03   place          FAIL   missing otradnoe
+num01 numeric        FAIL   missing 12
+num02 numeric        PASS   numbers 16, 16, 16
+r01   relationship   PASS   
+s01   summary        FAIL   missing standard|flag|banner|colors|colours, sky|heavens, napoleon|bonaparte
 
-score: 4/20  gate: 20  FAIL
+score: 5/10  gate: 10  FAIL
