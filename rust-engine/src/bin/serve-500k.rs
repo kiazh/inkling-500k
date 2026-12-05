@@ -129,6 +129,15 @@ fn tail_slots() -> usize {
 
     fn abl(b: u32) -> bool { ABL.load(std::sync::atomic::Ordering::Relaxed) & b != 0 }
 
+    /// `INKLING_KV_CLAMP=f` truncates the global attention key bound to
+    /// floor(f * n_keys). Clamp 1.0 (or unset) is the control. SWA is untouched.
+    fn kv_clamp(n: usize) -> usize {
+        match std::env::var("INKLING_KV_CLAMP").ok().and_then(|v| v.parse::<f64>().ok()) {
+            Some(f) if f > 0.0 && f < 1.0 => ((n as f64 * f).floor() as usize).max(1),
+            _ => n,
+        }
+    }
+
     static RPT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     static RPT_BIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
     // last token's command counts, set by record_token
@@ -2999,6 +3008,10 @@ fn tail_slots() -> usize {
         let np = (3 * 2304 * 4) as u64;
         let nb = (2304 * 4) as u64;
         let n_keys = q0 + 1;
+        // Cheap KV-container control: truncate the global attention loop to a
+        // fraction of the keys (scores and vsum both use this bound). SWA is
+        // untouched. Answers are wrong by design; this is a time experiment.
+        let attn_keys = if l.is_swa { n_keys } else { kv_clamp(n_keys) };
 
         if !abl(A_COPIES) {
             if let Some((p, push)) = &vp.copy_pre {
@@ -3107,25 +3120,25 @@ fn tail_slots() -> usize {
                 }
             }
         } else if attn_mode == 2 {
-            for _ in 0..rn(R_ATTNG) { attn2.dispatch(gpu, cmd, li, q0, n_keys); }
+            for _ in 0..rn(R_ATTNG) { attn2.dispatch(gpu, cmd, li, q0, attn_keys); }
         } else if attn_mode == 3 {
-            for _ in 0..rn(R_ATTNG) { attn2.dispatch_fused(gpu, cmd, li, q0, n_keys); }
+            for _ in 0..rn(R_ATTNG) { attn2.dispatch_fused(gpu, cmd, li, q0, attn_keys); }
         } else if attn_mode == 4 {
             // Sparse KV: select from the pq88w sketch over this query, read the
             // selected rows in place through the index list, fold the tail.
             if let Some(s) = sel {
                 for _ in 0..rn(R_ATTNG) {
-                    s.select(gpu, cmd, li, q0, n_keys);
-                    s.attend(gpu, cmd, li, q0, n_keys);
+                    s.select(gpu, cmd, li, q0, attn_keys);
+                    s.attend(gpu, cmd, li, q0, attn_keys);
                 }
             } else {
-                l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
+                l.record_attn(gpu, cmd, acts, 1, q0, attn_keys, 0, 1, true);
             }
         } else if attn_mode == 1 {
             let p = p_fast[li].as_ref().expect("fast pipe");
-            let n_chunks = ((n_keys + FCHUNK - 1) / FCHUNK) as u32;
+            let n_chunks = ((attn_keys + FCHUNK - 1) / FCHUNK) as u32;
             let fp = FastPush {
-                n_keys: n_keys as u32, max_keys: (l.kcache.size / (NKV as u64 * 80)) as u32,
+                n_keys: attn_keys as u32, max_keys: (l.kcache.size / (NKV as u64 * 80)) as u32,
                 n_heads: NH as u32, n_kv_heads: NKV as u32, hd: HD as u32,
                 window: 0, extent: EXTENT, scale: 1.0 / (HD as f32).sqrt(),
                 query_pos: q0 as u32, tau: tau_of(q0, TAU_ALPHA) as f32,
@@ -3138,7 +3151,7 @@ fn tail_slots() -> usize {
                 (NH as u32, 1, 1));
             gpu.barrier(cmd);
         } else {
-            l.record_attn(gpu, cmd, acts, 1, q0, n_keys, 0, 1, true);
+            l.record_attn(gpu, cmd, acts, 1, q0, attn_keys, 0, 1, true);
         }
         }
         if !abl(A_POST) { record_post_v(gpu, cmd, l, &vp.dv, acts, 1, &chain.p_add); }

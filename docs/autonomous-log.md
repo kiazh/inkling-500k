@@ -9189,3 +9189,14 @@ move, `v40_pack.py --convert --cap-tag srv30v3`, then the IQ4_XS+V40 10Q A/B (ga
 - **Experiment R1:** port the 66 B/key SRFT container to the 8 global banks only; KV 5.128 -> 2.115 GB, tensor traffic 7.94 -> 4.93 (-38%), weights/kernel/schedule unchanged.
 - **Gate:** term model KV 20.1 -> 8.3 ms, token 63.6 -> 51.8 ms = **19.3 tok/s** (23.5-24.8 good window); pass >= 20 tok/s + 10Q >= 6/10; **falsifier <= 16 tok/s or GB/s -20%** -> their LUT/Block-8 is the term.
 - **Cheap control first:** clamp the KV loop to read 41% of each bank (same 2.42x byte cut, no codec); if it saves ~11.9 ms, time tracks bytes at constant GB/s and R1 is safe. Artifacts: `docs/reference-engine.md`, `scripts/ref_bytes.py`, `scripts/gguf_tensor_census.py`, `results/raw/ref-engine/{bytes.txt,gguf-census.json}`.
+
+## 2026-12-04 - KV clamp control: `INKLING_KV_CLAMP=0.41` global loop bound; 500K gate queued, 17% pre-registered drop [M/A/P]
+
+- Implemented `INKLING_KV_CLAMP=f` in `serve-500k.rs`: global visits only, scores and vsum bound = `floor(f*(q0+1))`; SWA and the KV append unchanged. Same kernels/blocks; answers wrong by design. Compiled.
+- Logical KV at 500K: 8 x 0.641 = **5.126 GB** -> clamp 0.41 = **2.102 GB**; token 8.70 -> **5.68 GB**; 66 B container 7.94 -> **4.93 GB** [A].
+- Dispatch calls unchanged (2,912); the 4 global-attention workgroup grids shrink 59%. The clamp does not change the number of launches.
+- Pre-registered from the phase table: 500K control 56-57 ms / 17.0 tok/s, KV term 16.4 ms; 59% clamp saves ~9.7 ms -> **47.3 ms, ratio 0.83, drop 17%**, below the 30% gate. The gate needs a KV term >=29 ms (>=51% of the token); the table says 29%, so the pre-registered verdict is **KV is not the term; the 66 B container is not worth building** [P/A].
+- 128K: global KV 1.343 GB; clamp saves ~2.5 ms of 59 (4%), not the product lever.
+- The measured control+clamp pair is **queued**: `scripts/post-v40c-queue.ps1` waits for the v40c 500K capture, runs the pending ffnctrl 128K gate, then `scripts/kv-clamp-gate.ps1` under `window-gate` (ADMISSIBLE first). No p50 is claimed until it runs.
+- If the measured drop is >=30%, the phase table is wrong and the container is worth building; if it is ~17%, stop the container. Raw target `results/raw/kv-clamp/kvclamp-summary.json`.
+
