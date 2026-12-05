@@ -1,0 +1,44 @@
+
+slot 05: results\raw\prefill-chain\v3-v3s32-s05.f32 nk 32768 maxk 32768 anchor w1+mu 0.10
+  kv0 3bit  recon 12.999%  cond(A)  9.66
+  kv1 3bit  recon 14.680%  cond(A)  3.74
+  kv2 2bit  recon 27.397%  cond(A)  5.99
+  kv3 3bit  recon 15.877%  cond(A)  2.88
+  kv4 3bit  recon 14.693%  cond(A)  3.44
+  kv5 2bit  recon 28.320%  cond(A)  9.84
+  kv6 2bit  recon 28.941%  cond(A) 12.13
+  kv7 2bit  recon 23.306%  cond(A)  7.32
+  wrote results\raw\v40\ckpt32\kv48-v40-s05.v40  11555008 B = 32768 rows x 320 B + 192 hdr + tables 1073152 B (11.56 MB)
+
+slot 11: results\raw\prefill-chain\v3-v3s32-s11.f32 nk 32768 maxk 32768 anchor per-key LS
+  kv0 3bit  recon 16.559%  cond(A) 62.24
+  kv1 3bit  recon 15.459%  cond(A) 126.22
+  kv2 2bit  recon 28.189%  cond(A) 654.07
+  kv3 3bit  recon 16.831%  cond(A)  3.14
+  kv4 3bit  recon 10.241%  cond(A)  6.51
+  kv5 2bit  recon 30.400%  cond(A) 13.62
+  kv6 2bit  recon 25.891%  cond(A) 458.31
+  kv7 2bit  recon 30.849%  cond(A) 202.82
+  wrote results\raw\v40\ckpt32\kv48-v40-s11.v40  11555008 B = 32768 rows x 320 B + 192 hdr + tables 1073152 B (11.56 MB)
+
+slot 17: results\raw\prefill-chain\v3-v3s32-s17.f32 nk 32768 maxk 32768 anchor per-key LS
+  kv0 3bit  recon 15.790%  cond(A) 332.14
+  kv1 3bit  recon 15.590%  cond(A) 279.11
+  kv2 2bit  recon 27.322%  cond(A) 1853.48
+  kv3 3bit  recon 16.178%  cond(A)  6.02
+  kv4 3bit  recon 16.534%  cond(A)  6.60
+  kv5 2bit  recon 26.192%  cond(A) 92.37
+  kv6 2bit  recon 27.962%  cond(A) 29.57
+  kv7 2bit  recon 19.026%  cond(A) 16.14
+  wrote results\raw\v40\ckpt32\kv48-v40-s17.v40  11555008 B = 32768 rows x 320 B + 192 hdr + tables 1073152 B (11.56 MB)
+
+slot 23: results\raw\prefill-chain\v3-v3s32-s23.f32 nk 32768 maxk 32768 anchor per-key LS
+  kv0 3bit  recon 16.851%  cond(A)  1.47
+  kv1 3bit  recon 15.238%  cond(A)  2.03
+  kv2 2bit  recon 29.600%  cond(A)  1.99
+  kv3 3bit  recon 14.155%  cond(A)  1.83
+  kv4 3bit  recon 13.428%  cond(A)  2.83
+  kv5 2bit  recon 25.022%  cond(A)  2.28
+  kv6 2bit  recon 28.272%  cond(A)  2.07
+  kv7 2bit  recon 25.586%  cond(A)  2.83
+  wrote results\raw\v40\ckpt32\kv48-v40-s23.v40  11555008 B = 32768 rows x 320 B + 192 hdr + tables 1073152 B (11.56 MB)
