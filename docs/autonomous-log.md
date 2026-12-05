@@ -9174,3 +9174,18 @@ move, `v40_pack.py --convert --cap-tag srv30v3`, then the IQ4_XS+V40 10Q A/B (ga
 - The 128K product gate (control/fast + 10Q) is **not measured**: the v40c 500K prefill held the card (chunk 14/61 at 19:26). `scripts/ffnctrl-gate.ps1` is queued behind `scripts/ffnctrl-queue.ps1` under `window-gate`; ADMISSIBLE is printed before any number.
 - No product row is claimed. Next: when the queue finishes, read `results/raw/ffnctrl/ffnctrl-summary.json`; if fast p50 <=36 and QA >=9/10, the row is 128K/9-10/~28-29 tok/s; else group the old GEMMs or accept the speed.
 
+
+## 2026-12-04 (late) - reference engine: stock MLX GEMV + 66 B/key KV; the 80% is our byte count, not their bandwidth [L/M/A/P]
+
+- **Format [L]:** experts NVFP4 g16 4.50 b/w (L0-19) + affine 4 g64 4.50 (L20-23), attention/head/vocab affine 8 g64 8.50, router + loop controllers FP32, no shared expert; 15.10 GiB, 4.915 b/w, 3.4B active; **all GEMV is stock MLX 0.32.4 `quantized_matmul`**.
+- **KV [L]:** **66 B per key per KV head** = 34 B K (32 B codes + 2 B fp16 RMS per 128 coords) + 32 B V (no scale), 2.0625 b/coord, 4 coords/byte, lane l owns coords 4l..4l+3, codebook ±1.5104/±0.4528, 256-entry half4 LUT; K and V differ only by the 2 B scale.
+- **Engine [L]:** MLX 0.32.4 + oMLX; only 4 hand-written kernels (quant, dequant, split-attn, LSE-reduce), 128-thread TG / 4 simdgroups, 8-key block, split-K 64-256 parts, one `mx.eval` per token, **no graph capture, no persistent kernel**; attn kernel 73.4 GB/s.
+- **Schedule [L]:** one cache per visit (48); 40 sliding rings of 1024 = 0.168 GB/token, 8 global = far 66 B + near 1024 bf16 = 2.412 GB/token at 512K; **the 3 loop passes do not share** — 6 of the 8 global banks are the same 2 layers recomputed.
+- **Our weights [M]:** 2.811 GB/token from the exact 48-visit census (experts 0.920, attn 1.244, ctrl 0.400, head 0.246) vs theirs 3.696 [A] -> **we are 1.31x cheaper on weights**; their 4.5-bit experts cost them 0.80 GB more than our 1.79-bit.
+- **Our KV [M]:** 5.128 GB/token (8 banks x 8 heads x 160 B x 500K, 5.0 b/coord) vs theirs 2.412 [A] -> **they are 2.13x cheaper**; tensor traffic 7.94 vs 6.11 GB/token.
+- **The 80% [A]:** it is `13.81 tok/s x 8.70 GB` (**our** bytes) = 120 GB/s = 80.1% of 150; their own bytes give **84.4 GB/s = 56.2%**, and their own best kernel is **73.4 GB/s = 48.9%**. The paper never claims 80% anywhere.
+- **Rates [M/A]:** ours 91.5-166.7 GB/s vs theirs 84.4 -> **we already move 1.0-2.0x more bytes/s**; our KV path 255 GB/s vs their 73.4 (3.5x), our GEMV 141 vs their ~99 (1.4x).
+- **Gap cause [A]:** the 2-3x is exactly peak 315/150 = 2.10x times bytes 8.18/6.11 = 1.34x = **2.81x**; tok/s is a tie (13.81 vs 10.5-19.2); the only real difference is the 66 vs 160 B/key container, which wins bytes and loses rate.
+- **Experiment R1:** port the 66 B/key SRFT container to the 8 global banks only; KV 5.128 -> 2.115 GB, tensor traffic 7.94 -> 4.93 (-38%), weights/kernel/schedule unchanged.
+- **Gate:** term model KV 20.1 -> 8.3 ms, token 63.6 -> 51.8 ms = **19.3 tok/s** (23.5-24.8 good window); pass >= 20 tok/s + 10Q >= 6/10; **falsifier <= 16 tok/s or GB/s -20%** -> their LUT/Block-8 is the term.
+- **Cheap control first:** clamp the KV loop to read 41% of each bank (same 2.42x byte cut, no codec); if it saves ~11.9 ms, time tracks bytes at constant GB/s and R1 is safe. Artifacts: `docs/reference-engine.md`, `scripts/ref_bytes.py`, `scripts/gguf_tensor_census.py`, `results/raw/ref-engine/{bytes.txt,gguf-census.json}`.

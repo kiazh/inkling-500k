@@ -1,0 +1,47 @@
+==============================================================================
+REFERENCE ENGINE AUDIT  arXiv:2611.29092  (Inkling-2-Mini, M6, 512K)
+==============================================================================
+
+[theirs] weights/token  experts 1.720  attn 1.008  head 0.492  ctrl 0.477  => 3.696 GB [A]
+[theirs] KV/token      far 2.210  near 0.034  sliding-ring 0.168  => 2.412 GB [A]
+[theirs] total 6.108 GB/token | 72.4 ms | 84.4 GB/s = 56.2% of 150 [A]
+[theirs] paper's own best kernel: 73.4 GB/s = 48.9% of 150 [L/A]
+[theirs] marginal KV   d(2.215 GB)/d(32.68 ms) = 67.8 GB/s [A]
+
+[ours]   weights/token 2.811 GB [M] = 48-visit census + head 0.246; experts 0.920 [M]
+[ours]   KV/token 5.120 GB = 8 banks x 8 heads x 160 B x 500000 [A]
+[ours]   7.931 GB/token (tensors) | 66 ms | 120.2 GB/s = 38.1% of 315 [A]
+[ours]   7.931 GB/token (tensors) | 95 ms | 83.5 GB/s = 26.5% of 315 [A]
+[ours]   brief cell 8.18 GB / 66-95 ms = 86-124 GB/s = 27-39% [M/A]
+[ours]   charter cell 8.70 GB / 52.2 ms = 166.7 GB/s = 52.9% [M/A]
+[ours]   dispatch 2912 kernels + 1675 barriers = 9.8 ms [M/A]
+
+------------------------------------------------------------------------------
+WHERE 80% COMES FROM
+------------------------------------------------------------------------------
+13.81 tok/s x 8.70 GB (our bytes)      = 120 GB/s = 80% of 150   <- the 80% claim [A]
+13.81 tok/s x 6.108 GB (their bytes) = 84 GB/s = 56% of 150   <- their real rate [A]
+our 8.18 GB / 66..95 ms                = 86..124 GB/s = 27..39% of 315 [A]
+absolute-rate ratio (our best vs theirs) = 1.98x [A]
+byte ratio ours/theirs (8.18/6.108)     = 1.34x [A]
+peak ratio 315/150                      = 2.10x [A]
+product (the whole '2-3x gap')          = 2.81x [A]
+
+------------------------------------------------------------------------------
+EXPERIMENT R1 PREDICTION (container only: 160 -> 66 B/key)
+------------------------------------------------------------------------------
+tensor bytes/token 7.931 -> 4.923 GB (-38%)
+term model: KV 20.1 -> 8.3 ms; token 63.6 -> 51.8 ms = 19.3 tok/s
+            good window 52.2 -> 40.4 ms = 24.8 tok/s
+  reference: 13.81 tok/s. Gate >= 20 tok/s. Falsifier <= 16 tok/s.
+
+------------------------------------------------------------------------------
+PER-TENSOR FORMAT (theirs [L] vs ours [M, GGUF census])
+------------------------------------------------------------------------------
+  8 routed experts, w1+w3+w2 (per visit) NVFP4 g16 4.50 b/w           35.8 MB
+  attention q/k/v/o + rel (per visit)    affine 8-bit g64 8.50 b/w    21.0 MB
+  dense / shared expert                  none (n_shared_experts=0)       none
+  router                                 FP32 32 b/w                  1.18 MB
+  lm head                                affine 8-bit g64 8.50 b/w     492 MB
+  ours: experts IQ2_XXS 2.06 + IQ1_S 1.56 (1.79-2.25 b/w), attn q8_0 8.50,
+        head iq4_xs 4.25, router f32; experts/token 0.920 GB [M]
