@@ -1,0 +1,80 @@
+adapter 0: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 1: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 2: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 3: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 4: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 5: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 6: bus=3 dev=0 fn=0 vendor=0x03ea name=AMD Radeon RX 6700
+adapter 7: bus=0 dev=2 fn=0 vendor=0x1f96 name=Intel(R) UHD Graphics 630
+adapter 8: bus=0 dev=2 fn=0 vendor=0x1f96 name=Intel(R) UHD Graphics 630
+adapter 9: bus=0 dev=2 fn=0 vendor=0x1f96 name=Intel(R) UHD Graphics 630
+t=0 adapter=0 gfx_clk=34MHz mem_clk=182MHz edge_temp=59C gpu_util=5% asic_power=20W pcie_width=16lanes
+t=0 adapter=1 gfx_clk=31MHz mem_clk=182MHz edge_temp=59C gpu_util=5% asic_power=20W pcie_width=16lanes
+t=0 adapter=2 gfx_clk=28MHz mem_clk=182MHz edge_temp=59C gpu_util=4% asic_power=20W pcie_width=16lanes
+t=0 adapter=3 gfx_clk=26MHz mem_clk=182MHz edge_temp=59C gpu_util=4% asic_power=20W pcie_width=16lanes
+t=0 adapter=4 gfx_clk=24MHz mem_clk=182MHz edge_temp=59C gpu_util=3% asic_power=20W pcie_width=16lanes
+t=0 adapter=5 gfx_clk=22MHz mem_clk=182MHz edge_temp=59C gpu_util=3% asic_power=20W pcie_width=16lanes
+t=0 adapter=6 gfx_clk=22MHz mem_clk=182MHz edge_temp=59C gpu_util=3% asic_power=20W pcie_width=16lanes
+t=1 adapter=0 gfx_clk=2380MHz mem_clk=908MHz edge_temp=61C gpu_util=98% asic_power=138W pcie_width=16lanes
+t=1 adapter=1 gfx_clk=2378MHz mem_clk=908MHz edge_temp=61C gpu_util=98% asic_power=138W pcie_width=16lanes
+t=1 adapter=2 gfx_clk=2378MHz mem_clk=908MHz edge_temp=61C gpu_util=98% asic_power=138W pcie_width=16lanes
+t=1 adapter=3 gfx_clk=2378MHz mem_clk=908MHz edge_temp=61C gpu_util=98% asic_power=138W pcie_width=16lanes
+t=1 adapter=4 gfx_clk=2378MHz mem_clk=908MHz edge_temp=61C gpu_util=98% asic_power=138W pcie_width=16lanes
+t=1 adapter=5 gfx_clk=2378MHz mem_clk=908MHz edge_temp=61C gpu_util=99% asic_power=138W pcie_width=16lanes
+t=1 adapter=6 gfx_clk=2378MHz mem_clk=908MHz edge_temp=61C gpu_util=99% asic_power=138W pcie_width=16lanes
+t=2 adapter=0 gfx_clk=919MHz mem_clk=1026MHz edge_temp=59C gpu_util=94% asic_power=27W pcie_width=16lanes
+t=2 adapter=1 gfx_clk=1065MHz mem_clk=1014MHz edge_temp=59C gpu_util=95% asic_power=28W pcie_width=16lanes
+t=2 adapter=2 gfx_clk=1065MHz mem_clk=1014MHz edge_temp=59C gpu_util=95% asic_power=28W pcie_width=16lanes
+t=2 adapter=3 gfx_clk=1209MHz mem_clk=1004MHz edge_temp=59C gpu_util=95% asic_power=30W pcie_width=16lanes
+t=2 adapter=4 gfx_clk=1338MHz mem_clk=994MHz edge_temp=59C gpu_util=96% asic_power=31W pcie_width=16lanes
+t=2 adapter=5 gfx_clk=1338MHz mem_clk=994MHz edge_temp=59C gpu_util=96% asic_power=31W pcie_width=16lanes
+t=2 adapter=6 gfx_clk=1455MHz mem_clk=986MHz edge_temp=59C gpu_util=96% asic_power=32W pcie_width=16lanes
+t=3 adapter=0 gfx_clk=2389MHz mem_clk=908MHz edge_temp=62C gpu_util=99% asic_power=137W pcie_width=16lanes
+t=3 adapter=1 gfx_clk=2389MHz mem_clk=908MHz edge_temp=62C gpu_util=99% asic_power=137W pcie_width=16lanes
+t=3 adapter=2 gfx_clk=2389MHz mem_clk=908MHz edge_temp=62C gpu_util=99% asic_power=137W pcie_width=16lanes
+t=3 adapter=3 gfx_clk=2389MHz mem_clk=908MHz edge_temp=62C gpu_util=99% asic_power=137W pcie_width=16lanes
+t=3 adapter=4 gfx_clk=2394MHz mem_clk=908MHz edge_temp=62C gpu_util=96% asic_power=137W pcie_width=16lanes
+t=3 adapter=5 gfx_clk=2394MHz mem_clk=908MHz edge_temp=62C gpu_util=96% asic_power=137W pcie_width=16lanes
+t=3 adapter=6 gfx_clk=2397MHz mem_clk=908MHz edge_temp=62C gpu_util=96% asic_power=137W pcie_width=16lanes
+t=4 adapter=0 gfx_clk=2215MHz mem_clk=1532MHz edge_temp=60C gpu_util=97% asic_power=49W pcie_width=16lanes
+t=4 adapter=1 gfx_clk=2215MHz mem_clk=1532MHz edge_temp=60C gpu_util=97% asic_power=49W pcie_width=16lanes
+t=4 adapter=2 gfx_clk=2243MHz mem_clk=1514MHz edge_temp=60C gpu_util=97% asic_power=50W pcie_width=16lanes
+t=4 adapter=3 gfx_clk=2243MHz mem_clk=1514MHz edge_temp=60C gpu_util=97% asic_power=50W pcie_width=16lanes
+t=4 adapter=4 gfx_clk=2268MHz mem_clk=1496MHz edge_temp=61C gpu_util=97% asic_power=51W pcie_width=16lanes
+t=4 adapter=5 gfx_clk=2268MHz mem_clk=1496MHz edge_temp=61C gpu_util=97% asic_power=51W pcie_width=16lanes
+t=4 adapter=6 gfx_clk=2291MHz mem_clk=1448MHz edge_temp=61C gpu_util=98% asic_power=53W pcie_width=16lanes
+t=5 adapter=0 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=5 adapter=1 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=5 adapter=2 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=5 adapter=3 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=5 adapter=4 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=5 adapter=5 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=5 adapter=6 gfx_clk=2518MHz mem_clk=182MHz edge_temp=60C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=6 adapter=0 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=6 adapter=1 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=6 adapter=2 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=6 adapter=3 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=6 adapter=4 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=6 adapter=5 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=6 adapter=6 gfx_clk=2534MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=131W pcie_width=16lanes
+t=7 adapter=0 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=7 adapter=1 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=7 adapter=2 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=7 adapter=3 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=7 adapter=4 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=7 adapter=5 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=7 adapter=6 gfx_clk=2518MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=130W pcie_width=16lanes
+t=8 adapter=0 gfx_clk=2533MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=8 adapter=1 gfx_clk=2533MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=8 adapter=2 gfx_clk=2533MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=8 adapter=3 gfx_clk=2533MHz mem_clk=180MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=8 adapter=4 gfx_clk=2533MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=8 adapter=5 gfx_clk=2533MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=8 adapter=6 gfx_clk=2533MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=132W pcie_width=16lanes
+t=9 adapter=0 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=128W pcie_width=16lanes
+t=9 adapter=1 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=128W pcie_width=16lanes
+t=9 adapter=2 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=9 adapter=3 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=9 adapter=4 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=9 adapter=5 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=129W pcie_width=16lanes
+t=9 adapter=6 gfx_clk=2519MHz mem_clk=182MHz edge_temp=61C gpu_util=99% asic_power=129W pcie_width=16lanes

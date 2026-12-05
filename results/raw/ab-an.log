@@ -1,0 +1,46 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 131072, max_keys 131172, decode 32 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 699.87 MB in 1042 calls; device-local 1.49 GB; host-visible 0.27 GB
+  chain ready 1.9 s, allocated 1.76 GB
+  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.07 GB
+  slot cap 256 MB: largest layer block 0.27 GB, 24 pinned experts moved to the host store
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.37 GB, 2 s
+  bank: 8 / 24 layers, host store 0.83 GB, 4 s
+  bank: 12 / 24 layers, host store 1.58 GB, 6 s
+  bank: 16 / 24 layers, host store 2.14 GB, 7 s
+  bank: 20 / 24 layers, host store 3.23 GB, 9 s
+  bank: 24 / 24 layers, host store 4.07 GB, 11 s
+  bank ready: 4.07 GB host store written, 11 s
+  two-pass attention: scores 12.6 MB, blocks 513, chunks 17, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 12.6 s, allocated 10.87 GB
+  residency: h2d total 4187.62 MB in 1338 calls; device-local 6.53 GB; host-visible 4.34 GB; d2h 0.00 MB
+== loading c7 (131072 tokens) ==
+  checkpoint c7: source stride 131072, target stride 131172, n_keys 131072
+  checkpoint c7: 730.31 MB in 1.9 s
+  checkpoint h2d +730.82 MB in 384 calls
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+visit-bench baseline     44.76 ms/token  (0.93 ms/visit)  dispatch 2912.0/tok 60.67/visit  barrier 1719.0/tok 35.81/visit  copy 89.0/tok
+visit-bench copies       42.59 ms/token  (0.89 ms/visit)  dispatch 2884.0/tok 60.08/visit  barrier 1691.0/tok 35.23/visit  copy 89.0/tok
+visit-bench mix          42.44 ms/token  (0.88 ms/visit)  dispatch 2865.0/tok 59.69/visit  barrier 1672.0/tok 34.83/visit  copy 89.0/tok
+visit-bench ctrl         44.61 ms/token  (0.93 ms/visit)  dispatch 2336.0/tok 48.67/visit  barrier 1599.0/tok 33.31/visit  copy 17.0/tok
+visit-bench ffnctrl      34.16 ms/token  (0.71 ms/visit)  dispatch 2720.0/tok 56.67/visit  barrier 1575.0/tok 32.81/visit  copy 89.0/tok
+visit-bench pass0        42.57 ms/token  (0.89 ms/visit)  dispatch 2912.0/tok 60.67/visit  barrier 1719.0/tok 35.81/visit  copy 89.0/tok
+visit-bench norms        45.65 ms/token  (0.95 ms/visit)  dispatch 2776.0/tok 57.83/visit  barrier 1671.0/tok 34.81/visit  copy 89.0/tok
+visit-bench pre          39.54 ms/token  (0.82 ms/visit)  dispatch 2088.0/tok 43.50/visit  barrier 1403.0/tok 29.23/visit  copy 89.0/tok
+visit-bench attn         46.65 ms/token  (0.97 ms/visit)  dispatch 2720.0/tok 56.67/visit  barrier 1527.0/tok 31.81/visit  copy 89.0/tok
+visit-bench post         49.05 ms/token  (1.02 ms/visit)  dispatch 2728.0/tok 56.83/visit  barrier 1527.0/tok 31.81/visit  copy 81.0/tok
+visit-bench ffnmix       57.85 ms/token  (1.21 ms/visit)  dispatch 2672.0/tok 55.67/visit  barrier 1527.0/tok 31.81/visit  copy 89.0/tok
+visit-bench router       44.32 ms/token  (0.92 ms/visit)  dispatch 2768.0/tok 57.67/visit  barrier 1575.0/tok 32.81/visit  copy 89.0/tok
+visit-bench lookup       42.18 ms/token  (0.88 ms/visit)  dispatch 2768.0/tok 57.67/visit  barrier 1623.0/tok 33.81/visit  copy 89.0/tok
+visit-bench gu           41.37 ms/token  (0.86 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1671.0/tok 34.81/visit  copy 89.0/tok
+visit-bench situ         48.03 ms/token  (1.00 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1671.0/tok 34.81/visit  copy 89.0/tok
+visit-bench dn           41.48 ms/token  (0.86 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1671.0/tok 34.81/visit  copy 89.0/tok
+visit-bench wsum         51.17 ms/token  (1.07 ms/visit)  dispatch 2864.0/tok 59.67/visit  barrier 1671.0/tok 34.81/visit  copy 89.0/tok
+visit-bench ffnpost      46.98 ms/token  (0.98 ms/visit)  dispatch 2816.0/tok 58.67/visit  barrier 1623.0/tok 33.81/visit  copy 89.0/tok
+visit-bench hist         50.52 ms/token  (1.05 ms/visit)  dispatch 2672.0/tok 55.67/visit  barrier 1623.0/tok 33.81/visit  copy 89.0/tok

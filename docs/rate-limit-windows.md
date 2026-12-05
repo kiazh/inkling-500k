@@ -216,6 +216,16 @@ Get-Counter '\GPU Process Memory(*)\Shared Usage'
 Use those to prove there is no compute co-tenant and to see whether a buffer is charged
 to local or shared. They cannot tell you the clock.
 
+> **Calibration note, 2026-12-04 [M].** A live ADL read during a 99% / 137 W compute load
+> (the V40 capture) returned `mem_clk=182-184 MHz`, the same value as at idle, and one sample
+> read 1144 MHz (`results/raw/window/adl-live-10s.txt`). Sensor 2 is the correct
+> `PMLOG_CLK_MEMCLK` index, so the reading is real, but it does **not** map 1:1 to the
+> 456/673/1000 DPM table on this board and it does not move between idle and load. Treat it as
+> a secondary number. The primary state probe is the **160 MiB store flush**: 135 GB/s = state 1,
+> 257 = state 2-3, 263-269 = fast [M, `results/raw/ffn-r4/*.log`]. The DPM state in this
+> document is inferred from the **rates**, which is still the right inference; the sensor is not
+> the confirmation it was assumed to be.
+
 ### 4.3 How to force state 3
 
 Cheapest and most reversible first:

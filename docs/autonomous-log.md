@@ -9142,9 +9142,24 @@ failed setup at 9.47 GB (v3 store +0.5 GB over the 8.63 GB prefill), 8192 fits. 
 (~21:45), progress `results/raw/decv/capture-progress.txt`, lock `v40c`. Convert + the
 combined 500K A/B (IQ4_XS + `--v40`, 10Q, gate >=6/10 and <=7.4 GB) are queued for after the
 file lands; no V40 500K number is claimed yet.
-**19:10 update — chunk 0 done [M].** 611 MB slot-5 checkpoint, 48-slot save 14.9 s, ring
+**19:10 update - chunk 0 done [M].** 611 MB slot-5 checkpoint, 48-slot save 14.9 s, ring
 boundary PASS, 32 capture parts on disk. The binary writes to its cwd-relative
 `..\results\raw\prefill-chain`; launched from the repo root, so the artifacts are in
 `C:\Users\kiash\results\raw\prefill-chain` and must be moved after the assemble. Queued:
 move, `v40_pack.py --convert --cap-tag srv30v3`, then the IQ4_XS+V40 10Q A/B (gate >=6/10,
 <=7.4 GB, project 6.90 GB).
+
+## 2026-12-04 - r8: the 4-point gap is NoPE dilution not KV; the 2x window is MCLK; 128K is one fusion from 30 [M/L/A]
+
+- **Q1, measured:** the 1,024-token banded bias is identically zero beyond 1,024, so the 8 global visits are content-only at 500K; top-1 p **3.5%**, top-10 mass 10.4%, **130** effective keys, **42%** top-1 flips under the q4 sigma, and **22/24** losses are same-type entity confusions (Anna->Anna Mikhaylovna, Lise->Mary/Natasha). The publisher's own **MRCR v2 8-needle 256K-512K is 46.4%**; the 1M claim is capacity. KV is exonerated 3 ways (2.06-bit SRFT +0.13 PPL / 3-of-3 passkey 32K; K9/V40 beats q4; offset 0.18-0.41 bits).
+- **Top quality lever, never tried:** R&R retrieval-then-reread into the last 1,024 tokens. External **+16 points** (GPT-4 Turbo/Claude-2.1, <=80K); expected **6 -> 8-9**, cost ~2x decode, zero engine change. This is the cheapest experiment: one CPU retrieval + one GPU QA run on the existing prompt.
+- **Second, never tried:** tau multiplier. The model already has `tau = 1 + 0.1 ln((pos+1)/8192)` (1.0679 @16K, 1.4112 @500K); the NoPE paper's fitted scale is ~4x steeper per doubling (1.2/1.5/1.8 at 2x/4x/8x). Expected **+0-2**; CPU qdump sweep first, one constant after.
+- **Third, never tried:** self-consistency N=5 at T=0.6 (+17.9 GSM8K at 40 samples; 5x cost); if it votes 8/10 the answer is in the distribution. Then DRY (-47% SER@4, 1 d), LoopCD (+0.83/+5.13, 2-3 d), DoLa (+12.9, 2 d); the 60Q position-stratified fixture + binary hash + 3 seeds is a prerequisite for any of them.
+- **Stability control:** 95/66 = **1.44** vs 1000/673 = **1.49**; the ladder is 315.5/200.4/141.7 GB/s. One command: `scripts/window-gate.ps1` (samples ADL, parses the 160 MiB flush, prints ADMISSIBLE/NOT-ADMISSIBLE; self-tested). The ADL `mem_clk` read **182-184 MHz at both idle and 99%/137 W** (`results/raw/window/adl-live-10s.txt`), so it is secondary; the flush (`>=250 GB/s`) is the state.
+- **128K:** largest term is the weight stream (~20/45 ms); largest measured single win is the FFN-control fusion **-10.6 ms** (44.76 -> 34.16 = **29.3 tok/s**, same-window visit-bench), then the 72 B KV repack (-0.5) and the IQ4_XS lane map (-0.7..-5.3) -> **30-34 tok/s at 9/10**. Comparable engines read 4-bit at **407 GB/s** on gfx1030 (llama.cpp); ours is 102.3.
+- **2025-26 external:** Basalt **90.1 tok/s at 131K / 16 GB** (KLD 0.0059, PPL +0.26%, fp8 KV, slabs of 15, elastic KV); Strata **17.8 on the RX 6700 XT**; SRFT **13.81 at 512K / 32 GB** (2.06-bit KV, +0.13 PPL). No 20-30B / 500K / 10-16 GB quality+speed cell exists; our 6/10 + 17 tok/s is at the 10 GB frontier.
+- **Deliverable:** `docs/r8-quality-stability.md` (ranked table, 13 rows, 8 never-tried), `scripts/window-gate.ps1`, `docs/rate-limit-windows.md` calibration note. No GPU was run; the only device access was read-only ADL during the V40 capture.
+- **Next, in order:** (1) R&R gate on the existing 500K prompt, 10Q, 3 seeds; (2) tau CPU sweep on `qdump-500k-fit.bin`, then one GPU QA at the best m; (3) 5-sample self-consistency; (4) ffnctrl fusion + IQ4_XS lane map for the 128K 30+ cell.
+- **Falsifiers:** R&R <8/10 -> the model cannot use adjacent evidence, only tau/loop/weights; tau raises no margin at <=1% post-W_O -> the trained tau is optimal, close the class; 5-sample vote <7/10 -> the answer is not in the distribution, stop selectors.
+- **Raw:** `results/raw/window/{adl-live-10s.txt,adl-live-2026-12-04.txt,selftest3-verdict.json}`, `results/raw/ab-an.log`, `results/raw/ab-iq2.log`; doc `docs/r8-quality-stability.md`.
+
