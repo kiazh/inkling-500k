@@ -2002,9 +2002,12 @@ fn tail_slots() -> usize {
         }
         let tail_slots = tail_slots();
         let tail_bytes: u64 = tail_slots as u64 * per.iter().sum::<u64>();
-        let budget = std::env::var("INKLING_BANK_GB").ok()
-            .and_then(|v| v.parse::<f64>().ok())
-            .map(|g| (g * 1e9) as u64)
+        let budget = std::env::var("INKLING_BANK_MB").ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .map(|mb| mb * 1_000_000)
+            .or_else(|| std::env::var("INKLING_BANK_GB").ok()
+                .and_then(|v| v.parse::<f64>().ok())
+                .map(|g| (g * 1e9) as u64))
             .unwrap_or(BANK_BUDGET);
         let mut pin_budget = budget.saturating_sub(tail_bytes).saturating_sub(4 * 1024 * 1024);
         let mut pin: Vec<Vec<u32>> = vec![Vec::new(); n_layers];

@@ -1,0 +1,12 @@
+2026-12-04T21:59:17.0733354-05:00 bank sweep bank start
+2026-12-04T21:59:24.8824078-05:00 t8_b2048: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit 1
+2026-12-04T21:59:41.6086799-05:00 t8_b3072: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T21:59:57.7560873-05:00 t8_b4096: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:00:13.4549669-05:00 t16_b2048: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:00:28.7345613-05:00 t16_b3072: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:00:43.3347236-05:00 t16_b4096: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:01:00.1224700-05:00 t26_b2048: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:01:12.4390455-05:00 t26_b3072: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit 1
+2026-12-04T22:01:29.6318992-05:00 t26_b4096: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:01:45.6587825-05:00 default: p50 -1 tok/s -1 cold -1 MB/tok hit -1% dispatch -1 barrier -1 exit -1
+2026-12-04T22:01:45.9313870-05:00 bank sweep bank done: best  p50  ratio -1
