@@ -567,7 +567,7 @@ blocked twice over for the same reasons (`srv30` has q4 V only; the post-hoc q4-
 route measured 10.208 joint vs 8.139, §12.4). No 16K or 500K QA delta is claimed.
 
 
-### 13.5 Merge-ready branch, one-command rebuild, and the deferred 500K capture
+### 13.5 Merge-ready branch, one-command rebuild, and the 500K capture (BLOCKED, see §13.6)
 
 **Branch.** `decv-engine` at **`caf4940`** ("v40: dense 40.063 B V container - bit-plane codes,
 b+A z fold in the reduce, append replay encoder"), rebased onto master `ce82607` (the
@@ -694,3 +694,57 @@ The scoped next job is the 5-kernel serve path with an explicit guard: `attn_sco
 `max_abs = 0` on a 16K decode, then 16K QA token-identical, then p50. The V40 half of the
 cell is merge-ready now (`decv-engine` `caf4940`); it lands 120.06 B (7.42 GB token) without
 the repack.
+
+
+### 13.6 The 500K capture is blocked by the capture path, not by the card (2026-12-04)
+
+The §13.5 command cannot produce a 500K `v3-*.f32`. Three code facts, verified from the
+current tree (`rust-engine/src/bin/prefill-chain.rs`), before any GPU slot was taken:
+
+1. **Memory.** `v3cap = NKV * cache_keys * 128 * 4` with `cache_keys = max_keys` for global
+   layers (:1919, :2668). At `--max-keys 500507` that is **2.05 GB per global layer, 8.2 GB
+   for the four (5/11/17/23)** — on top of the measured 8.63 GB 500K prefill device
+   (`docs/prefill-chain.md:41`), i.e. ~16.8 GB on a 10 GB card. The 16K capture fit only
+   because 4 x 67 MB = 0.27 GB.
+2. **Rows saved.** The save writes `nk = if is_swa { maxk } else { chunk.min(maxk) }`
+   (:4887), so at `--chunk 16384` the file is **16,384 keys**, not 499,995 — the header and
+   the converter would see a 16K capture.
+3. **Time.** The real 500K prefill is **31 chunks, 9,103 s = 151.7 min** (measured,
+   `prefill-chain.md:38-41`), not 110 min; the chunk loop and per-chunk checkpoints exist
+   (`:5023`, `--ckpt-every`), so only the capture needs the change.
+
+**Built and running (2026-12-04 19:02, branch `v3stream` 92845f2).** The streaming capture
+is in `prefill-chain.rs` on `v3stream` (from `c9c6611`): `cap_keys = min(chunk, cache_keys)`,
+a capture push with `max_keys = cap_keys, ring = 1` (the ring is required: the non-ring
+append wrote at `key0+t` past a chunk-sized cap and the second chunk duplicated the first),
+per-chunk download+append to `v3-<tag>-sNN-hH.part`, and a final head-major assemble to
+`v3-<tag>-sNN.f32` (nk = max_keys, 512 reserved rows zeroed). The chunk-loop's final
+checkpoint now uses `--ckpt-tag` (was `c{last}`), so it does not overwrite a base tag.
+
+**32K gate (2 chunks) [M].** `v3s32`: 32,768 keys x 8 heads; rows 0..16,383 = chunk 0 and
+16,384.. = chunk 1 with a continuous boundary (no duplicate); q4(capture) vs the
+checkpoint's q4 V per row: h0 14.17% / cos 0.9897, h1 9.66% / 0.9953, h2 10.25% / 0.9947;
+row 16384 matches q4 row 16384 (0.990/0.996/0.997), not row 0. The residual is the q4 grid,
+not the capture. Logs `results/raw/decv/v3stream-32k.log`, `v3stream_check.log`.
+
+**500K run (started, detached) [M].** Tag `srv30v3`, 61 chunks of 8192 (16384 chunks failed
+setup at 9.47 GB: the v3 store adds ~0.5 GB over the 8.63 GB prefill; 8192 fits):
+
+```powershell
+$env:INKLING_V3_STREAM='1'
+rust-engine\target-v3s\...\prefill-chain.exe models\Inkling-2-Mini-UD-IQ2_XXS.gguf `
+  --ids fixtures\prompt-500k.ids --ctx 499995 --chunk 8192 --max-keys 500507 `
+  --visits48 --layers 24 --v3 --ckpt-tag srv30v3 --ckpt-every 1000
+```
+
+Started 19:02, lock owner `v40c` (serve PID), progress `results/raw/decv/capture-progress.txt`,
+raw `capture-500k.out/.err`. ETA **~160 min** (the measured 500K prefill is 151.7 min + the
+capture/assemble ~5 min), i.e. ~21:45. Output: `kv48-srv30v3-s*.bin` (46 slots) and
+`v3-srv30v3-s{05,11,17,23}.f32` (4 x 2.05 GB).
+
+**What this means for the cell.** The V40 500K arm cannot load (`--v40` needs the `.v40`
+sidecars), so the combined cell stays at the measured **8.18 GB/token** (IQ4_XS, 6/10,
+`integrate` 931ec4b). With V40 it would be **6.90 GB** (V 80 -> 40 B over 8 visits) and pass
+the <=7.4 GB gate, but that is [A] until the capture exists. The 16K V40 sign is measured:
+6.402/21.02/39.86 vs the q4 cell 8.121/20.02/40.49 (`decv`, §13.2).
+

@@ -625,3 +625,19 @@ sweep's 102-118 was the regressed default). 500K with the legacy path is
 projected at **~60 ms** [P] (45 + 15.5 ms KV slope); the confirm cell was
 blocked by the `integrate` lock. The 32K/64K legacy cells are projected 46/48
 [P]; only 128K is measured on the fast path.
+
+## 2026-12-04 — V40 at 500K: blocked on the capture path (no `.v40` sidecars for srv30)
+
+The 500K V40 arm is **not measurable today**: the engine's v3 f32 capture is sized
+`NKV x max_keys x 128 x 4` (**8.2 GB** for the four global layers) and saves only
+`chunk` = 16,384 rows (`prefill-chain.rs:1919,4887`). The 500K prefill itself is
+**151.7 min** (31 chunks, measured), so the §13.5 one-shot command was wrong. The fix is a
+streaming capture (cap = chunk, per-chunk append, assemble) plus a 32K validation; after it,
+`v40_pack.py --convert` and the 10Q A/B (`qa-500k-gate.tsv`, gate >=6/10, bytes <=7.4 GB).
+Today's combined cell is the IQ4_XS arm: **6/10**, 95.0 ms, **8.18 GB/token** (`integrate`
+931ec4b). V40 would be **6.90 GB** [A]; the 16K V40 probe is 6.402 vs q4 8.121 [M].
+
+**Update 19:05 — capture running.** The 500K f32 V capture for `srv30v3` started at 19:02
+(streaming, 61 x 8192 chunks, ~160 min ETA; `results/raw/decv/capture-progress.txt`). The
+`.v40` sidecars and the IQ4_XS+V40 500K A/B (gate >=6/10, <=7.4 GB) follow the capture; no
+V40 500K number is claimed yet.

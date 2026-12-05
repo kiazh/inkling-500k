@@ -1,0 +1,8 @@
+capture b'V3F32001' nkv 8 nk 32768 maxk 32768 bytes 134217768
+checkpoint maxk 32768 kv bytes 20971520
+  h0: q4(f32capture) rel 58.80%  cos 0.720995  boundary rel 16380:16380+8 = [ 16.73  16.67  14.44  17.87  94.3   77.53 101.82 110.8 ]
+       row16384: cos to q4 row0 0.989, to q4 row16384 0.547
+  h1: q4(f32capture) rel 74.77%  cos 0.506267  boundary rel 16380:16380+8 = [  9.67  12.4    8.37   9.49 151.64 132.18 146.32 144.79]
+       row16384: cos to q4 row0 -0.010, to q4 row16384 -0.140
+  h2: q4(f32capture) rel 75.73%  cos 0.497024  boundary rel 16380:16380+8 = [ 10.6    8.38   9.2    9.71 142.35 137.89 129.56 139.88]
+       row16384: cos to q4 row0 0.082, to q4 row16384 -0.005

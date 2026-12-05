@@ -9107,3 +9107,38 @@ store, 2.6004 bpw, 2.81073 GB/token).
   `models/inkling-ptqAn.gguf` (`--bench-attn2-early`, both files alternating). Then gate 7:
   re-run q4_K with the q8_0 lane map (102 -> >=200 would move An to the top of its range).
   No `serve-500k` run was launched this round; the host was busy with the CPU Q4_K quantize.
+
+## 2026-12-04 (late) — the 500K V40 capture is blocked in code, not on the card: v3cap 8.2 GB, nk=chunk, 151.7 min prefill
+
+**Labels** [M] measured, [P] projected, [A] arithmetic. No GPU job was started; the card was left
+to `integrate` (combined 500K IQ4_XS **6/10**, token 8.18 GB, `931ec4b`). Artifacts: this section,
+`docs/v40-container.md` §13.6; evidence lines `prefill-chain.rs:1919`, `:2668`, `:4887`, `:5023`.
+
+- **The §13.5 one-shot capture is invalid [M].** (a) `v3cap = NKV*cache_keys*128*4` with
+  `cache_keys = max_keys` = **2.05 GB per global layer, 8.2 GB for 5/11/17/23**, added to the
+  measured 8.63 GB 500K prefill -> ~16.8 GB on the 10 GB card. (b) The save writes
+  `nk = chunk.min(maxk)` = **16,384 keys**, not 499,995. (c) The 500K prefill is **151.7 min**
+  (31 chunks), measured, not 110. The chunk loop and per-chunk checkpoints do exist.
+- **The unblock is a streaming capture [A].** Cap = chunk (67 MB/layer), separate capture push
+  (`v3_capture.comp` uses `p.max_keys` as the ring modulo/stride), per-chunk download+append,
+  assemble to the 40 B-header head-major file with nk = 500,507 (512 reserved rows zeroed).
+  Validate on a 32K two-chunk prefill (rows vs q4 V cos >= 0.999) before the 152-min run.
+- **Combined cell today [M].** IQ4_XS 500K, 10Q: **6/10** vs control 3/10, 95.0 vs 99.5 ms,
+  token **8.18 GB** (`integrate` 931ec4b). `--v40` cannot load (zero `.v40` sidecars). With
+  V40: 8.18 - 1.28 = **6.90 GB** [A], <=7.4 gate, but unmeasured.
+- **16K sign [M].** V40 6.402/21.02/39.86 vs q4 8.121/20.02/40.49 (p99/worst pass the gate;
+  mean +0.22 vs the leak-inflated 6.179). The 500K QA of this cell remains the only open gate.
+- **No revert, nothing shipped [M].** No capture, no sidecars, no QA claim. The card is free of
+  this track; the next action is the streaming patch (or a 32K capture proof), then convert
+  (`v40_pack.py --convert`, per-slot fit; 500K qdump for the anchor) and the 10Q A/B.
+
+**Update 19:05 — streaming capture built and running [M].** The 500K V40 capture is on the
+card: branch `v3stream` `92845f2` adds a chunk-sized f32 V cap (`cap_keys = min(chunk,
+cache_keys)`, capture push `max_keys=cap_keys, ring=1`), per-chunk per-head parts and a final
+assemble. The 32K two-chunk gate passed (32,768 keys, continuous boundary, row 16384 vs q4
+row 16384 cos 0.990/0.996/0.997; residual is the q4 grid). The 500K run started 19:02 with
+`--chunk 8192 --max-keys 500507 --visits48 --layers 24 --v3 --ckpt-tag srv30v3`; 16K chunks
+failed setup at 9.47 GB (v3 store +0.5 GB over the 8.63 GB prefill), 8192 fits. ETA ~160 min
+(~21:45), progress `results/raw/decv/capture-progress.txt`, lock `v40c`. Convert + the
+combined 500K A/B (IQ4_XS + `--v40`, 10Q, gate >=6/10 and <=7.4 GB) are queued for after the
+file lands; no V40 500K number is claimed yet.
