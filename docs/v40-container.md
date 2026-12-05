@@ -739,12 +739,31 @@ rust-engine\target-v3s\...\prefill-chain.exe models\Inkling-2-Mini-UD-IQ2_XXS.gg
 
 Started 19:02, lock owner `v40c` (serve PID), progress `results/raw/decv/capture-progress.txt`,
 raw `capture-500k.out/.err`. ETA **~160 min** (the measured 500K prefill is 151.7 min + the
-capture/assemble ~5 min), i.e. ~21:45. Output: `kv48-srv30v3-s*.bin` (46 slots) and
-`v3-srv30v3-s{05,11,17,23}.f32` (4 x 2.05 GB).
+capture/assemble ~5 min), i.e. ~21:45. Chunk 0 completed in 42.8 s with the 611 MB slot-5
+checkpoint and 32 part files; the 48-slot checkpoint saved in 14.9 s, ring boundary PASS.
+
+**Output path.** The binary writes to the hard-coded `..\results\raw\prefill-chain` relative
+to its cwd; launched from the repo root, so the artifacts land in
+`C:\Users\kiash\results\raw\prefill-chain`. After the assemble: move `kv48-srv30v3-s*.bin`
+and `v3-srv30v3-s{05,11,17,23}.f32` into `results\raw\prefill-chain`, then:
+
+```powershell
+python scripts\v40_pack.py --convert --cap-dir results\raw\prefill-chain `
+  --cap-tag srv30v3 --slots 5,11,17,23 --qslot 5 --out-dir results\raw\v40\ckpt500k
+# hardlink/copy the 46 kv48-srv30v3-s*.bin into ckpt500k, then the 10Q A/B:
+$env:INKLING_IQ4XS_WEIGHTS='1'
+serve-500k.exe models\Inkling-2-Mini-UD-IQ2_XXS.gguf --ckpt-dir results\raw\v40\ckpt500k `
+  --ckpt-tag srv30v3 --ctx 499995 --questions fixtures\qa-500k-gate.tsv --decode 320 `
+  --temp 0.6 --no-repeat-ngram-family 4 --v40 --out results\raw\decv\qa500k\v40-s1.md
+```
+
+Gate: QA >= 6/10 (the same-window IQ4_XS-only arm is 6/10, 8.18 GB, 95.0 ms) and bytes/token
+<= 7.4 GB (V40 projects 6.90 GB); if the QA drops to <=5/10, revert.
 
 **What this means for the cell.** The V40 500K arm cannot load (`--v40` needs the `.v40`
 sidecars), so the combined cell stays at the measured **8.18 GB/token** (IQ4_XS, 6/10,
 `integrate` 931ec4b). With V40 it would be **6.90 GB** (V 80 -> 40 B over 8 visits) and pass
 the <=7.4 GB gate, but that is [A] until the capture exists. The 16K V40 sign is measured:
 6.402/21.02/39.86 vs the q4 cell 8.121/20.02/40.49 (`decv`, §13.2).
+
 

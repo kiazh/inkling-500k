@@ -9142,3 +9142,9 @@ failed setup at 9.47 GB (v3 store +0.5 GB over the 8.63 GB prefill), 8192 fits. 
 (~21:45), progress `results/raw/decv/capture-progress.txt`, lock `v40c`. Convert + the
 combined 500K A/B (IQ4_XS + `--v40`, 10Q, gate >=6/10 and <=7.4 GB) are queued for after the
 file lands; no V40 500K number is claimed yet.
+**19:10 update — chunk 0 done [M].** 611 MB slot-5 checkpoint, 48-slot save 14.9 s, ring
+boundary PASS, 32 capture parts on disk. The binary writes to its cwd-relative
+`..\results\raw\prefill-chain`; launched from the repo root, so the artifacts are in
+`C:\Users\kiash\results\raw\prefill-chain` and must be moved after the assemble. Queued:
+move, `v40_pack.py --convert --cap-tag srv30v3`, then the IQ4_XS+V40 10Q A/B (gate >=6/10,
+<=7.4 GB, project 6.90 GB).
