@@ -1438,3 +1438,55 @@ and (per byte-second) the fastest format on this box; its 139.3 GB/s is a decode
 floor, not a layout one (25-28), and widening the format pays 2-4x more bytes for
 1.4-1.8x more rate. What remains is bytes or a cheaper decode, and neither is a
 format question.
+
+---
+
+## 30. OpenCL spike: loads, no dot extension -- the port is not worth it
+
+One host-side spike (no kernel built, no GPU job of our own: the card was held by
+another agent's 500K prefill throughout). Raw evidence in `docs/runtimes.md`
+"G2a result".
+
+### 30.1 What was measured [M]
+
+| property | value |
+|---|---|
+| load path | `amdocl64.dll` by full path, **no ICD registration needed** |
+| device | **gfx1031**, OpenCL 2.0 AMD-APP 3652.0, OpenCL C 2.0 |
+| memory | 10.0 GB global, 8,690 MB max allocation |
+| **`cl_khr_integer_dot_product`** | **absent** (whole extension list scanned) |
+
+### 30.2 Why that ends the route
+
+The only reason to port was the packed integer dot: 8-32 products per
+instruction instead of ~8 VALU per product. On this stack it is unreachable at
+every layer:
+
+| layer | state |
+|---|---|
+| gfx1031 hardware | has `v_dot8_i32_i4` / `v_dot4_i32_i8` |
+| Vulkan/SPIR-V | no 4-bit dot input format; glslc has no `GL_EXT_shader_integer_dot_product`; `shaderIntegerDotProduct` not enabled in `gpu.rs` (27) |
+| OpenCL 2.0 here | **no `cl_khr_integer_dot_product`** (this section) |
+| HIP | untested; would cost a 45-min install |
+
+Without the dot, an OpenCL 4-bit GEMV is the same shape of work as the Vulkan
+one: per 8 values, `shift + and` per nibble, `cvt` to float, `fma`, plus the
+per-32 scale -- **~40 VALU per 8 values** against IQ2_XXS's ~61 (which already
+includes the grid/sign lookup), at **2.1x the bytes** (4.5 bpw vs 2.125). At best
+that is a wash on instructions and a 2.1x loss on bytes: 139 GB/s today, and no
+arithmetic that suggests more than ~200 even if every instruction vanished
+(the shipped kernel's decode-bound ceiling in a fast session).
+
+### 30.3 Verdict and the one open route
+
+**A port is not worth it.** The 139-196 GB/s floor is the IQ2 decode, the decode
+needs the packed dot to fall, and no runtime on this box exposes the 4-bit form.
+HIP is the only runtime that certainly has the instruction (`v_dot8_i32_i4`), and
+it is a 45-minute install to test a lever whose upper bound is already known: at
+315 GB/s (decode-free) the weight path is 8.9 ms vs 19.8, i.e. -10.9 ms/token
+[P], but that requires the decode to become ~1 instruction per 8 values, which
+HIP would only deliver if the kernel is written in HIP with `__builtin_amdgcn_`
+or `v_dot` intrinsics -- not via OpenCL C.
+
+**Gate: not applicable** -- no kernel was built, no rate is claimed. The spike
+closed the runtime question, which was its purpose.

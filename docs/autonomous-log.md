@@ -9217,3 +9217,18 @@ move, `v40_pack.py --convert --cap-tag srv30v3`, then the IQ4_XS+V40 10Q A/B (ga
 - **Pending [P].** 128K window gate ADMISSIBLE; token ids + `dattn max_abs = 0`; p50 <=
   control; then 500K 10Q >= 6/10 (revert <= 5/10). The card is held by the 500K V40 capture
   (`v40c`, ETA ~21:30), so no test is claimed.
+
+## OpenCL spike: loads without the ICD, but no cl_khr_integer_dot_product -- port closed [M]
+
+Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vulkan/OCL kernel was run.
+
+- **ICD not needed:** `amdocl64.dll` 10.0.3652.0 loaded by full path; `clGetPlatformIDs` -> 1 platform,
+  device **gfx1031**, OpenCL 2.0 AMD-APP 3652.0, OpenCL C 2.0, 10.0 GB, max alloc 8,690 MB [M].
+- **`cl_khr_integer_dot_product`: absent** (full extension list scanned; fp16/subgroups/sharing present).
+- **So the dot is unreachable at every layer:** no SPIR-V 4-bit format, no glslc extension, feature not enabled in
+  gpu.rs (27), and no OpenCL dot extension here. HIP is the only runtime that certainly has it, 45 min to test.
+- **Without the dot** an OpenCL 4-bit GEMV is the same work: ~40 VALU per 8 values (shift/and/cvt/fma + scale)
+  vs IQ2's ~61, at 2.1x the bytes -> a wash on instructions, a loss on bytes.
+- **Port not worth it.** The 139-196 GB/s floor is the decode; only the packed dot moves it.
+- **OpenCL bandwidth not measured** (card busy); it no longer gates anything and can be taken in any idle window
+  with the P/Invoke copy probe.

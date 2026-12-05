@@ -603,3 +603,33 @@ runtime (see `docs/ffn-r4.md` 25).
 Consequence: **G2a (register the staged OpenCL ICD) is deprioritised** -- it
 answers "is Vulkan slow", which is now answered no. It stays the next independent
 runtime check only if a coalesced GEMV still fails to reach 250 under Vulkan.
+
+## G2a result: OpenCL loads without the ICD, and has no integer-dot extension
+
+**No registry work was needed.** The AMD OpenCL runtime can be loaded directly --
+`amdocl64.dll` (10.0.3652.0, DriverStore) by full path, then `clGetPlatformIDs`
+-- so the staged-ICD registration in G2a is unnecessary for a probe. Measured:
+
+| property | value |
+|---|---|
+| platform / device | 1 / **gfx1031** |
+| version | **OpenCL 2.0 AMD-APP (3652.0)**, OpenCL C 2.0 |
+| global memory | 10.0 GB |
+| max allocation | **8,690 MB** |
+| `cl_khr_integer_dot_product` | **absent** |
+| present and relevant | `cl_khr_fp16`, `cl_khr_subgroups`, `cl_khr_byte_addressable_store`, `cl_khr_gl_sharing`, `cl_khr_d3d11_sharing` |
+
+The full extension list was scanned for `dot`/`int8`: nothing. So the OpenCL 2.0
+driver on this box does **not** expose the packed integer dot
+(`v_dot8_i32_i4` / `v_dot4_i32_i8` through `cl_khr_integer_dot_product`), which
+was the only reason to consider the port.
+
+The OpenCL *bandwidth* number was not taken: the card was held by another
+agent's 500K prefill (`gpu.lock` owner `v40c`) for the whole window. It no longer
+gates anything -- see `docs/ffn-r4.md` 30 -- and can be taken in any idle window
+with the P/Invoke probe (copy-buffer, 0.5 and 2 GiB).
+
+**G2a verdict: closed for the dot purpose.** HIP (G1a) remains the only untested
+runtime that certainly has the instruction, and it costs a 45-minute install to
+answer a question that the Vulkan ladder already bounded (315 GB/s decode-free vs
+139 with the IQ2 decode -- the decode, not the runtime, is the term).
