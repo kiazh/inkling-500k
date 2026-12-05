@@ -9200,3 +9200,20 @@ move, `v40_pack.py --convert --cap-tag srv30v3`, then the IQ4_XS+V40 10Q A/B (ga
 - The measured control+clamp pair is **queued**: `scripts/post-v40c-queue.ps1` waits for the v40c 500K capture, runs the pending ffnctrl 128K gate, then `scripts/kv-clamp-gate.ps1` under `window-gate` (ADMISSIBLE first). No p50 is claimed until it runs.
 - If the measured drop is >=30%, the phase table is wrong and the container is worth building; if it is ~17%, stop the container. Raw target `results/raw/kv-clamp/kvclamp-summary.json`.
 
+## 2026-12-04 (evening) — 72 B q4 KV row converted in the engine (`kv72` f5ccae4), tests queued behind the 500K V40 capture
+
+**Labels** [M] measured, [P] projected, [A] arithmetic. Code committed; no GPU test yet.
+
+- **Layout [M].** 18 u32: 4 f16 scales + 4 x 16 B nibbles, same per-value math. Pack/unpack of
+  all **8,008,112 rows** of the real 500K slot (K and V) is **bit-exact: 0 differing bytes**
+  (`scripts/q4_repack72.py`, `results/raw/decv/q4_repack72.log`).
+- **Bytes [A].** K+V 16 B/key/head: **-0.518 GB/token** at 500K (2.18 ms at 237 GB/s), -0.139
+  at 128K, -0.022 at 16K; in the V40 cell (V 40 B) the K-only repack is -0.256 GB.
+- **Engine [M].** Branch `kv72` @ `f5ccae4`: flag-selected `attn_scores72`/`attn_vsum72`/
+  `attn_fused472`, `q4_append_rows72`, `window_copy72`; on-load 80->72 repack in
+  `load_slot_resized` + eight `kv_row()` stride fixes; `INKLING_KV72=1`; the 80 B originals
+  remain the default. Guard refuses `--v3`/`--fast1`/`--sel-gpu`/`--lanes`/`--spec-*`/
+  `--bench-*` (six 80 B-only readers). Prefill untouched (80 B files).
+- **Pending [P].** 128K window gate ADMISSIBLE; token ids + `dattn max_abs = 0`; p50 <=
+  control; then 500K 10Q >= 6/10 (revert <= 5/10). The card is held by the 500K V40 capture
+  (`v40c`, ETA ~21:30), so no test is claimed.

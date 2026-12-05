@@ -824,3 +824,15 @@ built. The 128K c7 10Q QA is 9/10 on the base binary; the fast path's 128K QA is
 re-run. The p50 <=36 / tok/s >=27 gate is **not measured**: the v40c 500K prefill held the
 card; `scripts/ffnctrl-gate.ps1` is queued behind `scripts/ffnctrl-queue.ps1`.
 
+
+## The 72 B q4 KV row in the m=1 path (2026-12-04)
+
+The m=1 token reads 8 global visits x 8 KV heads x (K+V) and 8 B of each 80 B row are
+never read. The repack removes them: K+V 160 -> 144 B/key/head, **-0.512 GB/token** at 500K
+(-0.139 at 128K), **2.18 ms** at the measured 237 GB/s; in the V40 cell (V already 40 B) the
+K-only repack is -0.256 GB. Layout proof: 8,008,112 real rows, 0 differing bytes
+(`docs/k9-apply.md` §10). Engine: branch `kv72` @ `f5ccae4`, `INKLING_KV72=1`, the 80 B path
+unchanged by default; on-load 80->72 repack, flag-selected scores/vsum/fused4/append/window
+readers, the remaining readers guarded. Gate: bit-identical token ids + `dattn max_abs = 0`,
+p50 <= control, then 500K 10Q >= 6/10. **Status: code compiles and is committed; the GPU
+tests are queued behind the 500K V40 capture (v40c).**

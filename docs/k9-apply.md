@@ -274,3 +274,33 @@ already recorded for V (§12.4 of `v40-container.md`); the q4-derived K9 is not 
 **Per-head 97.26 mean (odd):** 5.64 / 13.09 / 7.10 / 16.94 / 8.77 / 7.39 / 10.17 / 5.06.
 The regression is on every head; kv1/kv3 are the worst (13.1/16.9) — the same heads that
 carry the V40 cell's tail.
+
+## 10. The 72 B q4 row: bit-exact layout, engine conversion behind `INKLING_KV72=1` (2026-12-04)
+
+**Layout [M].** The 80 B row is 4 x 5 u32; block b is `w0=[f16 scale|2 B nibbles]`, `w1..w4`
+nibbles, and `w4`'s high 2 B are never read (8 B/row). The 72 B row is 18 u32:
+`u32[0]=f16(s0)|f16(s1)<<16`, `u32[1]=f16(s2)|f16(s3)<<16`, and
+`u32[2+4b..2+4b+3]` = block b's 16 nibble bytes **in the same order**. Address math:
+`base=key*18`; scale b = `k[base+(b>>1)]` half `b&1`; nibble word j of block b =
+`k[base+2+b*4+j]`; the per-value math is unchanged.
+
+**Proof [M].** `scripts/q4_repack72.py` packs/unpacks every row of the real 500K slot
+`kv48-srv30-s05.bin` (K and V, 8 heads): **8,008,112 rows, 0 differing bytes**
+(`results/raw/decv/q4_repack72.log`). Bytes: K+V 16 B/key/head = **0.518 GB/token** at 500K
+(2.18 ms at 237 GB/s), 0.139 at 128K, 0.022 at 16K; in the V40 cell (V already 40 B) the
+K-only repack is **0.256 GB**.
+
+**Engine [M].** Branch `kv72` @ **`f5ccae4`** (from master, builds in 20 s, no errors):
+- converted readers/writers, flag-selected so the 80 B originals remain the default:
+  `attn_scores72`, `attn_vsum72`, `attn_fused472` (two-pass + fused), `q4_append_rows72`
+  (decode append), `window_copy72` (SWA ring);
+- on-load repack in `load_slot_resized` (80 -> 72 per row, pad rows zeroed at 72) and the
+  eight `max_keys` derivations via `kv_row()`; the checkpoint files stay 80 B;
+- guard: `INKLING_KV72=1` refuses `--v3`, `--fast1`, `--sel-gpu`, `--lanes`, `--spec-*`,
+  `--bench-*` (those readers — `scores4`, `vsum4`, `vsum_ones`, `sel`, `fast_smem`,
+  `fast_rows4`, the v3 variants — are still 80 B). The prefill binary is untouched (80 B
+  files; the serve repacks on load).
+
+**Tests queued [P].** The card is held by the 500K V40 capture (`v40c`, ETA ~21:30). Then:
+128K window gate ADMISSIBLE, token ids and `dattn max_abs = 0` vs the 80 B path, bytes
+-0.512 GB, p50 <= control; then the 500K 10Q QA >= 6/10, revert if <= 5/10.
