@@ -50,7 +50,9 @@ function Get-FlushRate([string]$text) {
 $preFlush = $null
 if ($FlushBench -ne '') {
     $bench = if ([IO.Path]::IsPathRooted($FlushBench)) { $FlushBench } else { Join-Path $root $FlushBench }
+    Push-Location (Join-Path $root 'rust-engine')
     $pre = & $bench --wall --series $FlushSeries 2>&1 | Out-String
+    Pop-Location
     $pre | Set-Content (Join-Path $outDir "$Tag-flush-pre.txt")
     $preFlush = Get-FlushRate $pre
 }
@@ -79,7 +81,9 @@ Remove-Job $job -Force -ErrorAction SilentlyContinue
 $postFlush = $null
 if ($FlushBench -ne '') {
     $bench = if ([IO.Path]::IsPathRooted($FlushBench)) { $FlushBench } else { Join-Path $root $FlushBench }
+    Push-Location (Join-Path $root 'rust-engine')
     $post = & $bench --wall --series $FlushSeries 2>&1 | Out-String
+    Pop-Location
     $post | Set-Content (Join-Path $outDir "$Tag-flush-post.txt")
     $postFlush = Get-FlushRate $post
 }

@@ -1,0 +1,38 @@
+2026-12-04T21:53:51.3049664-05:00 kv clamp gate kvclamp start (clamp 0.41, decode 16)
+2026-12-04T21:54:19.1522268-05:00 control: p50 176.4 tok/s 5.574 dispatch 2792 barrier 1555 exit 0 wall 27,796 ms
+2026-12-04T21:54:46.3332650-05:00 clamp: p50 157.4 tok/s 6.25 dispatch 2792 barrier 1555 exit 0 wall 27,161 ms
+{
+  "tag": "kvclamp",
+  "ctx": 499995,
+  "decode": 16,
+  "clamp": 0.41,
+  "control": {
+    "arm": "control",
+    "p50": 176.4,
+    "tok_s": 5.574,
+    "dispatch": 2792,
+    "barrier": 1555,
+    "exit": 0,
+    "wall_ms": 27795.6
+  },
+  "clamped": {
+    "arm": "clamp",
+    "p50": 157.4,
+    "tok_s": 6.25,
+    "dispatch": 2792,
+    "barrier": 1555,
+    "exit": 0,
+    "wall_ms": 27161.1
+  },
+  "ratio": 0.892,
+  "drop": 0.108,
+  "gate": "FAIL",
+  "kv_gb_control": 5.126,
+  "kv_gb_clamp": 2.102,
+  "total_gb_control": 8.7,
+  "total_gb_clamp": 5.676,
+  "container_gb_control_7_94": 7.94,
+  "container_gb_clamp": 4.916,
+  "implied_kv_ms": 32.2
+}
+2026-12-04T21:54:46.3773728-05:00 kv clamp gate kvclamp done: ratio 0.892290249433107 gate FAIL

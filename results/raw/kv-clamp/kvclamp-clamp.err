@@ -1,0 +1,38 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 499995, max_keys 500066, decode 16 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+  chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
+  chain ready 2.4 s, allocated 3.96 GB
+  bank plan: pin 2.53 GB, tail 8 slots/layer 0.47 GB, host store 5.04 GB
+  bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
+  bank: 4 / 24 layers, host store 0.56 GB, 2 s
+  bank: 8 / 24 layers, host store 1.16 GB, 3 s
+  bank: 12 / 24 layers, host store 2.00 GB, 5 s
+  bank: 16 / 24 layers, host store 2.70 GB, 7 s
+  bank: 20 / 24 layers, host store 3.99 GB, 9 s
+  bank: 24 / 24 layers, host store 5.04 GB, 10 s
+  bank ready: 5.04 GB host store written, 10 s
+  two-pass attention: scores 48.0 MB, blocks 1954, chunks 62, v3 false
+  two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
+  dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
+  total setup 12.6 s, allocated 12.05 GB
+  residency: h2d total 3531.93 MB in 1344 calls; device-local 6.75 GB; host-visible 5.30 GB; d2h 0.00 MB
+== loading srv30 (499995 tokens) ==
+  checkpoint srv30: source stride 500507, target stride 500066, n_keys 499995
+  checkpoint srv30: 2621.82 MB in 6.6 s
+  checkpoint h2d +2619.56 MB in 384 calls
+  allocated 12.05 GB total; host store 5.04 GB; device-local ~7.01 GB
+
+== q1/1 q_author: Who wrote War and Peace? (23 tokens, pos 499995) ==
+m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
+  question prefill 23 tok: TTFT 3787 ms, first answer tok 371
+  decode 10/16: 157.4 ms, rec 1.4 ms, 6.29 tok/s mean, cold 121.4 MB/tok
+  decode 15/16: 157.4 ms, rec 1.4 ms, 6.26 tok/s mean, cold 119.0 MB/tok
+  answer 16 tok (15 decode after the first) in 2.40 s = 6.25 tok/s; p50 157 ms p95 160 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 13135 misses 1841 evictions 1649 cold 4736.19 MB (118.40 MB/tok)
+  cache (answer path, 17 forwards): hits 5882 misses 646 evictions 646 cold 1678.62 MB (98.74 MB/tok, hit 90.10%)
+transcript: C:\Users\kiash\inkling-500k\results\raw\kv-clamp\kvclamp-clamp.md
