@@ -84,11 +84,24 @@ the same job finished in **1.6 minutes**.
 
 ## Open — do not treat as settled
 
-1. **Decode at depth 262,144** — running now (`-d 262144`), needed because the QSA indexer
-   scores the whole key set per token and that grows with context.
-2. **Quality of q1_0 on the experts is unmeasured.** 1 bit is aggressive. Coherence spot
-   checks pass (the model reproduces a passage verbatim and explains a Kalman filter
-   sensibly), but that is not a score. The 10-question set in
-   `fixtures/qa-gt16k.json` scored through `scripts/qa-groundtruth.py` is the gate.
+1. **`q1_0` is REJECTED on quality.** Same 16K QA set, same chat template, same questions:
+   the original model scores **9/10**, `q1_0` scores **0/10** — it echoed the question back
+   and produced no answers at all. 50.8 tok/s at 0/10 is not a result, it is a broken model.
+   Artifacts: `results/raw/qwen/qa-orig-chat.tsv` (9/10) and `qa-q1-0-chat.tsv` (0/10),
+   scored by `scripts/qa-groundtruth.py`.
+2. **Decode at depth 262,144** — measured for the original config only; needs repeating on
+   whichever expert quant survives the quality gate.
 3. 500K needs ~6.6 GiB of KV; with 6 GiB of weights that does not fit in 10 GB. 250K is
    the supported window on this card.
+
+## Design constraint this exposed
+
+The card fits ~6.2 GiB of experts at 250K once 1.69 GiB of other weights and ~1.85 GiB of
+q4_0 KV are resident. The original expert stacks are 9.09 GiB, so **fitting them on the GPU
+requires roughly 1.5 bits per weight or fewer** — and that is exactly the range where
+quantization starts destroying this model. The two escape routes are:
+
+- a better 1.5-bit quant (IQ1_S with a proper importance matrix), and
+- a hybrid that keeps the original weights on the GPU layers and only re-quantizes the
+  layers that must stay on the CPU.
+

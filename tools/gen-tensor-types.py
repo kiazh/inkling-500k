@@ -19,15 +19,30 @@ TYPES = {0: "f32", 1: "f16", 2: "q4_0", 3: "q4_1", 6: "q5_0", 7: "q5_1", 8: "q8_
 
 target = sys.argv[1] if len(sys.argv) > 1 else "q2_K"
 out_path = sys.argv[2] if len(sys.argv) > 2 else "tools/qwen4-req.types"
+# --expert-layers N: only the first N layers' expert stacks get the target type;
+# every other tensor (including the remaining experts) is pinned to its current type.
+# Used as a pipeline control: one layer at a high-precision target should not move quality.
+only_layers = None
+if len(sys.argv) > 3:
+    only_layers = int(sys.argv[3])
 
 lines, n_expert, n_keep = [], 0, 0
-for p in sorted(glob.glob(os.path.join(os.path.dirname(__file__), "..", "models", "qwen4", "*.gguf"))):
+all_gguf = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "..", "models", "qwen4", "*.gguf")))
+# Only the original shards. A requantized single-file model in the same directory would
+# otherwise be globbed too and produce doubled rules (1824 instead of 912).
+shards = [p for p in all_gguf if "-of-00002" in os.path.basename(p)]
+if shards:
+    all_gguf = shards
+for p in all_gguf:
     _, ts = m.read_gguf(p)
     for t in ts:
         cur = TYPES.get(t["type"])
         if cur is None:
             raise SystemExit(f"unknown ggml type id {t['type']} on {t['name']}")
         is_expert = "exps" in t["name"] and "shexp" not in t["name"] and t["dims"] and len(t["dims"]) >= 2
+        if is_expert and only_layers is not None:
+            layer = int(t["name"].split(".")[1])
+            is_expert = layer < only_layers
         new = target if is_expert else cur
         if is_expert:
             n_expert += 1

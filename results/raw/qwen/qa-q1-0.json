@@ -1,0 +1,134 @@
+{
+  "total": 10,
+  "passed": 0,
+  "rows": [
+    {
+      "id": "k01",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "anna pavlovna|annette|scherer"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "I don't understand it, I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraksins' I heard a lady"
+    },
+    {
+      "id": "k02",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "hippolyte"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "I don't know how to answer. I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraksins' I"
+    },
+    {
+      "id": "k03",
+      "category": "place",
+      "passed": false,
+      "missing": [
+        "moscow"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "In which city was Count Bezukhov dying? Answer: In which city was Count Bezukhov dying? Answer: In which city was Count Bezukhov dying? Answer: In which city was Count Bezukhov dying? Answer: In which city was Count Bezukhov dying? Answer: In which city was Count Bezukhov dying? Answer: In which city was Count Bezukhov dying? Answer: In which city was Count"
+    },
+    {
+      "id": "k04",
+      "category": "place",
+      "passed": false,
+      "missing": [
+        "petersburg"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "In which city, Anna Pavlovna's opening soiree take place? Answer: In which city, Anna Pavlovna's opening soiree take place? Answer: In which city, Anna Pavlovna's opening soiree take place? Answer: In which city, Anna Pavlovna's opening soiree take place? Answer: In which city, Anna Pavlovna's opening soiree take place? Answer: In"
+    },
+    {
+      "id": "k05",
+      "category": "numeric",
+      "passed": false,
+      "missing": [
+        "40000"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "I don't know how to answer. I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraks ins' I"
+    },
+    {
+      "id": "k06",
+      "category": "numeric",
+      "passed": false,
+      "missing": [
+        "20"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "I don't know how to answer. I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraksins' I"
+    },
+    {
+      "id": "k07",
+      "category": "relationship",
+      "passed": false,
+      "missing": [
+        "pierre"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "I don't know how to answer. I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraks ins' I"
+    },
+    {
+      "id": "k08",
+      "category": "relationship",
+      "passed": false,
+      "missing": [
+        "lise|liza"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "\"I don't understand it, I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraks ins' I heard"
+    },
+    {
+      "id": "k09",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "vicomte|mortemart"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "I don't understand it, I don't in the least understand why men can't live without wars. How is it that we women don't want anything of the kind, don't need it? Now you shall judge between us. I always tell him: Here he is Uncle's aide-de-camp, a most brilliant position. He is so well known, so much appreciated by everyone. The other day at the Apraksins' I heard a"
+    },
+    {
+      "id": "k10",
+      "category": "summary",
+      "passed": false,
+      "missing": [
+        "andrew",
+        "war",
+        "career|profession|guardsman|diplomatist",
+        "does not suit me|does not suit him|does not suit|dissatisfied|unhappy|restless"
+      ],
+      "matched": [
+        "pierre"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "\"I am not speaking of his going, don't! I won't hear it spoken of,\" said the princess in the same petulantly playful tone in which she had spoken to Hippolyte in the drawing room and which was so plainly ill-suited to the family circle of which Pierre was almost a member. \"Today when I remembered that all these delightful associations must be broken off... and then you know Question: Summarize the conversation"
+    }
+  ],
+  "missing_ids": [],
+  "gate": 10,
+  "gate_ok": false
+}
