@@ -1,0 +1,123 @@
+2026-12-07T10:54:11.8624888-05:00 === iq2s_t6_allcpu ===
+2026-12-07T10:54:12.4086846-05:00   parse failed, raw tail:
+2026-12-07T10:54:12.4236501-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:12.4249241-05:00     
+2026-12-07T10:54:12.4259347-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:12.4269335-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:12.4278816-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:12.4288601-05:00     
+2026-12-07T10:54:14.4417171-05:00 === iq2s_t8_allcpu ===
+2026-12-07T10:54:14.7520344-05:00   parse failed, raw tail:
+2026-12-07T10:54:14.7550293-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:14.7560629-05:00     
+2026-12-07T10:54:14.7569397-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:14.7581171-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:14.7590064-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:14.7598240-05:00     
+2026-12-07T10:54:16.7652808-05:00 === iq2s_t12_allcpu ===
+2026-12-07T10:54:17.0785059-05:00   parse failed, raw tail:
+2026-12-07T10:54:17.0795471-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:17.0803034-05:00     
+2026-12-07T10:54:17.0810064-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:17.0816165-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:17.0822512-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:17.0828918-05:00     
+2026-12-07T10:54:19.0908416-05:00 === iq2s_t12_5gpu ===
+2026-12-07T10:54:19.3970615-05:00   parse failed, raw tail:
+2026-12-07T10:54:19.3979661-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:19.3986314-05:00     
+2026-12-07T10:54:19.3993145-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:19.4024947-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:19.4032345-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:19.4038515-05:00     
+2026-12-07T10:54:21.4168396-05:00 === iq2s_t12_10gpu ===
+2026-12-07T10:54:21.7231016-05:00   parse failed, raw tail:
+2026-12-07T10:54:21.7238865-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:21.7244347-05:00     
+2026-12-07T10:54:21.7249868-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:21.7255207-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:21.7260448-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:21.7265715-05:00     
+2026-12-07T10:54:23.7414831-05:00 SWEEP DONE
+2026-12-07T10:54:37.9437356-05:00 === iq2s_t6_allcpu ===
+2026-12-07T10:54:38.2719456-05:00   parse failed, raw tail:
+2026-12-07T10:54:38.2781872-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:38.2792597-05:00     
+2026-12-07T10:54:38.2802596-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:38.2810807-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:38.2820078-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:38.2828260-05:00     
+2026-12-07T10:54:40.2872948-05:00 === iq2s_t8_allcpu ===
+2026-12-07T10:54:40.5975734-05:00   parse failed, raw tail:
+2026-12-07T10:54:40.5997015-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:40.6008065-05:00     
+2026-12-07T10:54:40.6019466-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:40.6029883-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:40.6040086-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:40.6050463-05:00     
+2026-12-07T10:54:42.6146336-05:00 === iq2s_t12_allcpu ===
+2026-12-07T10:54:42.9221887-05:00   parse failed, raw tail:
+2026-12-07T10:54:42.9233823-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:42.9241693-05:00     
+2026-12-07T10:54:42.9249134-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:42.9256542-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:42.9264140-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:42.9271778-05:00     
+2026-12-07T10:54:44.9368097-05:00 === iq2s_t12_5gpu ===
+2026-12-07T10:54:45.2384668-05:00   parse failed, raw tail:
+2026-12-07T10:54:45.2397652-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:45.2405051-05:00     
+2026-12-07T10:54:45.2411596-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:45.2442294-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:45.2449434-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:45.2455479-05:00     
+2026-12-07T10:54:47.2563735-05:00 === iq2s_t12_10gpu ===
+2026-12-07T10:54:47.5591132-05:00   parse failed, raw tail:
+2026-12-07T10:54:47.5599296-05:00       --repack <0|1>                                    (default: 1)
+2026-12-07T10:54:47.5605261-05:00     
+2026-12-07T10:54:47.5610908-05:00     Multiple values can be given for each parameter by separating them with ','
+2026-12-07T10:54:47.5616741-05:00     or by specifying the parameter multiple times. Ranges can be given as
+2026-12-07T10:54:47.5622600-05:00     'first-last' or 'first-last+step' or 'first-last*mult'.
+2026-12-07T10:54:47.5628235-05:00     
+2026-12-07T10:54:49.5643411-05:00 SWEEP DONE
+2026-12-07T10:55:04.7993074-05:00 === iq2s_t6_allcpu ===
+2026-12-07T10:56:25.0258815-05:00   parse failed, raw tail:
+2026-12-07T10:56:25.0371005-05:00         "stddev_ts": 0.791656,
+2026-12-07T10:56:25.0383435-05:00         "samples_ns": [ 5291906100, 4769825000, 4737897800 ],
+2026-12-07T10:56:25.0395557-05:00         "samples_ts": [ 12.0939, 13.4177, 13.5081 ]
+2026-12-07T10:56:25.0404262-05:00       }
+2026-12-07T10:56:25.0412737-05:00     ]
+2026-12-07T10:56:25.0421135-05:00     
+2026-12-07T10:56:27.0614029-05:00 === iq2s_t8_allcpu ===
+2026-12-07T10:57:36.1466767-05:00   parse failed, raw tail:
+2026-12-07T10:57:36.1486001-05:00         "stddev_ts": 0.347109,
+2026-12-07T10:57:36.1495740-05:00         "samples_ns": [ 5156879200, 4924752500, 4912934200 ],
+2026-12-07T10:57:36.1505279-05:00         "samples_ts": [ 12.4106, 12.9956, 13.0268 ]
+2026-12-07T10:57:36.1512680-05:00       }
+2026-12-07T10:57:36.1519908-05:00     ]
+2026-12-07T10:57:36.1526965-05:00     
+2026-12-07T10:57:38.1674137-05:00 === iq2s_t12_allcpu ===
+2026-12-07T10:58:40.4820646-05:00   parse failed, raw tail:
+2026-12-07T10:58:40.4833767-05:00         "stddev_ts": 0.189646,
+2026-12-07T10:58:40.4840760-05:00         "samples_ns": [ 6551461300, 6315417800, 6374291300 ],
+2026-12-07T10:58:40.4847508-05:00         "samples_ts": [ 9.76881, 10.1339, 10.0403 ]
+2026-12-07T10:58:40.4854594-05:00       }
+2026-12-07T10:58:40.4864038-05:00     ]
+2026-12-07T10:58:40.4870979-05:00     
+2026-12-07T10:58:42.4917128-05:00 === iq2s_t12_5gpu ===
+2026-12-07T10:59:05.0853843-05:00   parse failed, raw tail:
+2026-12-07T10:59:05.0869096-05:00         "stddev_ts": 0.043931,
+2026-12-07T10:59:05.0879056-05:00         "samples_ns": [ 5763969800, 5780348700, 5809371300 ],
+2026-12-07T10:59:05.0889181-05:00         "samples_ts": [ 11.1035, 11.072, 11.0167 ]
+2026-12-07T10:59:05.0901243-05:00       }
+2026-12-07T10:59:05.0910651-05:00     ]
+2026-12-07T10:59:05.0920507-05:00     
+2026-12-07T10:59:07.1053869-05:00 === iq2s_t12_10gpu ===
+2026-12-07T10:59:28.9348013-05:00   parse failed, raw tail:
+2026-12-07T10:59:28.9356755-05:00         "stddev_ts": 0.266511,
+2026-12-07T10:59:28.9363680-05:00         "samples_ns": [ 5296069700, 5092594600, 5111252700 ],
+2026-12-07T10:59:28.9369716-05:00         "samples_ts": [ 12.0844, 12.5673, 12.5214 ]
+2026-12-07T10:59:28.9375447-05:00       }
+2026-12-07T10:59:28.9382438-05:00     ]
+2026-12-07T10:59:28.9389736-05:00     
+2026-12-07T10:59:30.9526475-05:00 SWEEP DONE

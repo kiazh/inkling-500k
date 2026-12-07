@@ -1,0 +1,4 @@
+{"wall_s":7.2,"pred_n":32,"free_gb":3.18,"ctx":262144,"pred_ms":3084.9,"pred_tps":10.05,"n":32,"prompt_n":34,"prefill_tps":8.21,"round":1}
+{"wall_s":3.4,"pred_n":32,"free_gb":3.17,"ctx":262144,"pred_ms":2487.2,"pred_tps":12.46,"n":32,"prompt_n":34,"prefill_tps":38.89,"round":2}
+{"wall_s":3.4,"pred_n":32,"free_gb":3.16,"ctx":262144,"pred_ms":2523.5,"pred_tps":12.28,"n":32,"prompt_n":34,"prefill_tps":40.89,"round":3}
+{"wall_s":3.3,"pred_n":32,"free_gb":3.17,"ctx":262144,"pred_ms":2510.8,"pred_tps":12.35,"n":32,"prompt_n":34,"prefill_tps":41.05,"round":4}

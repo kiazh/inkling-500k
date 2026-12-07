@@ -1,0 +1,10 @@
+2026-12-07T10:48:42.2166379-05:00 MODE=probe CTX=262144 TAG=p250k
+2026-12-07T10:48:42.2270383-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf -ngl 99 -ot exps=CPU -ot per_layer_token_embd=CPU --fit off -fa on -ctk q8_0 -ctv q8_0 -np 1 -t 6 -ub 512 -b 2048 --no-warmup --host 127.0.0.1 --port 8099
+2026-12-07T10:48:45.3316217-05:00 free RAM before load: 8.08 GB
+2026-12-07T10:48:45.3619139-05:00 pid=14392 ctx=262144
+2026-12-07T10:49:00.2146652-05:00 LOADED in 14.8s  free RAM 5.8 GB
+2026-12-07T10:49:00.2409316-05:00 server ready
+2026-12-07T10:49:00.2497557-05:00 props.n_ctx=262144
+2026-12-07T10:49:00.2518566-05:00 model=C:\Users\kiash\inkling-500k\models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf
+2026-12-07T10:49:03.7893774-05:00 short gen text:  Paris. The capital of Italy is Rome
+2026-12-07T10:49:03.7949582-05:00 timings: prompt_n=5 prompt_ms=2613.4 pred_n=8 pred_ms=908.9 pred_tps=7.7

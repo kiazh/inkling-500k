@@ -1,0 +1,4 @@
+{"ok":true,"phase":"load","load_s":14.8,"free_ram_gb":5.8,"ctx":262144,"mode":"probe","tag":"p250k"}
+{"ok":true,"phase":"gen","pred_ms":908.9,"pred_tps":7.7,"ctx":262144,"mode":"probe","tag":"p250k"}
+{"mode":"bench","phase":"load","ctx":262144,"free_ram_gb":9.01,"load_s":6.1,"ok":true,"tag":"ctx-ladder"}
+{"mode":"bench","window_req":16384,"ctx":262144,"wall_s":106.2,"error":"An error occurred while sending the request.","ok":false,"tag":"ctx-ladder"}

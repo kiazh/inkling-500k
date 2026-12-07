@@ -1,0 +1,4 @@
+2026-12-07T12:11:23.5752665-05:00 before: TdrDelay= TdrDdiDelay= TdrLevel=
+2026-12-07T12:11:23.5933438-05:00 after: TdrDelay=60 TdrDdiDelay=60
+2026-12-07T12:11:23.6617850-05:00 driver package untouched: 32.0.21045.29003
+2026-12-07T12:11:23.6630021-05:00 DONE (takes effect on next boot / driver restart)

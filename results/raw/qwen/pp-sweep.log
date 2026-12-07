@@ -1,0 +1,18 @@
+2026-12-07T11:50:51.1034714-05:00 === gpu_ub512_fa_q8 ===
+2026-12-07T11:58:29.1432441-05:00   p=2048 n=0  78.9 tok/s
+2026-12-07T11:58:29.1460245-05:00   p=8192 n=0  73.8 tok/s
+2026-12-07T11:58:29.1481249-05:00   p=2048 n=0  178.5 tok/s
+2026-12-07T11:58:29.1499344-05:00   p=8192 n=0  152.2 tok/s
+2026-12-07T11:58:31.1742849-05:00 === gpu_ub2048_fa_q8 ===
+2026-12-07T12:04:10.5804338-05:00   parse fail: Conversion from JSON failed with error: After parsing a value an unexpected character was encountered: g. Path '[1].samples_ts', line 93, position 0.
+2026-12-07T12:04:12.5965450-05:00 === gpu_ub128_fa_q8 ===
+2026-12-07T12:04:53.5239775-05:00   no json
+2026-12-07T12:04:53.5433062-05:00     ggml_vulkan: Found 1 Vulkan devices:
+2026-12-07T12:04:53.5442450-05:00     ggml_vulkan: 0 = AMD Radeon RX 6700 (AMD proprietary driver) | uma: 0 | rebar: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 32768 | int dot: 1 | matrix cores: none
+2026-12-07T12:04:53.5449160-05:00     
+2026-12-07T12:04:53.5455943-05:00 === gpu_ub512_fa_f16kv ===
+2026-12-07T12:09:17.6632790-05:00   no json
+2026-12-07T12:09:17.6658826-05:00     ggml_vulkan: Found 1 Vulkan devices:
+2026-12-07T12:09:17.6666205-05:00     ggml_vulkan: 0 = AMD Radeon RX 6700 (AMD proprietary driver) | uma: 0 | rebar: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 32768 | int dot: 1 | matrix cores: none
+2026-12-07T12:09:17.6672447-05:00     
+2026-12-07T12:09:17.6678602-05:00 === cpu_only_ub512 ===

@@ -1,0 +1,10 @@
+2026-12-07T11:37:57.1106197-05:00 MODE=bench CTX=262144 TAG=ctx-ladder
+2026-12-07T11:37:57.1223717-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf -ngl 99 -ot exps=CPU -ot per_layer_token_embd=CPU --fit off -fa on -ctk q8_0 -ctv q8_0 -np 1 -t 6 -ub 512 -b 2048 --no-warmup --host 127.0.0.1 --port 8099
+2026-12-07T11:38:00.2589948-05:00 free RAM before load: 11.78 GB
+2026-12-07T11:38:00.2772837-05:00 pid=5916 ctx=262144
+2026-12-07T11:38:06.4802936-05:00 LOADED in 6.1s  free RAM 9.01 GB
+2026-12-07T11:38:06.4987247-05:00 server ready
+2026-12-07T11:38:06.5101933-05:00 window request=16384 chars=79048
+2026-12-07T11:39:52.7599335-05:00 window 16384 FAILED after 106.2s: An error occurred while sending the request.
+2026-12-07T11:39:52.7621518-05:00 server exited -> stop
+2026-12-07T11:39:55.7842676-05:00 DONE

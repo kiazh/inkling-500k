@@ -1,0 +1,7 @@
+2026-12-07T10:49:51.4015995-05:00 start ctx=262144
+2026-12-07T10:50:02.7531828-05:00 ready
+2026-12-07T10:50:10.1167974-05:00 round 1  decode=10.05 tok/s  prefill=8.21 tok/s  free=3.18 GB
+2026-12-07T10:50:13.5261954-05:00 round 2  decode=12.46 tok/s  prefill=38.89 tok/s  free=3.17 GB
+2026-12-07T10:50:16.9249138-05:00 round 3  decode=12.28 tok/s  prefill=40.89 tok/s  free=3.16 GB
+2026-12-07T10:50:20.3081418-05:00 round 4  decode=12.35 tok/s  prefill=41.05 tok/s  free=3.17 GB
+2026-12-07T10:50:20.3089699-05:00 DONE

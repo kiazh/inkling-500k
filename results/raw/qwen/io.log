@@ -1,0 +1,15 @@
+2026-12-07T10:51:01.7252246-05:00 === disk ===
+2026-12-07T10:51:04.7756299-05:00 
+FriendlyName           MediaType     GB BusType
+------------           ---------     -- -------
+WDC WD3200BEVT-08A23T1 HDD       298.00 SATA
+WDC WDS100T2B0C-00PXH0 SSD       932.00 NVMe
+
+
+2026-12-07T10:51:16.0212930-05:00 pid=15640 ready
+2026-12-07T10:51:26.4698174-05:00 decoded 48 tok in 4.81 s = 9.78 tok/s
+2026-12-07T10:51:26.4713003-05:00 process read 0 MiB total = 0 MiB/token
+2026-12-07T10:51:26.4725635-05:00 implied disk throughput during decode: 0 MiB/s
+2026-12-07T10:51:26.4733375-05:00 expert-bytes model predicts 277 MiB/token if all experts come from disk
+2026-12-07T10:51:31.0527125-05:00 physical disk read avg over 3s: 3.4 MiB/s
+2026-12-07T10:51:31.0537228-05:00 DONE

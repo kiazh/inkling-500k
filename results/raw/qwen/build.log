@@ -1,0 +1,1432 @@
+[0/2] Re-checking globbed directories...
+[1/780] Creating directories for 'vulkan-shaders-gen'
+[2/780] No download step for 'vulkan-shaders-gen'
+[3/780] No update step for 'vulkan-shaders-gen'
+[4/780] No patch step for 'vulkan-shaders-gen'
+[5/780] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml-alloc.c.obj
+[6/780] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml.cpp.obj
+[7/780] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-threading.cpp.obj
+[8/780] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-opt.cpp.obj
+[9/780] Performing configure step for 'vulkan-shaders-gen'
+-- The C compiler identification is GNU 15.2.0
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/msys64/ucrt64/bin/cc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/msys64/ucrt64/bin/c++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Enabling coopmat glslc support
+-- Enabling coopmat2 glslc support
+-- Enabling dot glslc support
+-- Enabling bfloat16 glslc support
+-- Enabling E4M3 glslc support
+-- Configuring done (3.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: C:/Users/kiash/inkling-500k/build/llama-qwen4/build-vulkan/ggml/src/ggml-vulkan/vulkan-shaders-gen-prefix/src/vulkan-shaders-gen-build
+[10/780] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml.c.obj
+[11/780] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-backend.cpp.obj
+[12/780] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/ggml-backend-meta.cpp.obj
+[13/780] Building C object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.c.obj
+[14/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.cpp.obj
+[15/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/hbm.cpp.obj
+[16/780] Building CXX object ggml/src/CMakeFiles/ggml-base.dir/gguf.cpp.obj
+[17/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/traits.cpp.obj
+[18/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/amx.cpp.obj
+[19/780] Building C object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/quants.c.obj
+[20/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/mmq.cpp.obj
+[21/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled-kernel.cpp.obj
+[22/780] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml-quants.c.obj
+[23/780] Linking CXX static library ggml\src\ggml-base.a
+[24/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/binary-ops.cpp.obj
+[25/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/vec.cpp.obj
+[26/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled.cpp.obj
+[27/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/unary-ops.cpp.obj
+[28/780] Building C object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/x86/quants.c.obj
+[29/780] Building CXX object vendor/hash/CMakeFiles/vendor-hash.dir/hash.cpp.obj
+[30/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/repack.cpp.obj
+[31/780] Building CXX object vendor/hash/CMakeFiles/vendor-hash.dir/sha1/sha1.c.obj
+[32/780] Building C object vendor/hash/CMakeFiles/vendor-hash.dir/sha256/sha256.c.obj
+[33/780] Building C object vendor/hash/CMakeFiles/vendor-hash.dir/xxhash/xxhash.c.obj
+[34/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/x86/repack.cpp.obj
+[35/780] Linking CXX static library vendor\hash\libvendor-hash.a
+[36/780] Building CXX object common/CMakeFiles/llama-common-base.dir/build-info.cpp.obj
+[37/780] Linking CXX static library common\libllama-common-base.a
+[38/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/llamafile/sgemm.cpp.obj
+[39/780] Building RC object CMakeFiles/llama-win-app-manifest-res.dir/win-app-manifest.rc.obj
+[40/780] Building CXX object tools/mtmd/CMakeFiles/llama-llava-cli.dir/deprecation-warning.cpp.obj
+[41/780] Building CXX object tools/mtmd/CMakeFiles/llama-gemma3-cli.dir/deprecation-warning.cpp.obj
+[42/780] Building CXX object tools/mtmd/CMakeFiles/llama-minicpmv-cli.dir/deprecation-warning.cpp.obj
+[43/780] Building CXX object tools/mtmd/CMakeFiles/llama-qwen2vl-cli.dir/deprecation-warning.cpp.obj
+[44/780] Linking CXX executable bin\llama-llava-cli.exe
+[45/780] Linking CXX executable bin\llama-gemma3-cli.exe
+[46/780] Linking CXX executable bin\llama-minicpmv-cli.exe
+[47/780] Linking CXX executable bin\llama-qwen2vl-cli.exe
+[48/780] Performing build step for 'vulkan-shaders-gen'
+[1/2] Building CXX object CMakeFiles/vulkan-shaders-gen.dir/vulkan-shaders-gen.cpp.obj
+C:/Users/kiash/inkling-500k/build/llama-qwen4/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp:25:13: warning: 'NOMINMAX' redefined
+   25 |     #define NOMINMAX
+      |             ^~~~~~~~
+In file included from C:/msys64/ucrt64/include/c++/15.2.0/x86_64-w64-mingw32/bits/c++config.h:727,
+                 from C:/msys64/ucrt64/include/c++/15.2.0/bits/requires_hosted.h:31,
+                 from C:/msys64/ucrt64/include/c++/15.2.0/iostream:40,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp:1:
+
+C:/msys64/ucrt64/include/c++/15.2.0/x86_64-w64-mingw32/bits/os_defines.h:45:9: note: this is the location of the previous definition
+
+   45 | #define NOMINMAX 1
+
+      |         ^~~~~~~~
+
+[2/2] Linking CXX executable vulkan-shaders-gen.exe
+
+[49/780] Performing install step for 'vulkan-shaders-gen'
+-- Installing: C:/Users/kiash/inkling-500k/build/llama-qwen4/build-vulkan/Release/./vulkan-shaders-gen.exe
+[50/780] Completed 'vulkan-shaders-gen'
+[51/780] Generate vulkan shaders header
+[52/780] Generate vulkan shaders for acc.comp
+[53/780] Generate vulkan shaders for add1.comp
+[54/780] Generate vulkan shaders for add.comp
+[55/780] Generate vulkan shaders for add_id.comp
+[56/780] Generate vulkan shaders for arange.comp
+[57/780] Generate vulkan shaders for argmax.comp
+[58/780] Generate vulkan shaders for argsort.comp
+[59/780] Generate vulkan shaders for argsort_large.comp
+[60/780] Generate vulkan shaders for col2im_1d.comp
+[61/780] Generate vulkan shaders for concat.comp
+[62/780] Generate vulkan shaders for concat_transpose.comp
+[63/780] Generate vulkan shaders for contig_copy.comp
+[64/780] Generate vulkan shaders for conv2d_dw.comp
+[65/780] Generate vulkan shaders for conv3d_mm.comp
+[66/780] Generate vulkan shaders for conv2d_mm.comp
+[67/780] Generate vulkan shaders for conv_halo.comp
+[68/780] Generate vulkan shaders for conv_transpose_1d.comp
+[69/780] Generate vulkan shaders for copy.comp
+[70/780] Generate vulkan shaders for copy_from_quant.comp
+[71/780] Generate vulkan shaders for copy_transpose.comp
+[72/780] Generate vulkan shaders for copy_transpose_02.comp
+[73/780] Generate vulkan shaders for count_equal.comp
+[74/780] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ops.cpp.obj
+[75/780] Generate vulkan shaders for count_experts.comp
+[76/780] Generate vulkan shaders for cross_entropy_loss.comp
+[77/780] Generate vulkan shaders for copy_to_quant.comp
+[78/780] Generate vulkan shaders for cross_entropy_loss_back.comp
+[79/780] Generate vulkan shaders for cumsum.comp
+[80/780] Generate vulkan shaders for cumsum_multipass1.comp
+[81/780] Generate vulkan shaders for cumsum_multipass2.comp
+[82/780] Generate vulkan shaders for dequant_f32.comp
+[83/780] Generate vulkan shaders for dequant_f8_e4m3.comp
+[84/780] Generate vulkan shaders for dequant_iq1_m.comp
+[85/780] Generate vulkan shaders for dequant_iq1_s.comp
+[86/780] Generate vulkan shaders for dequant_iq2_s.comp
+[87/780] Generate vulkan shaders for dequant_iq2_xs.comp
+[88/780] Generate vulkan shaders for dequant_iq2_xxs.comp
+[89/780] Generate vulkan shaders for dequant_iq3_s.comp
+[90/780] Generate vulkan shaders for dequant_iq3_xxs.comp
+[91/780] Generate vulkan shaders for dequant_iq4_nl.comp
+[92/780] Generate vulkan shaders for dequant_iq4_xs.comp
+[93/780] Generate vulkan shaders for dequant_mxfp4.comp
+[94/780] Generate vulkan shaders for dequant_nvfp4.comp
+[95/780] Generate vulkan shaders for dequant_q1_0.comp
+[96/780] Generate vulkan shaders for dequant_q2_0.comp
+[97/780] Generate vulkan shaders for dequant_q2_k.comp
+[98/780] Generate vulkan shaders for dequant_q3_k.comp
+[99/780] Generate vulkan shaders for dequant_q4_0.comp
+[100/780] Generate vulkan shaders for dequant_q4_1.comp
+[101/780] Generate vulkan shaders for dequant_q4_k.comp
+[102/780] Generate vulkan shaders for dequant_q5_0.comp
+[103/780] Generate vulkan shaders for dequant_q5_1.comp
+[104/780] Generate vulkan shaders for dequant_q5_k.comp
+[105/780] Generate vulkan shaders for dequant_q6_k.comp
+[106/780] Generate vulkan shaders for dequant_q8_0.comp
+[107/780] Generate vulkan shaders for dequant_tq1_0.comp
+[108/780] Generate vulkan shaders for dequant_tq2_0.comp
+[109/780] Generate vulkan shaders for diag.comp
+[110/780] Generate vulkan shaders for dsv4_hc_comb.comp
+[111/780] Generate vulkan shaders for div.comp
+[112/780] Generate vulkan shaders for dsv4_hc_pre.comp
+[113/780] Generate vulkan shaders for dsv4_hc_post.comp
+[114/780] Generate vulkan shaders for fill.comp
+[115/780] Generate vulkan shaders for flash_attn_cm1.comp
+[116/780] Generate vulkan shaders for flash_attn_cm1_flip.comp
+[117/780] Generate vulkan shaders for flash_attn.comp
+[118/780] Generate vulkan shaders for flash_attn_cm2.comp
+[119/780] Generate vulkan shaders for flash_attn_decode_phase_1.comp
+[120/780] Generate vulkan shaders for flash_attn_decode_phase_2.comp
+[121/780] Generate vulkan shaders for flash_attn_kv_rows_copy.comp
+[122/780] Generate vulkan shaders for flash_attn_mask_opt.comp
+[123/780] Generate vulkan shaders for flash_attn_prefill.comp
+[124/780] Generate vulkan shaders for flash_attn_sparse_compact.comp
+[125/780] Generate vulkan shaders for flash_attn_split_k_reduce.comp
+[126/780] Generate vulkan shaders for gated_delta_net_cm.comp
+CMake Warning:
+  Expected depfile does not exist.
+
+    C:/Users/kiash/inkling-500k/build/llama-qwen4/build-vulkan/ggml/src/ggml-vulkan/gated_delta_net_cm.comp.cpp.d
+
+
+[127/780] Generate vulkan shaders for fwht.comp
+[128/780] Generate vulkan shaders for gated_delta_net.comp
+[129/780] Generate vulkan shaders for geglu.comp
+[130/780] Generate vulkan shaders for gated_delta_net_cm2.comp
+[131/780] Generate vulkan shaders for geglu_erf.comp
+[132/780] Generate vulkan shaders for geglu_quick.comp
+[133/780] Generate vulkan shaders for get_rows_back.comp
+[134/780] Generate vulkan shaders for get_rows.comp
+[135/780] Generate vulkan shaders for gla.comp
+[136/780] Generate vulkan shaders for group_norm.comp
+[137/780] Generate vulkan shaders for im2col.comp
+[138/780] Generate vulkan shaders for get_rows_quant.comp
+[139/780] Generate vulkan shaders for l2_norm.comp
+[140/780] Generate vulkan shaders for im2col_3d.comp
+[141/780] Generate vulkan shaders for log.comp
+[142/780] Generate vulkan shaders for lightning_indexer.comp
+[143/780] Generate vulkan shaders for mul.comp
+[144/780] Generate vulkan shaders for mul_mat_scale.comp
+[145/780] Generate vulkan shaders for mul_mat_split_k_reduce.comp
+[146/780] Generate vulkan shaders for mul_mat_stream_k_fixup.comp
+[147/780] Generate vulkan shaders for mul_mat_vec_iq1_m.comp
+[148/780] Generate vulkan shaders for mul_mat_vec_iq1_s.comp
+[149/780] Generate vulkan shaders for mul_mat_vec_iq2_s.comp
+[150/780] Generate vulkan shaders for mul_mat_vec_iq2_xs.comp
+[151/780] Generate vulkan shaders for mul_mat_vec_iq3_s.comp
+[152/780] Generate vulkan shaders for mul_mat_vec_iq2_xxs.comp
+[153/780] Generate vulkan shaders for mul_mat_vec_iq3_xxs.comp
+[154/780] Generate vulkan shaders for mul_mat_vec_nc.comp
+[155/780] Generate vulkan shaders for mul_mat_vec_p021.comp
+[156/780] Generate vulkan shaders for mul_mat_vec_iq4_xs.comp
+[157/780] Generate vulkan shaders for mul_mat_vec_q2_k.comp
+[158/780] Generate vulkan shaders for mul_mat_vec_q4_k.comp
+[159/780] Generate vulkan shaders for mul_mat_vec_q3_k.comp
+[160/780] Generate vulkan shaders for mul_mat_vec_q5_k.comp
+[161/780] Generate vulkan shaders for mul_mat_vec.comp
+[162/780] Generate vulkan shaders for mul_mat_vec_q6_k.comp
+[163/780] Generate vulkan shaders for mul_mat_vec_tq1_0.comp
+[164/780] Generate vulkan shaders for mul_mat_vec_tq2_0.comp
+[165/780] Generate vulkan shaders for mul_mm_cm2.comp
+[166/780] Building CXX object vendor/cpp-httplib/CMakeFiles/cpp-httplib.dir/httplib.cpp.obj
+[167/780] Generate vulkan shaders for mul_mat_vecq.comp
+[168/780] Generate vulkan shaders for multi_add.comp
+[169/780] Generate vulkan shaders for mul_mmq.comp
+[170/780] Generate vulkan shaders for norm.comp
+[171/780] Generate vulkan shaders for mul_mmq_cm1.comp
+[172/780] Generate vulkan shaders for opt_step_sgd.comp
+[173/780] Generate vulkan shaders for opt_step_adamw.comp
+[174/780] Generate vulkan shaders for out_prod.comp
+[175/780] Generate vulkan shaders for pad.comp
+[176/780] Generate vulkan shaders for pad_reflect_1d.comp
+[177/780] Generate vulkan shaders for pool1d.comp
+[178/780] Generate vulkan shaders for pool2d.comp
+[179/780] Generate vulkan shaders for reglu.comp
+[180/780] Generate vulkan shaders for quantize_q8_1.comp
+[181/780] Generate vulkan shaders for repeat.comp
+[182/780] Generate vulkan shaders for repeat_back.comp
+[183/780] Generate vulkan shaders for rms_norm_partials.comp
+[184/780] Generate vulkan shaders for rms_norm_back.comp
+[185/780] Generate vulkan shaders for roll.comp
+[186/780] Generate vulkan shaders for rms_norm.comp
+[187/780] Generate vulkan shaders for rope_multi.comp
+[188/780] Generate vulkan shaders for rope_neox.comp
+[189/780] Generate vulkan shaders for rope_norm.comp
+[190/780] Generate vulkan shaders for silu_back.comp
+[191/780] Generate vulkan shaders for rope_vision.comp
+[192/780] Generate vulkan shaders for scale.comp
+[193/780] Provisioning UI assets
+-- UI: downloading from b12991: https://huggingface.co/buckets/ggml-org/llama-ui/resolve/b12991/dist.tar.gz
+-- UI: archive verified and extracted
+-- UI: HF download succeeded, stamp updated (ggml-org/llama-ui|b12991, resolved: b12991)
+-- UI: gzip compression applied (C:/Users/kiash/inkling-500k/build/llama-qwen4/build-vulkan/ui/apps/chat/ui-gzip/_gzip)
+-- UI: embedded 294 assets
+[194/780] Generate vulkan shaders for sleep.comp
+[195/780] Generate vulkan shaders for soft_max_back.comp
+[196/780] Generate vulkan shaders for snake.comp
+[197/780] Generate vulkan shaders for soft_max_large1.comp
+[198/780] Generate vulkan shaders for soft_max.comp
+[199/780] Generate vulkan shaders for soft_max_large2.comp
+[200/780] Generate vulkan shaders for soft_max_large3.comp
+[201/780] Generate vulkan shaders for soft_max_short.comp
+[202/780] Generate vulkan shaders for ssm_conv.comp
+[203/780] Generate vulkan shaders for solve_tri.comp
+[204/780] Generate vulkan shaders for ssm_scan_cm2.comp
+[205/780] Generate vulkan shaders for ssm_scan_prefill.comp
+[206/780] Generate vulkan shaders for ssm_scan.comp
+[207/780] Generate vulkan shaders for sum_rows.comp
+[208/780] Generate vulkan shaders for sub.comp
+[209/780] Generate vulkan shaders for swiglu.comp
+[210/780] Generate vulkan shaders for swiglu_clamp.comp
+[211/780] Generate vulkan shaders for sum_rows_short.comp
+[212/780] Generate vulkan shaders for timestep_embedding.comp
+[213/780] Generate vulkan shaders for swiglu_oai.comp
+[214/780] Generate vulkan shaders for top_k_mask.comp
+[215/780] Generate vulkan shaders for topk_argsort.comp
+[216/780] Generate vulkan shaders for topk_nary_search.comp
+[217/780] Generate vulkan shaders for topk_moe.comp
+[218/780] Generate vulkan shaders for topk_radix_select.comp
+[219/780] Generate vulkan shaders for tri.comp
+[220/780] Generate vulkan shaders for upscale.comp
+[221/780] Generate vulkan shaders for wkv6.comp
+[222/780] Generate vulkan shaders for wkv7.comp
+[223/780] Linking CXX static library ggml\src\ggml-cpu.a
+[224/780] Linking CXX static library vendor\cpp-httplib\libcpp-httplib.a
+[225/780] Generate vulkan shaders for unary.comp
+[226/780] Building CXX object ui/apps/chat/CMakeFiles/llama-ui.dir/ui.cpp.obj
+[227/780] Linking CXX static library ui\apps\chat\libllama-ui.a
+[228/780] Generate vulkan shaders for mul_mm.comp
+[229/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/acc.comp.cpp.obj
+[230/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/add.comp.cpp.obj
+[231/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/add1.comp.cpp.obj
+[232/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/add_id.comp.cpp.obj
+[233/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/arange.comp.cpp.obj
+[234/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/argmax.comp.cpp.obj
+[235/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/argsort.comp.cpp.obj
+[236/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/argsort_large.comp.cpp.obj
+[237/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/col2im_1d.comp.cpp.obj
+[238/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/concat.comp.cpp.obj
+[239/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/concat_transpose.comp.cpp.obj
+[240/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/contig_copy.comp.cpp.obj
+[241/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/conv2d_dw.comp.cpp.obj
+[242/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/conv2d_mm.comp.cpp.obj
+[243/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/conv3d_mm.comp.cpp.obj
+[244/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/conv_halo.comp.cpp.obj
+[245/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/conv_transpose_1d.comp.cpp.obj
+[246/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/copy.comp.cpp.obj
+[247/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/copy_from_quant.comp.cpp.obj
+[248/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/copy_transpose.comp.cpp.obj
+[249/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/copy_transpose_02.comp.cpp.obj
+[250/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/count_equal.comp.cpp.obj
+[251/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/copy_to_quant.comp.cpp.obj
+[252/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/count_experts.comp.cpp.obj
+[253/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/cross_entropy_loss.comp.cpp.obj
+[254/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/cross_entropy_loss_back.comp.cpp.obj
+[255/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/cumsum.comp.cpp.obj
+[256/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/cumsum_multipass1.comp.cpp.obj
+[257/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/cumsum_multipass2.comp.cpp.obj
+[258/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_f32.comp.cpp.obj
+[259/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_f8_e4m3.comp.cpp.obj
+[260/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq1_m.comp.cpp.obj
+[261/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq1_s.comp.cpp.obj
+[262/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq2_s.comp.cpp.obj
+[263/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq2_xs.comp.cpp.obj
+[264/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq2_xxs.comp.cpp.obj
+[265/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq3_s.comp.cpp.obj
+[266/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq3_xxs.comp.cpp.obj
+[267/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq4_nl.comp.cpp.obj
+[268/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_iq4_xs.comp.cpp.obj
+[269/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_mxfp4.comp.cpp.obj
+[270/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_nvfp4.comp.cpp.obj
+[271/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q1_0.comp.cpp.obj
+[272/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q2_0.comp.cpp.obj
+[273/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q2_k.comp.cpp.obj
+[274/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q3_k.comp.cpp.obj
+[275/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q4_0.comp.cpp.obj
+[276/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q4_1.comp.cpp.obj
+[277/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q4_k.comp.cpp.obj
+[278/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q5_0.comp.cpp.obj
+[279/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q5_1.comp.cpp.obj
+[280/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q5_k.comp.cpp.obj
+[281/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q6_k.comp.cpp.obj
+[282/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_q8_0.comp.cpp.obj
+[283/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_tq1_0.comp.cpp.obj
+[284/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dequant_tq2_0.comp.cpp.obj
+[285/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/diag.comp.cpp.obj
+[286/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/div.comp.cpp.obj
+[287/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dsv4_hc_comb.comp.cpp.obj
+[288/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dsv4_hc_post.comp.cpp.obj
+[289/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/dsv4_hc_pre.comp.cpp.obj
+[290/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/fill.comp.cpp.obj
+[291/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_cm1.comp.cpp.obj
+[292/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn.comp.cpp.obj
+[293/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_cm1_flip.comp.cpp.obj
+[294/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_decode_phase_1.comp.cpp.obj
+[295/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_cm2.comp.cpp.obj
+[296/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_decode_phase_2.comp.cpp.obj
+[297/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_kv_rows_copy.comp.cpp.obj
+[298/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_mask_opt.comp.cpp.obj
+[299/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_prefill.comp.cpp.obj
+[300/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_sparse_compact.comp.cpp.obj
+[301/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/flash_attn_split_k_reduce.comp.cpp.obj
+[302/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/fwht.comp.cpp.obj
+[303/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/gated_delta_net.comp.cpp.obj
+[304/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/gated_delta_net_cm.comp.cpp.obj
+[305/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/gated_delta_net_cm2.comp.cpp.obj
+[306/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/geglu.comp.cpp.obj
+[307/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/geglu_erf.comp.cpp.obj
+[308/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/geglu_quick.comp.cpp.obj
+[309/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/get_rows.comp.cpp.obj
+[310/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/get_rows_back.comp.cpp.obj
+[311/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/gla.comp.cpp.obj
+[312/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/get_rows_quant.comp.cpp.obj
+[313/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/group_norm.comp.cpp.obj
+[314/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/im2col.comp.cpp.obj
+[315/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/im2col_3d.comp.cpp.obj
+[316/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/l2_norm.comp.cpp.obj
+[317/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ggml-vulkan-comm.cpp.obj
+[318/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/lightning_indexer.comp.cpp.obj
+[319/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/log.comp.cpp.obj
+[320/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul.comp.cpp.obj
+[321/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_scale.comp.cpp.obj
+[322/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_split_k_reduce.comp.cpp.obj
+[323/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_stream_k_fixup.comp.cpp.obj
+[324/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ggml-vulkan-debug.cpp.obj
+[325/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq1_m.comp.cpp.obj
+[326/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq1_s.comp.cpp.obj
+[327/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq2_s.comp.cpp.obj
+[328/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq2_xxs.comp.cpp.obj
+[329/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq2_xs.comp.cpp.obj
+[330/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq3_s.comp.cpp.obj
+[331/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq3_xxs.comp.cpp.obj
+[332/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_iq4_xs.comp.cpp.obj
+[333/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_nc.comp.cpp.obj
+[334/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_p021.comp.cpp.obj
+[335/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_q2_k.comp.cpp.obj
+[336/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_q4_k.comp.cpp.obj
+[337/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_q3_k.comp.cpp.obj
+[338/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_q5_k.comp.cpp.obj
+[339/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_q6_k.comp.cpp.obj
+[340/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_tq1_0.comp.cpp.obj
+[341/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec_tq2_0.comp.cpp.obj
+[342/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vec.comp.cpp.obj
+[343/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mm_cm2.comp.cpp.obj
+[344/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mmq.comp.cpp.obj
+[345/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mmq_cm1.comp.cpp.obj
+[346/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/multi_add.comp.cpp.obj
+[347/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/norm.comp.cpp.obj
+[348/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/opt_step_adamw.comp.cpp.obj
+[349/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/opt_step_sgd.comp.cpp.obj
+[350/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/out_prod.comp.cpp.obj
+[351/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/pad.comp.cpp.obj
+[352/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/pad_reflect_1d.comp.cpp.obj
+[353/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mat_vecq.comp.cpp.obj
+[354/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/pool1d.comp.cpp.obj
+[355/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/pool2d.comp.cpp.obj
+[356/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/quantize_q8_1.comp.cpp.obj
+[357/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ggml-vulkan-buffers.cpp.obj
+[358/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/reglu.comp.cpp.obj
+[359/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/repeat.comp.cpp.obj
+[360/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/repeat_back.comp.cpp.obj
+[361/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rms_norm_back.comp.cpp.obj
+[362/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rms_norm_partials.comp.cpp.obj
+[363/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/roll.comp.cpp.obj
+[364/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rope_multi.comp.cpp.obj
+[365/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rope_neox.comp.cpp.obj
+[366/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rope_norm.comp.cpp.obj
+[367/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rms_norm.comp.cpp.obj
+[368/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/rope_vision.comp.cpp.obj
+[369/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/scale.comp.cpp.obj
+[370/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/silu_back.comp.cpp.obj
+[371/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/sleep.comp.cpp.obj
+[372/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/snake.comp.cpp.obj
+[373/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/soft_max_back.comp.cpp.obj
+[374/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/soft_max.comp.cpp.obj
+[375/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/soft_max_large1.comp.cpp.obj
+[376/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/soft_max_large2.comp.cpp.obj
+[377/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/soft_max_large3.comp.cpp.obj
+[378/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/soft_max_short.comp.cpp.obj
+[379/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/solve_tri.comp.cpp.obj
+[380/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ssm_conv.comp.cpp.obj
+[381/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ssm_scan.comp.cpp.obj
+[382/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ssm_scan_cm2.comp.cpp.obj
+[383/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ssm_scan_prefill.comp.cpp.obj
+[384/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/sub.comp.cpp.obj
+[385/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/sum_rows.comp.cpp.obj
+[386/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/sum_rows_short.comp.cpp.obj
+[387/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/swiglu.comp.cpp.obj
+[388/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/swiglu_clamp.comp.cpp.obj
+[389/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/swiglu_oai.comp.cpp.obj
+[390/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/timestep_embedding.comp.cpp.obj
+[391/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/top_k_mask.comp.cpp.obj
+[392/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/topk_argsort.comp.cpp.obj
+[393/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/topk_moe.comp.cpp.obj
+[394/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/topk_nary_search.comp.cpp.obj
+[395/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/topk_radix_select.comp.cpp.obj
+[396/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/tri.comp.cpp.obj
+[397/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/upscale.comp.cpp.obj
+[398/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/wkv6.comp.cpp.obj
+[399/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/wkv7.comp.cpp.obj
+[400/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/unary.comp.cpp.obj
+[401/780] Building CXX object ggml/src/CMakeFiles/ggml.dir/ggml-backend-dl.cpp.obj
+[402/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/mul_mm.comp.cpp.obj
+[403/780] Building CXX object ggml/src/CMakeFiles/ggml.dir/ggml-backend-reg.cpp.obj
+[404/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_11_cxx.cxx.obj
+[405/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_10_cxx.cxx.obj
+[406/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_8_cxx.cxx.obj
+[407/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_9_cxx.cxx.obj
+[408/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_7_cxx.cxx.obj
+[409/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_6_cxx.cxx.obj
+[410/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_5_cxx.cxx.obj
+[411/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_4_cxx.cxx.obj
+[412/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_3_cxx.cxx.obj
+[413/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_2_cxx.cxx.obj
+[414/780] Building CXX object src/CMakeFiles/llama.dir/llama.cpp.obj
+[415/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_0_cxx.cxx.obj
+[416/780] Building CXX object src/CMakeFiles/llama.dir/llama-arch.cpp.obj
+[417/780] Building CXX object src/CMakeFiles/llama.dir/llama-adapter.cpp.obj
+[418/780] Building CXX object src/CMakeFiles/llama.dir/llama-cparams.cpp.obj
+[419/780] Building CXX object src/CMakeFiles/llama.dir/Unity/unity_1_cxx.cxx.obj
+[420/780] Building CXX object src/CMakeFiles/llama.dir/llama-chat.cpp.obj
+[421/780] Building CXX object src/CMakeFiles/llama.dir/llama-batch.cpp.obj
+[422/780] Building CXX object src/CMakeFiles/llama.dir/llama-hparams.cpp.obj
+[423/780] Building CXX object src/CMakeFiles/llama.dir/llama-io.cpp.obj
+[424/780] Building CXX object src/CMakeFiles/llama.dir/llama-impl.cpp.obj
+[425/780] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-iswa.cpp.obj
+[426/780] Building CXX object src/CMakeFiles/llama.dir/llama-context.cpp.obj
+[427/780] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-dsa.cpp.obj
+[428/780] Building CXX object src/CMakeFiles/llama.dir/llama-grammar.cpp.obj
+[429/780] Building CXX object src/CMakeFiles/llama.dir/llama-graph.cpp.obj
+[430/780] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-dsa-iswa.cpp.obj
+[431/780] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-msa.cpp.obj
+[432/780] Building CXX object src/CMakeFiles/llama.dir/llama-memory.cpp.obj
+[433/780] Building CXX object src/CMakeFiles/llama.dir/llama-memory-hybrid.cpp.obj
+[434/780] Building CXX object src/CMakeFiles/llama.dir/llama-memory-hybrid-iswa.cpp.obj
+[435/780] Building CXX object src/CMakeFiles/llama.dir/llama-moe-cache.cpp.obj
+[436/780] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache.cpp.obj
+[437/780] Building CXX object src/CMakeFiles/llama.dir/llama-kv-cache-dsv4.cpp.obj
+[438/780] Building CXX object src/CMakeFiles/llama.dir/llama-memory-recurrent.cpp.obj
+[439/780] Building CXX object src/CMakeFiles/llama.dir/llama-mmap.cpp.obj
+[440/780] Building CXX object src/CMakeFiles/llama.dir/llama-memory-hybrid-idx.cpp.obj
+[441/780] Building CXX object src/CMakeFiles/llama.dir/llama-model-saver.cpp.obj
+[442/780] Building CXX object src/CMakeFiles/llama.dir/llama-sampler.cpp.obj
+[443/780] Building CXX object src/CMakeFiles/llama.dir/unicode-data.cpp.obj
+[444/780] Building CXX object src/CMakeFiles/llama.dir/llama-model-loader.cpp.obj
+[445/780] Building CXX object src/CMakeFiles/llama.dir/llama-vocab.cpp.obj
+[446/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/parsers.cpp.obj
+[447/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/apertus.cpp.obj
+[448/780] Building CXX object src/CMakeFiles/llama.dir/llama-model.cpp.obj
+[449/780] Building CXX object src/CMakeFiles/llama.dir/llama-quant.cpp.obj
+[450/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/cohere2moe.cpp.obj
+[451/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/functionary-v3-2.cpp.obj
+[452/780] Building CXX object src/CMakeFiles/llama.dir/unicode.cpp.obj
+[453/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/deepseek.cpp.obj
+[454/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/gigachat-v3.cpp.obj
+[455/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/gemma4.cpp.obj
+[456/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/gpt-oss.cpp.obj
+[457/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/harmony-xml.cpp.obj
+[458/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/inkling.cpp.obj
+[459/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/k2-horizon.cpp.obj
+[460/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/kimi-k2.cpp.obj
+[461/780] Building CXX object ggml/src/ggml-vulkan/CMakeFiles/ggml-vulkan.dir/ggml-vulkan.cpp.obj
+[462/780] Linking CXX static library ggml\src\ggml-vulkan\ggml-vulkan.a
+[463/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/kimi-k3.cpp.obj
+[464/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/lfm2.cpp.obj
+[465/780] Linking CXX static library ggml\src\ggml.a
+[466/780] Linking CXX static library src\libllama.a
+[467/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/ling3.cpp.obj
+[468/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/llm-jp-harmony.cpp.obj
+[469/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/minicpm5.cpp.obj
+[470/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/ministral3.cpp.obj
+[471/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/minimax-m3.cpp.obj
+[472/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/muse-spark.cpp.obj
+[473/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/muse-glimmer.cpp.obj
+[474/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/olala.cpp.obj
+[475/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/qwen3-coder.cpp.obj
+[476/780] Building CXX object common/CMakeFiles/llama-common.dir/parsers/translate-gemma.cpp.obj
+[477/780] Building CXX object common/CMakeFiles/llama-common.dir/chat-auto-parser-helpers.cpp.obj
+[478/780] Building CXX object common/CMakeFiles/llama-common.dir/chat-auto-parser-generator.cpp.obj
+[479/780] Building CXX object common/CMakeFiles/llama-common.dir/chat-tts-norm.cpp.obj
+[480/780] Building CXX object common/CMakeFiles/llama-common.dir/chat-peg-parser.cpp.obj
+[481/780] Building CXX object common/CMakeFiles/llama-common.dir/chat-diff-analyzer.cpp.obj
+[482/780] Building CXX object common/CMakeFiles/llama-common.dir/console.cpp.obj
+[483/780] Building CXX object common/CMakeFiles/llama-common.dir/debug.cpp.obj
+[484/780] Building CXX object common/CMakeFiles/llama-common.dir/chat.cpp.obj
+[485/780] Building CXX object common/CMakeFiles/llama-common.dir/fit.cpp.obj
+[486/780] Building CXX object common/CMakeFiles/llama-common.dir/common.cpp.obj
+[487/780] Building CXX object common/CMakeFiles/llama-common.dir/file-lock.cpp.obj
+[488/780] Building CXX object common/CMakeFiles/llama-common.dir/imatrix-loader.cpp.obj
+[489/780] Building CXX object common/CMakeFiles/llama-common.dir/json-schema.cpp.obj
+[490/780] Building CXX object common/CMakeFiles/llama-common.dir/llguidance.cpp.obj
+[491/780] Building CXX object common/CMakeFiles/llama-common.dir/download.cpp.obj
+[492/780] Building CXX object common/CMakeFiles/llama-common.dir/hf-cache.cpp.obj
+[493/780] Building CXX object common/CMakeFiles/llama-common.dir/log.cpp.obj
+[494/780] Building CXX object common/CMakeFiles/llama-common.dir/ngram-mod.cpp.obj
+[495/780] Building CXX object common/CMakeFiles/llama-common.dir/ngram-cache.cpp.obj
+[496/780] Building CXX object common/CMakeFiles/llama-common.dir/ngram-map.cpp.obj
+[497/780] Building CXX object common/CMakeFiles/llama-common.dir/arg.cpp.obj
+[498/780] Building CXX object common/CMakeFiles/llama-common.dir/json-schema-to-grammar.cpp.obj
+[499/780] Building CXX object common/CMakeFiles/llama-common.dir/reasoning-budget.cpp.obj
+[500/780] Building CXX object common/CMakeFiles/llama-common.dir/subproc.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[501/780] Building CXX object common/CMakeFiles/llama-common.dir/json.cpp.obj
+[502/780] Building CXX object common/CMakeFiles/llama-common.dir/unicode.cpp.obj
+[503/780] Building CXX object common/CMakeFiles/llama-common.dir/trie.cpp.obj
+[504/780] Building CXX object common/CMakeFiles/llama-common.dir/sampling.cpp.obj
+[505/780] Building CXX object common/CMakeFiles/llama-common.dir/jinja/lexer.cpp.obj
+[506/780] Building CXX object common/CMakeFiles/llama-common.dir/peg-parser.cpp.obj
+[507/780] Building CXX object common/CMakeFiles/llama-common.dir/jinja/parser.cpp.obj
+[508/780] Building CXX object common/CMakeFiles/llama-common.dir/preset.cpp.obj
+[509/780] Building CXX object common/CMakeFiles/llama-common.dir/jinja/string.cpp.obj
+[510/780] Building CXX object common/CMakeFiles/llama-common.dir/speculative.cpp.obj
+[511/780] Building CXX object common/CMakeFiles/llama-common.dir/jinja/runtime.cpp.obj
+[512/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/Unity/unity_4_cxx.cxx.obj
+[513/780] Building CXX object common/CMakeFiles/llama-common.dir/jinja/caps.cpp.obj
+[514/780] Building CXX object common/CMakeFiles/llama-common.dir/jinja/value.cpp.obj
+[515/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/Unity/unity_1_cxx.cxx.obj
+[516/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/Unity/unity_2_cxx.cxx.obj
+[517/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/Unity/unity_0_cxx.cxx.obj
+[518/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/Unity/unity_3_cxx.cxx.obj
+[519/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-audio.cpp.obj
+[520/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-image.cpp.obj
+[521/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd.cpp.obj
+[522/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-graph.cpp.obj
+[523/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper-gen.cpp.obj
+[524/780] Linking CXX static library common\libllama-common.a
+[525/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper-video-ffmpeg.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/mtmd/mtmd-helper-video-ffmpeg.cpp:17:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+In file included from C:/msys64/ucrt64/include/windows.h:70,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/mtmd/mtmd-helper-video-ffmpeg.cpp:11:
+C:/msys64/ucrt64/include/winbase.h:2501:167: note: declared here
+ 2501 |   WINBASEAPI HANDLE WINAPI CreateNamedPipeA (LPCSTR lpName, DWORD dwOpenMode, DWORD dwPipeMode, DWORD nMaxInstances, DWORD nOutBufferSize, DWORD nInBufferSize, DWORD nDefaultTimeOut, LPSECURITY_ATTRIBUTES lpSecurityAttributes);
+      |                                                                                                                                                                 ~~~~~~^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+In file included from C:/msys64/ucrt64/include/winbase.h:18:
+C:/msys64/ucrt64/include/fileapi.h:53:89: note: declared here
+   53 |   WINBASEAPI HANDLE WINAPI CreateFileA (LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPSECURITY_ATTRIBUTES lpSecurityAttributes, DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
+      |                                                                                   ~~~~~~^~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[526/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-subcontext.cpp.obj
+[527/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-chat.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-chat.h:6,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-chat.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[528/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.obj
+[529/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-queue.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-task.h:12,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-queue.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[530/780] Building CXX object tools/mtmd/CMakeFiles/mtmd.dir/mtmd-model.cpp.obj
+[531/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-task.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-task.h:12,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-task.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[532/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-stream.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-stream.cpp:2:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[533/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-common.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.cpp:12:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[534/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-decision.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-decision.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-decision.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[535/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-realtime.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-task.h:12,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-queue.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-realtime.h:4,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-realtime.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[536/780] Linking CXX static library tools\mtmd\libmtmd.a
+[537/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-mcp.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-mcp.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-mcp.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[538/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-slot-sched.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-slot-sched.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-slot-sched.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[539/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-schema.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-schema.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-schema.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[540/780] Building CXX object tools/server/CMakeFiles/llama-server-impl.dir/server-connect.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-connect.cpp:3:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[541/780] Building CXX object tools/server/CMakeFiles/llama-server-impl.dir/server.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-task.h:12,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-context.h:4,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server.cpp:2:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[542/780] Building CXX object tools/server/CMakeFiles/llama-server-impl.dir/server-models-sched.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-models-sched.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-models-sched.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[543/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-tools.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-tools.h:3,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-tools.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[544/780] Building CXX object tools/server/CMakeFiles/server-context.dir/server-context.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-task.h:12,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-context.h:4,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-context.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[545/780] Linking CXX static library tools\server\libserver-context.a
+[546/780] Building CXX object examples/diffusion/CMakeFiles/llama-diffusion.dir/diffusion.cpp.obj
+[547/780] Building CXX object tools/server/CMakeFiles/llama-server-impl.dir/server-http.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-http.cpp:4:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+In file included from C:/msys64/ucrt64/include/windows.h:70,
+                 from C:/msys64/ucrt64/include/winsock2.h:23,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/cpp-httplib/httplib.h:345,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/http.h:5,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-http.cpp:2:
+C:/msys64/ucrt64/include/winbase.h:2501:167: note: declared here
+ 2501 |   WINBASEAPI HANDLE WINAPI CreateNamedPipeA (LPCSTR lpName, DWORD dwOpenMode, DWORD dwPipeMode, DWORD nMaxInstances, DWORD nOutBufferSize, DWORD nInBufferSize, DWORD nDefaultTimeOut, LPSECURITY_ATTRIBUTES lpSecurityAttributes);
+      |                                                                                                                                                                 ~~~~~~^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+In file included from C:/msys64/ucrt64/include/winbase.h:18:
+C:/msys64/ucrt64/include/fileapi.h:53:89: note: declared here
+   53 |   WINBASEAPI HANDLE WINAPI CreateFileA (LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPSECURITY_ATTRIBUTES lpSecurityAttributes, DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
+      |                                                                                   ~~~~~~^~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[548/780] Building CXX object tools/batched-bench/CMakeFiles/llama-batched-bench-impl.dir/batched-bench.cpp.obj
+[549/780] Building CXX object tools/quantize/CMakeFiles/llama-quantize-impl.dir/quantize.cpp.obj
+[550/780] Building CXX object tools/cli/CMakeFiles/llama-cli-impl.dir/cli.cpp.obj
+[551/780] Building CXX object tools/perplexity/CMakeFiles/llama-perplexity-impl.dir/perplexity.cpp.obj
+[552/780] Building CXX object tools/completion/CMakeFiles/llama-completion-impl.dir/completion.cpp.obj
+[553/780] Building CXX object tests/CMakeFiles/test-tokenizer-0.dir/test-tokenizer-0.cpp.obj
+[554/780] Building CXX object tools/fit-params/CMakeFiles/llama-fit-params-impl.dir/fit-params.cpp.obj
+[555/780] Building CXX object tools/server/CMakeFiles/llama-server-impl.dir/server-models.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-models.cpp:1:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[556/780] Linking CXX static library tools\server\libllama-server-impl.a
+[557/780] Building CXX object tools/cli/CMakeFiles/llama-cli-impl.dir/cli-client.cpp.obj
+[558/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/llama-context/cases-kv.cpp.obj
+[559/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/llama-context/test-case.cpp.obj
+[560/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/llama-context/cases-rs.cpp.obj
+[561/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/llama-context/test-log.cpp.obj
+[562/780] Building CXX object tests/CMakeFiles/test-unicode.dir/test-unicode.cpp.obj
+[563/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/test-llama-context.cpp.obj
+[564/780] Building CXX object tools/cli/CMakeFiles/llama-cli-impl.dir/cli-context.cpp.obj
+[565/780] Building CXX object tools/llama-bench/CMakeFiles/llama-bench-impl.dir/llama-bench.cpp.obj
+[566/780] Building CXX object tests/CMakeFiles/test-sampling.dir/test-sampling.cpp.obj
+[567/780] Building CXX object tests/CMakeFiles/test-reasoning-budget.dir/test-reasoning-budget.cpp.obj
+[568/780] Building CXX object tests/CMakeFiles/test-grammar-parser.dir/test-grammar-parser.cpp.obj
+[569/780] Building CXX object tests/CMakeFiles/test-llama-grammar.dir/test-llama-grammar.cpp.obj
+[570/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/llama-context/test-runner.cpp.obj
+[571/780] Building CXX object tests/CMakeFiles/test-grammar-integration.dir/test-grammar-integration.cpp.obj
+[572/780] Building CXX object tests/CMakeFiles/test-llama-context.dir/llama-context/test-util.cpp.obj
+[573/780] Building CXX object tests/CMakeFiles/test-kv-cache.dir/test-kv-cache.cpp.obj
+[574/780] Building CXX object tests/CMakeFiles/test-gbnf-validator.dir/test-gbnf-validator.cpp.obj
+[575/780] Building CXX object tests/CMakeFiles/test-tokenizer-1-bpe.dir/test-tokenizer-1-bpe.cpp.obj
+[576/780] Building CXX object tests/CMakeFiles/test-tokenizer-1-spm.dir/test-tokenizer-1-spm.cpp.obj
+[577/780] Building CXX object tests/CMakeFiles/test-json-schema-to-grammar.dir/test-json-schema-to-grammar.cpp.obj
+[578/780] Building CXX object tests/CMakeFiles/test-quantize-stats.dir/test-quantize-stats.cpp.obj
+[579/780] Building CXX object tests/CMakeFiles/test-batch-alloc.dir/test-batch-alloc.cpp.obj
+[580/780] Building CXX object tests/CMakeFiles/test-speculative-rejection-sampling.dir/test-speculative-rejection-sampling.cpp.obj
+[581/780] Building CXX object tests/CMakeFiles/test-fp8.dir/test-fp8.cpp.obj
+[582/780] Building CXX object tests/CMakeFiles/test-chat-peg-parser.dir/peg-parser/simple-tokenize.cpp.obj
+[583/780] Building CXX object tests/CMakeFiles/test-fusion.dir/test-fusion.cpp.obj
+[584/780] Building CXX object tests/CMakeFiles/test-llama-archs.dir/test-llama-archs.cpp.obj
+[585/780] Building CXX object tests/CMakeFiles/test-server-component.dir/test-server-component.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-chat.h:6,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tests/test-server-component.cpp:3:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[586/780] Building CXX object tests/CMakeFiles/test-json-schema.dir/test-json-schema.cpp.obj
+[587/780] Building CXX object tests/CMakeFiles/test-chat-peg-parser.dir/test-chat-peg-parser.cpp.obj
+[588/780] Building CXX object tests/CMakeFiles/test-log.dir/test-log.cpp.obj
+[589/780] Building CXX object tests/CMakeFiles/test-chat-template.dir/test-chat-template.cpp.obj
+[590/780] Building CXX object tests/CMakeFiles/test-chat-analysis.dir/test-chat-analysis.cpp.obj
+[591/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/peg-parser/simple-tokenize.cpp.obj
+[592/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/test-peg-parser.cpp.obj
+[593/780] Building CXX object tests/CMakeFiles/test-chat-auto-parser.dir/test-chat-auto-parser.cpp.obj
+[594/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/peg-parser/test-basic.cpp.obj
+[595/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/peg-parser/test-json-parser.cpp.obj
+[596/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/peg-parser/test-gbnf-generation.cpp.obj
+[597/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/peg-parser/test-python-dict-parser.cpp.obj
+[598/780] Building CXX object tests/CMakeFiles/test-thread-safety.dir/test-thread-safety.cpp.obj
+[599/780] Building CXX object tests/CMakeFiles/test-jinja.dir/test-jinja.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tests/test-jinja.cpp:12:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[600/780] Building CXX object tests/CMakeFiles/test-arg-parser.dir/test-arg-parser.cpp.obj
+[601/780] Building CXX object tests/CMakeFiles/test-opt.dir/test-opt.cpp.obj
+[602/780] Building CXX object tests/CMakeFiles/test-chat.dir/test-chat.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/common/subproc.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-common.h:9,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tools/server/server-chat.h:6,
+                 from C:/Users/kiash/inkling-500k/build/llama-qwen4/tests/test-chat.cpp:10:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_named_pipe_helper(void**, void**)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:708:64: warning: passing NULL to non-pointer argument 7 of 'void* CreateNamedPipeA(const char*, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES)' [-Wconversion-null]
+  708 |                        pipeTypeByte | pipeWait, 1, 4096, 4096, SUBPROCESS_NULL,
+      |                                                                ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:488:20: note: declared here
+  488 |     unsigned long, unsigned long, LPSECURITY_ATTRIBUTES);
+      |                    ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:715:41: warning: passing NULL to non-pointer argument 3 of 'void* CreateFileA(const char*, long unsigned int, long unsigned int, LPSECURITY_ATTRIBUTES, long unsigned int, long unsigned int, void*)' [-Wconversion-null]
+  715 |   *wr = CreateFileA(name, genericWrite, SUBPROCESS_NULL,
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:494:51: note: declared here
+  494 |                                                   unsigned long,
+      |                                                   ^~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h: In function 'int subprocess_create_ex(const char* const*, int, const char* const*, const char*, subprocess_s*)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1105:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1105 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/vendor/sheredom/subprocess.h:1146:41: warning: NULL used in arithmetic [-Wpointer-arith]
+ 1146 |                    commandLine[i][0] == SUBPROCESS_NULL;
+      |                                         ^~~~~~~~~~~~~~~
+[603/780] Building CXX object tests/CMakeFiles/test-peg-parser.dir/peg-parser/test-unicode.cpp.obj
+[604/780] Building CXX object tests/CMakeFiles/test-backend-tensor.dir/test-backend-tensor.cpp.obj
+[605/780] Building CXX object tests/CMakeFiles/test-sleep.dir/test-sleep.cpp.obj
+[606/780] Building CXX object tests/CMakeFiles/test-tiled-mulmat.dir/test-tiled-mulmat.cpp.obj
+[607/780] Building CXX object tests/CMakeFiles/test-backend-sched.dir/test-backend-sched.cpp.obj
+[608/780] Building CXX object tests/CMakeFiles/test-llama-mmap.dir/test-llama-mmap.cpp.obj
+[609/780] Building CXX object tests/CMakeFiles/test-model-load-cancel.dir/test-model-load-cancel.cpp.obj
+[610/780] Building CXX object tests/CMakeFiles/test-autorelease.dir/test-autorelease.cpp.obj
+[611/780] Building CXX object tests/CMakeFiles/test-quantize-target.dir/test-quantize-target.cpp.obj
+[612/780] Building CXX object tests/CMakeFiles/test-barrier.dir/test-barrier.cpp.obj
+[613/780] Building CXX object tests/CMakeFiles/test-rope.dir/test-rope.cpp.obj
+[614/780] Building CXX object tests/CMakeFiles/test-quantize-fns.dir/test-quantize-fns.cpp.obj
+[615/780] Building CXX object tests/CMakeFiles/test-conv-1d.dir/test-conv-1d.cpp.obj
+[616/780] Building CXX object tests/CMakeFiles/test-model-resolution.dir/test-model-resolution.cpp.obj
+[617/780] Building CXX object tests/CMakeFiles/test-col2im-1d.dir/test-col2im-1d.cpp.obj
+[618/780] Building C object tests/CMakeFiles/test-mtmd-c-api.dir/test-mtmd-c-api.c.obj
+[619/780] Building C object tests/CMakeFiles/test-c.dir/test-c.c.obj
+[620/780] Building CXX object tests/CMakeFiles/test-gelu-quick.dir/test-gelu-quick.cpp.obj
+[621/780] Building CXX object tests/CMakeFiles/test-quantize-perf.dir/test-quantize-perf.cpp.obj
+[622/780] Building CXX object tests/CMakeFiles/test-alloc.dir/test-alloc.cpp.obj
+[623/780] Building CXX object tests/CMakeFiles/test-gguf.dir/test-gguf.cpp.obj
+[624/780] Building CXX object tests/CMakeFiles/test-backend-sampler.dir/test-backend-sampler.cpp.obj
+[625/780] Building CXX object tests/CMakeFiles/test-export-graph-ops.dir/test-export-graph-ops.cpp.obj
+[626/780] Building CXX object examples/batched/CMakeFiles/llama-batched.dir/batched.cpp.obj
+[627/780] Building CXX object examples/gguf-hash/CMakeFiles/llama-gguf-hash.dir/gguf-hash.cpp.obj
+[628/780] Building CXX object examples/eval-callback/CMakeFiles/llama-eval-callback.dir/eval-callback.cpp.obj
+[629/780] Building CXX object examples/gguf/CMakeFiles/llama-gguf.dir/gguf.cpp.obj
+[630/780] Building CXX object examples/embedding/CMakeFiles/llama-embedding.dir/embedding.cpp.obj
+[631/780] Building CXX object examples/idle/CMakeFiles/llama-idle.dir/idle.cpp.obj
+[632/780] Building CXX object examples/lookup/CMakeFiles/llama-lookup.dir/lookup.cpp.obj
+[633/780] Building CXX object examples/lookahead/CMakeFiles/llama-lookahead.dir/lookahead.cpp.obj
+[634/780] Building CXX object examples/lookup/CMakeFiles/llama-lookup-merge.dir/lookup-merge.cpp.obj
+[635/780] Building CXX object examples/lookup/CMakeFiles/llama-lookup-create.dir/lookup-create.cpp.obj
+[636/780] Building CXX object examples/debug/CMakeFiles/llama-debug.dir/debug.cpp.obj
+In file included from C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:4:
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp: In function 'void save_output_data(const output_data&, const std::string&, const std::string&)':
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:112:13: warning: format '%s' expects argument of type 'char*', but argument 4 has type 'const std::filesystem::__cxx11::path::value_type*' {aka 'const wchar_t*'} [-Wformat=]
+  112 |         LOG("Data saved to %s\n", filepath.c_str());
+      |             ^~~~~~~~~~~~~~~~~~~~  ~~~~~~~~~~~~~~~~
+      |                                                 |
+      |                                                 const std::filesystem::__cxx11::path::value_type* {aka const wchar_t*}
+C:/Users/kiash/inkling-500k/build/llama-qwen4/common/log.h:115:56: note: in definition of macro 'LOG_TMPL'
+  115 |             common_log_add(common_log_main(), (level), __VA_ARGS__); \
+      |                                                        ^~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:112:9: note: in expansion of macro 'LOG'
+  112 |         LOG("Data saved to %s\n", filepath.c_str());
+      |         ^~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:112:29: note: format string is defined here
+  112 |         LOG("Data saved to %s\n", filepath.c_str());
+      |                            ~^
+      |                             |
+      |                             char*
+      |                            %ls
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:125:13: warning: format '%s' expects argument of type 'char*', but argument 4 has type 'const std::filesystem::__cxx11::path::value_type*' {aka 'const wchar_t*'} [-Wformat=]
+  125 |         LOG("Data saved to %s\n", filepath.c_str());
+      |             ^~~~~~~~~~~~~~~~~~~~  ~~~~~~~~~~~~~~~~
+      |                                                 |
+      |                                                 const std::filesystem::__cxx11::path::value_type* {aka const wchar_t*}
+C:/Users/kiash/inkling-500k/build/llama-qwen4/common/log.h:115:56: note: in definition of macro 'LOG_TMPL'
+  115 |             common_log_add(common_log_main(), (level), __VA_ARGS__); \
+      |                                                        ^~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:125:9: note: in expansion of macro 'LOG'
+  125 |         LOG("Data saved to %s\n", filepath.c_str());
+      |         ^~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:125:29: note: format string is defined here
+  125 |         LOG("Data saved to %s\n", filepath.c_str());
+      |                            ~^
+      |                             |
+      |                             char*
+      |                            %ls
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:147:13: warning: format '%s' expects argument of type 'char*', but argument 4 has type 'const std::filesystem::__cxx11::path::value_type*' {aka 'const wchar_t*'} [-Wformat=]
+  147 |         LOG("Prompt saved to %s\n", filepath.c_str());
+      |             ^~~~~~~~~~~~~~~~~~~~~~  ~~~~~~~~~~~~~~~~
+      |                                                   |
+      |                                                   const std::filesystem::__cxx11::path::value_type* {aka const wchar_t*}
+C:/Users/kiash/inkling-500k/build/llama-qwen4/common/log.h:115:56: note: in definition of macro 'LOG_TMPL'
+  115 |             common_log_add(common_log_main(), (level), __VA_ARGS__); \
+      |                                                        ^~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:147:9: note: in expansion of macro 'LOG'
+  147 |         LOG("Prompt saved to %s\n", filepath.c_str());
+      |         ^~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:147:31: note: format string is defined here
+  147 |         LOG("Prompt saved to %s\n", filepath.c_str());
+      |                              ~^
+      |                               |
+      |                               char*
+      |                              %ls
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:158:13: warning: format '%s' expects argument of type 'char*', but argument 4 has type 'const std::filesystem::__cxx11::path::value_type*' {aka 'const wchar_t*'} [-Wformat=]
+  158 |         LOG("Tokens saved to %s\n", filepath.c_str());
+      |             ^~~~~~~~~~~~~~~~~~~~~~  ~~~~~~~~~~~~~~~~
+      |                                                   |
+      |                                                   const std::filesystem::__cxx11::path::value_type* {aka const wchar_t*}
+C:/Users/kiash/inkling-500k/build/llama-qwen4/common/log.h:115:56: note: in definition of macro 'LOG_TMPL'
+  115 |             common_log_add(common_log_main(), (level), __VA_ARGS__); \
+      |                                                        ^~~~~~~~~~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:158:9: note: in expansion of macro 'LOG'
+  158 |         LOG("Tokens saved to %s\n", filepath.c_str());
+      |         ^~~
+C:/Users/kiash/inkling-500k/build/llama-qwen4/examples/debug/debug.cpp:158:31: note: format string is defined here
+  158 |         LOG("Tokens saved to %s\n", filepath.c_str());
+      |                              ~^
+      |                               |
+      |                               char*
+      |                              %ls
+[637/780] Building CXX object examples/lookup/CMakeFiles/llama-lookup-stats.dir/lookup-stats.cpp.obj
+[638/780] Building CXX object examples/simple/CMakeFiles/llama-simple.dir/simple.cpp.obj
+[639/780] Building CXX object examples/passkey/CMakeFiles/llama-passkey.dir/passkey.cpp.obj
+[640/780] Building CXX object examples/simple-chat/CMakeFiles/llama-simple-chat.dir/simple-chat.cpp.obj
+[641/780] Building CXX object examples/parallel/CMakeFiles/llama-parallel.dir/parallel.cpp.obj
+[642/780] Building CXX object examples/retrieval/CMakeFiles/llama-retrieval.dir/retrieval.cpp.obj
+[643/780] Building CXX object examples/speculative-simple/CMakeFiles/llama-speculative-simple.dir/speculative-simple.cpp.obj
+[644/780] Linking CXX static library examples\diffusion\libllama-diffusion.a
+[645/780] Building CXX object examples/gen-docs/CMakeFiles/llama-gen-docs.dir/gen-docs.cpp.obj
+[646/780] Building CXX object examples/training/CMakeFiles/llama-finetune.dir/finetune.cpp.obj
+[647/780] Building CXX object tests/CMakeFiles/test-mtmd-impl.dir/test-mtmd-impl.cpp.obj
+[648/780] Building CXX object examples/speculative/CMakeFiles/llama-speculative.dir/speculative.cpp.obj
+[649/780] Building CXX object pocs/vdot/CMakeFiles/llama-vdot.dir/vdot.cpp.obj
+[650/780] Linking CXX static library tools\batched-bench\libllama-batched-bench-impl.a
+[651/780] Building CXX object tools/batched-bench/CMakeFiles/llama-batched-bench.dir/main.cpp.obj
+[652/780] Building CXX object pocs/vdot/CMakeFiles/llama-q8dot.dir/q8dot.cpp.obj
+[653/780] Linking CXX static library tools\llama-bench\libllama-bench-impl.a
+[654/780] Building CXX object tools/llama-bench/CMakeFiles/llama-bench.dir/main.cpp.obj
+[655/780] Linking CXX static library tools\completion\libllama-completion-impl.a
+[656/780] Building CXX object tools/completion/CMakeFiles/llama-completion.dir/main.cpp.obj
+[657/780] Linking CXX static library tools\perplexity\libllama-perplexity-impl.a
+[658/780] Building CXX object tools/perplexity/CMakeFiles/llama-perplexity.dir/main.cpp.obj
+[659/780] Linking CXX static library tools\quantize\libllama-quantize-impl.a
+[660/780] Building CXX object tools/quantize/CMakeFiles/llama-quantize.dir/main.cpp.obj
+[661/780] Building CXX object examples/convert-llama2c-to-ggml/CMakeFiles/llama-convert-llama2c-to-ggml.dir/convert-llama2c-to-ggml.cpp.obj
+[662/780] Linking CXX static library tools\cli\libllama-cli-impl.a
+[663/780] Building CXX object tools/cli/CMakeFiles/llama-cli.dir/main.cpp.obj
+[664/780] Building CXX object tools/server/CMakeFiles/llama-server.dir/main.cpp.obj
+[665/780] Building CXX object examples/diffusion/CMakeFiles/llama-diffusion-cli.dir/diffusion-cli.cpp.obj
+[666/780] Building CXX object tools/gguf-split/CMakeFiles/llama-gguf-split.dir/gguf-split.cpp.obj
+[667/780] Building CXX object tools/tokenize/CMakeFiles/llama-tokenize.dir/tokenize.cpp.obj
+[668/780] Building CXX object tools/tts/CMakeFiles/llama-tts.dir/tts.cpp.obj
+[669/780] Building CXX object tools/mtmd/CMakeFiles/llama-mtmd-debug.dir/debug/mtmd-debug.cpp.obj
+[670/780] Linking CXX static library tools\fit-params\libllama-fit-params-impl.a
+[671/780] Building CXX object tools/fit-params/CMakeFiles/llama-fit-params.dir/main.cpp.obj
+[672/780] Building CXX object tools/imatrix/CMakeFiles/llama-imatrix.dir/imatrix.cpp.obj
+[673/780] Building CXX object tools/export-lora/CMakeFiles/llama-export-lora.dir/export-lora.cpp.obj
+[674/780] Building CXX object tools/cvector-generator/CMakeFiles/llama-cvector-generator.dir/cvector-generator.cpp.obj
+[675/780] Building CXX object app/CMakeFiles/llama-app.dir/__/license.cpp.obj
+[676/780] Building CXX object tools/results/CMakeFiles/llama-results.dir/results.cpp.obj
+[677/780] Building CXX object app/CMakeFiles/llama-app.dir/llama.cpp.obj
+[678/780] Building CXX object tools/mtmd/CMakeFiles/llama-mtmd-cli.dir/mtmd-cli.cpp.obj
+[679/780] Linking CXX executable bin\test-unicode.exe
+[680/780] Linking CXX executable bin\test-tokenizer-0.exe
+[681/780] Linking CXX executable bin\test-llama-context.exe
+[682/780] Linking CXX executable bin\test-sampling.exe
+[683/780] Linking CXX executable bin\test-reasoning-budget.exe
+[684/780] Linking CXX executable bin\test-grammar-parser.exe
+[685/780] Building CXX object app/CMakeFiles/llama-app.dir/download.cpp.obj
+[686/780] Linking CXX executable bin\test-grammar-integration.exe
+[687/780] Linking CXX executable bin\test-llama-grammar.exe
+[688/780] Linking CXX executable bin\test-batch-alloc.exe
+[689/780] Linking CXX executable bin\test-kv-cache.exe
+[690/780] Linking CXX executable bin\test-json-schema-to-grammar.exe
+[691/780] Linking CXX executable bin\test-quantize-stats.exe
+[692/780] Linking CXX executable bin\test-gbnf-validator.exe
+[693/780] Linking CXX executable bin\test-chat.exe
+[694/780] Linking CXX executable bin\test-server-component.exe
+[695/780] Linking CXX executable bin\test-tokenizer-1-bpe.exe
+[696/780] Linking CXX executable bin\test-tokenizer-1-spm.exe
+[697/780] Linking CXX executable bin\test-llama-archs.exe
+[698/780] Linking CXX executable bin\test-fp8.exe
+[699/780] Linking CXX executable bin\test-jinja.exe
+[700/780] Linking CXX executable bin\test-speculative-rejection-sampling.exe
+[701/780] Linking CXX executable bin\test-fusion.exe
+[702/780] Linking CXX executable bin\test-chat-peg-parser.exe
+[703/780] Linking CXX executable bin\test-json-schema.exe
+[704/780] Linking CXX executable bin\test-chat-template.exe
+[705/780] Linking CXX executable bin\test-chat-auto-parser.exe
+[706/780] Linking CXX executable bin\test-chat-analysis.exe
+[707/780] Linking CXX executable bin\test-log.exe
+[708/780] Linking CXX executable bin\test-peg-parser.exe
+[709/780] Linking CXX executable bin\test-opt.exe
+[710/780] Linking CXX executable bin\test-quantize-target.exe
+[711/780] Linking CXX executable bin\test-thread-safety.exe
+[712/780] Linking CXX executable bin\test-arg-parser.exe
+[713/780] Linking CXX executable bin\test-llama-mmap.exe
+[714/780] Linking CXX executable bin\test-model-resolution.exe
+[715/780] Linking CXX executable bin\test-backend-tensor.exe
+[716/780] Linking CXX executable bin\test-sleep.exe
+[717/780] Linking CXX executable bin\test-backend-sched.exe
+[718/780] Linking CXX executable bin\test-barrier.exe
+[719/780] Linking CXX executable bin\test-tiled-mulmat.exe
+[720/780] Linking CXX executable bin\test-quantize-fns.exe
+[721/780] Linking CXX executable bin\test-quantize-perf.exe
+[722/780] Linking CXX executable bin\test-model-load-cancel.exe
+[723/780] Linking CXX executable bin\test-rope.exe
+[724/780] Linking CXX executable bin\test-autorelease.exe
+[725/780] Linking CXX executable bin\test-col2im-1d.exe
+[726/780] Linking CXX executable bin\test-backend-sampler.exe
+[727/780] Linking CXX executable bin\test-conv-1d.exe
+[728/780] Linking CXX executable bin\test-gelu-quick.exe
+[729/780] Linking CXX executable bin\test-c.exe
+[730/780] Linking CXX executable bin\test-alloc.exe
+[731/780] Linking CXX executable bin\test-gguf.exe
+[732/780] Linking CXX executable bin\test-mtmd-c-api.exe
+[733/780] Linking CXX executable bin\test-mtmd-impl.exe
+[734/780] Linking CXX executable bin\test-export-graph-ops.exe
+[735/780] Linking CXX executable bin\llama-batched.exe
+[736/780] Linking CXX executable bin\llama-gguf-hash.exe
+[737/780] Linking CXX executable bin\llama-debug.exe
+[738/780] Linking CXX executable bin\llama-gguf.exe
+[739/780] Linking CXX executable bin\llama-embedding.exe
+[740/780] Linking CXX executable bin\llama-eval-callback.exe
+[741/780] Linking CXX executable bin\llama-idle.exe
+[742/780] Linking CXX executable bin\llama-lookup.exe
+[743/780] Linking CXX executable bin\llama-lookahead.exe
+[744/780] Linking CXX executable bin\llama-lookup-merge.exe
+[745/780] Linking CXX executable bin\llama-lookup-create.exe
+[746/780] Linking CXX executable bin\llama-lookup-stats.exe
+[747/780] Linking CXX executable bin\llama-simple.exe
+[748/780] Linking CXX executable bin\llama-passkey.exe
+[749/780] Linking CXX executable bin\llama-parallel.exe
+[750/780] Linking CXX executable bin\llama-retrieval.exe
+[751/780] Linking CXX executable bin\llama-simple-chat.exe
+[752/780] Linking CXX executable bin\llama-speculative.exe
+[753/780] Linking CXX executable bin\llama-gen-docs.exe
+[754/780] Linking CXX executable bin\llama-finetune.exe
+[755/780] Linking CXX executable bin\llama-speculative-simple.exe
+[756/780] Linking CXX executable bin\llama-vdot.exe
+[757/780] Linking CXX executable bin\llama-q8dot.exe
+[758/780] Linking CXX executable bin\llama-diffusion-cli.exe
+[759/780] Linking CXX executable bin\llama-convert-llama2c-to-ggml.exe
+[760/780] Linking CXX executable bin\llama-gguf-split.exe
+[761/780] Linking CXX executable bin\llama-batched-bench.exe
+[762/780] Linking CXX executable bin\llama-imatrix.exe
+[763/780] Linking CXX executable bin\llama-bench.exe
+[764/780] Linking CXX executable bin\llama-completion.exe
+[765/780] Linking CXX executable bin\llama-quantize.exe
+[766/780] Linking CXX executable bin\llama-perplexity.exe
+[767/780] Linking CXX executable bin\llama-cli.exe
+[768/780] Linking CXX executable bin\llama-tokenize.exe
+[769/780] Linking CXX executable bin\llama-server.exe
+[770/780] Linking CXX executable bin\llama-tts.exe
+[771/780] Linking CXX executable bin\llama-mtmd-cli.exe
+[772/780] Linking CXX executable bin\llama-mtmd-debug.exe
+[773/780] Linking CXX executable bin\llama-cvector-generator.exe
+[774/780] Linking CXX executable bin\llama-export-lora.exe
+[775/780] Linking CXX executable bin\llama-fit-params.exe
+[776/780] Linking CXX executable bin\llama-results.exe
+[777/780] Linking CXX executable bin\llama.exe
+[778/780] Building CXX object tests/CMakeFiles/test-backend-ops.dir/test-backend-ops.cpp.obj
+[779/780] Linking CXX executable bin\test-backend-ops.exe
+BUILD-EXIT=0
