@@ -6,6 +6,8 @@ Second batch of 50 sources, numbered 51-100 to follow the parent series. Scope: 
 
 **Verification.** All 50 URLs were fetched on 2026-12-07 with `curl` and returned HTTP 200 (one GitHub URL returned 429 on the first pass and 200 on retry). Titles and page text were read; the RDNA2 ISA PDF was fetched and its feature list cross-checked against AMD's documentation. Numbers below are copied from the fetched pages, not from memory.
 
+**Overlap note.** `docs/sources-1-50.md` was written in parallel. Four entries here (51, 53, 54, 94) also appear there: 51/53/54 are the only measured gfx1031 ROCm-vs-Vulkan evidence and 94 is the closest 6 GB long-context analogue, so they are repeated to keep this batch self-contained. The other 46 URLs are unique to this file; the two files together contain 96 unique URLs.
+
 ---
 
 ## 1. Backend comparisons on RDNA2
