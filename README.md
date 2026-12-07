@@ -11,8 +11,8 @@ Two things live in this repo. Pick one.
 |---|---|---|
 | Active params / token | 5.4B | **3B** |
 | Long-context attention | 8 dense global layers | **QSA, ~2K selected keys** |
-| **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **13.7 tok/s, 9/10** (experts on CPU) |
-| **250K decode** | — | **13.7 tok/s, 9/10**, 262,144 window |
+| **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **20.2 tok/s, 9/10** (f16 KV + expert cache) |
+| **250K decode** | — | **15.6 tok/s, 9/10**, 262,144 window |
 | **500K decode** | 6/10 (5/10 quote-verified), **5–13 tok/s** | does not fit: needs ~6.6 GiB KV + 6 GiB weights |
 | Prefill | 500K in 151.7 min (51.8 tok/s) | 32K at **116.7 tok/s** |
 | VRAM / RAM | 10 GB / 16 GB | 10 GB / 16 GB |
@@ -67,27 +67,50 @@ on the CPU.
 
 ### The open problem: fast GPU experts that keep 9/10
 
-At 250K the card has ~6.2 GiB left for experts after 1.69 GiB of other weights and
-~1.85 GiB of q4_0 KV. The original expert stacks are **9.09 GiB**, so fitting them means
-roughly 1.5 bits per weight — and that is exactly where this model falls apart.
+At 250K the card has ~5.4 GiB left for experts after 1.69 GiB of other weights and
+~2.85 GiB of q8_0 KV. The original expert stacks are **9.09 GiB**, so they cannot be
+resident, and every quant small enough to fit is too lossy (table below).
+
+What *does* work is placing them dynamically. llama.cpp at this commit already has a GPU
+hot-expert cache (`--moe-cache-mib`, PR #29887/#31233). Measured on the 9/10 model, warm,
+3 runs each (`tools/qwen-placement-ab.ps1`):
+
+| placement | decode | quality |
+|---|---:|---:|
+| experts in CPU RAM | 7.79 tok/s | 9/10 |
+| 16 layers pinned in VRAM | 14.57 tok/s | 9/10 |
+| hot-expert GPU cache 3584 MiB | 13.62 tok/s | 9/10 |
+| **8 pinned + cache 3584** | **16.28 tok/s** | **9/10** |
+
+Same weights throughout — this is pure placement, so quality cannot move. The cache is
+capped near 3.6 GiB because Vulkan refuses a larger single buffer (llama.cpp #33817);
+4096+ MiB measured *slower*, and misses must be computed on the GPU
+(`--moe-cache-cpu-share 0`) or the cache is slower than no cache.
+
+KV type is also a measured trade (`tools/qwen-kv-ab.ps1`): **f16 is 33% faster per token**
+than q8_0 at short context (20.21 vs 15.22 tok/s), but f16 costs 5.4 GiB at 262,144 and
+starves the cache, so the long window uses q8_0. `tools/qwen-serve.ps1` picks per context.
+
+Quant attempts, for the record:
 
 | expert variant | size | decode | quality |
 |---|---:|---:|---:|
-| original IQ2_xxs/xs/s (CPU) | 9.09 GiB | 13.7 tok/s | **9/10** |
-| `q1_0`, requantized from IQ2 | 4.32 GiB | **50.8 tok/s** | **0/10** |
+| original IQ2_xxs/xs/s | 9.09 GiB | 13.7 tok/s | **9/10** |
+| `q1_0`, requantized from IQ2 | 4.32 GiB | 50.8 tok/s | **0/10** |
 | `q2_0`, requantized from IQ2 | 8.64 GiB | 30.1 tok/s | **0/10** |
 | one layer at `q8_0` (control) | +0.5 GiB | — | **9/10** |
 
-The control proves the requant tooling is sound, and the per-type kernels test OK on CPU
-(`test-backend-ops`). The damage is **double quantization**: the source is already 2-bit, and
-a second 2-bit grid roughly doubles the error. `q1_0` and `q2_0` are not viable built that way.
+The control proves the requant tooling is sound, and `test-backend-ops` confirms the
+`q1_0`/`q2_0` kernels are numerically correct, so the damage is **double quantization**:
+the source is already 2-bit and a second 2-bit grid roughly doubles the error.
 
-The fix in flight: use the author's **`UD-IQ1_S`**, quantized once from BF16 with a proper
-importance matrix. It is ~6 GiB of experts, which should fit at 250K without touching VRAM
-headroom much. If its 10Q score holds, it replaces the CPU-expert config as the default.
+**Honest ceiling on this card: ~15.6 tok/s at a 250K window with 9/10 quality** (20 tok/s at
+shorter context). Reaching 40–50 tok/s here needs fewer expert bytes at unchanged quality,
+i.e. expert pruning (REAP at 25% is documented as near-lossless on this architecture, and a
+192-expert MLX build of this exact model reports 9/10) — that is a build project, not a flag.
 
-**Do not quote 50 tok/s as a working configuration.** It was measured, and the model at that
-setting scores 0/10.
+**Do not quote the 50 tok/s number as a working configuration.** It was measured, and the
+model at that setting scores 0/10.
 
 ### Making your own quant
 

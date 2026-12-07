@@ -1,0 +1,4 @@
+2026-12-07T14:05:48.9173284-05:00 == cache+static8  kv=q4_0  decode  14.59 tok/s
+2026-12-07T14:06:44.5772343-05:00 == cache+static8  kv=q8_0  decode  15.22 tok/s
+2026-12-07T14:07:22.8032903-05:00 == cache+static8  kv=f16   decode  20.21 tok/s
+2026-12-07T14:07:25.8163071-05:00 KV AB DONE

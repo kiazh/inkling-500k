@@ -1,0 +1,12 @@
+2026-12-07T14:08:04.2574803-05:00 == q8_0_c3584_n8 loaded in 20s
+2026-12-07T14:08:18.1996568-05:00 == q8_0_c3584_n8 decode 15.61 tok/s (shallow prompt, full-size KV)
+2026-12-07T14:08:33.6892230-05:00 == f16_c2048_n0 loaded in 9s
+2026-12-07T14:08:57.2313329-05:00 == f16_c2048_n0 decode 10.90 tok/s (shallow prompt, full-size KV)
+2026-12-07T14:09:39.9267239-05:00 == q8_0_c3584_n4 loaded in 26s
+2026-12-07T14:09:52.8249695-05:00 == q8_0_c3584_n4 decode 14.47 tok/s (shallow prompt, full-size KV)
+2026-12-07T14:10:15.9101494-05:00 == q8_0_c3584_n8 loaded in 17s
+2026-12-07T14:10:29.5659563-05:00 == q8_0_c3584_n8 decode 15.58 tok/s (shallow prompt, full-size KV)
+2026-12-07T14:10:53.3649281-05:00 == q8_0_c3584_n12 loaded in 17s
+2026-12-07T14:11:09.5472789-05:00 == q8_0_c3584_n12 decode 14.36 tok/s (shallow prompt, full-size KV)
+2026-12-07T14:11:33.3657628-05:00 == q8_0_c3584_n16 loaded in 17s
+2026-12-07T14:11:51.9622460-05:00 == q8_0_c3584_n16 decode 13.49 tok/s (shallow prompt, full-size KV)

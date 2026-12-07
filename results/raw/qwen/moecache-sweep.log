@@ -1,0 +1,5 @@
+2026-12-07T13:58:11.6768539-05:00 == cache0: decode=8.71 tok/s  prefill=13.75 tok/s
+2026-12-07T13:58:47.8427554-05:00 == cache3584_s0: decode=16.82 tok/s  prefill=25.60 tok/s
+2026-12-07T13:59:28.9728397-05:00 == cache3584_s1: decode=10.10 tok/s  prefill=23.10 tok/s
+2026-12-07T14:00:11.1365558-05:00 == cache6144_s0: decode=12.34 tok/s  prefill=21.40 tok/s
+2026-12-07T14:00:14.1493288-05:00 SWEEP DONE

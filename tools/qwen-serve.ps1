@@ -22,9 +22,12 @@ param(
     [string]$Model = '',
     [int]$Ub = 256,
     [int]$Batch = 1024,
-    [string]$CtK = 'q4_0',
-    [string]$CtV = 'q4_0',
+    [string]$CtK = '',
+    [string]$CtV = '',
     [int]$Threads = 6,
+    [int]$MoeCacheMib = 3584,
+    [int]$Ncmoe = 8,
+    [switch]$NoMoeCache,
     [switch]$Verbose
 )
 $ErrorActionPreference = 'Stop'
@@ -47,6 +50,13 @@ if ($Model -eq '') {
 if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models\qwen4" }
 
 $expertsOnCpu = $Model -notmatch 'iq1sexp|q1-0exp'
+
+# KV type is a measured trade, not a guess (tools/qwen-kv-ab.ps1):
+#   f16 is ~33% faster per token at short context, but costs 5.4 GiB at 262144 and
+#   starves the expert cache; q8_0 costs 2.85 GiB and wins at the long window.
+if ($CtK -eq '') { $CtK = if ($Ctx -gt 131072) { 'q8_0' } else { 'f16' } }
+if ($CtV -eq '') { $CtV = $CtK }
+
 Write-Host "model : $Model"
 Write-Host "ctx   : $Ctx"
 Write-Host "kv    : $CtK / $CtV"
@@ -59,10 +69,21 @@ $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', '
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
     '-ub', "$Ub", '-b', "$Batch", '--host', '127.0.0.1', '--port', "$Port", '-c', "$Ctx")
 if ($expertsOnCpu) {
-    $a += @('-ot', 'exps=CPU')
-    Write-Host 'experts: CPU (expect ~13 tok/s - this model has no VRAM-fitting expert quant)'
+    # Measured best at a 250K window on this card (tools/qwen-placement-ab.ps1):
+    #   experts on CPU alone .............. 7.79 tok/s
+    #   8 layers pinned in VRAM ........... 14.57
+    #   hot-expert GPU cache 3584 MiB ..... 13.62
+    #   both ............................. 16.28  <- this
+    # Quality is unchanged: these are the same weights, just placed differently.
+    $a += @('-ncmoe', "$Ncmoe")
+    if (-not $NoMoeCache -and $MoeCacheMib -gt 0) {
+        # Vulkan cannot allocate more than ~3.6 GiB in one buffer (llama.cpp #33817),
+        # so 3584 is the useful ceiling here; larger values measured slower.
+        $a += @('--moe-cache-mib', "$MoeCacheMib", '--moe-cache-cpu-share', '0')
+    }
+    Write-Host "experts: $Ncmoe layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
 } else {
-    Write-Host 'experts: GPU'
+    Write-Host 'experts: GPU (quant has no CPU-resident expert set)'
 }
 if ($Verbose) { $a += @('-v') }
 
