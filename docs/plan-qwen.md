@@ -1,115 +1,105 @@
-# Plan: Qwen4-35B-A3B at 40–50 tok/s at 250K (and what 500K costs)
+# Plan: Qwen4-35B-A3B at 40–50 tok/s at 250K (500K if RAM allows)
 
-Status: proposed, not started. Every number below is either measured by us `[M]`, measured by a
-reference repo `[L]`, or arithmetic `[A]`. Nothing here is a claim until it prints.
+Status: v1, backend section pending `docs/sources-51-100.md`. Every number is `[M]` measured here,
+`[L]` measured by a source, or `[A]` arithmetic. Nothing is a claim until it prints.
 
-## The target and the hardware
+## Target and constraint
 
-- GPU: RX 6700, 10 GB, **320 GB/s** (measured sustained 195–315 depending on pattern `[M]`).
-- RAM: **16 GB** (this is the binding constraint for 500K).
-- Model: Qwen4-35B-A3B, **3B active**, QSA selective attention (~2K keys/query), NVFP4/IQ2 GGUFs.
+- RX 6700, 10 GB VRAM, **320 GB/s**; **16 GB RAM** — RAM, not VRAM, is the 500K wall.
+- Qwen4-35B-A3B: **3B active**, QSA selective attention (~2K keys/query).
+- Reference: **Bantam** on a GTX 1660 SUPER (336 GB/s, 6 GB VRAM, **32 GB RAM**): 16K **40**, 128K
+  **31.2**, 256K **24.6**, 512K **16.2** tok/s `[L]`.
+- So 250K at 40–50 means **1.6–2× over Bantam on a card with 4 GB more VRAM but 16 GB less RAM.**
 
-## The reference points
+## Why 40–50 is plausible at 250K (and not at 500K)
 
-| engine | card | BW | 16K | 128K | 256K | 512K |
-|---|---|---:|---:|---:|---:|---:|
-| Bantam (llama.cpp + 6 patches) `[L]` | GTX 1660 SUPER 6 GB, 32 GB RAM | 336 | 40 | 31.2 | 24.6 | 16.2 |
-| Extensa (CUDA, NVFP4 + DFlash2) `[L]` | RTX 5060 Laptop 8 GB, 32 GB RAM | 315 | — | 112–128 | — | — |
-| **us, today** `[M]` | RX 6700 10 GB, 16 GB RAM | 320 | — | — | — | — |
+At 250K with QSA gather, the per-token traffic is roughly:
 
-Bantam is the fair comparison: same bandwidth class, **no tensor cores**, same model. Extensa's
-2–3× over Bantam is tensor cores + DFlash2 + INT8 KV, of which only the last two are portable to us.
+| term | GB/token |
+|---|---:|
+| experts (3B active × 2.1 bpw) | 0.8 |
+| KV read (2K selected keys × 48 layers) | 0.1–0.3 |
+| dense / attention / head | 0.5 |
+| **total** | **~1.4–1.6** |
 
-**So the target is 1.6–2× over Bantam at 250K.** That is not free, and it is not a mystery: Bantam's
-own numbers say where the time goes.
+At 200 GB/s that is **7–8 ms = 125–140 tok/s** `[A]`. The ceiling is far above 50. What holds
+Bantam at 24.6 is **expert misses over PCIe** — a 6 GB card can only cache 2 GB of experts. We have
+10 GB of VRAM and 16 GB of RAM: same patches, more room. **That is the bet.**
 
-## Where Bantam's time goes at 256K (their measurements)
+At 500K the KV and the expert working set together exceed 16 GB of RAM in Bantam's own configuration
+(their 512K row needs 32 GB). 500K is therefore **not** a Stage target; it is a "if the numbers
+surprise us" stretch.
 
-1. **QSA dense-vs-gather**: upstream llama.cpp computed dense attention over the whole cache with a
-   mask; gathering the ~2K selected rows took **256K decode from 6 → 25 tok/s (4×)** `[L]`. This is
-   the single biggest lever and it is a graph patch, not a kernel.
-2. **Expert misses over PCIe**: 2 GB VRAM cache → 87% hit; the misses dominate the rest `[L]`.
-3. **Prefetch** (patch 03): +5% `[L]`; pinned host buffers (patch 01): part of the 40 vs 17–28
-   tok/s gap they measured against mmap `[L]`.
-4. **KV in host** (`-nkvo`, patch 05): 64K decode 5.8 → 18.4 tok/s `[L]`.
-5. **Speculation does not pay on llama.cpp for this model**: MTP 20–30% slower, n-gram ±2% `[L]`.
-   Extensa's DFlash2 works because it is fused and the experts are resident.
+## Stages, each with a stop/go gate
 
-## The plan, staged, each with a gate
+### Stage 0 — baseline (weights downloading)
+`llama.cpp Vulkan` (already built: `build/llama-b12810/build-vulkan/bin`), `UD-IQ2_XXS`,
+`-ngl 99 -fa on -ctk q8_0 -ctv q8_0`, at 16K / 128K / 256K.
+**Gate:** numbers for all three + the 10Q QA. Expected 25–31 at 128K `[A]`. If ≤15, the backend is the
+problem → go HIP before anything else.
 
-### Stage 0 — baseline on our card (half a day)
-llama.cpp **Vulkan** + `Qwen4-35B-A3B UD-IQ2_XXS`, `-ngl 99 -fa on -ctk q8_0 -ctv q8_0`, 16K/128K/256K.
-Measure decode, prefill, TTFT, VRAM/RAM, and the same 10-question QA.
-**Gate:** a number for 128K and 256K. Expected 25–31 at 128K `[A from Bantam]`. If it prints ≥35 at
-128K, the rest of the plan gets easier; if it prints ~15, the backend is the problem and we go HIP.
+### Stage 1 — QSA gather (source 13, 14) — the 4× lever
+Gather only the selected K/V rows plus a compact per-cell mask, in both decode and prefill.
+**Gate:** 128K decode **≥1.4×** the dense-mask arm, output md5-identical at 128K, prefill ≥1.5× at 94K
+and ≥2.5× at 189K. Without this, stop — 250K stays at ~25.
 
-### Stage 1 — QSA gather (the 4× lever)
-Port Bantam's `04-qsa-gather-attention` to the backend we are using (it lives in llama.cpp's graph
-code, so Vulkan should take it; verify the gather op is supported).
-**Gate:** 256K decode ≥2× the Stage-0 number, output identical to the dense path on 32 tokens.
-This is the make-or-break step: without it, 250K stays at ~25 tok/s.
+### Stage 2 — expert residency (source 6, 8, 43)
+`--moe-cache-mib` sized from measured VRAM headroom, pinned host experts (`-ot …=CUDA_Host`, HIP
+only), router look-ahead prefetch.
+**Gate:** hit **≥90%** at 128K, decode **≥1.3×** the static `-ncmoe` arm. Then the CPU-share arm
+(source 3): ≥10% over upload on the i7-8700, else share 0.
 
-### Stage 2 — expert residency and prefetch
-- llama.cpp `--moe-cache-mib` sized from the measured VRAM headroom (our 10 GB holds more than their
-  6 GB, so the hit rate should exceed 87%).
-- Router look-ahead prefetch (Bantam patch 03), if the backend supports a second stream.
-- Pinned host buffers: **CUDA/HIP only** in llama.cpp (`-ot …=CUDA_Host`). On Vulkan this step is not
-  available — which is the argument for a **HIP/TheRock** build on gfx1031 (experimental, 45 min).
-**Gate:** hit rate ≥92% and decode +10% over Stage 1.
+### Stage 3 — placement sweep (source 10, 36, 42)
+Full `-ot` / `--n-cpu-moe` sweep including all-CPU experts; record the curve.
+**Gate:** best point **≥30 tok/s at 100K** with ≥1 GB VRAM headroom.
 
-### Stage 3 — KV and prefix cache
-INT8 KV (`-ctk q8_0 -ctv q8_0`), `--prompt-cache` / slot save for multi-turn, and the KV in host if
-RAM allows (`-nkvo` + Bantam patch 05 keeps the recurrent/indexer state on GPU).
-**Gate:** 250K fits with ≥2 GB left for experts; multi-turn TTFT ≤2 s warm.
+### Stage 4 — KV and prefix cache (source 23, 24, 25)
+q8_0 K+V, `-nkvo` with recurrent/indexer state kept on GPU (Bantam patch 05), radix prefix cache.
+**Gate:** 250K fits with ≥1 GB free VRAM; warm TTFT ≤2 s at 100K; 128K NIAH ≥90%.
 
-### Stage 4 — speculation, only if Stages 1–3 leave a gap
-DFlash2 drafter (`RadixArk/Qwen4-35B-A3B-Dflash2`, ~2 GB) **if llama.cpp supports it**. Bantam's MTP
-attempt lost 20–30% because draft+verify touch uncached experts; with a high hit rate that flips.
-**Gate:** acceptance ≥2.5 tokens/pass and e2e ≥1.3× over Stage 3. If it loses, drop it — Bantam's
-negative result is the prior.
+### Stage 5 — MTP at 1–2 drafts only (source 33, 36, 39)
+**Gate:** acceptance **≥2.5 tokens/pass** and e2e **≥1.3×** over no-draft. Bantam measured 3+ drafts
+20–30% *slower*; do not repeat that.
 
-### Stage 5 — compose and measure
-250K, 10Q QA, window-gated, same-window control.
-**Gate: 40–50 tok/s at 250K with QA ≥ the Stage-0 score.** Report the number or the failing term.
+### Stage 6 — compose at 250K
+Window-gated, same-window control, 10Q QA.
+**Gate: 40–50 tok/s at 250K with QA ≥ Stage-0.** Report the number or the failing term.
 
-## The arithmetic that decides whether 40–50 is possible
+## What we deliberately do not do
 
-At 250K with QSA gather, the token is roughly:
-- experts (3B active × 2.1 bpw) ≈ **0.8 GB**
-- KV read (2K selected keys × 48 layers) ≈ **0.1–0.3 GB**
-- dense/attention/head ≈ **0.5 GB**
-→ **~1.4–1.6 GB/token**. At 200 GB/s that is **7–8 ms = 125–140 tok/s** `[A]`.
+- **4-bit / 3-bit KV** (source 30): capacity gain eaten by kernel cost; we measured the same thing
+  independently (V40 wins bytes but not speed; the output is a near-cancellation).
+- **Medusa / EAGLE trained drafters** (source 34, 35): training cost + VRAM, and the MoE negative
+  results (36, 37, 40).
+- **Rebuild the engine.** llama.cpp is the vehicle; the Inkling engine stays the 500K artifact.
+- **Chase 50 at 500K on 16 GB.** The RAM, not the GPU, is the wall.
 
-So the ceiling is far above 50. What stops Bantam at 24.6 is **expert misses**, not bytes: their 6 GB
-card can only hold 2 GB of experts. We have 10 GB and 16 GB of RAM — the same structure with more
-room. **That is the whole bet: the same patches, on a card with 4 GB more VRAM.**
+## Backend — decided by the 96-source audit (`docs/sources-100.md`)
 
-## Risks, stated up front
+| runtime | gfx1031 / Windows | evidence |
+|---|---|---|
+| **ROCm/HIP (TheRock)** | unofficial, experimental | **prefill 654 vs Vulkan 354** at 8K; **full cycle 27.3 s vs 35.6 s (+30%)**; `v_dot8_i32_i4` exists; one Windows 6700 XT report puts ROCm ahead on decode too (48.13 vs 40.77, self-reported) |
+| **Vulkan** | proven; already built here | wins a **pure decode loop** 84.2 vs 70.3 (Linux, 6700 XT); our engine 315 GB/s decode-free, 139–196 IQ2, 255 KV `[M]`; `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` recovers an 11% ReBAR spill |
+| OpenCL | no `cl_khr_integer_dot_product` | 4-bit GEMV is a wash at 2.1× bytes `[M]` |
+| CUDA | not available (AMD) | — |
 
-1. **16 GB RAM caps 500K.** Bantam's 512K row needs 32 GB. 250K is the realistic target; 500K would
-   need either 32 GB of RAM or an INT8 KV that fits in VRAM.
-2. **Vulkan lacks pinned host tensors** — the strongest expert-residency tricks are CUDA/HIP-only.
-   If Vulkan stalls at Stage 2, the HIP/TheRock build on gfx1031 is the fallback (experimental).
-3. **QSA gather must be portable.** If the gather op is CUDA-only in llama.cpp, Stage 1 fails on
-   Vulkan and the plan needs the HIP backend from the start.
-4. **llama.cpp may not support DFlash2 for Qwen4** — Stage 4 is optional and last for that reason.
-
-## What we do not do
-
-- Do not rebuild the engine. The Inkling engine stays as the 500K artifact; this plan is llama.cpp.
-- Do not chase 50 at 500K on 16 GB. The RAM, not the GPU, is the wall there.
-- Do not port Extensa's NVFP4/tensor-core path: RDNA2 has no matrix cores, and its IQ2 path is what
-  our card can run.
+**Decision: HIP/ROCm primary for the Qwen path, Vulkan fallback — but Stage 0 runs Vulkan first**
+(it is built and working), and the HIP switch is gated on a net **≥1.15× full-cycle at 128K**,
+decode allowed to lose 15%. Language is not the lever: the same llama.cpp C++ is 20–40% different
+between backends on the same card; the differences are backend and patches.
 
 ## First three commands
 
 ```
-# 1. weights
-hf download unsloth/Qwen4-35B-A3B-GGUF Qwen4-35B-A3B-UD-IQ2_XXS.gguf --local-dir models/qwen4
+# weights (already downloading, curl -C -)
+curl -L -C - -o models/qwen4/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf \
+  https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf
 
-# 2. baseline (Vulkan)
-llama-server -m models/qwen4/Qwen4-35B-A3B-UD-IQ2_XXS.gguf -ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 262144
+# baseline
+build/llama-b12810/build-vulkan/bin/llama-server.exe \
+  -m models/qwen4/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf \
+  -ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 262144
 
-# 3. measure with the same harness we use for Inkling
+# measure
 python scripts/bench_llama.py --url http://127.0.0.1:8080 --ctx 16384,131072,262144
 ```
