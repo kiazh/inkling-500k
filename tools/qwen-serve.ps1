@@ -37,10 +37,12 @@ $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
 if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # Prefer the highest-quality expert quant that still fits VRAM, best first.
+    # Prefer the model whose experts fit fully in VRAM: the author's UD-IQ1_S scores the
+    # same 9/10 as the original while decoding at 26.6 tok/s at a 250K window, versus
+    # 15.6 for the original with the hot-expert cache. Falls back to the original.
     $candidates = @(
-        'Qwen4-35B-A3B-iq1sexp.gguf',              # IQ1_S experts  ~6.0 GiB
-        'Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'  # original; experts then live on CPU
+        'iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf',
+        'Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
     )
     foreach ($c in $candidates) {
         $p = Join-Path $root "models\qwen4\$c"
@@ -49,12 +51,18 @@ if ($Model -eq '') {
 }
 if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models\qwen4" }
 
-$expertsOnCpu = $Model -notmatch 'iq1sexp|q1-0exp'
+# UD-IQ1_S / the 1-bit builds keep their experts small enough to live on the GPU.
+# The original IQ2_XXS does not (9.09 GiB), so it needs the cache + pinned-layer path.
+$expertsOnCpu = $Model -notmatch 'IQ1_S|iq1sexp|q1-0exp'
 
 # KV type is a measured trade, not a guess (tools/qwen-kv-ab.ps1):
-#   f16 is ~33% faster per token at short context, but costs 5.4 GiB at 262144 and
-#   starves the expert cache; q8_0 costs 2.85 GiB and wins at the long window.
-if ($CtK -eq '') { $CtK = if ($Ctx -gt 131072) { 'q8_0' } else { 'f16' } }
+#   f16 is ~33% faster per token than q8_0, but costs 5.4 GiB at 262144.
+#   With experts in VRAM (IQ1_S, 6.89 GiB) only q4_0 fits at the long window.
+if ($CtK -eq '') {
+    if (-not $expertsOnCpu) { $CtK = 'q4_0' }
+    elseif ($Ctx -gt 131072) { $CtK = 'q8_0' }
+    else { $CtK = 'f16' }
+}
 if ($CtV -eq '') { $CtV = $CtK }
 
 Write-Host "model : $Model"
@@ -83,7 +91,7 @@ if ($expertsOnCpu) {
     }
     Write-Host "experts: $Ncmoe layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
 } else {
-    Write-Host 'experts: GPU (quant has no CPU-resident expert set)'
+    Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
 }
 if ($Verbose) { $a += @('-v') }
 

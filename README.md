@@ -2,7 +2,7 @@
 
 Two things live in this repo. Pick one.
 
-- **[Pick Qwen](#pick-qwen--a-daily-driver)** — Qwen4-35B-A3B (3B active, sparse QSA attention) under llama.cpp. **Works at a 262,144-token window on 10 GB.** Measured **13.7 tok/s decode, 9/10 quality** with the experts on the CPU; the GPU-resident variants are fast but not yet acceptable on quality (see below).
+- **[Pick Qwen](#pick-qwen--a-daily-driver)** — Qwen4-35B-A3B (3B active, sparse QSA attention) under llama.cpp. **Works at a 262,144-token window on 10 GB**, at **26.6 tok/s decode with 9/10 quality** using the author's `UD-IQ1_S` quant with the experts resident on the GPU.
 - **[Pick Inkling](#pick-inkling--500k-on-10-gb)** — the Rust+Vulkan engine built here for **500,000 tokens on one 10 GB card**. It works: 6/10 at 500K, 9/10 at 128K, 5–22 tok/s.
 
 ## Summary
@@ -11,8 +11,8 @@ Two things live in this repo. Pick one.
 |---|---|---|
 | Active params / token | 5.4B | **3B** |
 | Long-context attention | 8 dense global layers | **QSA, ~2K selected keys** |
-| **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **20.2 tok/s, 9/10** (f16 KV + expert cache) |
-| **250K decode** | — | **15.6 tok/s, 9/10**, 262,144 window |
+| **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **~45 tok/s, 9/10** (measured at 16K context) |
+| **250K decode** | — | **26.6 tok/s, 9/10**, 262,144 window |
 | **500K decode** | 6/10 (5/10 quote-verified), **5–13 tok/s** | does not fit: needs ~6.6 GiB KV + 6 GiB weights |
 | Prefill | 500K in 151.7 min (51.8 tok/s) | 32K at **116.7 tok/s** |
 | VRAM / RAM | 10 GB / 16 GB | 10 GB / 16 GB |
@@ -65,15 +65,67 @@ the 31 SSM layers, which cost ~240 ms/token on the CPU. It is *slower* on prefil
 (152 vs 218 tok/s) because each layer pays a host↔device round trip while the experts run
 on the CPU.
 
-### The open problem: fast GPU experts that keep 9/10
+### The answer: `UD-IQ1_S` keeps 9/10 and fits
 
-At 250K the card has ~5.4 GiB left for experts after 1.69 GiB of other weights and
-~2.85 GiB of q8_0 KV. The original expert stacks are **9.09 GiB**, so they cannot be
-resident, and every quant small enough to fit is too lossy (table below).
+The quant that works is the model author's **`UD-IQ1_S`**, quantized once from BF16 with a
+proper importance matrix. Its expert stacks total **6.89 GiB** (a dynamic mix: `iq2_xxs`
+3.09 + `iq1_s` 2.34 + `iq1_m` 0.88 + `iq2_xs` 0.58), which fits in VRAM next to 1.69 GiB of
+other weights and 1.4 GiB of q4_0 KV at 262,144.
 
-What *does* work is placing them dynamically. llama.cpp at this commit already has a GPU
-hot-expert cache (`--moe-cache-mib`, PR #29887/#31233). Measured on the 9/10 model, warm,
-3 runs each (`tools/qwen-placement-ab.ps1`):
+| | UD-IQ1_S | original IQ2_XXS |
+|---|---:|---:|
+| 10Q quality (16K slice) | **9/10** | 9/10 |
+| decode at a 250K window | **26.6 tok/s** | 15.6 tok/s |
+| decode at 16K context | ~45 tok/s | 13.7 tok/s |
+| expert bytes | 6.89 GiB (in VRAM) | 9.09 GiB (cache + pinned layers) |
+
+Artifacts: `results/raw/qwen/qa-iq1s.tsv` (9/10), `results/raw/qwen/spec-iq1s-250k.log`
+(26.58 / 26.71 tok/s at ctx 262144), `results/raw/qwen/long.log` (`iq1s-tg` 52.57 tok/s at
+depth 0 — *not* a 250K number).
+
+**This is why the earlier 1-bit attempt failed and this one doesn't.** Both are ~1.5 bits.
+The difference is the source: requantizing the already-2-bit IQ2 file to `q1_0` measured
+**0/10**, while quantizing once from BF16 measures **9/10**. Bit-width was never the
+problem; quantizing twice was.
+
+### Using it: turn thinking off for short replies
+
+The model is a reasoning model and emits its scratchpad first. With a small `n_predict` the
+budget is consumed by reasoning and the visible answer comes back **empty** — that is
+truncation, not a broken model. Either allow ~256 tokens, or disable thinking:
+
+```json
+{"messages": [...], "n_predict": 256, "chat_template_kwargs": {"enable_thinking": false}}
+```
+
+With `enable_thinking: false` a 48-token request returns the answer directly (verified:
+228 chars of content, 0 reasoning chars).
+
+### What does not work
+
+| attempt | size | decode | quality |
+|---|---:|---:|---:|
+| `q1_0` requantized from the IQ2 file | 4.32 GiB | 50.8 tok/s | **0/10** |
+| `q2_0` requantized from the IQ2 file | 8.64 GiB | 30.1 tok/s | **0/10** |
+| one layer at `q8_0` (control) | +0.5 GiB | — | 9/10 |
+
+`test-backend-ops` confirms the `q1_0`/`q2_0` kernels are numerically correct, and the
+`q8_0` control keeps 9/10, so the failures are double quantization, not bad kernels or a
+broken harness.
+
+**Honest ceiling on this card: 26.6 tok/s at a 250K window with 9/10 quality.** 40-50 tok/s
+would need ~6.8 GiB of experts *and* less KV traffic than 4-bit allows; the remaining lever
+is REAP expert pruning (25% is documented as near-lossless on this architecture, and a
+192-expert MLX build of this exact model reports 9/10), which is a build project, not a flag.
+
+**Do not quote the 50.8 tok/s number as a working configuration.** It was measured, and the
+model at that setting scores 0/10.
+
+### Fallback: the original IQ2_XXS, with the expert cache
+
+If you ever run the original 9.09 GiB-expert model instead, llama.cpp at this commit already
+has a GPU hot-expert cache (`--moe-cache-mib`, PR #29887/#31233). Measured warm, 3 runs each
+(`tools/qwen-placement-ab.ps1`), same weights throughout so quality cannot move:
 
 | placement | decode | quality |
 |---|---:|---:|
@@ -82,35 +134,14 @@ hot-expert cache (`--moe-cache-mib`, PR #29887/#31233). Measured on the 9/10 mod
 | hot-expert GPU cache 3584 MiB | 13.62 tok/s | 9/10 |
 | **8 pinned + cache 3584** | **16.28 tok/s** | **9/10** |
 
-Same weights throughout — this is pure placement, so quality cannot move. The cache is
-capped near 3.6 GiB because Vulkan refuses a larger single buffer (llama.cpp #33817);
-4096+ MiB measured *slower*, and misses must be computed on the GPU
-(`--moe-cache-cpu-share 0`) or the cache is slower than no cache.
+The cache is capped near 3.6 GiB because Vulkan refuses a larger single buffer
+(llama.cpp #33817); 4096+ MiB measured *slower*, and misses must be computed on the GPU
+(`--moe-cache-cpu-share 0`) or the cache loses to not having one.
 
 KV type is also a measured trade (`tools/qwen-kv-ab.ps1`): **f16 is 33% faster per token**
-than q8_0 at short context (20.21 vs 15.22 tok/s), but f16 costs 5.4 GiB at 262,144 and
-starves the cache, so the long window uses q8_0. `tools/qwen-serve.ps1` picks per context.
-
-Quant attempts, for the record:
-
-| expert variant | size | decode | quality |
-|---|---:|---:|---:|
-| original IQ2_xxs/xs/s | 9.09 GiB | 13.7 tok/s | **9/10** |
-| `q1_0`, requantized from IQ2 | 4.32 GiB | 50.8 tok/s | **0/10** |
-| `q2_0`, requantized from IQ2 | 8.64 GiB | 30.1 tok/s | **0/10** |
-| one layer at `q8_0` (control) | +0.5 GiB | — | **9/10** |
-
-The control proves the requant tooling is sound, and `test-backend-ops` confirms the
-`q1_0`/`q2_0` kernels are numerically correct, so the damage is **double quantization**:
-the source is already 2-bit and a second 2-bit grid roughly doubles the error.
-
-**Honest ceiling on this card: ~15.6 tok/s at a 250K window with 9/10 quality** (20 tok/s at
-shorter context). Reaching 40–50 tok/s here needs fewer expert bytes at unchanged quality,
-i.e. expert pruning (REAP at 25% is documented as near-lossless on this architecture, and a
-192-expert MLX build of this exact model reports 9/10) — that is a build project, not a flag.
-
-**Do not quote the 50 tok/s number as a working configuration.** It was measured, and the
-model at that setting scores 0/10.
+than q8_0 at short context (20.21 vs 15.22 tok/s), but f16 costs 5.4 GiB at 262,144. For the
+original model the long window therefore uses q8_0; `tools/qwen-serve.ps1` picks per context
+and per model.
 
 ### Making your own quant
 
