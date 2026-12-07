@@ -11,3 +11,17 @@
 2026-12-07T14:44:53.5183250-05:00 exit after 0.3 min wedge=False
 2026-12-07T14:44:53.5323604-05:00 RESULT iq1s-tg p=0 n=64 52.57 tok/s
 2026-12-07T14:44:53.5334511-05:00 DONE iq1s-tg
+2026-12-07T18:15:13.0950275-05:00 START iq1s-pp-ub1024  p=32768 n=0 d=0 ub=1024 b=2048 kv=q4_0/q4_0
+2026-12-07T18:15:13.1053856-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf -p 32768 -n 0 -r 1 -ngl 99 -ot per_layer_token_embd=CPU -fa on -ctk q4_0 -ctv q4_0 -t 6 -ub 1024 -b 2048 -o json
+2026-12-07T18:28:54.6819174-05:00 exit after 13.7 min wedge=False
+2026-12-07T18:28:54.7039033-05:00 RESULT iq1s-pp-ub1024 p=32768 n=0 81.43 tok/s
+2026-12-07T18:28:54.7048619-05:00 DONE iq1s-pp-ub1024
+2026-12-07T18:28:57.1756039-05:00 START iq1s-pp-ub2048  p=32768 n=0 d=0 ub=2048 b=2048 kv=q4_0/q4_0
+2026-12-07T18:28:57.1851266-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf -p 32768 -n 0 -r 1 -ngl 99 -ot per_layer_token_embd=CPU -fa on -ctk q4_0 -ctv q4_0 -t 6 -ub 2048 -b 2048 -o json
+2026-12-07T18:45:38.8656817-05:00 exit after 16.7 min wedge=False
+2026-12-07T18:45:38.9313495-05:00 RESULT iq1s-pp-ub2048 p=32768 n=0 67.09 tok/s
+2026-12-07T18:45:38.9324769-05:00 DONE iq1s-pp-ub2048
+2026-12-07T18:48:39.1230250-05:00 START iq1s-depth32k  p=0 n=32 d=32768 ub=256 b=1024 kv=q4_0/q4_0
+2026-12-07T18:48:39.1321624-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf -p 0 -n 32 -r 1 -ngl 99 -ot per_layer_token_embd=CPU -fa on -ctk q4_0 -ctv q4_0 -t 6 -ub 256 -b 1024 -o json -d 32768
+2026-12-07T18:54:19.7283425-05:00 exit after 5.7 min wedge=False
+2026-12-07T18:54:19.8449880-05:00 no json

@@ -62,3 +62,21 @@
 15.17.591.173 I slot print_timing: id  0 | task 163 |    graphs reused =        193
 15.17.591.174 I slot print_timing: id  0 | task 163 |   graph reallocs =          0    /     0        (same size) / (changed size)
 15.17.591.191 I slot      release: id  0 | task 163 | stop processing: n_tokens = 73, truncated = 0
+15.58.206.491 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.571 (> 0.100 thold), f_keep = 0.219
+15.58.231.874 I slot launch_slot_: id  0 | task 205 | processing task, is_child = 0
+15.58.625.651 I slot print_timing: id  0 | task 205 | prompt eval time =     344.84 ms /    15 tokens (   22.99 ms per token,    43.50 tokens per second)
+15.58.625.657 I slot print_timing: id  0 | task 205 |        eval time =      48.91 ms /     2 tokens (   48.91 ms per token,    20.45 tokens per second)
+15.58.625.658 I slot print_timing: id  0 | task 205 |       total time =     393.75 ms /    17 tokens
+15.58.625.659 I slot print_timing: id  0 | task 205 |    graphs reused =        193
+15.58.625.659 I slot print_timing: id  0 | task 205 |   graph reallocs =          0    /     0        (same size) / (changed size)
+15.58.625.684 I slot      release: id  0 | task 205 | stop processing: n_tokens = 29, truncated = 0
+207.04.768.642 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.391 (> 0.100 thold), f_keep = 0.310
+207.04.801.100 I slot launch_slot_: id  0 | task 209 | processing task, is_child = 0
+207.08.863.038 I slot print_timing: id  0 | task 209 | prompt eval time =    2700.17 ms /    23 tokens (  117.40 ms per token,     8.52 tokens per second)
+207.08.863.228 I slot print_timing: id  0 | task 209 |        eval time =    1361.74 ms /    35 tokens (   40.05 ms per token,    24.97 tokens per second)
+207.08.863.235 I slot print_timing: id  0 | task 209 |       total time =    4061.91 ms /    58 tokens
+207.08.863.236 I slot print_timing: id  0 | task 209 |    graphs reused =        226
+207.08.863.236 I slot print_timing: id  0 | task 209 |   graph reallocs =          0    /     0        (same size) / (changed size)
+207.08.863.251 I slot      release: id  0 | task 209 | stop processing: n_tokens = 57, truncated = 0
+207.21.901.396 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.750 (> 0.100 thold), f_keep = 1.000
+207.21.901.917 I slot launch_slot_: id  0 | task 247 | processing task, is_child = 0

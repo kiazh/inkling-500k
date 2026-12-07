@@ -8,3 +8,15 @@
 {"wall_s":2.6,"ok":true,"prefill_tps":147.73,"pred_n":96,"prompt_n":99,"task":"repeat","ctx":262144,"pred_ms":1932.5,"spec":"none","pred_tps":49.16}
 {"ctx":262144,"spec":"none","pred_ms":3574.4,"wall_s":4.2,"ok":true,"prompt_n":31,"prefill_tps":51.49,"task":"open","pred_n":96,"pred_tps":26.58}
 {"ctx":262144,"spec":"none","pred_ms":3556.1,"wall_s":4.7,"ok":true,"prompt_n":99,"prefill_tps":92.75,"task":"repeat","pred_n":96,"pred_tps":26.71}
+{"ctx":262144,"draft_n":101,"draft_n_accepted":61,"wall_s":5.3,"ok":true,"prefill_tps":23.31,"pred_tps":24.1,"prompt_n":31,"pred_n":96,"pred_ms":3942.1,"spec":"draft-mtp","task":"open"}
+{"ctx":262144,"draft_n":72,"draft_n_accepted":70,"wall_s":4.3,"ok":true,"prefill_tps":63.03,"pred_tps":35.2,"prompt_n":99,"pred_n":96,"pred_ms":2698.7,"spec":"draft-mtp","task":"repeat"}
+{"pred_ms":5121.6,"task":"open","prompt_n":31,"ctx":262144,"spec":"ngram-simple","wall_s":5.7,"pred_n":96,"ok":true,"prefill_tps":54.82,"pred_tps":18.55}
+{"pred_ms":2571.6,"task":"repeat","prompt_n":99,"ctx":262144,"spec":"ngram-simple","draft_n_accepted":76,"wall_s":3.9,"pred_n":96,"ok":true,"draft_n":81,"prefill_tps":80.41,"pred_tps":36.94}
+{"prompt_n":31,"prefill_tps":56.89,"pred_ms":4981.5,"wall_s":5.5,"spec":"ngram-mod","ok":true,"pred_tps":19.07,"pred_n":96,"task":"open","ctx":262144}
+{"prompt_n":99,"prefill_tps":86.45,"pred_ms":3809.1,"wall_s":5.0,"spec":"ngram-mod","ok":true,"draft_n":64,"pred_tps":24.94,"draft_n_accepted":59,"pred_n":96,"task":"repeat","ctx":262144}
+{"ok":true,"task":"open","ctx":131072,"prefill_tps":60.97,"pred_n":96,"pred_tps":25.68,"pred_ms":3699.5,"spec":"none","wall_s":4.2,"prompt_n":31}
+{"ok":true,"task":"repeat","ctx":131072,"prefill_tps":84.29,"pred_n":96,"pred_tps":25.9,"pred_ms":3667.3,"spec":"none","wall_s":4.9,"prompt_n":99}
+{"wall_s":4.1,"prompt_n":31,"prefill_tps":60.85,"pred_n":96,"pred_ms":3574.4,"task":"open","pred_tps":26.58,"ctx":131072,"ok":true,"spec":"none"}
+{"wall_s":4.9,"prompt_n":99,"prefill_tps":81.93,"pred_n":96,"pred_ms":3596.3,"task":"repeat","pred_tps":26.42,"ctx":131072,"ok":true,"spec":"none"}
+{"ok":true,"wall_s":4.5,"task":"open","ctx":65536,"pred_tps":24.34,"spec":"none","pred_n":96,"prefill_tps":54.52,"pred_ms":3903.7,"prompt_n":31}
+{"ok":true,"wall_s":5.3,"task":"repeat","ctx":65536,"pred_tps":24.26,"spec":"none","pred_n":96,"prefill_tps":74.75,"pred_ms":3916.0,"prompt_n":99}
