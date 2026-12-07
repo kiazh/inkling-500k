@@ -3,11 +3,24 @@
 #   open   - ordinary open-ended generation (honest number for free-form chat)
 #   repeat - asks the model to reproduce a passage that is in the prompt
 #            (ngram lookup's best case; the upper bound, not the average)
-param([string]$SpecType = 'ngram-simple', [int]$Ctx = 262144, [int]$N = 96, [string]$Tag = '')
+param(
+    [string]$SpecType = 'ngram-simple',
+    [int]$Ctx = 262144,
+    [int]$N = 96,
+    [string]$Tag = '',
+    [string]$Model = '',
+    [string]$Ngl = '99',
+    [string]$Ub = '512',
+    [string]$Batch = '2048',
+    [string]$CtK = 'q8_0',
+    [string]$CtV = 'q8_0',
+    [switch]$ExpertsOnCpu,
+    [switch]$NoPerLayerTableOnGpu
+)
 $ErrorActionPreference = 'Continue'
 $root = 'C:\Users\kiash\inkling-500k'
 $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
-$model = Join-Path $root 'models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
+if ($Model -eq '') { $Model = Join-Path $root 'models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf' }
 if ($Tag -eq '') { $Tag = $SpecType }
 $log = Join-Path $root "results\raw\qwen\spec-$Tag.log"
 $jsonl = Join-Path $root 'results\raw\qwen\spec.jsonl'
@@ -16,9 +29,11 @@ function Stop-Srv { Get-Process llama-server -ErrorAction SilentlyContinue | Sto
 
 $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
 Stop-Srv
-$a = @('-m', $model, '-ngl', '99', '-ot', 'exps=CPU', '-ot', 'per_layer_token_embd=CPU',
-    '--fit', 'off', '-fa', 'on', '-ctk', 'q8_0', '-ctv', 'q8_0', '-np', '1', '-t', '6',
-    '-ub', '512', '-b', '2048', '--no-warmup', '--host', '127.0.0.1', '--port', '8099', '-c', "$Ctx")
+$a = @('-m', $Model, '-ngl', $Ngl,
+    '--fit', 'off', '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', '6',
+    '-ub', $Ub, '-b', $Batch, '--no-warmup', '--host', '127.0.0.1', '--port', '8099', '-c', "$Ctx")
+if ($ExpertsOnCpu) { $a += @('-ot', 'exps=CPU') }
+if (-not $NoPerLayerTableOnGpu) { $a += @('-ot', 'per_layer_token_embd=CPU') }
 if ($SpecType -ne 'none') { $a += @('--spec-type', $SpecType) }
 Note ("spec-type=" + $SpecType + " ctx=" + $Ctx)
 $p = Start-Process -FilePath $srv -ArgumentList $a -PassThru -WindowStyle Hidden `

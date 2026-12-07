@@ -69,6 +69,31 @@ Order-of-magnitude check against the one published comparable (Bantam, 1660S 336
 numbers are consistent with a ~277 MiB/token expert term plus a growing attention term,
 not with 1.3 GB/token.
 
+## Measured placement: the GPU matters, but only for decode
+
+| workload | all CPU (`-ngl 0`) | attention/SSM on GPU, experts CPU |
+|---|---:|---:|
+| prefill 2048 tok | 336 / 267 tok/s | 79 / 178 tok/s |
+| prefill 8192 tok | 218 / 219 tok/s | 74 / 152 tok/s |
+| **decode** | **3.23 tok/s** | **13.0–13.7 tok/s** |
+
+(artifacts: `results/raw/qwen/cpu-prefill.txt`, `cpu-tg.txt`, `pp-gpu_ub512_fa_q8.txt`)
+
+Two different regimes:
+
+- **Decode**: the GPU is worth **4.2×**. Attention plus the 31 SSM layers cost ~240 ms/token
+  on CPU, and only ~6 ms on the GPU. Of the 73 ms total at 13.7 tok/s, **~65 ms is the
+  CPU expert term** — that is the term to attack.
+- **Prefill**: the GPU *loses*. A 2048-token ubatch amortises attention into GEMMs that the
+  CPU handles well, while the Vulkan path pays a host↔device round trip every layer and also
+  runs the QSA indexer over a growing key set. CPU-only prefill is ~1.4× faster at 8K — and
+  it is the configuration that never wedged.
+
+Consequence: the ideal placement for this box is experts on the GPU (kills the 65 ms term)
+and as little else crossing the bus as possible. That only becomes possible once the expert
+bytes fit in VRAM, which is why the `q1_0` variant (4.2 GiB of experts) is the main line
+rather than a fallback.
+
 ## Residency plan that follows
 
 ```

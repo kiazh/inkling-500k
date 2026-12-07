@@ -10,7 +10,12 @@
 param(
     [string]$TypesFile = 'tools\qwen4-exp-q2k.types',
     [string]$OutName   = 'Qwen4-35B-A3B-UD-IQ2_XXS-q2kexp.gguf',
-    [int]$Threads = 6
+    [string]$TargetType = 'Q2_K',
+    [int]$Threads = 6,
+    # The 11 GiB per_layer_token_embd tensor is copied verbatim, but the default slab is
+    # 8 GiB. With ~3.4 GB free RAM that thrashed for 20 min at 0 MB/s of output. 512 MiB
+    # slabs stream instead of fighting the page cache.
+    [int]$MaxBufferMiB = 512
 )
 $ErrorActionPreference = 'Continue'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -31,9 +36,9 @@ Note "free disk: $free GB, need ~23 GB"
 if ($free -lt 26) { Note 'not enough disk'; exit 1 }
 
 $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
-Note "quantizing experts -> q2_K : $inp -> $out"
+Note "quantizing experts -> $TargetType : $inp -> $out"
 $sw = [Diagnostics.Stopwatch]::StartNew()
-& $quant --allow-requantize --tensor-type-file (Join-Path $root $TypesFile) $inp $out Q2_K $Threads *>> $log
+& $quant --allow-requantize --max-buffer-size $MaxBufferMiB --tensor-type-file (Join-Path $root $TypesFile) $inp $out $TargetType $Threads *>> $log
 $rc = $LASTEXITCODE
 $sw.Stop()
 Note "quantize exit=$rc elapsed_min=$([math]::Round($sw.Elapsed.TotalMinutes,1))"

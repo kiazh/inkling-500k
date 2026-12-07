@@ -1,0 +1,2 @@
+2026-12-07T12:24:32.5314721-05:00 START q1-pp32k : '-m','C:\Users\kiash\inkling-500k\models\qwen4\Qwen4-35B-A3B-q1-0exp.gguf','-p','32768','-n','32','-r','1','-ngl','99','-ot','per_layer_token_embd=CPU','-fa','on','-ctk','q4_0','-ctv','q4_0','-t','6','-ub','256','-b','1024','-o','json'
+2026-12-07T12:24:38.6072523-05:00 parse fail: Conversion from JSON failed with error: Unexpected character encountered while parsing value: o. Path '', line 1, position 1.
