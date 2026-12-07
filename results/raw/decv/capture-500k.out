@@ -166,3 +166,105 @@ WARNING: 15 chain stage(s) above the strict tolerance (see above)
   visit 19 blk.7  p1 CPU: max_abs=7.744e-4 rel=9.669e-6 cos=1.000000000 ids_bad=0
   visit 20 blk.8  p1 CPU: max_abs=3.052e-5 rel=2.824e-7 cos=1.000000000 ids_bad=0
   visit 21 blk.9  p1 CPU: max_abs=2.377e-4 rel=1.868e-6 cos=1.000000000 ids_bad=0
+  visit 22 blk.10 p1 CPU: max_abs=6.180e-4 rel=3.708e-6 cos=1.000000000 ids_bad=0
+  visit 23 blk.11 p1 CPU: max_abs=6.104e-5 rel=3.179e-7 cos=1.000000000 ids_bad=0
+  visit 24 blk.12 p1 CPU: max_abs=8.821e-5 rel=7.239e-6 cos=1.000000000 ids_bad=0
+  visit 25 blk.13 p1 CPU: max_abs=3.007e-4 rel=1.196e-5 cos=1.000000000 ids_bad=0
+  visit 26 blk.14 p1 CPU: max_abs=7.868e-6 rel=2.253e-7 cos=1.000000000 ids_bad=0
+  visit 27 blk.15 p1 CPU: max_abs=1.907e-5 rel=3.674e-7 cos=1.000000000 ids_bad=0
+  visit 28 blk.16 p1 CPU: max_abs=4.578e-5 rel=5.439e-7 cos=1.000000000 ids_bad=0
+  visit 29 blk.17 p1 CPU: max_abs=1.831e-4 rel=8.720e-7 cos=1.000000000 ids_bad=0
+  visit 30 blk.6  p2 CPU: max_abs=8.021e-2 rel=1.594e-3 cos=0.999998750 ids_bad=0
+  visit 31 blk.7  p2 CPU: max_abs=4.854e-4 rel=6.631e-6 cos=1.000000000 ids_bad=0
+  visit 32 blk.8  p2 CPU: max_abs=5.341e-5 rel=5.265e-7 cos=1.000000000 ids_bad=0
+  visit 33 blk.9  p2 CPU: max_abs=6.676e-5 rel=5.529e-7 cos=1.000000000 ids_bad=0
+  visit 34 blk.10 p2 CPU: max_abs=4.959e-5 rel=3.091e-7 cos=1.000000000 ids_bad=0
+  visit 35 blk.11 p2 CPU: max_abs=7.629e-5 rel=4.627e-7 cos=1.000000000 ids_bad=0
+  visit 36 blk.12 p2 CPU: max_abs=1.526e-5 rel=1.429e-6 cos=1.000000000 ids_bad=0
+  visit 37 blk.13 p2 CPU: max_abs=9.537e-6 rel=4.043e-7 cos=1.000000000 ids_bad=0
+  visit 38 blk.14 p2 CPU: max_abs=1.335e-5 rel=3.873e-7 cos=1.000000000 ids_bad=0
+  visit 39 blk.15 p2 CPU: max_abs=6.208e-4 rel=1.152e-5 cos=1.000000000 ids_bad=0
+  visit 40 blk.16 p2 CPU: max_abs=2.670e-5 rel=3.494e-7 cos=1.000000000 ids_bad=0
+  visit 41 blk.17 p2 CPU: max_abs=1.984e-4 rel=1.791e-6 cos=1.000000000 ids_bad=0
+  visit 42 blk.18 p0 CPU: max_abs=3.004e-5 rel=1.696e-6 cos=1.000000000 ids_bad=0
+  visit 43 blk.19 p0 CPU: max_abs=1.817e-4 rel=6.435e-6 cos=1.000000000 ids_bad=0
+  visit 44 blk.20 p0 CPU: max_abs=1.364e-4 rel=3.510e-6 cos=1.000000000 ids_bad=0
+  visit 45 blk.21 p0 CPU: max_abs=1.335e-5 rel=3.660e-7 cos=1.000000000 ids_bad=0
+  visit 46 blk.22 p0 CPU: max_abs=1.146e-3 rel=2.635e-5 cos=1.000000000 ids_bad=0
+  visit 47 blk.23 p0 CPU: max_abs=3.815e-5 rel=4.807e-7 cos=1.000000000 ids_bad=0
+  48-visit CPU check: worst max_abs=8.021e-2, id mismatches=0
+  48-visit smoke: 48 visits, nonfinite=0
+
+== chunk 0: 8192 tokens through 24 layer(s) ==
+  GPU sum 27201.7 ms, wall 42768.8 ms (192 tok/s wall for this chain)
+  48-slot checkpoint: 44 slots, 2621.82 MB in 14898.2 ms
+  ring boundary blk.0 8 queries @ 8184: max_abs=2.384e-5 cos=1.000000000  PASS
+  48-slot checkpoint reloaded in 4823.7 ms
+  chunk 1: 8192 tokens, GPU 30011.9 ms, wall 47140.6 ms (174 tok/s)
+  chunk 2: 8192 tokens, GPU 32777.2 ms, wall 48783.9 ms (168 tok/s)
+  chunk 3: 8192 tokens, GPU 35698.7 ms, wall 54011.7 ms (152 tok/s)
+  chunk 4: 8192 tokens, GPU 38482.7 ms, wall 56938.4 ms (144 tok/s)
+  chunk 5: 8192 tokens, GPU 41125.9 ms, wall 59594.7 ms (137 tok/s)
+  chunk 6: 8192 tokens, GPU 44043.4 ms, wall 62815.1 ms (130 tok/s)
+  chunk 7: 8192 tokens, GPU 47732.8 ms, wall 66343.1 ms (123 tok/s)
+  chunk 8: 8192 tokens, GPU 51432.3 ms, wall 71550.5 ms (114 tok/s)
+  chunk 9: 8192 tokens, GPU 52547.7 ms, wall 73640.0 ms (111 tok/s)
+  chunk 10: 8192 tokens, GPU 57861.5 ms, wall 76218.7 ms (107 tok/s)
+  chunk 11: 8192 tokens, GPU 61912.8 ms, wall 77775.8 ms (105 tok/s)
+  chunk 12: 8192 tokens, GPU 61189.4 ms, wall 76939.6 ms (106 tok/s)
+  chunk 13: 8192 tokens, GPU 63819.7 ms, wall 79619.9 ms (103 tok/s)
+  chunk 14: 8192 tokens, GPU 71511.5 ms, wall 86794.8 ms (94 tok/s)
+  chunk 15: 8192 tokens, GPU 74477.2 ms, wall 90053.6 ms (91 tok/s)
+  chunk 16: 8192 tokens, GPU 80873.2 ms, wall 96332.8 ms (85 tok/s)
+  chunk 17: 8192 tokens, GPU 84228.0 ms, wall 99755.5 ms (82 tok/s)
+  chunk 18: 8192 tokens, GPU 78004.0 ms, wall 93346.9 ms (88 tok/s)
+  chunk 19: 8192 tokens, GPU 80706.6 ms, wall 96153.9 ms (85 tok/s)
+  chunk 20: 8192 tokens, GPU 83468.3 ms, wall 98674.2 ms (83 tok/s)
+  chunk 21: 8192 tokens, GPU 98847.6 ms, wall 115679.6 ms (71 tok/s)
+  chunk 22: 8192 tokens, GPU 102121.0 ms, wall 120063.2 ms (68 tok/s)
+  chunk 23: 8192 tokens, GPU 105510.2 ms, wall 123003.7 ms (67 tok/s)
+  chunk 24: 8192 tokens, GPU 108964.2 ms, wall 126901.9 ms (65 tok/s)
+  chunk 25: 8192 tokens, GPU 122239.3 ms, wall 143369.0 ms (57 tok/s)
+  chunk 26: 8192 tokens, GPU 125984.3 ms, wall 144315.1 ms (57 tok/s)
+  chunk 27: 8192 tokens, GPU 129730.4 ms, wall 145470.3 ms (56 tok/s)
+  chunk 28: 8192 tokens, GPU 133161.5 ms, wall 149116.9 ms (55 tok/s)
+  chunk 29: 8192 tokens, GPU 136864.9 ms, wall 152825.6 ms (54 tok/s)
+  chunk 30: 8192 tokens, GPU 140662.4 ms, wall 155267.0 ms (53 tok/s)
+  chunk 31: 8192 tokens, GPU 144489.9 ms, wall 159142.7 ms (51 tok/s)
+  chunk 32: 8192 tokens, GPU 117431.5 ms, wall 132104.3 ms (62 tok/s)
+  chunk 33: 8192 tokens, GPU 120290.2 ms, wall 134919.8 ms (61 tok/s)
+  chunk 34: 8192 tokens, GPU 122989.7 ms, wall 137607.2 ms (60 tok/s)
+  chunk 35: 8192 tokens, GPU 125712.7 ms, wall 140343.5 ms (58 tok/s)
+  chunk 36: 8192 tokens, GPU 128613.4 ms, wall 143213.2 ms (57 tok/s)
+  chunk 37: 8192 tokens, GPU 131369.8 ms, wall 145974.6 ms (56 tok/s)
+  chunk 38: 8192 tokens, GPU 134068.7 ms, wall 148681.3 ms (55 tok/s)
+  chunk 39: 8192 tokens, GPU 136794.9 ms, wall 151457.5 ms (54 tok/s)
+  chunk 40: 8192 tokens, GPU 139637.6 ms, wall 154231.5 ms (53 tok/s)
+  chunk 41: 8192 tokens, GPU 142519.2 ms, wall 157216.3 ms (52 tok/s)
+  chunk 42: 8192 tokens, GPU 212914.4 ms, wall 227517.4 ms (36 tok/s)
+  chunk 43: 8192 tokens, GPU 217418.4 ms, wall 232085.0 ms (35 tok/s)
+  chunk 44: 8192 tokens, GPU 221879.1 ms, wall 236583.8 ms (35 tok/s)
+  chunk 45: 8192 tokens, GPU 226465.9 ms, wall 241139.6 ms (34 tok/s)
+  chunk 46: 8192 tokens, GPU 230869.3 ms, wall 245509.5 ms (33 tok/s)
+  chunk 47: 8192 tokens, GPU 235376.9 ms, wall 250006.3 ms (33 tok/s)
+  chunk 48: 8192 tokens, GPU 239867.8 ms, wall 254541.7 ms (32 tok/s)
+  chunk 49: 8192 tokens, GPU 244277.2 ms, wall 258931.6 ms (32 tok/s)
+  chunk 50: 8192 tokens, GPU 248754.0 ms, wall 263525.2 ms (31 tok/s)
+  chunk 51: 8192 tokens, GPU 253318.9 ms, wall 268214.3 ms (31 tok/s)
+  chunk 52: 8192 tokens, GPU 257612.1 ms, wall 272282.1 ms (30 tok/s)
+  chunk 53: 8192 tokens, GPU 261966.6 ms, wall 276620.2 ms (30 tok/s)
+  chunk 54: 8192 tokens, GPU 266448.6 ms, wall 281121.0 ms (29 tok/s)
+  chunk 55: 8192 tokens, GPU 271008.7 ms, wall 285648.8 ms (29 tok/s)
+  chunk 56: 8192 tokens, GPU 275487.4 ms, wall 290165.7 ms (28 tok/s)
+  chunk 57: 8192 tokens, GPU 279852.7 ms, wall 294502.3 ms (28 tok/s)
+  chunk 58: 8192 tokens, GPU 284245.3 ms, wall 298897.3 ms (27 tok/s)
+  chunk 59: 8192 tokens, GPU 288210.5 ms, wall 303238.5 ms (27 tok/s)
+  chunk 60: 8192 tokens, GPU 293176.9 ms, wall 307884.6 ms (27 tok/s)
+  chunk 61: 283 tokens, GPU 16471.5 ms, wall 31302.5 ms (9 tok/s)
+  checkpoint srv30v3: 2621.66 MB in 14032.2 ms
+  capture v3-srv30v3-s05.f32: 500507 keys x 8 heads
+  capture v3-srv30v3-s11.f32: 500507 keys x 8 heads
+  capture v3-srv30v3-s17.f32: 500507 keys x 8 heads
+  capture v3-srv30v3-s23.f32: 500507 keys x 8 heads
+
+== 62 chunks, 499995 tokens: wall 9655873.9 ms = 51.8 tok/s (GPU sum 8672732.2 ms) ==

@@ -1,0 +1,52 @@
+layer 7: 128/128 experts, 2304 rows x 9 blocks of 68 B
+gu68 180.49 MB (2654208 blocks of 68 B); gu80 padding would be 212.34 MB
+device: AMD Radeon RX 6700 type=DISCRETE_GPU vendor=0x1002
+device: Intel(R) UHD Graphics 630 type=INTEGRATED_GPU vendor=0x8086
+heap 0: 8.51 GB flags=
+heap 1: 10.72 GB flags=DEVICE_LOCAL | MULTI_INSTANCE
+budget heap 0: usage 0.00 GB budget 7.82 GB
+budget heap 1: usage 0.00 GB budget 9.88 GB
+GPU: AMD Radeon RX 6700
+flush kernel: fill (160 MiB of stores)
+clock warm: 2400 x 160 MiB flush in 1.50 s (268 GB/s sustained)
+control stream before (180.5 MB, contiguous uvec4): cold 189.5 GB/s  hot 277.9 GB/s  cold/hot 0.68
+ref (shipped shape28) ran: 294912 outputs, |y| max 1.358e5
+ref (shipped shape28): hot 182.6 GB/s (0.988 ms)  cold 212.6 GB/s (0.849 ms)  c/h 0.86  ts 1.077 ms  (weight-path 5.1 records 136.0 at 180 MB)
+
+
+== wall probe (128 experts, 180.49 MB, same 68 B bank)
+series sx R1 T128: 1000 dispatches, no flush, barriered; total 1095.5 ms = 164.8 GB/s
+  first 10 ms: 4.205 4.198 4.200 1.775 1.719 1.215 1.334 0.946 0.913 0.914
+  first 10 GB/s: 43 43 43 102 105 149 135 191 198 197
+  last 10 ms: 1.077 1.078 1.078 1.076 1.085 1.081 1.083 1.082 1.081 1.082
+  last 10 GB/s: 168 168 167 168 166 167 167 167 167 167
+  median 1.079 ms = 167.3 GB/s | p10 1.049 ms = 172.0 GB/s | p90 1.088 ms = 165.8 GB/s
+  cold (flush-subtract, same session): 0.924 ms = 195.4 GB/s
+  shipped shape28 series: median 1.056 ms = 170.9 GB/s [p10 171.9, p90 169.9]  -> sx/shipped 0.98x
+
+dequant isolation (same grid, same block per thread, 1000 sustained):
+  mode 0: compile
+  mode 0: warm
+  mode 0: series
+  mode 0: done
+  MODE 0: median 1.006 ms = 179.5 GB/s  [p10 186.8, p90 178.6]
+  mode 1: compile
+  mode 1: warm
+  mode 1: series
+  mode 1: done
+  MODE 1: median 0.590 ms = 306.1 GB/s  [p10 306.5, p90 299.6]
+  mode 2: compile
+  mode 2: warm
+  mode 2: series
+  mode 2: done
+  MODE 2: median 0.588 ms = 306.9 GB/s  [p10 307.5, p90 298.8]
+  ratio MODE1/MODE0 = 1.71x (instruction cost of the format); MODE2/MODE0 = 1.71x
+
+occupancy sweep (ffn_r4s R1, shared 9.6 KB, series median):
+    T  rows/WG       WGs median GB/s cold GB/s
+   64        7     42240      141.9     143.8
+  128       14     21120      167.0      40.1
+  256       28     10624      173.1     152.6
+  512       56      5376      171.0     148.8
+wall gate: best sustained 173.1 GB/s at T=256 -> FAIL (>= 190)
+

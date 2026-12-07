@@ -1,0 +1,22 @@
+
+slot 05: results/raw/prefill-chain\v3-srv30v3-s05.f32 nk 500507 maxk 500507 anchor w1+mu 0.10
+  kv0 3bit  recon 13.331%  cond(A)  9.56
+  kv1 3bit  recon 14.831%  cond(A)  3.64
+  kv2 2bit  recon 27.706%  cond(A)  5.92
+  kv3 3bit  recon 16.016%  cond(A)  2.86
+  kv4 3bit  recon 14.926%  cond(A)  3.41
+  kv5 2bit  recon 28.732%  cond(A)  9.49
+Traceback (most recent call last):
+  File "C:\Users\kiash\inkling-500k\scripts\v40_pack.py", line 432, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\v40_pack.py", line 250, in main
+    return convert_slots(args)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\v40_pack.py", line 206, in convert_slots
+    ch = encode_cd(V, tr, ch, Ln, args.sweeps)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kiash\inkling-500k\scripts\vwriter_probe.py", line 213, in encode_cd
+    dE = -2.0 * (v - U) * g + (v - U) ** 2 * h
+                              ~~~~~~~~~~~~~^~~
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 489. MiB for an array with shape (500507, 128) and data type float64

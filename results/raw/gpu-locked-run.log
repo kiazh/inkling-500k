@@ -32,3 +32,7 @@ ab serve pid=4076 at 2026-12-03T23:35:28.5399371-05:00
 ab exit=0 wall=26s
 ab serve pid=3248 at 2026-12-03T23:36:05.8503644-05:00
 ab exit=0 wall=26s
+v40c serve pid=10292 at 2026-12-04T19:02:16.0480655-05:00
+v40c exit=1 wall=6s
+v40c serve pid=15952 at 2026-12-04T19:03:32.6418071-05:00
+v40c exit=0 wall=10068s

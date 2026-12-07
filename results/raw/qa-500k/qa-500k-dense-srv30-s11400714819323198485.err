@@ -1,408 +1,219 @@
 KV basis: 0 (none, default q4)
+expert bank config: ctx 499995 -> 4290 MB / tail 16 (ctx>262144 default 4290 MB / 16)
 answer path: effort Named("high") think_budget 32 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
-== serve-500k: 20 questions, doc 499995, max_keys 500390, decode 320 ==
+== serve-500k: 10 questions, doc 499995, max_keys 500390, decode 320 ==
 GPU: AMD Radeon RX 6700
   tokenizer: 200058 tokens
   chain weights: h2d 1008.57 MB in 1048 calls; device-local 3.69 GB; host-visible 0.27 GB
-  chain ready 2.5 s, allocated 3.96 GB
-  bank plan: pin 3.56 GB, tail 26 slots/layer 1.54 GB, host store 4.00 GB
+  chain ready 2.4 s, allocated 3.96 GB
+  bank plan: pin 3.34 GB, tail 16 slots/layer 0.94 GB, host store 4.22 GB
   bank expert bytes: 1907712,1907712,1907712,1907712,1907712,2903040,1907712,2239488,2903040,3068928,2405376,3068928,2239488,2239488,2239488,2405376,2571264,3068928,2903040,3234816,2571264,2571264,2405376,2571264
-  bank: 4 / 24 layers, host store 0.37 GB, 3 s
-  bank: 8 / 24 layers, host store 0.81 GB, 4 s
-  bank: 12 / 24 layers, host store 1.51 GB, 7 s
-  bank: 16 / 24 layers, host store 2.07 GB, 9 s
-  bank: 20 / 24 layers, host store 3.16 GB, 11 s
-  bank: 24 / 24 layers, host store 4.00 GB, 13 s
-  bank ready: 4.00 GB host store written, 13 s
+  bank: 4 / 24 layers, host store 0.41 GB, 2 s
+  bank: 8 / 24 layers, host store 0.87 GB, 3 s
+  bank: 12 / 24 layers, host store 1.59 GB, 5 s
+  bank: 16 / 24 layers, host store 2.18 GB, 7 s
+  bank: 20 / 24 layers, host store 3.32 GB, 9 s
+  bank: 24 / 24 layers, host store 4.22 GB, 10 s
+  bank ready: 4.22 GB host store written, 10 s
   two-pass attention: scores 48.0 MB, blocks 1955, chunks 62, v3 false
   two-pass attention (swa window): scores 0.1 MB, blocks 5, chunks 1, v3 false
   dense alloc: 24 layer sets, h2d +0.00 MB in 0 calls
-  total setup 15.3 s, allocated 13.12 GB
-  residency: h2d total 4567.83 MB in 1344 calls; device-local 8.85 GB; host-visible 4.27 GB; d2h 0.00 MB
+  total setup 12.7 s, allocated 12.53 GB
+  residency: h2d total 4348.52 MB in 1344 calls; device-local 8.04 GB; host-visible 4.49 GB; d2h 0.00 MB
 == loading srv30 (499995 tokens) ==
   checkpoint srv30: source stride 500507, target stride 500390, n_keys 499995
-  checkpoint srv30: 2621.82 MB in 6.6 s
-  checkpoint h2d +2619.19 MB in 320 calls
-  allocated 13.12 GB total; host store 4.00 GB; device-local ~9.12 GB
+  checkpoint srv30: 2621.82 MB in 6.5 s
+  checkpoint h2d +2621.22 MB in 384 calls
+  allocated 12.53 GB total; host store 4.22 GB; device-local ~8.31 GB
 
-== q1/20 n01: Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov? (37 tokens, pos 499995) ==
+== q1/10 n01: Who agreed to be Dolokhov's second in his duel with Pierre Bezukhov? (37 tokens, pos 499995) ==
 m1-audit: ALARM 104 row-tiled GEMM dispatch(es) at m<8 in token 0; run with INKLING_M1_LOG=1 for the name, grid and m of every matmul
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 37 tok: TTFT 2610 ms, first answer tok 371
-  decode 28/320: 75.8 ms, rec 1.3 ms, 11.51 tok/s mean, cold 29.5 MB/tok
+  question prefill 37 tok: TTFT 6489 ms, first answer tok 371
+  decode 28/320: 179.9 ms, rec 1.6 ms, 5.18 tok/s mean, cold 41.4 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 60/320: 73.9 ms, rec 1.4 ms, 11.65 tok/s mean, cold 24.8 MB/tok
-  decode 92/320: 74.8 ms, rec 1.4 ms, 11.72 tok/s mean, cold 22.0 MB/tok
-  decode 124/320: 74.8 ms, rec 1.4 ms, 11.76 tok/s mean, cold 19.8 MB/tok
-  decode 156/320: 72.5 ms, rec 1.4 ms, 11.79 tok/s mean, cold 18.6 MB/tok
-  decode 188/320: 73.0 ms, rec 1.4 ms, 11.81 tok/s mean, cold 17.4 MB/tok
-  decode 220/320: 73.8 ms, rec 1.3 ms, 11.82 tok/s mean, cold 16.9 MB/tok
-  decode 252/320: 73.8 ms, rec 1.3 ms, 11.82 tok/s mean, cold 16.7 MB/tok
-  decode 284/320: 73.3 ms, rec 1.4 ms, 11.83 tok/s mean, cold 16.2 MB/tok
-  decode 316/320: 73.9 ms, rec 1.4 ms, 11.83 tok/s mean, cold 15.9 MB/tok
-  decode 319/320: 72.2 ms, rec 1.4 ms, 11.83 tok/s mean, cold 15.9 MB/tok
-  answer 320 tok (319 decode after the first) in 26.96 s = 11.83 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 134821 misses 2267 evictions 1643 cold 5667.98 MB (15.83 MB/tok)
-  cache (answer path, 321 forwards): hits 121583 misses 1681 evictions 1600 cold 4206.34 MB (13.10 MB/tok, hit 98.64%)
+  decode 60/320: 181.3 ms, rec 1.6 ms, 5.18 tok/s mean, cold 39.7 MB/tok
+  decode 92/320: 184.0 ms, rec 1.4 ms, 5.18 tok/s mean, cold 37.6 MB/tok
+  decode 124/320: 187.1 ms, rec 1.4 ms, 5.18 tok/s mean, cold 36.1 MB/tok
+  decode 156/320: 183.5 ms, rec 1.4 ms, 5.18 tok/s mean, cold 35.3 MB/tok
+  decode 188/320: 182.4 ms, rec 1.6 ms, 5.18 tok/s mean, cold 34.2 MB/tok
+  decode 220/320: 181.9 ms, rec 1.4 ms, 5.17 tok/s mean, cold 34.7 MB/tok
+  decode 252/320: 184.4 ms, rec 1.6 ms, 5.18 tok/s mean, cold 34.1 MB/tok
+  decode 284/320: 180.8 ms, rec 1.5 ms, 5.18 tok/s mean, cold 34.1 MB/tok
+  decode 316/320: 182.1 ms, rec 1.6 ms, 5.18 tok/s mean, cold 33.6 MB/tok
+  decode 319/320: 181.1 ms, rec 1.7 ms, 5.18 tok/s mean, cold 33.6 MB/tok
+  answer 320 tok (319 decode after the first) in 61.53 s = 5.18 tok/s; p50 182 ms p95 186 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 132249 misses 4839 evictions 4455 cold 12043.72 MB (33.64 MB/tok)
+  cache (answer path, 321 forwards): hits 119165 misses 4099 evictions 4099 cold 10191.74 MB (31.75 MB/tok, hit 96.67%)
 
-== q2/20 n02: Who comes to Princess Mary in a black dress and weepers and kisses her head? (37 tokens, pos 499995) ==
+== q2/10 n02: Who comes to Princess Mary in a black dress and weepers and kisses her head? (37 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 37 tok: TTFT 2550 ms, first answer tok 371
-  decode 28/320: 72.1 ms, rec 1.4 ms, 11.91 tok/s mean, cold 18.9 MB/tok
+  question prefill 37 tok: TTFT 6459 ms, first answer tok 371
+  decode 28/320: 180.8 ms, rec 1.3 ms, 5.21 tok/s mean, cold 35.1 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  answer 54 tok (53 decode after the first) in 4.47 s = 11.85 tok/s; p50 74 ms p95 75 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 33902 misses 658 evictions 658 cold 1661.70 MB (18.06 MB/tok)
-  cache (answer path, 54 forwards): hits 20445 misses 291 evictions 291 cold 725.18 MB (13.43 MB/tok, hit 98.60%)
+  answer 53 tok (52 decode after the first) in 10.01 s = 5.20 tok/s; p50 182 ms p95 186 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 32931 misses 1245 evictions 1245 cold 3134.87 MB (34.45 MB/tok)
+  cache (answer path, 53 forwards): hits 19782 misses 570 evictions 570 cold 1438.25 MB (27.14 MB/tok, hit 97.20%)
 
-== q3/20 n03: Who had hung the little gold icon round Prince Andrew's neck? (31 tokens, pos 499995) ==
+== q3/10 n03: Who had hung the little gold icon round Prince Andrew's neck? (31 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 31 tok: TTFT 2130 ms, first answer tok 371
-  decode 2/320: 74.7 ms, rec 1.5 ms, 11.79 tok/s mean, cold 22.9 MB/tok
+  question prefill 31 tok: TTFT 5418 ms, first answer tok 1003
+  decode 2/320: 182.9 ms, rec 1.7 ms, 5.20 tok/s mean, cold 46.1 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 34/320: 75.8 ms, rec 1.4 ms, 11.79 tok/s mean, cold 18.7 MB/tok
-  decode 66/320: 73.5 ms, rec 1.4 ms, 11.83 tok/s mean, cold 16.4 MB/tok
-  decode 98/320: 73.5 ms, rec 1.4 ms, 11.85 tok/s mean, cold 14.4 MB/tok
-  decode 130/320: 74.6 ms, rec 1.3 ms, 11.84 tok/s mean, cold 13.7 MB/tok
-  decode 162/320: 74.2 ms, rec 1.4 ms, 11.84 tok/s mean, cold 13.2 MB/tok
-  decode 194/320: 72.7 ms, rec 1.4 ms, 11.85 tok/s mean, cold 12.6 MB/tok
-  decode 226/320: 74.4 ms, rec 1.4 ms, 11.85 tok/s mean, cold 12.4 MB/tok
-  decode 258/320: 74.2 ms, rec 1.4 ms, 11.84 tok/s mean, cold 12.7 MB/tok
-  decode 290/320: 73.3 ms, rec 1.3 ms, 11.84 tok/s mean, cold 12.7 MB/tok
-  decode 319/320: 72.1 ms, rec 1.4 ms, 11.83 tok/s mean, cold 12.4 MB/tok
-  answer 320 tok (319 decode after the first) in 26.96 s = 11.83 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133054 misses 1730 evictions 1730 cold 4376.95 MB (12.43 MB/tok)
-  cache (answer path, 321 forwards): hits 121822 misses 1442 evictions 1442 cold 3634.11 MB (11.32 MB/tok, hit 98.83%)
+  decode 34/320: 186.4 ms, rec 1.5 ms, 5.21 tok/s mean, cold 37.3 MB/tok
+  decode 66/320: 184.5 ms, rec 1.6 ms, 5.20 tok/s mean, cold 34.5 MB/tok
+  decode 98/320: 180.9 ms, rec 1.6 ms, 5.20 tok/s mean, cold 31.0 MB/tok
+  decode 130/320: 177.9 ms, rec 1.6 ms, 5.21 tok/s mean, cold 29.5 MB/tok
+  decode 162/320: 178.3 ms, rec 1.6 ms, 5.21 tok/s mean, cold 28.5 MB/tok
+  decode 194/320: 181.6 ms, rec 1.6 ms, 5.21 tok/s mean, cold 28.1 MB/tok
+  decode 226/320: 185.2 ms, rec 1.7 ms, 5.20 tok/s mean, cold 28.2 MB/tok
+  decode 258/320: 181.5 ms, rec 1.6 ms, 5.20 tok/s mean, cold 27.8 MB/tok
+  decode 290/320: 181.9 ms, rec 1.6 ms, 5.20 tok/s mean, cold 27.2 MB/tok
+  decode 319/320: 181.6 ms, rec 1.6 ms, 5.20 tok/s mean, cold 27.2 MB/tok
+  answer 320 tok (319 decode after the first) in 61.36 s = 5.20 tok/s; p50 182 ms p95 185 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 130928 misses 3856 evictions 3856 cold 9579.04 MB (27.21 MB/tok)
+  cache (answer path, 321 forwards): hits 119989 misses 3275 evictions 3275 cold 8113.00 MB (25.27 MB/tok, hit 97.34%)
 
-== q4/20 n04: Who finally caught the old wolf after Karay failed to hold it? (32 tokens, pos 499995) ==
+== q4/10 p01: In which place did Pierre and Dolokhov fight their duel? (31 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 31 tok: TTFT 5408 ms, first answer tok 371
+  decode 2/320: 182.4 ms, rec 1.6 ms, 5.20 tok/s mean, cold 42.0 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 34/320: 185.8 ms, rec 1.7 ms, 5.19 tok/s mean, cold 38.7 MB/tok
+  decode 66/320: 180.1 ms, rec 1.6 ms, 5.19 tok/s mean, cold 38.4 MB/tok
+  decode 98/320: 180.6 ms, rec 1.4 ms, 5.20 tok/s mean, cold 34.4 MB/tok
+  decode 130/320: 180.1 ms, rec 1.7 ms, 5.20 tok/s mean, cold 33.3 MB/tok
+  decode 162/320: 182.1 ms, rec 1.6 ms, 5.20 tok/s mean, cold 33.4 MB/tok
+  decode 194/320: 179.8 ms, rec 1.7 ms, 5.20 tok/s mean, cold 31.8 MB/tok
+  decode 226/320: 180.3 ms, rec 1.7 ms, 5.20 tok/s mean, cold 31.5 MB/tok
+  decode 258/320: 180.3 ms, rec 1.6 ms, 5.20 tok/s mean, cold 31.6 MB/tok
+  decode 290/320: 186.1 ms, rec 1.7 ms, 5.20 tok/s mean, cold 31.9 MB/tok
+  decode 319/320: 182.6 ms, rec 1.6 ms, 5.20 tok/s mean, cold 32.2 MB/tok
+  answer 320 tok (319 decode after the first) in 61.39 s = 5.20 tok/s; p50 182 ms p95 185 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 130237 misses 4547 evictions 4547 cold 11325.09 MB (32.17 MB/tok)
+  cache (answer path, 321 forwards): hits 119246 misses 4018 evictions 4018 cold 9983.80 MB (31.10 MB/tok, hit 96.74%)
+
+== q5/10 p02: On which street was the Rostovs' Moscow house? (29 tokens, pos 499995) ==
+serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
+  question prefill 29 tok: TTFT 5062 ms, first answer tok 371
+  decode 4/320: 180.7 ms, rec 1.4 ms, 5.19 tok/s mean, cold 44.0 MB/tok
+  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
+  decode 36/320: 183.8 ms, rec 1.5 ms, 5.18 tok/s mean, cold 37.4 MB/tok
+  decode 68/320: 181.7 ms, rec 1.4 ms, 5.17 tok/s mean, cold 34.9 MB/tok
+  decode 100/320: 182.9 ms, rec 1.5 ms, 5.18 tok/s mean, cold 33.1 MB/tok
+  decode 132/320: 178.3 ms, rec 1.4 ms, 5.18 tok/s mean, cold 32.1 MB/tok
+  decode 164/320: 181.2 ms, rec 1.6 ms, 5.19 tok/s mean, cold 31.7 MB/tok
+  decode 196/320: 183.4 ms, rec 1.6 ms, 5.18 tok/s mean, cold 32.0 MB/tok
+  decode 228/320: 180.4 ms, rec 1.7 ms, 5.19 tok/s mean, cold 31.8 MB/tok
+  decode 260/320: 182.0 ms, rec 1.5 ms, 5.19 tok/s mean, cold 31.6 MB/tok
+  decode 292/320: 182.5 ms, rec 1.4 ms, 5.19 tok/s mean, cold 31.9 MB/tok
+  decode 319/320: 179.5 ms, rec 1.6 ms, 5.19 tok/s mean, cold 31.7 MB/tok
+  answer 320 tok (319 decode after the first) in 61.46 s = 5.19 tok/s; p50 182 ms p95 186 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 129619 misses 4397 evictions 4397 cold 11083.56 MB (31.67 MB/tok)
+  cache (answer path, 321 forwards): hits 119406 misses 3858 evictions 3858 cold 9726.01 MB (30.30 MB/tok, hit 96.87%)
+
+== q6/10 p03: What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809? (43 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 32 tok: TTFT 2220 ms, first answer tok 371
-  decode 1/320: 74.6 ms, rec 1.3 ms, 11.76 tok/s mean, cold 27.3 MB/tok
+  question prefill 43 tok: TTFT 7465 ms, first answer tok 371
+  decode 22/320: 181.6 ms, rec 1.6 ms, 5.20 tok/s mean, cold 37.7 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 33/320: 76.2 ms, rec 1.4 ms, 11.78 tok/s mean, cold 19.4 MB/tok
-  decode 65/320: 75.0 ms, rec 1.4 ms, 11.79 tok/s mean, cold 16.9 MB/tok
-  decode 97/320: 75.4 ms, rec 1.4 ms, 11.80 tok/s mean, cold 14.7 MB/tok
-  decode 129/320: 72.5 ms, rec 1.5 ms, 11.80 tok/s mean, cold 13.6 MB/tok
-  decode 161/320: 74.4 ms, rec 1.4 ms, 11.81 tok/s mean, cold 12.5 MB/tok
-  decode 193/320: 78.5 ms, rec 1.4 ms, 11.79 tok/s mean, cold 13.3 MB/tok
-  decode 225/320: 73.4 ms, rec 1.4 ms, 11.79 tok/s mean, cold 12.7 MB/tok
-  decode 257/320: 72.7 ms, rec 1.4 ms, 11.79 tok/s mean, cold 12.8 MB/tok
-  decode 289/320: 76.6 ms, rec 1.4 ms, 11.77 tok/s mean, cold 12.9 MB/tok
-  decode 319/320: 74.8 ms, rec 1.4 ms, 11.80 tok/s mean, cold 12.6 MB/tok
-  answer 320 tok (319 decode after the first) in 27.04 s = 11.80 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133413 misses 1755 evictions 1755 cold 4453.84 MB (12.62 MB/tok)
-  cache (answer path, 321 forwards): hits 121863 misses 1401 evictions 1401 cold 3545.61 MB (11.05 MB/tok, hit 98.86%)
+  decode 54/320: 179.7 ms, rec 1.6 ms, 5.19 tok/s mean, cold 36.8 MB/tok
+  decode 86/320: 183.0 ms, rec 1.4 ms, 5.18 tok/s mean, cold 35.7 MB/tok
+  decode 118/320: 183.2 ms, rec 1.6 ms, 5.18 tok/s mean, cold 34.8 MB/tok
+  decode 150/320: 180.7 ms, rec 1.6 ms, 5.19 tok/s mean, cold 33.7 MB/tok
+  decode 182/320: 182.6 ms, rec 1.6 ms, 5.19 tok/s mean, cold 33.6 MB/tok
+  decode 214/320: 180.5 ms, rec 1.7 ms, 5.18 tok/s mean, cold 33.1 MB/tok
+  decode 246/320: 183.0 ms, rec 1.6 ms, 5.18 tok/s mean, cold 33.0 MB/tok
+  decode 278/320: 184.2 ms, rec 1.6 ms, 5.18 tok/s mean, cold 32.6 MB/tok
+  decode 310/320: 180.9 ms, rec 1.3 ms, 5.18 tok/s mean, cold 32.4 MB/tok
+  decode 319/320: 181.9 ms, rec 1.7 ms, 5.18 tok/s mean, cold 32.8 MB/tok
+  answer 320 tok (319 decode after the first) in 61.58 s = 5.18 tok/s; p50 183 ms p95 186 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 134639 misses 4753 evictions 4753 cold 11938.21 MB (32.80 MB/tok)
+  cache (answer path, 321 forwards): hits 119231 misses 4033 evictions 4033 cold 10135.18 MB (31.57 MB/tok, hit 96.73%)
 
-== q5/20 n05: Who intercepted Anatole's note to Natasha and locked Natasha in her room? (36 tokens, pos 499995) ==
+== q7/10 num01: How many children had Countess Rostova had? (29 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 36 tok: TTFT 2487 ms, first answer tok 1003
-  decode 29/320: 74.8 ms, rec 1.4 ms, 11.68 tok/s mean, cold 19.8 MB/tok
+  question prefill 29 tok: TTFT 5089 ms, first answer tok 371
+  decode 4/320: 183.0 ms, rec 1.5 ms, 5.21 tok/s mean, cold 45.7 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 61/320: 74.8 ms, rec 1.5 ms, 11.68 tok/s mean, cold 18.2 MB/tok
-  decode 93/320: 75.3 ms, rec 1.4 ms, 11.71 tok/s mean, cold 17.1 MB/tok
-  decode 125/320: 74.5 ms, rec 1.3 ms, 11.77 tok/s mean, cold 15.8 MB/tok
-  decode 157/320: 74.9 ms, rec 1.4 ms, 11.80 tok/s mean, cold 14.8 MB/tok
-  decode 189/320: 72.3 ms, rec 1.4 ms, 11.83 tok/s mean, cold 14.4 MB/tok
-  decode 221/320: 73.5 ms, rec 1.4 ms, 11.85 tok/s mean, cold 13.8 MB/tok
-  decode 253/320: 72.9 ms, rec 1.4 ms, 11.86 tok/s mean, cold 13.2 MB/tok
-  decode 285/320: 72.8 ms, rec 1.3 ms, 11.87 tok/s mean, cold 13.0 MB/tok
-  decode 317/320: 73.9 ms, rec 1.3 ms, 11.87 tok/s mean, cold 13.5 MB/tok
-  decode 319/320: 73.2 ms, rec 1.4 ms, 11.87 tok/s mean, cold 13.5 MB/tok
-  answer 320 tok (319 decode after the first) in 26.88 s = 11.87 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 134802 misses 1902 evictions 1902 cold 4807.60 MB (13.47 MB/tok)
-  cache (answer path, 321 forwards): hits 121737 misses 1527 evictions 1527 cold 3851.67 MB (12.00 MB/tok, hit 98.76%)
+  decode 36/320: 182.0 ms, rec 1.6 ms, 5.22 tok/s mean, cold 36.3 MB/tok
+  decode 68/320: 181.6 ms, rec 1.5 ms, 5.21 tok/s mean, cold 36.4 MB/tok
+  decode 100/320: 180.2 ms, rec 1.6 ms, 5.21 tok/s mean, cold 32.9 MB/tok
+  decode 132/320: 181.0 ms, rec 1.4 ms, 5.21 tok/s mean, cold 30.8 MB/tok
+  decode 164/320: 181.7 ms, rec 1.7 ms, 5.21 tok/s mean, cold 29.4 MB/tok
+  decode 196/320: 185.6 ms, rec 1.3 ms, 5.21 tok/s mean, cold 29.8 MB/tok
+  decode 228/320: 185.8 ms, rec 1.6 ms, 5.21 tok/s mean, cold 30.5 MB/tok
+  decode 260/320: 181.3 ms, rec 1.4 ms, 5.21 tok/s mean, cold 30.2 MB/tok
+  decode 292/320: 179.3 ms, rec 1.6 ms, 5.21 tok/s mean, cold 29.7 MB/tok
+  decode 319/320: 182.8 ms, rec 1.6 ms, 5.21 tok/s mean, cold 29.3 MB/tok
+  answer 320 tok (319 decode after the first) in 61.26 s = 5.21 tok/s; p50 181 ms p95 185 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 129894 misses 4122 evictions 4122 cold 10246.24 MB (29.27 MB/tok)
+  cache (answer path, 321 forwards): hits 119700 misses 3564 evictions 3564 cold 8838.84 MB (27.54 MB/tok, hit 97.11%)
 
-== q6/20 p01: In which place did Pierre and Dolokhov fight their duel? (31 tokens, pos 499995) ==
+== q8/10 num02: How old was Natasha when her mother said, 'At your age I was married'? (36 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 31 tok: TTFT 2147 ms, first answer tok 371
-  decode 2/320: 74.7 ms, rec 1.4 ms, 11.81 tok/s mean, cold 26.9 MB/tok
+  question prefill 36 tok: TTFT 6275 ms, first answer tok 371
+  decode 29/320: 187.8 ms, rec 1.6 ms, 5.19 tok/s mean, cold 34.2 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 34/320: 77.5 ms, rec 1.4 ms, 11.87 tok/s mean, cold 21.4 MB/tok
-  decode 66/320: 74.3 ms, rec 1.4 ms, 11.86 tok/s mean, cold 19.6 MB/tok
-  decode 98/320: 74.1 ms, rec 1.4 ms, 11.86 tok/s mean, cold 18.2 MB/tok
-  decode 130/320: 73.4 ms, rec 1.4 ms, 11.88 tok/s mean, cold 16.8 MB/tok
-  decode 162/320: 72.9 ms, rec 1.4 ms, 11.89 tok/s mean, cold 15.7 MB/tok
-  decode 194/320: 72.4 ms, rec 1.4 ms, 11.88 tok/s mean, cold 15.7 MB/tok
-  decode 226/320: 73.5 ms, rec 1.4 ms, 11.88 tok/s mean, cold 15.2 MB/tok
-  decode 258/320: 74.1 ms, rec 1.4 ms, 11.89 tok/s mean, cold 14.8 MB/tok
-  decode 290/320: 73.5 ms, rec 1.4 ms, 11.88 tok/s mean, cold 14.8 MB/tok
-  decode 319/320: 73.3 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.0 MB/tok
-  answer 320 tok (319 decode after the first) in 26.87 s = 11.87 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 132727 misses 2057 evictions 2057 cold 5270.18 MB (14.97 MB/tok)
-  cache (answer path, 321 forwards): hits 121543 misses 1721 evictions 1721 cold 4403.25 MB (13.72 MB/tok, hit 98.60%)
+  decode 61/320: 182.6 ms, rec 1.6 ms, 5.17 tok/s mean, cold 34.7 MB/tok
+  decode 93/320: 181.2 ms, rec 1.6 ms, 5.18 tok/s mean, cold 32.4 MB/tok
+  decode 125/320: 179.8 ms, rec 1.6 ms, 5.19 tok/s mean, cold 30.8 MB/tok
+  decode 157/320: 181.7 ms, rec 1.6 ms, 5.19 tok/s mean, cold 30.2 MB/tok
+  decode 189/320: 181.6 ms, rec 1.6 ms, 5.20 tok/s mean, cold 29.6 MB/tok
+  decode 221/320: 179.5 ms, rec 1.6 ms, 5.20 tok/s mean, cold 29.8 MB/tok
+  decode 253/320: 186.5 ms, rec 1.6 ms, 5.20 tok/s mean, cold 29.5 MB/tok
+  decode 285/320: 182.0 ms, rec 1.3 ms, 5.20 tok/s mean, cold 29.3 MB/tok
+  decode 317/320: 179.1 ms, rec 1.6 ms, 5.20 tok/s mean, cold 28.8 MB/tok
+  decode 319/320: 182.5 ms, rec 1.4 ms, 5.20 tok/s mean, cold 28.8 MB/tok
+  answer 320 tok (319 decode after the first) in 61.30 s = 5.20 tok/s; p50 182 ms p95 185 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 132585 misses 4119 evictions 4119 cold 10328.10 MB (28.93 MB/tok)
+  cache (answer path, 321 forwards): hits 119750 misses 3514 evictions 3514 cold 8796.21 MB (27.40 MB/tok, hit 97.15%)
 
-== q7/20 p02: On which street was the Rostovs' Moscow house? (29 tokens, pos 499995) ==
+== q9/10 r01: Which of the Rostov daughters was the elder? (28 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 29 tok: TTFT 2003 ms, first answer tok 371
-  decode 4/320: 73.4 ms, rec 1.4 ms, 11.79 tok/s mean, cold 24.9 MB/tok
+  question prefill 28 tok: TTFT 4903 ms, first answer tok 1003
+  decode 5/320: 178.8 ms, rec 1.6 ms, 5.24 tok/s mean, cold 40.6 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 36/320: 74.0 ms, rec 1.4 ms, 11.78 tok/s mean, cold 19.6 MB/tok
-  answer 67 tok (66 decode after the first) in 5.60 s = 11.78 tok/s; p50 74 ms p95 77 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 35793 misses 687 evictions 687 cold 1749.04 MB (18.03 MB/tok)
-  cache (answer path, 67 forwards): hits 25341 misses 387 evictions 387 cold 977.50 MB (14.59 MB/tok, hit 98.50%)
+  decode 37/320: 180.7 ms, rec 1.6 ms, 5.20 tok/s mean, cold 36.1 MB/tok
+  decode 69/320: 180.4 ms, rec 1.4 ms, 5.20 tok/s mean, cold 32.8 MB/tok
+  decode 101/320: 178.2 ms, rec 1.6 ms, 5.20 tok/s mean, cold 30.0 MB/tok
+  decode 133/320: 180.9 ms, rec 1.6 ms, 5.21 tok/s mean, cold 28.5 MB/tok
+  decode 165/320: 184.0 ms, rec 1.5 ms, 5.21 tok/s mean, cold 27.4 MB/tok
+  decode 197/320: 182.8 ms, rec 1.7 ms, 5.20 tok/s mean, cold 26.8 MB/tok
+  decode 229/320: 183.2 ms, rec 1.6 ms, 5.20 tok/s mean, cold 26.6 MB/tok
+  decode 261/320: 181.8 ms, rec 1.3 ms, 5.20 tok/s mean, cold 26.3 MB/tok
+  decode 293/320: 178.7 ms, rec 1.5 ms, 5.21 tok/s mean, cold 25.8 MB/tok
+  decode 319/320: 181.3 ms, rec 1.6 ms, 5.21 tok/s mean, cold 24.8 MB/tok
+  answer 320 tok (319 decode after the first) in 61.24 s = 5.21 tok/s; p50 182 ms p95 185 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 130100 misses 3532 evictions 3532 cold 8679.76 MB (24.87 MB/tok)
+  cache (answer path, 321 forwards): hits 120216 misses 3048 evictions 3048 cold 7464.46 MB (23.25 MB/tok, hit 97.53%)
 
-== q8/20 p03: What was the name of the Rostovs' country estate where Prince Andrew visited Count Ilya Rostov in 1809? (43 tokens, pos 499995) ==
+== q10/10 s01: Summarize what happens to Prince Andrew at the battle of Austerlitz. (32 tokens, pos 499995) ==
 serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 43 tok: TTFT 2943 ms, first answer tok 371
-  decode 22/320: 74.0 ms, rec 1.4 ms, 11.82 tok/s mean, cold 19.8 MB/tok
+  question prefill 32 tok: TTFT 5598 ms, first answer tok 371
+  decode 1/320: 181.1 ms, rec 1.3 ms, 5.23 tok/s mean, cold 43.8 MB/tok
   forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 54/320: 75.2 ms, rec 1.3 ms, 11.78 tok/s mean, cold 19.0 MB/tok
-  decode 86/320: 74.5 ms, rec 1.4 ms, 11.79 tok/s mean, cold 17.9 MB/tok
-  decode 118/320: 74.3 ms, rec 1.4 ms, 11.80 tok/s mean, cold 16.7 MB/tok
-  decode 150/320: 73.2 ms, rec 1.4 ms, 11.81 tok/s mean, cold 16.0 MB/tok
-  decode 182/320: 73.6 ms, rec 1.3 ms, 11.80 tok/s mean, cold 16.0 MB/tok
-  decode 214/320: 73.0 ms, rec 1.4 ms, 11.80 tok/s mean, cold 15.1 MB/tok
-  decode 246/320: 76.3 ms, rec 1.4 ms, 11.80 tok/s mean, cold 14.9 MB/tok
-  decode 278/320: 79.8 ms, rec 1.4 ms, 11.80 tok/s mean, cold 14.7 MB/tok
-  decode 310/320: 74.5 ms, rec 1.4 ms, 11.80 tok/s mean, cold 14.5 MB/tok
-  decode 319/320: 73.7 ms, rec 1.4 ms, 11.80 tok/s mean, cold 14.5 MB/tok
-  answer 320 tok (319 decode after the first) in 27.05 s = 11.79 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 137325 misses 2067 evictions 2067 cold 5277.64 MB (14.50 MB/tok)
-  cache (answer path, 321 forwards): hits 121560 misses 1704 evictions 1704 cold 4352.57 MB (13.56 MB/tok, hit 98.62%)
-
-== q9/20 p04: What was the name of Prince Nicholas Bolkonski's country estate? (33 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 33 tok: TTFT 2274 ms, first answer tok 371
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 32/320: 75.5 ms, rec 1.4 ms, 11.69 tok/s mean, cold 20.0 MB/tok
-  decode 64/320: 74.0 ms, rec 1.3 ms, 11.69 tok/s mean, cold 17.8 MB/tok
-  decode 96/320: 75.6 ms, rec 1.4 ms, 11.71 tok/s mean, cold 15.6 MB/tok
-  decode 128/320: 77.3 ms, rec 1.4 ms, 11.72 tok/s mean, cold 14.3 MB/tok
-  decode 160/320: 72.3 ms, rec 1.4 ms, 11.76 tok/s mean, cold 13.7 MB/tok
-  decode 192/320: 72.5 ms, rec 1.3 ms, 11.80 tok/s mean, cold 13.1 MB/tok
-  decode 224/320: 73.4 ms, rec 1.4 ms, 11.83 tok/s mean, cold 12.3 MB/tok
-  decode 256/320: 73.2 ms, rec 1.4 ms, 11.85 tok/s mean, cold 11.9 MB/tok
-  decode 288/320: 72.8 ms, rec 1.4 ms, 11.86 tok/s mean, cold 11.6 MB/tok
-  decode 319/320: 72.3 ms, rec 1.4 ms, 11.87 tok/s mean, cold 11.0 MB/tok
-  decode 319/320: 75.1 ms, rec 1.4 ms, 11.83 tok/s mean, cold 11.0 MB/tok
-  answer 320 tok (319 decode after the first) in 26.87 s = 11.87 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 134023 misses 1529 evictions 1529 cold 3890.16 MB (10.99 MB/tok)
-  cache (answer path, 321 forwards): hits 122075 misses 1189 evictions 1189 cold 3013.27 MB (9.39 MB/tok, hit 99.04%)
-
-== q10/20 p05: At which post station was Pierre stranded on his way to Petersburg after the duel? (36 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 36 tok: TTFT 2475 ms, first answer tok 371
-  decode 29/320: 75.3 ms, rec 1.3 ms, 11.90 tok/s mean, cold 21.7 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 61/320: 73.3 ms, rec 1.4 ms, 11.90 tok/s mean, cold 19.6 MB/tok
-  decode 93/320: 74.3 ms, rec 1.4 ms, 11.89 tok/s mean, cold 17.9 MB/tok
-  decode 125/320: 72.5 ms, rec 1.4 ms, 11.90 tok/s mean, cold 16.6 MB/tok
-  decode 157/320: 73.2 ms, rec 1.5 ms, 11.90 tok/s mean, cold 15.7 MB/tok
-  decode 189/320: 72.1 ms, rec 1.5 ms, 11.95 tok/s mean, cold 14.9 MB/tok
-  decode 221/320: 72.9 ms, rec 1.4 ms, 11.96 tok/s mean, cold 13.8 MB/tok
-  decode 253/320: 72.4 ms, rec 1.3 ms, 11.96 tok/s mean, cold 13.2 MB/tok
-  decode 285/320: 73.8 ms, rec 1.4 ms, 11.95 tok/s mean, cold 12.8 MB/tok
-  decode 317/320: 73.8 ms, rec 1.4 ms, 11.96 tok/s mean, cold 12.1 MB/tok
-  decode 319/320: 75.0 ms, rec 1.4 ms, 11.95 tok/s mean, cold 12.2 MB/tok
-  answer 320 tok (319 decode after the first) in 26.69 s = 11.95 tok/s; p50 73 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 134958 misses 1746 evictions 1746 cold 4350.91 MB (12.19 MB/tok)
-  cache (answer path, 321 forwards): hits 121879 misses 1385 evictions 1385 cold 3431.97 MB (10.69 MB/tok, hit 98.88%)
-
-== q11/20 num01: How many children had Countess Rostova had? (29 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 29 tok: TTFT 2019 ms, first answer tok 371
-  decode 4/320: 73.9 ms, rec 1.4 ms, 11.85 tok/s mean, cold 29.0 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 36/320: 75.5 ms, rec 1.4 ms, 11.83 tok/s mean, cold 22.0 MB/tok
-  decode 68/320: 74.2 ms, rec 1.4 ms, 11.84 tok/s mean, cold 19.8 MB/tok
-  decode 100/320: 73.4 ms, rec 1.4 ms, 11.86 tok/s mean, cold 17.2 MB/tok
-  decode 132/320: 73.0 ms, rec 1.4 ms, 11.87 tok/s mean, cold 16.1 MB/tok
-  decode 164/320: 72.9 ms, rec 1.3 ms, 11.87 tok/s mean, cold 15.6 MB/tok
-  decode 196/320: 73.0 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.1 MB/tok
-  decode 228/320: 73.9 ms, rec 1.4 ms, 11.88 tok/s mean, cold 13.9 MB/tok
-  decode 260/320: 73.5 ms, rec 1.4 ms, 11.87 tok/s mean, cold 13.6 MB/tok
-  decode 292/320: 74.9 ms, rec 1.4 ms, 11.88 tok/s mean, cold 13.0 MB/tok
-  decode 319/320: 74.0 ms, rec 1.4 ms, 11.88 tok/s mean, cold 12.3 MB/tok
-  answer 320 tok (319 decode after the first) in 26.85 s = 11.88 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 132286 misses 1730 evictions 1730 cold 4310.60 MB (12.32 MB/tok)
-  cache (answer path, 321 forwards): hits 121892 misses 1372 evictions 1372 cold 3392.41 MB (10.57 MB/tok, hit 98.89%)
-
-== q12/20 num02: How old was Natasha when her mother said, 'At your age I was married'? (36 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 36 tok: TTFT 2482 ms, first answer tok 371
-  decode 29/320: 75.3 ms, rec 1.4 ms, 11.85 tok/s mean, cold 19.0 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 61/320: 74.0 ms, rec 1.4 ms, 11.78 tok/s mean, cold 18.6 MB/tok
-  decode 93/320: 73.6 ms, rec 1.4 ms, 11.79 tok/s mean, cold 17.4 MB/tok
-  decode 125/320: 74.5 ms, rec 1.4 ms, 11.80 tok/s mean, cold 15.8 MB/tok
-  decode 157/320: 74.6 ms, rec 1.4 ms, 11.79 tok/s mean, cold 15.2 MB/tok
-  decode 189/320: 75.2 ms, rec 1.4 ms, 11.78 tok/s mean, cold 14.5 MB/tok
-  decode 221/320: 75.5 ms, rec 1.4 ms, 11.76 tok/s mean, cold 14.9 MB/tok
-  decode 253/320: 75.6 ms, rec 1.4 ms, 11.76 tok/s mean, cold 14.6 MB/tok
-  decode 285/320: 72.2 ms, rec 1.4 ms, 11.76 tok/s mean, cold 14.1 MB/tok
-  decode 317/320: 74.5 ms, rec 1.4 ms, 11.78 tok/s mean, cold 13.5 MB/tok
-  decode 319/320: 71.8 ms, rec 1.4 ms, 11.78 tok/s mean, cold 13.4 MB/tok
-  answer 320 tok (319 decode after the first) in 27.07 s = 11.78 tok/s; p50 74 ms p95 77 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 134806 misses 1898 evictions 1898 cold 4789.19 MB (13.42 MB/tok)
-  cache (answer path, 321 forwards): hits 121728 misses 1536 evictions 1536 cold 3861.37 MB (12.03 MB/tok, hit 98.75%)
-
-== q13/20 num03: How many days after the little princess's death was she buried? (32 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 32 tok: TTFT 2209 ms, first answer tok 371
-  decode 1/320: 73.9 ms, rec 1.4 ms, 11.88 tok/s mean, cold 26.7 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 33/320: 75.6 ms, rec 1.4 ms, 11.95 tok/s mean, cold 19.1 MB/tok
-  decode 65/320: 72.6 ms, rec 1.4 ms, 11.92 tok/s mean, cold 18.3 MB/tok
-  decode 97/320: 73.2 ms, rec 1.4 ms, 11.89 tok/s mean, cold 17.1 MB/tok
-  decode 129/320: 72.7 ms, rec 1.4 ms, 11.91 tok/s mean, cold 14.3 MB/tok
-  decode 161/320: 72.9 ms, rec 1.4 ms, 11.91 tok/s mean, cold 14.7 MB/tok
-  decode 193/320: 74.6 ms, rec 1.3 ms, 11.90 tok/s mean, cold 14.8 MB/tok
-  decode 225/320: 73.9 ms, rec 1.4 ms, 11.90 tok/s mean, cold 14.9 MB/tok
-  decode 257/320: 71.7 ms, rec 1.4 ms, 11.90 tok/s mean, cold 14.8 MB/tok
-  decode 289/320: 74.2 ms, rec 1.4 ms, 11.89 tok/s mean, cold 15.0 MB/tok
-  decode 319/320: 75.1 ms, rec 1.4 ms, 11.89 tok/s mean, cold 15.0 MB/tok
-  answer 320 tok (319 decode after the first) in 26.84 s = 11.89 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133061 misses 2107 evictions 2107 cold 5313.48 MB (15.05 MB/tok)
-  cache (answer path, 321 forwards): hits 121501 misses 1763 evictions 1763 cold 4429.13 MB (13.80 MB/tok, hit 98.57%)
-
-== q14/20 num04: How much did Nicholas Rostov owe Dolokhov after the card game? (34 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 34 tok: TTFT 2349 ms, first answer tok 371
-  decode 31/320: 73.3 ms, rec 1.4 ms, 11.88 tok/s mean, cold 20.6 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 63/320: 73.0 ms, rec 1.4 ms, 11.83 tok/s mean, cold 20.1 MB/tok
-  decode 95/320: 77.4 ms, rec 1.4 ms, 11.84 tok/s mean, cold 19.2 MB/tok
-  decode 127/320: 74.1 ms, rec 1.4 ms, 11.84 tok/s mean, cold 18.1 MB/tok
-  decode 159/320: 73.1 ms, rec 1.4 ms, 11.86 tok/s mean, cold 16.9 MB/tok
-  decode 191/320: 73.6 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.8 MB/tok
-  decode 223/320: 73.4 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.4 MB/tok
-  decode 255/320: 72.7 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.4 MB/tok
-  decode 287/320: 75.0 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.2 MB/tok
-  decode 319/320: 73.1 ms, rec 1.4 ms, 11.87 tok/s mean, cold 15.1 MB/tok
-  answer 320 tok (319 decode after the first) in 26.89 s = 11.86 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133824 misses 2112 evictions 2112 cold 5332.30 MB (15.02 MB/tok)
-  cache (answer path, 321 forwards): hits 121513 misses 1751 evictions 1751 cold 4412.87 MB (13.75 MB/tok, hit 98.58%)
-
-== q15/20 r01: Which of the Rostov daughters was the elder? (28 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 28 tok: TTFT 1934 ms, first answer tok 371
-  decode 5/320: 73.0 ms, rec 1.5 ms, 11.88 tok/s mean, cold 24.0 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 37/320: 73.0 ms, rec 1.4 ms, 11.82 tok/s mean, cold 18.7 MB/tok
-  decode 69/320: 73.8 ms, rec 1.4 ms, 11.84 tok/s mean, cold 16.1 MB/tok
-  decode 101/320: 74.1 ms, rec 1.4 ms, 11.85 tok/s mean, cold 14.6 MB/tok
-  decode 133/320: 74.7 ms, rec 1.4 ms, 11.86 tok/s mean, cold 13.7 MB/tok
-  decode 165/320: 74.2 ms, rec 1.4 ms, 11.86 tok/s mean, cold 13.1 MB/tok
-  decode 197/320: 73.5 ms, rec 1.3 ms, 11.86 tok/s mean, cold 12.6 MB/tok
-  decode 229/320: 72.7 ms, rec 1.4 ms, 11.85 tok/s mean, cold 12.8 MB/tok
-  decode 261/320: 74.4 ms, rec 1.4 ms, 11.85 tok/s mean, cold 12.7 MB/tok
-  decode 293/320: 74.9 ms, rec 1.4 ms, 11.83 tok/s mean, cold 12.7 MB/tok
-  decode 319/320: 73.9 ms, rec 1.4 ms, 11.83 tok/s mean, cold 12.5 MB/tok
-  answer 320 tok (319 decode after the first) in 26.98 s = 11.82 tok/s; p50 74 ms p95 76 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 131897 misses 1735 evictions 1735 cold 4335.07 MB (12.42 MB/tok)
-  cache (answer path, 321 forwards): hits 121817 misses 1447 evictions 1447 cold 3589.07 MB (11.18 MB/tok, hit 98.83%)
-
-== q16/20 r02: What was Sonya's relationship to the Rostov family? (30 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 30 tok: TTFT 2070 ms, first answer tok 371
-  decode 3/320: 75.3 ms, rec 1.4 ms, 11.71 tok/s mean, cold 24.9 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 35/320: 75.3 ms, rec 1.3 ms, 11.67 tok/s mean, cold 19.8 MB/tok
-  decode 67/320: 75.6 ms, rec 1.5 ms, 11.69 tok/s mean, cold 17.2 MB/tok
-  decode 99/320: 72.3 ms, rec 1.4 ms, 11.77 tok/s mean, cold 15.0 MB/tok
-  decode 131/320: 77.9 ms, rec 1.4 ms, 11.81 tok/s mean, cold 14.0 MB/tok
-  decode 163/320: 74.2 ms, rec 1.4 ms, 11.88 tok/s mean, cold 13.3 MB/tok
-  decode 195/320: 72.4 ms, rec 1.5 ms, 11.94 tok/s mean, cold 12.5 MB/tok
-  decode 227/320: 72.8 ms, rec 1.4 ms, 12.01 tok/s mean, cold 11.6 MB/tok
-  decode 259/320: 72.4 ms, rec 1.4 ms, 12.02 tok/s mean, cold 11.3 MB/tok
-  decode 291/320: 74.6 ms, rec 1.5 ms, 12.03 tok/s mean, cold 10.7 MB/tok
-  decode 319/320: 74.9 ms, rec 1.4 ms, 12.01 tok/s mean, cold 10.2 MB/tok
-  answer 320 tok (319 decode after the first) in 26.55 s = 12.01 tok/s; p50 73 ms p95 77 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 132972 misses 1428 evictions 1428 cold 3572.56 MB (10.18 MB/tok)
-  cache (answer path, 321 forwards): hits 122147 misses 1117 evictions 1117 cold 2780.03 MB (8.66 MB/tok, hit 99.09%)
-
-== q17/20 r03: Which of Prince Vasili Kuragin's sons was the younger? (32 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 32 tok: TTFT 2207 ms, first answer tok 371
-  decode 1/320: 74.1 ms, rec 1.4 ms, 11.85 tok/s mean, cold 25.3 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 33/320: 78.7 ms, rec 1.4 ms, 11.70 tok/s mean, cold 20.4 MB/tok
-  decode 65/320: 75.2 ms, rec 1.4 ms, 11.70 tok/s mean, cold 18.6 MB/tok
-  decode 97/320: 76.0 ms, rec 1.4 ms, 11.72 tok/s mean, cold 16.4 MB/tok
-  decode 129/320: 64.0 ms, rec 1.4 ms, 11.80 tok/s mean, cold 15.5 MB/tok
-  decode 161/320: 74.8 ms, rec 1.3 ms, 11.81 tok/s mean, cold 14.7 MB/tok
-  decode 193/320: 74.9 ms, rec 1.4 ms, 11.79 tok/s mean, cold 14.1 MB/tok
-  decode 225/320: 73.7 ms, rec 1.4 ms, 11.76 tok/s mean, cold 13.9 MB/tok
-  decode 257/320: 77.0 ms, rec 1.4 ms, 11.75 tok/s mean, cold 13.2 MB/tok
-  decode 289/320: 75.7 ms, rec 1.4 ms, 11.73 tok/s mean, cold 13.1 MB/tok
-  decode 319/320: 75.6 ms, rec 1.4 ms, 11.71 tok/s mean, cold 12.8 MB/tok
-  answer 320 tok (319 decode after the first) in 27.24 s = 11.71 tok/s; p50 75 ms p95 77 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133376 misses 1792 evictions 1792 cold 4504.69 MB (12.76 MB/tok)
-  cache (answer path, 321 forwards): hits 121799 misses 1465 evictions 1465 cold 3673.84 MB (11.44 MB/tok, hit 98.81%)
-
-== q18/20 s01: Summarize what happens to Prince Andrew at the battle of Austerlitz. (32 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 32 tok: TTFT 2212 ms, first answer tok 371
-  decode 1/320: 74.4 ms, rec 1.4 ms, 11.66 tok/s mean, cold 25.8 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 33/320: 76.9 ms, rec 1.4 ms, 11.56 tok/s mean, cold 21.7 MB/tok
-  decode 65/320: 73.8 ms, rec 1.6 ms, 11.65 tok/s mean, cold 18.9 MB/tok
-  decode 97/320: 74.4 ms, rec 1.4 ms, 11.68 tok/s mean, cold 17.3 MB/tok
-  decode 129/320: 74.5 ms, rec 1.4 ms, 11.68 tok/s mean, cold 15.4 MB/tok
-  decode 161/320: 75.9 ms, rec 1.6 ms, 11.66 tok/s mean, cold 15.3 MB/tok
-  decode 193/320: 77.2 ms, rec 1.4 ms, 11.65 tok/s mean, cold 14.8 MB/tok
-  decode 225/320: 73.5 ms, rec 1.5 ms, 11.64 tok/s mean, cold 14.8 MB/tok
-  decode 257/320: 76.0 ms, rec 1.4 ms, 11.63 tok/s mean, cold 14.3 MB/tok
-  decode 289/320: 74.3 ms, rec 1.4 ms, 11.64 tok/s mean, cold 13.5 MB/tok
-  decode 319/320: 75.8 ms, rec 1.4 ms, 11.63 tok/s mean, cold 13.5 MB/tok
-  answer 320 tok (319 decode after the first) in 27.43 s = 11.63 tok/s; p50 75 ms p95 77 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133268 misses 1900 evictions 1900 cold 4763.14 MB (13.49 MB/tok)
-  cache (answer path, 321 forwards): hits 121701 misses 1563 evictions 1563 cold 3906.75 MB (12.17 MB/tok, hit 98.73%)
-
-== q19/20 s02: Summarize the duel between Pierre and Dolokhov and its immediate cause. (33 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=25
-  question prefill 33 tok: TTFT 2273 ms, first answer tok 371
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 32/320: 74.8 ms, rec 1.4 ms, 11.57 tok/s mean, cold 19.6 MB/tok
-  decode 64/320: 77.6 ms, rec 1.4 ms, 11.49 tok/s mean, cold 18.8 MB/tok
-  decode 96/320: 75.2 ms, rec 1.4 ms, 11.50 tok/s mean, cold 16.5 MB/tok
-  decode 128/320: 74.9 ms, rec 1.5 ms, 11.50 tok/s mean, cold 16.3 MB/tok
-  decode 160/320: 74.2 ms, rec 1.4 ms, 11.52 tok/s mean, cold 15.6 MB/tok
-  decode 192/320: 75.3 ms, rec 1.4 ms, 11.53 tok/s mean, cold 14.5 MB/tok
-  decode 224/320: 74.4 ms, rec 1.4 ms, 11.54 tok/s mean, cold 13.8 MB/tok
-  decode 256/320: 73.5 ms, rec 1.4 ms, 11.56 tok/s mean, cold 12.8 MB/tok
-  decode 288/320: 72.7 ms, rec 1.4 ms, 11.59 tok/s mean, cold 12.4 MB/tok
-  decode 319/320: 72.6 ms, rec 1.4 ms, 11.61 tok/s mean, cold 12.2 MB/tok
-  decode 319/320: 75.2 ms, rec 1.4 ms, 11.57 tok/s mean, cold 12.2 MB/tok
-  answer 320 tok (319 decode after the first) in 27.49 s = 11.61 tok/s; p50 75 ms p95 78 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 133816 misses 1736 evictions 1736 cold 4324.20 MB (12.22 MB/tok)
-  cache (answer path, 321 forwards): hits 121853 misses 1411 evictions 1411 cold 3506.46 MB (10.92 MB/tok, hit 98.86%)
-
-== q20/20 s03: Summarize the Natasha-Anatole episode: how they meet, what they plan, and why it fails. (39 tokens, pos 499995) ==
-serve step0: logits nan=0/200058 finaln nan=0/2304 argmax=220
-  question prefill 39 tok: TTFT 2684 ms, first answer tok 371
-  decode 26/320: 75.3 ms, rec 1.4 ms, 11.54 tok/s mean, cold 19.6 MB/tok
-  forced end-of-thinking at 32 tokens: [200010, 200001, 200004]
-  decode 58/320: 78.4 ms, rec 1.4 ms, 11.51 tok/s mean, cold 18.9 MB/tok
-  decode 90/320: 75.0 ms, rec 1.4 ms, 11.62 tok/s mean, cold 17.4 MB/tok
-  decode 122/320: 73.7 ms, rec 1.4 ms, 11.69 tok/s mean, cold 15.5 MB/tok
-  decode 154/320: 73.3 ms, rec 1.4 ms, 11.75 tok/s mean, cold 13.8 MB/tok
-  decode 186/320: 72.7 ms, rec 1.4 ms, 11.78 tok/s mean, cold 13.2 MB/tok
-  decode 218/320: 74.4 ms, rec 1.4 ms, 11.79 tok/s mean, cold 12.8 MB/tok
-  decode 250/320: 75.1 ms, rec 1.6 ms, 11.76 tok/s mean, cold 12.6 MB/tok
-  decode 282/320: 74.7 ms, rec 1.6 ms, 11.74 tok/s mean, cold 12.3 MB/tok
-  decode 314/320: 72.6 ms, rec 1.4 ms, 11.75 tok/s mean, cold 12.3 MB/tok
-  decode 319/320: 75.5 ms, rec 1.4 ms, 11.75 tok/s mean, cold 12.4 MB/tok
-  answer 320 tok (319 decode after the first) in 27.15 s = 11.75 tok/s; p50 74 ms p95 77 ms
-  commands/token: dispatch 2912 barrier 1675 (skipped empty 45) copy 89
-  cache: hits 136078 misses 1778 evictions 1778 cold 4445.13 MB (12.35 MB/tok)
-  cache (answer path, 321 forwards): hits 121875 misses 1389 evictions 1389 cold 3458.85 MB (10.78 MB/tok, hit 98.87%)
+  decode 33/320: 185.9 ms, rec 1.6 ms, 5.25 tok/s mean, cold 34.4 MB/tok
+  decode 65/320: 182.1 ms, rec 1.6 ms, 5.23 tok/s mean, cold 33.9 MB/tok
+  decode 97/320: 185.0 ms, rec 1.6 ms, 5.21 tok/s mean, cold 33.7 MB/tok
+  decode 129/320: 181.0 ms, rec 1.4 ms, 5.21 tok/s mean, cold 31.3 MB/tok
+  decode 161/320: 183.1 ms, rec 1.6 ms, 5.22 tok/s mean, cold 30.1 MB/tok
+  decode 193/320: 182.7 ms, rec 1.6 ms, 5.22 tok/s mean, cold 28.3 MB/tok
+  decode 225/320: 184.1 ms, rec 1.6 ms, 5.21 tok/s mean, cold 28.7 MB/tok
+  decode 257/320: 183.7 ms, rec 1.3 ms, 5.21 tok/s mean, cold 28.6 MB/tok
+  decode 289/320: 183.4 ms, rec 1.6 ms, 5.21 tok/s mean, cold 28.9 MB/tok
+  decode 319/320: 182.5 ms, rec 1.7 ms, 5.21 tok/s mean, cold 29.1 MB/tok
+  answer 320 tok (319 decode after the first) in 61.24 s = 5.21 tok/s; p50 181 ms p95 185 ms
+  commands/token: dispatch 2792 barrier 1555 (skipped empty 45) copy 89
+  cache: hits 131064 misses 4104 evictions 4104 cold 10251.88 MB (29.04 MB/tok)
+  cache (answer path, 321 forwards): hits 119738 misses 3526 evictions 3526 cold 8801.19 MB (27.42 MB/tok, hit 97.14%)
 transcript: C:\Users\kiash\inkling-500k\results\raw\qa-500k\qa-500k-dense-srv30-s11400714819323198485.txt

@@ -1,0 +1,9 @@
+KV basis: 0 (none, default q4)
+answer path: effort Num(0.9) think_budget 0 force_end [200010, 200001, 200004] temp 0.6 top_p 1 seed 0x9e3779b97f4a7c15 doc_turn false
+== serve-500k: 1 questions, doc 131072, max_keys 131396, decode 256 ==
+GPU: AMD Radeon RX 6700
+  tokenizer: 200058 tokens
+Error: blk.0
+
+Caused by:
+    blk.0.attn_q.weight: unsupported quant type 23

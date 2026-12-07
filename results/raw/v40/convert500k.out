@@ -1,0 +1,4 @@
+
+slot 05: results\raw\prefill-chain\v3-srv30v3-s05.f32 nk 500507 maxk 500507 anchor w1+mu 0.10
+  kv0 3bit  recon 13.331%  cond(A)  9.56
+  kv1 3bit  recon 14.831%  cond(A)  3.64
