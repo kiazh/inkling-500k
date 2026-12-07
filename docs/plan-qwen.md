@@ -103,3 +103,25 @@ build/llama-b12810/build-vulkan/bin/llama-server.exe \
 # measure
 python scripts/bench_llama.py --url http://127.0.0.1:8080 --ctx 16384,131072,262144
 ```
+
+## Qwen4 metadata (read from the GGUF header, shard 1)
+
+`qwen4exp.block_count = 41`; **`full_attention_interval = 4`** -> only ~10 layers carry KV (the other
+31 are recurrent GDN with a fixed state); `head_count_kv = 2`, `key_length = value_length = 256`;
+`attention.indexer.top_k = 2048`; `compress_ratios = 4` on the full-attention layers;
+`expert_count = 256`, `expert_used_count = 8`; `context_length = 1,048,576`.
+
+Consequences [A from the header]:
+
+| term | 250K | 500K |
+|---|---:|---:|
+| experts (IQ2) | ~10.0 GB | ~10.0 GB |
+| KV (10 layers x 2 heads x 512 dims, q8) | **2.56 GB** | 5.12 GB |
+| indexer cache (4x compressed) | 0.32 GB | 0.64 GB |
+| dense / attention / head | ~1.5 GB | ~1.5 GB |
+| **total** | **~14.4 GB** | **~17.3 GB** |
+
+**250K fits in 16 GB; 500K does not.** Per token: experts ~800 MB, indexer scan ~1.3 GB, KV read
+~21 MB (2.6% of the token). The decode is **expert- and indexer-bound**, not KV-bound - which is why
+the plan puts expert residency first and why further KV compression on this model is pointless.
+
