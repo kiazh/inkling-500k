@@ -13,7 +13,6 @@ Two things live in this repo. Pick one.
 | Long-context attention | 8 dense global layers | **QSA, ~2K selected keys** |
 | **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **~45 tok/s, 9/10** (measured at 16K context) |
 | **400K decode** | — | **53.3 tok/s, 8/10** (pruned-152, 409,600 window) |
-| **256K decode** | — | **53.1 tok/s, 9/10** (pruned-208, 262,144 window) |
 | **500K decode** | 6/10 (5/10 quote-verified), **5–13 tok/s** | does not fit: needs ~6.6 GiB KV + 6 GiB weights |
 | Prefill | 500K in 151.7 min (51.8 tok/s) | 32K at **116.7 tok/s** |
 | VRAM / RAM | 10 GB / 16 GB | 10 GB / 16 GB |
@@ -206,15 +205,13 @@ the obvious next improvement, and it costs nothing in speed or VRAM.
 
 | model | experts | context | quality | decode |
 |---|---:|---:|---:|---:|
-| **pruned152** (default) | 5.11 GiB | **409,600** | **8/10** | **53.3** |
-| pruned208 | 5.94 GiB | 262,144 | **9/10** | 53.1 |
-| pruned208 @ 65K | 5.94 GiB | 65,536 | 9/10 | 55.3 |
+| **pruned152** (shipping) | 5.11 GiB | **409,600** | **8/10** | **53.3** |
+| pruned208 (removed) | 5.94 GiB | 262,144 | 9/10 | 53.1 |
 | UD-IQ1_S unpruned | 6.89 GiB | 98K max | 9/10 | 26.0 |
 | q1_0 (1.06 bpw, broken) | 4.32 GiB | — | loops | 51.6 |
 
-So the shipping configuration is **400K at 53 tok/s**, or **256K at 53 tok/s with 9/10** if you
-prefer the extra quality point. `qwen-serve.ps1` defaults to the 400K build; pass
-`-Model ...pruned208.gguf -Ctx 262144` for the 9/10 one.
+The shipping configuration is **400K at 53 tok/s (8/10)**. The 256K/9-of-10 build was
+removed to keep one configuration; it stays in the table as a measured data point.
 
 ### Reasoning effort
 

@@ -48,14 +48,12 @@ $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
 if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # Shipping defaults (all measured on this box, see README):
-    #   pruned152 @ 409600 -> 53.3 tok/s, 8/10   <- default: longest context at speed
-    #   pruned208 @ 262144 -> 53.1 tok/s, 9/10   <- one quality point, less context
-    #   pruned208 @  65536 -> 55.3 tok/s, 9/10   <- fastest interactive
+    # One model, one config (measured on this box, see README):
+    #   pruned152 @ 409600 -> 53.3 tok/s, 8/10
+    # Early versions used pruned208 at 262144 (53.1 tok/s, 9/10); that model was removed
+    # deliberately to keep a single shipping configuration.
     $candidates = @(
-        'Qwen4-35B-A3B-IQ1S-pruned152.gguf',
-        'Qwen4-35B-A3B-IQ1S-pruned208.gguf',
-        'iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+        'Qwen4-35B-A3B-IQ1S-pruned152.gguf'
     )
     foreach ($c in $candidates) {
         $p = Join-Path $root "models\qwen4\$c"
