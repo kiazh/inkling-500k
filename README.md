@@ -211,9 +211,12 @@ remaining gap is the layout and the lack of matrix cores, not scheduling
 - Card is an RX 6700 **non-XT**: 10 GB, 160-bit, **320 GB/s**. Numbers quoted elsewhere for
   the 6700 XT (12 GB / 384 GB/s) do not apply.
 - The driver that ships now (`32.0.21045.29003`, Nov 17) wedged the Vulkan device twice.
-  `TdrDelay`/`TdrDdiDelay` are set to 60 s (`tools\set-tdr.ps1`); it takes effect on reboot.
+  **Raising `TdrDelay`/`TdrDdiDelay` to 60 s did not fix it** — the device was lost again
+  after the reboot with the new value active, ~17 minutes into a 32,768-token fill, with no
+  Windows TDR/WER/bugcheck event. Since this box also hard-reset under load with no bugcheck,
+  the working hypothesis is sustained-load instability (power delivery), not a timeout.
   The Oct 16 build is still in the driver store if a rollback is ever needed
-  (`docs/gpu-tdr-and-prefill.md`).
+  (`docs/gpu-tdr-and-prefill.md`). Short-prompt serving at 262,144 is unaffected.
 - Do not change power limits or undervolt on this box; the hard resets under load had no
   bugcheck, which points at power delivery.
 

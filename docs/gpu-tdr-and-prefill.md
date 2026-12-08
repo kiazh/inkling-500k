@@ -112,3 +112,31 @@ prefill on `-ngl 0` (pure CPU) — running now.
    so the output is bit-identical everywhere except the 123 expert stacks.
 3. Re-measure decode and prefill at a real 250K window, with a watchdog that kills any run
    whose progress stalls, so a wedge costs 90 s instead of 16 min.
+
+## Result: the TDR change did not fix it (2026-12-07, after reboot)
+
+`TdrDelay`/`TdrDdiDelay` were verified active after the reboot (boot 18:56:13,
+`TdrDelay=60` read from the registry), and the same workload was repeated:
+
+```
+START postboot-depth32k  p=0 n=32 d=32768 kv=q4_0/q4_0      19:00:18
+WEDGE: frozen 75 s (cpu=211.6s out=0 B) - kill              19:18:50
+RESULT postboot-depth32k WEDGE                               18.5 min
+```
+
+Again **no** Windows TDR (4101), WER report, LiveKernel dump, or bugcheck. The device hung
+rather than being reset; killing the process does not recover it, but a fresh process after
+the hang initialized Vulkan normally (48.52 tok/s in a 4-token bench), so the device recovers
+without a reboot.
+
+Conclusion: the 2-second OS reset was not the mechanism, and a 60-second window did not change
+the outcome. Remaining candidates are (i) this driver build under sustained Vulkan load, and
+(ii) power delivery, already the standing explanation for this box's hard resets under load
+(no bugcheck, `41/6008` events).
+
+Practical consequence: **a single long prefill dispatch is not safe on this box.** Filling the
+KV in small chunks (`tools/qwen-chunked-prefill.ps1`) is the mitigation under test, and it is
+the same shape as the Inkling prefill chain: build the state in pieces, reuse it.
+
+Not affected: short-prompt serving at `-c 262144`, which has run repeatedly at 26.6 tok/s with
+9/10 quality and no fault.
