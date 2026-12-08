@@ -79,7 +79,26 @@ Below ~1.5 bits the model breaks outright: `q1_0` at 1.06 bpw generates garbage 
   The launcher maps `off/low/high/xhigh` → 1024/2048/4096/8192 and defaults to `off`.
 - `enable_thinking` and `reasoning_effort` must agree or the template returns HTTP 500.
 
-## Context tips that are real
+## Big projects on a 10 GB card
+
+The card cannot hold a whole large repository *and* run fast: correct code needs all 6.89 GiB of
+experts, and at a 250K window the KV cache adds ~2.2 GiB, which pushes past the ~9 GiB ceiling and
+drops decode from 48 to 18–26 tok/s. Pruning experts to fit breaks code generation (see above), and
+moving the KV to system RAM gives 3.9 tok/s. So the workflow is **retrieval, not whole-repo context**:
+
+```powershell
+pwsh -File tools\qwen-serve.ps1                       # 65536 window, 48 tok/s
+python tools\qwen-ask.py --path src\parser --question "add a timeout to the fetch loop"
+python tools\qwen-ask.py --path src --question "..." --max-tokens 60000   # whole module
+```
+
+64K tokens is roughly 240 KB of source — a large module or 20–30 files — and `qwen-ask.py` prints
+what it skipped so you know what the model did not see. Keep follow-ups in the same conversation so
+the prefix stays cached (~2 s per question); park a project context with
+`tools\qwen-ctx.ps1 -Action save -Name proj.bin` and restore it later.
+
+For the occasional whole-repo pass, `-Ctx 262144` works and is correct, at ~18–26 tok/s.
+
 
 Prompt caching is the biggest practical win: loading a 5.7K-token file costs one prefill, then
 follow-ups reuse the prefix (~2 s). Keep the conversation append-only; a new chat or an edited
