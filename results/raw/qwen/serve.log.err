@@ -1,24 +1,10 @@
-0.00.269.598 I srv  llama_server: initializing ...
-0.00.269.616 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
-0.00.271.320 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
-0.00.286.417 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
-0.07.576.734 I cmn          init: llama threadpool init, n_threads = 6
-0.07.879.352 I common_speculative_init_result: creating MTP draft context against the target model 'C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
-0.08.359.621 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 262144, kv_unified = 'false'
-0.08.740.650 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
-0.08.740.688 I srv  server_run_i: model loaded
-0.08.743.604 I srv  server_on_li: listening on http://127.0.0.1:8099
-0.12.066.731 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
-0.12.066.788 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
-0.48.392.444 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   1074, progress = 0.60, t =  19.45 s / 55.23 tokens per second
-1.30.481.505 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   1543, progress = 0.86, t =  57.04 s / 27.05 tokens per second
-1.58.188.465 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   1799, progress = 1.00, t =  80.56 s / 22.33 tokens per second
-2.02.468.758 I slot print_timing: id  0 | task 0 | prompt eval time =  108511.29 ms /  1803 tokens (   60.18 ms per token,    16.62 tokens per second)
-2.02.468.765 I slot print_timing: id  0 | task 0 |        eval time =    1885.78 ms /    66 tokens (   29.01 ms per token,    34.47 tokens per second)
-2.02.468.766 I slot print_timing: id  0 | task 0 |       total time =  110397.07 ms /  1869 tokens
-2.02.468.767 I slot print_timing: id  0 | task 0 |    graphs reused =         24
-2.02.468.767 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
-2.02.468.774 I slot print_timing: id  0 | task 0 | draft acceptance = 0.80000 (   40 accepted /    50 generated), mean len =  2.60
-2.02.470.105 I slot      release: id  0 | task 0 | stop processing: n_tokens = 1868, truncated = 0
-6.41.576.314 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.375 (> 0.100 thold), f_keep = 0.005
-6.41.634.547 I slot launch_slot_: id  0 | task 31 | processing task, is_child = 0
+0.00.252.537 I srv  llama_server: initializing ...
+0.00.252.554 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.254.118 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.276.201 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.07.529.422 I cmn          init: llama threadpool init, n_threads = 6
+0.07.834.825 I common_speculative_init_result: creating MTP draft context against the target model 'C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.08.028.868 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 65536, kv_unified = 'false'
+0.08.193.751 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.08.193.785 I srv  server_run_i: model loaded
+0.08.196.572 I srv  server_on_li: listening on http://127.0.0.1:8099

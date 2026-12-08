@@ -68,3 +68,52 @@ usable window on this card.
 Q8_0 download: `models/qwen4/q8`, ~56 GB, `tools/dl-q8.ps1` (resumes). Then
 `tools/gen-tensor-types.py q1_0 ... && tools/qwen-requant.ps1 -Imatrix ... -MaxBufferMiB 512`,
 QA gate, then a 262144 measurement.
+
+## The cliff is expert bytes in VRAM (proven 2026-12-07 23:55)
+
+Built q1_0 from Q8_0 and measured it even though its quality is broken (raw completion loops:
+"the city of the city of the city of..."). Compute does not care about quality, so the speed is
+valid as a diagnostic:
+
+| model | expert bytes | decode @65536 | decode @262144 |
+|---|---:|---:|---:|
+| UD-IQ1_S | 6.89 GiB | 52.2 | 26.0 |
+| q1_0 from Q8 | 4.32 GiB | 52.6 | **51.6** |
+
+With 4.32 GiB of experts the 250K window runs at the same speed as 64K. **The 64K-98K step was
+VRAM residency all along**, not an algorithmic threshold: total footprint (experts + 1.69 GiB
+weights + ~1.7 GiB q4_0 KV) crosses ~9.1 GiB, which is what is left of 10 GB after the desktop
+takes 0.73.
+
+Boundary check with IQ1_S: fast at 73728 (KV 0.39, total 8.97), slow at 81920 (KV 0.44, total
+9.02). So the usable ceiling is ~9.0 GiB.
+
+## The consequence: prune ~17% of experts
+
+At a 262144 window:
+
+```
+budget            9.0 GiB
+- weights         1.69
+- q4_0 KV         1.70
+= experts         5.6 GiB
+```
+
+IQ1_S experts are 6.89 GiB, i.e. **17% too large**. Pruning 256 -> ~212 experts lands at
+5.7 GiB and should put the 250K window on the 52 tok/s branch with the weights otherwise
+untouched.
+
+Quality floor evidence, all measured on this box:
+
+| expert quant | bytes | quality |
+|---|---:|---|
+| IQ1_S (1.56 bpw) | 6.89 GiB | **9/10** |
+| q1_0 from IQ2 (1.06 bpw) | 4.32 GiB | 0/10 |
+| q1_0 from Q8 (1.06 bpw) | 4.32 GiB | broken - loops, repeats the prompt |
+
+So 1.06 bpw is out regardless of source, and 1.56 bpw is fine. Pruning keeps 1.56 bpw and
+removes whole experts instead of squeezing every weight, which is why it is the right lever:
+REAP's published 20-25% prune is near-lossless on MoE models of this shape.
+
+Nothing below ~1.5 bpw is viable for this model, so "shrink the quant further" is a dead end.
+The options are pruning, or accepting 64K at 52 tok/s.

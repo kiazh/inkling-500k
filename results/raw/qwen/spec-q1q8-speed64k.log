@@ -1,0 +1,7 @@
+2026-12-07T23:54:17.3863480-05:00 spec-type=none ctx=65536
+2026-12-07T23:54:23.4716108-05:00 ready
+2026-12-07T23:54:24.3283070-05:00 open  decode=52.56 tok/s  n=32  prefill=142.95 tok/s
+2026-12-07T23:54:24.3365421-05:00   text:  The gyroscope bias has to be estimated as part of the state. The gyroscope bias has to be estimated as part o
+2026-12-07T23:54:25.2800078-05:00 repeat  decode=51.57 tok/s  n=32  prefill=315.9 tok/s
+2026-12-07T23:54:25.2812597-05:00   text: The Kestrel-9 telemetry bus samples the gyroscope at four hundred hertz, packs each sample into a sixteen bit 
+2026-12-07T23:54:25.2825834-05:00 DONE
