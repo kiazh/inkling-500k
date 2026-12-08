@@ -38,7 +38,7 @@ param(
     [string]$SpecType = 'draft-mtp',
     [int]$SpecDraftMax = 2,
     [int]$MaxPredict = 0,
-    [string]$ReasoningEffort = 'low',
+    [string]$ReasoningEffort = 'off',
     [switch]$NoSpec,
     [switch]$NoMoeCache,
     [switch]$Verbose
@@ -192,3 +192,4 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
