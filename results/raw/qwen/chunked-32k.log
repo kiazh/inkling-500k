@@ -1,0 +1,4 @@
+2026-12-07T19:19:31.7992719-05:00 LOAD FAILED
+2026-12-07T19:20:14.3452110-05:00 loaded, ctx=262144 chunk=4096 x 8
+2026-12-07T19:28:26.6882312-05:00 chunk 1/8: prompt_n=4098 492s 8.3 tok/s  cumulative=4098
+2026-12-07T19:38:26.7110190-05:00 chunk 2/8: FAILED after 600s - The request was canceled due to the configured HttpClient.Timeout of 600 seconds elapsing.

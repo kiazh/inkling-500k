@@ -25,3 +25,8 @@
 2026-12-07T18:48:39.1321624-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf -p 0 -n 32 -r 1 -ngl 99 -ot per_layer_token_embd=CPU -fa on -ctk q4_0 -ctv q4_0 -t 6 -ub 256 -b 1024 -o json -d 32768
 2026-12-07T18:54:19.7283425-05:00 exit after 5.7 min wedge=False
 2026-12-07T18:54:19.8449880-05:00 no json
+2026-12-07T19:00:18.3577155-05:00 START postboot-depth32k  p=0 n=32 d=32768 ub=256 b=1024 kv=q4_0/q4_0
+2026-12-07T19:00:18.3667332-05:00 args: -m C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf -p 0 -n 32 -r 1 -ngl 99 -ot per_layer_token_embd=CPU -fa on -ctk q4_0 -ctv q4_0 -t 6 -ub 256 -b 1024 -o json -d 32768
+2026-12-07T19:18:50.5901749-05:00 WEDGE: frozen 75 s (cpu=211.6s out=0 B) - kill
+2026-12-07T19:18:50.5950173-05:00 exit after 18.5 min wedge=True
+2026-12-07T19:18:50.5958564-05:00 RESULT postboot-depth32k WEDGE
