@@ -132,6 +132,32 @@ Keep the context **stable and append-only** between questions — that is what m
 request 1.7 s instead of 17 s. Rewriting the prefix (reordering messages, inserting tool
 results at the top, re-summarising) throws the cache away and pays full prefill again.
 
+### Parking contexts on NVMe (validated 2026-12-07)
+
+This is how you work on several projects on one 10 GB card: keep one context resident, park the
+rest on disk, swap instead of re-prefilling.
+
+```powershell
+pwsh -File tools\qwen-ctx.ps1 -Action save    -Name proj-a.bin
+pwsh -File tools\qwen-ctx.ps1 -Action restore -Name proj-a.bin
+pwsh -File tools\qwen-ctx.ps1 -Action erase
+```
+
+Measured on a 5,002-token context:
+
+| step | result |
+|---|---|
+| save | 224 MB written in **307 ms** |
+| restore | 224 MB read in **316 ms** |
+| next request after restore | `prompt_n=4`, `cache_n=4997`, **0.1 s** wall |
+| same request after `erase` | `prompt_n=5001`, full prefill |
+
+So a project swap costs ~0.3 s instead of a full prefill. At a 262,144 window the KV is ~1.4 GiB,
+so expect seconds per swap rather than milliseconds — not yet measured, and stated as an
+estimate. Note the server must be started with `--slot-save-path` (the launcher does this), and
+the path must end in a **forward slash** — a trailing backslash is rejected by the argument
+parser. The HTTP shape is `POST /slots/0?id_slot=0&action=save` with body `{"filename":"x.bin"}`.
+
 ### Speed levers, all measured at a 262,144 window
 
 | lever | decode | verdict |
