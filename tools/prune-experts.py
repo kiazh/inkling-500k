@@ -16,7 +16,7 @@ a metadata edit (expert_count, router shape).
 Usage:
     python tools/prune-experts.py --keep 208 --out models/qwen4/Qwen4-35B-A3B-IQ1_S-pruned208.gguf
 """
-import argparse, sys, time
+import argparse, json, sys, time
 from pathlib import Path
 import numpy as np
 
@@ -63,6 +63,9 @@ def add_passthrough(w, t):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", type=int, default=208, help="experts to keep per layer (of 256)")
+    ap.add_argument("--routing", default='',
+                    help="routing.json from tools/moe-routing.py - rank experts by measured usage "
+                         "instead of the router-column-norm proxy. This is the REAP-style signal.")
     ap.add_argument("--out", required=True)
     ap.add_argument("--shard1", default=str(SHARD1))
     ap.add_argument("--shard2", default=str(SHARD2))
@@ -73,19 +76,26 @@ def main() -> int:
     arch = r1.fields["general.architecture"].contents()
     print(f"arch={arch} tensors={len(r1.tensors)}")
 
-    # 1. per-layer keep indices from router column norms
+    # 1. per-layer keep indices: measured routing usage if available, else router-norm proxy
+    routing = None
+    if args.routing:
+        routing = json.loads(Path(args.routing).read_text(encoding="utf-8"))["ranking"]
+        print(f"using measured routing ranking ({len(routing)} layers) from {args.routing}")
     keep_by_layer: dict[int, np.ndarray] = {}
     for t in r1.tensors:
         if not t.name.endswith("ffn_gate_inp.weight"):
             continue
         layer = int(t.name.split(".")[1])
-        w = np.asarray(t.data, dtype=np.float32).reshape(t.shape[1], t.shape[0])  # [n_expert, n_embd]
         if t.shape[1] != 256:
             continue
-        norms = np.linalg.norm(w, axis=1)
-        keep = np.sort(np.argsort(-norms)[: args.keep])
+        if routing is not None and str(layer) in routing:
+            keep = np.sort(np.array(routing[str(layer)][: args.keep], dtype=np.int64))
+        else:
+            w = np.asarray(t.data, dtype=np.float32).reshape(t.shape[1], t.shape[0])  # [n_expert, n_embd]
+            norms = np.linalg.norm(w, axis=1)
+            keep = np.sort(np.argsort(-norms)[: args.keep])
         keep_by_layer[layer] = keep
-    print(f"layers with router importance: {len(keep_by_layer)}")
+    print(f"layers with keep sets: {len(keep_by_layer)}")
     if not keep_by_layer:
         print("no routers found - abort", file=sys.stderr)
         return 2

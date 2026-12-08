@@ -1,130 +1,116 @@
-# Qwen4-35B-A3B at 400K context on a 10 GB GPU
+# Qwen4-35B-A3B on a 10 GB GPU
 
-A 35B-parameter MoE (3B active) running locally at **53 tok/s with a 409,600-token window** on an
-RX 6700 (10 GB, 320 GB/s), i7-8700, 16 GB RAM, Windows + Vulkan. Every number here is measured on
-that machine; artifacts live under `results/raw/qwen/`.
+A 35B MoE (3B active) running locally on an RX 6700 (10 GB, 320 GB/s), i7-8700, 16 GB RAM,
+Windows + Vulkan. Every number is measured on that machine; raw artifacts are in
+`results/raw/qwen/`, and an independent audit of this work is in `docs/audit-independent.md`.
 
-| | |
-|---|---|
-| **Model** | `Qwen4-35B-A3B-IQ1S-pruned152.gguf` — 152 of 256 experts, 5.11 GiB |
-| **Context** | 409,600 tokens |
-| **Decode** | **53.3 tok/s** (54 at 64K) |
-| **Quality** | **8/10** on a 10-question reading-comprehension set at a 512-token answer budget |
-| **Prefill** | ~57 tok/s at this window, ~338 tok/s below 74K |
-| **Footprint** | 5.11 GiB experts + 1.69 GiB weights + ~2.7 GiB q4_0 KV |
+## The honest headline
+
+**What works: `UD-IQ1_S` unpruned at a 65,536-token window — 48 tok/s, correct code, 9/10.**
+
+| config | context | decode | code correct? |
+|---|---:|---:|---|
+| **UD-IQ1_S unpruned (shipping)** | **65,536** | **48.1 tok/s** | **yes** |
+| UD-IQ1_S unpruned | 262,144 | 18–26 tok/s | yes |
+| 152-expert prune, routing-ranked | 409,600 | 52.4 tok/s | **no — mangles code** |
+| 190-expert prune, routing-ranked | 262,144 | 47.3 tok/s | **no — mangles code** |
+| `q1_0` (1.06 bpw, 4.3 GiB experts) | 262,144 | 50.4 tok/s | **no — garbage** |
+
+**50 tok/s at 250K–400K with correct code is not achievable on this card.** The fast
+configurations all require pruning experts far enough that code generation breaks. That is the
+result of this work, not a missing flag.
 
 ## Run it
 
 ```powershell
-pwsh -File tools\qwen-serve.ps1          # 409600 window, port 8099
+pwsh -File tools\qwen-serve.ps1                    # 65536 window, port 8099 (48 tok/s)
+pwsh -File tools\qwen-serve.ps1 -Ctx 262144        # big window, ~18-26 tok/s
 ```
 
-- Chat UI: <http://127.0.0.1:8099>
-- API: `POST http://127.0.0.1:8099/v1/chat/completions` (OpenAI-compatible)
+Chat UI at <http://127.0.0.1:8099>, OpenAI-compatible API at `/v1/chat/completions`. For a remote
+machine tunnel rather than expose the port (llama-server has no auth):
+`ssh -N -L 8099:localhost:8099 user@<pc-ip>`.
 
-Ask about a file or a directory — it packs real file contents into the window and tells you what it
-skipped:
+Ask about a file with `python tools\qwen-ask.py --path src\retry.py --question "add a timeout"`.
 
-```powershell
-python tools\qwen-ask.py --path src\retry.py --question "add a timeout parameter"
-```
+## What actually governs speed
 
-To use it from another machine, tunnel rather than exposing the port (llama-server has no auth):
+**A VRAM residency cliff, not kernels.** Decode is ~53 tok/s with experts under ~5 GiB of VRAM and
+~26 tok/s above it, and the step is between 73,728 and 81,920 tokens of allocated context
+(53.0/54.3 → 25.8/25.7 measured); from 98K to 262K it is flat. Proven with a control: a
+deliberately crippled model with 4.32 GiB of experts ran a 262,144 window at 50.4 tok/s, identical
+to 64K — same engine, same KV type, only expert bytes differ.
 
-```bash
-ssh -N -L 8099:localhost:8099 user@<pc-lan-ip>   # then http://localhost:8099
-```
+That is why pruning looked attractive. It works for speed, and it fails for code.
 
-## Using it well
+## Why pruning is rejected
 
-**Latency is dominated by two things, both controllable.** A coding question returns in ~3 s;
-a paragraph in ~3 s. Prefill of your prompt is ~350 ms, so the wait is almost entirely generation.
+The mechanism is sound: `tools/prune-experts.py` ranks experts by **measured routing** (11,140
+calibration tokens captured through a patch in llama.cpp), drops the rest, and rewrites the GGUF
+byte-exactly. Keeping 152 of 256 experts covers **99.8% of routing decisions** (min 98.9% per
+layer), and the pruned model chats correctly, writes correct prose, and scores 9/10 on the
+retrieval set.
 
-**Keep the context stable and append-only.** A follow-up in the same chat reuses the prefix and
-answers in ~2 s; opening a new chat, editing an earlier message or reordering turns discards the
-cache and pays a fresh prefill.
+It still mangles code. The control chain that proves it is pruning and not tooling:
 
-**Park contexts instead of re-prefilling.** Validated: a 5,002-token context saves to 224 MB on
-NVMe in **307 ms** and restores in **316 ms**, after which requests are ~0.1 s.
+| model | email-regex task |
+|---|---|
+| unpruned parent | `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$` **correct** |
+| rewrite with **zero** pruning (my writer) | **correct** — so the GGUF writer is lossless |
+| 152 experts, routing-ranked | `[a-zA0-9.-]`, `[a-zA]{2,}` — **mangled** |
+| 190 experts, routing-ranked | `[a-zA0-9.-]` — **mangled** |
 
-```powershell
-pwsh -File tools\qwen-ctx.ps1 -Action save    -Name proj-a.bin
-pwsh -File tools\qwen-ctx.ps1 -Action restore -Name proj-a.bin
-```
+Chat, prose and passage retrieval survive a 40% prune. Precise token-level recall — regex
+character classes, loop structure, exact identifiers — does not. For extensive coding and UI work
+that is disqualifying, so the shipping model keeps all 256 experts.
 
-**Reasoning effort — the pair matters.** `(enable_thinking, reasoning_effort)` must agree or the
-template returns HTTP 500. Default is no thinking; escalate deliberately:
+Below ~1.5 bits the model breaks outright: `q1_0` at 1.06 bpw generates garbage from both the
+2-bit file and from Q8_0. Quantization has a floor; there is no bit-width that buys the VRAM back.
 
-```python
-{"chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "off"}}   # default, ~2 s
-{"chat_template_kwargs": {"enable_thinking": True,  "reasoning_effort": "high"}}  # hard problems
-```
+## Samplers and reasoning (measured, and they bite)
 
-Same problem, same correct answer, measured: `off` **2.2 s** / 86 tokens, `low` 7.9 s, `high`
-27.1 s. Effort is not monotonic in this build, and a too-small output cap truncates `high`
-mid-thought and returns an **empty** answer — the launcher now maps `off/low/high/xhigh` to
-1024/2048/4096/8192 tokens so a level can never strangle itself.
+- **`repeat_penalty≈1.05` is required for long code answers.** With `min_p` alone, a class
+  implementation collapsed into `AnyDict, AnyDict, AnyDict…` for 900 tokens. With repeat penalty it
+  writes clean code.
+- **`presence_penalty` is harmful here.** unsloth recommends 1.5 for these quants; on this box it
+  produced emoji spam and filler ("…vibe-check? Let us know 👋👋👋"). It is not used.
+- **Effort and output cap must be paired.** `high` at `n_predict=1024` hits the ceiling mid-thought
+  and returns an **empty** answer; `off` answers the same problem in 2.2 s vs 27.1 s at `high`.
+  The launcher maps `off/low/high/xhigh` → 1024/2048/4096/8192 and defaults to `off`.
+- `enable_thinking` and `reasoning_effort` must agree or the template returns HTTP 500.
 
-**The samplers are mandatory, not optional.** On `UD-IQ1_S` and below the model loops without
-`min_p=0.01` and `presence_penalty=1.5`. Without them a paragraph came back as "a combination of
-chemistry and chemistry... the ocean has its water from the water". Both are server defaults now.
+## Context tips that are real
 
-## What made it fast — the findings
+Prompt caching is the biggest practical win: loading a 5.7K-token file costs one prefill, then
+follow-ups reuse the prefix (~2 s). Keep the conversation append-only; a new chat or an edited
+earlier message discards the cache.
 
-**1. The bottleneck was VRAM residency, not kernels.** Decode halved between 73,728 and 81,920
-tokens of allocated context (53 → 26 tok/s) and was flat from 98K to 262K. Proof it was residency:
-a deliberately crippled model with 4.32 GiB of experts ran a 262,144 window at **51.6 tok/s**,
-identical to 64K — same engine, same KV type, only expert bytes differ.
+Contexts can be parked on NVMe: `tools/qwen-ctx.ps1 -Action save -Name proj.bin`, restore in
+~0.3 s for a 5K context.
 
-**2. So: prune experts, don't shrink bits.** At a 400K window the budget is
-`~9.0 GiB usable − 1.69 weights − ~2.7 KV ≈ 4.6 GiB` of experts. `tools/prune-experts.py` ranks
-each expert by its router-column norm, drops the weakest, and rewrites the GGUF — expert stacks are
-sliced over their contiguous byte range (nothing is dequantized), router columns and `expert_count`
-are rewritten, and the engram is carried over. One pass is ~2 minutes.
+## What was audited and corrected
 
-| model | experts | context | quality | decode |
-|---|---:|---:|---:|---:|
-| **pruned152** (shipping) | 5.11 GiB | 409,600 | 8/10 | **53.3** |
-| pruned208 (removed) | 5.94 GiB | 262,144 | 9/10 | 53.1 |
-| UD-IQ1_S unpruned | 6.89 GiB | 98K max | 9/10 | 26.0 |
-| q1_0 @ 1.06 bpw | 4.32 GiB | — | loops | 51.6 |
-
-**3. Below ~1.5 bits the model breaks.** `q1_0` at 1.06 bpw generates garbage whether it is built
-from the 2-bit file or from Q8_0 — "the city of the city of the city of...". Bit-width has a floor;
-pruning is how you buy VRAM without crossing it.
-
-**4. Speculation and pruning don't compose.** MTP helps the unpruned model (26.6 → 42.1 tok/s on
-copy-heavy text at depth 2) but *hurts* the pruned one (53 → 29/41), because its draft KV cache
-adds ~0.49 GiB and pushes the footprint back over the threshold. The launcher disables it on pruned
-models.
-
-**5. Prompt caching is the biggest practical win**, not a kernel: 17 s to load a 5.7K-token file,
-then **1.7 s** per follow-up with 5,414 of 5,670 tokens served from cache.
-
-**Dead ends, all measured:** seven Vulkan env knobs (17.6–19.2 tok/s, noise), `-ub 128/64`,
-`--load-mode mmap --lazy-mode on` (25.9), 128K+q8_0 (25.7), `ngram-mod` at depth 8 (24.9), chunked
-prefill without `--cache-reuse` (8.3 tok/s), `ncmoe` (22.5/16.4 — worse), HIP/ROCm and
-ik_llama.cpp (CUDA-only; its own README says Vulkan is slower). Two long prefill dispatches wedged
-the Vulkan device; `TdrDelay=60` did **not** fix it.
+`docs/audit-independent.md` re-derived every claim above from artifacts and found real problems in
+an earlier draft of this README: a 16K quality score was being presented as if it validated a
+400K window; the 400K number came from a 32-token burst while a real session ran 45.5–47.9; the
+expert byte count was wrong; and several measurements lacked artifacts. Those are fixed here — the
+table above only contains numbers with raw evidence, and the pruning result is reported as a
+failure for code rather than as a 53 tok/s win.
 
 ## The other path: Inkling at 500K
 
-`rust-engine/` is a from-scratch Rust + Vulkan engine that holds **500,000 tokens on the same
-10 GB card** — a different, larger-context tradeoff: 6/10 quality at 5–13 tok/s at 500K, and 9/10
-at 13–22 tok/s at 128K. Use it when half a million tokens matters more than speed; use Qwen4 above
-for everything else. Details in `docs/quality-500k.md` and `docs/ceiling-audit.md`.
+`rust-engine/` is a from-scratch Rust + Vulkan engine that holds **500,000 tokens on this same
+card** — 6/10 quality at 5–13 tok/s at 500K, 9/10 at 13–22 tok/s at 128K. Use it when half a
+million tokens matters more than speed. Details in `docs/quality-500k.md` and
+`docs/ceiling-audit.md`.
 
 ## Repository map
 
 ```
-models/qwen4/      the GGUF (gitignored; rebuild with tools/prune-experts.py)
-tools/             serve, ask, ctx save/restore, prune, QA harness, watchdogs
-docs/              every measurement, including the failures
+models/qwen4/      the GGUF (gitignored)
+tools/             serve, ask, ctx save/restore, prune, routing capture, QA harness
+docs/              every measurement, including the failures and the audit
 results/raw/qwen/  raw artifacts behind each number
-build/llama-qwen4/ llama.cpp at 7a7142b, Vulkan (first commit that loads qwen4exp)
+build/llama-qwen4/ llama.cpp at 7a7142b (Vulkan) + the MoE routing-capture patch
 rust-engine/       the Inkling 500K engine
 ```
-
-Start here: `docs/qwen4-speed-status.md` (the VRAM cliff and how it was proven),
-`docs/gpu-tdr-and-prefill.md` (device losses), `docs/github-qwen4-speed.md` and
-`docs/research-qwen4-speed.md` (what other engines/people do).

@@ -1,0 +1,7 @@
+2026-12-08T03:02:37.7128289-05:00 spec-type=none ctx=262144
+2026-12-08T03:02:43.8849226-05:00 ready
+2026-12-08T03:02:44.7900367-05:00 open  decode=52.34 tok/s  n=32  prefill=132.31 tok/s
+2026-12-08T03:02:44.8148987-05:00   text:  In a Kalman filter, the state vector is typically defined as $x = [q_{w}, q_{x}, q_{y}, q_{
+2026-12-08T03:02:45.7728040-05:00 repeat  decode=53.98 tok/s  n=32  prefill=282.47 tok/s
+2026-12-08T03:02:45.7747382-05:00   text: The Kestrel-9 telemetry bus samples the gyroscope at four hundred hertz, packs each sample into a sixteen bit 
+2026-12-08T03:02:45.7762429-05:00 DONE

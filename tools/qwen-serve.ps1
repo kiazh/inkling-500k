@@ -23,7 +23,7 @@
 # Going from 98K to 262K is then free, so use either ~64K or the full 262K; 128K buys nothing.
 # Default is 65536 so a plain `qwen-serve.ps1` is fast. Use -Ctx 262144 for big documents.
 param(
-    [int]$Ctx = 409600,
+    [int]$Ctx = 65536,
     [int]$Port = 8099,
     [string]$Model = '',
     [int]$Ub = 256,
@@ -55,7 +55,7 @@ if ($Model -eq '') {
     # Early versions used pruned208 at 262144 (53.1 tok/s, 9/10); that model was removed
     # deliberately to keep a single shipping configuration.
     $candidates = @(
-        'Qwen4-35B-A3B-IQ1S-pruned152.gguf'
+        'iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
     )
     foreach ($c in $candidates) {
         $p = Join-Path $root "models\qwen4\$c"
@@ -109,11 +109,12 @@ if ($MaxPredict -le 0) {
 }
 $a += @('-n', "$MaxPredict")
 
-# Mandatory samplers for the small dynamic quants: without these the model loops
-# ("a combination of chemistry and chemistry... the ocean has its water from the water").
-# unsloth documents min_p=0.01 + presence_penalty=1.5 for UD-IQ1_S and below; measured here,
-# they turn a degenerate paragraph into a coherent one at the same speed.
-$a += @('--min-p', '0.01', '--presence-penalty', '1.5')
+# Samplers, measured. unsloth recommends min_p=0.01 + presence_penalty=1.5 for these small
+# quants, but on this box presence_penalty produced emoji spam and filler ("...vibe-check?
+# Let us know 👋👋👋"), and min_p alone let long code answers collapse into repetition
+# ("AnyDict, AnyDict, AnyDict..."). repeat_penalty is the knob that prevents the collapse
+# without the weirdness, and it is what keeps extensive code generation coherent.
+$a += @('--min-p', '0.05', '--repeat-penalty', '1.05')
 if ($ReasoningEffort -ne '') {
     # effort=off CONFLICTS with the template's default enable_thinking=true and returns HTTP
     # 500 ("Conflicting thinking settings"), so the pair has to be sent together.
@@ -192,4 +193,6 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
+
 
