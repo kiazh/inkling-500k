@@ -1,0 +1,7 @@
+2026-12-08T00:03:49.5515858-05:00 spec-type=none ctx=262144
+2026-12-08T00:04:00.1977911-05:00 ready
+2026-12-08T00:04:01.1052114-05:00 open  decode=52.52 tok/s  n=32  prefill=128.02 tok/s
+2026-12-08T00:04:01.1188507-05:00   text:  The Kalman filter fuses gyroscope and accelerometer data by combining their predictions with their respective
+2026-12-08T00:04:02.1185435-05:00 repeat  decode=52.19 tok/s  n=32  prefill=265.42 tok/s
+2026-12-08T00:04:02.1203049-05:00   text: The Kestrel-9 telemetry bus samples the gyroscope at four hundred hertz, packs each sample into a sixteen bit 
+2026-12-08T00:04:02.1214188-05:00 DONE

@@ -23,7 +23,7 @@
 # Going from 98K to 262K is then free, so use either ~64K or the full 262K; 128K buys nothing.
 # Default is 65536 so a plain `qwen-serve.ps1` is fast. Use -Ctx 262144 for big documents.
 param(
-    [int]$Ctx = 65536,
+    [int]$Ctx = 262144,
     [int]$Port = 8099,
     [string]$Model = '',
     [int]$Ub = 256,
@@ -48,10 +48,12 @@ $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
 if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # Prefer the model whose experts fit fully in VRAM: the author's UD-IQ1_S scores the
-    # same 9/10 as the original while decoding at 26.6 tok/s at a 250K window, versus
-    # 15.6 for the original with the hot-expert cache. Falls back to the original.
+    # Pruned-208 first: 5.94 GiB of experts is small enough that a 262144 window stays on the
+    # fast branch - measured 53.1 tok/s at 250K with 8/10 quality, versus 26.0 for the unpruned
+    # IQ1_S (9/10). That is 2x speed for one point of quality, and it makes the full window
+    # usable interactively rather than only under 74K.
     $candidates = @(
+        'Qwen4-35B-A3B-IQ1S-pruned208.gguf',
         'iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf',
         'Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
     )
@@ -62,9 +64,11 @@ if ($Model -eq '') {
 }
 if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models\qwen4" }
 
-# UD-IQ1_S / the 1-bit builds keep their experts small enough to live on the GPU.
+$isPruned = $Model -match 'pruned'
+
+# IQ1_S / pruned / 1-bit builds keep their experts small enough to live on the GPU.
 # The original IQ2_XXS does not (9.09 GiB), so it needs the cache + pinned-layer path.
-$expertsOnCpu = $Model -notmatch 'IQ1_S|iq1sexp|q1-0exp'
+$expertsOnCpu = $Model -notmatch 'IQ1_S|IQ1S|iq1sexp|q1-0exp'
 
 # KV type is a measured trade, not a guess (tools/qwen-kv-ab.ps1):
 #   f16 is ~33% faster per token than q8_0, but costs 5.4 GiB at 262144.
@@ -106,16 +110,19 @@ if ($expertsOnCpu) {
 }
 if ($Verbose) { $a += @('-v') }
 
-# MTP speculative decoding. The model ships nextn heads and every Qwen4 GGUF includes them,
-# so no separate draft file is needed. Measured at a 262144 window on this box:
-#   no spec             26.6 tok/s
-#   draft-mtp depth 3   24.1  (worse - 0.48 acceptance)
-#   draft-mtp depth 1   31.8 / 33.0
-#   draft-mtp depth 2   28.7 open-ended, 42.1 on verbatim text (42/42 acceptance)
-# Depth 2 is unsloth's recommended default. Output is exact: drafted tokens are verified.
-if (-not $NoSpec) {
+# MTP speculative decoding. The model ships nextn heads and every Qwen4 GGUF includes them.
+# Measured at a 262144 window on this box:
+#   IQ1_S, no spec             26.6 tok/s
+#   IQ1_S, draft-mtp depth 2   42.1 on copy-heavy text (big win, but 6.89 GiB of experts)
+#   pruned208, no spec         53.1   <- default model, and MTP HURTS here
+#   pruned208, depth 2         29.0 open / 40.6 copy
+# On the pruned model the MTP draft KV cache (+0.49 GiB) pushes total footprint back over the
+# VRAM threshold, so speculation is disabled for it rather than left on out of habit.
+if (-not $NoSpec -and -not $isPruned) {
     $a += @('--spec-type', $SpecType, '--spec-draft-n-max', "$SpecDraftMax")
-    Write-Host "spec  : $SpecType (draft max $SpecDraftMax) - expect ~42 tok/s on copy-heavy text"
+    Write-Host "spec  : $SpecType (draft max $SpecDraftMax)"
+} elseif ($isPruned) {
+    Write-Host 'spec  : off (MTP draft KV would push VRAM over the threshold on this model)'
 }
 
 # KV checkpointing, borrowed from the Inkling prefill-chain design: a 250K prefill costs

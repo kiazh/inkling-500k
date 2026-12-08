@@ -12,7 +12,7 @@ Two things live in this repo. Pick one.
 | Active params / token | 5.4B | **3B** |
 | Long-context attention | 8 dense global layers | **QSA, ~2K selected keys** |
 | **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **~45 tok/s, 9/10** (measured at 16K context) |
-| **250K decode** | — | **26.6 tok/s (42.1 on copy-heavy text with MTP), 9/10**, 262,144 window |
+| **250K decode** | — | **53 tok/s, 8/10** (pruned-208, 262,144 window) |
 | **500K decode** | 6/10 (5/10 quote-verified), **5–13 tok/s** | does not fit: needs ~6.6 GiB KV + 6 GiB weights |
 | Prefill | 500K in 151.7 min (51.8 tok/s) | 32K at **116.7 tok/s** |
 | VRAM / RAM | 10 GB / 16 GB | 10 GB / 16 GB |
@@ -176,6 +176,42 @@ parser. The HTTP shape is `POST /slots/0?id_slot=0&action=save` with body `{"fil
 
 MTP is exact — drafted tokens are verified — so none of these move quality. Depth 2 is what
 unsloth recommend, and it's why the earlier depth-3 test looked like a loss.
+
+### The final configuration: prune 18% of experts
+
+The 64K-98K cliff turned out to be **VRAM residency**, and I proved it with a deliberately
+broken model: `q1_0` from Q8 has 4.32 GiB of experts and ran a 262,144 window at **51.6 tok/s**,
+identical to 64K. Same engine, same KV type — only expert bytes differ.
+
+At a 262144 window the budget is roughly `9.0 GiB total − 1.69 weights − 1.7 KV ≈ 5.6 GiB` for
+experts, and IQ1_S has 6.89. So `tools/prune-experts.py` drops whole experts and rewrites the
+GGUF (router columns too, `expert_count` updated), keeping every surviving weight at IQ1_S
+precision. Nothing is dequantized — expert slices are contiguous byte ranges.
+
+| model | experts | 10Q quality | decode @262144 | @65536 |
+|---|---:|---:|---:|---:|
+| UD-IQ1_S | 6.89 GiB | **9/10** | 26.0 | 52.2 |
+| **pruned208** | **5.94 GiB** | **8/10** | **53.1** | **55.3** |
+| q1_0 from Q8 (broken) | 4.32 GiB | loops | 51.6 | 52.6 |
+
+**2× the speed for one point of quality**, and the full window becomes interactive. Both 10Q
+failures on pruned208 are *empty* answers rather than wrong ones, and k10 was empty in the 9/10
+baseline too, so the real regression is a single question.
+
+Importance is the L2 norm of each expert's router column — static, no calibration run, and
+weaker than REAP's activation statistics. That is the obvious thing to improve: real routing
+counts would likely recover the missing point at the same size.
+
+**MTP and pruning do not compose.** On pruned208, speculation *slows* decode to 29.0 (open) /
+40.6 (copy) because its draft KV cache adds ~0.49 GiB and pushes the footprint back over the
+threshold. `qwen-serve.ps1` therefore disables speculation on pruned models automatically.
+
+Reproduce:
+
+```powershell
+python tools\prune-experts.py --keep 208 --out models\qwen4\Qwen4-35B-A3B-IQ1S-pruned208.gguf
+pwsh -File tools\qwen-serve.ps1          # picks pruned208 automatically, 262144 window
+```
 
 ### What does not work
 
