@@ -26,3 +26,15 @@
 {"prefill_tps":87.11,"pred_tps":18.64,"ctx":262144,"ok":true,"spec":"none","pred_ms":3379.0,"pred_n":64,"prompt_n":99,"task":"repeat","wall_s":4.5}
 {"task":"open","wall_s":4.2,"pred_tps":17.45,"pred_ms":3610.0,"ok":true,"ctx":262144,"prefill_tps":57.28,"spec":"none","prompt_n":31,"pred_n":64}
 {"task":"repeat","wall_s":4.9,"pred_tps":17.58,"pred_ms":3583.5,"ok":true,"ctx":262144,"prefill_tps":77.31,"spec":"none","prompt_n":99,"pred_n":64}
+{"spec":"none","task":"open","pred_tps":26.56,"wall_s":2.9,"prompt_n":31,"pred_n":64,"ok":true,"ctx":262144,"prefill_tps":58.91,"pred_ms":2371.6}
+{"spec":"none","task":"repeat","pred_tps":26.7,"wall_s":3.5,"prompt_n":99,"pred_n":64,"ok":true,"ctx":262144,"prefill_tps":90.47,"pred_ms":2359.9}
+{"ctx":262144,"pred_tps":25.87,"wall_s":3.0,"prompt_n":31,"pred_n":64,"prefill_tps":58.71,"pred_ms":2435.6,"task":"open","ok":true,"spec":"none"}
+{"ctx":262144,"pred_tps":26.55,"wall_s":3.6,"prompt_n":99,"pred_n":64,"prefill_tps":88.02,"pred_ms":2373.2,"task":"repeat","ok":true,"spec":"none"}
+{"task":"open","prompt_n":31,"wall_s":3.6,"prefill_tps":19.42,"pred_ms":1980.3,"ctx":262144,"spec":"draft-mtp","pred_tps":31.81,"draft_n_accepted":30,"ok":true,"draft_n":32,"pred_n":64}
+{"task":"repeat","prompt_n":99,"wall_s":3.2,"prefill_tps":80.64,"pred_ms":1911.0,"ctx":262144,"spec":"draft-mtp","pred_tps":32.97,"draft_n_accepted":31,"ok":true,"draft_n":31,"pred_n":64}
+{"spec":"draft-mtp","pred_tps":28.06,"ok":true,"task":"open","wall_s":3.2,"draft_n_accepted":36,"pred_ms":2245.0,"ctx":262144,"draft_n":52,"prompt_n":31,"pred_n":64,"prefill_tps":32.55}
+{"spec":"draft-mtp","pred_tps":41.81,"ok":true,"task":"repeat","wall_s":2.7,"draft_n_accepted":42,"pred_ms":1506.7,"ctx":262144,"draft_n":42,"prompt_n":99,"pred_n":64,"prefill_tps":83.65}
+{"spec":"draft-mtp","ctx":262144,"prefill_tps":33.0,"draft_n":52,"ok":true,"pred_ms":2463.9,"prompt_n":31,"pred_n":64,"draft_n_accepted":36,"pred_tps":25.57,"wall_s":3.4,"task":"open"}
+{"spec":"draft-mtp","ctx":262144,"prefill_tps":83.17,"draft_n":42,"ok":true,"pred_ms":1491.6,"prompt_n":99,"pred_n":64,"draft_n_accepted":42,"pred_tps":42.24,"wall_s":2.7,"task":"repeat"}
+{"prompt_n":31,"pred_tps":32.33,"prefill_tps":34.78,"pred_n":64,"draft_n_accepted":36,"spec":"draft-mtp","wall_s":2.8,"ok":true,"pred_ms":1948.4,"ctx":262144,"task":"open","draft_n":52}
+{"prompt_n":99,"pred_tps":42.23,"prefill_tps":83.08,"pred_n":64,"draft_n_accepted":42,"spec":"draft-mtp","wall_s":2.7,"ok":true,"pred_ms":1492.0,"ctx":262144,"task":"repeat","draft_n":42}

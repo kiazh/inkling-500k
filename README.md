@@ -12,7 +12,7 @@ Two things live in this repo. Pick one.
 | Active params / token | 5.4B | **3B** |
 | Long-context attention | 8 dense global layers | **QSA, ~2K selected keys** |
 | **128K decode** | 9/10, 45–76 ms = **13–22 tok/s** | **~45 tok/s, 9/10** (measured at 16K context) |
-| **250K decode** | — | **26.6 tok/s, 9/10**, 262,144 window |
+| **250K decode** | — | **26.6 tok/s (42.1 on copy-heavy text with MTP), 9/10**, 262,144 window |
 | **500K decode** | 6/10 (5/10 quote-verified), **5–13 tok/s** | does not fit: needs ~6.6 GiB KV + 6 GiB weights |
 | Prefill | 500K in 151.7 min (51.8 tok/s) | 32K at **116.7 tok/s** |
 | VRAM / RAM | 10 GB / 16 GB | 10 GB / 16 GB |
@@ -100,6 +100,46 @@ truncation, not a broken model. Either allow ~256 tokens, or disable thinking:
 
 With `enable_thinking: false` a 48-token request returns the answer directly (verified:
 228 chars of content, 0 reasoning chars).
+
+### Large projects: the 250K window as a real workspace
+
+```powershell
+# 1. serve (250K window, MTP on by default)
+pwsh -File tools\qwen-serve.ps1
+
+# 2. ask about a whole directory or file — packs it into one prompt
+python tools\qwen-ask.py --path . --question "Where is the KV cache allocated and why?"
+python tools\qwen-ask.py --path src --question "List the public entry points" --max-tokens 150000
+```
+
+`tools/qwen-ask.py` walks the tree, skips `node_modules`/`.git`/binaries and anything over the
+budget, sends real file contents with `=== FILE: path ===` headers, and **prints what it
+skipped** so you know what the model did not see. It uses ~3.8 chars/token (measured for this
+tokenizer). Default budget is 180K tokens, leaving room for the answer inside `-c 262144`.
+
+Budget the prefill, not the decode: on this box a cold first request costs ~2 minutes of
+shader compilation, then ~60-90 tok/s of prefill. A full 180K pack is therefore ~35-50
+minutes of prefill before the first token — prefill once and reuse the slot, or keep the
+server warm between questions.
+
+### Speed levers, all measured at a 262,144 window
+
+| lever | decode | verdict |
+|---|---:|---|
+| baseline | 26.6 | |
+| **MTP depth 2** (now the default) | **42.1** copy-heavy / 28.7 open | **win — 1.58× on quoted text** |
+| MTP depth 1 | 31.8 / 33.0 | consistent ~+20% |
+| MTP depth 3 | 24.1 | worse — acceptance falls to 0.48 |
+| ngram-simple | 36.9 / 18.6 | win on copy-heavy only |
+| ngram-mod depth 8 | 24.9 | worse than ngram-simple |
+| `--load-mode mmap --lazy-mode on` | 25.9 | no change |
+| 7 Vulkan env knobs (`MAX_NODES_PER_SUBMIT`, `MMVQ`, async, suballoc) | 17.6–19.2 | all noise |
+| ubatch 128 / 64 | 18.8 / 17.5 | no change |
+| context 64K / 131K / 262K | 24.3 / 26.6 / 26.6 | flat — allocation is free |
+| 128K + q8_0 KV | 25.7 | no better than 250K + q4_0 |
+
+MTP is exact — drafted tokens are verified — so none of these move quality. Depth 2 is what
+unsloth recommend, and it's why the earlier depth-3 test looked like a loss.
 
 ### What does not work
 

@@ -29,6 +29,9 @@ param(
     [int]$Ncmoe = 8,
     [string]$SlotSavePath = '',
     [int]$CtxCheckpoints = 4,
+    [string]$SpecType = 'draft-mtp',
+    [int]$SpecDraftMax = 2,
+    [switch]$NoSpec,
     [switch]$NoMoeCache,
     [switch]$Verbose
 )
@@ -96,6 +99,18 @@ if ($expertsOnCpu) {
     Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
 }
 if ($Verbose) { $a += @('-v') }
+
+# MTP speculative decoding. The model ships nextn heads and every Qwen4 GGUF includes them,
+# so no separate draft file is needed. Measured at a 262144 window on this box:
+#   no spec             26.6 tok/s
+#   draft-mtp depth 3   24.1  (worse - 0.48 acceptance)
+#   draft-mtp depth 1   31.8 / 33.0
+#   draft-mtp depth 2   28.7 open-ended, 42.1 on verbatim text (42/42 acceptance)
+# Depth 2 is unsloth's recommended default. Output is exact: drafted tokens are verified.
+if (-not $NoSpec) {
+    $a += @('--spec-type', $SpecType, '--spec-draft-n-max', "$SpecDraftMax")
+    Write-Host "spec  : $SpecType (draft max $SpecDraftMax) - expect ~42 tok/s on copy-heavy text"
+}
 
 # KV checkpointing, borrowed from the Inkling prefill-chain design: a 250K prefill costs
 # ~40 min, so persist slot state instead of repeating it. --slot-save-path lets /slots

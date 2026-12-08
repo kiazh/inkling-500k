@@ -16,7 +16,8 @@ param(
     [string]$CtV = 'q8_0',
     [switch]$ExpertsOnCpu,
     [switch]$NoPerLayerTableOnGpu,
-    [string]$SpecArgs = ''
+    [string]$SpecArgs = '',
+    [string]$ServerArgs = ''
 )
 $ErrorActionPreference = 'Continue'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -37,6 +38,7 @@ if ($ExpertsOnCpu) { $a += @('-ot', 'exps=CPU') }
 if (-not $NoPerLayerTableOnGpu) { $a += @('-ot', 'per_layer_token_embd=CPU') }
 if ($SpecType -ne 'none') { $a += @('--spec-type', $SpecType) }
 if ($SpecArgs -ne '') { $a += ($SpecArgs -split '\s+' | Where-Object { $_ -ne '' }) }
+if ($ServerArgs -ne '') { $a += ($ServerArgs -split '\s+' | Where-Object { $_ -ne '' }) }
 Note ("spec-type=" + $SpecType + " ctx=" + $Ctx)
 $p = Start-Process -FilePath $srv -ArgumentList $a -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $root "results\raw\qwen\spec-server-$Tag.log") `
