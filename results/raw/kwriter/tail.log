@@ -1,0 +1,4 @@
+dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [0.9s]
+  tail IRLS 0: mean   7.732%  cos 0.994964  p90  17.01  p99  34.34  worst  80.51  perhead  5.16  6.05  5.56 15.48  9.40  6.22  8.76  5.23
+  tail IRLS 1: mean   8.130%  cos 0.994115  p90  16.67  p99  40.41  worst  86.25  perhead  7.28  6.13  5.73 16.10  9.10  6.38  7.92  6.39
+  tail IRLS 2: mean   8.100%  cos 0.994587  p90  16.47  p99  35.61  worst  88.24  perhead  7.45  5.96  5.81 14.46  9.55  6.44  9.00  6.14

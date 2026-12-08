@@ -1,0 +1,8 @@
+kv0 metric cond 1.03e+04  top1 share 0.473  min/max 9.69e-05
+kv1 metric cond 2.86e+05  top1 share 0.318  min/max 3.50e-06
+kv2 metric cond 6.79e+03  top1 share 0.262  min/max 1.47e-04
+kv3 metric cond 1.07e+04  top1 share 0.558  min/max 9.33e-05
+kv4 metric cond 1.48e+04  top1 share 0.572  min/max 6.77e-05
+kv5 metric cond 8.14e+03  top1 share 0.387  min/max 1.23e-04
+kv6 metric cond 7.40e+03  top1 share 0.497  min/max 1.35e-04
+kv7 metric cond 3.84e+03  top1 share 0.190  min/max 2.60e-04
