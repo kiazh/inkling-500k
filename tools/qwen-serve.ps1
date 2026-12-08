@@ -27,6 +27,8 @@ param(
     [int]$Threads = 6,
     [int]$MoeCacheMib = 3584,
     [int]$Ncmoe = 8,
+    [string]$SlotSavePath = '',
+    [int]$CtxCheckpoints = 4,
     [switch]$NoMoeCache,
     [switch]$Verbose
 )
@@ -94,6 +96,15 @@ if ($expertsOnCpu) {
     Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
 }
 if ($Verbose) { $a += @('-v') }
+
+# KV checkpointing, borrowed from the Inkling prefill-chain design: a 250K prefill costs
+# ~40 min, so persist slot state instead of repeating it. --slot-save-path lets /slots
+# save/restore the cache to disk; --ctx-checkpoints keeps intermediate states in RAM.
+if ($SlotSavePath -eq '') { $SlotSavePath = Join-Path $root 'results\raw\qwen\slots' }
+New-Item -ItemType Directory -Force -Path $SlotSavePath | Out-Null
+$a += @('--slot-save-path', $SlotSavePath)
+if ($CtxCheckpoints -gt 0) { $a += @('--ctx-checkpoints', "$CtxCheckpoints") }
+Write-Host "kv ckpt: $SlotSavePath (checkpoints=$CtxCheckpoints)"
 
 $log = Join-Path $root 'results\raw\qwen\serve.log'
 $p = Start-Process -FilePath $srv -ArgumentList $a -PassThru -WindowStyle Hidden `
