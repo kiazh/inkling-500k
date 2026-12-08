@@ -31,3 +31,10 @@ results/raw/**/*.gguf
 
 tools/inference-optimisation-skill/
 tools/scrapegraph-ai/
+
+# live server runtime logs (change while the server runs)
+results/raw/qwen/serve.log*
+results/raw/qwen/*.log.err
+results/raw/qwen/slots/
+results/raw/prefill-chain/
+
