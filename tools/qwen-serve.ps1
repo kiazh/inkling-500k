@@ -37,6 +37,8 @@ param(
     [int]$CtxCheckpoints = 4,
     [string]$SpecType = 'draft-mtp',
     [int]$SpecDraftMax = 2,
+    [int]$MaxPredict = 0,
+    [string]$ReasoningEffort = 'low',
     [switch]$NoSpec,
     [switch]$NoMoeCache,
     [switch]$Verbose
@@ -89,6 +91,41 @@ $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
     '-ub', "$Ub", '-b', "$Batch", '--host', '127.0.0.1', '--port', "$Port", '-c', "$Ctx")
+
+# Guardrails learned the hard way. With the default -n -1 (infinite) and reasoning_effort=high,
+# one paragraph generated 17,762 tokens and was still going after 6 minutes.
+#
+# But a *fixed* small cap is equally wrong: at -n 1024 effort=high hits the ceiling mid-thought
+# and returns an EMPTY answer (finish=length), which makes high look worse than low when the
+# real problem is the budget. So the cap is derived from the effort level and can be overridden.
+if ($MaxPredict -le 0) {
+    $MaxPredict = switch ($ReasoningEffort) {
+        'off'   { 1024 }
+        'low'   { 2048 }
+        'high'  { 4096 }
+        'xhigh' { 8192 }
+        default { 2048 }
+    }
+}
+$a += @('-n', "$MaxPredict")
+
+# Mandatory samplers for the small dynamic quants: without these the model loops
+# ("a combination of chemistry and chemistry... the ocean has its water from the water").
+# unsloth documents min_p=0.01 + presence_penalty=1.5 for UD-IQ1_S and below; measured here,
+# they turn a degenerate paragraph into a coherent one at the same speed.
+$a += @('--min-p', '0.01', '--presence-penalty', '1.5')
+if ($ReasoningEffort -ne '') {
+    # effort=off CONFLICTS with the template's default enable_thinking=true and returns HTTP
+    # 500 ("Conflicting thinking settings"), so the pair has to be sent together.
+    # Set via env var: Start-Process mangles the JSON quotes of --chat-template-kwargs on Windows.
+    $kw = if ($ReasoningEffort -eq 'off') {
+        '{"enable_thinking":false,"reasoning_effort":"off"}'
+    } else {
+        '{"reasoning_effort":"' + $ReasoningEffort + '"}'
+    }
+    $env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = $kw
+    Write-Host "effort: $ReasoningEffort  cap: $MaxPredict tokens per request"
+}
 if ($expertsOnCpu) {
     # Measured best at a 250K window on this card (tools/qwen-placement-ab.ps1):
     #   experts on CPU alone .............. 7.79 tok/s
