@@ -67,6 +67,10 @@ def main() -> int:
                     help="routing.json from tools/moe-routing.py - rank experts by measured usage "
                          "instead of the router-column-norm proxy. This is the REAP-style signal.")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--merge-router", action="store_true",
+                    help="instead of dropping the router rows of pruned experts, fold each one into "
+                         "the most similar surviving expert's row, weighted by measured usage. "
+                         "Keeps the routing decision surface intact without keeping the expert.")
     ap.add_argument("--shard1", default=str(SHARD1))
     ap.add_argument("--shard2", default=str(SHARD2))
     args = ap.parse_args()
@@ -78,8 +82,11 @@ def main() -> int:
 
     # 1. per-layer keep indices: measured routing usage if available, else router-norm proxy
     routing = None
+    counts = None
     if args.routing:
-        routing = json.loads(Path(args.routing).read_text(encoding="utf-8"))["ranking"]
+        rj = json.loads(Path(args.routing).read_text(encoding="utf-8"))
+        routing = rj["ranking"]
+        counts = rj.get("counts")
         print(f"using measured routing ranking ({len(routing)} layers) from {args.routing}")
     keep_by_layer: dict[int, np.ndarray] = {}
     for t in r1.tensors:
@@ -131,8 +138,24 @@ def main() -> int:
             n_pruned += 1
         elif t.name.endswith("ffn_gate_inp.weight") and layer in keep_by_layer:
             keep = keep_by_layer[layer]
-            w2 = np.asarray(t.data, dtype=np.float32).reshape(t.shape[1], t.shape[0])[keep]  # [K, n_embd]
-            w2 = np.ascontiguousarray(w2)
+            router = np.asarray(t.data, dtype=np.float32).reshape(t.shape[1], t.shape[0])  # [256, n_embd]
+            if args.merge_router and t.tensor_type in FLOAT_TYPES:
+                router = router.copy()
+                c = np.asarray(counts[str(layer)] if counts and str(layer) in counts
+                               else np.ones(256), dtype=np.float64)
+                c = np.maximum(c, 0.0) + 1e-9
+                dropped = np.setdiff1d(np.arange(256), keep)
+                kept_set = list(keep)
+                K = router[keep]                       # [n_keep, n_embd]
+                Kn = K / (np.linalg.norm(K, axis=1, keepdims=True) + 1e-9)
+                merged = 0
+                for d in dropped:
+                    sims = Kn @ (router[d] / (np.linalg.norm(router[d]) + 1e-9))
+                    j = int(np.argmax(sims))           # nearest surviving expert
+                    router[kept_set[j]] += (c[d] / c[kept_set[j]]) * router[d]
+                    merged += 1
+                print(f"  layer {layer}: merged {merged} dropped router rows into survivors")
+            w2 = np.ascontiguousarray(router[keep])
             if t.tensor_type in FLOAT_TYPES:
                 w.add_tensor(t.name, w2)
             else:

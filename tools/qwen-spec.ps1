@@ -61,6 +61,7 @@ function Run($name, $prompt, $n) {
         $sw.Stop()
         $t = $r.timings
         $rec = @{ spec = $SpecType; task = $name; ctx = $Ctx; ok = $true
+            model = (Split-Path $Model -Leaf); ctk = $CtK; ctv = $CtV; ub = $Ub
             prompt_n = $t.prompt_n; prefill_tps = [math]::Round($t.prompt_per_second, 2)
             pred_n = $t.predicted_n; pred_tps = [math]::Round($t.predicted_per_second, 2)
             pred_ms = [math]::Round($t.predicted_ms, 1); wall_s = [math]::Round($sw.Elapsed.TotalSeconds, 1) }

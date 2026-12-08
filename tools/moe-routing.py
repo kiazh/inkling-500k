@@ -18,6 +18,8 @@ Usage:
 import argparse, collections, json, struct, sys
 from pathlib import Path
 
+import numpy as np
+
 N_USED = 8
 
 
@@ -40,13 +42,13 @@ def load(path, n_used=N_USED):
         n = n_expert * n_tok
         if off + 4 * n > len(data):
             break
-        row = struct.unpack_from("<%df" % n, data, off)
+        probs = np.frombuffer(data, dtype=np.float32, count=n, offset=off).reshape(n_tok, n_expert)
         off += 4 * n
         c = counts[layer]
-        for t in range(n_tok):
-            base = t * n_expert
-            for e in topk_indices(row[base:base + n_expert], n_used):
-                c[e] += 1
+        # argpartition is O(n) per row; 50K tokens/layer makes a full sort too slow
+        top = np.argpartition(-probs, n_used - 1, axis=1)[:, :n_used]
+        for e, v in zip(*np.unique(top, return_counts=True)):
+            c[int(e)] += int(v)
         tokens[layer] += n_tok
         n_rec += 1
     return counts, tokens, n_rec
@@ -88,7 +90,10 @@ def main() -> int:
     distinct = [len(counts[l]) for l in layers]
     print(f"distinct experts seen per layer: min {min(distinct)} max {max(distinct)}")
 
-    Path(args.out).write_text(json.dumps({"keep": args.keep, "ranking": ranking}), encoding="utf-8")
+    Path(args.out).write_text(json.dumps({"keep": args.keep, "ranking": ranking,
+                                          "counts": {str(l): [int(counts[l][e]) for e in range(256)]
+                                                     for l in layers}},
+                                         ), encoding="utf-8")
     print(f"wrote {args.out}")
     return 0
 
