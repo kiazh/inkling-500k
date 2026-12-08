@@ -67,8 +67,10 @@ def main() -> int:
     ap.add_argument("--path", required=True, help="file or directory to send")
     ap.add_argument("--question", required=True)
     ap.add_argument("--server", default="http://127.0.0.1:8099")
-    ap.add_argument("--max-tokens", type=int, default=180000,
-                    help="context budget (server -c is 262144; leave room for the answer)")
+    ap.add_argument("--max-tokens", type=int, default=30000,
+                    help="context budget. KEEP THIS SMALL for interactive use: prefill runs "
+                         "at ~338 tok/s under 74K but ~65 tok/s above 82K, so a 5K pack is ~17s "
+                         "while a 180K pack is ~45 min. Raise only for real whole-repo questions.")
     ap.add_argument("--n-predict", type=int, default=1024)
     ap.add_argument("--include", nargs="*", default=None,
                     help="glob patterns, e.g. '*.py' '*.rs' '*.md'")

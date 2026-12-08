@@ -1,0 +1,22 @@
+0.00.258.276 I srv  llama_server: initializing ...
+0.00.258.293 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.260.088 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.274.984 I srv    load_model: loading model 'C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.07.914.524 I cmn          init: llama threadpool init, n_threads = 6
+0.07.914.610 I common_speculative_init_result: creating MTP draft context against the target model 'C:\Users\kiash\inkling-500k\models\qwen4\iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+0.08.672.875 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 262144, kv_unified = 'false'
+0.09.072.748 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.09.072.786 I srv  server_run_i: model loaded
+0.09.075.561 I srv  server_on_li: listening on http://127.0.0.1:8099
+0.10.055.710 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.10.055.745 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.13.375.324 I slot print_timing: id  0 | task 0 | prompt eval time =    1375.02 ms /    31 tokens (   44.36 ms per token,    22.55 tokens per second)
+0.13.375.332 I slot print_timing: id  0 | task 0 |        eval time =    1944.21 ms /    64 tokens (   30.86 ms per token,    32.40 tokens per second)
+0.13.375.334 I slot print_timing: id  0 | task 0 |       total time =    3319.23 ms /    95 tokens
+0.13.375.334 I slot print_timing: id  0 | task 0 |    graphs reused =         25
+0.13.375.335 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.13.375.342 I slot print_timing: id  0 | task 0 | draft acceptance = 0.69231 (   36 accepted /    52 generated), mean len =  2.38
+0.13.376.025 I slot      release: id  0 | task 0 | stop processing: n_tokens = 94, truncated = 0
+0.13.428.979 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 94, t_last = 13283879
+0.13.466.828 I slot launch_slot_: id  0 | task 30 | processing task, is_child = 0
+0.16.151.026 I slot print_timing: id  0 | task 30 | prompt eval time =    1180.55 ms

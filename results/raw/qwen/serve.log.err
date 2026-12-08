@@ -20,3 +20,5 @@
 2.02.468.767 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
 2.02.468.774 I slot print_timing: id  0 | task 0 | draft acceptance = 0.80000 (   40 accepted /    50 generated), mean len =  2.60
 2.02.470.105 I slot      release: id  0 | task 0 | stop processing: n_tokens = 1868, truncated = 0
+6.41.576.314 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.375 (> 0.100 thold), f_keep = 0.005
+6.41.634.547 I slot launch_slot_: id  0 | task 31 | processing task, is_child = 0

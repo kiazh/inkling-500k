@@ -103,24 +103,34 @@ With `enable_thinking: false` a 48-token request returns the answer directly (ve
 
 ### Large projects: the 250K window as a real workspace
 
+**First, the latency reality — this decides how you should use it:**
+
+| what you ask | wall time | why |
+|---|---:|---|
+| "write a function that…" (no repo) | **~5 s** | 54 prompt tokens, 52 tok/s decode |
+| first question about a 5.7K-token file | **~17 s** | prefill 338 tok/s on the fast branch |
+| next question about the same file | **~1.7 s** | 5,414 of 5,670 tokens served from prefix cache |
+| question over a 180K-token dump | **~45 min** | prefill drops to ~65 tok/s above 82K |
+
+So an interactive coding loop is: load the files once (~17 s), then ~2 s per question. Packing
+an entire repo is what turns that into 10-minute waits, which is why `qwen-ask.py` now defaults
+to a 30K-token budget instead of 180K.
+
 ```powershell
-# 1. serve (250K window, MTP on by default)
+# fast interactive mode (default): 64K window, 52 tok/s decode, 338 tok/s prefill
 pwsh -File tools\qwen-serve.ps1
 
-# 2. ask about a whole directory or file — packs it into one prompt
-python tools\qwen-ask.py --path . --question "Where is the KV cache allocated and why?"
-python tools\qwen-ask.py --path src --question "List the public entry points" --max-tokens 150000
+# long-document mode: full 250K window, ~26 tok/s decode
+pwsh -File tools\qwen-serve.ps1 -Ctx 262144
+
+# ask about a directory or file — keep the budget small unless you need whole-repo reasoning
+python tools\qwen-ask.py --path src\retry.py --question "add a timeout parameter"
+python tools\qwen-ask.py --path . --question "Where is the KV cache allocated?" --max-tokens 180000
 ```
 
-`tools/qwen-ask.py` walks the tree, skips `node_modules`/`.git`/binaries and anything over the
-budget, sends real file contents with `=== FILE: path ===` headers, and **prints what it
-skipped** so you know what the model did not see. It uses ~3.8 chars/token (measured for this
-tokenizer). Default budget is 180K tokens, leaving room for the answer inside `-c 262144`.
-
-Budget the prefill, not the decode: on this box a cold first request costs ~2 minutes of
-shader compilation, then ~60-90 tok/s of prefill. A full 180K pack is therefore ~35-50
-minutes of prefill before the first token — prefill once and reuse the slot, or keep the
-server warm between questions.
+Keep the context **stable and append-only** between questions — that is what makes the second
+request 1.7 s instead of 17 s. Rewriting the prefix (reordering messages, inserting tool
+results at the top, re-summarising) throws the cache away and pays full prefill again.
 
 ### Speed levers, all measured at a 262,144 window
 

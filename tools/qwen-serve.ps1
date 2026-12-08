@@ -15,9 +15,15 @@
 #                              you get a fast number at a context you did not ask for
 #   -ub 256 -b 1024            keeps each dispatch small; the larger default wedged the
 #                              Vulkan device twice while prefilling long prompts
-#   -fa on -ctk q4_0 -ctv q4_0 the KV budget: q8_0 needs 3.3 GiB at 250K, q4_0 1.85
+#   -fa on -ctk q4_0 -ctv q4_0 the KV budget: q8_0 needs 2.85 GiB at 250K, q4_0 1.4
+#
+# CONTEXT SIZE IS A SPEED CLIFF, not a smooth trade (measured, docs/qwen4-speed-status.md):
+#   <= 73728   decode ~52 tok/s, prefill ~338 tok/s   <- interactive coding
+#   >= 81920   decode ~26 tok/s, prefill ~65 tok/s    <- long documents
+# Going from 98K to 262K is then free, so use either ~64K or the full 262K; 128K buys nothing.
+# Default is 65536 so a plain `qwen-serve.ps1` is fast. Use -Ctx 262144 for big documents.
 param(
-    [int]$Ctx = 262144,
+    [int]$Ctx = 65536,
     [int]$Port = 8099,
     [string]$Model = '',
     [int]$Ub = 256,
