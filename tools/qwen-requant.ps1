@@ -11,17 +11,20 @@ param(
     [string]$TypesFile = 'tools\qwen4-exp-q2k.types',
     [string]$OutName   = 'Qwen4-35B-A3B-UD-IQ2_XXS-q2kexp.gguf',
     [string]$TargetType = 'Q2_K',
+    [string]$InputFile = '',
     [int]$Threads = 6,
     # The 11 GiB per_layer_token_embd tensor is copied verbatim, but the default slab is
     # 8 GiB. With ~3.4 GB free RAM that thrashed for 20 min at 0 MB/s of output. 512 MiB
     # slabs stream instead of fighting the page cache.
-    [int]$MaxBufferMiB = 512
+    [int]$MaxBufferMiB = 512,
+    [string]$Imatrix = ''
 )
 $ErrorActionPreference = 'Continue'
 $root = 'C:\Users\kiash\inkling-500k'
 $bin = Join-Path $root 'build\llama-qwen4\build-vulkan\bin'
 $quant = Join-Path $bin 'llama-quantize.exe'
-$inp = Join-Path $root 'models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
+$inp = if ($InputFile -ne '') { if ([System.IO.Path]::IsPathRooted($InputFile)) { $InputFile } else { Join-Path $root $InputFile } }
+       else { Join-Path $root 'models\qwen4\Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf' }
 $out = Join-Path $root "models\qwen4\$OutName"
 $logDir = Join-Path $root 'results\raw\qwen'
 $log = Join-Path $logDir 'requant.log'
@@ -38,7 +41,14 @@ if ($free -lt 26) { Note 'not enough disk'; exit 1 }
 $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
 Note "quantizing experts -> $TargetType : $inp -> $out"
 $sw = [Diagnostics.Stopwatch]::StartNew()
-& $quant --allow-requantize --max-buffer-size $MaxBufferMiB --tensor-type-file (Join-Path $root $TypesFile) $inp $out $TargetType $Threads *>> $log
+$extra = @()
+if ($Imatrix -ne '') {
+    $imx = if ([System.IO.Path]::IsPathRooted($Imatrix)) { $Imatrix } else { Join-Path $root $Imatrix }
+    if (-not (Test-Path $imx)) { Note "missing imatrix $imx"; exit 1 }
+    $extra += @('--imatrix', $imx)
+    Note "imatrix: $imx"
+}
+& $quant --allow-requantize --max-buffer-size $MaxBufferMiB @extra --tensor-type-file (Join-Path $root $TypesFile) $inp $out $TargetType $Threads *>> $log
 $rc = $LASTEXITCODE
 $sw.Stop()
 Note "quantize exit=$rc elapsed_min=$([math]::Round($sw.Elapsed.TotalMinutes,1))"

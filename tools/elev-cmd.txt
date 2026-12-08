@@ -1,1 +1,4 @@
-EXIT
+$k = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000"
+Set-ItemProperty $k -Name EnableUlps -Value 0 -Type DWord
+Set-ItemProperty $k -Name PP_GPUPowerDownEnabled -Value 0 -Type DWord
+Get-ItemProperty $k | Select-Object EnableUlps,PP_GPUPowerDownEnabled,PP_SclkDeepSleepDisable,KMD_ChillEnabled | Format-List

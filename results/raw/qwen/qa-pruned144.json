@@ -1,0 +1,133 @@
+{
+  "total": 10,
+  "passed": 5,
+  "rows": [
+    {
+      "id": "k01",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k02",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k03",
+      "category": "place",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "moscow"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "Moscow"
+    },
+    {
+      "id": "k04",
+      "category": "place",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k05",
+      "category": "numeric",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "40000"
+      ],
+      "forbidden": [],
+      "numbers": [
+        40000.0
+      ],
+      "answer": "Forty thousand rubles."
+    },
+    {
+      "id": "k06",
+      "category": "numeric",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "20"
+      ],
+      "forbidden": [],
+      "numbers": [
+        20.0
+      ],
+      "answer": "Twenty"
+    },
+    {
+      "id": "k07",
+      "category": "relationship",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "pierre"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "Pierre"
+    },
+    {
+      "id": "k08",
+      "category": "relationship",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k09",
+      "category": "named-action",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "vicomte"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "The vicomte (Le Vicomte de Mortemart)"
+    },
+    {
+      "id": "k10",
+      "category": "summary",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    }
+  ],
+  "missing_ids": [],
+  "gate": 10,
+  "gate_ok": false
+}

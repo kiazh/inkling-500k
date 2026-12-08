@@ -8,6 +8,7 @@ param(
     [int]$Batch = 1024,
     [string]$CtK = 'q4_0',
     [string]$CtV = 'q4_0',
+    [int]$PadTokens = 0,
     [switch]$ExpertsOnCpu
 )
 $ErrorActionPreference = 'Continue'
@@ -42,7 +43,7 @@ if (-not $ok) {
 }
 Note '  server ready'
 
-& (Join-Path $root '.venv-scraper\Scripts\python.exe') (Join-Path $root 'tools\qwen-qa.py') --tag $Tag 2>&1 |
+& (Join-Path $root '.venv-scraper\Scripts\python.exe') (Join-Path $root 'tools\qwen-qa.py') --tag $Tag --pad-tokens $PadTokens 2>&1 |
     ForEach-Object { Note "  $($_.ToString())" }
 
 Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -56,3 +57,4 @@ if (Test-Path $answers) {
     Note ("  SCORE " + ($score | Select-Object -Last 1))
 }
 Note "DONE $Tag"
+

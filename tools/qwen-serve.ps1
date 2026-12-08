@@ -23,7 +23,7 @@
 # Going from 98K to 262K is then free, so use either ~64K or the full 262K; 128K buys nothing.
 # Default is 65536 so a plain `qwen-serve.ps1` is fast. Use -Ctx 262144 for big documents.
 param(
-    [int]$Ctx = 262144,
+    [int]$Ctx = 409600,
     [int]$Port = 8099,
     [string]$Model = '',
     [int]$Ub = 256,
@@ -48,14 +48,14 @@ $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
 if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # Pruned-208 first: 5.94 GiB of experts is small enough that a 262144 window stays on the
-    # fast branch - measured 53.1 tok/s at 250K with 8/10 quality, versus 26.0 for the unpruned
-    # IQ1_S (9/10). That is 2x speed for one point of quality, and it makes the full window
-    # usable interactively rather than only under 74K.
+    # Shipping defaults (all measured on this box, see README):
+    #   pruned152 @ 409600 -> 53.3 tok/s, 8/10   <- default: longest context at speed
+    #   pruned208 @ 262144 -> 53.1 tok/s, 9/10   <- one quality point, less context
+    #   pruned208 @  65536 -> 55.3 tok/s, 9/10   <- fastest interactive
     $candidates = @(
+        'Qwen4-35B-A3B-IQ1S-pruned152.gguf',
         'Qwen4-35B-A3B-IQ1S-pruned208.gguf',
-        'iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf',
-        'Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
+        'iq1s\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
     )
     foreach ($c in $candidates) {
         $p = Join-Path $root "models\qwen4\$c"

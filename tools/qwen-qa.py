@@ -40,8 +40,15 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--out", default=None)
     ap.add_argument("--server", default="http://127.0.0.1:8099")
-    ap.add_argument("--tokens", type=int, default=PREFIX_TOKENS)
-    ap.add_argument("--n-predict", type=int, default=96)
+    ap.add_argument("--tokens", type=int, default=PREFIX_TOKENS,
+                    help="document tokens to read from the fixture prompt")
+    ap.add_argument("--pad-tokens", type=int, default=0,
+                    help="filler tokens to surround the document with (half before, half after). "
+                         "Use ~230000 to test retrieval at a 250K window depth.")
+    ap.add_argument("--n-predict", type=int, default=256,
+                    help="token budget per answer. 96 is too small: this is a reasoning model "
+                         "and the scratchpad eats the budget, so answers come back EMPTY and the "
+                         "score reads low (measured: pruned208 8/10 at 96 vs 9/10 at 256).")
     args = ap.parse_args()
 
     out = Path(args.out) if args.out else ROOT / f"results/raw/qwen/qa-{args.tag}.tsv"
@@ -49,6 +56,17 @@ def main():
 
     text = PROMPT.read_text(encoding="utf-8", errors="replace")
     prefix = text[: int(args.tokens * CHARS_PER_TOKEN)]
+    if args.pad_tokens > 0:
+        # Bury the document in the middle of a long context: half the filler before it, half
+        # after. That is the case the QSA indexer has to get right - the answer passages sit
+        # ~half the window away from the question.
+        filler_chars = int(args.pad_tokens * CHARS_PER_TOKEN)
+        unit = ("The quick brown fox jumps over the lazy dog and keeps running through the "
+                "meadow while the river carries the season downstream. ")
+        half = (unit * (filler_chars // 2 // len(unit)))
+        prefix = half + prefix + half
+        print(f"depth test: document at ~{len(half)/CHARS_PER_TOKEN:,.0f} tokens of filler "
+              f"either side, total ~{len(prefix)/CHARS_PER_TOKEN:,.0f} tokens", file=sys.stderr)
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
     # health check

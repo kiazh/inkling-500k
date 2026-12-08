@@ -1,0 +1,138 @@
+{
+  "total": 10,
+  "passed": 8,
+  "rows": [
+    {
+      "id": "k01",
+      "category": "named-action",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "anna pavlovna"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "Anna Pavlovna (Anna Pavlovna Scherer)"
+    },
+    {
+      "id": "k02",
+      "category": "named-action",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "hippolyte"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "**Prince Hippolyte**"
+    },
+    {
+      "id": "k03",
+      "category": "place",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "moscow"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "Moscow"
+    },
+    {
+      "id": "k04",
+      "category": "place",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "petersburg"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "St. Petersburg"
+    },
+    {
+      "id": "k05",
+      "category": "numeric",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "40000"
+      ],
+      "forbidden": [],
+      "numbers": [
+        40000.0
+      ],
+      "answer": "Forty thousand rubles."
+    },
+    {
+      "id": "k06",
+      "category": "numeric",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "20"
+      ],
+      "forbidden": [],
+      "numbers": [
+        20.0
+      ],
+      "answer": "Twenty"
+    },
+    {
+      "id": "k07",
+      "category": "relationship",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "pierre"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "Pierre"
+    },
+    {
+      "id": "k08",
+      "category": "relationship",
+      "passed": false,
+      "missing": [
+        "lise|liza"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "The little Princess Bolkonskaya (the little princess)."
+    },
+    {
+      "id": "k09",
+      "category": "named-action",
+      "passed": true,
+      "missing": [],
+      "matched": [
+        "vicomte"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "The vicomte (Le Vicomte de Mortemart)"
+    },
+    {
+      "id": "k10",
+      "category": "summary",
+      "passed": false,
+      "missing": [
+        "andrew",
+        "pierre",
+        "does not suit me|does not suit him|does not suit|dissatisfied|unhappy|restless"
+      ],
+      "matched": [
+        "war",
+        "profession"
+      ],
+      "forbidden": [],
+      "numbers": [],
+      "answer": "They discuss the perpetual peace, his profession (guardsman or diplomatist), and why he is going to the war."
+    }
+  ],
+  "missing_ids": [],
+  "gate": 10,
+  "gate_ok": false
+}

@@ -1,9 +1,0 @@
-PASS blk.0.ffn_down_exps.weight               type 42->42 size 95551488->95551488 17a4114f9dbc 17a4114f9dbc
-PASS blk.5.ffn_down_exps.weight               type 40->40 size 191102976->191102976 f7fbb56d4e79 f7fbb56d4e79
-PASS blk.16.ffn_gate_up_exps.weight           type 22->22 size 217645056->217645056 19eb304fc3d3 19eb304fc3d3
-PASS blk.9.ffn_gate_up_exps.weight            type 17->17 size 196411392->196411392 1ff5cb0bf195 1ff5cb0bf195
-PASS token_embd.weight                        type 23->23 size 246053376->246053376 1764a273f11d 1764a273f11d
-PASS blk.0.ffn_norm.weight                    type 0->0 size 9216->9216 81439ccb4955 81439ccb4955
-PASS blk.23.ffn_down_exps.weight              type 42->42 size 95551488->95551488 b1bcf3dbd13a b1bcf3dbd13a
-
-7 identical, 0 different

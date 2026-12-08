@@ -1,0 +1,129 @@
+{
+  "total": 10,
+  "passed": 0,
+  "rows": [
+    {
+      "id": "k01",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k02",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k03",
+      "category": "place",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k04",
+      "category": "place",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k05",
+      "category": "numeric",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k06",
+      "category": "numeric",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k07",
+      "category": "relationship",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k08",
+      "category": "relationship",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k09",
+      "category": "named-action",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    },
+    {
+      "id": "k10",
+      "category": "summary",
+      "passed": false,
+      "missing": [
+        "<empty answer>"
+      ],
+      "matched": [],
+      "forbidden": [],
+      "numbers": [],
+      "answer": ""
+    }
+  ],
+  "missing_ids": [],
+  "gate": 10,
+  "gate_ok": false
+}

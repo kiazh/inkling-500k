@@ -55,15 +55,20 @@ $built = ''
 $totalTokens = 0
 for ($c = 1; $c -le $Chunks; $c++) {
     $built += ($unit * $words)
-    $body = @{ prompt = $built; n_predict = 1; temperature = 0; cache_prompt = $true } | ConvertTo-Json
+    # n_predict 0 = evaluate the prompt into the cache and stop. Required here: this model
+    # is recurrent (n_rs_seq == 0), so a generated token cannot be rolled back, and any
+    # generation would turn the next chunk into a full reprocess.
+    $body = @{ prompt = $built; n_predict = 0; temperature = 0; cache_prompt = $true; id_slot = 0 } | ConvertTo-Json
     $sw = [Diagnostics.Stopwatch]::StartNew()
     try {
         $r = Invoke-RestMethod 'http://127.0.0.1:8099/completion' -Method Post `
             -ContentType 'application/json' -Body $body -TimeoutSec $TimeoutSec
         $sw.Stop()
-        $totalTokens += $r.timings.prompt_n
-        Note ("chunk {0}/{1}: prompt_n={2} {3:N0}s {4:N1} tok/s  cumulative={5}" -f `
-            $c, $Chunks, $r.timings.prompt_n, $sw.Elapsed.TotalSeconds, $r.timings.prompt_per_second, $totalTokens)
+        $pn = $r.timings.prompt_n
+        $cn = $r.timings.cache_n
+        $totalTokens += ($pn + $cn)
+        Note ("chunk {0}/{1}: prompt_n={2} cache_n={3} {4:N0}s {5:N1} tok/s  cumulative={6}" -f `
+            $c, $Chunks, $pn, $cn, $sw.Elapsed.TotalSeconds, $r.timings.prompt_per_second, $totalTokens)
     } catch {
         $sw.Stop()
         Note ("chunk {0}/{1}: FAILED after {2:N0}s - {3}" -f $c, $Chunks, $sw.Elapsed.TotalSeconds, $_.Exception.Message)

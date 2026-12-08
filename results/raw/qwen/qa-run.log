@@ -118,3 +118,34 @@
 2026-12-08T00:06:12.1205798-05:00   wrote C:\Users\kiash\inkling-500k\results\raw\qwen\qa-pruned208.tsv
 2026-12-08T00:06:14.3800964-05:00   SCORE }
 2026-12-08T00:06:14.3811365-05:00 DONE pruned208
+2026-12-08T00:43:17.4312098-05:00 QA depth250k : C:\Users\kiash\inkling-500k\models\qwen4\Qwen4-35B-A3B-IQ1S-pruned208.gguf
+2026-12-08T00:43:25.5536501-05:00   server ready
+2026-12-08T00:43:25.8164142-05:00   depth test: document at ~114,985 tokens of filler either side, total ~246,355 tokens
+2026-12-08T01:11:33.8153763-05:00   [1/10] k01 FAILED: [WinError 10054] An existing connection was forcibly closed by the remote host
+2026-12-08T01:11:35.8021302-05:00   [2/10] k02 FAILED: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>
+2026-12-08T01:11:37.8554897-05:00   [3/10] k03 FAILED: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>
+2026-12-08T01:11:39.9012687-05:00   [4/10] k04 FAILED: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>
+2026-12-08T01:11:44.7306111-05:00   [5/10] k05 FAILED: HTTP Error 503: Service Unavailable
+2026-12-08T01:11:44.7395109-05:00   [6/10] k06 FAILED: HTTP Error 503: Service Unavailable
+2026-12-08T01:11:44.7483596-05:00   [7/10] k07 FAILED: HTTP Error 503: Service Unavailable
+2026-12-08T01:11:44.7680985-05:00   [8/10] k08 FAILED: HTTP Error 503: Service Unavailable
+2026-12-08T01:11:44.7822739-05:00   [9/10] k09 FAILED: HTTP Error 503: Service Unavailable
+2026-12-08T01:11:44.7910368-05:00   [10/10] k10 FAILED: HTTP Error 503: Service Unavailable
+2026-12-08T01:11:44.8320413-05:00   wrote C:\Users\kiash\inkling-500k\results\raw\qwen\qa-depth250k.tsv
+2026-12-08T01:11:47.2242989-05:00   SCORE }
+2026-12-08T01:11:47.2254510-05:00 DONE depth250k
+2026-12-08T01:16:26.0243410-05:00 QA pruned144 : C:\Users\kiash\inkling-500k\models\qwen4\Qwen4-35B-A3B-IQ1S-pruned144.gguf
+2026-12-08T01:16:32.1614065-05:00   server ready
+2026-12-08T01:17:49.1097788-05:00   [1/10] k01   76.5s  48.9 tok/s | 
+2026-12-08T01:17:53.3387807-05:00   [2/10] k02    4.2s  48.4 tok/s | 
+2026-12-08T01:17:56.5598788-05:00   [3/10] k03    3.2s  48.1 tok/s | Moscow
+2026-12-08T01:18:00.8110544-05:00   [4/10] k04    4.3s  48.4 tok/s | 
+2026-12-08T01:18:03.7122918-05:00   [5/10] k05    2.9s  47.4 tok/s | Forty thousand rubles.
+2026-12-08T01:18:06.9537496-05:00   [6/10] k06    3.2s  48.0 tok/s | Twenty
+2026-12-08T01:18:09.9347661-05:00   [7/10] k07    3.0s  48.1 tok/s | Pierre
+2026-12-08T01:18:14.1745578-05:00   [8/10] k08    4.2s  48.2 tok/s | 
+2026-12-08T01:18:18.1341671-05:00   [9/10] k09    4.0s  48.4 tok/s | The vicomte (Le Vicomte de Mortemart)
+2026-12-08T01:18:22.4000896-05:00   [10/10] k10    4.3s  47.8 tok/s | 
+2026-12-08T01:18:22.4011970-05:00   wrote C:\Users\kiash\inkling-500k\results\raw\qwen\qa-pruned144.tsv
+2026-12-08T01:18:24.6864044-05:00   SCORE }
+2026-12-08T01:18:24.6873847-05:00 DONE pruned144
