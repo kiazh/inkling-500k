@@ -41,7 +41,9 @@ param(
     [string]$ReasoningEffort = 'off',
     [switch]$NoSpec = $true,
     [switch]$NoMoeCache,
-    [switch]$Verbose
+    [switch]$Verbose,
+    [string]$Bind = '127.0.0.1',
+    [string]$ApiKey = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -90,7 +92,16 @@ $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
 
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
-    '-ub', "$Ub", '-b', "$Batch", '--host', '127.0.0.1', '--port', "$Port", '-c', "$Ctx")
+    '-ub', "$Ub", '-b', "$Batch", '--host', $Bind, '--port', "$Port", '-c', "$Ctx")
+
+# llama-server has no authentication. Since this box's Tailscale address is reachable from any
+# device on the tailnet, require a shared secret whenever the bind address is not loopback;
+# without one, anything on the tailnet could drive the GPU. The key is checked against the
+# Authorization: Bearer header, which is what the OpenAI clients send anyway.
+if ($ApiKey -ne '') { $a += @('--api-key', $ApiKey) }
+elseif ($Bind -ne '127.0.0.1' -and $Bind -ne 'localhost') {
+    throw "refusing to bind $Bind without -ApiKey; pass -ApiKey <secret> (any OpenAI client can send it)"
+}
 
 # Guardrails learned the hard way. With the default -n -1 (infinite) and reasoning_effort=high,
 # one paragraph generated 17,762 tokens and was still going after 6 minutes.
