@@ -1,4 +1,0 @@
-key 3581: ||z|| 1.70  q.r32 +14.39  q.r(perp) +5.33  q.r +19.72 (q.K units)
-QJL 1-bit over 200 S: mean +14.43  std 7.32  (bias +0.04)
-RBQ 2-bit over 200 S: mean +12.91  std 2.04  (bias -1.47)
-base error (no sketch): -14.39   perp (unsketchable): +5.33

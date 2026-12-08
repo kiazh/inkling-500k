@@ -1,8 +1,0 @@
-loaded 1.0632481575012207
-q2 whitening ridge 0.01         14.071%  cos 0.983230  p90  29.88  p99  63.39  worst 108.52  32.06 B
-q2 whitening+WHT ridge 0.01     14.798%  cos 0.980456  p90  32.30  p99  67.97  worst 121.94  32.06 B
-q2 whitening ridge 0.001        13.659%  cos 0.984485  p90  28.85  p99  60.81  worst 108.52  32.06 B
-q2 whitening+WHT ridge 0.001    15.015%  cos 0.980247  p90  32.28  p99  69.17  worst 121.94  32.06 B
-q2 whitening ridge 0.0001       13.666%  cos 0.984485  p90  28.99  p99  60.81  worst 108.52  32.06 B
-q2 whitening+WHT ridge 0.0001   14.891%  cos 0.980746  p90  32.02  p99  69.17  worst 121.94  32.06 B
-done whitening 20.639735460281372

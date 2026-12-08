@@ -1,9 +1,0 @@
-dump il=5 nt=96 keys=16160 scale=0.0883883461 rms|out| 0.6487  [2.5s]
-
-== sparse V: top-mass blocks only (exact K, exact V, renormalised) ==
-  p=0.900  err mean 390.248%  p99 1040.82  worst 1586.59  | V read  37.87% of blocks (p50  42.6%)  bytes  24.24 B/key  | dropped mass mean 9.309%
-  p=0.950  err mean 206.112%  p99 496.43  worst 628.38  | V read  49.77% of blocks (p50  57.6%)  bytes  31.85 B/key  | dropped mass mean 4.679%
-  p=0.980  err mean 91.030%  p99 197.85  worst 221.76  | V read  62.21% of blocks (p50  71.7%)  bytes  39.82 B/key  | dropped mass mean 1.887%
-  p=0.990  err mean 49.869%  p99 103.12  worst 130.79  | V read  69.23% of blocks (p50  78.9%)  bytes  44.31 B/key  | dropped mass mean 0.949%
-  p=0.995  err mean 27.719%  p99  57.68  worst  79.05  | V read  74.58% of blocks (p50  84.0%)  bytes  47.73 B/key  | dropped mass mean 0.475%
-  p=0.999  err mean  7.167%  p99  16.48  worst  19.59  | V read  82.83% of blocks (p50  90.1%)  bytes  53.01 B/key  | dropped mass mean 0.094%

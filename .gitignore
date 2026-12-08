@@ -38,3 +38,11 @@ results/raw/qwen/*.log.err
 results/raw/qwen/slots/
 results/raw/prefill-chain/
 
+
+# build artefacts and envs - never tracked
+.venv*/
+target*/
+*.npz
+*.rlib
+*.rmeta
+
