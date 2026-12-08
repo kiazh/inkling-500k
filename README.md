@@ -213,19 +213,45 @@ the obvious next improvement, and it costs nothing in speed or VRAM.
 The shipping configuration is **400K at 53 tok/s (8/10)**. The 256K/9-of-10 build was
 removed to keep one configuration; it stays in the table as a measured data point.
 
-### Reasoning effort
+### Reasoning effort and sampling (this bit is subtle)
 
-Qwen4 has four levels, settable per request (`chat_template_kwargs`) or globally
-(`--chat-template-kwargs`):
+Qwen4 has four levels: `xhigh` / `high` (template default) / `low` / `off`. They are **not
+monotonic in this build**, and getting them wrong caused two real failures here.
 
-```json
-{"chat_template_kwargs": {"reasoning_effort": "low"}}
-```
+Measured on the train problem (315 km at 90 km/h + 25 min stop), `n_predict=1024`:
 
-`xhigh` / `high` (default) / `low` / `off`. It controls how many scratchpad tokens are written
-before the answer, so it is pure latency on your side. Two gotchas: `reasoning_effort: "off"`
-conflicts with `enable_thinking: true` and returns a 500 — pass `enable_thinking: false` with it;
-and at `low`/`high` this model tends to fill whatever budget you give it, so cap `n_predict`.
+| effort | wall | tokens | thinking | result |
+|---|---:|---:|---:|---|
+| low | 7.9 s | 336 | 278 ch | answered |
+| high | 37.6 s | 1024 | 2975 ch | **finish=length, EMPTY answer** |
+| xhigh | 9.5 s | 504 | 720 ch | answered |
+
+`high` was worst because the budget ran out mid-thought. So **the cap must be paired with the
+effort**, which `qwen-serve.ps1` now does automatically:
+
+| effort | cap |
+|---|---:|
+| off | 1024 |
+| low | 2048 |
+| high | 4096 |
+| xhigh | 8192 |
+
+Two hard rules from the model's own template:
+
+1. `enable_thinking:false` **conflicts** with any effort except `off`, and `effort:off` conflicts
+   with `enable_thinking:true`. Both mismatches return HTTP 500 ("Conflicting thinking settings").
+   Send the pair together.
+2. A **server-wide** effort default also conflicts with a per-request override. Pin effort per
+   request, or leave the server on one value and do not override it.
+
+And the sampler rule, which matters more than effort: on `UD-IQ1_S` and below the model **loops**
+without `min_p=0.01` and `presence_penalty=1.5`. Before those were set, one paragraph came back as
+"a combination of chemistry and chemistry... the ocean has its water from the water". They are now
+server defaults (`--min-p 0.01 --presence-penalty 1.5`), and a paragraph returns coherent in ~13 s.
+
+Practical mapping: writing/editing -> `off` or `low`; ordinary code -> `low`; debugging -> `high`
+with its 4K cap; hard algorithms -> `xhigh` knowingly.
+
 
 ### What does not work
 
