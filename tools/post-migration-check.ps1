@@ -84,7 +84,7 @@ if (Test-Path $key) {
 $rule = Get-NetFirewallRule -DisplayName 'qwen llama-server (tailnet)' -ErrorAction SilentlyContinue
 if ($rule) {
     $act = @($rule | Select-Object -ExpandProperty Action) -join ','
-    $rem = @($rule | Select-Object -ExpandProperty RemoteAddress) -join ','
+    $rem = @($rule | Get-NetFirewallAddressFilter | Select-Object -ExpandProperty RemoteAddress) -join ','
     Ok "firewall rule present (action=$act remote=$rem)"
 }
 else { Warn "firewall rule missing or needs elevation to read - re-add if the Mac times out" }

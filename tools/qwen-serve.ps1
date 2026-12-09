@@ -30,7 +30,7 @@ param(
     [int]$Batch = 1024,
     [string]$CtK = '',
     [string]$CtV = '',
-    [int]$Threads = 6,
+    [int]$Threads = 8,
     [int]$MoeCacheMib = 3584,
     [int]$Ncmoe = 8,
     [string]$SlotSavePath = '',
