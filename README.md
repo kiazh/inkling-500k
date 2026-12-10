@@ -1,48 +1,53 @@
-# Qwen4-35B-A3B on a 10 GB GPU
+# toksmaxxing — local inference on a 10 GB card
 
-A 35B MoE (3B active) running locally on an RX 6700 (10 GB, 320 GB/s), i7-8700, 16 GB RAM,
-Windows + Vulkan. Raw artifacts are in `results/raw/qwen/`; the independent audit that found
-errors in an earlier draft is in `docs/audit-independent.md`.
+Two projects live here. **Qwen4-35B-A3B** is the active one: a 35B MoE (3B active) at a
+250K window on an RX 6700 (10 GB, 320 GB/s), i7-11700KF, 32 GB DDR4, Windows + Vulkan.
+**Inkling-500K** is archived: a from-scratch Rust + Vulkan engine that held 500,000 tokens on
+the same card.
+
+Raw artifacts for every number are in `results/raw/`; `docs/audit-independent.md` is an
+adversarial audit that found real errors in an earlier draft of this file.
+
+---
+
+# Part 1 — Qwen4-35B-A3B (active)
 
 ## Headline
 
-**250,112-token window, 43.5-46.9 tok/s, correct code.** 208 of 256 experts, selected by
-router-column norm, on an unmodified 1.56 bpw quant.
+**208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.**
+250,112-token window. Code gate **7/8**, identical to the unpruned parent.
 
-| config | context | decode | code gate |
-|---|---:|---:|---:|
-| **norm208 (shipping)** | **250,112** | **43.5-46.9** | **7/8** |
-| unpruned 256 | 250,000 | 25.1 | 7/8 |
-| norm208 | 65,536 | 47.3 | 7/8 |
-| norm152 | 250,000 | 47.0 | not gated |
-| prose-routed 208 | 250,000 | 25-27 | **4/8** |
-| prose-routed 224 | 16,384 | 47.1 | **4/8** |
-| prose-routed 240 | 16,384 | 45.3 | **4/8** |
+| window | decode | code gate | notes |
+|---|---:|---:|---|
+| 65,536 | **42.4–47.3** | 7/8 | margin ~1,400 MiB — stable |
+| 250,112 | **30** | 7/8 | margin **154 MiB** — see below |
+| 250,112 (desktop idle) | 46.6 | 7/8 | same config, more free VRAM |
 
-Removing 48 experts selected by router norm is **1.86x faster than the unpruned model at the same
-window with no measurable code loss**. The same 48 removed by measured routing usage destroys code.
+**Read that middle row carefully.** 250K is not a stable speed, it is a *margin*. The config
+needs 9,271 MiB of the 9,425 the driver reports free, so anything else on the GPU — a browser,
+a video call, a second display — pushes it onto the slow branch and it halves to ~30. The 46.6
+figure is real but it describes an idle desktop. This is the honest shape of running a 250K
+window on a 10 GB card: it fits, with almost nothing to spare.
 
-The 50 tok/s target is not met: the ceiling for any expert count at 250K on this card is ~47.
+The 50 tok/s target is not met. At 250K the ceiling is ~47 with the desktop idle and ~30
+otherwise; at 64K it is ~47 and stable.
 
 ## Run it
 
 ```powershell
 pwsh -File tools\qwen-serve.ps1                      # 250,112 window, port 8099
-pwsh -File tools\qwen-serve.ps1 -Ctx 65536           # shorter window, same speed
+pwsh -File tools\qwen-serve.ps1 -Ctx 65536           # stable branch, same speed class
 ```
 
-Chat UI at <http://127.0.0.1:8099>, OpenAI-compatible API at `/v1/chat/completions`. For remote
-access tunnel rather than expose the port (there is no auth):
-`ssh -N -L 8099:localhost:8099 user@<pc-ip>`.
-
-Ask about files with `python tools\qwen-ask.py --path src\retry.py --question "add a timeout"`.
+Chat UI at <http://127.0.0.1:8099>, OpenAI-compatible API at `/v1/chat/completions`.
+`docs/remote-access.md` covers reaching it from another machine over the tailnet.
 
 ## Which experts to keep: router norm, not usage
 
-The obvious approach is to rank experts by how often the model routes to them (REAP-style). It
-was built, measured, and it is **worse than useless here** - it is actively harmful.
+The obvious approach is to rank experts by how often the model routes to them (REAP-style).
+It was built, measured, and it is **worse than useless here** — actively harmful.
 
-The control that proved it: keep 224 experts, but choose them two ways.
+The control that proved it: keep 224 experts, choose them two ways.
 
 | 224 experts chosen by | code gate |
 |---|---:|
@@ -51,97 +56,123 @@ The control that proved it: keep 224 experts, but choose them two ways.
 
 Usage ranking is dominated by generic prose experts because they fire on every sentence. Those
 crowd out the specialists, and the specialists are what writes correct code. Router norm selects
-for strong, specific experts instead, which happens to be what code needs.
+for strong, specific experts instead.
 
-The routing data itself is sound - 11,140 calibration tokens captured through a patch in
-llama.cpp, keeping 152 experts covers 99.8% of routing decisions - it is simply the wrong
-criterion for this decision. Details in `tools/moe-routing.py`.
+The routing data itself is sound — 11,140 calibration tokens captured through a patch in
+llama.cpp, keeping 152 experts covers 99.8% of routing decisions — it is simply the wrong
+criterion for this decision. See `tools/moe-routing.py`.
 
 ## How quality is measured
 
-Retrieval Q&A cannot see this damage. A pruned model scored 9/10 on passage retrieval while
-writing `[a-zA0-9.-]` instead of `[a-zA-Z0-9.-]`. So the gate is now **executable**:
+Retrieval Q&A cannot see this damage: a pruned model scored 9/10 on passage retrieval while
+writing `[a-zA0-9.-]` instead of `[a-zA-Z0-9.-]`. So the gate is **executable**.
 `tools/code-eval.py` asks for eight functions, extracts the code, and runs it against hidden
-tests - email validation, merge, palindrome, brackets, LRU cache, binary search, flatten, Roman
-numerals. A mangled character class fails a test.
+tests. A mangled character class fails a test.
 
-One caveat, stated plainly: the `lru` task fails on every build including the unpruned parent,
-because the test demands `None` for a missing key and most implementations raise. Treat 7/8 as
-the effective ceiling, not as a model defect.
+One caveat, stated plainly: `lru` fails on every build including the unpruned parent, because the
+test demands `None` for a missing key and most implementations raise. Treat 7/8 as the ceiling.
 
 The control chain that isolates pruning from tooling:
 
 | model | email-regex task |
 |---|---|
 | unpruned parent | correct |
-| rewrite with zero pruning (same writer) | correct - so the GGUF writer is lossless |
+| rewrite with zero pruning (same writer) | correct — so the writer is lossless |
 | 208 experts, norm-ranked | correct |
 | 208/224/240 experts, usage-ranked | mangled |
 
 ## What governs speed
 
-**VRAM residency, and a ubatch discontinuity.**
+**VRAM residency, and a ubatch discontinuity.** Two hard numbers from this box:
 
-Weights must fit in ~9.4 GiB. Unpruned, the model needs 8,553 MiB of weights plus 1,718 MiB of
-KV at 250K, which overflows and halves decode from ~47 to 25. Dropping 48 experts frees
-1,419 MiB and lands back on the fast branch.
+- Weights must fit under ~9.4 GiB. Unpruned needs 8,553 MiB of weights plus 1,718 MiB of KV at
+  250K, which overflows and halves decode to ~25. Dropping 48 experts frees 1,419 MiB.
+- `-ub 256` vs `-ub 128` is **46.6 vs 23.3 tok/s at 250K on identical memory**. The smaller
+  ubatch changes how the scheduler splits the graph. Larger is better here.
 
-The discontinuity is sharp and worth knowing: with 208 experts at 250K, `-ub 256` gives 46.6
-tok/s and `-ub 128` gives 23.3. Same model, same window, half the speed. The smaller ubatch
-changes how the scheduler splits the graph, not the memory footprint. Larger is better here.
-
-Also measured, all flat: `-t 6/8/12` (46.0/46.0/45.3), `-ub 512` (45.3), `-b 2048` (46.9).
-The 250K ceiling is ~47 for 152, 204 and 208 experts alike, so it is not expert bytes that bind
-at this end - it is the per-token base cost.
-
-**Measurement trap:** do not benchmark right after writing a 19 GB GGUF. It evicts the page cache
-behind the 11 GiB memory-mapped engram table and decode reads 8-9 tok/s instead of 46 until the
-cache warms. Three separate runs were corrupted this way before it was caught.
-
-## Samplers and reasoning
-
-- **`repeat_penalty=1.05` is required for long code answers.** With `min_p` alone, a class
-  implementation collapsed into `AnyDict, AnyDict, AnyDict...` for 900 tokens.
-- **`presence_penalty` is harmful here.** unsloth recommends 1.5 for these quants; on this box it
-  produced emoji spam and filler ("...vibe-check? Let us know"). It is not used.
-- **Effort and output cap must be paired.** `high` at `n_predict=1024` hits the ceiling mid-thought
-  and returns an empty answer. The launcher maps `off/low/high/xhigh` to 1024/2048/4096/8192 and
-  defaults to `off`.
-- `enable_thinking` and `reasoning_effort` must agree or the template returns HTTP 500.
-
-## Big projects
-
-250K tokens is roughly 900 KB of source - a whole mid-sized repo. Two practical notes:
-
-- Keep the conversation append-only so the prefix stays cached; a reloaded 250K context is not
-  cheap to prefill.
-- Park a context on NVMe with `tools/qwen-ctx.ps1 -Action save -Name proj.bin` and restore in
-  ~0.3 s instead of re-prefilling.
+A per-op profile (`GGML_VK_PERF_LOGGER`) shows the token is not bandwidth-bound and not
+compute-bound: ~500 dispatches of 4–110 µs each, running at 200–700 GFLOPS on a ~10 TFLOPS card.
+The two largest single items are the GDN projections (3.4 ms/token over 30 layers) and the
+**output head** (2.06 ms/token for a 248,320-row vocabulary). Both were attacked and both
+resisted — see below.
 
 ## What did not work
 
 | attempt | result |
 |---|---|
-| usage-ranked pruning (REAP-style) | 4/8 code - the ranking, not the count, was the problem |
+| usage-ranked pruning (REAP-style) | 4/8 code — the ranking, not the count, was the problem |
+| output head Q4_K → Q2_K, to cut 106 MB/token | blocked: IQ-quants need an imatrix; `--allow-requantize` makes copy-mode re-encode every tensor (verified: 10.4 GB resident, 0 MB/s, disk queue 0.0) |
+| router F32 → Q8_0, to cut 49 MiB/token | **slower**: 40.6 vs 46.6 tok/s, gate still 7/8 — the F32 kernel is already the fast path |
+| MoE offload to host RAM (`--cpu-moe --moe-cache-mib`) | 25.8 tok/s best; Vulkan's staging path gives ~2.3 GB/s where CUDA zero-copy gives 11–12. See `docs/moe-offload-vulkan.md` |
 | `q1_0` at 1.06 bpw | garbage from both 2-bit and Q8 sources |
 | KV in system RAM (`-nkvo`) | 3.9 tok/s |
 | MTP speculation at 64K | 33.4 tok/s vs 47.3 without |
 | KV below `q4_0` | not supported by the build |
-| 262,144 window | 25 tok/s - 83 MiB over the cliff |
+| 262,144 window | 25 tok/s — 83 MiB past the cliff |
 
-## Still open
+## Big projects
 
-50 tok/s at 250K needs ~1.5 ms/token off a 21-22 ms token. The remaining lever I have not tried
-is compressing the QSA indexer cache (343 MiB at 250K), which is independent of the main KV type.
-That is a llama.cpp change, not a flag.
+250K tokens is roughly 900 KB of source. Two practical notes: keep the conversation append-only
+so the prefix stays cached, and park a context on NVMe with
+`tools/qwen-ctx.ps1 -Action save -Name proj.bin` (restore ~0.3 s) instead of re-prefilling.
+
+For interactive coding, 64K is the better default — it is stable at 42–47 tok/s with 1.4 GiB of
+headroom, and it does not collapse when you open a browser.
+
+## Measurement traps, all of which produced fake numbers here
+
+- Benchmarking right after writing a 19 GB GGUF gives **8.9 tok/s instead of 46** (page cache
+  evicted behind the 11 GiB mmap'd engram).
+- Moving `models/` while the server is running invalidates its mapping: **20.4 instead of 42**.
+- At 250K, the difference between a 46.6 and a 30 is **150 MiB of VRAM** held by another process.
+
+Any future number should state free VRAM at load, because on this card that *is* the result.
+
+## Samplers and reasoning
+
+- **`repeat_penalty=1.05` is required for long code answers.** With `min_p` alone, a class
+  implementation collapsed into `AnyDict, AnyDict, AnyDict...` for 900 tokens.
+- **`presence_penalty` is harmful here** — emoji spam and filler ("…vibe-check? Let us know 👋👋👋").
+- **Effort and output cap must be paired.** `high` at `n_predict=1024` hits the ceiling mid-thought
+  and returns an empty answer.
+- **Reasoning effort is a prompt word, not a budget.** The chat template injects
+  `Reasoning effort is set to <effort>.` and branches only on `off`; low/high/xhigh measured
+  identically (3/6 each, 7,545 / 7,706 / 7,580 tokens). See `tools/reason-eval.py`.
+
+---
+
+# Part 2 — Inkling-500K (archived)
+
+A from-scratch Rust + Vulkan engine, `rust-engine/`, built to answer one question: can this card
+hold **500,000 tokens**? It can.
+
+| | |
+|---|---|
+| 500K window | **15.8–18.3 tok/s** [M] |
+| 128K window | **19.76 tok/s** [M] |
+| prefill, 64K | 213 tok/s |
+| quality at 500K | 6/10 on the 16K fixture (`docs/quality-500k.md`) |
+
+Superseded as a product by Part 1 — Qwen4 at 250K is faster and much better at code — but the
+engine is intact and its measurements still stand. The interesting part was never the model: it
+was the KV representation, the loop schedule and the sparse attention that made 500K fit in
+10 GB at all.
+
+Start here for the story: `docs/breach-500k.md` (what was tried), `docs/ceiling-audit.md` (where
+the arithmetic bound actually sits), `docs/quality-500k.md` (what the quality gate said).
+
+Status: **archived**, not deleted. Nothing here is maintained; the numbers are as measured in
+2026-11/12 and the binary is rebuildable from source.
+
+---
 
 ## Repository map
 
 ```
-models/qwen4/      norm208 GGUF (gitignored) + the unpruned IQ1_S parent
-tools/             serve, ask, ctx save/restore, prune, routing capture, code gate
-docs/              measurements, including failures and the independent audit
-results/raw/qwen/  raw artifacts behind each number
+models/qwen4/      the Qwen4 GGUF (gitignored, lives on E: behind a junction)
+tools/             serve, ask, ctx save/restore, prune, routing capture, code + reasoning gates
+docs/              every measurement, including the failures, the audit, and the archived 500K work
+results/raw/       raw artifacts behind each number
 build/llama-qwen4/ llama.cpp at 7a7142b (Vulkan) + the MoE routing-capture patch
-rust-engine/       the Inkling 500K engine
+rust-engine/       the Inkling 500K engine (archived)
 ```
