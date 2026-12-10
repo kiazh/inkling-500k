@@ -84,6 +84,7 @@ def run_task(src, tests):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True)
+    ap.add_argument("--ids", default="", help="comma-separated task ids (default: all)")
     ap.add_argument("--n-predict", type=int, default=700)
     ap.add_argument("--temp", type=float, default=0.2)
     ap.add_argument("--thinking", default="off")
@@ -92,8 +93,10 @@ def main() -> int:
 
     out = Path(args.out or f"results/raw/qwen/code-{args.tag}.tsv")
     out.parent.mkdir(parents=True, exist_ok=True)
+    want = {s.strip() for s in args.ids.split(",") if s.strip()}
+    tasks = [t for t in TASKS if not want or t[0] in want]
     rows, passed = [], 0
-    for tid, prompt, tests in TASKS:
+    for tid, prompt, tests in tasks:
         t0 = time.time()
         try:
             r = post("/v1/chat/completions", {
@@ -112,7 +115,7 @@ def main() -> int:
         rows.append((tid, "PASS" if ok else "FAIL", why.replace("\t", " "), tps, r["timings"]["predicted_n"]))
         print(f"[{tid:10s}] {'PASS' if ok else 'FAIL'}  {tps:5.1f} tok/s  {time.time()-t0:5.1f}s  {why[:70]}")
 
-    print(f"\n{args.tag}: {passed}/{len(TASKS)} code tasks pass")
+    print(f"\n{args.tag}: {passed}/{len(tasks)} code tasks pass")
     with open(out, "w", encoding="utf-8") as f:
         f.write("task\tresult\tdetail\ttok_s\ttokens\n")
         for row in rows:
@@ -123,3 +126,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

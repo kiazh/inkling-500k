@@ -15,38 +15,34 @@ adversarial audit that found real errors in an earlier draft of this file.
 ## Headline
 
 **208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.**
-**163,840-token window. 43 tok/s. Code gate 7/8**, identical to the unpruned parent.
+**250,112-token window. 63.9 tok/s with the desktop clear, ~40 under sustained load.
+Code gate 7/8**, identical to the unpruned parent.
 
-| window | decode | code gate | total VRAM needed |
-|---:|---:|---:|---:|
-| 65,536 | 42.4 | 7/8 | 8,004 MiB |
-| 98,304 | 42.2 | 7/8 | 8,313 MiB |
-| 131,072 | 42.2 | 7/8 | 8,566 MiB |
-| **163,840** | **43.0** | **7/8** | **8,679 MiB** |
-| 172,032 | 30.4 | 7/8 | 8,736 MiB |
-| 200,000 | 29.5 | 7/8 | 8,928 MiB |
-| 250,112 | 30.0 | 7/8 | 9,271 MiB |
+| condition | decode |
+|---|---:|
+| 250,112 window, desktop clear | **63.3–64.0** |
+| 250,112 window, sustained load | ~40 |
+| 250,112 window, browser + Discord + Wallpaper Engine open | **28–30** |
+| 65,536 window, same conditions | ~42 |
 
-**The cliff is 56 MiB wide.** Going from 163,840 to 172,032 tokens adds 56 MiB of KV and halves
-decode from 43 to 30. Everything from 64K to 160K is flat, so 163,840 is the largest window that
-stays on the fast branch.
+The third row is not a smaller window or a different build. It is the **same configuration**
+with ~2 GB of VRAM held by other apps, which is enough to push the experts off the fast branch.
+Measured directly during decode: the card sitting at 10,208 of 10,224 MiB, with `dwm` at 1,032,
+Chrome 550, Discord 295 and Wallpaper Engine 139.
 
-The reason is not the number the driver reports. `llama.cpp` prints **9,425 MiB free** at load,
-but the real allocatable ceiling measures at **~8,700 MiB** — there is a ~725 MiB reservation the
-Vulkan heap does not see. Against the true ceiling, 250K is **over by ~570 MiB**, which is why it
-sits on the slow branch no matter what else is running.
-
-An earlier version of this file reported 46.6 tok/s at 250K. That was measured when the
-reservation was smaller; the configuration genuinely fitted then. It does not now, and no flag
-changes a reservation. **250K is still available at ~30 tok/s** if window size matters more than
-speed: `-Ctx 250000`.
+**So the operating rule is: close GPU-heavy apps before serving at 250K.** With them closed the
+model needs 9,271 MiB and gets it. This is the single largest determinant of speed here — larger
+than expert count, KV type, ubatch, or threads, all of which were swept.
 
 ## Run it
 
 ```powershell
-pwsh -File tools\qwen-serve.ps1                      # 163,840 window, port 8099, 43 tok/s
-pwsh -File tools\qwen-serve.ps1 -Ctx 250000          # 250K window, ~30 tok/s
+pwsh -File tools\qwen-serve.ps1                      # 250,112 window, port 8099
 ```
+
+Close GPU-heavy apps first — a browser with many tabs, Discord, Wallpaper Engine. With them open
+the same command runs at ~30 tok/s instead of ~64; that is the whole difference. 64K is the
+fallback when you need the desktop back: `-Ctx 65536`.
 
 Chat UI at <http://127.0.0.1:8099>, OpenAI-compatible API at `/v1/chat/completions`.
 `docs/remote-access.md` covers reaching it from another machine over the tailnet.
@@ -92,20 +88,21 @@ The control chain that isolates pruning from tooling:
 
 ## What governs speed
 
-**VRAM residency, and a ubatch discontinuity.** Three hard numbers from this box:
+**VRAM residency, and a ubatch discontinuity.**
 
-- The allocatable ceiling measures **~8,700 MiB**, not the 9,425 MiB `llama.cpp` reports free.
-  Every context/speed decision follows from that gap.
-- Weights (7,215 MiB for 208 experts) + KV must fit under it, and KV grows with window size:
-  0.9 GiB at 64K, 1.07 GiB at 128K, 1.10 GiB at 160K, 1.13 GiB at 168K.
+- The 250K configuration needs **9,271 MiB**: 7,215 MiB of weights, 1,717 MiB of KV, 63 MiB of
+  recurrent state, 276 MiB of compute. It runs fast only when it actually gets that, which means
+  other GPU processes must not be holding more than ~950 MiB.
+- `llama.cpp` prints **9,425 MiB free** at load, but that figure is captured at process start and
+  does not stop other apps growing afterwards. The card has 10,224 MiB total; whatever the desktop
+  takes comes straight out of the model's headroom.
 - `-ub 256` vs `-ub 128` is **46.6 vs 23.3 tok/s at 250K on identical memory**. The smaller
   ubatch changes how the scheduler splits the graph. Larger is better here.
 
-A per-op profile (`GGML_VK_PERF_LOGGER`) shows the token is not bandwidth-bound and not
-compute-bound: ~500 dispatches of 4–110 µs each, running at 200–700 GFLOPS on a ~10 TFLOPS card.
-The two largest single items are the GDN projections (3.4 ms/token over 30 layers) and the
-**output head** (2.06 ms/token for a 248,320-row vocabulary). Both were attacked and both
-resisted — see below.
+A per-op profile (`GGML_VK_PERF_LOGGER`) shows the token is neither bandwidth-bound nor
+compute-bound: ~500 dispatches of 4–110 µs each, at 200–700 GFLOPS on a ~10 TFLOPS card. The
+largest single items are the GDN projections (3.4 ms/token over 30 layers) and the **output
+head** (2.06 ms/token for a 248,320-row vocabulary).
 
 ## What did not work
 
@@ -123,13 +120,12 @@ resisted — see below.
 
 ## Big projects
 
-163,840 tokens is roughly 590 KB of source. Two practical notes: keep the conversation
+250,112 tokens is roughly 900 KB of source. Two practical notes: keep the conversation
 append-only so the prefix stays cached, and park a context on NVMe with
 `tools/qwen-ctx.ps1 -Action save -Name proj.bin` (restore ~0.3 s) instead of re-prefilling.
 
-The window is a resource, not a preference: every 8K of context costs ~56 MiB of KV, and there is
-only ~1.5 GiB of headroom above the weights. Exceeding it does not degrade gracefully — decode
-halves.
+The window costs memory, not speed: 1.7 GiB of KV at 250K versus 0.45 GiB at 64K. What actually
+halves decode is not the window but who else is using the GPU while it runs.
 
 For interactive coding, 64K is the better default — it is stable at 42–47 tok/s with 1.4 GiB of
 headroom, and it does not collapse when you open a browser.
@@ -139,9 +135,12 @@ headroom, and it does not collapse when you open a browser.
 - Benchmarking right after writing a 19 GB GGUF gives **8.9 tok/s instead of 46** (page cache
   evicted behind the 11 GiB mmap'd engram).
 - Moving `models/` while the server is running invalidates its mapping: **20.4 instead of 42**.
-- At 250K, the difference between a 46.6 and a 30 is **150 MiB of VRAM** held by another process.
+- **At 250K the difference between 64 and 30 tok/s is 2 GB of VRAM held by other apps** (a browser,
+  Discord, Wallpaper Engine, and a desktop window manager that reached 1,032 MiB). Three separate
+  bisections of a "hardware cliff" turned out to be measuring whatever the desktop was holding at
+  the time.
 
-Any future number should state free VRAM at load, because on this card that *is* the result.
+Any future number should state free VRAM *during* decode, because on this card that is the result.
 
 ## Samplers and reasoning
 
