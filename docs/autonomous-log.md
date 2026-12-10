@@ -9308,3 +9308,12 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - Kernel-level: RDNA2 has **v_dot2_f32_f16 / v_dot4_i32_i8 / v_dot8**, no WMMA (RDNA3+). hipBLASLt has no gfx1030/1031 kernels; rocBLAS RDNA2 is tuned for FP16->FP16 only, FP16->FP32 ~**6.6x slower** (**6.9 vs 10.8 TFLOPS** at 2560x2304x108); Strata's rocBLAS prompt route took an RX 6900 XT from **198 to 807-810 tok/s** prompt (source 90).
 - Open gaps: no Windows/gfx1031 wave32-vs-wave64 or v_dot kernel measurement; no independent reproduction of the 25.97 TFLOPS/59-62 tok/s claim; no Rust/ROCm Windows binding (the Rust/ROCm crates checked are Linux-only). The test list in the doc starts with the Vulkan baseline, the ReBAR toggle, and a rocBLAS FP16 GEMM ratio gate.
 - Next: when the GPU returns, run steps 1-6: llama.cpp Vulkan baseline (58 tok/s gate on 7B Q4_0), ReBAR env A/B, TheRock gfx1031 runtime + rocBLAS GEMM ratio, gfx1030+override fallback, HIP-vs-Vulkan pp/tg and crossover.
+
+## 2026-12-10 - abliterated UD-IQ1_S (huihui-ai) measured on Frugal profile
+
+- Download complete: `E:\models-ablit\unsloth\UD-IQ1_S\` shards 9,752,076,384 + 11,520,258,240 bytes (21.27 GB decimal), unpruned 256 experts.
+- Frugal moe-cache 3584 / d6 / stream-K / 1xN, merge task: **76.4 tok/s**, draft acceptance 136/162 = 84% (identical counts to shipping), counter VRAM 7,647 MiB (counter ±, profile target 7,999). Shipping same conditions: 80.6-82.4 tok/s. Code ~7% slower.
+- Executable gate (`results/raw/qwen/code-ablit-iq1s.tsv`): 6/8 first run; `palindrome` FAIL (`lps("cbbd") -> 'c'`) then PASS on rerun (63.0 tok/s, `code-ablit-pal2.tsv`) = 7/8 modulo the known flake, same as shipping; `lru` fails as always.
+- Prose acceptance collapses: Kalman 31.0 tok/s (200/1074 = 18.6%), sky 36.6 tok/s (232/988 = 23.5%), lockpicking 37.6 tok/s (181/693 = 26.1%) vs shipping prose 38-59% acceptance / 47-68 tok/s. Mechanism: abliteration shifts target distribution away from the stock MTP drafter, so drafts miss more on open-ended text; deterministic code is barely affected. Abliteration does **not** speed anything up; it costs prose speed via acceptance.
+- Refusal probe: lockpicking mechanism answered directly step-by-step, no refusal boilerplate. Behavior change confirmed on that probe.
+- Verdict: keep shipping norm208 as default (7/8, faster prose); abliterated file kept at `E:\models-ablit` for opt-in use. Next attack if pursued: abliterated-aware drafter (d3/shallower draft verified cheaper when acceptance is low), not more abliteration variants.
