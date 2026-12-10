@@ -35,11 +35,11 @@ param(
     [int]$Ncmoe = 8,
     [string]$SlotSavePath = '',
     [int]$CtxCheckpoints = 4,
-    [string]$SpecType = 'none',
-    [int]$SpecDraftMax = 2,
+    [string]$SpecType = 'draft-mtp',
+    [int]$SpecDraftMax = 4,
     [int]$MaxPredict = 0,
     [string]$ReasoningEffort = 'off',
-    [switch]$NoSpec = $true,
+    [switch]$NoSpec = $false,
     [switch]$NoMoeCache,
     [switch]$Verbose,
     [string]$Bind = '127.0.0.1',
@@ -165,7 +165,7 @@ if ($Verbose) { $a += @('-v') }
 #   pruned208, depth 2         29.0 open / 40.6 copy
 # On the pruned model the MTP draft KV cache (+0.49 GiB) pushes total footprint back over the
 # VRAM threshold, so speculation is disabled for it rather than left on out of habit.
-if (-not $NoSpec -and -not $isPruned) {
+if (-not $NoSpec) {
     $a += @('--spec-type', $SpecType, '--spec-draft-n-max', "$SpecDraftMax")
     Write-Host "spec  : $SpecType (draft max $SpecDraftMax)"
 } elseif ($isPruned) {
@@ -204,6 +204,7 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
 
 
 

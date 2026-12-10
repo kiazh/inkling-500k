@@ -15,15 +15,15 @@ adversarial audit that found real errors in an earlier draft of this file.
 ## Headline
 
 **208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.**
-**250,112-token window. 62-64 tok/s with the desktop clear, ~41 with a wallpaper running.**
-Code gate 7/8**, identical to the unpruned parent.
+**250,112-token window. 79 tok/s prose, 89-115 on code tasks. Code gate 7/8**, identical to the
+unpruned parent.
 
 | condition | decode |
 |---|---:|
-| 250,112 window, desktop clear | **63.3–64.0** |
-| 250,112 window, sustained load | ~40 |
-| 250,112 window, browser + Discord + Wallpaper Engine open | **28–30** |
-| 65,536 window, same conditions | ~42 |
+| 250,112 window, desktop clear, MTP depth 4 | **78.7-79.3** |
+| 250,112 window, desktop clear, no speculation | 63.2-63.6 |
+| same, on code-editing prompts | **89-115** |
+| same, with browser + Discord + Wallpaper Engine open | 28-41 |
 
 The third row is not a smaller window or a different build. It is the **same configuration**
 with ~2 GB of VRAM held by other apps, which pushes the experts off the fast branch. Measured
@@ -32,7 +32,7 @@ Wallpaper Engine 139. Dropping just Wallpaper Engine (435 MiB in total) moves th
 from 41 to **62–64 tok/s**, because the model's allocation goes from 9,073 to 9,556 MiB.
 
 **So the operating rule is: close GPU-heavy apps before serving at 250K.** With them closed the
-model needs 9,271 MiB and gets it. This is the single largest determinant of speed here — larger
+model needs 9,556 MiB and gets it. This is the single largest determinant of speed here — larger
 than expert count, KV type, ubatch, or threads, all of which were swept.
 
 ## Run it
@@ -142,6 +142,35 @@ headroom, and it does not collapse when you open a browser.
 
 Any future number should state free VRAM *during* decode, because on this card that is the result.
 
+## Speculative decoding, harvested from Basalt
+
+`--spec-type draft-mtp` uses the six `blk.40.nextn.*` tensors already inside the model, so it costs
+no extra file. Swept at the 250K window, temperature 0, 300-token completion:
+
+| MTP depth | prose tok/s |
+|---:|---:|
+| off | 63.2–63.6 |
+| 2 | 68.9 |
+| **4** | **78.7–83.2** |
+| 6 | 65.3–65.9 |
+| 8 | 39.9 |
+
+The depth matters more than the on/off. At 8 the drafter proposes sequences the target rejects, and
+the wasted draft passes cost more than they save. On **code-editing prompts** the same depth-4
+setting reaches 89–115 tok/s, because the answer re-emits code the model was just given and drafts
+are accepted almost every time — the shape Basalt reports (1.42× general, up to 3.45× structured).
+We reproduce it at ~1.24× prose and ~1.5× code.
+
+Quality is unchanged: the target verifies every draft, so output is identical to non-speculative
+decoding, and the gate stays 7/8.
+
+Not taken: Basalt's **DFlash2** drafter, which this build also supports (`--spec-type draft-dflash2`).
+It needs a separate ~0.8 GB model and the card only has ~670 MiB spare once the experts are resident;
+it would have to be quantized first. `nextn` MTP is free in comparison.
+
+Also not taken, and for good reason: tiering/prefetch (the model fits), per-chip autotuning (done
+by hand — the `-ub` sweep), and `--load-mode dio`/`mlock` (measured, 63–64 tok/s either way).
+
 ## Samplers and reasoning
 
 - **`repeat_penalty=1.05` is required for long code answers.** With `min_p` alone, a class
@@ -190,4 +219,3 @@ results/raw/       raw artifacts behind each number
 build/llama-qwen4/ llama.cpp at 7a7142b (Vulkan) + the MoE routing-capture patch
 rust-engine/       the Inkling 500K engine (archived)
 ```
-
