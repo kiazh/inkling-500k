@@ -73,7 +73,9 @@ foreach ($spec in $Configs.Split(';')) {
     Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 4
 
-    $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
+    # Host-visible memory must stay ENABLED for expert offload: disabling it measured 11.8 tok/s
+    # against 81.7 at the same 9,452 MiB (results/raw/qwen/ncmoe-sweep.log).
+    Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM -ErrorAction SilentlyContinue
     Remove-Item Env:LLAMA_NKVO_KEEP_GPU -ErrorAction SilentlyContinue
     Remove-Item Env:LLAMA_QSA_GATHER -ErrorAction SilentlyContinue
 
