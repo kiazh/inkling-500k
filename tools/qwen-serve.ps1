@@ -238,7 +238,7 @@ if ($expertsOnCpu) {
             if ($cc) {
                 $freeNow = [int](10224 - ($cc.CounterSamples | Measure-Object CookedValue -Sum).Sum / 1MB)
                 if ($freeNow -gt 0) {
-                    $n = [int][math]::Floor((9452 - ($freeNow - 700)) / 135) + 8
+                    $n = [int][math]::Floor((9452 - ($freeNow - 400)) / 135) + 8
                     $NcmoeResolved = [Math]::Max(8, [Math]::Min(30, $n))
                     Write-Host "offload: $freeNow MiB free -> $NcmoeResolved layers in host RAM (auto-sized)"
                 }
@@ -302,6 +302,7 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
 
 
 

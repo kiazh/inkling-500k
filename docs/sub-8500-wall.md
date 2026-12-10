@@ -234,3 +234,31 @@ The remaining gap to 80 is not memory any more. At 7,422 MiB there is 1,078 MiB 
 the next lever is putting more experts back on the GPU (each layer is ~135 MiB, so ~8 layers could
 return, which the linear model prices at roughly +16 tok/s) or raising tokens per pass, not shrinking
 the engine further.
+
+## Best measured configuration: 63.8 tok/s at 7,663 MiB
+
+    -ncmoe 18 -ub 256 --spec-draft-n-ubatch 16, fusions binary
+    driver 7,663 MiB   code 64.0 / 64.4 / 63.1 tok/s   prose 46.8   n_ctx 250,112
+
+Compared with ncmoe 20 on the same settled machine (7,422 MiB, 61.3 / 60.8 / 61.2), two layers back
+on the GPU are worth ~2.6 tok/s, i.e. the slope in this regime is ~1.3 tok/s per layer rather than
+the 2.5 the two early points implied. ncmoe 16 would predict ~66.5 but lands at 8,370 MiB against
+8,390 free, a 20 MiB margin, which is the lottery again. **ncmoe 18 is the operating point: 727 MiB
+of margin and 63.8 tok/s.**
+
+The launcher's auto-sizer now reserves 400 MiB instead of 700, which lands on 18 for today's desktop
+and still shrinks when the desktop grows.
+
+### Summary against the requirement
+
+| requirement | result |
+|---|---|
+| 250,000 context | 250,112 |
+| >=7/8 code quality | 7/8 |
+| sub-8,500 MiB | **7,663** (837 MiB under) |
+| 80-100 tok/s | **63.8** measured, short by ~16 |
+| desktop untouched | yes |
+
+The gap to 80 is now purely CPU-side expert throughput: the GPU sits at ~2% utilisation while the CPU
+computes 18 layers' experts. Closing it needs the CPU/GPU overlap (Ostinato, ik_llama #3060), not
+more memory, because there is already 837 MiB of unused budget.
