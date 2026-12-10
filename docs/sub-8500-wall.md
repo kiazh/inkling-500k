@@ -16,6 +16,8 @@ All at `-c 250112`, q4_0 KV (main and draft), MTP d4 unless noted.
 | `-ncmoe 10`, ub256 | 9,181 | 74.0 | |
 | `-ncmoe 12`, ub256 | 8,911 | 71.7 | |
 | `-ncmoe 15`, **ub128** | **8,450** | **12.9** | under budget, collapsed |
+| `-ncmoe 14`, ub256, shipping binary | 8,640 | **14.2** | 339 MiB headroom, still collapsed |
+| `-ncmoe 14`, ub256, fusion binary | 8,349 | 12.8 | fusions save 291 MiB of buffers, no speed |
 | `-ncmoe 15`, ub256 | (9,059) | over-committed | killed before measuring |
 | `--cpu-moe --moe-cache-mib 3000 --moe-cache-cpu-share 0.25 -lm none` | **7,462** | **13.7** | under budget, collapsed |
 | `-nkvo` + Bantam05, no spec | 8,340 | 33.2 | older path, 6/8-ish |
@@ -38,6 +40,10 @@ the middle of the trade I kept quoting ("~64 tok/s at 8,450") does not exist.
 The last row matters: the per-layer synchronisation is real, but it is bounded by the ncmoe ladder
 itself - `ncmoe 8` contains ~16 CPU layers and 16 backend boundaries inside a 57.7 ms pass, so a
 boundary cannot cost more than ~1 ms. It cannot produce 365 ms/pass.
+
+**Free VRAM is not the variable either.** `ncmoe 12` ran 71.7 tok/s with 122 MiB of headroom;
+`ncmoe 14` ran 14.2 tok/s with **339 MiB** of headroom. More room, five times slower. Every
+"we are near the VRAM cliff" explanation is dead.
 
 ## The current leading explanation: WDDM demotion of host-visible buffers
 
