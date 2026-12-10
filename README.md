@@ -15,7 +15,7 @@ adversarial audit that found real errors in an earlier draft of this file.
 ## Headline
 
 **208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.**
-**250,112-token window. 63.9 tok/s with the desktop clear, ~40 under sustained load.
+**250,112-token window. 62-64 tok/s with the desktop clear, ~41 with a wallpaper running.**
 Code gate 7/8**, identical to the unpruned parent.
 
 | condition | decode |
@@ -26,9 +26,10 @@ Code gate 7/8**, identical to the unpruned parent.
 | 65,536 window, same conditions | ~42 |
 
 The third row is not a smaller window or a different build. It is the **same configuration**
-with ~2 GB of VRAM held by other apps, which is enough to push the experts off the fast branch.
-Measured directly during decode: the card sitting at 10,208 of 10,224 MiB, with `dwm` at 1,032,
-Chrome 550, Discord 295 and Wallpaper Engine 139.
+with ~2 GB of VRAM held by other apps, which pushes the experts off the fast branch. Measured
+during decode: 10,208 of 10,224 MiB in use, with `dwm` 1,032, Chrome 550, Discord 295 and
+Wallpaper Engine 139. Dropping just Wallpaper Engine (435 MiB in total) moves the same command
+from 41 to **62–64 tok/s**, because the model's allocation goes from 9,073 to 9,556 MiB.
 
 **So the operating rule is: close GPU-heavy apps before serving at 250K.** With them closed the
 model needs 9,271 MiB and gets it. This is the single largest determinant of speed here — larger
@@ -90,12 +91,11 @@ The control chain that isolates pruning from tooling:
 
 **VRAM residency, and a ubatch discontinuity.**
 
-- The 250K configuration needs **9,271 MiB**: 7,215 MiB of weights, 1,717 MiB of KV, 63 MiB of
-  recurrent state, 276 MiB of compute. It runs fast only when it actually gets that, which means
-  other GPU processes must not be holding more than ~950 MiB.
+- The 250K configuration needs **~9,550 MiB**, measured as llama-server's dedicated allocation
+  during decode (9,556 MiB). On a 10,224 MiB card that leaves **~670 MiB for everything else** —
+  which is why a wallpaper engine alone (435 MiB) is enough to cost 20 tok/s.
 - `llama.cpp` prints **9,425 MiB free** at load, but that figure is captured at process start and
-  does not stop other apps growing afterwards. The card has 10,224 MiB total; whatever the desktop
-  takes comes straight out of the model's headroom.
+  does not stop other apps growing afterwards. What matters is the allocation *during* decode.
 - `-ub 256` vs `-ub 128` is **46.6 vs 23.3 tok/s at 250K on identical memory**. The smaller
   ubatch changes how the scheduler splits the graph. Larger is better here.
 
@@ -190,3 +190,4 @@ results/raw/       raw artifacts behind each number
 build/llama-qwen4/ llama.cpp at 7a7142b (Vulkan) + the MoE routing-capture patch
 rust-engine/       the Inkling 500K engine (archived)
 ```
+
