@@ -1,12 +1,14 @@
-# toksmaxxing — local inference on a 10 GB card
+# tokenmaxxing — local inference on a 10 GB card
+
+![Before/after decode race: stock placement vs the tuned moe-cache profile](docs/img/showcase.gif)
 
 Two projects live here. **Qwen4-35B-A3B** is the active one: a 35B MoE (3B active) at a
-250K window on an RX 6700 (10 GB, 320 GB/s), i7-11700KF, 32 GB DDR4, Windows + Vulkan.
+250K window on an RX 6700 (10 GB), i7-11700KF, 32 GB DDR4, Windows + Vulkan.
 **Inkling-500K** is archived: a from-scratch Rust + Vulkan engine that held 500,000 tokens on
 the same card.
 
-Raw artifacts for every number are in `results/raw/`; `docs/audit-independent.md` is an
-adversarial audit that found real errors in an earlier draft of this file.
+Raw artifacts for every number are in `results/raw/`; `docs/sub-8500-wall.md` is the full
+measurement history behind Part 1, including the corrections.
 
 ---
 
@@ -14,178 +16,159 @@ adversarial audit that found real errors in an earlier draft of this file.
 
 ## Headline
 
-**208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.**
-**250,112-token window. 79 tok/s prose, 89-115 on code tasks. Code gate 7/8**, identical to the
-unpruned parent.
+**208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.
+250,112-token window. Code gate 7/8**, identical to the unpruned parent.
 
-| condition | window | decode |
-|---|---:|---:|
-| desktop clear | 250,112 | **78.7-85.2** |
-| Discord + Chrome open | ~160K (chosen automatically) | **80.9-81.7** |
-| same, code-editing prompts | any | **89-115** |
-| speculation off for comparison | 250,112 | 63.2-63.6 |
+Three shipping modes, all at 250,112 context, `q4_0` KV, MTP speculation, measured on this box:
 
-The window adapts to free VRAM at startup, so decode stays high either way and only the window
-changes. Before that, a loaded desktop produced **14-31 tok/s** because the experts spilled; now it
-shrinks the context to what fits (`adapt : 9057 MiB free -> ctx 155648`).
+| mode | model VRAM | code tok/s | use it when |
+|---|---:|---:|---|
+| `-Lite` | **7,492 MiB** | **69.8** | this desktop is busy (e.g. Steam Remote) |
+| `-Frugal` | **7,999 MiB** | **84.5** | normal desktop use — the default recommendation |
+| `-Max` | 8,415 MiB | 92.5 | hosting for another machine; this PC’s display doesn’t matter |
 
-**Those figures are at `temperature 0`.** The chat UI samples at 0.8, and speculation gains depend on
-model confidence, so at `temp 0.8` the same machine measures:
-
-| temp 0.8 | decode |
-|---|---:|
-| no speculation | 61.3-62.3 |
-| MTP depth 4 | 63.5-77.1 (acceptance varies per request) |
-| MTP depth 4 + `--spec-draft-p-min 0.5` | 57.1-59.5 (worse - bails too eagerly) |
-
-So **~61-77 is the realistic range at normal sampling**, and 79-85 only at greedy. `p-min` was
-tested and rejected.
-
-The third row is not a smaller window or a different build. It is the **same configuration**
-with ~2 GB of VRAM held by other apps, which pushes the experts off the fast branch. Measured
-during decode: 10,208 of 10,224 MiB in use, with `dwm` 1,032, Chrome 550, Discord 295 and
-Wallpaper Engine 139. Dropping just Wallpaper Engine (435 MiB in total) moves the same command
-from 41 to **62–64 tok/s**, because the model's allocation goes from 9,073 to 9,556 MiB.
-
-**So the operating rule is: close GPU-heavy apps before serving at 250K.** With them closed the
-model needs 9,556 MiB and gets it. This is the single largest determinant of speed here — larger
-than expert count, KV type, ubatch, or threads, all of which were swept.
+Prose runs lower than code on every mode because MTP draft acceptance is content-dependent
+(~84% per draft token on code-edit tasks, ~30–55% on prose at temp 0.2, ~10–30% at temp 0.8+):
+measured prose is 49.4 tok/s on Lite with the explain-after-code prompt. Set **temperature 0.2
+and thinking off** in your client for code work; the chat UI’s own sampling defaults override the
+server’s and are the single biggest cause of “slow chat” here.
 
 ## Run it
 
 ```powershell
-pwsh -File tools\qwen-serve.ps1                      # 250,112 window, port 8099
+pwsh -File tools\qwen-serve.ps1 -Frugal   # 7,999 MiB, ~84.5 tok/s code, port 8099
+pwsh -File tools\qwen-serve.ps1 -Lite     # 7,492 MiB, ~69.8 tok/s code
+pwsh -File tools\qwen-serve.ps1 -Max      # 8,415 MiB, ~92.5 tok/s code (hosting)
 ```
 
-Close GPU-heavy apps first — a browser with many tabs, Discord, Wallpaper Engine. With them open
-the same command runs at ~30 tok/s instead of ~64; that is the whole difference. 64K is the
-fallback when you need the desktop back: `-Ctx 65536`.
-
 Chat UI at <http://127.0.0.1:8099>, OpenAI-compatible API at `/v1/chat/completions`.
-`docs/remote-access.md` covers reaching it from another machine over the tailnet.
+Stop with `Get-Process llama-server | Stop-Process`.
 
-## Which experts to keep: router norm, not usage
+Hosting for another machine (laptop via LAN — this box’s tailnet is currently down, LAN worked):
 
-The obvious approach is to rank experts by how often the model routes to them (REAP-style).
-It was built, measured, and it is **worse than useless here** — actively harmful.
+```powershell
+pwsh -File tools\qwen-serve.ps1 -Max -Bind 192.168.0.179 -ApiKey <secret> -Ctx 250000 -NoAdaptCtx
+# then on the other machine: base_url=http://192.168.0.179:8099/v1  api_key=<secret>
+```
 
-The control that proved it: keep 224 experts, choose them two ways.
+The launcher refuses non-loopback binds without `-ApiKey`. If the other machine gets
+“connection refused”, allow `llama-server.exe` through Windows Firewall on Private networks.
+
+## How we got here
+
+### 1. Keep experts by router norm, not by usage
+
+Ranking experts by measured routing frequency (REAP-style) was built and measured first — and is
+actively harmful: generic prose experts fire on every sentence and crowd out the code specialists.
 
 | 224 experts chosen by | code gate |
 |---|---:|
-| router-column norm | **7/8** (identical to the unpruned parent) |
+| router-column norm | **7/8** (= unpruned parent) |
 | measured routing usage | **4/8** |
 
-Usage ranking is dominated by generic prose experts because they fire on every sentence. Those
-crowd out the specialists, and the specialists are what writes correct code. Router norm selects
-for strong, specific experts instead.
+208 experts by router norm is the shipping model (`models/qwen4/Qwen4-35B-A3B-IQ1S-norm208.gguf`,
+18.43 GB on E: behind a junction). 204/200/196 all measure 6/8. The routing capture itself is
+sound (11,140 tokens; 152 experts cover 99.8% of decisions — `tools/moe-routing.py`); it is just
+the wrong criterion for this decision.
 
-The routing data itself is sound — 11,140 calibration tokens captured through a patch in
-llama.cpp, keeping 152 experts covers 99.8% of routing decisions — it is simply the wrong
-criterion for this decision. See `tools/moe-routing.py`.
+### 2. The VRAM budget is the desktop, and it moves
+
+The all-GPU 250K configuration needs ~9,450 MiB. The card has 10,224. What remains for the model
+is whatever the desktop isn’t holding — and dwm alone measured anywhere from 660 to 2,017 MiB
+across one day (more windows, Steam Remote presenting the desktop). Three separate “hardware
+cliffs” in this project’s history turned out to be desktop drift during a measurement.
+
+Two consequences baked into the launcher:
+
+- **Adaptive context** for the classic profile: measure free VRAM at startup and shrink `-c` to
+  the largest 4096 multiple that fits, instead of spilling. (The moe-cache modes size their cache
+  instead; `-NoAdaptCtx` forces the full 250,112.)
+- **Never trust the driver counter alone.** It swings ±200–600 MiB between runs and counts
+  reservations, not residency. llama.cpp’s own `-v` buffer lines are the trustworthy accounting.
+
+### 3. Speculation is where 80+ tok/s comes from
+
+Stock decode at 250K is 33–47 tok/s. MTP depth 4–6 (the `blk.40.nextn.*` tensors already in the
+GGUF, no extra file) verifies 5–7 tokens per pass:
+
+| mode | tokens/pass (code) | code tok/s |
+|---|---:|---:|
+| no speculation | 1 | 33.2 |
+| MTP d4, all-GPU | 4.71 | 81.7 |
+| MTP d6, moe-cache | 5.86 | 84.5–92.5 |
+
+Greedy output is byte-identical with and without speculation (verified by hash). Depth 8
+collapses (9 verify rows fall off the 1–8-token fusion path); depth 2 wastes acceptance.
+Basalt’s DFlash2 drafter was not taken: it needs a separate ~0.8 GB model.
+
+### 4. Three code changes in the shipped binary
+
+`build/llama-qwen4/build-vulkan/bin/llama-server.exe` is built from the `llama-fuse` worktree
+(base `7a7142b`, rebuild with `tools/build-fuse.ps1`; previous binary kept as
+`llama-server.exe.bak-nofuse`):
+
+1. **sigmaSd’s qwen4exp Vulkan fusions** (llama.cpp #34187): hyper-connection mix fused per layer,
+   delta-net state written in place, GDN prologue+output-norm inside the scan shader.
+   Cherry-picks cleanly onto this base; worth −291 MiB of buffers and up to ~16% decode.
+2. **Device-local-first for large allocations** (`ggml_vk_create_buffer_device`): above 512 MiB,
+   request `eDeviceLocal` first instead of preferring host-visible. Host-visible allocations are
+   legally demotable by WDDM to system memory in 1 GiB blocks, which produced the project’s
+   signature mid-session collapses to ~13 tok/s at unchanged flags.
+3. **Row-batched IQ1_S dot (`GGML_IQ1S_1XN=1`)**: unpacks each expert once and applies it to up
+   to 5 verify rows. Bit-exact vs stock (0 ULP, 1310/1310 backend-op tests), +3–4% end-to-end
+   in paired A/B. Also in the binary, off by default: Bantam’s moe-cache prefetch patch (gate
+   relaxed 4→16 rows; measured no gain here).
+
+Plus stream-K matmuls (`GGML_VK_FORCE_STREAM_K=1`, −7% pass time at cache 4000) and
+`--no-warmup` (warmup alone retains +238 MiB of reserve buffers).
+
+### 5. Per-expert residency beats whole-layer offload
+
+The long detour: `--cpu-moe` (all experts in RAM, GPU cache) measured 9.6–25.8 tok/s in early
+tests — because it was run unpinned (mmap) with a zero CPU share. The working shape, measured
+step by step at 250,112 ctx:
+
+| step | MiB | code tok/s |
+|---|---:|---:|
+| moe-cache 3000, CPU share 0.25, unpinned draft layer | 7,060 | 58.2 |
+| cache 3584, share 0.25 | 7,647 | 67.8 |
+| + draft layer (`blk.40`) pinned on GPU | 7,999 | 76.2 |
+| + CPU share 0 (GPU computes and uploads misses) | 7,999 | 83.8 |
+| + stream-K | **7,999** | **84.5** |
+| cache 4000, same flags | 8,415 | 92.5 |
+
+Whole-layer offload (`-ncmoe`) remains the fallback mental model: ~135 MiB and ~1.3–2.5 tok/s
+per layer in the resident regime, flat until ~12 layers then collapsing as the CPU block becomes
+the critical path for every token position. Per-expert residency dominates it per byte
+(Ostinato measures 2.2–8.5× fewer cold routes at matched bytes) because the GPU and CPU no longer
+take turns per layer.
+
+### 6. What 90–100 at sub-8,000 would take
+
+Not reachable with this build’s flags and kernels — proof in `docs/sub-8500-wall.md`:
+
+- Best pass at 7,999 MiB: 68.9 ms for 5.86 tokens. GPU busy ≈40 ms (Vulkan perf logger);
+  the other ~29 ms is host: per-layer moe-cache `synchronize` + slot-map upload (40 layers/pass),
+  miss uploads, six sequential draft steps, sampler, split planning.
+- Every cheap lever measured ~0 or negative: prefetch, nodes-per-submit, poll, no-perf,
+  threads 4/16, top-k=1, p-min, temp 0, depth 5/7/8, ngram+MTP combined, graphics queue.
+- KV density is closed: q2_0 scored 6/8 on CPU and **1/8 on Vulkan** (the FA q2_0 path lacks
+  `dequant_transpose` and produces garbage); indexer-only q2_0 saves 190 MiB but costs 7% speed.
+
+The remaining lever is the upstream in-graph moe-cache design (llama.cpp #33963, CUDA-only
+today): move lookup/plan/fill into the graph so there is no per-layer host drain. That is a
+multi-day Vulkan kernel port, scoped in the docs, not a flag.
 
 ## How quality is measured
 
-Retrieval Q&A cannot see this damage: a pruned model scored 9/10 on passage retrieval while
-writing `[a-zA0-9.-]` instead of `[a-zA-Z0-9.-]`. So the gate is **executable**.
-`tools/code-eval.py` asks for eight functions, extracts the code, and runs it against hidden
-tests. A mangled character class fails a test.
+Retrieval Q&A cannot see pruning damage: a pruned model scored 9/10 on passage retrieval while
+writing `[a-zA0-9.-]` instead of `[a-zA-Z0-9.-]`. So the gate is **executable**:
+`tools/code-eval.py` asks for eight functions, extracts the code, and runs it against hidden tests.
 
-One caveat, stated plainly: `lru` fails on every build including the unpruned parent, because the
-test demands `None` for a missing key and most implementations raise. Treat 7/8 as the ceiling.
-
-The control chain that isolates pruning from tooling:
-
-| model | email-regex task |
-|---|---|
-| unpruned parent | correct |
-| rewrite with zero pruning (same writer) | correct — so the writer is lossless |
-| 208 experts, norm-ranked | correct |
-| 208/224/240 experts, usage-ranked | mangled |
-
-## What governs speed
-
-**VRAM residency, and a ubatch discontinuity.**
-
-- The 250K configuration needs **~9,550 MiB**, measured as llama-server's dedicated allocation
-  during decode (9,556 MiB). On a 10,224 MiB card that leaves **~670 MiB for everything else** —
-  which is why a wallpaper engine alone (435 MiB) is enough to cost 20 tok/s.
-- `llama.cpp` prints **9,425 MiB free** at load, but that figure is captured at process start and
-  does not stop other apps growing afterwards. What matters is the allocation *during* decode.
-- `-ub 256` vs `-ub 128` is **46.6 vs 23.3 tok/s at 250K on identical memory**. The smaller
-  ubatch changes how the scheduler splits the graph. Larger is better here.
-
-A per-op profile (`GGML_VK_PERF_LOGGER`) shows the token is neither bandwidth-bound nor
-compute-bound: ~500 dispatches of 4–110 µs each, at 200–700 GFLOPS on a ~10 TFLOPS card. The
-largest single items are the GDN projections (3.4 ms/token over 30 layers) and the **output
-head** (2.06 ms/token for a 248,320-row vocabulary).
-
-## What did not work
-
-| attempt | result |
-|---|---|
-| usage-ranked pruning (REAP-style) | 4/8 code — the ranking, not the count, was the problem |
-| output head Q4_K → Q2_K, to cut 106 MB/token | blocked: IQ-quants need an imatrix; `--allow-requantize` makes copy-mode re-encode every tensor (verified: 10.4 GB resident, 0 MB/s, disk queue 0.0) |
-| router F32 → Q8_0, to cut 49 MiB/token | **slower**: 40.6 vs 46.6 tok/s, gate still 7/8 — the F32 kernel is already the fast path |
-| MoE offload to host RAM (`--cpu-moe --moe-cache-mib`) | 25.8 tok/s best; Vulkan's staging path gives ~2.3 GB/s where CUDA zero-copy gives 11–12. See `docs/moe-offload-vulkan.md` |
-| `q1_0` at 1.06 bpw | garbage from both 2-bit and Q8 sources |
-| KV in system RAM (`-nkvo`) | 3.9 tok/s |
-| MTP speculation at 64K | 33.4 tok/s vs 47.3 without |
-| KV below `q4_0` | not supported by the build |
-| 262,144 window | 25 tok/s — 83 MiB past the cliff |
-
-## Big projects
-
-250,112 tokens is roughly 900 KB of source. Two practical notes: keep the conversation
-append-only so the prefix stays cached, and park a context on NVMe with
-`tools/qwen-ctx.ps1 -Action save -Name proj.bin` (restore ~0.3 s) instead of re-prefilling.
-
-The window costs memory, not speed: 1.7 GiB of KV at 250K versus 0.45 GiB at 64K. What actually
-halves decode is not the window but who else is using the GPU while it runs.
-
-For interactive coding, 64K is the better default — it is stable at 42–47 tok/s with 1.4 GiB of
-headroom, and it does not collapse when you open a browser.
-
-## Measurement traps, all of which produced fake numbers here
-
-- Benchmarking right after writing a 19 GB GGUF gives **8.9 tok/s instead of 46** (page cache
-  evicted behind the 11 GiB mmap'd engram).
-- Moving `models/` while the server is running invalidates its mapping: **20.4 instead of 42**.
-- **At 250K the difference between 64 and 30 tok/s is 2 GB of VRAM held by other apps** (a browser,
-  Discord, Wallpaper Engine, and a desktop window manager that reached 1,032 MiB). Three separate
-  bisections of a "hardware cliff" turned out to be measuring whatever the desktop was holding at
-  the time.
-
-Any future number should state free VRAM *during* decode, because on this card that is the result.
-
-## Speculative decoding, harvested from Basalt
-
-`--spec-type draft-mtp` uses the six `blk.40.nextn.*` tensors already inside the model, so it costs
-no extra file. Swept at the 250K window, temperature 0, 300-token completion:
-
-| MTP depth | prose tok/s |
-|---:|---:|
-| off | 63.2–63.6 |
-| 2 | 68.9 |
-| **4** | **78.7–83.2** |
-| 6 | 65.3–65.9 |
-| 8 | 39.9 |
-
-The depth matters more than the on/off. At 8 the drafter proposes sequences the target rejects, and
-the wasted draft passes cost more than they save. On **code-editing prompts** the same depth-4
-setting reaches 89–115 tok/s, because the answer re-emits code the model was just given and drafts
-are accepted almost every time — the shape Basalt reports (1.42× general, up to 3.45× structured).
-We reproduce it at ~1.24× prose and ~1.5× code.
-
-Quality is unchanged: the target verifies every draft, so output is identical to non-speculative
-decoding, and the gate stays 7/8.
-
-Not taken: Basalt's **DFlash2** drafter, which this build also supports (`--spec-type draft-dflash2`).
-It needs a separate ~0.8 GB model and the card only has ~670 MiB spare once the experts are resident;
-it would have to be quantized first. `nextn` MTP is free in comparison.
-
-Also not taken, and for good reason: tiering/prefetch (the model fits), per-chip autotuning (done
-by hand — the `-ub` sweep), and `--load-mode dio`/`mlock` (measured, 63–64 tok/s either way).
+Caveats, stated plainly: `lru` fails on every build including the unpruned parent (the test
+demands `None` for a missing key; most implementations raise), and `palindrome` is flaky at
+temp 0.2 (passed 7/8 runs intermittently). Treat **7/8 as the ceiling** and 6/8 with only those
+two failing as equivalent.
 
 ## Samplers and reasoning
 
@@ -196,7 +179,49 @@ by hand — the `-ub` sweep), and `--load-mode dio`/`mlock` (measured, 63–64 t
   and returns an empty answer.
 - **Reasoning effort is a prompt word, not a budget.** The chat template injects
   `Reasoning effort is set to <effort>.` and branches only on `off`; low/high/xhigh measured
-  identically (3/6 each, 7,545 / 7,706 / 7,580 tokens). See `tools/reason-eval.py`.
+  identically. See `tools/reason-eval.py`.
+- **Temperature drives acceptance.** At temp 0.8 prose draft acceptance falls to ~0.2–0.5 and
+  decode drops to 20–45 tok/s on *any* mode below, independent of VRAM. Code at temp 0.2 is the
+  fast path.
+
+## What did not work
+
+| attempt | result |
+|---|---|
+| usage-ranked pruning | 4/8 — ranking, not count, was the problem |
+| whole-layer offload past ~12 layers | falls to ~12 tok/s (contaminated sweeps first misread this as 2.5 tok/s/layer) |
+| host KV (`-nkvo`) without Bantam patch 05 | 3.9 tok/s; 33–47 with it — CPU gather + staged upload per layer |
+| moe-cache unpinned / CPU-share > 0 / no draft-layer pin | 9.6–67.8 tok/s (see ladder above) |
+| forced tiled mul_mat_id (`GGML_CPU_TILED_MM_FORCE=1`) | 44.5 tok/s — repack beats reuse at multiplicity ~1.5 |
+| row-batched IQ1_S kernel, first version | bit-exact but +1% (later paired A/B: +3–4%, shipped) |
+| q2_0 KV (full) | 6/8 on CPU gate; **1/8 on Vulkan** (broken FA path) |
+| indexer-only q2_0 | −190 MiB but −7% speed |
+| `-ub 128` | −117 MiB, −8 tok/s |
+| MTP depth 8 | collapse to 36–44 tok/s (9 verify rows) |
+| ngram + MTP combined | 62.2 tok/s — long drafts slow the pass more than they add |
+| `--fit on` | aborts with explicit `-ngl` |
+| prefetch (Bantam 03) | 0% even with its ≤4-row gate relaxed to 16 |
+
+## Measurement traps (all produced fake numbers here)
+
+- Benchmarking right after a long build or repeated loads: **5× low** (heat-soaked CPU).
+  Let the machine settle ~10 s between loads; never benchmark immediately after building.
+- The driver VRAM counter is not residency: it reported 9,167 MiB for a 36K config and
+  8,743 MiB for 73K in the same session. Use llama.cpp’s `-v` buffer lines.
+- `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM` was misspelled (`_VMEM`) in every script for a day, so
+  “host-visible off” measurements were actually cliff artifacts. Host-visible is **on** in all
+  shipped modes.
+- Warmup retains +238 MiB of reserve buffers. `--no-warmup` is load-bearing at these budgets.
+- Moving `models/` under a running server invalidates its mapping (**20.4 instead of 42**).
+- Benchmarking right after writing a 19 GB GGUF gives 8.9 instead of 46 tok/s (page cache
+  evicted behind the 11 GiB mmap’d PLE table).
+
+## Big projects
+
+250,112 tokens is roughly 900 KB of source. Keep conversations append-only so the prefix stays
+cached, and park a context on NVMe with `tools/qwen-ctx.ps1 -Action save -Name proj.bin`
+(restore ~0.3 s) instead of re-prefilling. The window costs memory, not speed — what costs speed
+is who else is using the GPU while it runs.
 
 ---
 
@@ -228,10 +253,15 @@ Status: **archived**, not deleted. Nothing here is maintained; the numbers are a
 ## Repository map
 
 ```
-models/qwen4/      the Qwen4 GGUF (gitignored, lives on E: behind a junction)
-tools/             serve, ask, ctx save/restore, prune, routing capture, code + reasoning gates
-docs/              every measurement, including the failures, the audit, and the archived 500K work
-results/raw/       raw artifacts behind each number
-build/llama-qwen4/ llama.cpp at 7a7142b (Vulkan) + the MoE routing-capture patch
-rust-engine/       the Inkling 500K engine (archived)
+models/qwen4/        the Qwen4 GGUF (gitignored, lives on E: behind a junction)
+tools/               qwen-serve.ps1 (Lite/Frugal/Max modes), code-eval.py gate,
+                     prune/routing tools, build-fuse.ps1, make-stream-race.py + showcase.json
+docs/                sub-8500-wall.md (full measurement history), engine surveys,
+                     methodology harvests, and the archived 500K work
+results/raw/         raw artifacts behind each number
+build/llama-qwen4/   llama.cpp at 7a7142b + Bantam patches 04/05; the shipped binary is the
+                     fused build (previous binary kept as llama-server.exe.bak-nofuse)
+llama-fuse worktree  C:\Users\kiash\llama-fuse — fusions + device-local-first + 1xN kernel +
+                     moe-cache prefetch patch; rebuild with tools/build-fuse.ps1
+rust-engine/         the Inkling 500K engine (archived)
 ```

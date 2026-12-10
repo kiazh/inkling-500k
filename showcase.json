@@ -1,0 +1,12 @@
+{
+  "name": "tokenmaxxing",
+  "endpoint": "192.168.0.179:8099",
+  "before_tps": 46.6,
+  "before_label": "stock, all experts resident",
+  "after_tps": 84.5,
+  "after_label": "moe-cache Frugal, tuned",
+  "ctx": 250112,
+  "vram_used": 7999,
+  "vram_total": 10224,
+  "snippet": "def merge(a: list, b: list) -> list:\n    i = j = 0\n    out = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]: out.append(a[i]); i += 1\n        else: out.append(b[j]); j += 1\n    out.extend(a[i:]); out.extend(b[j:])\n    return out\n"
+}

@@ -125,7 +125,7 @@ def frame(i: int, n: int, a) -> Image.Image:
     # ---------- top bar ----------
     d.rectangle((0, 0, W, 40), fill=PANEL)
     d.ellipse((14, 14, 26, 26), fill=ACCENT)
-    txt(d, (36, 10), "toksmaxxing", font(15, True), (240, 242, 246))
+    txt(d, (36, 10), "tokenmaxxing", font(15, True), (240, 242, 246))
     panel(d, (150, 8, 344, 32), (24, 21, 34), LINE, 4)
     txt(d, (160, 12), "Qwen4-35B-A3B  IQ1_S", font(11), (198, 204, 214))
     panel(d, (348, 8, 396, 32), (24, 21, 34), LINE, 4)
