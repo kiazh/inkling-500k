@@ -180,7 +180,7 @@ def frame(i: int, n: int, args) -> Image.Image:
     rows = [
         ("ncmoe 8", 9452, 81.7, False),
         ("ncmoe 12", 8911, 71.7, False),
-        ("ncmoe 15 + fusions", args.vram, args.tps, True),
+        (args.best, args.vram, args.tps, True),
     ]
     y = 520
     for name, vram, tps, hi in rows:
@@ -214,6 +214,7 @@ def main() -> int:
     ap.add_argument("--ctx", type=int, default=250112)
     ap.add_argument("--card", type=int, default=10224)
     ap.add_argument("--gate", default="7/8")
+    ap.add_argument("--best", default="best measured", help="label for the highlighted row")
     ap.add_argument("--frames", type=int, default=72)
     ap.add_argument("--ms", type=int, default=90)
     ap.add_argument("--out", default="docs/img/showcase.gif")

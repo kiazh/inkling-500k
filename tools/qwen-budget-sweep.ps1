@@ -28,7 +28,7 @@ $outPath = Join-Path $root $Out
 $configs = @(
     # The candidate that fits a worst-case desktop: 15 layers off (~135 MiB each), fusions on,
     # draft compute trimmed (measured -235 MiB), device-local-first patch in the binary.
-    @{ name = 'n20_ub256_dub16_fused'; ncmoe = 20; extra = @('-ub', '256', '--spec-draft-n-ubatch', '16') }
+    @{ name = 'n20_ub256_dub16_fused'; ncmoe = 20; extra = @('-ub', '256', '--spec-draft-n-ubatch', '16', '-lm', 'mmap+mlock') }
 )
 
 $codeText = @'
@@ -133,4 +133,5 @@ foreach ($cfg in $configs) {
     Start-Sleep -Seconds 3
 }
 Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
 
