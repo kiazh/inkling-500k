@@ -216,6 +216,10 @@ $a += @('-n', "$MaxPredict")
 # ("AnyDict, AnyDict, AnyDict..."). repeat_penalty is the knob that prevents the collapse
 # without the weirdness, and it is what keeps extensive code generation coherent.
 $a += @('--temp', '0.2', '--top-k', '40', '--top-p', '0.95', '--min-p', '0.05', '--repeat-penalty', '1.05')
+# Cap requested temperature server-side: the web UI persists its own slider value and sends it
+# on every request, which overrides the defaults above. At temp 1.0 MTP acceptance falls to
+# ~48% (56 tok/s measured) vs ~88% at 0.2 (85 tok/s) on the same pass time.
+$env:LLAMA_CLAMP_TEMP = '0.2'
 if ($ReasoningEffort -ne '') {
     # effort=off CONFLICTS with the template's default enable_thinking=true and returns HTTP
     # 500 ("Conflicting thinking settings"), so the pair has to be sent together.
