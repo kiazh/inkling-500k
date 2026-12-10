@@ -37,6 +37,11 @@ can we offload" but "why does offload cost anything at all".
 
 ## 1. Where the offload cost actually comes from
 
+**Correction to the ledger above:** `token_embd` (272.81 MiB) is `iq4_nl`, cannot use `Vulkan_Host`,
+and already sits in `CPU_Mapped` in every run, so the 7,597.62 MiB `Vulkan0 model buffer` never
+contained it and `-ot token_embd=CPU` is a no-op here. That removes one of the three "free" trims
+from every earlier estimate.
+
 ### llama.cpp #25859 - serial H2D expert copies keep the GPU idle **[method only]**
 
 Title: *"Offloaded-MoE prefill leaves the GPU idle waiting on serial expert H2D copies
@@ -176,9 +181,15 @@ measured all-experts-on-CPU path here is **25.8 tok/s**, not 100.
 3. **For an immediately usable improvement: per-expert residency (Ostinato/Fiddler) instead of
    whole-layer `-ncmoe`, plus overlapped split execution.** Same bytes, 2.2-8.5x fewer cold
    routes, and it is the difference between paying 2.5 tok/s per offloaded layer and paying ~0.
-4. **Free/cheap levers measured here and not yet spent:** MTP draft compute 405 MiB
-   (`--spec-draft-n-ubatch`), `token_embd` 273 MiB (`-ot ...=CPU`), main compute ~200 MiB
-   (`-ub 128`), and `--load-mode none` for the SAM direct-write path.
+4. **Free/cheap levers measured here and not yet spent:** MTP draft compute (`--spec-draft-n-ubatch`)
+   and main compute (`-ub 128`). Corrections from measurement:
+   - **`--spec-draft-n-ubatch 16` is not free**: it frees ~170 MiB and collapses code decode from
+     72 to 12 tok/s, because a draft batch that small starves the draft context.
+   - **`token_embd` was never on the GPU.** It is `iq4_nl`, cannot use `Vulkan_Host`, and already
+     lands in `CPU_Mapped` (272.81 MiB) in every run, so `-ot token_embd=CPU` changes nothing.
+   - `-ub 128` saves **87 MiB** (compute 530.27 -> 442.94 at 250K), real but small.
+   - So the honest lever total is ~87-250 MiB, not the ~873 I estimated, and whole-layer offload
+     remains the only large knob.
 5. **Do not** pursue: whole-layer offload without overlap (#1 above says it is the worst
    placement), larger `--moe-cache-mib` on Vulkan (measured 20.7 at 5500 vs 25.8 at 3000),
    host KV without the indexer pinned (3.9 tok/s), or `--fit on` (aborts with explicit `-ngl`).
