@@ -2,13 +2,13 @@
 
 ![Before/after decode race: pruned model on stock flags vs the tuned moe-cache profile](docs/img/showcase.gif)
 
-*Race terms, precisely:* **Before** = stock llama.cpp (original binary, default f16 KV, no
-speculation, no flags) on the pruned norm208 model at this window — **32.8 tok/s**, measured live.
-With q4 KV it is 33.9 tok/s; the unpruned 256-expert file spills at 25.1 tok/s
-(`docs/moe-offload-vulkan.md`) and does not fit at this window at all (9.09 GiB of experts +
-KV > 10,224 MiB) — pruning to 208 is what makes “stock” runnable here. **After** = Frugal
-moe-cache profile below (**89.1 tok/s live**, 7,999 MiB; 84.5 tok/s in the clean benchmark
-ladder). Same machine, same 250,112 window, same prompt class.
+*Race terms, precisely:* **Before** = stock llama.cpp on the **unpruned** 256-expert file at this
+window — it does not fit (9.09 GiB of experts + KV > 10,224 MiB), spills, and decodes at
+**25.1 tok/s** (`docs/moe-offload-vulkan.md`). On the pruned file below, stock flags measure
+32.8 tok/s (f16 KV defaults) to 35.4 tok/s (experts offloaded to RAM, 5,500 MiB cache), both
+measured live with the original binary. **After** = Frugal moe-cache profile below
+(**89.1 tok/s live**, 7,999 MiB; 84.5 tok/s in the clean benchmark ladder). Same machine,
+same 250,112 window, same prompt class.
 
 Two projects live here. **Qwen4-35B-A3B** is the active one: a 35B MoE (3B active) at a
 250K window on an RX 6700 (10 GB), i7-11700KF, 32 GB DDR4, Windows + Vulkan.
