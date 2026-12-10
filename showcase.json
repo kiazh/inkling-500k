@@ -1,9 +1,9 @@
 {
   "name": "tokenmaxxing",
   "endpoint": "192.168.0.179:8099",
-  "before_tps": 11.9,
+  "before_tps": 11,
   "before_label": "stock llama.cpp, desktop loaded (spilling)",
-  "after_tps": 89.1,
+  "after_tps": 90,
   "after_label": "moe-cache Frugal, tuned",
   "ctx": 250112,
   "vram_used": 7999,
