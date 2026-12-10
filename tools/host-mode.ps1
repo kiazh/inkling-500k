@@ -72,7 +72,8 @@ $mode = if ($Frugal) { '-Frugal' } else { '-Max' }
 & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\qwen-serve.ps1') `
     $mode -Ctx 250000 -NoAdaptCtx -Bind 0.0.0.0 -ApiKey $key
 
-Write-Host '[6/6] Done. Server:' -ForegroundColor Green
+Write-Host '[6/6] Raising server priority, done. Server:' -ForegroundColor Green
+Get-Process llama-server -ErrorAction SilentlyContinue | ForEach-Object { $_.PriorityClass = 'High' }
 Write-Host "    API (Tailscale): http://$tsIp`:8099/v1"
 Write-Host "    API (LAN)      : http://$lanIp`:8099/v1"
 Write-Host "    API key        : $key"
