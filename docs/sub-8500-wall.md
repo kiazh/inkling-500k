@@ -262,3 +262,16 @@ and still shrinks when the desktop grows.
 The gap to 80 is now purely CPU-side expert throughput: the GPU sits at ~2% utilisation while the CPU
 computes 18 layers' experts. Closing it needs the CPU/GPU overlap (Ostinato, ik_llama #3060), not
 more memory, because there is already 837 MiB of unused budget.
+
+## MTP depth at the operating point: d4 beats d2, so depth stays
+
+    ncmoe 18, MTP d4: 64.0 / 64.4 / 63.1 tok/s
+    ncmoe 18, MTP d2: 53.6 / 51.7 / 52.2 tok/s
+
+The theory that the CPU pays per position (5 verify + N draft rows) and so shallower drafting would
+win is refuted: the two extra draft rows cost less than the acceptance they buy. Prediction killed
+by measurement, recorded so nobody retries it.
+
+With d4, the pass issues up to 9 applications of the same 18 layers' experts. If ggml-cpu's
+mul_mat_id re-dequantises the expert once per row, that is up to 9x redundant work on identical
+bytes, which is now the leading hypothesis for the remaining gap to 80-100.
