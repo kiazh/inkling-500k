@@ -1,8 +1,8 @@
 {
   "name": "tokenmaxxing",
   "endpoint": "192.168.0.179:8099",
-  "before_tps": 46.6,
-  "before_label": "pruned 208/256, stock flags, no speculation",
+  "before_tps": 32.8,
+  "before_label": "stock llama.cpp defaults, no speculation",
   "after_tps": 89.1,
   "after_label": "moe-cache Frugal, tuned",
   "ctx": 250112,
