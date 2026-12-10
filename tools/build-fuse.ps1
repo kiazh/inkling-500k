@@ -23,8 +23,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ucrt = 'C:\msys64\ucrt64\bin'
+$ucrtRoot = 'C:\msys64\ucrt64'
+$cmakeRoot = 'C:\Users\kiash\AppData\Local\MachinaBuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake'
+$cmake = Join-Path $cmakeRoot 'CMake\bin\cmake.exe'
+$ninjaDir = Join-Path $cmakeRoot 'Ninja'
 if (-not (Test-Path (Join-Path $ucrt 'glslc.exe'))) { throw "missing $ucrt\glslc.exe" }
-$env:PATH = "$ucrt;$env:PATH"
+if (-not (Test-Path $cmake)) { throw "missing cmake at $cmake" }
+$env:PATH = "$(Split-Path $cmake);$ninjaDir;$ucrt;$env:PATH"
+Write-Host "cmake : $cmake"
+Write-Host "ninja : $ninjaDir"
 
 if (-not (Test-Path (Join-Path $Src 'src\models\qwen4exp.cpp'))) { throw "no source tree at $Src" }
 
@@ -35,7 +42,10 @@ cmake -S $Src -B $Build -G Ninja `
     -DGGML_NATIVE=ON `
     -DCMAKE_C_COMPILER="$ucrt\gcc.exe" `
     -DCMAKE_CXX_COMPILER="$ucrt\c++.exe" `
-    -DVulkan_GLSLC_EXECUTABLE="$ucrt\glslc.exe" 2>&1 | Select-Object -Last 6
+    -DVulkan_GLSLC_EXECUTABLE="$ucrt\glslc.exe" `
+    -DVulkan_INCLUDE_DIR="$ucrtRoot\include" `
+    -DVulkan_LIBRARY="$ucrtRoot\lib\libvulkan-1.dll.a" `
+    -DVulkan_GLSLANG_VALIDATOR_EXECUTABLE="$ucrt\bin\glslangValidator.exe" 2>&1 | Select-Object -Last 6
 
 Write-Host "build: llama-server -j $Jobs"
 cmake --build $Build --target llama-server -j $Jobs 2>&1 | Select-Object -Last 12

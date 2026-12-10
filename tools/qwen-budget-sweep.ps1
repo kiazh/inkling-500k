@@ -13,21 +13,22 @@
 
 param(
     [int]$Ctx = 250000,
+    [string]$Srv = '',
     [string]$Out = 'results\raw\qwen\budget-sweep.log'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = 'C:\Users\kiash\inkling-500k'
-$srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
+$srv = if ($Srv -ne '') { $Srv } else { Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe' }
+if (-not (Test-Path $srv)) { throw "missing $srv" }
 $model = Join-Path $root 'models\qwen4\Qwen4-35B-A3B-IQ1S-norm208.gguf'
 $log = Join-Path $root 'results\raw\qwen\budget-run.log'
 $outPath = Join-Path $root $Out
 
 $configs = @(
-    # Per-expert residency with pinned host experts and a CPU share of every layer's misses. This is
-    # the only flags-only architecture that keeps the GPU busy while the CPU works, and it needs far
-    # less VRAM than whole-layer offload because the GPU cache holds only hot experts.
-    @{ name = 'C_cpumoe_pinned_share'; ncmoe = 0; extra = @('--cpu-moe', '--moe-cache-mib', '3000', '--moe-cache-cpu-share', '0.25', '-lm', 'none', '-ub', '256') }
+    # The candidate that fits a worst-case desktop: 15 layers off (~135 MiB each), fusions on,
+    # draft compute trimmed (measured -235 MiB), device-local-first patch in the binary.
+    @{ name = 'n15_ub256_dub16_fused'; ncmoe = 15; extra = @('-ub', '256', '--spec-draft-n-ubatch', '16') }
 )
 
 $codeText = @'
