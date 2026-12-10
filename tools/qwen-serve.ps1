@@ -55,6 +55,9 @@ param(
     # Max: moe-cache 4000 profile (measured 8,415 MiB, 92.5 tok/s code). For hosting: bind it to a
     # LAN/Tailscale address with -Bind/-ApiKey and drive it from another machine.
     [switch]$Max = $false,
+    # Lite: whole-layer offload profile under 7,500 MiB (measured 7,422 MiB, 61.2 tok/s code).
+    # Topic-independent speed, for when this desktop (e.g. Steam Remote) needs the VRAM.
+    [switch]$Lite = $false,
     # Test knob only: the Vulkan build reads GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM (note VIDMEM).
     # This launcher previously set a misspelled name, so host-visible was enabled in every
     # measured run; leaving it unset reproduces those numbers.
@@ -83,11 +86,12 @@ if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models
 
 $isPruned = $Model -match 'pruned'
 
-if ($Frugal -and $Max) { throw "pass only one of -Frugal (7,999 MiB, desktop-friendly) or -Max (8,415 MiB, fastest)" }
+$modeCount = @($Frugal, $Max, $Lite) | Where-Object { $_ } | Measure-Object | Select-Object -ExpandProperty Count
+if ($modeCount -gt 1) { throw "pass only one of -Frugal (7,999 MiB), -Max (8,415 MiB, fastest) or -Lite (7,422 MiB, sub-7.5k consistent)" }
 
 # Frugal no longer pins -ub 128: -ub 128 was previously believed to cost nothing, but at 250K with
 # speculation it coincides with much slower decode, so the default ubatch is kept.
-if ($Frugal -or $Max) { $Ub = 256 }
+if ($Frugal -or $Max -or $Lite) { $Ub = 256 }
 
 # profile default for the offloaded-layer count: 8 for the IQ2-era expert-cache path, 14 for -Frugal
 $NcmoeResolved = if ($Ncmoe -gt 0) { $Ncmoe } elseif ($Frugal) { 15 } else { 8 }
@@ -134,6 +138,9 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
                 # so the non-KV part is 7,999 - 1,717 = 6,282 MiB plus any cache size change.
                 $cacheForFixed = if ($Max) { 4000 } else { $MoeCacheMib }
                 $fixed = 6282 + ($cacheForFixed - 3584)
+            } elseif ($Lite) {
+                # ncmoe 20 profile: measured footprint 7,422 MiB at 250K, non-KV part 7,422 - 1,717
+                $fixed = 5705
             }
             $kvPerTok = 1717.39 / 250000
             $maxCtx = [int][math]::Floor((($free - $fixed) / $kvPerTok) / 4096) * 4096
@@ -259,6 +266,16 @@ if ($expertsOnCpu) {
         } else {
             Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (frugal: measured 7,999 MiB, 84.5 tok/s code at 250K)"
         }
+    } elseif ($Lite) {
+        # Whole-layer offload: topic-independent speed (no cache hit-rate dependence), which is
+        # what real varied chat needs. Measured at 250,112 ctx: 7,422 MiB, 61.2 tok/s code.
+        $env:GGML_IQ1S_1XN = '1'
+        $env:GGML_VK_FORCE_STREAM_K = '1'
+        if ($CtxCheckpoints -eq 4) { $CtxCheckpoints = 0 }
+        if ($SpecDraftMax -eq 4) { $SpecDraftMax = 6 }
+        $a += @('-ncmoe', '20', '--no-warmup')
+        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', '16') }
+        Write-Host "experts: 20 layers in host RAM (lite: measured 7,422 MiB, 61.2 tok/s code at 250K, consistent across topics)"
     } else {
         Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
     }
