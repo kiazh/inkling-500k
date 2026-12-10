@@ -109,3 +109,48 @@ being built first.
 | >50 tok/s | met at >=8,850 MiB (71.7-81.7) |
 | sub-8,500 MiB | met (7,462-8,450) but only at 12.9-13.7 tok/s |
 | sub-8,500 **and** 80-100 tok/s | **not met; requires the in-graph cache port** |
+
+## Update: the engine budget is ~7,700 MiB, not 8,500
+
+Measured after the desktop was left untouched (per instruction):
+- ncmoe 16 + draft-ub16: 8,134 MiB -> 12.4 tok/s
+- ncmoe 16 + draft-ub256: 8,369 MiB -> 13.9 tok/s
+- during those runs non-engine usage reached ~1,955 MiB (8,134 + 135 free = 10,089 used)
+
+So the engine budget is 10,224 - 1,955 - margin = ~7,700 MiB. Every configuration above that
+spilled and reported ~12-14 tok/s, which is what earlier looked like an offload cost. No
+spill-free offloaded configuration has been measured yet.
+
+Two facts from the pair: --spec-draft-n-ubatch 16 saves 235 MiB (8,369 -> 8,134), and its earlier
+"collapse to 12 tok/s" was spill, as predicted from the code (a 1-token draft graph does not depend
+on the reserve size).
+
+## Route chosen (cost model, then measurement)
+
+With a resident slope of -2.5 tok/s per offloaded layer, every q4-only configuration caps at
+<=74.5 tok/s even with a perfect fit. The only lever that keeps the experts on the GPU inside a
+7,700 MiB budget is denser KV.
+
+| config | predicted driver MiB | resident tok/s |
+|---|---:|---:|
+| ncmoe 10 + q2 + fusions | 7,948 | 89.0 * q |
+| ncmoe 12 + q2 + fusions | 7,678 | 83.2 * q |
+| ncmoe 14 + q2 + fusions | ~7,410 | ~77 * q |
+
+## q2_0 is nearly free to build
+
+Verified in this tree: GGML_TYPE_Q2_0 = 42 with QK2_0 = 64 and an 18-byte block (2.25 bpw, exactly
+half of q4_0's 18 B per 32), CPU kernels (ggml_vec_dot_q2_0_q8_0), and Vulkan support already
+present (cpy_f32_q2_0, dequant_q2_0, get_rows_q2_0, mul_mat_vec_q2_0). Missing: the KV whitelist
+(done), possibly the fa_kv_ok list, and dequant_transpose for prefill speed.
+
+Built in C:\Users\kiash\llama-fuse with three changes at once: sigmaSd's 4 fusion commits,
+device-local-first for allocations > 512 MiB, and Q2_0 in kv_cache_types.
+
+Proven: the model loads with -ctk q2_0 -ctv q2_0 on the CPU backend (results/raw/qwen/q2probe.log).
+
+## Next gate
+
+Code gate + 32K needle on the CPU backend with q2_0 KV and its variants (V-only q2, K-only q2)
+against a q4_0 control. Pass = >=7/8 and needle 3/3. If it passes, add Q2_0 to fa_kv_ok and measure
+ncmoe 14 + q2 at 250K. If it fails, the honest best is ~74.5 tok/s at ~8,050 MiB.
