@@ -43,7 +43,8 @@ param(
     [switch]$NoMoeCache,
     [switch]$Verbose,
     [string]$Bind = '127.0.0.1',
-    [string]$ApiKey = ''
+    [string]$ApiKey = '',
+    [switch]$NoAdaptCtx = $false
 )
 $ErrorActionPreference = 'Stop'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -88,6 +89,38 @@ Write-Host "kv    : $CtK / $CtV"
 
 Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
+
+# Context adaptation. The model needs ~9.5 GiB at 250K on a 10,224 MiB card, so the window that
+# actually fits depends on what else the desktop is using. Asking --fit to solve this does not
+# work: it aborts when -ngl is set explicitly, which we need. So measure the free VRAM ourselves
+# and shrink the window to what fits, rather than letting the experts spill and decode halve.
+#
+# Constants measured on this box for the 208-expert model at -ub 256:
+#   Vulkan0 model buffer 7215 MiB, compute 276, recurrent state 63, MTP draft cache ~226,
+#   KV 1717.39 MiB at 250000 tokens = 0.0068696 MiB per token.
+if (-not $NoAdaptCtx -and $Model -match 'norm208') {
+    try {
+        $c = Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -ErrorAction SilentlyContinue
+        if ($c) {
+            $used = ($c.CounterSamples | Measure-Object CookedValue -Sum).Sum / 1MB
+            $free = [int](10224 - $used)
+            $fixed = 7215 + 276 + 63 + 200
+            if ($SpecType -ne 'none') { $fixed += 226 }
+            $kvPerTok = 1717.39 / 250000
+            $maxCtx = [int][math]::Floor((($free - $fixed) / $kvPerTok) / 4096) * 4096
+            if ($maxCtx -lt 32768) {
+                Write-Host "adapt : only $free MiB free - close GPU apps or the window will be tiny" -ForegroundColor Yellow
+            }
+            if ($maxCtx -lt $Ctx) {
+                Write-Host "adapt : ${free} MiB free -> ctx $maxCtx instead of $Ctx (close apps for more)" -ForegroundColor Yellow
+                $Ctx = $maxCtx
+            } else {
+                Write-Host "adapt : ${free} MiB free, requested ctx $Ctx fits"
+            }
+        }
+    } catch { Write-Host "adapt : could not read free VRAM, using $Ctx" -ForegroundColor Yellow }
+}
+
 $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
 
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',

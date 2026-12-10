@@ -18,12 +18,16 @@ adversarial audit that found real errors in an earlier draft of this file.
 **250,112-token window. 79 tok/s prose, 89-115 on code tasks. Code gate 7/8**, identical to the
 unpruned parent.
 
-| condition | decode |
-|---|---:|
-| 250,112 window, desktop clear, MTP depth 4 | **78.7-79.3** |
-| 250,112 window, desktop clear, no speculation | 63.2-63.6 |
-| same, on code-editing prompts | **89-115** |
-| same, with browser + Discord + Wallpaper Engine open | 28-41 |
+| condition | window | decode |
+|---|---:|---:|
+| desktop clear | 250,112 | **78.7-85.2** |
+| Discord + Chrome open | ~160K (chosen automatically) | **80.9-81.7** |
+| same, code-editing prompts | any | **89-115** |
+| speculation off for comparison | 250,112 | 63.2-63.6 |
+
+The window adapts to free VRAM at startup, so decode stays ~80 tok/s either way and only the
+window changes. Before that, a loaded desktop produced **14-31 tok/s** because the experts spilled;
+now it shrinks the context to what fits instead (`adapt : 9099 MiB free -> ctx 159744`).
 
 The third row is not a smaller window or a different build. It is the **same configuration**
 with ~2 GB of VRAM held by other apps, which pushes the experts off the fast branch. Measured
