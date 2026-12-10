@@ -24,8 +24,10 @@ $log = Join-Path $root 'results\raw\qwen\budget-run.log'
 $outPath = Join-Path $root $Out
 
 $configs = @(
-    @{ name = 'n14_ub128';  ncmoe = 14; extra = @('-ub', '128') },
-    @{ name = 'n15_ub128';  ncmoe = 15; extra = @('-ub', '128') }
+    # Per-expert residency with pinned host experts and a CPU share of every layer's misses. This is
+    # the only flags-only architecture that keeps the GPU busy while the CPU works, and it needs far
+    # less VRAM than whole-layer offload because the GPU cache holds only hot experts.
+    @{ name = 'C_cpumoe_pinned_share'; ncmoe = 0; extra = @('--cpu-moe', '--moe-cache-mib', '3000', '--moe-cache-cpu-share', '0.25', '-lm', 'none', '-ub', '256') }
 )
 
 $codeText = @'
@@ -62,8 +64,10 @@ foreach ($cfg in $configs) {
     Start-Sleep -Seconds 4
 
     Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM -ErrorAction SilentlyContinue
+    Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue
     Remove-Item Env:LLAMA_NKVO_KEEP_GPU -ErrorAction SilentlyContinue
     Remove-Item Env:LLAMA_QSA_GATHER -ErrorAction SilentlyContinue
+    if ($cfg.env) { foreach ($k in $cfg.env.Keys) { Set-Item -Path "Env:$k" -Value $cfg.env[$k] } }
 
     $a = @(
         '-m', $model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',

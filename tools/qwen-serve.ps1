@@ -32,7 +32,8 @@ param(
     [string]$CtV = '',
     [int]$Threads = 8,
     [int]$MoeCacheMib = 3584,
-    # 0 = profile default: 8 layers for the IQ2-era cache path, 14 for -Frugal (measured at 250K)
+    # 0 = profile default: 8 layers for the IQ2-era cache path, 15 for -Frugal (the measured
+    # sub-8,500 point at 250K with -ub 256)
     [int]$Ncmoe = 0,
     [string]$SlotSavePath = '',
     [int]$CtxCheckpoints = 4,
@@ -50,7 +51,11 @@ param(
     # Frugal: keep a few layers of experts in host RAM so a 250K window fits a card whose desktop
     # already holds ~1 GiB. Measured at 250K: ~135 MiB saved and ~2.5 tok/s of code throughput lost
     # per layer, with the KV and the speculation still on the GPU.
-    [switch]$Frugal = $false
+    [switch]$Frugal = $false,
+    # Test knob only: the Vulkan build reads GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM (note VIDMEM).
+    # This launcher previously set a misspelled name, so host-visible was enabled in every
+    # measured run; leaving it unset reproduces those numbers.
+    [switch]$NoHostVisible = $false
 )
 $ErrorActionPreference = 'Stop'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -75,12 +80,12 @@ if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models
 
 $isPruned = $Model -match 'pruned'
 
-# Frugal pins -ub 128: measured at 250K it drops the compute buffer from 530.27 to 442.94 MiB (87 MiB)
-# for no measurable decode cost, which is the cheapest 87 MiB on the board.
-if ($Frugal) { $Ub = 128 }
+# Frugal no longer pins -ub 128: -ub 128 was previously believed to cost nothing, but at 250K with
+# speculation it coincides with much slower decode, so the default ubatch is kept.
+if ($Frugal) { $Ub = 256 }
 
 # profile default for the offloaded-layer count: 8 for the IQ2-era expert-cache path, 14 for -Frugal
-$NcmoeResolved = if ($Ncmoe -gt 0) { $Ncmoe } elseif ($Frugal) { 14 } else { 8 }
+$NcmoeResolved = if ($Ncmoe -gt 0) { $Ncmoe } elseif ($Frugal) { 15 } else { 8 }
 
 # IQ1_S / pruned / 1-bit builds keep their experts small enough to live on the GPU.
 # The original IQ2_XXS does not (9.09 GiB), so it needs the cache + pinned-layer path.
@@ -136,7 +141,8 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
     } catch { Write-Host "adapt : could not read free VRAM, using $Ctx" -ForegroundColor Yellow }
 }
 
-$env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
+if ($NoHostVisible) { $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM = '1' }
+else { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue }
 
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
@@ -223,6 +229,9 @@ if ($expertsOnCpu) {
 } else {
     if ($Frugal) {
         $a += @('-ncmoe', "$NcmoeResolved")
+        # The draft context sizes its KV from the target window, and without these flags it defaults
+        # to f16: measured 610 MiB at 250K versus 171 MiB at q4_0, i.e. 439 MiB wasted.
+        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0') }
         Write-Host "experts: $NcmoeResolved layers in host RAM (frugal: ~135 MiB saved, ~2.5 tok/s code lost per layer; KV and MTP stay on the GPU)"
     } else {
         Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
