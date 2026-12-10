@@ -32,7 +32,8 @@ param(
     [string]$CtV = '',
     [int]$Threads = 8,
     [int]$MoeCacheMib = 3584,
-    [int]$Ncmoe = 8,
+    # 0 = profile default: 8 layers for the IQ2-era cache path, 14 for -Frugal (measured at 250K)
+    [int]$Ncmoe = 0,
     [string]$SlotSavePath = '',
     [int]$CtxCheckpoints = 4,
     [string]$SpecType = 'draft-mtp',
@@ -45,7 +46,11 @@ param(
     [string]$Bind = '127.0.0.1',
     [string]$ApiKey = '',
     [switch]$NoAdaptCtx = $false,
-    [switch]$LowVram = $false
+    [switch]$LowVram = $false,
+    # Frugal: keep a few layers of experts in host RAM so a 250K window fits a card whose desktop
+    # already holds ~1 GiB. Measured at 250K: ~135 MiB saved and ~2.5 tok/s of code throughput lost
+    # per layer, with the KV and the speculation still on the GPU.
+    [switch]$Frugal = $false
 )
 $ErrorActionPreference = 'Stop'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -69,6 +74,13 @@ if ($Model -eq '') {
 if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models\qwen4" }
 
 $isPruned = $Model -match 'pruned'
+
+# Frugal pins -ub 128: measured at 250K it drops the compute buffer from 530.27 to 442.94 MiB (87 MiB)
+# for no measurable decode cost, which is the cheapest 87 MiB on the board.
+if ($Frugal) { $Ub = 128 }
+
+# profile default for the offloaded-layer count: 8 for the IQ2-era expert-cache path, 14 for -Frugal
+$NcmoeResolved = if ($Ncmoe -gt 0) { $Ncmoe } elseif ($Frugal) { 14 } else { 8 }
 
 # IQ1_S / pruned / 1-bit builds keep their experts small enough to live on the GPU.
 # The original IQ2_XXS does not (9.09 GiB), so it needs the cache + pinned-layer path.
@@ -107,6 +119,8 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
             $free = [int](10224 - $used)
             $fixed = 7215 + 276 + 63 + 200
             if ($SpecType -ne 'none') { $fixed += 226 }
+            # frugal moves whole layers of experts to host RAM, ~135 MiB each (measured)
+            if ($Frugal) { $fixed -= 135 * $NcmoeResolved }
             $kvPerTok = 1717.39 / 250000
             $maxCtx = [int][math]::Floor((($free - $fixed) / $kvPerTok) / 4096) * 4096
             if ($maxCtx -lt 32768) {
@@ -199,15 +213,20 @@ if ($expertsOnCpu) {
     #   hot-expert GPU cache 3584 MiB ..... 13.62
     #   both ............................. 16.28  <- this
     # Quality is unchanged: these are the same weights, just placed differently.
-    $a += @('-ncmoe', "$Ncmoe")
+    $a += @('-ncmoe', "$NcmoeResolved")
     if (-not $NoMoeCache -and $MoeCacheMib -gt 0) {
         # Vulkan cannot allocate more than ~3.6 GiB in one buffer (llama.cpp #33817),
         # so 3584 is the useful ceiling here; larger values measured slower.
         $a += @('--moe-cache-mib', "$MoeCacheMib", '--moe-cache-cpu-share', '0')
     }
-    Write-Host "experts: $Ncmoe layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
+    Write-Host "experts: $NcmoeResolved layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
 } else {
-    Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
+    if ($Frugal) {
+        $a += @('-ncmoe', "$NcmoeResolved")
+        Write-Host "experts: $NcmoeResolved layers in host RAM (frugal: ~135 MiB saved, ~2.5 tok/s code lost per layer; KV and MTP stay on the GPU)"
+    } else {
+        Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
+    }
 }
 if ($Verbose) { $a += @('-v') }
 

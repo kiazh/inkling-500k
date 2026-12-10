@@ -24,10 +24,8 @@ $log = Join-Path $root 'results\raw\qwen\budget-run.log'
 $outPath = Join-Path $root $Out
 
 $configs = @(
-    @{ name = 'n12_dub16';                 ncmoe = 12; extra = @('--spec-draft-n-ubatch', '16') },
-    @{ name = 'n12_dub16_ub128_teCPU';     ncmoe = 12; extra = @('--spec-draft-n-ubatch', '16', '-ub', '128', '-ot', 'per_layer_token_embd=CPU,token_embd=CPU') },
-    @{ name = 'n9_dub16_ub128_teCPU';      ncmoe = 9;  extra = @('--spec-draft-n-ubatch', '16', '-ub', '128', '-ot', 'per_layer_token_embd=CPU,token_embd=CPU') },
-    @{ name = 'n8_dub16_ub128_teCPU_lm0';  ncmoe = 8;  extra = @('--spec-draft-n-ubatch', '16', '-ub', '128', '-ot', 'per_layer_token_embd=CPU,token_embd=CPU', '-lm', 'none') }
+    @{ name = 'n14_ub128';  ncmoe = 14; extra = @('-ub', '128') },
+    @{ name = 'n15_ub128';  ncmoe = 15; extra = @('-ub', '128') }
 )
 
 $codeText = @'
