@@ -25,9 +25,21 @@ unpruned parent.
 | same, code-editing prompts | any | **89-115** |
 | speculation off for comparison | 250,112 | 63.2-63.6 |
 
-The window adapts to free VRAM at startup, so decode stays ~80 tok/s either way and only the
-window changes. Before that, a loaded desktop produced **14-31 tok/s** because the experts spilled;
-now it shrinks the context to what fits instead (`adapt : 9099 MiB free -> ctx 159744`).
+The window adapts to free VRAM at startup, so decode stays high either way and only the window
+changes. Before that, a loaded desktop produced **14-31 tok/s** because the experts spilled; now it
+shrinks the context to what fits (`adapt : 9057 MiB free -> ctx 155648`).
+
+**Those figures are at `temperature 0`.** The chat UI samples at 0.8, and speculation gains depend on
+model confidence, so at `temp 0.8` the same machine measures:
+
+| temp 0.8 | decode |
+|---|---:|
+| no speculation | 61.3-62.3 |
+| MTP depth 4 | 63.5-77.1 (acceptance varies per request) |
+| MTP depth 4 + `--spec-draft-p-min 0.5` | 57.1-59.5 (worse - bails too eagerly) |
+
+So **~61-77 is the realistic range at normal sampling**, and 79-85 only at greedy. `p-min` was
+tested and rejected.
 
 The third row is not a smaller window or a different build. It is the **same configuration**
 with ~2 GB of VRAM held by other apps, which pushes the experts off the fast branch. Measured

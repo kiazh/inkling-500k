@@ -1,0 +1,23 @@
+{
+  "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run": {
+    "RtkAudUService": "\"C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_c2fa179f72a88c18\\RtkAudUService64.exe\" -background",
+    "SecurityHealth": "C:\\WINDOWS\\system32\\SecurityHealthSystray.exe",
+    "StartAUEP": "\"C:\\Program Files\\AMD\\Performance Profile Client\\AUEPMaster.exe\""
+  },
+  "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run": {
+    "GogGalaxy": "C:\\Program Files (x86)\\GOG Galaxy\\GalaxyClient.exe /launchViaAutoStart",
+    "RiotClient": "C:\\Riot Games\\Riot Client\\RiotClientServices.exe --launch-background-mode",
+    "EADM": "\"C:\\Program Files\\Electronic Arts\\EA Desktop\\EA Desktop\\EALauncher.exe\" -silent",
+    "electron.app.LM Studio": "C:\\Users\\kiash\\AppData\\Local\\Programs\\LM Studio\\LM Studio.exe --run-as-service",
+    "Parsec.App.0": "C:\\Program Files\\Parsec\\parsecd.exe app_silent=1",
+    "Docker Desktop": "C:\\Users\\kiash\\AppData\\Local\\Programs\\DockerDesktop\\Docker Desktop.exe",
+    "Discord": "\"C:\\Users\\kiash\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe",
+    "MicrosoftEdgeAutoLaunch_C7BDC51C6079D656AB5DC87C70288D5D": "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --win-session-start",
+    "Spotify": "C:\\Users\\kiash\\AppData\\Roaming\\Spotify\\Spotify.exe --autostart --minimized",
+    "Steam": "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent",
+    "RobloxPlayerBeta": "\"C:\\Users\\kiash\\AppData\\Local\\Roblox\\Versions\\version-d584fb6c717a43d9\\RobloxPlayerBeta.exe\" --launch-to-tray",
+    "EpicGamesLauncher": "\"C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe\" -silent -launchcontext=boot",
+    "NetLimiter": "\"C:\\Program Files\\Locktime Software\\NetLimiter\\nlclientapp.exe\" /minimized",
+    "AMDNoiseSuppression": "\"C:\\WINDOWS\\system32\\AMD\\ANR\\AMDNoiseSuppression.exe\""
+  }
+}
