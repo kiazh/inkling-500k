@@ -151,3 +151,23 @@ and reading it zero-copy would be the fix - that is what Bantam's patch 01 does 
 
 Both are real. They cannot be combined: under 8,500 MiB forces the KV out of VRAM, and out of VRAM
 forces dense host attention at 33 tok/s on this backend.
+
+## Final measured matrix at 250K (208 experts, token_embd on CPU)
+
+| KV | spec | draft KV | VRAM | prose tok/s | code tok/s | gate |
+|---|---|---|---|---:|---:|---:|
+| GPU | MTP d4 | as-is | 9,271 | 61-79 | 89-115 | **7/8** |
+| host | MTP d4 | as-is | 8,896 | 42-48 | - | - |
+| **host** | **MTP d2** | **q4_0** | **8,801** | **44-47** | **56-63** | **7/8** |
+| host | none | - | 8,340 | 33.2 | - | 6/8 (palindrome flaky) |
+| host | MTP d2 | q4_0, 196 experts | ~8,467 (derived) | ~45 | - | 6/8 (measured at 196) |
+
+The 8,500 MiB ceiling is met only without speculation (8,340, 33 tok/s). With speculation, which is
+worth +27% here because one verified pass reads the host KV once for up to three tokens, the floor
+is 8,801 MiB.
+
+The 301 MiB gap is the MTP draft cache, measured at 464 MiB at this window. It cannot be shrunk:
+this build has no --mtp-window (Basalt's flag that limits MTP attention to the last N cells), so
+the draft context allocates for the full 262,144 cells. The alternatives each cost more than they
+save - moving the indexer to host reintroduces the full indexer scan (3.9 tok/s measured), and
+dropping 12 experts reaches 8,467 MiB but measures 6/8.

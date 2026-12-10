@@ -139,8 +139,10 @@ if ($LowVram) {
     $a += @('-nkvo')
     $env:LLAMA_NKVO_KEEP_GPU = 'rs,idx'
     $env:LLAMA_QSA_GATHER   = '0'
-    $a = $a -replace '--spec-type', '--spec-type'
-    Write-Host 'vram  : low-VRAM profile - KV in host RAM, token_embd on CPU (expect ~33 tok/s at 250K)'
+    # Measured: the draft cache alone costs 464 MiB at this window, and q4_0 on it buys back 90 MiB
+    # for ~2 tok/s. Depth 2 beat depth 4 here (44-47 vs 42-48 with a wider spread).
+    if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0') }
+    Write-Host 'vram  : low-VRAM profile - KV in host RAM, token_embd on CPU, q4 draft KV (measured 8,804 MiB at 250K: 47 tok/s prose, 56-63 code, 7/8)'
 } else {
     Remove-Item Env:LLAMA_NKVO_KEEP_GPU -ErrorAction SilentlyContinue
     Remove-Item Env:LLAMA_QSA_GATHER -ErrorAction SilentlyContinue
@@ -256,6 +258,7 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
 
 
 
