@@ -206,3 +206,44 @@ Also measured and rejected during this sweep: 	oken_embd=CPU costs speed rather 
 (250K: 32.3 with vs 35.7 without, both in the slow regime), and the dedicated-VRAM counter does not
 predict speed - the 192K configuration used MORE measured VRAM (9,654) than the 250K one (9,280) and
 ran twice as fast.
+
+## Corrected buffer decomposition (with -v, 208 experts, 137,216 ctx, MTP d4)
+
+| buffer | MiB |
+|---|---:|
+| Vulkan0 model buffer | 7,597.62 |
+| main KV (attention) | 753.75 |
+| indexer KV | 188.44 |
+| recurrent state | 71.49 |
+| compute (includes draft context) | 475.52 |
+| MTP draft KV | 268.00 |
+| output buffers | ~1.90 |
+| **sum** | **9,357** (measured dedicated 9,506) |
+
+Two corrections to earlier arithmetic: the model buffer is 7,597.62, not 7,214.75 - that smaller
+figure was the run with 	oken_embd forced to CPU, and 7,214.75 was also what made my 8,500
+position maths too optimistic. And MTP adds **268 MiB of draft KV plus ~199 MiB of compute**, so
+speculation costs about 600 MiB in total rather than the 464 previously recorded.
+
+### The three-corner trade, all measured
+
+| | context | VRAM | code tok/s | prose tok/s |
+|---|---:|---:|---:|---:|
+| GPU KV + MTP d4 | 250,000 | 9,271 | 89-115 | 61-79 |
+| host KV + ngram-simple n8 m96 | 250,000 | 8,347 | 47.8 | - |
+| GPU KV, no speculation | 77,824 | 8,536 | 62.9 | 62.5 |
+| GPU KV + MTP d4 | 36,864 | 9,167 | 102.0 | 61.6-74.5 |
+
+Pick any two of {250K, >=70 tok/s on code, <=8,500 MiB}:
+
+- **250K + 70**: 9,271 MiB. Over budget by 771.
+- **250K + 8,500**: 8,347 MiB via host KV, but dense host attention caps code at 47.8 (n-gram
+  speculation already included; it is the free +44% that made this the best under-budget figure).
+- **8,500 + 70**: not reachable. Speculation is worth +60% on code but costs ~600 MiB, which at
+  8,500 either pushes the window to ~30K or puts the total back over 9,000.
+
+The binding quantity is KV density: **7.03 KiB per token-position** without a draft, 9.03 with.
+At an 8,500 MiB ceiling, 250K positions require **2.48 bits per element**; q4_0 is 4.5 and is the
+smallest KV type this build supports. Paged/elastic KV (Extensa) sidesteps this by allocating only
+pages actually touched - that is the one route that reconciles all three requirements, and it is a
+KV allocator change in llama.cpp, not a flag.
