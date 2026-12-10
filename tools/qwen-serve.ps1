@@ -23,7 +23,7 @@
 # Going from 98K to 262K is then free, so use either ~64K or the full 262K; 128K buys nothing.
 # Default is 65536 so a plain `qwen-serve.ps1` is fast. Use -Ctx 262144 for big documents.
 param(
-    [int]$Ctx = 250000,
+    [int]$Ctx = 163840,
     [int]$Port = 8099,
     [string]$Model = '',
     [int]$Ub = 256,
@@ -204,6 +204,7 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
 
 
 

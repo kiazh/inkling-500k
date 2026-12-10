@@ -15,28 +15,37 @@ adversarial audit that found real errors in an earlier draft of this file.
 ## Headline
 
 **208 of 256 experts, selected by router-column norm, on an unmodified 1.56 bpw quant.**
-250,112-token window. Code gate **7/8**, identical to the unpruned parent.
+**163,840-token window. 43 tok/s. Code gate 7/8**, identical to the unpruned parent.
 
-| window | decode | code gate | notes |
-|---|---:|---:|---|
-| 65,536 | **42.4–47.3** | 7/8 | margin ~1,400 MiB — stable |
-| 250,112 | **30** | 7/8 | margin **154 MiB** — see below |
-| 250,112 (desktop idle) | 46.6 | 7/8 | same config, more free VRAM |
+| window | decode | code gate | total VRAM needed |
+|---:|---:|---:|---:|
+| 65,536 | 42.4 | 7/8 | 8,004 MiB |
+| 98,304 | 42.2 | 7/8 | 8,313 MiB |
+| 131,072 | 42.2 | 7/8 | 8,566 MiB |
+| **163,840** | **43.0** | **7/8** | **8,679 MiB** |
+| 172,032 | 30.4 | 7/8 | 8,736 MiB |
+| 200,000 | 29.5 | 7/8 | 8,928 MiB |
+| 250,112 | 30.0 | 7/8 | 9,271 MiB |
 
-**Read that middle row carefully.** 250K is not a stable speed, it is a *margin*. The config
-needs 9,271 MiB of the 9,425 the driver reports free, so anything else on the GPU — a browser,
-a video call, a second display — pushes it onto the slow branch and it halves to ~30. The 46.6
-figure is real but it describes an idle desktop. This is the honest shape of running a 250K
-window on a 10 GB card: it fits, with almost nothing to spare.
+**The cliff is 56 MiB wide.** Going from 163,840 to 172,032 tokens adds 56 MiB of KV and halves
+decode from 43 to 30. Everything from 64K to 160K is flat, so 163,840 is the largest window that
+stays on the fast branch.
 
-The 50 tok/s target is not met. At 250K the ceiling is ~47 with the desktop idle and ~30
-otherwise; at 64K it is ~47 and stable.
+The reason is not the number the driver reports. `llama.cpp` prints **9,425 MiB free** at load,
+but the real allocatable ceiling measures at **~8,700 MiB** — there is a ~725 MiB reservation the
+Vulkan heap does not see. Against the true ceiling, 250K is **over by ~570 MiB**, which is why it
+sits on the slow branch no matter what else is running.
+
+An earlier version of this file reported 46.6 tok/s at 250K. That was measured when the
+reservation was smaller; the configuration genuinely fitted then. It does not now, and no flag
+changes a reservation. **250K is still available at ~30 tok/s** if window size matters more than
+speed: `-Ctx 250000`.
 
 ## Run it
 
 ```powershell
-pwsh -File tools\qwen-serve.ps1                      # 250,112 window, port 8099
-pwsh -File tools\qwen-serve.ps1 -Ctx 65536           # stable branch, same speed class
+pwsh -File tools\qwen-serve.ps1                      # 163,840 window, port 8099, 43 tok/s
+pwsh -File tools\qwen-serve.ps1 -Ctx 250000          # 250K window, ~30 tok/s
 ```
 
 Chat UI at <http://127.0.0.1:8099>, OpenAI-compatible API at `/v1/chat/completions`.
@@ -83,10 +92,12 @@ The control chain that isolates pruning from tooling:
 
 ## What governs speed
 
-**VRAM residency, and a ubatch discontinuity.** Two hard numbers from this box:
+**VRAM residency, and a ubatch discontinuity.** Three hard numbers from this box:
 
-- Weights must fit under ~9.4 GiB. Unpruned needs 8,553 MiB of weights plus 1,718 MiB of KV at
-  250K, which overflows and halves decode to ~25. Dropping 48 experts frees 1,419 MiB.
+- The allocatable ceiling measures **~8,700 MiB**, not the 9,425 MiB `llama.cpp` reports free.
+  Every context/speed decision follows from that gap.
+- Weights (7,215 MiB for 208 experts) + KV must fit under it, and KV grows with window size:
+  0.9 GiB at 64K, 1.07 GiB at 128K, 1.10 GiB at 160K, 1.13 GiB at 168K.
 - `-ub 256` vs `-ub 128` is **46.6 vs 23.3 tok/s at 250K on identical memory**. The smaller
   ubatch changes how the scheduler splits the graph. Larger is better here.
 
@@ -112,9 +123,13 @@ resisted — see below.
 
 ## Big projects
 
-250K tokens is roughly 900 KB of source. Two practical notes: keep the conversation append-only
-so the prefix stays cached, and park a context on NVMe with
+163,840 tokens is roughly 590 KB of source. Two practical notes: keep the conversation
+append-only so the prefix stays cached, and park a context on NVMe with
 `tools/qwen-ctx.ps1 -Action save -Name proj.bin` (restore ~0.3 s) instead of re-prefilling.
+
+The window is a resource, not a preference: every 8K of context costs ~56 MiB of KV, and there is
+only ~1.5 GiB of headroom above the weights. Exceeding it does not degrade gracefully — decode
+halves.
 
 For interactive coding, 64K is the better default — it is stable at 42–47 tok/s with 1.4 GiB of
 headroom, and it does not collapse when you open a browser.
