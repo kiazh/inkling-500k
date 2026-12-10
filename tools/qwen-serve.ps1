@@ -323,7 +323,9 @@ for ($i = 0; $i -lt 180; $i++) {
 Write-Host ''
 if (-not $ok) { Write-Host 'did not become healthy'; exit 1 }
 
-$props = Invoke-RestMethod "http://127.0.0.1:$Port/props" -TimeoutSec 20
+$propsHeaders = @{}
+if ($ApiKey -ne '') { $propsHeaders['Authorization'] = "Bearer $ApiKey" }
+$props = Invoke-RestMethod "http://127.0.0.1:$Port/props" -Headers $propsHeaders -TimeoutSec 20
 Write-Host "ready : n_ctx = $($props.default_generation_settings.n_ctx)"
 Write-Host ''
 Write-Host "  chat UI : http://127.0.0.1:$Port"
