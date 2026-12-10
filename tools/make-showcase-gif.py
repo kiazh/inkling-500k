@@ -160,7 +160,7 @@ def frame(i: int, n: int, a) -> Image.Image:
     txt(d, (ex + 108, top + 28), f"{(1 - a.vram_frac) * 100:.1f}%", font(20, True), (240, 243, 248))
     honeycomb(d, ex + 2, top + 54, 520, 150, a.vram_frac)
     txt(d, (ex + 2, top + 210), f"{a.experts} of 256 experts per layer", font(10), (86, 94, 106))
-    txt(d, (ex + 300, top + 210), f"{a.ncpu} of 40 layers on CPU", font(10), (86, 94, 106))
+    txt(d, (ex + 300, top + 210), a.expertlabel or f"{a.ncpu} of 40 layers on CPU", font(10), (86, 94, 106))
 
     # ---------- tabs ----------
     ty = 278
@@ -215,8 +215,9 @@ def frame(i: int, n: int, a) -> Image.Image:
 
     # ---------- status ----------
     d.line((0, H - 30, W, H - 30), fill=LINE)
+    eng = a.expertlabel or f"ncmoe {a.ncpu}"
     txt(d, (14, H - 24),
-        f"engine: ncmoe {a.ncpu} · {a.vram:,} MiB of {a.card:,} · fusions · desktop untouched",
+        f"engine: {eng} · {a.vram:,} MiB of {a.card:,} · fusions · desktop untouched",
         font(10), (150, 158, 172))
     txt(d, (W - 372, H - 24),
         f"{a.tps:.1f}-{a.tps + 0.6:.1f} tok/s · {a.gate} · {a.ctx:,} ctx", font(10), (150, 158, 172))
@@ -232,6 +233,8 @@ def main() -> int:
     ap.add_argument("--ctx", type=int, default=250112)
     ap.add_argument("--card", type=int, default=10224)
     ap.add_argument("--ncpu", type=int, default=18)
+    ap.add_argument("--vramfrac", type=float, default=-1.0, help="expert residency fraction override")
+    ap.add_argument("--expertlabel", default="", help="caption override for the experts panel")
     ap.add_argument("--experts", type=int, default=208)
     ap.add_argument("--ptok", type=int, default=134)
     ap.add_argument("--psec", type=float, default=1.55)
@@ -242,7 +245,7 @@ def main() -> int:
     ap.add_argument("--out", default="docs/img/showcase.gif")
     a = ap.parse_args()
     apply_theme(a.theme)
-    a.vram_frac = (40 - a.ncpu) / 40.0
+    a.vram_frac = a.vramfrac if a.vramfrac >= 0 else (40 - a.ncpu) / 40.0
 
     frames = [frame(i, a.frames, a) for i in range(a.frames)]
     frames += [frames[-1]] * 20

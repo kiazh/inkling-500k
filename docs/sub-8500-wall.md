@@ -347,3 +347,68 @@ It ships anyway because it is strictly better and free: -Frugal now sets `GGML_I
 
 The honest ceiling therefore moves from 63.8 to about **64-66 tok/s** at the same 7,663 MiB, and the
 next real lever is profiling the other ~80% of the pass, not more CPU kernel work.
+
+## Sub-8,000 MiB: 84.5 tok/s measured, and why 90-100 is not reachable in this build
+
+New route found after the ncmoe ladder: **per-expert moe-cache with a zero CPU share**.
+All experts live pinned in host RAM, a 3,584 MiB hot-expert cache sits on the GPU, misses are
+uploaded from pinned memory, and the draft layer's experts are pinned on the GPU by override
+(otherwise every draft step runs MoE on the CPU). Stream-K forced on Vulkan gained a further
+~7% at larger caches. All at 250,112 ctx, MTP d6, q4_0 KV, 1xN kernel on:
+
+| config | driver MiB | code tok/s |
+|---|---:|---:|
+| cache 3000, share .25 | 7,060 | 58.2 |
+| cache 3584, share .25 | 7,647 | 67.8 |
+| cache 3584, share .25, blk40 GPU | 7,999 | 76.2 |
+| cache 3584, share 0, blk40 GPU | 7,999 | 83.8 |
+| cache 3584, share 0, blk40, stream-K | **7,999** | **84.5** |
+| cache 4000, share 0, blk40, stream-K | 8,415 | 92.5 |
+| cache 4096, share 0, blk40 | 8,512 | 87.6 (no stream-K) |
+
+Verified through the product launcher (-Frugal, now the moe-cache profile): 7,999 MiB,
+84.5-85.0 tok/s, gate 7/8 then 6/8 across two runs (the palindrome task is flaky at temp 0.2
+and lru fails on every build; same as the q4_0 CPU baseline).
+
+### Levers measured at this operating point and rejected
+
+| lever | result |
+|---|---|
+| Bantam patch 03 prefetch (next-layer router guess, gate relaxed 4->16 rows) | 82.6-91.9, no gain |
+| -t 4 / --no-perf / top_k=1 / temp 0 / p-min 0.7 | -6% / -1% / -3% / -3% / -1% |
+| draft depth 5 / 7 / 8 | 81.2 / 92.2@8415 (same as d6) / collapse to 36-44 |
+| ngram-simple + MTP combined | 62.2 (long drafts slow the pass more than they add) |
+| -ub 128 | -117 MiB but -8 tok/s |
+| indexer KV at q2_0 (code change, ~190 MiB saved) | -7% speed (84.5): q2 dequant kernels are slow |
+| V-only q2_0 KV on Vulkan | **broken**: 1/8 on the gate (FA q2_0 path lacks dequant_transpose) |
+| full q2_0 KV on CPU | 6/8 vs q4_0's 7/8 |
+| graphics-queue compute | 65.8 (much worse) |
+| nodes-per-submit 10000 | 55.5 vs 57.8 (no gain) |
+
+### The arithmetic of the remaining gap
+
+Best sub-8,000 pass: 68.9 ms for 5.86 tokens (mean len at d6). 90 tok/s needs a 65.1 ms pass;
+100 tok/s needs 58.6 ms. Vulkan perf-logger GPU busy time is ~40 ms/pass, so ~29 ms is host side:
+per-layer moe-cache synchronize + slot-map upload (40 layers/pass), miss uploads, six sequential
+draft steps, sampler, and scheduler split planning. Every host-side lever above measured ~0%
+because the synchronisation is structural: the host must read the router ids before it can plan
+uploads for that layer.
+
+Removing it is the upstream in-graph moe-cache design (llama.cpp #33963), implemented for CUDA
+only; the Vulkan fallback is the synced host lookup measured here. A Vulkan port (assign/book/fill
+kernels plus scheduler integration) is the one remaining route to 90-100 at sub-8,000, estimated
++10-20% because it removes the per-layer drain. That is days of kernel work, not a flag.
+
+### Honest ceilings on this card
+
+| budget | best measured code tok/s |
+|---|---:|
+| 7,422 MiB (ncmoe 20) | 61.2 |
+| **7,999 MiB (moe-cache 3584)** | **84.5** |
+| 8,415 MiB (moe-cache 4000) | 92.5 |
+| 8,911 MiB (ncmoe 12, lucky desktop) | 71.7-81.7 class |
+
+90-100 tok/s at sub-8,000 is **not reachable with this build's flags and kernels**; the numbers
+above are the proof. It becomes reachable with either the in-graph moe-cache port or a working
+q2_0 flash-attention path (both are kernel projects, both were scoped and measured as far as
+this session could take them).

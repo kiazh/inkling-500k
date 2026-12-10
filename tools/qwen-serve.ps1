@@ -124,8 +124,11 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
             $free = [int](10224 - $used)
             $fixed = 7215 + 276 + 63 + 200
             if ($SpecType -ne 'none') { $fixed += 226 }
-            # frugal moves whole layers of experts to host RAM, ~135 MiB each (measured)
-            if ($Frugal) { $fixed -= 135 * $NcmoeResolved }
+            if ($Frugal) {
+                # moe-cache profile: measured footprint 7,999 MiB at 250K with a 3,584 MiB cache,
+                # so the non-KV part is 7,999 - 1,717 = 6,282 MiB plus any cache size change.
+                $fixed = 6282 + ($MoeCacheMib - 3584)
+            }
             $kvPerTok = 1717.39 / 250000
             $maxCtx = [int][math]::Floor((($free - $fixed) / $kvPerTok) / 4096) * 4096
             if ($maxCtx -lt 32768) {
@@ -228,30 +231,22 @@ if ($expertsOnCpu) {
     Write-Host "experts: $NcmoeResolved layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
 } else {
     if ($Frugal) {
-        # Auto-size the offload to the VRAM that is actually free. A 250K all-GPU engine is 9,452
-        # MiB of driver footprint and each whole layer moved to host RAM frees ~135 MiB, both
-        # measured. Leave 700 MiB: ~600 MiB is allocated but not reported by the driver counter,
-        # plus room for the desktop to grow mid-session. A fixed layer count is what produced the
-        # 8,100 MiB arm that still spilled and read 14 tok/s.
-        if ($Ncmoe -le 0) {
-            $cc = Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -ErrorAction SilentlyContinue
-            if ($cc) {
-                $freeNow = [int](10224 - ($cc.CounterSamples | Measure-Object CookedValue -Sum).Sum / 1MB)
-                if ($freeNow -gt 0) {
-                    $n = [int][math]::Floor((9452 - ($freeNow - 400)) / 135) + 8
-                    $NcmoeResolved = [Math]::Max(8, [Math]::Min(30, $n))
-                    Write-Host "offload: $freeNow MiB free -> $NcmoeResolved layers in host RAM (auto-sized)"
-                }
-            }
-        }
-        # Bit-exact 1xN IQ1_S kernel (llama-fuse b7c501ffa): 0 ULP vs stock, 1310/1310 op tests,
-        # and paired A/B at 250K measured +3.1%/+4.0% with it on (15 of 16 tasks faster).
+        # Moe-cache profile (measured): pinned host experts + a hot-expert GPU cache, CPU share 0,
+        # so every expert is computed on the GPU and misses are uploaded from pinned RAM. The draft
+        # layer's experts stay on the GPU (without this the draft steps run MoE on the CPU).
+        # Measured at 250,112 ctx: 7,999 MiB and 84.5 tok/s on code (cache 3,584, stream-K, 1xN).
+        # Bit-exact 1xN IQ1_S kernel: 0 ULP vs stock, paired A/B +3.1%/+4.0%.
         $env:GGML_IQ1S_1XN = '1'
-        $a += @('-ncmoe', "$NcmoeResolved")
+        $env:GGML_VK_FORCE_STREAM_K = '1'
+        # measured: the default 4 checkpoints cost ~238 MiB of VRAM; Frugal is VRAM-first
+        if ($CtxCheckpoints -eq 4) { $CtxCheckpoints = 0 }
+        if ($SpecDraftMax -eq 4) { $SpecDraftMax = 6 }
+        $a += @('-ot', 'blk\.40\.ffn_(gate|up|down)_exps=Vulkan0',
+            '--cpu-moe', '--moe-cache-mib', "$MoeCacheMib", '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
         # The draft context sizes its KV from the target window, and without these flags it defaults
         # to f16: measured 610 MiB at 250K versus 171 MiB at q4_0, i.e. 439 MiB wasted.
-        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0') }
-        Write-Host "experts: $NcmoeResolved layers in host RAM (frugal: ~135 MiB saved, ~2.5 tok/s code lost per layer; KV and MTP stay on the GPU)"
+        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', '16') }
+        Write-Host "experts: moe-cache ${MoeCacheMib} MiB, pinned host experts, share 0, draft layer on GPU (frugal: measured 7,999 MiB, 84.5 tok/s code at 250K)"
     } else {
         Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
     }
