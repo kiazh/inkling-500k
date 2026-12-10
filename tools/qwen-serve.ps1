@@ -162,7 +162,7 @@ else { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction Silently
 
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
-    '-ub', "$Ub", '-b', "$Batch", '--host', $Bind, '--port', "$Port", '-c', "$Ctx")
+    '-ub', "$Ub", '-b', "$Batch", '--host', $Bind, '--port', "$Port", '-c', "$Ctx", '--reasoning', 'off')
 
 # Low-VRAM profile: move the KV cache into host RAM so the experts keep the card. Requires the
 # Bantam patch that leaves the indexer and recurrent state on the GPU, otherwise the indexer scan
@@ -220,6 +220,10 @@ $a += @('--temp', '0.2', '--top-k', '40', '--top-p', '0.95', '--min-p', '0.05', 
 # on every request, which overrides the defaults above. At temp 1.0 MTP acceptance falls to
 # ~48% (56 tok/s measured) vs ~88% at 0.2 (85 tok/s) on the same pass time.
 $env:LLAMA_CLAMP_TEMP = '0.2'
+# Force thinking off by default: reasoning tokens draft poorly (acceptance ~20-40% vs
+# ~85% on direct code answers) and dominate chat latency. An explicit
+# reasoning_effort=xhigh request is honored as an opt-in (slower, sometimes worse).
+$env:LLAMA_FORCE_NO_THINKING = '1'
 if ($ReasoningEffort -ne '') {
     # effort=off CONFLICTS with the template's default enable_thinking=true and returns HTTP
     # 500 ("Conflicting thinking settings"), so the pair has to be sent together.
