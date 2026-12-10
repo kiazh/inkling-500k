@@ -103,7 +103,7 @@ for p in panes:
 
 Tx(d, X, 662, f"{mult:.2f}\u00d7", F(SB, 40), ACC)
 mw = d.textlength(f"{mult:.2f}\u00d7", font=F(SB, 40)) / S
-Tx(d, X + mw + 14, 662, "faster, same machine, same output", F(RG, 20), MUT)
+Tx(d, X + mw + 14, 662, "faster, same machine, same prompt", F(RG, 20), MUT)
 Tx(d, W - X, 662, f"{comma(D['ctx'])} tokens of context  \u00b7  {comma(vu)} / {comma(vt)} MiB VRAM", F(RG, 15), MUT, "rs")
 
 

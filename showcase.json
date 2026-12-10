@@ -2,7 +2,7 @@
   "name": "tokenmaxxing",
   "endpoint": "192.168.0.179:8099",
   "before_tps": 46.6,
-  "before_label": "stock, all experts resident",
+  "before_label": "pruned 208/256, stock flags, no speculation",
   "after_tps": 84.5,
   "after_label": "moe-cache Frugal, tuned",
   "ctx": 250112,
