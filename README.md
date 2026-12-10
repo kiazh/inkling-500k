@@ -6,7 +6,8 @@
 llama.cpp flags, no speculation — **46.6 tok/s** (`docs/moe-offload-vulkan.md`). The unpruned
 256-expert file does not fit at this window at all (9.09 GiB of experts + 1.7 GiB KV > 10,224 MiB);
 pruning to 208 is what makes “stock” runnable here. **After** = Frugal moe-cache profile below
-(**84.5 tok/s**, 7,999 MiB). Same machine, same 250,112 window, same prompt class.
+(**89.1 tok/s live**, 7,999 MiB; 84.5 tok/s in the clean benchmark ladder). Same machine,
+same 250,112 window, same prompt class.
 
 Two projects live here. **Qwen4-35B-A3B** is the active one: a 35B MoE (3B active) at a
 250K window on an RX 6700 (10 GB), i7-11700KF, 32 GB DDR4, Windows + Vulkan.
