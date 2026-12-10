@@ -1,0 +1,105 @@
+# The sub-8,500 MiB wall at 250K: what is measured, and what it means
+
+2026-12-10. Qwen4-35B-A3B IQ1_S norm208, RX 6700 10,224 MiB, i7-11700KF, 32 GB DDR4,
+llama.cpp at `7a7142b` + Bantam patches 04/05, Vulkan backend, Windows.
+
+This file exists because the same question kept being answered with extrapolation instead of
+measurement, and the extrapolation was wrong twice. Every row below is a real run on this box.
+
+## The measured matrix
+
+All at `-c 250112`, q4_0 KV (main and draft), MTP d4 unless noted.
+
+| config | VRAM (driver) | code tok/s | note |
+|---|---:|---:|---|
+| `-ncmoe 8`, ub256 | 9,452 | **81.7** | fastest healthy |
+| `-ncmoe 10`, ub256 | 9,181 | 74.0 | |
+| `-ncmoe 12`, ub256 | 8,911 | 71.7 | |
+| `-ncmoe 15`, **ub128** | **8,450** | **12.9** | under budget, collapsed |
+| `-ncmoe 15`, ub256 | (9,059) | over-committed | killed before measuring |
+| `--cpu-moe --moe-cache-mib 3000 --moe-cache-cpu-share 0.25 -lm none` | **7,462** | **13.7** | under budget, collapsed |
+| `-nkvo` + Bantam05, no spec | 8,340 | 33.2 | older path, 6/8-ish |
+| desktop alone | ~1,216 | - | dwm 1,017 + terminal + explorer |
+
+**The distribution is bimodal, not linear.** Everything at or below ~8,500 MiB lands at
+11-14 tok/s. Everything at or above ~8,850 lands at 70-82. There is no config in between, and
+the middle of the trade I kept quoting ("~64 tok/s at 8,450") does not exist.
+
+## What was ruled out as the cause of the ~13 tok/s regime
+
+| hypothesis | test | result |
+|---|---|---|
+| CPU wake-up latency | `-t 16 --poll 1 --prio 2` | 11.6-13.7, no change |
+| free-VRAM cliff | headroom was 285-558 MiB | still collapsed |
+| host-visible allocation | the env var was **misspelled** in every script (`..._VMEM` vs `..._VIDMEM`), so host-visible was always enabled | the "11.8 with host-visible off" reading was a cliff artifact, not an effect |
+| expert upload cost | `--cpu-moe` with experts correctly in `Vulkan_Host` (pinned) | still 13.7 |
+| per-layer moe-cache sync | `-ncmoe 15` has no cache, no ids readback and no slot maps at all | it also measures 12.9, so the sync cannot be the common cause |
+
+The last row matters: the per-layer synchronisation is real, but it is bounded by the ncmoe ladder
+itself - `ncmoe 8` contains ~16 CPU layers and 16 backend boundaries inside a 57.7 ms pass, so a
+boundary cannot cost more than ~1 ms. It cannot produce 365 ms/pass.
+
+## The current leading explanation: WDDM demotion of host-visible buffers
+
+With `GGML_VK_ALLOW_SYSMEM_FALLBACK` unset, `ggml_vk_create_buffer_device` requests
+`DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT` first, so **model, KV, compute, RS and cache banks
+are all CPU-accessible allocations**. On Windows with ReBAR, VidMm may then keep large
+host-visible allocations partly in system memory while VRAM is nominally free (llama.cpp #33498:
+7.5-8.5 GB resident on a 12 GB card with 1 GiB suballocation blocks). Suballocation blocks are
+1 GiB and residency is per block, so a configuration either keeps its hot blocks resident
+(70-82 tok/s) or loses them (11-14) - which is exactly the bimodality observed, and why
+`-ub 128` can halve decode by reshuffling the block layout.
+
+This is a **hypothesis, not a measurement**. The discriminator is one environment variable on the
+already-known-bad configuration:
+
+```
+GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1   # correct spelling; forces device-local allocations
+```
+
+on `-ncmoe 15 -ub 128` (8,450 MiB, 12.9 tok/s). Pass = >=55 tok/s (demotion confirmed). Fail =
+<=16 tok/s (demotion refuted, next suspect is split/submit behaviour at >=31 splits).
+
+A zero-cost corroboration: sample `\GPU Process Memory(llama-server)\Shared Usage` on one slow and
+one fast run. Demotion signature would be >=1 GiB shared in the slow configs and <300 MiB in the
+fast ones. This has not been sampled yet.
+
+## What this means for "80-100 tok/s at sub-8,500"
+
+If demotion is confirmed, fusions do **not** rescue a demoted configuration: they multiply the
+pass time, so 365 ms/pass x 0.84 is still 15 tok/s. Order matters: residency first, then fusions,
+then the remaining per-layer syncs.
+
+## The one measured speedup that is available without any of that
+
+sigmaSd's `qwen4exp` Vulkan fusions (llama.cpp issue #34187) report **+16% decode on this model
+and this backend on RDNA3**, with identical perplexity. The four commits cherry-pick onto our
+base with zero conflicts. Applied to the fast configuration that is 81.7 -> ~95 tok/s at
+9,450 MiB; applied to a future sub-8,500 configuration it is the same multiplier.
+
+They do not fix the capacity wall. They are worth having in every branch, which is why they are
+being built first.
+
+## Roadmap, in order
+
+1. **Fusions** (in progress): build, verify the code gate and greedy output are identical,
+   measure. Pass = >=88 code tok/s on `-ncmoe 8`.
+2. **Explain the 12.9 / 13.7 collapse** with a phase profile rather than a hypothesis: is it
+   ~60 ms of per-layer sync, or an allocator demotion (#33498 on Windows/ReBAR can silently
+   place host-visible buffers in system memory)? Discriminator: `GGML_VK_SUBALLOCATION_BLOCK_SIZE`
+   and `GGML_VK_MAX_NODES_PER_SUBMIT` on the same config.
+3. **If the sync is confirmed: port the in-graph cache ops to Vulkan.** Highest value code work
+   on the board, and the only route to 80-100 at sub-8,500.
+4. Standing alternatives: a 2-bit KV type for the 10 QSA layers (frees ~1,030 MiB), or zero-copy
+   sparse KV (frees 1,374 MiB). Both are kernel projects and both are ranked below (3) because
+   they do not remove the per-layer round trip.
+
+## Honest status of the requirement
+
+| requirement | state |
+|---|---|
+| 250,000 context | met, 250,112 |
+| 7/8 code quality | met |
+| >50 tok/s | met at >=8,850 MiB (71.7-81.7) |
+| sub-8,500 MiB | met (7,462-8,450) but only at 12.9-13.7 tok/s |
+| sub-8,500 **and** 80-100 tok/s | **not met; requires the in-graph cache port** |
