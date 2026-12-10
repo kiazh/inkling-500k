@@ -299,3 +299,30 @@ Basalt-style frontend with this box's measured values: DECODE 63.8, PREFILL 86.3
 134 tokens in 1.55 s), 55% VRAM / 45% CPU-RAM experts, one slot, one GPU, 7/8 gate. Slots 2-4 say
 "not configured (-np 1)" rather than inventing occupants.
 ```
+
+## The row-batched IQ1_S kernel: correct, measured, no gain
+
+Written and committed as 7c501ffa in the llama-fuse worktree, behind GGML_IQ1S_1XN (default 0),
+with op tests green (1310/1310, both backends).
+
+    llama-bench -ngl 0, IQ1_S     pp512        tg32
+    baseline (OFF)                198.61       4.85
+    1xN multi-column (ON)         169.21       5.03     (-15% / +3.7%)
+
+    end to end, ncmoe 18, code:   baseline 63.8 (64.0/64.4/63.1)
+                                  1xN ON   64.5 (61.9/65.2/66.3)
+
+The CPU-only bench showed +3.7% on tg32, but end to end it is +1%, inside the +-1.3 run-to-run
+spread, and pp512 regresses 15%. The reason is the one the forced-tiling test already implied: at
+rows-per-expert multiplicity ~1.5 there is not enough duplicated unpacking to reclaim, and what
+little there is gets eaten by the extra register pressure and the pp path.
+
+Verdict: keep the code (it is correct and selectable) but leave it off. **63.8 tok/s at 7,663 MiB
+remains the honest ceiling for this card**, and the flag + kernel surface is now genuinely exhausted.
+
+### Process note
+
+The delegated run hung: its baseline server finished loading and then sat idle for 169 minutes
+(21 s of CPU in 169 min) waiting on a request that never came. The measurements above were taken
+after killing it. Lesson for any future delegation: a background agent must have a watchdog on its
+own server calls, or it can burn hours without producing a number.
