@@ -104,3 +104,50 @@ dwm 612, explorer 114, WindowsTerminal 80, Adrenalin 123-269. At 1,031 MiB of de
 and decode fell to 32 tok/s. So 70 tok/s is a **desktop** constraint (everything else under ~670 MiB),
 not a model constraint - and the launcher's adaptive context trades window, not speed, when it cannot
 get there.
+
+## Update: Bantam's patches applied, and 8,340 MiB measured
+
+Bantam's patch 04 (QSA gather) applied cleanly to this tree; patch 05 (keep recurrent state and
+indexer on GPU under -nkvo) needed a 3-way merge around the local MoE-dump edit, and both are now
+built into uild/llama-qwen4.
+
+With patch 05 the KV cache can live in host RAM without dragging the indexer and recurrent state
+with it. Measured at 250K, 208 experts, 	oken_embd on CPU, speculation off:
+
+| KV placement / type / gather | dedicated VRAM | decode @ temp 0.8 |
+|---|---:|---:|
+| GPU, q4_0 (the normal configuration) | 9,271 | 61-79 |
+| host, q4_0, gather off | **8,340** | 33.1-33.5 |
+| host, q4_0, gather on | 8,515 | 33.0-33.5 |
+| host, f16, gather off | 8,777 | 27.8-28.0 |
+| host, f16, gather on | 8,778 | 21.2-21.6 |
+
+So the 8,500 MiB ceiling **is** reachable at 250K - 8,340 MiB, 160 under target - but at 33 tok/s
+instead of 61-79.
+
+### Why 33 and not 50
+
+With KV on host, patch 04's own comment gives the reason: "the CUDA sparse path covers only the F16
+MMA kernel, quantized K and the CPU (KV in RAM, -nkvo) run dense". Dense is O(n_kv) per token, so
+every token pulls the selected attention cells for all 10 QSA layers out of host RAM.
+
+Measured cost: 31.0 ms/token against 12.7 ms GPU-resident = **18.3 ms of host KV traffic**. To reach
+50 tok/s (20 ms/token) that must fall to 7.3 ms, i.e. 2.5x faster. Measured attempts to get there:
+
+- f16 KV to enable the documented sparse path: **slower** (28.0 dense, 21.6 with gather), because
+  f16 doubles host traffic and the gather path on Vulkan is not the CUDA sparse MMA kernel.
+- gather on with q4_0: no change (33.0 vs 33.1) and +175 MiB for gather buffers.
+
+So on Vulkan the host-KV read is dense regardless of KV type or gather setting. Pinning the host KV
+and reading it zero-copy would be the fix - that is what Bantam's patch 01 does for CUDA
+(-ot x=CUDA_Host), and llama.cpp exposes no equivalent pinned-buffer placement for Vulkan.
+
+### The trade, stated once
+
+| | VRAM | decode | 250K | 7/8 |
+|---|---:|---:|:---:|:---:|
+| GPU KV (default) | 9,271 MiB | 61-79 | yes | yes |
+| host KV (low-VRAM) | **8,340 MiB** | 33 | yes | 6/8 in one gate run, palindrome flaky as usual |
+
+Both are real. They cannot be combined: under 8,500 MiB forces the KV out of VRAM, and out of VRAM
+forces dense host attention at 33 tok/s on this backend.
