@@ -154,3 +154,41 @@ Proven: the model loads with -ctk q2_0 -ctv q2_0 on the CPU backend (results/raw
 Code gate + 32K needle on the CPU backend with q2_0 KV and its variants (V-only q2, K-only q2)
 against a q4_0 control. Pass = >=7/8 and needle 3/3. If it passes, add Q2_0 to fa_kv_ok and measure
 ncmoe 14 + q2 at 250K. If it fails, the honest best is ~74.5 tok/s at ~8,050 MiB.
+
+## Final measurements: the collapse is CPU compute, not VRAM
+
+| config (fusions binary) | driver MiB | margin at load | code tok/s |
+|---|---:|---:|---:|
+| ncmoe 15 + draft-ub16 | 8,100 | 290 | 14.0 / 12.2 |
+| ncmoe 20 + draft-ub16 | 7,422 | 972 | 12.0 / 11.8 |
+| ncmoe 20 + draft-ub16 + `-lm mmap+mlock` | 7,422 | 972 | 12.6 / 11.5 |
+
+The 972 MiB margin at ncmoe 20 rules out spill. `mlock` changing nothing rules out paging from the
+mmap'd file. What remains is the CPU cost of the offloaded expert FFN: at ncmoe 20, 20 layers x 8
+experts x 0.697 MiB = 111 MiB of expert reads and IQ1_S dequantisation **per token position**, and
+speculation multiplies the positions (5 verify + up to 4 draft). 12 tok/s is ~83 ms/token, i.e. ~1.3
+GB/s effective, which is dequantisation-bound on this CPU, not bandwidth-bound.
+
+So the earlier "2.5 tok/s per offloaded layer" was an artefact of the one lucky ncmoe 12 run. The real
+curve is flat until roughly 12 layers and then falls to ~12 tok/s, because the CPU block becomes the
+critical path for **every token position**, including every drafted one.
+
+## What that means, stated plainly
+
+- 81.7 tok/s at 9,452 MiB and 71.7 at 8,911 MiB are real, reproducible **when they fit**: they need
+  free VRAM of about 9,450 and 9,000 respectively, i.e. a desktop of ~772 or ~1,224 MiB.
+- With today's desktop (dwm 1,319 + Discord 148 + Chrome 115 + shell/explorer/Radeon = 1,734 MiB,
+  free 8,397), **no configuration that fits runs faster than ~12 tok/s** at 250K.
+- Therefore sub-8,500 at 74-100 tok/s is **not achievable on this card with q4_0 KV and MTP**. The
+  q2_0 KV route that could have supplied the missing capacity was measured at 6/8 against q4_0's
+  7/8 on the code gate and was rejected.
+
+## The honest options, in order
+
+1. **Run the fast configuration when the desktop is small.** -Ctx 250000 at ncmoe 8 needs ~9,450
+   MiB free; closing the browser and heavy shells gets there. This is the only route to 80+ today.
+2. **Accept ~12 tok/s at 7,400 MiB** for a permanently usable desktop with 250K resident.
+3. **Make the engine genuinely cheaper**, in this order: a quality-preserving denser KV (q2_0 failed
+   the gate at 2.25 bpw; a mixed scheme that keeps keys at q4_0 and compresses only the indexer may
+   pass, worth ~189 MiB), or overlap the CPU expert block with the GPU so the 12 tok/s floor stops
+   being a serial sum (Ostinato/ik_llama #3060 pattern; the largest remaining win).
