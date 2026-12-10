@@ -215,7 +215,7 @@ $a += @('-n', "$MaxPredict")
 # Let us know 👋👋👋"), and min_p alone let long code answers collapse into repetition
 # ("AnyDict, AnyDict, AnyDict..."). repeat_penalty is the knob that prevents the collapse
 # without the weirdness, and it is what keeps extensive code generation coherent.
-$a += @('--min-p', '0.05', '--repeat-penalty', '1.05')
+$a += @('--temp', '0.2', '--top-k', '40', '--top-p', '0.95', '--min-p', '0.05', '--repeat-penalty', '1.05')
 if ($ReasoningEffort -ne '') {
     # effort=off CONFLICTS with the template's default enable_thinking=true and returns HTTP
     # 500 ("Conflicting thinking settings"), so the pair has to be sent together.
