@@ -275,3 +275,27 @@ by measurement, recorded so nobody retries it.
 With d4, the pass issues up to 9 applications of the same 18 layers' experts. If ggml-cpu's
 mul_mat_id re-dequantises the expert once per row, that is up to 9x redundant work on identical
 bytes, which is now the leading hypothesis for the remaining gap to 80-100.
+
+## Two more levers measured and rejected (Ember's forced-tiling and SMT hypotheses)
+
+| test | code tok/s | verdict |
+|---|---:|---|
+| GGML_CPU_TILED_MM_FORCE=1 (force the batched mul_mat_id path) | 44.5 / 40.6 / 43.3 | worse than 63.8 |
+| -t 16 (SMT siblings) | 59.5 / 56.8 / 59.8 | worse than -t 8 |
+
+Forced tiling loses because the per-expert repack costs more than the redundant dequantisation it
+saves at rows-per-expert multiplicity ~1.5. SMT loses because the shuffle/gather-heavy IQ1_S kernel
+contends on its sibling. Both were predicted as plausible wins and both lost, so the flag surface is
+now exhausted: **63.8 tok/s at 7,663 MiB is the flag-only ceiling.**
+
+The remaining lever is a row-batched IQ1_S vec_dot (multi-column, modchip-style) which would let one
+unpack serve all verify rows. Expected 75-90 tok/s by Ember's pricing, cost 0.5-2 days, gated by an
+llama-bench -ngl 0 CPU check (pass = +30% tg32 or pp512).
+
+## Showcase card
+
+`docs/img/showcase.gif` (violet, the default) and `docs/img/showcase-ember.gif` render the
+Basalt-style frontend with this box's measured values: DECODE 63.8, PREFILL 86.3 tok/s (measured,
+134 tokens in 1.55 s), 55% VRAM / 45% CPU-RAM experts, one slot, one GPU, 7/8 gate. Slots 2-4 say
+"not configured (-np 1)" rather than inventing occupants.
+```
