@@ -1,7 +1,0 @@
-alpha 0.0: doc LOO proxy mean 741.8 median 741.1 p95 814.5 token0 809.9 rank 118/128
-alpha 0.2: doc LOO proxy mean 209.5 median 209.3 p95 253.8 token0 214.2 rank 73/128
-alpha 0.4: doc LOO proxy mean 175.7 median 175.6 p95 222.0 token0 185.9 rank 85/128
-alpha 0.5: doc LOO proxy mean 169.0 median 169.4 p95 217.1 token0 182.2 rank 89/128
-alpha 0.6: doc LOO proxy mean 166.4 median 167.2 p95 216.2 token0 183.1 rank 93/128
-alpha 0.8: doc LOO proxy mean 173.6 median 174.7 p95 234.9 token0 200.6 rank 101/128
-alpha 1.0: doc LOO proxy mean 229.8 median 228.4 p95 329.6 token0 286.7 rank 109/128

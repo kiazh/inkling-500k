@@ -1,8 +1,0 @@
-
-=== wht 8x8 = 8 B uniform ===
-wht-8x8                  f=0.040 mean  8.254% p90  17.91% p99  33.71% worst  49.87% union  9.23%
-wht-8x8                  f=0.050 mean  7.272% p90  15.96% p99  30.56% worst  45.64% union 11.29%
-wht-8x8+tail             f=0.030 mean  5.806% p90  10.84% p99  21.33% worst  38.38% union  7.11%
-wht-8x8+tail             f=0.040 mean  4.878% p90   9.27% p99  18.94% worst  33.16% union  9.23%
-wht-8x8+tail             f=0.050 mean  4.198% p90   8.12% p99  16.82% worst  29.63% union 11.29%
-total 154.3s

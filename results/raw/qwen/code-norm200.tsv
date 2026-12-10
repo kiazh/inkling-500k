@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	44.82204873856845	59
+merge	PASS	ok	45.70586475496117	100
+palindrome	FAIL	lps("babad") in ("bab","aba") -> False, want True	46.02303947766	215
+balanced	PASS	ok	45.53843846015788	86
+lru	FAIL	c=LruCache(2); c.put(1,1); c.put(2,2); c.get(1); c.put(3,3); (c.get(2), c.get(3)) raised SyntaxError: invalid syntax (<string>, line 1)	46.18660171965095	154
+bsearch	PASS	ok	45.95622299145363	94
+flatten	PASS	ok	45.039543853358175	53
+roman	PASS	ok	46.525387499418436	160

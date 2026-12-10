@@ -1,8 +1,0 @@
-=== exact ===
-exact                    f=0.040 mean  6.422% p90  14.28% p99  30.69% worst  46.32% union  9.15%
-exact                    f=0.050 mean  5.637% p90  12.79% p99  28.22% worst  42.60% union 11.21%
-exact                    f=0.060 mean  5.023% p90  11.59% p99  25.98% worst  39.42% union 13.20%
-exact+tail               f=0.030 mean  3.753% p90   7.28% p99  13.93% worst  16.40% union  7.03%
-exact+tail               f=0.040 mean  3.079% p90   6.02% p99  11.58% worst  14.63% union  9.15%
-exact+tail               f=0.050 mean  2.604% p90   5.24% p99  10.28% worst  13.73% union 11.21%
-wrote 6 rows in 66s

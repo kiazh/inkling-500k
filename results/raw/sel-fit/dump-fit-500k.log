@@ -1,6 +1,0 @@
-2026-11-30T10:46:29.0093041-05:00 dump try 1 -> C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin
-2026-11-30T10:49:21.1476148-05:00   exit 0 in 172.1 s
-2026-11-30T10:49:21.1715612-05:00 DUMP_OK C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-k.bin 150.1 MB
-2026-12-03T09:19:04.0557035-05:00 dump try 1 -> C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-fit.bin
-2026-12-03T09:21:18.9813409-05:00   exit 0 in 134.9 s
-2026-12-03T09:21:18.9978773-05:00 DUMP_OK C:\Users\kiash\inkling-500k\results\raw\sel-fit\qdump-500k-fit.bin 151.6 MB

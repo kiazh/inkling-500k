@@ -1,0 +1,78 @@
+{
+  "off": {
+    "passed": 1,
+    "total": 3,
+    "sec": 52.3,
+    "tokens": 2512,
+    "rows": [
+      {
+        "id": "digits-7^777",
+        "ok": false,
+        "got": 2962,
+        "want": 2989,
+        "finish": "stop",
+        "tokens": 892,
+        "think_chars": 0,
+        "sec": 19.1
+      },
+      {
+        "id": "product",
+        "ok": true,
+        "got": 121932631112635269,
+        "want": 121932631112635269,
+        "finish": "stop",
+        "tokens": 870,
+        "think_chars": 0,
+        "sec": 17.6
+      },
+      {
+        "id": "div7-not11",
+        "ok": false,
+        "got": 64948529035,
+        "want": 64934935065,
+        "finish": "stop",
+        "tokens": 750,
+        "think_chars": 0,
+        "sec": 15.6
+      }
+    ]
+  },
+  "high": {
+    "passed": 1,
+    "total": 3,
+    "sec": 403.4,
+    "tokens": 19234,
+    "rows": [
+      {
+        "id": "digits-7^777",
+        "ok": false,
+        "got": null,
+        "want": 2989,
+        "finish": "length",
+        "tokens": 8192,
+        "think_chars": 27264,
+        "sec": 174.2
+      },
+      {
+        "id": "product",
+        "ok": false,
+        "got": null,
+        "want": 121932631112635269,
+        "finish": "length",
+        "tokens": 8192,
+        "think_chars": 11514,
+        "sec": 170.8
+      },
+      {
+        "id": "div7-not11",
+        "ok": true,
+        "got": 64934935065,
+        "want": 64934935065,
+        "finish": "stop",
+        "tokens": 2850,
+        "think_chars": 3021,
+        "sec": 58.4
+      }
+    ]
+  }
+}

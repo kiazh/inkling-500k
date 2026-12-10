@@ -1,4 +1,0 @@
-  gate blk.5.attn_k.weight       Q8_0 shape (1024, 2304) min -0.8328 max +0.4002 rms 0.02083
-model-K r32 type Q8_0        n= 3072 mean  45.712%  p90  82.448%  p99 101.449%  worst 115.553%  coef 16 B
-    margin gate: entropy 7.096->10.338 (+45.70%)  top10 0.2772->0.0485 (-82.49%)  maxp 0.15759->0.03104 (-80.30%)  top1-top2 0.12434->0.02661  MARGIN LOSS +78.60%
-done 92.7s

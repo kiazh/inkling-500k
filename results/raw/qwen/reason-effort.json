@@ -1,0 +1,274 @@
+{
+  "off": {
+    "passed": 4,
+    "total": 6,
+    "sec": 82.1,
+    "tokens": 3638,
+    "rows": [
+      {
+        "id": "digits-7^777",
+        "ok": false,
+        "got": 2962,
+        "want": 2989,
+        "finish": "stop",
+        "tokens": 892,
+        "think_chars": 0,
+        "sec": 19.2
+      },
+      {
+        "id": "product",
+        "ok": true,
+        "got": 121932631112635269,
+        "want": 121932631112635269,
+        "finish": "stop",
+        "tokens": 870,
+        "think_chars": 0,
+        "sec": 18.0
+      },
+      {
+        "id": "divisors",
+        "ok": true,
+        "got": 264,
+        "want": 264,
+        "finish": "stop",
+        "tokens": 282,
+        "think_chars": 0,
+        "sec": 6.3
+      },
+      {
+        "id": "crt",
+        "ok": true,
+        "got": 423,
+        "want": 423,
+        "finish": "stop",
+        "tokens": 706,
+        "think_chars": 0,
+        "sec": 15.1
+      },
+      {
+        "id": "div7-not11",
+        "ok": false,
+        "got": 64948529035,
+        "want": 64934935065,
+        "finish": "stop",
+        "tokens": 750,
+        "think_chars": 0,
+        "sec": 20.3
+      },
+      {
+        "id": "trailing-500!",
+        "ok": true,
+        "got": 124,
+        "want": 124,
+        "finish": "stop",
+        "tokens": 138,
+        "think_chars": 0,
+        "sec": 3.2
+      }
+    ]
+  },
+  "low": {
+    "passed": 3,
+    "total": 6,
+    "sec": 157.7,
+    "tokens": 7545,
+    "rows": [
+      {
+        "id": "digits-7^777",
+        "ok": false,
+        "got": null,
+        "want": 2989,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 6933,
+        "sec": 43.8
+      },
+      {
+        "id": "product",
+        "ok": false,
+        "got": null,
+        "want": 121932631112635269,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 2425,
+        "sec": 41.9
+      },
+      {
+        "id": "divisors",
+        "ok": true,
+        "got": 264,
+        "want": 264,
+        "finish": "stop",
+        "tokens": 129,
+        "think_chars": 53,
+        "sec": 3.1
+      },
+      {
+        "id": "crt",
+        "ok": true,
+        "got": 423,
+        "want": 423,
+        "finish": "stop",
+        "tokens": 938,
+        "think_chars": 761,
+        "sec": 19.6
+      },
+      {
+        "id": "div7-not11",
+        "ok": false,
+        "got": null,
+        "want": 64934935065,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 2852,
+        "sec": 42.1
+      },
+      {
+        "id": "trailing-500!",
+        "ok": true,
+        "got": 124,
+        "want": 124,
+        "finish": "stop",
+        "tokens": 334,
+        "think_chars": 337,
+        "sec": 7.2
+      }
+    ]
+  },
+  "high": {
+    "passed": 3,
+    "total": 6,
+    "sec": 160.2,
+    "tokens": 7706,
+    "rows": [
+      {
+        "id": "digits-7^777",
+        "ok": false,
+        "got": null,
+        "want": 2989,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 6058,
+        "sec": 43.1
+      },
+      {
+        "id": "product",
+        "ok": false,
+        "got": null,
+        "want": 121932631112635269,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 3000,
+        "sec": 42.1
+      },
+      {
+        "id": "divisors",
+        "ok": true,
+        "got": 264,
+        "want": 264,
+        "finish": "stop",
+        "tokens": 184,
+        "think_chars": 53,
+        "sec": 4.1
+      },
+      {
+        "id": "crt",
+        "ok": true,
+        "got": 423,
+        "want": 423,
+        "finish": "stop",
+        "tokens": 995,
+        "think_chars": 818,
+        "sec": 20.6
+      },
+      {
+        "id": "div7-not11",
+        "ok": false,
+        "got": null,
+        "want": 64934935065,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 2627,
+        "sec": 42.1
+      },
+      {
+        "id": "trailing-500!",
+        "ok": true,
+        "got": 124,
+        "want": 124,
+        "finish": "stop",
+        "tokens": 383,
+        "think_chars": 220,
+        "sec": 8.2
+      }
+    ]
+  },
+  "xhigh": {
+    "passed": 3,
+    "total": 6,
+    "sec": 157.6,
+    "tokens": 7580,
+    "rows": [
+      {
+        "id": "digits-7^777",
+        "ok": false,
+        "got": null,
+        "want": 2989,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 7199,
+        "sec": 43.4
+      },
+      {
+        "id": "product",
+        "ok": false,
+        "got": null,
+        "want": 121932631112635269,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 2595,
+        "sec": 41.9
+      },
+      {
+        "id": "divisors",
+        "ok": true,
+        "got": 264,
+        "want": 264,
+        "finish": "stop",
+        "tokens": 165,
+        "think_chars": 53,
+        "sec": 3.7
+      },
+      {
+        "id": "crt",
+        "ok": true,
+        "got": 423,
+        "want": 423,
+        "finish": "stop",
+        "tokens": 952,
+        "think_chars": 635,
+        "sec": 19.7
+      },
+      {
+        "id": "div7-not11",
+        "ok": false,
+        "got": 493,
+        "want": 64934935065,
+        "finish": "length",
+        "tokens": 2048,
+        "think_chars": 2397,
+        "sec": 42.0
+      },
+      {
+        "id": "trailing-500!",
+        "ok": true,
+        "got": 124,
+        "want": 124,
+        "finish": "stop",
+        "tokens": 319,
+        "think_chars": 202,
+        "sec": 6.8
+      }
+    ]
+  }
+}

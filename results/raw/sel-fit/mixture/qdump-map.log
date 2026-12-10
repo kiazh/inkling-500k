@@ -1,9 +1,0 @@
-parsed 6551 rows, dump 6549; trimming 2
-token 1500: (1500, 5, 'answer', 313)
-token 3000: (3000, 10, 'answer', 294)
-token 4000: (4000, 13, 'answer', 237)
-question rows 670 (10.2%), answer rows 5879
-first/last question rows [0, 1, 2, 3, 4] [6226, 6227, 6228, 6229, 6230]
-q1: rows 0..356 (q 37, a 320)
-q2: rows 357..447 (q 37, a 54)
-q20: rows 6192..6548 (q 39, a 318)

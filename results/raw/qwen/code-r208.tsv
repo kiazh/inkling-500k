@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	44.555223200247454	53
+merge	PASS	ok	46.22152998866873	166
+palindrome	FAIL	lps("babad") in ("bab","aba") raised UnboundLocalError: cannot access local variable 'max_len' where it is not associated with a value	46.28883411340062	700
+balanced	FAIL	is_balanced("([]{})") -> False, want True	46.0250671347045	700
+lru	FAIL	c=LruCache(2); c.put(1,1); c.put(2,2); c.get(1); c.put(3,3); (c.get(2), c.get(3)) raised SyntaxError: invalid syntax (<string>, line 1)	46.59435587035891	700
+bsearch	PASS	ok	45.611935613603144	94
+flatten	PASS	ok	44.65820127929798	113
+roman	FAIL	to_roman(1994) -> 'MDCCCCLXXXXIIII', want 'MCMXCIV'	46.0830827949732	176

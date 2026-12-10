@@ -1,5 +1,0 @@
-held-out whitening (fit even), eval odd queries
-ho-opq8x8                f=0.040 mean  7.768% p90  16.80% p99  34.06% worst  48.50% union  9.04%
-ho-opq8x8                f=0.050 mean  6.859% p90  15.36% p99  30.06% worst  44.94% union 11.05%
-ho-opq8x8+tail           f=0.040 mean  4.275% p90   8.11% p99  16.17% worst  27.13% union  9.04%
-ho-opq8x8+tail           f=0.050 mean  3.673% p90   7.10% p99  14.30% worst  21.00% union 11.05%

@@ -48,3 +48,8 @@ target*/
 
 .secrets/
 
+results/raw/**/*.npy
+results/raw/**/*.f32
+results/raw/sel-fit/
+results/raw/qwen/moe_dump*
+rust-engine/target/

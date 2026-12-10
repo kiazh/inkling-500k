@@ -1,9 +1,0 @@
-loaded 3.0s
-whiten 3.1s
-whiten K 3.7s
-pq88w fit+encode 54.3s
-pq88w all                  f=0.10 mean  9.969% p90  20.10% p99  38.35% worst  93.64% union 26.91%
-pq88w+tail all             f=0.05 mean 12.108% p90  25.50% p99  54.11% worst 109.47% union 14.15%
-pq88w+tail held            f=0.05 mean 17.280% p90  32.49% p99  63.31% worst 109.47% union 14.09%
-pq88w+tail held            f=0.10 mean 11.579% p90  21.86% p99  50.11% worst  93.64% union 26.76%
-total 563.8s
