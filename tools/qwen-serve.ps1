@@ -228,6 +228,22 @@ if ($expertsOnCpu) {
     Write-Host "experts: $NcmoeResolved layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
 } else {
     if ($Frugal) {
+        # Auto-size the offload to the VRAM that is actually free. A 250K all-GPU engine is 9,452
+        # MiB of driver footprint and each whole layer moved to host RAM frees ~135 MiB, both
+        # measured. Leave 700 MiB: ~600 MiB is allocated but not reported by the driver counter,
+        # plus room for the desktop to grow mid-session. A fixed layer count is what produced the
+        # 8,100 MiB arm that still spilled and read 14 tok/s.
+        if ($Ncmoe -le 0) {
+            $cc = Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -ErrorAction SilentlyContinue
+            if ($cc) {
+                $freeNow = [int](10224 - ($cc.CounterSamples | Measure-Object CookedValue -Sum).Sum / 1MB)
+                if ($freeNow -gt 0) {
+                    $n = [int][math]::Floor((9452 - ($freeNow - 700)) / 135) + 8
+                    $NcmoeResolved = [Math]::Max(8, [Math]::Min(30, $n))
+                    Write-Host "offload: $freeNow MiB free -> $NcmoeResolved layers in host RAM (auto-sized)"
+                }
+            }
+        }
         $a += @('-ncmoe', "$NcmoeResolved")
         # The draft context sizes its KV from the target window, and without these flags it defaults
         # to f16: measured 610 MiB at 250K versus 171 MiB at q4_0, i.e. 439 MiB wasted.
