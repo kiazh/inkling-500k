@@ -244,6 +244,9 @@ if ($expertsOnCpu) {
                 }
             }
         }
+        # Bit-exact 1xN IQ1_S kernel (llama-fuse b7c501ffa): 0 ULP vs stock, 1310/1310 op tests,
+        # and paired A/B at 250K measured +3.1%/+4.0% with it on (15 of 16 tasks faster).
+        $env:GGML_IQ1S_1XN = '1'
         $a += @('-ncmoe', "$NcmoeResolved")
         # The draft context sizes its KV from the target window, and without these flags it defaults
         # to f16: measured 610 MiB at 250K versus 171 MiB at q4_0, i.e. 439 MiB wasted.
@@ -302,6 +305,7 @@ Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
 Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+
 
 
 

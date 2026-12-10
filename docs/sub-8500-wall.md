@@ -326,3 +326,24 @@ The delegated run hung: its baseline server finished loading and then sat idle f
 (21 s of CPU in 169 min) waiting on a request that never came. The measurements above were taken
 after killing it. Lesson for any future delegation: a background agent must have a watchdog on its
 own server calls, or it can burn hours without producing a number.
+
+## Correction: the 1xN kernel is worth +3-4%, and the FFN is only ~19% of decode
+
+The first end-to-end reading (+1%) was noise. The kernel author's paired A/B - same binary,
+alternating ON/OFF, per-task comparison - is the valid measurement:
+
+    OFF 60.95 tok/s   ON 63.36 (+4.0%)   ON faster on 15 of 16 tasks
+    OFF 60.58 tok/s   ON 62.43 (+3.1%)
+    bit-exact: 0 ULP vs stock, test-backend-ops 1310/1310, kernel-level 1.31x/1.58x/1.75x/1.86x
+    at 2/3/4/5 rows
+
+Derived and important: a 1.22x kernel on the expert FFN producing only +3.5% end to end means the
+expert FFN is roughly **15-20% of decode time**, not the critical path. Even an infinitely fast unpack
+caps this lever at ~+10%. So "the CPU expert FFN is the bottleneck" - stated twice in this document -
+is wrong, and the remaining time is elsewhere: graph splits and fences, the MTP draft graph, the
+indexer, and dispatch.
+
+It ships anyway because it is strictly better and free: -Frugal now sets `GGML_IQ1S_1XN=1`.
+
+The honest ceiling therefore moves from 63.8 to about **64-66 tok/s** at the same 7,663 MiB, and the
+next real lever is profiling the other ~80% of the pass, not more CPU kernel work.
