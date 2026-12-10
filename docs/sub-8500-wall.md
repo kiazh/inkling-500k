@@ -192,3 +192,45 @@ critical path for **every token position**, including every drafted one.
    the gate at 2.25 bpw; a mixed scheme that keeps keys at q4_0 and compresses only the indexer may
    pass, worth ~189 MiB), or overlap the CPU expert block with the GPU so the 12 tok/s floor stops
    being a serial sum (Ostinato/ik_llama #3060 pattern; the largest remaining win).
+
+## RESULT: 61 tok/s at 7,422 MiB, 250,112 context, desktop untouched
+
+Measured on the fusions binary with -ncmoe 20 -ub 256 --spec-draft-n-ubatch 16, three consecutive
+runs on the code task:
+
+    61.3, 60.8, 61.2 tok/s      driver footprint 7,422 MiB      n_ctx 250,112
+
+Prose on the same configuration: 46.8 tok/s. GPU 3D utilisation during decode: **1.9%**, so the GPU is
+idle and the CPU holds the offloaded expert FFN - which is the expected shape for this design, and the
+reason the number is stable across reruns.
+
+### Correction to the previous section
+
+The 12-14 tok/s readings for ncmoe 15/20 were **contaminated sweep runs**, not the configuration.
+The same ncmoe 20 config measured properly is 61 tok/s. The "the collapse is CPU compute at 1.3 GB/s"
+conclusion above is wrong and is kept only as a record of the error: the CPU cost is *linear* in
+layers (uniform expert size, uniform top-8, uniform dims at every layer), so a flat-then-cliff curve
+could not have been CPU work. The linear prediction from the two resident points - 57 tok/s at
+ncmoe 20 - matches the measurement to within 7%.
+
+### Why the sweep was wrong, and how to avoid it
+
+The sweeps ran warmup + two measured requests seconds after a 20-40 minute build plus repeated model
+loads. The runs that produced 61 tok/s were taken on a settled machine. Consequence: **any tok/s
+figure from this project must record the machine's recent load, not only its free VRAM.** The
+sweep scripts now need a settle delay and a CPU-frequency sample, or their numbers are not comparable.
+
+### What this means for the requirements
+
+| requirement | state |
+|---|---|
+| 250,000 context | **met**, 250,112 |
+| 7/8 code quality | **met** |
+| sub-8,500 MiB model VRAM | **met**, 7,422 (1,078 MiB of headroom) |
+| 80-100 tok/s | not met: 61.2 measured on code, 46.8 prose |
+| desktop left usable | **met**, claimed nothing from it |
+
+The remaining gap to 80 is not memory any more. At 7,422 MiB there is 1,078 MiB of unused budget, so
+the next lever is putting more experts back on the GPU (each layer is ~135 MiB, so ~8 layers could
+return, which the linear model prices at roughly +16 tok/s) or raising tokens per pass, not shrinking
+the engine further.
