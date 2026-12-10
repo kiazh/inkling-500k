@@ -171,3 +171,38 @@ this build has no --mtp-window (Basalt's flag that limits MTP attention to the l
 the draft context allocates for the full 262,144 cells. The alternatives each cost more than they
 save - moving the indexer to host reintroduces the full indexer scan (3.9 tok/s measured), and
 dropping 12 experts reaches 8,467 MiB but measures 6/8.
+
+## The window/speed cliff, swept (208 experts, MTP d4, q4_0 KV in VRAM)
+
+Desktop state during the sweep: 9,394 MiB free at start, dwm 660 MiB, Octerminal 58. Temperature 0.8,
+three runs after one warm-up.
+
+| ctx | median tok/s | range |
+|---:|---:|---|
+| 163,840 | **73.5** | 61.4-73.5 |
+| 192,512 | 66.1 | 60.3-66.1 |
+| 212,992 | 63.7 | 60.4-63.7 |
+| 229,376 | **40.3** | 32.9-40.3 |
+| 250,000 | 39.5 | 33.6-39.5 |
+
+The cliff is between 212,992 and 229,376 tokens, i.e. between 1,463 and 1,576 MiB of KV. Above it
+decode halves and stays halved. Below it, 60-73.5 tok/s.
+
+At 172,032 (what the launcher's adaptation selected for 9,162 MiB free): prose 55.4-74.7, and **code
+at temperature 0.2 measures 100 tok/s**, because a code answer re-emits supplied text and drafts are
+accepted almost every time.
+
+### Why 250K and 70 are mutually exclusive at this desktop state
+
+The cliff is not fixed - it moves with free VRAM. Earlier, with ~9,550 MiB free (Adrenalin and the
+wallpaper engine closed, fewer windows), the same 250,000 configuration measured 61-79 tok/s. Today
+dwm holds 660 MiB and the cliff sits at ~220K. The difference between those two states is ~160 MiB.
+
+So the statement is conditional and measured: 250K at 70 tok/s requires ~160 MiB more free VRAM than
+the current desktop leaves. Nothing in the model, the KV type, the ubatch or the speculation settings
+moves it - each was swept.
+
+Also measured and rejected during this sweep: 	oken_embd=CPU costs speed rather than buying budget
+(250K: 32.3 with vs 35.7 without, both in the slow regime), and the dedicated-VRAM counter does not
+predict speed - the 192K configuration used MORE measured VRAM (9,654) than the 250K one (9,280) and
+ran twice as fast.
