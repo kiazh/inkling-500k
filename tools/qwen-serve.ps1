@@ -44,7 +44,8 @@ param(
     [switch]$Verbose,
     [string]$Bind = '127.0.0.1',
     [string]$ApiKey = '',
-    [switch]$NoAdaptCtx = $false
+    [switch]$NoAdaptCtx = $false,
+    [switch]$LowVram = $false
 )
 $ErrorActionPreference = 'Stop'
 $root = 'C:\Users\kiash\inkling-500k'
@@ -126,6 +127,24 @@ $env:GGML_VK_DISABLE_HOST_VISIBLE_VMEM = '1'
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
     '-ub', "$Ub", '-b', "$Batch", '--host', $Bind, '--port', "$Port", '-c', "$Ctx")
+
+# Low-VRAM profile: move the KV cache into host RAM so the experts keep the card. Requires the
+# Bantam patch that leaves the indexer and recurrent state on the GPU, otherwise the indexer scan
+# runs from host and decode collapses (measured 3.9 tok/s without the patch).
+# Measured at 250K: 9,271 MiB with KV in VRAM and 61-79 tok/s, versus 8,340 MiB with KV on host and
+# 33 tok/s. The gather path is disabled because on Vulkan it runs dense either way and only costs
+# VRAM for its buffers.
+if ($LowVram) {
+    $a = $a -replace 'per_layer_token_embd=CPU', 'per_layer_token_embd=CPU,token_embd=CPU'
+    $a += @('-nkvo')
+    $env:LLAMA_NKVO_KEEP_GPU = 'rs,idx'
+    $env:LLAMA_QSA_GATHER   = '0'
+    $a = $a -replace '--spec-type', '--spec-type'
+    Write-Host 'vram  : low-VRAM profile - KV in host RAM, token_embd on CPU (expect ~33 tok/s at 250K)'
+} else {
+    Remove-Item Env:LLAMA_NKVO_KEEP_GPU -ErrorAction SilentlyContinue
+    Remove-Item Env:LLAMA_QSA_GATHER -ErrorAction SilentlyContinue
+}
 
 # llama-server has no authentication. Since this box's Tailscale address is reachable from any
 # device on the tailnet, require a shared secret whenever the bind address is not loopback;
