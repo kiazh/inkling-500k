@@ -55,8 +55,8 @@ param(
     # Max: moe-cache 4000 profile (measured 8,415 MiB, 92.5 tok/s code). For hosting: bind it to a
     # LAN/Tailscale address with -Bind/-ApiKey and drive it from another machine.
     [switch]$Max = $false,
-    # Lite: whole-layer offload profile under 7,500 MiB (measured 7,422 MiB, 61.2 tok/s code).
-    # Topic-independent speed, for when this desktop (e.g. Steam Remote) needs the VRAM.
+    # Lite: moe-cache profile under 7,500 MiB (measured 7,492 MiB, 69.8 tok/s code, 49.4 prose).
+    # For when this desktop (e.g. Steam Remote) needs the VRAM.
     [switch]$Lite = $false,
     # Test knob only: the Vulkan build reads GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM (note VIDMEM).
     # This launcher previously set a misspelled name, so host-visible was enabled in every
@@ -139,8 +139,8 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
                 $cacheForFixed = if ($Max) { 4000 } else { $MoeCacheMib }
                 $fixed = 6282 + ($cacheForFixed - 3584)
             } elseif ($Lite) {
-                # ncmoe 20 profile: measured footprint 7,422 MiB at 250K, non-KV part 7,422 - 1,717
-                $fixed = 5705
+                # moe-cache 3080 profile: measured footprint 7,492 MiB at 250K, non-KV 7,492 - 1,717
+                $fixed = 5775
             }
             $kvPerTok = 1717.39 / 250000
             $maxCtx = [int][math]::Floor((($free - $fixed) / $kvPerTok) / 4096) * 4096
@@ -267,15 +267,16 @@ if ($expertsOnCpu) {
             Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (frugal: measured 7,999 MiB, 84.5 tok/s code at 250K)"
         }
     } elseif ($Lite) {
-        # Whole-layer offload: topic-independent speed (no cache hit-rate dependence), which is
-        # what real varied chat needs. Measured at 250,112 ctx: 7,422 MiB, 61.2 tok/s code.
+        # Same moe-cache shape as Frugal with a 3,080 MiB cache: measured 7,492 MiB at 250,112 ctx,
+        # 69.8 tok/s on code and 49.4 on prose, both while ~1,800 MiB overcommitted by Steam Remote.
         $env:GGML_IQ1S_1XN = '1'
         $env:GGML_VK_FORCE_STREAM_K = '1'
         if ($CtxCheckpoints -eq 4) { $CtxCheckpoints = 0 }
         if ($SpecDraftMax -eq 4) { $SpecDraftMax = 6 }
-        $a += @('-ncmoe', '20', '--no-warmup')
+        $a += @('-ot', 'blk\.40\.ffn_(gate|up|down)_exps=Vulkan0',
+            '--cpu-moe', '--moe-cache-mib', '3080', '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
         if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', '16') }
-        Write-Host "experts: 20 layers in host RAM (lite: measured 7,422 MiB, 61.2 tok/s code at 250K, consistent across topics)"
+        Write-Host "experts: moe-cache 3080 MiB, pinned host experts, share 0, draft layer on GPU (lite: measured 7,492 MiB, 69.8 tok/s code at 250K)"
     } else {
         Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
     }
