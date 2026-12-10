@@ -52,6 +52,9 @@ param(
     # already holds ~1 GiB. Measured at 250K: ~135 MiB saved and ~2.5 tok/s of code throughput lost
     # per layer, with the KV and the speculation still on the GPU.
     [switch]$Frugal = $false,
+    # Max: moe-cache 4000 profile (measured 8,415 MiB, 92.5 tok/s code). For hosting: bind it to a
+    # LAN/Tailscale address with -Bind/-ApiKey and drive it from another machine.
+    [switch]$Max = $false,
     # Test knob only: the Vulkan build reads GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM (note VIDMEM).
     # This launcher previously set a misspelled name, so host-visible was enabled in every
     # measured run; leaving it unset reproduces those numbers.
@@ -80,9 +83,11 @@ if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models
 
 $isPruned = $Model -match 'pruned'
 
+if ($Frugal -and $Max) { throw "pass only one of -Frugal (7,999 MiB, desktop-friendly) or -Max (8,415 MiB, fastest)" }
+
 # Frugal no longer pins -ub 128: -ub 128 was previously believed to cost nothing, but at 250K with
 # speculation it coincides with much slower decode, so the default ubatch is kept.
-if ($Frugal) { $Ub = 256 }
+if ($Frugal -or $Max) { $Ub = 256 }
 
 # profile default for the offloaded-layer count: 8 for the IQ2-era expert-cache path, 14 for -Frugal
 $NcmoeResolved = if ($Ncmoe -gt 0) { $Ncmoe } elseif ($Frugal) { 15 } else { 8 }
@@ -124,10 +129,11 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
             $free = [int](10224 - $used)
             $fixed = 7215 + 276 + 63 + 200
             if ($SpecType -ne 'none') { $fixed += 226 }
-            if ($Frugal) {
+            if ($Frugal -or $Max) {
                 # moe-cache profile: measured footprint 7,999 MiB at 250K with a 3,584 MiB cache,
                 # so the non-KV part is 7,999 - 1,717 = 6,282 MiB plus any cache size change.
-                $fixed = 6282 + ($MoeCacheMib - 3584)
+                $cacheForFixed = if ($Max) { 4000 } else { $MoeCacheMib }
+                $fixed = 6282 + ($cacheForFixed - 3584)
             }
             $kvPerTok = 1717.39 / 250000
             $maxCtx = [int][math]::Floor((($free - $fixed) / $kvPerTok) / 4096) * 4096
@@ -230,23 +236,29 @@ if ($expertsOnCpu) {
     }
     Write-Host "experts: $NcmoeResolved layers in CPU RAM, rest VRAM, cache ${MoeCacheMib} MiB (expect ~15.6 tok/s @250K)"
 } else {
-    if ($Frugal) {
+    if ($Frugal -or $Max) {
         # Moe-cache profile (measured): pinned host experts + a hot-expert GPU cache, CPU share 0,
         # so every expert is computed on the GPU and misses are uploaded from pinned RAM. The draft
         # layer's experts stay on the GPU (without this the draft steps run MoE on the CPU).
-        # Measured at 250,112 ctx: 7,999 MiB and 84.5 tok/s on code (cache 3,584, stream-K, 1xN).
+        # Measured at 250,112 ctx: 7,999 MiB and 84.5 tok/s on code (cache 3,584, stream-K, 1xN);
+        # cache 4,000 with the same flags measured 8,415 MiB and 92.5 tok/s.
         # Bit-exact 1xN IQ1_S kernel: 0 ULP vs stock, paired A/B +3.1%/+4.0%.
         $env:GGML_IQ1S_1XN = '1'
         $env:GGML_VK_FORCE_STREAM_K = '1'
-        # measured: the default 4 checkpoints cost ~238 MiB of VRAM; Frugal is VRAM-first
+        # measured: the default 4 checkpoints and warmup together cost ~238 MiB of VRAM
         if ($CtxCheckpoints -eq 4) { $CtxCheckpoints = 0 }
         if ($SpecDraftMax -eq 4) { $SpecDraftMax = 6 }
+        $cacheSize = if ($Max) { 4000 } else { $MoeCacheMib }
         $a += @('-ot', 'blk\.40\.ffn_(gate|up|down)_exps=Vulkan0',
-            '--cpu-moe', '--moe-cache-mib', "$MoeCacheMib", '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
+            '--cpu-moe', '--moe-cache-mib', "$cacheSize", '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
         # The draft context sizes its KV from the target window, and without these flags it defaults
         # to f16: measured 610 MiB at 250K versus 171 MiB at q4_0, i.e. 439 MiB wasted.
         if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', '16') }
-        Write-Host "experts: moe-cache ${MoeCacheMib} MiB, pinned host experts, share 0, draft layer on GPU (frugal: measured 7,999 MiB, 84.5 tok/s code at 250K)"
+        if ($Max) {
+            Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (max: measured 8,415 MiB, 92.5 tok/s code at 250K)"
+        } else {
+            Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (frugal: measured 7,999 MiB, 84.5 tok/s code at 250K)"
+        }
     } else {
         Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
     }
