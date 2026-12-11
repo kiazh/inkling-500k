@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	53.783093694707105	60
+merge	PASS	ok	85.56256957360456	100
+palindrome	FAIL	lps("a") -> '', want 'a'	53.916752534087365	226
+balanced	PASS	ok	58.37986459637856	94
+lru	FAIL	c=LruCache(2); c.put(1,1); c.put(2,2); c.get(1); c.put(3,3); (c.get(2), c.get(3)) -> (2, 3), want (None, 3)	83.60928714203848	227
+bsearch	PASS	ok	91.80633404475017	94
+flatten	PASS	ok	82.1106219563803	53
+roman	PASS	ok	78.15342983653721	225
