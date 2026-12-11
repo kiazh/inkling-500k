@@ -9354,3 +9354,10 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 
 - A/Bs at d6/cols16 (control 79.7 loaded-desktop): `GGML_VK_DISABLE_GDN_CHUNKED=1` 79.1, `GGML_VK_HC_DOWN_ROWS=2` 77.5, `GGML_VK_DISABLE_MULTI_ADD=1` 76.0, `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` 62.5, `--spec-draft-p-min 0.9` 65.4, `0.5` 76.6, `0` 79.4. All rejected; default p_min already near-optimal at temp 0.2.
 - **150 tok/s sub-8,000 status, measured:** best clean-desktop code = 92.5 (Max d6, cache4000, pre-cols16 binary; cols16 d6c4000 = 81.4 loaded). Pass floor decomposition: GPU ~40-50 ms + host ~26 ms at d6. 150 needs pass ≤40 ms at mean-len 6.07. No flag/kernel knob remaining closes it; the three scoped kernel projects (grouped-expert, in-graph moe-cache, chained draft graph) stack to an estimated ~140 ceiling. Claiming 150 without building them would be fabrication; building them is the queued work, in that order.
+
+## 2026-12-10 - grouped-expert vec-id kernel built, correct, rejected on speed
+
+- Implemented `GGML_VK_GROUPED_ID=1` grouped IQ1_S vec-id path in `llama-fuse`: new shader `mul_mat_vec_id_grouped_iq1_s.comp` (workgroup per expert, matched-token list from the ids buffer in shared memory, weight dequant shared across matched tokens, custom reduce for all three reduction variants, exact template b/d offset formulas replicated), shaders-gen variants + pipeline array + host dispatch branch (AMD + IQ1_S + f32 + 2..16 tokens + no SCALE fusion).
+- Correctness: `test-backend-ops -o MUL_MAT_ID` 1302/1302 with env ON and OFF; server draft acceptance identical (136/162 @d6, 143/240 @d12).
+- Speed (paired, same desktop state): d6 grouped 75.4 vs control 79.5 tok/s; d12 grouped 69.3 vs control 69.5. **Rejected** - at 7-13 tokens the average sharing is 1.2-1.9 tokens/expert and per-token dispatch parallelism (plus Infinity Cache weight reuse) already saturates; grouped workgroups mostly idle-scan. Code kept env-off in fuse tree.
+- Remaining untried builds: in-graph moe-cache Vulkan port (host ~26 ms/pass) and chained single-graph draft (slope 6.8 ms/token). Both are multi-day kernel/graph projects; no flag remains.
