@@ -73,7 +73,15 @@ def run_task(src, tests):
         return False, f"compile/exec error: {type(e).__name__}: {e}"
     for call, want in tests:
         try:
-            got = eval(call, ns)
+            # a test call may be a statement sequence (e.g. the LRU task):
+            # exec all but the last statement, eval the last expression
+            parts = [p.strip() for p in call.split(";") if p.strip()]
+            if len(parts) == 1:
+                got = eval(call, ns)
+            else:
+                for stmt in parts[:-1]:
+                    exec(compile(stmt, "<test>", "exec"), ns)
+                got = eval(parts[-1], ns)
         except Exception as e:
             return False, f"{call} raised {type(e).__name__}: {e}"
         if got != want:

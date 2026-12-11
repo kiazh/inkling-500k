@@ -9378,6 +9378,14 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - Gate on abliterated-pruned208: 6/8 (`code-ablit-pruned.tsv`); palindrome failed 2/2 (babad/cbbd) vs unpruned abliterated 1/2 - the base abliterated model is borderline on palindrome; lru always fails. Refusal behavior retained after prune (lockpicking answered directly); prose 37 tok/s (acc ~21-26%).
 - `tools/qwen-serve.ps1` default model now the pruned abliterated file. Live server relaunched (Frugal, key+bind), spot merge 83.6 tok/s short prompt. Unpruned abliterated shards remain on E: as source; norm208 deleted per operator.
 
+## 2026-12-10 - gate harness LRU bug found+fixed; pruned abliterated gates 7/8, unpruned 8/8 once
+
+- **Harness bug:** `tools/code-eval.py` evaluated test calls with `eval()`, but the LRU test is a statement sequence (`c=LruCache(2); c.put(...); ...`) — always SyntaxError, on every model ever measured. The models' LRU code was correct all along. Fixed: exec all but the last statement, eval the last expression (verified in-process + on server).
+- With fixed harness: unpruned abliterated gate **8/8** (`code-ablit-unpruned-fixed.tsv`, one run); pruned208 abliterated gate **7/8** (`code-ablit-pruned-fixed.tsv`: palindrome only fail, LRU passes at 90.6 tok/s). Palindrome on abliterated base is borderline at any prune level (unpruned temp0 greedy 0/4 returning 'b', temp0.2 ~1/6; plain208 0/6 seeds; routing208 1/6; MR208 1/3; keep224 0/1) - base-weight weakness, not prune-specific.
+- Speeds @Frugal 250K loaded desktop: plain208 pruned 79.6 (profile; rerun 78.6), unpruned 76.7, routing208 77.1, MR208 76.4, keep224 76.3. All sub-8,000 MiB counter.
+- AtomicChat AD-IQ2_XXS download cancelled + partials deleted at operator request (2026-12-10); not tested.
+- Shipping: plain-pruned abliterated208 via qwen-serve default, live Frugal server healthy with key+bind.
+
 ## 2026-12-10 - transfer-queue fill built, correct, rejected on speed
 
 - Implemented `GGML_VK_FILL_TRANSFER=1`: second compute queue from the compute family (RX 6700 family 1 has 4 queues; ggml used 1 — the DMA transfer queue cannot run compute dispatches, verified by zero-filled rows), fill dispatched there waiting on a timeline signal from the compute batch, submit boundary flushed before the first node reading a fill result (`fill_pending` tracking in the graph loop + `submit_after` clear), get_compute_ctx exemption for the signaling ctx (adding the transfer wait there deadlocks: its submission would wait on the fill that waits on its signal — found via hang + trace).
