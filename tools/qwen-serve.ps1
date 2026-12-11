@@ -70,19 +70,14 @@ $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
 if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # One model, one config (measured on this box, see README):
-    #   pruned152 @ 409600 -> 53.3 tok/s, 8/10
-    # Early versions used pruned208 at 262144 (53.1 tok/s, 9/10); that model was removed
-    # deliberately to keep a single shipping configuration.
-    $candidates = @(
-        'Qwen4-35B-A3B-IQ1S-norm208.gguf'
-    )
-    foreach ($c in $candidates) {
-        $p = Join-Path $root "models\qwen4\$c"
-        if (Test-Path $p) { $Model = $p; break }
-    }
+    # Default model: abliterated UD-IQ1_S pruned to 208 experts (router-norm,
+    # tools/prune-experts.py on the huihui-ai shards, 2026-12-10).
+    # Measured @Frugal 250K loaded desktop: 79.6 tok/s code (90 clean-desktop,
+    # same as the removed norm208); unpruned measured 76.7. Gate 7/8 (see log).
+    $p = 'E:\models-ablit\Qwen4-35B-A3B-Abliterated-IQ1S-norm208.gguf'
+    if (Test-Path $p) { $Model = $p }
 }
-if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found in models\qwen4" }
+if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found (default E:\models-ablit UD-IQ1_S shard 1)" }
 
 $isPruned = $Model -match 'pruned'
 
