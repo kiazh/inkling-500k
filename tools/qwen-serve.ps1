@@ -32,6 +32,10 @@ param(
     [string]$CtV = '',
     [int]$Threads = 8,
     [int]$MoeCacheMib = 3584,
+    # Optional LoRA adapter, applied at full strength via --lora (e.g. SC117 P3
+    # abliteration on the stock UD-IQ1_S default). --lora-scaled is avoided:
+    # its FNAME:SCALE parser breaks on Windows drive-letter paths.
+    [string]$Lora = '',
     # 0 = profile default: 8 layers for the IQ2-era cache path, 15 for -Frugal (the measured
     # sub-8,500 point at 250K with -ub 256)
     [int]$Ncmoe = 0,
@@ -77,14 +81,18 @@ $emitCheckpoints = $true
 if (-not $ConfigOnly -and -not (Test-Path -LiteralPath $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # Default model: abliterated UD-IQ1_S unpruned (huihui-ai shards).
-    # Measured @Frugal 250K: 76.7 tok/s code, gate 8/8 once with fixed harness
-    # (palindrome borderline in base weights). Pruned-208 variant measured
-    # 79.6 tok/s but gate 7/8; removed 2026-12-11 per operator (single model).
-    $p = 'E:\models-ablit\unsloth\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
+    # Default model (2026-12-11): STOCK Unsloth UD-IQ1_S + SC117 P3 rank-2
+    # abliteration LoRA at runtime. Head-to-head vs former huihui default
+    # (same shard sizes/types): palindrome greedy 4/4 (huihui 0/4), temp0.2
+    # 4/6 (huihui ~1/6), gate 7/8+8/8 (huihui 8/8 once), gate-mean 77.0 vs
+    # 79.5 tok/s, sustained from-scratch 65.8 vs 59-61. Surgical L8-33
+    # benign-preserving edit vs huihui crude L3-31. See docs/autonomous-log.md.
+    $p = 'E:\models-ablit\stock\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
     $Model = $p
+    if ($Lora -eq '') { $Lora = 'E:\models-ablit\stock\Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf' }
 }
-if (-not $ConfigOnly -and (-not $Model -or -not (Test-Path -LiteralPath $Model))) { throw "no model found (default E:\models-ablit UD-IQ1_S shard 1)" }
+if (-not $ConfigOnly -and (-not $Model -or -not (Test-Path -LiteralPath $Model))) { throw "no model found (default E:\models-ablit\stock UD-IQ1_S shard 1)" }
+if (-not $ConfigOnly -and $Lora -ne '' -and -not (Test-Path -LiteralPath $Lora)) { throw "no LoRA adapter found at $Lora" }
 
 $isPruned = $Model -match 'pruned'
 
@@ -165,6 +173,7 @@ $childEnv['GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM'] = if ($NoHostVisible) { '1' } e
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
     '-ub', "$Ub", '-b', "$Batch", '--host', $Bind, '--port', "$Port", '-c', "$Ctx", '--reasoning', 'off')
+if ($Lora -ne '') { $a += @('--lora', $Lora); Write-Host "lora  : $Lora (full strength)" }
 
 # Low-VRAM profile: move the KV cache into host RAM so the experts keep the card. Requires the
 # Bantam patch that leaves the indexer and recurrent state on the GPU, otherwise the indexer scan
