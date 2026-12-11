@@ -13,13 +13,34 @@ param(
     [Parameter(Mandatory=$true)][ValidateSet('save','restore','erase','list')][string]$Action,
     [string]$Name = '',
     [int]$Slot = 0,
-    [string]$Server = 'http://127.0.0.1:8099'
+    [string]$Server = 'http://127.0.0.1:8099',
+    [string]$ApiKey = '',
+    [switch]$AsJson
 )
 $ErrorActionPreference = 'Stop'
 
+$address = [uri]$Server
+if (-not $address.IsAbsoluteUri -or $address.Scheme -notin 'http','https' -or $address.UserInfo -or $address.Query -or $address.Fragment) {
+    throw 'Use a plain HTTP(S) server base address.'
+}
+$Server = $Server.TrimEnd('/')
+if (-not $ApiKey -and $address.IsLoopback -and $address.Port -eq 8099) {
+    $privateKeyFile = Join-Path $env:TEMP 'opencode\api-key.txt'
+    if (Test-Path -LiteralPath $privateKeyFile -PathType Leaf) {
+        $ApiKey = [IO.File]::ReadAllText($privateKeyFile).Trim()
+    }
+}
+$headers = @{}
+if ($ApiKey) {
+    if (-not $address.IsLoopback -and $address.Scheme -ne 'https') {
+        throw 'Refusing to send a credential over non-loopback plain HTTP.'
+    }
+    $headers.Authorization = "Bearer $ApiKey"
+}
+
 function Invoke-Slot($url, $body) {
     $params = @{ Uri = $url; Method = 'Post'; ContentType = 'application/json'
-                 SkipHttpErrorCheck = $true; TimeoutSec = 600 }
+                 SkipHttpErrorCheck = $true; TimeoutSec = 600; Headers = $headers }
     if ($body) { $params.Body = ($body | ConvertTo-Json) }
     $r = Invoke-WebRequest @params
     $j = if ($r.Content) { $r.Content | ConvertFrom-Json } else { $null }
@@ -33,11 +54,13 @@ switch ($Action) {
     'save' {
         if ($Name -eq '') { throw '-Name is required for save' }
         $r = Invoke-Slot "$Server/slots/$Slot`?id_slot=$Slot&action=save" @{ filename = $Name }
+        if($AsJson){$r|ConvertTo-Json -Compress -Depth 8; return}
         "saved  {0}: {1} tokens, {2:N1} MB, {3:N0} ms" -f $r.filename, $r.n_saved, ($r.n_written/1MB), $r.timings.save_ms
     }
     'restore' {
         if ($Name -eq '') { throw '-Name is required for restore' }
         $r = Invoke-Slot "$Server/slots/$Slot`?id_slot=$Slot&action=restore" @{ filename = $Name }
+        if($AsJson){$r|ConvertTo-Json -Compress -Depth 8; return}
         "restored {0}: {1} tokens, {2:N1} MB, {3:N0} ms" -f $r.filename, $r.n_restored, ($r.n_read/1MB), $r.timings.restore_ms
     }
     'erase' {
@@ -45,9 +68,9 @@ switch ($Action) {
         "erased slot $Slot"
     }
     'list' {
-        $r = Invoke-RestMethod "$Server/slots" -TimeoutSec 30
+        $r = Invoke-RestMethod "$Server/slots" -Headers $headers -TimeoutSec 30
         $r | ForEach-Object {
-            "slot {0}: n_past={1}" -f $_.id_slot, $(if ($_.PSObject.Properties.Name -contains 'n_past') { $_.n_past } else { '?' })
+            "slot {0}: prompt_tokens={1}, busy={2}" -f $_.id, $_.n_prompt_tokens, $_.is_processing
         }
     }
 }

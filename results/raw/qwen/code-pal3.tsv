@@ -1,0 +1,2 @@
+task	result	detail	tok_s	tokens
+palindrome	FAIL	lps("cbbd") -> 'c', want 'bb'	40.65847271991564	210

@@ -9400,6 +9400,12 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - Palindrome ×12 reliability probe on unpruned was killed before completion (operator switch to pruned test); rates remain: temp0.2 ~1/6, temp0 greedy 0/4 on unpruned base.
 - Final state at stop: live server unpruned abliterated Frugal (wrapper 28044 lineage), health ok; failed variants deleted; fuse tree win-state = cols16 + vec-cap + serial in-graph (grouped/transfer reverted+removed).
 
+## 2026-12-11 - Astra overnight review + final cleanup (operator wrap-up)
+
+- Astra overnight cold-prefill work (audit dir `cold-ab/overnight-status.md`): **no 2x cold prefill achieved**. Best legitimate fresh-20K results: WidePrefill ub768/cache2048 125.63s first (vs 147.2s audit baseline / 155.3s ours), Standard ub512/cache2240 133.36s; prefix reuse is the big win (20K repeat 19,996 reused -> ~0.1s first text; session restore 0.54s + 0.53s reply). Scratch-plan candidate cut sampled peak (7391-7516 MiB) at unstable decode (33-63 tok/s); seed/QSA-predicate/V6/adaptive-draft candidates all rejected or not promoted (no material gain, one V6 abort). 249K-token actual-occupancy prefill attempt died at 127,522 tokens / 2257s (56.5 tok/s mean) with no completion - full-occupancy TTFT unproven.
+- Kept from Astra (opt-in only, defaults untouched): `tools/qwen-serve-budget.ps1` (Standard ub512/cache2240, WidePrefill ub768/cache2048, ConservativePrefill, FastDraft d3 presets over the patched launcher), authenticated `tools/qwen-ctx.ps1` (loopback key auto-read, https guard), `docs/qwen-250k-budget.md`. Verified: both parse clean, launcher-v2 tests 12/12, budget -ConfigOnly smoke shows unpruned model + cache2240 plan, no server started.
+- Cleanup: deleted Astra candidate binary folders (~2.5 GB: mtp-history, nonlocal-kv, prefill-candidate, scratch-plan, wide-seed), 89 scratch logs in results/raw/qwen; gate TSV evidence committed. E: holds only unpruned obliterated shards (19.8 GiB). Server left OFF at operator wrap-up; restart via Turn On Qwen Server shortcut (Frugal default) or qwen-serve.ps1.
+
 ## 2026-12-11 - handoff to GPT Astra (operator stop)
 
 - Operator ended session: all servers/benches/wrappers stopped, nothing running. Restart path: desktop shortcut "Turn On Qwen Server" (host-mode, now Frugal-default) or `tools\qwen-serve.ps1 -Frugal -Ctx 250000 -NoAdaptCtx -Bind 0.0.0.0 -ApiKey <key>`.

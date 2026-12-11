@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	33.06591008406521	52
+merge	PASS	ok	32.890015787207574	100
+palindrome	FAIL	lps("babad") in ("bab","aba") raised IndexError: string index out of range	32.65212456999136	215
+balanced	PASS	ok	32.27310355661266	84
+lru	FAIL	c=LruCache(2); c.put(1,1); c.put(2,2); c.get(1); c.put(3,3); (c.get(2), c.get(3)) raised SyntaxError: invalid syntax (<string>, line 1)	33.12192682451153	153
+bsearch	PASS	ok	33.23923888576353	94
+flatten	PASS	ok	33.371903552631665	53
+roman	PASS	ok	32.22849218533581	174
