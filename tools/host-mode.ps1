@@ -6,11 +6,12 @@
 # Parsec is stopped LAST, after the server is healthy, so this remote session drops at the
 # end by design - reconnect via the MacBook API client, not the desktop.
 #
-#   pwsh -File tools\host-mode.ps1              # Max profile (8,415 MiB, ~92 tok/s)
-#   pwsh -File tools\host-mode.ps1 -Frugal      # Frugal profile (7,999 MiB, ~84 tok/s)
+#   pwsh -File tools\host-mode.ps1              # Frugal profile (default, sub-8,000 MiB)
+#   pwsh -File tools\host-mode.ps1 -Max         # Max profile (8,415 MiB)
 #   pwsh -File tools\host-mode.ps1 -KeepParsec  # leave Parsec running (less free VRAM)
 
 param(
+    [switch]$Max,
     [switch]$Frugal,
     [switch]$KeepParsec
 )
@@ -23,6 +24,7 @@ $keyFile = Join-Path $env:TEMP 'opencode\api-key.txt'
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $args = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    if ($Max) { $args += ' -Max' }
     if ($Frugal) { $args += ' -Frugal' }
     if ($KeepParsec) { $args += ' -KeepParsec' }
     Start-Process pwsh -Verb RunAs -ArgumentList $args
@@ -68,7 +70,7 @@ if (-not (Test-Path $keyFile)) {
     [guid]::NewGuid().ToString('N').Substring(0, 24) | Set-Content -Path $keyFile -Encoding ascii
 }
 $key = (Get-Content $keyFile -Raw).Trim()
-$mode = if ($Frugal) { '-Frugal' } else { '-Max' }
+$mode = if ($Max) { '-Max' } else { '-Frugal' }
 & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\qwen-serve.ps1') `
     $mode -Ctx 250000 -NoAdaptCtx -Bind 0.0.0.0 -ApiKey $key
 

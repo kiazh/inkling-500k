@@ -9386,6 +9386,12 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - AtomicChat AD-IQ2_XXS download cancelled + partials deleted at operator request (2026-12-10); not tested.
 - Shipping: plain-pruned abliterated208 via qwen-serve default, live Frugal server healthy with key+bind.
 
+## 2026-12-11 - final cleanup: only unpruned obliterated remains; Turn On button fixed to Frugal
+
+- Operator call: keep only the obliterated model, engine at the measured unpruned config (76.7 tok/s Frugal profile). `qwen-serve.ps1` default reverted to unpruned shards `E:\models-ablit\unsloth\UD-IQ1_S\...00001...`; pruned variants (plain208, req208) + trace/routing/.cache partials deleted from E: (61.3 -> 19.8 GiB, only the two unpruned shards remain).
+- Button fix: desktop shortcut always targeted `tools\host-mode.ps1` correctly, but host-mode defaulted to **Max** (8,415 MiB) with no args. Now Frugal is the default (`-Max` opt-in, forwarded through self-elevation); both scripts parse clean. Shortcut verified: OneDrive Desktop -> pwsh -> host-mode.ps1.
+- Live: one wrapper + server (unpruned, Frugal, key+bind), health ok, spot 85.8 tok/s short prompt (sustained profile 76.7). AtomicChat download cancelled+deleted earlier per operator.
+
 ## 2026-12-10 - transfer-queue fill built, correct, rejected on speed
 
 - Implemented `GGML_VK_FILL_TRANSFER=1`: second compute queue from the compute family (RX 6700 family 1 has 4 queues; ggml used 1 — the DMA transfer queue cannot run compute dispatches, verified by zero-filled rows), fill dispatched there waiting on a timeline signal from the compute batch, submit boundary flushed before the first node reading a fill result (`fill_pending` tracking in the graph loop + `submit_after` clear), get_compute_ctx exemption for the signaling ctx (adding the transfer wait there deadlocks: its submission would wait on the fill that waits on its signal — found via hang + trace).

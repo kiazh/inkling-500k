@@ -70,11 +70,11 @@ $srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
 if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
-    # Default model: abliterated UD-IQ1_S pruned to 208 experts (router-norm,
-    # tools/prune-experts.py on the huihui-ai shards, 2026-12-10).
-    # Measured @Frugal 250K loaded desktop: 79.6 tok/s code (90 clean-desktop,
-    # same as the removed norm208); unpruned measured 76.7. Gate 7/8 (see log).
-    $p = 'E:\models-ablit\Qwen4-35B-A3B-Abliterated-IQ1S-norm208.gguf'
+    # Default model: abliterated UD-IQ1_S unpruned (huihui-ai shards).
+    # Measured @Frugal 250K: 76.7 tok/s code, gate 8/8 once with fixed harness
+    # (palindrome borderline in base weights). Pruned-208 variant measured
+    # 79.6 tok/s but gate 7/8; removed 2026-12-11 per operator (single model).
+    $p = 'E:\models-ablit\unsloth\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
     if (Test-Path $p) { $Model = $p }
 }
 if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found (default E:\models-ablit UD-IQ1_S shard 1)" }
