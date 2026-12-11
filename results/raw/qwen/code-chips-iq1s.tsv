@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	37.36343022057308	59
+merge	PASS	ok	46.30664729583212	100
+palindrome	FAIL	lps("babad") in ("bab","aba") raised UnboundLocalError: cannot access local variable 'end' where it is not associated with a value	45.79855372129563	394
+balanced	FAIL	is_balanced("([]{})") raised KeyError: ']'	44.75177202581166	94
+lru	PASS	ok	45.8330492056909	165
+bsearch	PASS	ok	50.9076895791412	94
+flatten	PASS	ok	47.40998136248337	168
+roman	PASS	ok	51.12604273736185	154

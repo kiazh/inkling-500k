@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	38.10384743745057	59
+merge	PASS	ok	46.82409653142228	100
+palindrome	PASS	ok	42.47956469542433	380
+balanced	FAIL	is_balanced("([]{})") raised KeyError: ']'	45.00064597701483	94
+lru	PASS	ok	46.56681666554727	157
+bsearch	PASS	ok	51.40544134887878	94
+flatten	PASS	ok	44.131354308820555	92
+roman	PASS	ok	49.52576650834607	154
