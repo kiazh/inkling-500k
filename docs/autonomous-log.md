@@ -9400,6 +9400,13 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - Palindrome ×12 reliability probe on unpruned was killed before completion (operator switch to pruned test); rates remain: temp0.2 ~1/6, temp0 greedy 0/4 on unpruned base.
 - Final state at stop: live server unpruned abliterated Frugal (wrapper 28044 lineage), health ok; failed variants deleted; fuse tree win-state = cols16 + vec-cap + serial in-graph (grouped/transfer reverted+removed).
 
+## 2026-12-11 - handoff to GPT Astra (operator stop)
+
+- Operator ended session: all servers/benches/wrappers stopped, nothing running. Restart path: desktop shortcut "Turn On Qwen Server" (host-mode, now Frugal-default) or `tools\qwen-serve.ps1 -Frugal -Ctx 250000 -NoAdaptCtx -Bind 0.0.0.0 -ApiKey <key>`.
+- Applied audit patch `qwen-obliterated-launcher-v2.patch` (clean apply; tests/test-qwen-profile.ps1 12/12 pass; baseline Frugal ub256/d6/draftub16/cache3584 unchanged). Launcher now refuses to kill a running server and supports -ConfigOnly/-SpecDraftUb.
+- Cold-prefill isolation (audit fixture-20k, n=1): baseline 155.3s, MTP-off 138.8s (draft catch-up = 16.5s, 11%), draftub256 151.5s, draftub64 153.1s. Target prefill dominates; halving needs target-prefill work (ubatch sweep was interrupted before results - next step for Astra: ub32/64/128/512 MTP-off sweep in C:\Users\kiash\AppData\Local\Temp\opencode\bench-ub.py, then verify winner with 128-token reply + gate).
+- Shipping config: unpruned abliterated UD-IQ1_S (E:\models-ablit\unsloth\UD-IQ1_S shards, only model files remaining on E:), Frugal, 76.7 tok/s sustained @250K loaded desktop. Gate (fixed harness): unpruned 8/8 once, pruned208 7/8; palindrome borderline in base weights.
+
 ## 2026-12-10 - transfer-queue fill built, correct, rejected on speed
 
 - Implemented `GGML_VK_FILL_TRANSFER=1`: second compute queue from the compute family (RX 6700 family 1 has 4 queues; ggml used 1 — the DMA transfer queue cannot run compute dispatches, verified by zero-filled rows), fill dispatched there waiting on a timeline signal from the compute batch, submit boundary flushed before the first node reading a fill result (`fill_pending` tracking in the graph loop + `submit_after` clear), get_compute_ctx exemption for the signaling ctx (adding the transfer wait there deadlocks: its submission would wait on the fill that waits on its signal — found via hang + trace).

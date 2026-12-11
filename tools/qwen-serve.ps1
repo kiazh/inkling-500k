@@ -39,6 +39,7 @@ param(
     [int]$CtxCheckpoints = 4,
     [string]$SpecType = 'draft-mtp',
     [int]$SpecDraftMax = 4,
+    [ValidateRange(1, 2048)][int]$SpecDraftUb = 16,
     [int]$MaxPredict = 0,
     [string]$ReasoningEffort = 'off',
     [switch]$NoSpec = $false,
@@ -61,13 +62,19 @@ param(
     # Test knob only: the Vulkan build reads GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM (note VIDMEM).
     # This launcher previously set a misspelled name, so host-visible was enabled in every
     # measured run; leaving it unset reproduces those numbers.
-    [switch]$NoHostVisible = $false
+    [switch]$NoHostVisible = $false,
+    # Return the exact planned argv (key redacted) and child-only environment without touching a server or disk.
+    [switch]$ConfigOnly,
+    # An isolated checkout can use an installed binary without sharing its logs or slots.
+    [string]$ServerExe = ''
 )
 $ErrorActionPreference = 'Stop'
-$root = 'C:\Users\kiash\inkling-500k'
-$srv = Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe'
+$root = Split-Path -Parent $PSScriptRoot
+$srv = if ($ServerExe) { $ServerExe } else { Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe' }
+$childEnv = @{}
+$emitCheckpoints = $true
 
-if (-not (Test-Path $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
+if (-not $ConfigOnly -and -not (Test-Path -LiteralPath $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }
 
 if ($Model -eq '') {
     # Default model: abliterated UD-IQ1_S unpruned (huihui-ai shards).
@@ -75,18 +82,17 @@ if ($Model -eq '') {
     # (palindrome borderline in base weights). Pruned-208 variant measured
     # 79.6 tok/s but gate 7/8; removed 2026-12-11 per operator (single model).
     $p = 'E:\models-ablit\unsloth\UD-IQ1_S\Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf'
-    if (Test-Path $p) { $Model = $p }
+    $Model = $p
 }
-if ($Model -eq '' -or -not (Test-Path $Model)) { throw "no model found (default E:\models-ablit UD-IQ1_S shard 1)" }
+if (-not $ConfigOnly -and (-not $Model -or -not (Test-Path -LiteralPath $Model))) { throw "no model found (default E:\models-ablit UD-IQ1_S shard 1)" }
 
 $isPruned = $Model -match 'pruned'
 
 $modeCount = @($Frugal, $Max, $Lite) | Where-Object { $_ } | Measure-Object | Select-Object -ExpandProperty Count
 if ($modeCount -gt 1) { throw "pass only one of -Frugal (7,999 MiB), -Max (8,415 MiB, fastest) or -Lite (7,422 MiB, sub-7.5k consistent)" }
 
-# Frugal no longer pins -ub 128: -ub 128 was previously believed to cost nothing, but at 250K with
-# speculation it coincides with much slower decode, so the default ubatch is kept.
-if ($Frugal -or $Max -or $Lite) { $Ub = 256 }
+# $Ub already defaults to 256. Never overwrite a caller who is comparing microbatch sizes.
+if ($Ub -lt 1 -or $Batch -lt $Ub -or $CtxCheckpoints -lt 0 -or $SpecDraftMax -lt 0) { throw "require 1 <= Ub <= Batch, CtxCheckpoints >= 0 and SpecDraftMax >= 0" }
 
 # profile default for the offloaded-layer count: 8 for the IQ2-era expert-cache path, 14 for -Frugal
 $NcmoeResolved = if ($Ncmoe -gt 0) { $Ncmoe } elseif ($Frugal) { 15 } else { 8 }
@@ -109,8 +115,10 @@ Write-Host "model : $Model"
 Write-Host "ctx   : $Ctx"
 Write-Host "kv    : $CtK / $CtV"
 
-Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Seconds 1
+# Do not stop someone else's server or evict its slot; a second instance risks spilling the GPU.
+if (-not $ConfigOnly -and (Get-Process -Name llama-server -ErrorAction SilentlyContinue)) {
+    throw 'A llama-server is already running. It was left untouched; arrange a maintenance window before starting another.'
+}
 
 # Context adaptation. The model needs ~9.5 GiB at 250K on a 10,224 MiB card, so the window that
 # actually fits depends on what else the desktop is using. Asking --fit to solve this does not
@@ -152,8 +160,7 @@ if (-not $NoAdaptCtx -and $Model -match 'norm208') {
     } catch { Write-Host "adapt : could not read free VRAM, using $Ctx" -ForegroundColor Yellow }
 }
 
-if ($NoHostVisible) { $env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM = '1' }
-else { Remove-Item Env:GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM -ErrorAction SilentlyContinue }
+$childEnv['GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM'] = if ($NoHostVisible) { '1' } else { $null }
 
 $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', 'off',
     '-fa', 'on', '-ctk', $CtK, '-ctv', $CtV, '-np', '1', '-t', "$Threads",
@@ -168,15 +175,15 @@ $a = @('-m', $Model, '-ngl', '99', '-ot', 'per_layer_token_embd=CPU', '--fit', '
 if ($LowVram) {
     $a = $a -replace 'per_layer_token_embd=CPU', 'per_layer_token_embd=CPU,token_embd=CPU'
     $a += @('-nkvo')
-    $env:LLAMA_NKVO_KEEP_GPU = 'rs,idx'
-    $env:LLAMA_QSA_GATHER   = '0'
+    $childEnv['LLAMA_NKVO_KEEP_GPU'] = 'rs,idx'
+    $childEnv['LLAMA_QSA_GATHER']   = '0'
     # Measured: the draft cache alone costs 464 MiB at this window, and q4_0 on it buys back 90 MiB
     # for ~2 tok/s. Depth 2 beat depth 4 here (44-47 vs 42-48 with a wider spread).
     if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0') }
     Write-Host 'vram  : low-VRAM profile - KV in host RAM, token_embd on CPU, q4 draft KV (measured 8,804 MiB at 250K: 47 tok/s prose, 56-63 code, 7/8)'
 } else {
-    Remove-Item Env:LLAMA_NKVO_KEEP_GPU -ErrorAction SilentlyContinue
-    Remove-Item Env:LLAMA_QSA_GATHER -ErrorAction SilentlyContinue
+    $childEnv['LLAMA_NKVO_KEEP_GPU'] = $null
+    $childEnv['LLAMA_QSA_GATHER'] = $null
 }
 
 # llama-server has no authentication. Since this box's Tailscale address is reachable from any
@@ -214,11 +221,11 @@ $a += @('--temp', '0.2', '--top-k', '40', '--top-p', '0.95', '--min-p', '0.05', 
 # Cap requested temperature server-side: the web UI persists its own slider value and sends it
 # on every request, which overrides the defaults above. At temp 1.0 MTP acceptance falls to
 # ~48% (56 tok/s measured) vs ~88% at 0.2 (85 tok/s) on the same pass time.
-$env:LLAMA_CLAMP_TEMP = '0.2'
+$childEnv['LLAMA_CLAMP_TEMP'] = '0.2'
 # Force thinking off by default: reasoning tokens draft poorly (acceptance ~20-40% vs
 # ~85% on direct code answers) and dominate chat latency. An explicit
 # reasoning_effort=xhigh request is honored as an opt-in (slower, sometimes worse).
-$env:LLAMA_FORCE_NO_THINKING = '1'
+$childEnv['LLAMA_FORCE_NO_THINKING'] = '1'
 if ($ReasoningEffort -ne '') {
     # effort=off CONFLICTS with the template's default enable_thinking=true and returns HTTP
     # 500 ("Conflicting thinking settings"), so the pair has to be sent together.
@@ -228,7 +235,7 @@ if ($ReasoningEffort -ne '') {
     } else {
         '{"reasoning_effort":"' + $ReasoningEffort + '"}'
     }
-    $env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = $kw
+    $childEnv['LLAMA_ARG_CHAT_TEMPLATE_KWARGS'] = $kw
     Write-Host "effort: $ReasoningEffort  cap: $MaxPredict tokens per request"
 }
 if ($expertsOnCpu) {
@@ -253,32 +260,32 @@ if ($expertsOnCpu) {
         # Measured at 250,112 ctx: 7,999 MiB and 84.5 tok/s on code (cache 3,584, stream-K, 1xN);
         # cache 4,000 with the same flags measured 8,415 MiB and 92.5 tok/s.
         # Bit-exact 1xN IQ1_S kernel: 0 ULP vs stock, paired A/B +3.1%/+4.0%.
-        $env:GGML_IQ1S_1XN = '1'
-        $env:GGML_VK_FORCE_STREAM_K = '1'
-        # measured: the default 4 checkpoints and warmup together cost ~238 MiB of VRAM
-        if ($CtxCheckpoints -eq 4) { $CtxCheckpoints = 0 }
-        if ($SpecDraftMax -eq 4) { $SpecDraftMax = 6 }
+        $childEnv['GGML_IQ1S_1XN'] = '1'
+        $childEnv['GGML_VK_FORCE_STREAM_K'] = '1'
+        # Previously the unset profile omitted --ctx-checkpoints. Preserve that as-run baseline; explicit 0 and 4 differ.
+        if (-not $PSBoundParameters.ContainsKey('CtxCheckpoints')) { $emitCheckpoints = $false }
+        if (-not $PSBoundParameters.ContainsKey('SpecDraftMax')) { $SpecDraftMax = 6 }
         $cacheSize = if ($Max) { 4000 } else { $MoeCacheMib }
         $a += @('-ot', 'blk\.40\.ffn_(gate|up|down)_exps=Vulkan0',
             '--cpu-moe', '--moe-cache-mib', "$cacheSize", '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
         # The draft context sizes its KV from the target window, and without these flags it defaults
         # to f16: measured 610 MiB at 250K versus 171 MiB at q4_0, i.e. 439 MiB wasted.
-        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', '16') }
+        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', "$SpecDraftUb") }
         if ($Max) {
-            Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (max: measured 8,415 MiB, 92.5 tok/s code at 250K)"
+            Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (Max profile; historical rates depend on model, prompt and desktop)"
         } else {
-            Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (frugal: measured 7,999 MiB, 84.5 tok/s code at 250K)"
+            Write-Host "experts: moe-cache ${cacheSize} MiB, pinned host experts, share 0, draft layer on GPU (Frugal profile; historical rates depend on model, prompt and desktop)"
         }
     } elseif ($Lite) {
         # Same moe-cache shape as Frugal with a 3,080 MiB cache: measured 7,492 MiB at 250,112 ctx,
         # 69.8 tok/s on code and 49.4 on prose, both while ~1,800 MiB overcommitted by Steam Remote.
-        $env:GGML_IQ1S_1XN = '1'
-        $env:GGML_VK_FORCE_STREAM_K = '1'
-        if ($CtxCheckpoints -eq 4) { $CtxCheckpoints = 0 }
-        if ($SpecDraftMax -eq 4) { $SpecDraftMax = 6 }
+        $childEnv['GGML_IQ1S_1XN'] = '1'
+        $childEnv['GGML_VK_FORCE_STREAM_K'] = '1'
+        if (-not $PSBoundParameters.ContainsKey('CtxCheckpoints')) { $emitCheckpoints = $false }
+        if (-not $PSBoundParameters.ContainsKey('SpecDraftMax')) { $SpecDraftMax = 6 }
         $a += @('-ot', 'blk\.40\.ffn_(gate|up|down)_exps=Vulkan0',
             '--cpu-moe', '--moe-cache-mib', '3080', '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
-        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', '16') }
+        if ($SpecType -ne 'none') { $a += @('-ctkd', 'q4_0', '-ctvd', 'q4_0', '--spec-draft-n-ubatch', "$SpecDraftUb") }
         Write-Host "experts: moe-cache 3080 MiB, pinned host experts, share 0, draft layer on GPU (lite: measured 7,492 MiB, 69.8 tok/s code at 250K)"
     } else {
         Write-Host 'experts: GPU (IQ1_S: 6.89 GiB, fits alongside q4_0 KV at 250K)'
@@ -305,13 +312,22 @@ if (-not $NoSpec) {
 # ~40 min, so persist slot state instead of repeating it. --slot-save-path lets /slots
 # save/restore the cache to disk; --ctx-checkpoints keeps intermediate states in RAM.
 if ($SlotSavePath -eq '') { $SlotSavePath = Join-Path $root 'results\raw\qwen\slots' }
-New-Item -ItemType Directory -Force -Path $SlotSavePath | Out-Null
 $a += @('--slot-save-path', $SlotSavePath)
-if ($CtxCheckpoints -gt 0) { $a += @('--ctx-checkpoints', "$CtxCheckpoints") }
-Write-Host "kv ckpt: $SlotSavePath (checkpoints=$CtxCheckpoints)"
+if ($emitCheckpoints) { $a += @('--ctx-checkpoints', "$CtxCheckpoints") }
+$ckptDisplay = if ($emitCheckpoints) { "$CtxCheckpoints" } else { 'server default' }
+Write-Host "kv ckpt: $SlotSavePath (checkpoints=$ckptDisplay)"
+if ($ConfigOnly) {
+    [string[]]$preview = $a.Clone()
+    $i = [Array]::IndexOf($preview, '--api-key')
+    if ($i -ge 0) { $preview[$i + 1] = '[redacted]' }
+    return [pscustomobject]@{ Executable = $srv; Argv = $preview; Environment = $childEnv }
+}
+New-Item -ItemType Directory -Force -Path $SlotSavePath | Out-Null
 
 $log = Join-Path $root 'results\raw\qwen\serve.log'
-$p = Start-Process -FilePath $srv -ArgumentList $a -PassThru -WindowStyle Hidden `
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null
+# PowerShell 7.4+: apply these variables to the child only, not the invoking shell.
+$p = Start-Process -FilePath $srv -ArgumentList $a -Environment $childEnv -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 Write-Host "pid   : $($p.Id)  log: $log"
 
@@ -334,7 +350,7 @@ Write-Host ''
 Write-Host "  chat UI : http://127.0.0.1:$Port"
 Write-Host "  API     : http://127.0.0.1:$Port/v1/chat/completions"
 Write-Host ''
-Write-Host "Stop with:  Get-Process llama-server | Stop-Process"
+Write-Host "This launcher started PID $($p.Id)."
 
 
 
