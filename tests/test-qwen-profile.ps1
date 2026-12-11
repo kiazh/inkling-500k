@@ -29,7 +29,9 @@ Check 'Frugal respects explicit depth 4' ((Flag $p '--spec-draft-n-max') -ceq '4
 Check 'explicit zero checkpoints is passed literally' ((Flag $p '--ctx-checkpoints') -ceq '0')
 Check 'credential redacted in preview' (((Flag $p '--api-key') -ceq '[redacted]') -and (($p | ConvertTo-Json -Depth 5) -notmatch 'FAKE_PREVIEW_KEY'))
 $p = Plan @{Frugal=$true}
-Check 'unchanged baseline ubatch 256, d6, cache 3584' (((Flag $p '-ub') -eq '256') -and ((Flag $p '--spec-draft-n-max') -eq '6') -and ((Flag $p '--moe-cache-mib') -eq '3584'))
+Check 'baseline ubatch 256, d3 (from-scratch depth), cache 3584' (((Flag $p '-ub') -eq '256') -and ((Flag $p '--spec-draft-n-max') -eq '3') -and ((Flag $p '--moe-cache-mib') -eq '3584'))
+$p = Plan @{Max=$true}
+Check 'Max keeps d6 (proven copy-code depth)' ((Flag $p '--spec-draft-n-max') -eq '6')
 Check 'baseline preserves live checkpoint behavior (server default)' ($null -eq (Flag $p '--ctx-checkpoints'))
 $p = Plan @{Lite=$true;Ub=64;SpecDraftMax=3;CtxCheckpoints=4}
 Check 'Lite honors explicit ubatch, depth and checkpoints' (((Flag $p '-ub') -eq '64') -and ((Flag $p '--spec-draft-n-max') -eq '3') -and ((Flag $p '--ctx-checkpoints') -eq '4'))

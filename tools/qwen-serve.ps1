@@ -273,7 +273,9 @@ if ($expertsOnCpu) {
         $childEnv['GGML_VK_FORCE_STREAM_K'] = '1'
         # Previously the unset profile omitted --ctx-checkpoints. Preserve that as-run baseline; explicit 0 and 4 differ.
         if (-not $PSBoundParameters.ContainsKey('CtxCheckpoints')) { $emitCheckpoints = $false }
-        if (-not $PSBoundParameters.ContainsKey('SpecDraftMax')) { $SpecDraftMax = 6 }
+        # Depth default (2026-12-11, stock+LoRA): Frugal d3 from-scratch 69.6 vs d6 65.8,
+        # gate 8/8 at 77.6 mean (no copy regression). Max keeps d6 (92.5 copy-code proven).
+        if (-not $PSBoundParameters.ContainsKey('SpecDraftMax')) { $SpecDraftMax = if ($Max) { 6 } else { 3 } }
         $cacheSize = if ($Max) { 4000 } else { $MoeCacheMib }
         $a += @('-ot', 'blk\.40\.ffn_(gate|up|down)_exps=Vulkan0',
             '--cpu-moe', '--moe-cache-mib', "$cacheSize", '--moe-cache-cpu-share', '0', '-lm', 'none', '--no-warmup')
