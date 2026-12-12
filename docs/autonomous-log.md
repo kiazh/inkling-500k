@@ -9496,6 +9496,13 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - **Freed-VRAM conversion measured directly:** cache sweep on fuse+pin (Parsec on): fresh 69.7@3080 → 72.7@3584 → 74.2@4200 → **73.5@6000**; occ@21K 38.7 → 51.3 → 52.1 → **52.2**. Cache benefit saturates by 3584; converting freed VRAM into cache beyond that buys ~0–2%. KV is already q4_0 (turbo3 dead on Vulkan prefill). Conclusion: DF11-style VRAM freeing has nothing left to buy on this stack — the binding terms at saturation are step compute/draft/sync, not capacity.
 - Shipping restored (Frugal d3 + pinning + BF16 PLE on fuse binary): health ok, cache 3584 verified live.
 
+## 2026-12-12 - Adaptive draft depth tested and rejected; fuse tree committed to fork
+
+- Implemented EMA-adaptive draft depth in draft-mtp impl (fuse tree, env `GGML_SPEC_ADAPTIVE=1`): per-seq EMA of accepted count (alpha 0.3, warm variant alpha 0.5 + warm start 2.0), effective cap = clamp(round(ema)+1, n_min..n_max) in the draft loop. A/B vs fixed d3 (Parsec on): v1 fresh 67.5 / gate 81.3 / occ 56.5; v2 fresh 67.1 / gate 77.2 / occ 52.3; fixed d3 baseline fresh 72.4 / gate 78.3 / occ 51.3. **Rejected** — no configuration beats fixed d3 across workloads (fresh consistently worse: EMA lags content shifts and early rounds waste verifies). Code retained env-gated off.
+- Fuse-tree work committed+pushed: `kiazh/llama.cpp` branch `tokenmaxxing-overnight-20261212` (f64e80385): attn_mix port (from ggml-org PR #33695), moe-cache counters+pinning, sa_spec vendored impl (Baseten Apache-2.0), adaptive draft (env-gated). Debug prints removed before commit.
+- Shipping verified on fuse binary (health ok, depth 3, cache 3584, LoRA; keyed spot in family).
+- **150 tok/s status:** every measured lever is now either adopted (d3, pinning, fuse fusions, BF16 PLE) or measured-rejected (TurboQuant KV, DFlash2, sa_spec, sidecars+Q2K heads, cpu-share, p-min grids, adaptive depth, prune-208+LoRA-incompatible). Remaining unbuilt: F2 draft-overlap prefetch (bounded +2-4% fresh / +10-20% occ ceiling by cache-sweep saturation + locality 56%, transfer-queue precedent negative). Single-stream 150 @250K on 10GB streaming remains arithmetic-blocked (~6 accepted tok/step at ≤40ms vs best measured ~42ms/2.9tok MTP, ~75ms/4.8tok DFlash2).
+
 ## 2026-12-12 - Static expert pinning adopted (+6-11%); p-min rejected; stats race fixed
 
 - **Profile (shared counters after per-group race fix):** decode routing over gate+probes (~1,900 tok/layer): top-8/layer = 29% of selections, top-32 = 61%, **top-64 = 79%** (2,624 slots ≈ 44% of the ~5,970-slot cache). Layer 40 (blk.40 draft) bypasses moe-cache via GPU override, counts 0 as expected.
