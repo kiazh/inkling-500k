@@ -9490,6 +9490,12 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - **Shipping restored** on patched fuse binary (Frugal d3 defaults, stock+LoRA): health ok loopback+Tailscale, live args verified. BF16 PLE ngram download ~90% at log time; PLE-swap test queued next.
 - **Remaining toward 100+:** F2 counters→static pinning→draft-overlap prefetch prototype (scoped in overnight plan). Honest ceiling note: 150 sustained from-scratch @250K/10GB would require ~6 accepted tokens per ≤40ms step vs current ~42ms/2.9 tok (MTP) — no published result on comparable streaming hardware reaches it; R9700 (32GB resident) DFlash2 153.6 is T0 short-code with all experts resident, a regime 10GB cannot enter.
 
+## 2026-12-12 - DF11 reassessed + cache-asymptote proof (6000 MiB test)
+
+- **DFloat11 re-read (arXiv:2504.11651v3):** lossless BF16 entropy coding → ~10.85 bpw (67.8% size), bit-identical. Kernel design: two-phase Huffman decode *to HBM write buffer*, then matmul reads BF16 (decompress-then-discard per block) — at batch 1 that is extra write+read traffic vs resident weights; wins are vs CPU-offloaded BF16 (2.3–46.2x) and capacity (5.7–14.9x longer generation in fixed budget), measured on A100/H100 CUDA. On our stack weights are already IQ1_S 1.56 bpw: entropy-coding quantized codes buys ≤~15% storage at the cost of a new GGUF type + Vulkan decode kernels whose ALU cost lands on bandwidth-bound reads.
+- **Freed-VRAM conversion measured directly:** cache sweep on fuse+pin (Parsec on): fresh 69.7@3080 → 72.7@3584 → 74.2@4200 → **73.5@6000**; occ@21K 38.7 → 51.3 → 52.1 → **52.2**. Cache benefit saturates by 3584; converting freed VRAM into cache beyond that buys ~0–2%. KV is already q4_0 (turbo3 dead on Vulkan prefill). Conclusion: DF11-style VRAM freeing has nothing left to buy on this stack — the binding terms at saturation are step compute/draft/sync, not capacity.
+- Shipping restored (Frugal d3 + pinning + BF16 PLE on fuse binary): health ok, cache 3584 verified live.
+
 ## 2026-12-12 - Static expert pinning adopted (+6-11%); p-min rejected; stats race fixed
 
 - **Profile (shared counters after per-group race fix):** decode routing over gate+probes (~1,900 tok/layer): top-8/layer = 29% of selections, top-32 = 61%, **top-64 = 79%** (2,624 slots ≈ 44% of the ~5,970-slot cache). Layer 40 (blk.40 draft) bypasses moe-cache via GPU override, counts 0 as expected.
