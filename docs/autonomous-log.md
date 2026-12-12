@@ -9499,3 +9499,9 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - **p-min sweep (d3+pin):** p0.3 fresh 56.6 / gate 8/8 @63.5; p0.5 fresh 58.1 / gate 7/8 @64.7 — noise vs p0 baseline (57.7 / 62.3). **Not adopted** (no measured win on this stack).
 - **Tailnet note:** after machine restart, Tailscale backend stuck in NoState ("starting"); `tailscale up` silent, service restart needs elevation. Loopback server healthy; MacBook/Tailscale path down until operator re-logins from tray. IP unchanged (100.109.255.95).
 - **Next:** (1) BF16 PLE swap test (ngram BF16 download complete 38.15 GiB; hardlink as shard2 in test dir, gate+palindrome+factual spot vs current); (2) sa_spec port (Baseten suffix-automaton drafting, Apache-2.0 — highest-value remaining lever per 45-company recon); (3) fuse-tree port of counters/pinning/attn_mix for the fork record.
+
+## 2026-12-12 - BF16 PLE table adopted (neutral locally, external evidence positive)
+
+- Downloaded ISTA `ngram/Qwen4-35B-A3B-ngram-BF16.gguf` (38.15 GiB) after LAMQ FullTable data (factual KL −5.6 to −27.1%, rare-entity recall to BF16 parity with untouched table).
+- Swap test (hardlinked BF16 as shard 2, pinning on, Parsec active): facts 9/10 (identical miss profile to quantized-PLE baseline — probe too easy to differentiate), palindrome greedy 4/4, gate 8/8 @62.8 mean (vs 62.3 quantized), from-scratch 59.0 (vs 57.7). **Neutral on every local measure; adopted** on external evidence + zero VRAM/speed cost (PLE is CPU-mmap; disk +27.4 GiB is the only cost).
+- Shipping shard 2 now hardlinks the BF16 file; quantized shard 2 retained as `.quantized.bak` (rollback = swap back). Shipping restored + verified (health ok, depth 3, facts 9/10 live).
