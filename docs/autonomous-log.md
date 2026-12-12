@@ -9505,3 +9505,12 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - Downloaded ISTA `ngram/Qwen4-35B-A3B-ngram-BF16.gguf` (38.15 GiB) after LAMQ FullTable data (factual KL −5.6 to −27.1%, rare-entity recall to BF16 parity with untouched table).
 - Swap test (hardlinked BF16 as shard 2, pinning on, Parsec active): facts 9/10 (identical miss profile to quantized-PLE baseline — probe too easy to differentiate), palindrome greedy 4/4, gate 8/8 @62.8 mean (vs 62.3 quantized), from-scratch 59.0 (vs 57.7). **Neutral on every local measure; adopted** on external evidence + zero VRAM/speed cost (PLE is CPU-mmap; disk +27.4 GiB is the only cost).
 - Shipping shard 2 now hardlinks the BF16 file; quantized shard 2 retained as `.quantized.bak` (rollback = swap back). Shipping restored + verified (health ok, depth 3, facts 9/10 live).
+
+## 2026-12-12 - Fuse binary adopted as shipping (sigma fusions + pinning stacked)
+
+- Discovery via same-prompt A/B (compare-fuse): the `llama-fuse` binary (sigmaSd qwen4exp Vulkan fusions: hc_down_norm etc.) beats the build-tree shipping binary by ~20% (means 54.9 -> 65.9 across 5 prompts, Parsec-on session). ngram-simple suffix variant was worse (45.7) — not pursued.
+- Ported moe-cache counters+pinning into llama-fuse (same 5 edits as build tree; pinning is count-only marking + candidate() skip, fill via normal miss path). Fixed `tools/build-fuse.ps1` toolchain (Machina paths gone -> MSYS2 cmake/ninja + pinned CMAKE_MAKE_PROGRAM; g++.exe). Rebuilt fuse (attn_mix + counters + pinning + sigma fusions).
+- **Fuse+pin A/B (Parsec on):** fresh 72.4 (vs old fuse 69.9, build+pin 57.7), gate **8/8 @78.3 mean** (vs 76.3 / 62.3), occ@21K decode 51.3 (vs old fuse 43.0, build+pin 52.5). Dominates or ties everywhere.
+- **Adopted:** launcher now prefers `llama-fuse\build-vulkan\bin\llama-server.exe` when present (fallback build tree; `-ServerExe` still overrides). Tests 13/13. Shipping restarted on fuse binary: health ok, depth 3 + LoRA + pin env live-verified, keyed spot 77.1 tok/s.
+- Pin64 follow-up: top-64 pins ≈ top-48 (fresh 56.6 vs 57.7, gate 62.6 vs 62.3, build-tree binary) — shipped top-48 kept.
+- Fuse-tree source changes (attn_mix earlier + counters/pinning now) remain UNCOMMITTED in `llama-fuse` working tree pending operator commit go-ahead. Next: sa_spec port.

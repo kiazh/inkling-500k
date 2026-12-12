@@ -74,7 +74,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$srv = if ($ServerExe) { $ServerExe } else { Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe' }
+# Prefer the llama-fuse build (sigmaSd qwen4exp Vulkan fusions + attn_mix + pinning port,
+# measured +20-26% vs the build-tree binary 2026-12-12); fall back to the build tree.
+$fuseExe = Join-Path (Split-Path $root -Parent) 'llama-fuse\build-vulkan\bin\llama-server.exe'
+$srv = if ($ServerExe) { $ServerExe } elseif (Test-Path $fuseExe) { $fuseExe } else { Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe' }
 $childEnv = @{}
 # Static expert pinning for moe-cache (measured +6-11% decode, gate-clean):
 # top-48 experts/layer by measured decode usage, never evicted. See tools/moe-pin.txt.

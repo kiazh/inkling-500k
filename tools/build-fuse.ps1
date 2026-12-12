@@ -24,9 +24,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $ucrt = 'C:\msys64\ucrt64\bin'
 $ucrtRoot = 'C:\msys64\ucrt64'
-$cmakeRoot = 'C:\Users\kiash\AppData\Local\MachinaBuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake'
-$cmake = Join-Path $cmakeRoot 'CMake\bin\cmake.exe'
-$ninjaDir = Join-Path $cmakeRoot 'Ninja'
+$cmake = Join-Path $ucrt 'cmake.exe'
+$ninjaDir = $ucrt
 if (-not (Test-Path (Join-Path $ucrt 'glslc.exe'))) { throw "missing $ucrt\glslc.exe" }
 if (-not (Test-Path $cmake)) { throw "missing cmake at $cmake" }
 $env:PATH = "$(Split-Path $cmake);$ninjaDir;$ucrt;$env:PATH"
@@ -37,11 +36,12 @@ if (-not (Test-Path (Join-Path $Src 'src\models\qwen4exp.cpp'))) { throw "no sou
 
 Write-Host "configure: $Build"
 cmake -S $Src -B $Build -G Ninja `
+    -DCMAKE_MAKE_PROGRAM="$ucrt/ninja.exe" `
     -DCMAKE_BUILD_TYPE=Release `
     -DGGML_VULKAN=ON `
     -DGGML_NATIVE=ON `
     -DCMAKE_C_COMPILER="$ucrt\gcc.exe" `
-    -DCMAKE_CXX_COMPILER="$ucrt\c++.exe" `
+    -DCMAKE_CXX_COMPILER="$ucrt\g++.exe" `
     -DVulkan_GLSLC_EXECUTABLE="$ucrt\glslc.exe" `
     -DVulkan_INCLUDE_DIR="$ucrtRoot\include" `
     -DVulkan_LIBRARY="$ucrtRoot\lib\libvulkan-1.dll.a" `
