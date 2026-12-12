@@ -9569,3 +9569,8 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - `GGML_VK_VEC_ID_MAX_TOKENS=16`: 71.0; `=32`: 74.1 — within ±3% noise band of baseline. **Not adopted.**
 - `--threads-draft 16`: 70.4 — noise. **Not adopted.**
 - Conclusion: config space around current defaults is exhausted at measurement precision (±3%, n=3 short prompts). Remaining step-cost reductions require kernel/graph restructuring (persistent megakernel class — Vulkan grid-sync limits) or F2 prefetch (bounded +2-4% fresh by cache-sweep saturation + 56% locality, transfer-queue precedent negative). Shipping restored on fuse binary after batch (healthy verified).
+
+## 2026-12-12 - F2 prefetch killed by measurement (full-residency cache6000 control)
+
+- Operator approved building F2 (draft-overlap expert prefetch). Pre-build check from existing sweep data: cache6000MiB ≈ 10,000 slots ≈ 98% of all 10,240 experts resident — occupancy decode there was 52.2 tok/s, identical to cache3584's 51.3. If expert uploads were hiding in the step, full residency would have erased the occupancy gap; it did not. Fresh likewise flat (73.5 vs 72.7). **Upload cost ≈ 0 at shipping cache size; F2 ceiling ≈ 0 by direct measurement. Not built.** The occupancy decode gap (fresh 72.7 -> @21K 51.3) is KV/indexer reads at fill, not expert uploads — confirmed by full-residency control.
+- Shipping restored on fuse binary (Frugal d3 + pinning + BF16 PLE): healthy verified.
