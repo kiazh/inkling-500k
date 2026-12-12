@@ -24,7 +24,7 @@ if ($vulkan) { $env:VULKAN_SDK = $vulkan; $env:PATH = "$vulkan\Bin;" + $env:PATH
 $src = "C:\Users\kiash\inkling-500k\build\llama-qwen4"
 Set-Location $src
 Note "configure"
-& $cmake -B build-vulkan -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DLLAMA_CURL=OFF `
+& $cmake -B build-vulkan -G Ninja -DCMAKE_MAKE_PROGRAM="$($ninja -replace '\\','/')" -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DLLAMA_CURL=OFF `
   -DCMAKE_C_COMPILER="$($gcc -replace '\\','/')" -DCMAKE_CXX_COMPILER="$($gpp -replace '\\','/')" *>> $log
 if ($LASTEXITCODE -ne 0) { Note "configure failed ($LASTEXITCODE)"; exit 1 }
 Note "build"
