@@ -9562,3 +9562,10 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - **Ada-KV** (per-head adaptive eviction budgets): only paper with any local relevance — could trim KV reads at deep occupancy (est. +5-10% occ decode, quality risk on long-chat recall, big impl in hybrid-cache + sparse-indexer interaction). Capacity is not our binder (q4_0 KV fits 250K in 1.72GiB); deferred indefinitely.
 - **DMS** (trained dynamic sparsification, 8x): needs training — incompatible with frozen stock+LoRA weights. **EchoKV** (learned KV reconstruction): needs per-model fine-tune + new runtime path. **Sim-LLM** (cross-task KV reuse, edge multi-node) and **KVLink** (cross-segment stitching with trained link tokens): multi-request/multi-node scenarios; single-user local server already reuses exact prefixes. None adoptable without retraining or new runtime machinery disproportionate to bounded gains.
 - Shipping restored on fuse binary (mig256 build, MTP d3, pinning, BF16 PLE): healthy verified.
+
+## 2026-12-12 - Knobs2 repeat batch: all noise (no adoption)
+
+- Backend draft sampling repeat (`k2-bsamp` vs same-session base 73.2 fresh): 70.9 fresh — first test's +3% was noise. **Not adopted.**
+- `GGML_VK_VEC_ID_MAX_TOKENS=16`: 71.0; `=32`: 74.1 — within ±3% noise band of baseline. **Not adopted.**
+- `--threads-draft 16`: 70.4 — noise. **Not adopted.**
+- Conclusion: config space around current defaults is exhausted at measurement precision (±3%, n=3 short prompts). Remaining step-cost reductions require kernel/graph restructuring (persistent megakernel class — Vulkan grid-sync limits) or F2 prefetch (bounded +2-4% fresh by cache-sweep saturation + 56% locality, transfer-queue precedent negative). Shipping restored on fuse binary after batch (healthy verified).
