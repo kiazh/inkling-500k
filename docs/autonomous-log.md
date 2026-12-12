@@ -9553,4 +9553,12 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 
 - Depth sweep on fuse+pin (Parsec on): d0 41.2 / d1 56.7 / d2 69.8 / d3 73.8 / d6 74.4 tok/s fresh. Fit: V(1)=24.3ms target pass, marginal (verify+draft) ≈9-10ms per draft slot, consistent across depths. Tensor bytes: dense 1.457GiB/pass, active experts 220.5MiB/token, draft head 0.266GiB/draft token — bandwidth floor ~4.4ms vs measured 24.3ms V(1): step is launch/sync-bound (~69GB/s effective of 384 peak).
 - 150 requires ~6 accepted tokens per ≤40ms step: even at PERFECT acceptance depth-6 gives ~86 tok/s at measured costs; needs (v+D) halved AND acceptance ~1.0 simultaneously. Full proof + literature cross-checks (R9700 resident regime, DGX 34ms fixed step cost, aggregate-vs-single-stream): `docs/cap-proof-2026-12-12.md`.
-- Cache asymptote appended: 6000MiB@64K test = fresh 73.5 / occ 52.2 (flat vs 3584) — freed-VRAM conversion exhausted. Shipping restored on fuse binary after probe (healthy verified).
+- Cache asymptote appended: 6000MiB@64K test = fresh 73.5 / occ 52.2 (flat vs 3584) - freed-VRAM conversion exhausted. Shipping restored on fuse binary after probe (healthy verified).
+
+## 2026-12-12 - max_in_graph 256 neutral; KV-paper batch assessed (Ada-KV/DMS/EchoKV/Sim-LLM/KVLink: none adoptable here)
+
+- **max_in_graph 8->256** (fuse, in-graph lookup for prefill ubatches): fresh 76.9 / occ@21K 51.1 / prefill 173.7s for 21,280 tok — all within noise of baseline (72.4-73.8 / 51.3 / ~168-176s). Host path for large batches was not a measurable cost. Kept (harmless), no shipping change needed.
+- **Knobs sweep (same session):** threads 4/12 = 71.1/72.5 fresh (noise vs t8); `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` = 66.7 fresh / 47.2 occ — **hurt**, leave unset (launcher default already correct).
+- **Ada-KV** (per-head adaptive eviction budgets): only paper with any local relevance — could trim KV reads at deep occupancy (est. +5-10% occ decode, quality risk on long-chat recall, big impl in hybrid-cache + sparse-indexer interaction). Capacity is not our binder (q4_0 KV fits 250K in 1.72GiB); deferred indefinitely.
+- **DMS** (trained dynamic sparsification, 8x): needs training — incompatible with frozen stock+LoRA weights. **EchoKV** (learned KV reconstruction): needs per-model fine-tune + new runtime path. **Sim-LLM** (cross-task KV reuse, edge multi-node) and **KVLink** (cross-segment stitching with trained link tokens): multi-request/multi-node scenarios; single-user local server already reuses exact prefixes. None adoptable without retraining or new runtime machinery disproportionate to bounded gains.
+- Shipping restored on fuse binary (mig256 build, MTP d3, pinning, BF16 PLE): healthy verified.
