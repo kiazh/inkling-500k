@@ -27,23 +27,23 @@ Measured speeds (loaded desktop, Frugal, 250K window):
 Quality: executable gate **7/8–8/8** across runs; the historically broken palindrome task now
 passes **4/4 greedy** and 4/6 at temp 0.2 (old baked model: 0/4 greedy).
 
-## Methodology — what we did, and why it works
+## Methodology — what I did, and why it works
 
 **1. Budget first.** At 250K tokens on 10 GB, the question is where every megabyte goes:
 experts (32B params — cannot all be resident), KV (10 layers only), the 11.5 GiB PLE n-gram
 table (mmap'd on CPU, ~72 bytes read per token), recurrent state (fixed). Context turned out
 to be a *capacity* problem, not a bandwidth problem: decode time is nearly flat from 16K to
-250K filled positions at our occupancy.
+250K filled positions at my occupancy.
 
 **2. moe-cache instead of whole-layer offload.** Experts stay pinned in host RAM; a 3,584 MiB
 GPU cache holds the hot set; misses upload over PCIe on demand. The assign/book/fill cache
-operations run **in-graph** (upstream llama.cpp PR #33963, ported to Vulkan shaders in our
+operations run **in-graph** (upstream llama.cpp PR #33963, ported to Vulkan shaders in my
 fork — see `test-moe-cache-ops` 11/11). Stream-K splits long expert rows across workgroups.
 The draft layer's experts are pinned on GPU so draft steps never fall to CPU. CPU share is 0:
 every expert computes on the GPU.
 
 **3. Kernel fixes where the profile pointed.** Decode is launch/host-bound (~1,000 tiny
-dispatches/pass), so we fixed the actual cliffs:
+dispatches/pass), so I fixed the actual cliffs:
 - a bit-exact 1×N IQ1_S `mul_mat_vec_id` kernel (0 ULP vs reference, +3–4% paired);
 - a 16-column tiled path fixing the 8-row Vulkan cliff (depth 8: 47.6 → 79.3 tok/s);
 - a vec-id token cap for large-ubatch prefill (`GGML_VK_VEC_ID_MAX_TOKENS`).
@@ -56,7 +56,7 @@ draft passes on novel code (+5.8% sustained, gate unchanged). Hence Frugal=d3, M
 so thinking is off by default (explicit `reasoning_effort=xhigh` still works), and temperature
 is clamped server-side because the web UI otherwise overrides it to 1.0 (acceptance ~48%).
 
-**6. Model choice by elimination, locally measured.** We downloaded and gate-tested four
+**6. Model choice by elimination, locally measured.** I downloaded and gate-tested four
 same-size abliterated candidates head-to-head (palindrome probe + executable gate + sustained
 speed, identical Frugal config):
 
@@ -119,7 +119,7 @@ python tools\code-eval.py --tag verify --n-predict 700   # executable 8-task gat
 - **TurboQuant KV** ([Atomic-Chat](https://github.com/AtomicBot-ai/Atomic-Chat) /
   [atomic-llama-cpp-turboquant](https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant)):
   WHT-rotated PolarQuant KV at 3-bit (`turbo3`, ~4.3× smaller than F16 KV, Vulkan kernels
-  exist). Vs our q4_0 KV that is −25% KV bytes (≈0.43 GiB at 250K) and −25% KV-read traffic
+  exist). Vs my q4_0 KV that is −25% KV bytes (≈0.43 GiB at 250K) and −25% KV-read traffic
   at full occupancy — but it must be *ported into this tree* (their binary has no moe-cache),
   so it's queued as a port experiment, not a drop-in.
 - **GSQ-RCO quality-first build** (ISTA-DASLab allocation + baked edit, e.g. Abiray uncensored
