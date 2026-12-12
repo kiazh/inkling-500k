@@ -35,7 +35,7 @@ Drafters ready: `E:\models-ablit\dflash2\dflash2-Qwen4-35B-A3B-Q8_0.gguf` (525 M
 - [ ] Gate at best n-max (expect ≥7/8)
 - [ ] Occupancy spot-check @21K with winning config (prefill + decode)
 
-## Phase D — cheap stack (only if B/C done)
+## Phase D — cheap stack (only if B/C done) [DONE: Q2_K heads rejected (sidecar path dead end +15% within-path but ≪ embedded; selQ2K 54.3 < 64.3). Pinning adopted instead — see Phase F]
 - [ ] blk.40 output.weight → Q2_K surgery (`tools/retint-tensor.py`) on a COPY of stock shard 1; MTP speed probe + gate spot-check (DGX recipe)
 - [ ] BF16 PLE swap test if ngram download finished: hardlink BF16 as shard2 in a test copy dir; gate + palindrome + factual probe (6 PopQA-style questions) vs current shard2
 

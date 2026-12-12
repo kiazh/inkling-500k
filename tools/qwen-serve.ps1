@@ -76,6 +76,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $srv = if ($ServerExe) { $ServerExe } else { Join-Path $root 'build\llama-qwen4\build-vulkan\bin\llama-server.exe' }
 $childEnv = @{}
+# Static expert pinning for moe-cache (measured +6-11% decode, gate-clean):
+# top-48 experts/layer by measured decode usage, never evicted. See tools/moe-pin.txt.
+$pinFile = Join-Path $PSScriptRoot 'moe-pin.txt'
+if (Test-Path -LiteralPath $pinFile) { $childEnv['GGML_MOE_CACHE_PIN'] = $pinFile }
 $emitCheckpoints = $true
 
 if (-not $ConfigOnly -and -not (Test-Path -LiteralPath $srv)) { throw "missing $srv - build it with tools\build-qwen4-llama.ps1" }

@@ -1,0 +1,9 @@
+task	result	detail	tok_s	tokens
+email	PASS	ok	59.85193868684847	59
+merge	PASS	ok	65.47716483876248	97
+palindrome	FAIL	lps("babad") in ("bab","aba") -> False, want True	60.786294093442564	196
+balanced	PASS	ok	61.338177324975575	84
+lru	PASS	ok	68.36160172098168	159
+bsearch	PASS	ok	68.50298871910461	94
+flatten	PASS	ok	65.3705694153734	53
+roman	PASS	ok	68.28921240221364	154
