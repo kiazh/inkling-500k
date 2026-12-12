@@ -9529,3 +9529,9 @@ Host-side spike; the card was on another agent's 500K prefill (`v40c`) so no Vul
 - **Adopted:** launcher now prefers `llama-fuse\build-vulkan\bin\llama-server.exe` when present (fallback build tree; `-ServerExe` still overrides). Tests 13/13. Shipping restarted on fuse binary: health ok, depth 3 + LoRA + pin env live-verified, keyed spot 77.1 tok/s.
 - Pin64 follow-up: top-64 pins ≈ top-48 (fresh 56.6 vs 57.7, gate 62.6 vs 62.3, build-tree binary) — shipped top-48 kept.
 - Fuse-tree source changes (attn_mix earlier + counters/pinning now) remain UNCOMMITTED in `llama-fuse` working tree pending operator commit go-ahead. Next: sa_spec port.
+
+## 2026-12-12 - Max profile on fuse measured; DFloat11 assessed (not applicable)
+
+- **Max (cache4000, d6, pinning, fuse binary, Parsec on):** gate **8/8 @82.1 mean**, fresh 71.7, **occ@21K decode 67.7** (vs Frugal 51.3 — cache 4000 nearly eliminates occupancy decay). Footprint est. ~8,415 MiB > 8,000 MiB desktop budget, so Max stays headless-only; Frugal shipping restored after test (healthy, depth 3, cache 3584 verified). For headless/max-throughput use: `qwen-serve.ps1 -Max`.
+- **DFloat11 (arXiv:2504.11651):** lossless entropy coding of BF16 weights (70% size = 30% saving, bit-identical). Not applicable: our experts are already IQ1_S at 1.56 bpw (entropy coding quantized codes gains little, adds per-read decode ALU to bandwidth-bound kernels), and BF16-at-70% (~48 GB) still cannot fit 10 GB. No action.
+- **Step-cost decomposition (for the 150 question, Parsec-on session):** fresh step ≈42ms/~2.9 tok (MTP d3); occupancy gap is expert-miss uploads (cache sweep: occ 38.7@3080 → 51.3@3584 → 52.1@4200, saturating) — remaining occ gap to fresh is KV-read + indexer at fill, not uploads. F2 prefetch ceiling bounded accordingly (~+10–20% occ, +2–4% fresh, high implementation risk); adaptive draft depth (EMA) unbuilt, est. +3–8% mixed content.
